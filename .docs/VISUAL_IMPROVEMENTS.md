@@ -97,3 +97,95 @@ Settings before joining a hub.
 Tally, the example plugin: its tile on the rail and its screen.
 
 ![](visual/2026-12-03-tally.png)
+
+The inbox.
+
+![](visual/2026-12-03-reviewed-inbox.png)
+
+The inbox with nothing waiting.
+
+![](visual/2026-12-03-reviewed-inbox-empty.png)
+
+The task box from the inbox, with twenty attachments.
+
+![](visual/2026-12-03-reviewed-receive.png)
+
+Sending a task back.
+
+![](visual/2026-12-03-reviewed-send-back.png)
+
+The folder picker over the task box.
+
+![](visual/2026-12-03-reviewed-folder-picker.png)
+
+The ask panel, beside a title of 120 characters and a prompt of 300 lines.
+
+![](visual/2026-12-03-reviewed-ask-panel.png)
+
+Compose, with twelve people to choose from.
+
+![](visual/2026-12-03-reviewed-compose.png)
+
+Revise, from a task sent back.
+
+![](visual/2026-12-03-reviewed-revise.png)
+
+Look, from a done task.
+
+![](visual/2026-12-03-reviewed-look.png)
+
+The dashboard.
+
+![](visual/2026-12-03-reviewed-dashboard.png)
+
+The dashboard with no runs.
+
+![](visual/2026-12-03-reviewed-dashboard-empty.png)
+
+A run: running.
+
+![](visual/2026-12-03-reviewed-run-running.png)
+
+A run: needs input.
+
+![](visual/2026-12-03-reviewed-run-needs-input.png)
+
+A run: needs a permission.
+
+![](visual/2026-12-03-reviewed-run-needs-permission.png)
+
+A run: waiting for a proof.
+
+![](visual/2026-12-03-reviewed-run-needs-proof.png)
+
+A run: done.
+
+![](visual/2026-12-03-reviewed-run-done.png)
+
+A run: failed.
+
+![](visual/2026-12-03-reviewed-run-failed.png)
+
+A run: stopped.
+
+![](visual/2026-12-03-reviewed-run-stopped.png)
+
+Sent.
+
+![](visual/2026-12-03-reviewed-sent.png)
+
+Settings, joined.
+
+![](visual/2026-12-03-reviewed-settings.png)
+
+Settings, joined, scrolled down: Folders and Plugins.
+
+![](visual/2026-12-03-reviewed-settings-plugins.png)
+
+Settings before joining a hub.
+
+![](visual/2026-12-03-reviewed-settings-join.png)
+
+Tally, the example plugin.
+
+![](visual/2026-12-03-reviewed-tally.png)
