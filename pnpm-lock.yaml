@@ -182,6 +182,25 @@ importers:
         specifier: 5.0.0
         version: 5.0.0(@types/node@24.19.2)(vite@8.4.1(@types/node@24.19.2)(esbuild@0.28.2)(tsx@4.23.15))
 
+  apps/desk:
+    dependencies:
+      '@spot/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      fastify:
+        specifier: 5.12.7
+        version: 5.12.7
+      tsx:
+        specifier: 4.23.15
+        version: 4.23.15
+      zod:
+        specifier: 4.5.4
+        version: 4.5.4
+    devDependencies:
+      '@spot/hub':
+        specifier: workspace:*
+        version: link:../hub
+
   apps/hub:
     dependencies:
       '@spot/core':

@@ -9,6 +9,8 @@
   },
   "scripts": {
     "hub": "pnpm --filter @spot/hub start",
+    "desk": "pnpm --filter @spot/desk start",
+    "dev": "pnpm --parallel --filter @spot/hub --filter @spot/desk dev",
     "lint": "biome check --config-path=tooling/biome.config.json .",
     "format": "biome check --config-path=tooling/biome.config.json --write .",
     "typecheck": "pnpm -r --no-bail typecheck",
