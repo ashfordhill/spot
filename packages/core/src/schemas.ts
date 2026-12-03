@@ -270,3 +270,55 @@ export const PluginInfo = z.object({
   error: z.string().nullable(),
 });
 export type PluginInfo = z.infer<typeof PluginInfo>;
+
+export const Signals = z.object({
+  /** Waiting tasks sent to me. */
+  inbox: z.number().int().nonnegative(),
+  /** My runs in needs-input, needs-permission, needs-proof or failed. */
+  dashboard: z.number().int().nonnegative(),
+  /** Tasks I sent that are rejected. */
+  sent: z.number().int().nonnegative(),
+});
+export type Signals = z.infer<typeof Signals>;
+
+/** `GET /api/state`. Before joining: `me` null, `hub.url` null. */
+export const DeskState = z.object({
+  me: Person.nullable(),
+  hub: z.object({ url: z.string().nullable(), connected: z.boolean() }),
+  people: z.array(Person),
+  signals: Signals,
+});
+export type DeskState = z.infer<typeof DeskState>;
+
+/** `POST /api/join`: the hub's join body and the hub's address (http or https). */
+export const DeskJoinBody = JoinBody.extend({
+  hubUrl: z
+    .string()
+    .trim()
+    .pipe(
+      z.url({ protocol: /^https?$/, error: "hubUrl is the hub's address, http:// or https://" }),
+    ),
+});
+export type DeskJoinBody = z.infer<typeof DeskJoinBody>;
+
+/** `PATCH /api/settings`: part of `Settings`; any other key is refused. */
+export const SettingsPatch = z.strictObject({
+  agent: z.string().min(1).optional(),
+  model: z.string().min(1).nullable().optional(),
+  permission: Permission.optional(),
+  folders: z.array(z.string()).optional(),
+  plugins: z.array(PluginSetting).optional(),
+});
+export type SettingsPatch = z.infer<typeof SettingsPatch>;
+
+/** `GET /api/folders`: the folder, its parent (null at the top) and the names of its folders. */
+export const FolderList = z.object({
+  path: z.string(),
+  parent: z.string().nullable(),
+  folders: z.array(z.string()),
+});
+export type FolderList = z.infer<typeof FolderList>;
+
+/** The events of the desk's stream (`GET /api/events`). */
+export const DeskEventName = z.enum(["state", "task", "run", "log", "ask", "plugins"]);
+export type DeskEventName = z.infer<typeof DeskEventName>;

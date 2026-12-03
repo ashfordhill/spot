@@ -92,7 +92,9 @@ export async function buildHub(options: HubOptions): Promise<FastifyInstance> {
   const invite = readInvite(options.home, options.invite);
   const store = new Store(options.home);
   const events = new Events();
-  const app = Fastify({ logger: false });
+  // Closing ends every connection, even one still answering: otherwise a connection whose answer
+  // ends just after `close` began is kept alive (72 s) and holds the close up.
+  const app = Fastify({ logger: false, forceCloseConnections: true });
 
   app.addHook("preClose", async () => events.close());
   app.addHook("onClose", async () => store.close());

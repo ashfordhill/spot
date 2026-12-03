@@ -567,6 +567,27 @@ describe("the event stream", () => {
   });
 });
 
+describe("closing", () => {
+  it("does not wait for a connection that is still answering", async () => {
+    await hub.listen({ port: 0, host: "127.0.0.1" });
+    const base = `http://127.0.0.1:${(hub.server.address() as AddressInfo).port}`;
+    const bob = await joinHub("BobBobber");
+    const file = await upload(bob, "big.bin", Buffer.alloc(MAX_FILE_BYTES));
+    // A download nobody reads: its answer cannot finish, so the connection stays busy.
+    const res = await fetch(`${base}/files/${file.id}`, {
+      headers: { authorization: `Bearer ${bob.token}` },
+    });
+    expect(res.status).toBe(200);
+    const closed = await Promise.race([
+      hub.close().then(() => "closed"),
+      new Promise((resolve) => setTimeout(() => resolve("still open"), 3000)),
+    ]);
+    expect(closed).toBe("closed");
+    await res.body?.cancel().catch(() => {});
+    // afterEach closes it again, which is harmless.
+  });
+});
+
 describe("the invite", () => {
   it("is made on first start, kept in hub.json and used again", () => {
     const fresh = mkdtempSync(join(tmpdir(), "spot-hub-invite-"));
