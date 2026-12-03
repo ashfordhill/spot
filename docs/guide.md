@@ -7,6 +7,39 @@ export PATH=/home/ash/.nvm/versions/node/v24.21.0/bin:$PATH
 pnpm install
 ```
 
+## Trying it on one machine: `pnpm demo`
+
+```sh
+pnpm demo          # with Claude Code (or Codex): the agents you have installed
+pnpm demo --fake   # with the scripted agent: no model, nothing spent
+```
+
+It builds the screens, then starts one hub and two desks, Ash and Bob, joined to it, and prints
+their addresses:
+
+```
+Ash: http://127.0.0.1:4510
+Bob: http://127.0.0.1:4511
+Hub: http://127.0.0.1:4500  Homes: /home/you/github/spot/.spot-dev
+Ctrl-C stops the hub and both desks.
+```
+
+Open both addresses (two windows side by side) and send tasks from one to the other: on Sent,
+the dashed `+` card. Ctrl+C stops all three.
+
+Everything the demo keeps is in `.spot-dev/` at the top of the repository (Git leaves it out):
+`hub/` is the hub's home, `ash/` and `bob/` the desks'. The people, tasks and settings are still
+there the next time; delete the folder to start again. With `--fake` both desks' agent is set to
+the scripted agent; without it, a desk left on the scripted agent goes back to Claude Code.
+
+| Option | Default | What |
+| --- | --- | --- |
+| `--fake` | off | Use the scripted agent (`SPOT_FAKE_AGENT=1`, and each desk's agent setting). |
+| `--ports <hub>,<desk>,<desk>` | `4500,4510,4511` | The three ports. |
+| `--home <folder>` | `.spot-dev` | The folder holding `hub/`, `ash/` and `bob/`. |
+
+The end-to-end tests start it with `--fake --ports 4501,4512,4513` and a temporary home.
+
 ## The hub
 
 The hub is the team's shared mailbox: people, tasks and files. A team runs one.
@@ -109,8 +142,11 @@ SPOT_HOME=/tmp/spot-ash SPOT_PORT=4510 pnpm desk
 SPOT_HOME=/tmp/spot-bob SPOT_PORT=4511 pnpm desk
 ```
 
-`pnpm dev` starts a hub and a desk together, each started again when its code changes. It reads
-the same variables as `pnpm hub` and `pnpm desk`.
+`pnpm dev` starts a hub, a desk and the screens' Vite server together, the hub and the desk each
+started again when its code changes and the screens as you edit them. Open
+`http://127.0.0.1:4520`: the Vite server passes `/api`, `/plugins` and `/spot-client.js` on to the
+desk. It reads the same variables as `pnpm hub` and `pnpm desk`, so it uses `~/.spot` and
+`~/.spot-hub` unless you set `SPOT_HOME` and `SPOT_HUB_HOME`.
 
 While the hub cannot be reached, the desk keeps what it knows, `GET /api/state` says
 `"connected": false`, and anything that needs the hub answers 502. It tries again every 3 s and,
@@ -278,9 +314,16 @@ the model `haiku`:
 ## Checks
 
 ```sh
-pnpm check     # Biome, type checks, unit tests
-pnpm format    # let Biome fix the formatting
+pnpm check                      # Biome, type checks, unit tests
+pnpm format                     # let Biome fix the formatting
+pnpm test:e2e                   # the screens in Chromium, by mouse (Playwright)
+pnpm --filter @spot/web build   # the screens, into apps/web/dist
 ```
+
+`pnpm test:e2e` builds the screens and starts a hub (4501) and two desks (4512 Ash, 4513 Bob)
+through `tools/demo.mjs` with the scripted agent, in a temporary folder that is also their `HOME`;
+it stops them and removes the folder at the end. It needs Playwright's Chromium
+(`pnpm exec playwright install chromium` once).
 
 The unit tests need no network and touch neither `~/.spot` nor `~/.spot-hub`: each test gives the
 hub and every desk a temporary folder.
