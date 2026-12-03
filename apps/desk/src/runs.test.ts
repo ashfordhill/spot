@@ -30,7 +30,14 @@ import type { AgentAdapter, AgentEvent, AgentSession, StartOptions } from "./age
 import { buildDesk, type DeskOptions } from "./app.ts";
 import { readEvents } from "./hub-client.ts";
 import type { PullRequestState } from "./proofs.ts";
-import { ALLOWED_TEXT, CLOSED_QUESTION, REFUSED_TEXT } from "./runs.ts";
+import {
+  ALLOWED_TEXT,
+  CLOSED_QUESTION,
+  type DeskContext,
+  fetchAttachments,
+  REFUSED_TEXT,
+  taskFolders,
+} from "./runs.ts";
 
 /*
  * Runs, proofs and asking, through the desk's API: a real hub, real desks, and the scripted agent
@@ -774,6 +781,40 @@ describe("what is handed back", () => {
       );
     }
     expect(notes.some((text) => text.startsWith("Handed back:"))).toBe(false);
+  });
+});
+
+describe("attachments", () => {
+  it("are written inside the task's in/ only, whatever names and ids the hub gives", async () => {
+    // The hub refuses such names (apps/hub); the desk does not take a hub's word for it.
+    const home = join(root, "stub-desk");
+    const ctx = {
+      home,
+      hub: () => ({ download: async () => new Response("bytes") }),
+    } as unknown as DeskContext;
+    const file = { id: "f1", size: 5, mime: "text/plain" };
+    for (const name of ["../../escape.txt", "..", "a/../../b.txt"]) {
+      const task = { id: "t1", files: [{ ...file, name }] } as unknown as Task;
+      await expect(fetchAttachments(ctx, task)).rejects.toMatchObject({ status: 502 });
+    }
+    const twice = {
+      id: "t1",
+      files: [
+        { ...file, name: "notes.txt" },
+        { ...file, id: "../../..", name: "notes.txt" },
+      ],
+    } as unknown as Task;
+    await expect(fetchAttachments(ctx, twice)).rejects.toMatchObject({ status: 502 });
+    expect(existsSync(join(home, "tasks", "escape.txt"))).toBe(false);
+    expect(existsSync(join(home, "tasks", "..-notes.txt"))).toBe(false);
+    expect(existsSync(join(home, "tasks", "t1", "b.txt"))).toBe(false);
+    for (const id of ["..", "../outside", "a/b"]) {
+      expect(() => taskFolders(home, id)).toThrow();
+    }
+    const good = { id: "t2", files: [{ ...file, name: "notes.txt" }] } as unknown as Task;
+    expect(await fetchAttachments(ctx, good)).toEqual([
+      join(home, "tasks", "t2", "in", "notes.txt"),
+    ]);
   });
 });
 

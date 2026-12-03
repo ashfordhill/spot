@@ -5,6 +5,7 @@ import {
   allowed,
   buildRunPrompt,
   type ExecuteBody,
+  FileName,
   type LogKind,
   type LogLine,
   type Need,
@@ -81,6 +82,8 @@ const proofNames: Record<ProofKind, string> = {
 // ── the task's folders ──────────────────────────────────────────────────────
 
 export function taskFolders(home: string, taskId: string): { inDir: string; outDir: string } {
+  // Ids come from the hub; one that could lead out of tasks/ is not taken.
+  if (!/^[\w-]+$/.test(taskId)) throw new HttpError(502, "The hub gave a task id that is not one.");
   const base = join(home, "tasks", taskId);
   return { inDir: join(base, "in"), outDir: join(base, "out") };
 }
@@ -94,6 +97,11 @@ export async function fetchAttachments(ctx: DeskContext, task: Task): Promise<st
   for (const file of task.files) {
     // Two attachments of one name are kept apart by the start of their ids.
     const name = used.has(file.name) ? `${file.id.slice(0, 8)}-${file.name}` : file.name;
+    // Names and ids come from the hub, which takes only names with no folders in them; nor does
+    // the desk.
+    if (!FileName.safeParse(name).success) {
+      throw new HttpError(502, `The hub gave an attachment a name that is not a file's: ${name}`);
+    }
     used.add(name);
     const res = await ctx.hub().download(file.id);
     const path = join(inDir, name);
