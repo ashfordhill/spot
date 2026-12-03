@@ -100,10 +100,12 @@ function toolLine(item: Json): string | null {
   }
 }
 
-/** `bash -lc 'git status'` is shown as `git status`. */
-function unwrap(command: string): string {
+/** `/bin/bash -lc 'git status'` is shown as `git status`, its quoting undone. */
+export function unwrap(command: string): string {
   const match = /^(?:\/[\w/]+\/)?(?:ba|z)?sh -l?c (['"])([\s\S]*)\1$/.exec(command.trim());
-  return match?.[2] ?? command;
+  if (!match) return command;
+  const [, quote, inner = ""] = match;
+  return quote === '"' ? inner.replace(/\\([\\"$`])/g, "$1") : inner.replace(/'\\''/g, "'");
 }
 
 /** One line of Codex's output: the events it gives and what to remember (a pure function). */
@@ -257,7 +259,7 @@ export function codex(command = "codex"): AgentAdapter {
           state = step.state;
           for (const event of step.events) {
             if (event.type === "session") onSession(event.id);
-            if (event.type === "turn-end") end = event;
+            else if (event.type === "turn-end") end = event;
             else events.push(event);
           }
         });

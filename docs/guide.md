@@ -96,8 +96,10 @@ with Ctrl+C.
 
 | Variable | Default | What |
 | --- | --- | --- |
-| `SPOT_HOME` | `~/.spot` | The desk's folder: `config.json` (the hub's address, this desk's token there and who you are on it; readable by you only) and `desk.db` (settings; runs and their logs). |
+| `SPOT_HOME` | `~/.spot` | The desk's folder: `config.json` (the hub's address, this desk's token there and who you are on it; readable by you only), `desk.db` (settings; runs and their logs; asks) and `tasks/<task id>/` (`in/`: the attachments, `out/`: files the agent hands back). |
 | `SPOT_PORT` | `4510` | The port. |
+| `SPOT_FAKE_AGENT` | unset | `1` adds the scripted agent (below). |
+| `SPOT_FAKE_DELAY` | `30` | The scripted agent's time between steps, in ms. |
 
 To try a desk without touching `~/.spot`, give it a folder of its own. Two desks on one machine
 need a port and a folder each:
@@ -165,6 +167,113 @@ curl -s -X PATCH $ASH/api/settings -H 'content-type: application/json' \
   -d '{"permission":"ask","folders":["/home/you/code/feed-service"]}'
 curl -s "$ASH/api/folders?under=/home/you/code"
 ```
+
+## Agents and runs
+
+When a task is run, the desk starts the receiver's own coding agent in the folder they chose, on
+their machine, signed in as they are. Spot holds no model keys. The run's first message is the
+task (title, prompt, The Definition of Done, attachment paths) and how to report back; each later
+turn carries the agent's session on.
+
+### Which agents work
+
+| Agent | Id | Needs | Tried |
+| --- | --- | --- | --- |
+| Claude Code | `claude-code` | `claude` on `PATH`, signed in | Yes, with 2.1.332 (below) |
+| Codex | `codex` | `codex` on `PATH`, signed in | Yes, with codex-cli 0.172.0: one run (below) |
+| The scripted agent | `fake` | `SPOT_FAKE_AGENT=1` | Every test |
+
+`GET /api/agents` says which are installed (`ok`), their version and the models they can be set
+to: Claude Code's `opus`, `sonnet`, `haiku`, `fable`; Codex's are read from its own list
+(`~/.codex/models_cache.json`). A model left unset is the agent's own default.
+
+### What the three permissions mean
+
+| Permission | Claude Code | Codex |
+| --- | --- | --- |
+| ask (lock) | `--permission-mode manual`: it may read and run commands Claude Code counts as read-only (such as `git status`); anything else is refused at once and the run waits (`needs-permission`) for you to allow or refuse it. Allowing adds the tool to `--allowedTools` for the rest of the run. | `--sandbox read-only`: it may read and run commands that change nothing. Codex has no refusals to settle: what the sandbox stops fails inside the turn. |
+| edits (pencil) | `--permission-mode acceptEdits`: file edits are allowed; commands it does not count as safe are refused and wait for you, as above. (Not tried.) | `--sandbox workspace-write`: it may change files in the folder and the task's `in/` and `out/`. |
+| full (bolt) | `--permission-mode bypassPermissions`: anything, without asking. | `--sandbox danger-full-access`: anything. |
+
+Asking your agent about a task uses a fourth, "read": Claude Code's plan mode, Codex's read-only
+sandbox. It changes nothing.
+
+Claude Code is started with `--permission-prompts none`, so nothing it would ask about waits on
+a prompt nobody can answer: it is refused, listed in the run, and settled between turns. It is
+started with the desk's environment less every variable whose name begins with `CLAUDE`, so a
+desk started from inside a Claude Code session behaves like one started by hand; its sign-in does
+not need any of them.
+
+### Speaking to an agent while it works
+
+Claude Code takes what you say during a turn into that turn: it reads the message after the tool
+it is running and answers it before it ends. Codex cannot take a message in during a turn: what
+you say is held, and when the turn ends its session is resumed with it before the run settles.
+On a run that is waiting for you (or failed, or stopped), what you say starts the agent again
+with its session carried on.
+
+### Proofs
+
+A run whose agent says it is done is checked against The Definition of Done. A pull request is
+asked of `gh` (open: OPEN or MERGED; merged: MERGED); without `gh`, or for an address that is not
+GitHub's, any address counts as open and none as merged. A file handed back is uploaded to the hub
+for the sender, but only from inside the run's folder or the task's `out/`: a `FILE:` line naming
+anything else is noted in the log and left alone. A link must start with `http://` or `https://`.
+A run missing a proof waits (`needs-proof`); the desk checks again every two minutes, or when you
+press check, or you declare it done by hand.
+
+### Cost
+
+Claude Code reports the cost of its session in dollars, and the run, the hub and the sender see
+it. Codex reports no cost: the run's cost is left empty.
+
+### The scripted agent
+
+`SPOT_FAKE_AGENT=1 pnpm desk` adds `fake`, which runs no model: it follows marks in the prompt
+(`[ask]`, `[deny]`, `[fail]`, `[crash]`, `[silent]`, `[slow]`, `[noproof]`) and otherwise does
+the task, handing back the proofs The Definition of Done asks for. `SPOT_FAKE_DELAY` is the time
+between its steps (30 ms). With it, a pull request's state is read from
+`<SPOT_HOME>/fake-pr-state` (`OPEN` when there is none): write `MERGED` there to merge it.
+Without it, the desk asks `gh pr view <address> --json state` for GitHub addresses.
+
+### Running a task by hand
+
+```sh
+DESK=http://127.0.0.1:4510
+curl -s -X POST $DESK/api/tasks/<task id>/execute -H 'content-type: application/json' \
+  -d '{"prompt":"Create hello.txt containing the word spot.","folder":"/home/you/code/repo",
+       "agent":"claude-code","model":"haiku","permission":"edits"}'      # answers the Run
+curl -s $DESK/api/runs/<run id>                 # its state
+curl -s "$DESK/api/runs/<run id>/log?after=0"   # what the agent did
+curl -s -X POST $DESK/api/runs/<run id>/say -H 'content-type: application/json' \
+  -d '{"text":"Also check the coupon test."}'
+curl -s -X POST $DESK/api/runs/<run id>/permit -H 'content-type: application/json' -d '{"allow":true}'
+curl -s -X POST $DESK/api/runs/<run id>/stop
+curl -s -X POST $DESK/api/tasks/<task id>/ask -H 'content-type: application/json' \
+  -d '{"text":"Which file would you change?","folder":"/home/you/code/repo"}'
+curl -s $DESK/api/tasks/<task id>/ask           # the question and the answer
+```
+
+### What was tried (2026-12-02)
+
+With a hub and one desk on this machine, tasks sent to oneself, a new git repository under /tmp,
+the model `haiku`:
+
+1. Claude Code, permission full, "Create hello.txt containing the word spot.": done in 4 s,
+   $0.0033, the file there.
+2. Claude Code, permission ask, "Run `git status` and tell me the branch name.": done, nothing
+   refused. Claude Code counts `git status` as read-only and allows it even in `manual` mode.
+3. Claude Code, permission ask, "Run `sleep 15 && date > when.txt`, then read it": refused at
+   once, listed in the run as `Bash: sleep 15 && date > when.txt && cat when.txt`
+   (`needs-permission`). Allowed: the agent was resumed with `--allowedTools Bash` and ran it.
+   During the 15 s sleep it was told "Also tell me how many lines README.md has.": it took the
+   message in during the same turn and answered both. The cost after resuming was the session's
+   total ($0.0050), not the last turn's.
+4. Asking Claude Code about a task (plan mode): it read the repository, answered, and changed
+   nothing. Plan mode answered with `claude-sonnet-5-5` although `haiku` was asked for, so that
+   ask cost $0.066.
+5. Codex, permission full, the task of 1, with its default model: done in 13 s, the file there,
+   no cost given.
 
 ## Checks
 

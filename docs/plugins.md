@@ -15,9 +15,10 @@ noted; an empty body counts as none. Errors are `{ "error": string }`:
 - 400: the body, query or path is not right (the message says what).
 - 403: the hub refused the move (not yours, or not allowed in the task's status), or the request
   came from a page that is not on this machine.
-- 404: no such task, file or route.
-- 409: `{ "error": "not joined" }` from the me, tasks and files routes before the desk has joined
-  a hub; `already joined` from `POST /api/join` after; a name that is taken.
+- 404: no such task, run, file or route.
+- 409: `{ "error": "not joined" }` from the me, tasks, files and ask routes before the desk has
+  joined a hub; `already joined` from `POST /api/join` after; a name that is taken; a run move
+  its state does not allow (below); a question while the last is still being answered.
 - 502: the hub cannot be reached, or did not answer in time.
 
 Other answers from the hub (401, 413) are passed on as they came.
@@ -37,6 +38,18 @@ Other answers from the hub (401, 413) are passed on as they came.
 | `POST /api/tasks/:id/reject` | `{ reason }` | `Task` |
 | `POST /api/files?name=<name>` | raw bytes (any content type, at most 25 MB) | `FileRef`, from the hub |
 | `GET /api/files/:id` | | the bytes, with the hub's content type |
+| `POST /api/tasks/:id/execute` | `{ prompt, folder, agent?, model?, permission? }` | `Run`: the task runs (below) |
+| `GET /api/runs` | | `Run[]`, newest first |
+| `GET /api/runs/:id` | | `Run` |
+| `GET /api/runs/:id/log?after=<seq>` | | `LogLine[]` with `seq` above `after` (default 0), in order |
+| `POST /api/runs/:id/say` | `{ text }` | 204 |
+| `POST /api/runs/:id/stop` | | `Run` |
+| `POST /api/runs/:id/permit` | `{ allow: boolean }` | `Run` |
+| `POST /api/runs/:id/check` | | `Run`: the proofs checked again now |
+| `POST /api/runs/:id/done` | | `Run`: declared done by hand |
+| `GET /api/tasks/:id/ask` | | `AskLine[]`, in order |
+| `POST /api/tasks/:id/ask` | `{ text, folder, agent?, model? }` | 204; the answer arrives as `ask` events |
+| `GET /api/agents` | | `{ id, name, ok, version, reason, models }[]` |
 | `GET /api/settings` | | `Settings` |
 | `PATCH /api/settings` | part of `Settings` | `Settings` |
 | `GET /api/folders?under=<path>` | | `{ path, parent, folders }` |
@@ -61,6 +74,54 @@ Notes:
   and without names that begin with a dot. `parent` is null at the top. A path that is not a
   folder is 400.
 
+### Runs
+
+A run is one execution of a task by my agent, in a folder on this machine (design section 7).
+Its `state` is `running`, `needs-input` (its `question` says what the agent wants),
+`needs-permission` (its `denied` lists what the agent was refused), `needs-proof` (its `proofs`
+show which are missing), `done`, `failed` (its `error` says why) or `stopped`.
+
+- `execute` runs a task sent to me that is `waiting`, `failed` or `stopped` (403 otherwise).
+  `folder` is an absolute path to a folder that exists (400 otherwise). `agent`, `model` (null:
+  the agent's own default) and `permission` (`ask`, `edits`, `full`) default to the settings'. An
+  agent that is unknown or not installed is 400. The attachments are put in
+  `<SPOT_HOME>/tasks/<task id>/in/`, files to hand back go in `…/out/`, the hub is told the task
+  started with `prompt` (the task's `runPrompt`), and the agent starts.
+- `say` while the agent works passes the text on to it; on a run that is `needs-input`,
+  `needs-permission`, `needs-proof`, `failed` or `stopped` it carries the agent's session on
+  with the text, and the run is `running` again. 409 on a `done` run, and on a failed or stopped
+  run when a later run of the task exists.
+- `stop` ends the agent at once (409 when the run has ended already).
+- `permit` answers a refusal: `allow: true` starts the agent again with the refused tools
+  allowed, `false` tells it the tool was refused. 409 unless the run is `needs-permission`.
+- `check` looks at the proofs again (409 unless `needs-proof`); the desk also does so every two
+  minutes. `done` declares the run done with the proofs it has (409 unless `needs-proof` or
+  `needs-input`).
+- The hub is told each change: the task's `needs` while the run waits for me, and its outcome,
+  summary, proofs, cost and model when it ends.
+- Log lines (`LogLine`): `agent` (its words), `tool` (a tool and what it was given, one line),
+  `me` (what I said), `note` (what Spot did: allowed, refused, handed back, stopped), `ask` (the
+  agent's question), `error`.
+- When the desk starts and finds a run marked `running`, its agent is gone: the run becomes
+  `needs-input` with the question "Spot was closed while this was running. Say something to
+  carry on."
+- `signals.dashboard` counts the latest run of each task that is in a `needs-*` state, or
+  `failed` (unless the task has since been sent back).
+
+### Asking my agent
+
+`POST /api/tasks/:id/ask` runs my agent (the settings' one, or `agent`) with permission "read" in
+`folder`: it may look but changes nothing. The first question goes with the task; later ones carry
+the same session on, while the agent and the folder stay the same. Lines (`AskLine`) are kept
+with the task: `me` (the question), then `agent` (the answer, `open` while it is being written).
+409 while an answer is being written.
+
+### Agents
+
+`GET /api/agents` lists `claude-code` (Claude Code) and `codex` (Codex), with `ok: false` and a
+`reason` when one is not installed, and the scripted agent `fake` when the desk was started with
+`SPOT_FAKE_AGENT=1`. `models` are the names its model can be set to.
+
 ### Events
 
 `GET /api/events` is a stream of server-sent events. Each has a name and JSON data; a comment line
@@ -70,3 +131,6 @@ comes every 25 s to keep it open.
 | --- | --- | --- |
 | `state` | the state, as `GET /api/state` | when anything in it changed: me, people, the hub's link, a signal |
 | `task` | the `Task` | when one of my tasks arrived or changed |
+| `run` | the `Run` | when a run started or changed |
+| `log` | `{ runId, line }` | when a line was added to a run's log |
+| `ask` | `{ taskId, line }` | when an ask line was added, or its text grew |

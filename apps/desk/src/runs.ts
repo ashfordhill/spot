@@ -438,7 +438,8 @@ export class Runs {
     end: AgentEvent & { type: "turn-end" },
   ): Promise<void> {
     if (this.closing) return;
-    if (turn && (turn.stopped || this.turns.get(id) !== turn)) return;
+    // A turn that is no longer the run's (stopped, or followed by another) has nothing to say.
+    if (turn ? turn.stopped || this.turns.get(id) !== turn : this.turns.has(id)) return;
     if (turn) this.turns.delete(id);
     const record = this.record(id);
     if (record.run.state !== "running") return;

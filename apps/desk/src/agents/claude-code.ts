@@ -25,6 +25,9 @@ import type {
  * result's `permission_denials`, so permissions are settled between turns (design section 11.6).
  */
 
+/** How long a message sent during a turn may take to show up before the turn counts as ended. */
+const TAKE_IN_MS = 30_000;
+
 const modes: Record<AgentPermission, string> = {
   read: "plan",
   ask: "manual",
@@ -153,6 +156,19 @@ export function parseClaudeLine(line: string): AgentEvent[] {
   return [];
 }
 
+/** How many turns are still queued after a `result` line (0 when it does not say). */
+export function queuedTurns(line: string): number {
+  try {
+    const message: unknown = JSON.parse(line);
+    if (isObject(message) && typeof message.queued_turn_count === "number") {
+      return message.queued_turn_count;
+    }
+  } catch {
+    // Not JSON: nothing queued that it said.
+  }
+  return 0;
+}
+
 /** The texts of a message it was given, as it repeats them back (`--replay-user-messages`). */
 export function replayedTexts(line: string): string[] {
   let message: unknown;
@@ -190,15 +206,25 @@ export function claudeCode(command = "claude"): AgentAdapter {
       });
 
       // A message sent during a turn is either taken into that turn or run as a turn of its own
-      // after it. Claude Code repeats each message back as it takes it in, so the turn has ended
-      // at a `result` when every message sent has been taken in (or each has had its own result).
+      // after it. Claude Code repeats each message back as it takes it in, and each `result` says
+      // how many turns are still queued: the turn has ended at a `result` when no turn is queued
+      // and every message sent has been taken in.
       let written = 0;
       let results = 0;
       const waiting: string[] = [];
       let ended = false;
       let stopped = false;
       let last: (AgentEvent & { type: "turn-end" }) | null = null;
+      let fallback: NodeJS.Timeout | null = null;
       const denied: Refusal[] = [];
+
+      const finish = () => {
+        if (ended || !last) return;
+        ended = true;
+        if (fallback) clearTimeout(fallback);
+        proc.closeInput();
+        events.push(last);
+      };
 
       const write = (message: string, first = false) => {
         if (!proc.write(userLine(message))) return;
@@ -207,7 +233,9 @@ export function claudeCode(command = "claude"): AgentAdapter {
       };
 
       proc.onLine((line) => {
-        if (stopped) return;
+        if (stopped || ended) return;
+        if (fallback) clearTimeout(fallback);
+        fallback = null;
         for (const replayed of replayedTexts(line)) {
           const at = waiting.indexOf(replayed);
           if (at >= 0) waiting.splice(at, 1);
@@ -222,15 +250,14 @@ export function claudeCode(command = "claude"): AgentAdapter {
             if (!denied.some((d) => d.tool === one.tool && d.input === one.input)) denied.push(one);
           }
           last = { ...event, denied: [...denied] };
-          if (waiting.length === 0 || results >= written) {
-            ended = true;
-            proc.closeInput();
-            events.push(last);
-          }
+          if ((waiting.length === 0 && queuedTurns(line) === 0) || results >= written) finish();
+          // A message that never shows up must not hold the turn open for ever.
+          else fallback = setTimeout(finish, TAKE_IN_MS);
         }
       });
 
       void proc.exited.then((exit) => {
+        if (fallback) clearTimeout(fallback);
         if (!stopped && !ended) {
           const why = exit.error
             ? `Claude Code could not be started: ${exit.error.message}`
@@ -250,6 +277,7 @@ export function claudeCode(command = "claude"): AgentAdapter {
         },
         stop() {
           stopped = true;
+          if (fallback) clearTimeout(fallback);
           proc.kill();
         },
       };
