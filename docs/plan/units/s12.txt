@@ -1,0 +1,171 @@
+UNIT S12: the receipt and the stamp
+
+The owner picked these from a list of ideas on 2026-12-03. The ideas as offered, and their answer:
+
+  "A stamp: when The Definition of Done is proven, a big 'DONE' rubber stamp lands on the card,
+  and a red 'NOT DONE' when the proof fails."
+  "A receipt: a done task hands back a small paper slip with cost, time, files, the proof and a
+  one-line note from the receiver."
+  The owner: "I like #1. and #3 would be good for both viewers - it would be useful to know how
+  much time/tokens/cost the agent executing the task took."
+
+Units S10 and S11 changed the screens just before you (top bars, lanes, three views): read their
+handoff entries and docs/plan/design.md section 12 before this brief, and build on what they left.
+The decisions below are made; do not reopen them. Where a size is given, start from it, look at
+the result in a browser, and change it only if it looks wrong, saying so in the handoff entry.
+
+The owner's demo runs on ports 4500, 4510 and 4511 from another copy of the repository. Leave it.
+For your own looking use: pnpm demo --ports 4530,4531,4532 --home /tmp/spot-s12
+
+Order of work: 1 what a run measures, 2 the mock, 3 the receipt, 4 the stamp, 5 tests and records.
+
+--- 1. What a run measures ---
+
+Today a run records its cost only. It must also record time worked, turns and tokens, and the task
+must carry them to the sender.
+
+1.1 @spot/core. A new type:
+    Usage = { workMs: int >= 0, turns: int >= 0, tokensIn: int >= 0 | null, tokensOut: int >= 0 | null }
+  - `workMs` is the time the agent spent working: for each turn, from the moment the desk hands the
+    turn to the agent until its `turn-end` arrives (or the run is stopped), added up. Time spent
+    waiting for a person (an answer, a permission, a proof) is not in it. The desk measures it
+    itself, the same way for every agent.
+  - `turns` is the number of turns handed to the agent.
+  - `tokensIn` and `tokensOut` are the totals for the run, or null when the agent reports none.
+  Run gains `usage: Usage`. TaskResult gains `usage: Usage`, `agent: string` (the agent's name as
+  shown, for example "Claude Code"), `startedAt: time`, `endedAt: time` and `note: string` (at
+  most 200 characters, "" until written). The files handed back stay where they are kept today;
+  the receipt reads them from there.
+  Stored tasks and runs made before this unit have no usage: reading them gives
+  { workMs: 0, turns: 0, tokensIn: null, tokensOut: null }, agent "" and note "" (defaults in the
+  schema or in the store's read, with a test that an old row still loads).
+
+1.2 The adapters. The `turn-end` event gains `tokensIn: number | null` and `tokensOut: number |
+  null`, totals for the session so far, like `costUsd`.
+  - Claude Code: from the `usage` of its `result` record. tokensIn is input_tokens +
+    cache_creation_input_tokens + cache_read_input_tokens; tokensOut is output_tokens. Check with
+    the real command what the record holds across turns of one session (per turn or running
+    total) and make the event's numbers running totals either way. Use the haiku model for any
+    real call, and say in the handoff entry what you saw.
+  - Codex: from the usage its `--json` stream reports at the end of a turn, if it reports one
+    (look at a real stream). If it reports none, null.
+  - The scripted agent: 1200 in and 300 out for each turn, so examples have numbers.
+  Unit tests for each adapter's numbers from recorded lines.
+
+1.3 A failed and a stopped task also get a result (today only a done one may): summary "" when
+  there is none, the proofs as far as they were checked, and the usage, agent, times and cost.
+  Change the hub's move and @spot/core's `apply` for "finish" as needed, with tests. The sender
+  must see the numbers for a run that failed or was stopped.
+
+1.4 The note. The receiver may write one line to the sender after the run has ended.
+  - Hub: PUT /tasks/:id/note { note } : the receiver only, only when the task is done, failed or
+    stopped; it sets result.note and tells both people's desks through the usual event. 403 for
+    anyone else, 409 in any other status.
+  - Desk: PUT /api/tasks/:id/note, passed on to the hub. Add both to design sections 5 and 6 and
+    to docs/plugins.md where the API is listed.
+
+--- 2. The mock first ---
+
+Add to design/mockup.html, screenshot, look, and only then build: the receipt on a run's screen
+(done, with the DONE stamp); the receipt in the box opened from Sent (failed, with numbers and no
+stamp); a run waiting for a proof with the NOT DONE stamp; a Large card with each stamp.
+
+--- 3. The receipt ---
+
+3.1 A new part, parts/Receipt.tsx. It is a paper slip like a till receipt: fill --paper, ink
+  text, the ink outline on its top and sides, and a zigzag bottom edge that the outline follows
+  (draw the edge with an SVG or a clip-path; no see-through, no gradient, no soft shadow). Lines
+  are in the mono font, 13px, each a label on the left and a value on the right with a dotted
+  leader between. Width: as wide as the column it stands in, at most 360px.
+  From top to bottom:
+    the task's title (title font, 16px, up to two lines)
+    the day and time it ended, as "3 Dec 2026, 14:05" (the viewer's local time)
+    a dashed rule
+    Agent ......... Claude Code
+    Model ......... haiku              (left out when null)
+    Worked ........ 1 min 12 s
+    Start to end .. 14 min
+    Turns ......... 3
+    Tokens in ..... 48,210             ("-" when null)
+    Tokens out .... 2,115              ("-" when null)
+    a dashed rule
+    one line for each proof: its small icon and name, and at the right a check when it held, a
+      cross when it did not            (the whole block left out when there are none)
+    one line for each file handed back: a paperclip and the file's name; pressing it opens the
+      file as pressing the paperclip does today   (left out when there are none)
+    a dashed rule
+    Cost .......... $0.06              (title font, 20px; "-" when the agent reports no cost)
+    the note, see 3.3
+  Durations read "45 s", "1 min 12 s", "14 min", "2 h 5 min". Numbers have thousands commas.
+  Old tasks with no usage show "-" for Worked, Turns and the tokens.
+
+3.2 Where it stands. It is shown for a task whose run has ended (done, failed, stopped), to both
+  people, with the same content:
+  - The receiver: on the run's screen, in the right column under the Prompt slip.
+  - The sender: in the box opened from Sent on such a task, in place of what the box shows today
+    for the summary's cost and the files handed back (the summary itself stays where it is). The
+    bare paperclip there goes: the receipt's file lines replace it. docs/follow-ups.md has an item
+    saying a file handed back shows no name: mark it done.
+  - While a run is still going, the run's screen shows nothing new: the chips at its top stay.
+  The receiver's dashboard and the sender's Sent do not show the receipt on cards.
+
+3.3 The note. At the bottom of the receipt:
+  - The receiver, when there is no note: a one-line field in the receipt with the placeholder
+    "A line for <sender's name>" and a small round ink arrow button; Enter or the button saves it.
+    When there is one: the note in the body font, italic, with a small edit tile that turns it
+    back into the field.
+  - The sender: the note in the body font, italic, under the words "from <receiver's name>" in the
+    hand-written style the box already uses for "from" and "to" (colour --hand). Nothing when "".
+
+--- 4. The stamp ---
+
+4.1 A new part, parts/Stamp.tsx: a rubber stamp as a sticker. A rounded rectangle (radius 8px)
+  with the ink outline doubled (an inner line 2px inside the edge), turned -8 degrees, the words in
+  the title font, capitals, letter-spacing 2px, ink on a solid fill:
+    "DONE"      fill --mint
+    "NOT DONE"  fill --red
+  Two sizes: large (the words 30px) and small (15px). No see-through fill, no texture.
+
+4.2 When each is shown.
+  - DONE: the task is done (the run's state is done; this includes a proof accepted by hand).
+  - NOT DONE: the run is waiting for a proof (state needs-proof): the agent said it was done and
+    a proof did not hold.
+  - Failed, stopped and every other state: no stamp.
+
+4.3 Where.
+  - Large, on the receipt (DONE only, since the receipt exists only after the end): over its lower
+    right corner, placed so that it covers no word and no number (leave it room beside the Cost
+    line).
+  - Large, on The Definition of Done slip of the run's screen when the run waits for a proof
+    (NOT DONE), over the slip's lower right corner, covering no words.
+  - Small, on the card in the Large view of the Dashboard and of Sent, at the right end of the
+    card's third line. Not in Thumbnails or List: the state tile says it there.
+
+4.4 It lands. When a task or run you are looking at turns done, or turns to waiting for a proof,
+  while the screen is open, the stamp comes down once: from 2.2 times its size and -20 degrees to
+  its own size and -8 degrees in 220ms, with a small overshoot, and then stays. It is solid the
+  whole way (size and turn only, never see-through). A stamp already there when the screen opens
+  does not move. With prefers-reduced-motion it never moves. No sound.
+
+--- 5. Tests and records ---
+
+- Unit tests: the usage a run adds up (two turns with a wait between them: the wait is not in
+  workMs); the result of a failed and of a stopped task; the note's rules at the hub (who, when);
+  the receipt's lines for a full result, for null tokens and cost, and for an old result; duration
+  and number formats; when each stamp shows and when it lands; the note's field for the receiver
+  and its text for the sender.
+- Mouse tests: a run to done with the scripted agent, then the receipt on the run's screen with
+  its numbers and the DONE stamp; the receiver writes a note; the sender opens the task on Sent
+  and sees the same receipt with the note; a run with [noproof] shows NOT DONE.
+- The examples of tools/examples.mjs: give the done example with a file a note ("Notes are in the
+  file. The upgrade guide still needs a human.").
+- All checks in AGENTS.md pass.
+- Look at it by mouse at 1440x900 and 1100x700 in your own demo. Screenshot at 1440x900 and
+  record in .docs/VISUAL_IMPROVEMENTS.md under today's date heading with a one-line caption each
+  (files .docs/visual/<today>-s12-<name>.png): the receipt on a run's screen; the receipt in the
+  sender's box with a note; NOT DONE on a run waiting for a proof; the Dashboard in Large with
+  both stamps.
+- docs/plan/design.md: sections 4 (types), 5 and 6 (routes), 7 (what a run measures) and 8 (the
+  receipt and the stamp) describe what now exists; add to section 12 the owner's words above and
+  one line for each thing done. docs/guide.md likewise.
+- docs/follow-ups.md for what you saw and left. Your entry at the end of docs/handoff.md.

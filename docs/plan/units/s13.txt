@@ -1,0 +1,104 @@
+UNIT S13: pass it on
+
+The owner picked this from a list of ideas on 2026-12-03. The idea as offered:
+  "Pass it on: drag a task onto another face to forward it."
+The owner: "And I like #6".
+
+Units S10 to S12 changed the screens just before you: read their handoff entries and
+docs/plan/design.md section 12 before this brief, and build on what they left. The decisions below
+are made; do not reopen them.
+
+The owner's demo runs on ports 4500, 4510 and 4511 from another copy of the repository. Leave it.
+For your own looking use: pnpm demo --ports 4530,4531,4532 --home /tmp/spot-s13
+
+--- 1. What passing is ---
+
+A person who has a waiting task in their inbox may pass it to someone else instead of running it
+or sending it back. The task stays the sender's task: only who it is with changes.
+
+1.1 @spot/core. A new action "pass" in the machine: allowed to the receiver (task.to) while the
+  status is waiting, with input { to: id }. `apply` sets `to` to the new person, keeps the status
+  waiting, and adds an event of a new kind "passed" with `by` the person who passed it and `text`
+  the new person's id. Task gains `via: id[]`: the people who have passed it on, in order, oldest
+  first ([] for every task until it is passed; an old stored task reads as []). A revise by the
+  sender after a send-back leaves `to` and `via` as they are.
+  Rules, each with a test: not to yourself; not to the task's sender; only a person on the hub;
+  only while waiting; the same person may get it again later (a task may go round).
+
+1.2 The hub. POST /tasks/:id/pass { to } : 200 with the task; 403 when you are not its receiver;
+  409 when it is not waiting; 400 for a `to` the rules refuse. The old receiver, the new receiver
+  and the sender are all told through the usual event, so the task leaves one inbox, lands in the
+  other and the sender's card changes without a reload. Files: the new receiver can read the
+  task's attachments from then on, and the old receiver no longer can (test both).
+
+1.3 The desk. POST /api/tasks/:id/pass { to }, passed on to the hub. The new receiver's desk
+  lights its inbox spot as for any new task. Add both routes to design sections 5 and 6 and to
+  docs/plugins.md where the API is listed; plugins get `spot.api` for it like the rest.
+
+--- 2. The mock first ---
+
+Add to design/mockup.html, screenshot, look, and only then build: the inbox while a card is being
+dragged (the faces in the bar, one of them lit as the target); the task box with the pass button
+pressed (the row of faces); a card on Sent and the box showing "via".
+
+--- 3. The screens ---
+
+3.1 By dragging, in the inbox. An inbox card can be picked up with the mouse (HTML drag and drop;
+  the cursor stays the arrow). While a card is being dragged, the right side of the inbox's top
+  bar shows the words "pass to" in the hand-written style the box uses for "from" and "to" (colour
+  --hand does not read on the bar's dark fill: use --line there), then the small faces (32px) of
+  everyone who may receive it: everyone on the hub except you and the task's sender, in the order
+  the new-task box lists people. Each has its name as `title`. A face under the dragged card
+  grows to 40px and gets a mint ring (a 3px mint line outside its ink outline). Dropping the card
+  on a face passes the task to that person; dropping it anywhere else does nothing. The faces go
+  when the drag ends. When more faces than fit, the row scrolls sideways inside the bar.
+  With nobody to pass to (only you and the sender on the hub) nothing shows and nothing happens.
+
+3.2 By pressing, in the task box opened from the inbox. Beside the send-back button a third round
+  button of the same size: paper fill, the icon IconArrowForwardUp (or the nearest in the installed
+  version; say which), `title` and `aria-label` "Pass it on". Pressing it shows, in the place the
+  "Why?" slot takes for sending back, a row with the words "pass to" in the hand-written style and
+  the same faces as 3.1 at the size the new-task box uses, each with its name under it. Pressing a
+  face passes the task and closes the box. Pressing the button again puts the row away. The run and
+  send-back buttons work as before; opening the send-back slot puts the pass row away and the
+  other way round. With nobody to pass to, the button is not shown.
+
+3.3 After a pass. The card leaves the inbox at once. No question is asked and no reason is
+  written. A pass that the hub refuses puts the card back and shows the hub's words the way the
+  box shows a failed send today.
+
+3.4 Showing who passed it. Wherever a card or the box shows who a task is from or with, a passed
+  task also shows who it went through:
+  - In the box (every use): after the person, the word "via" in the hand-written style and the
+    small faces of the people in `via`, in order, each with its name as `title`.
+  - On the inbox card: after the sender's face, a small forward arrow (IconArrowForwardUp, 16px)
+    when `via` is not empty, with `title` "Passed on by <names, in order, comma separated>".
+  - On the sender's Sent card (Large view): the face is the person it is with now; the same small
+    arrow and title when `via` is not empty. List view: the arrow before the name.
+  Nothing else changes for the sender: the task stays in the same lane of Sent.
+
+3.5 Nothing more: no passing from the Dashboard or of a task that has started, no note with a
+  pass, no undo button (the person who got it can pass it back), no team inbox.
+
+--- 4. Tests and records ---
+
+- Unit tests: the machine's rules of 1.1; the hub's answers and who is told; the files rule; the
+  desk route; the drag (dragstart shows the faces, dragover lights one, drop passes, dragend puts
+  them away); the box's pass button and row; "via" in the box and on the cards.
+- Mouse tests (Playwright, three desks if the harness has two: add a third person joined to the
+  hub directly, as tools/seed-demo.mjs does): pass a task from Ash's inbox to Bob by dragging it
+  onto Bob's face (real mouse moves: page.mouse or dragTo); it leaves Ash's inbox and is in Bob's;
+  the sender's Sent card shows Bob; Bob opens it and the box shows "via Ash"; pass one with the
+  box's button.
+- The examples of tools/examples.mjs: one waiting task in Ash's inbox has been passed on (Mo sent
+  it to Priya, Priya passed it to Ash), so "via" shows from the start. Use the task "Bump the SDK
+  to 4.2" for it.
+- All checks in AGENTS.md pass.
+- Look at it by mouse at 1440x900 and 1100x700 in your own demo. Screenshot at 1440x900 and
+  record in .docs/VISUAL_IMPROVEMENTS.md under today's date heading with a one-line caption each
+  (files .docs/visual/<today>-s13-<name>.png): the inbox mid-drag; the box with the pass row; the
+  box with "via"; Sent with a passed task.
+- docs/plan/design.md: sections 4 (the move table and types), 5, 6 and 8 describe what now exists;
+  add to section 12 the owner's words above and one line for each thing done. docs/guide.md
+  likewise.
+- docs/follow-ups.md for what you saw and left. Your entry at the end of docs/handoff.md.

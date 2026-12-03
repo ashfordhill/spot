@@ -1,0 +1,60 @@
+UNIT S14: review of the receipt, the stamp and passing on
+
+Units S12 and S13 added three things the owner picked on 2026-12-03: the receipt, the stamp, and
+passing a task on. Their briefs (docs/plan/units/s12.txt and s13.txt) quote the owner's words:
+read both, then their handoff entries, then docs/plan/design.md section 12. You did not write that
+code. Your job is to use the three things as the owner will, on real work, find what is wrong or
+would disappoint, and fix it.
+
+The owner's demo runs on ports 4500, 4510 and 4511 from another copy of the repository. Leave it.
+Use your own: pnpm demo --ports 4530,4531,4532 --home /tmp/spot-s14
+
+1. Review the code of S12 and S13 first (git log since the commit before S12's first): the usage
+   a run adds up, the result of failed and stopped tasks, the note's and the pass's rules at the
+   hub (who may, when, what others can read afterwards), the file rule after a pass, old stored
+   rows. Look for a way to read or change a task you should not be able to. Fix what you find,
+   with a test for each.
+
+2. By use, with the scripted agent, by mouse in a real browser at 1920x1080, 1440x900 and
+   1100x700, screenshotting and looking at each picture:
+   a. Run a task to done; the receipt on the run's screen; write a note; the sender's box shows
+      the same receipt and the note. Is every number right against the run's log and clock?
+   b. A run that fails and one that is stopped: both people see the numbers; no stamp.
+   c. A run with [noproof]: NOT DONE; accept the proof by hand: DONE lands once, and does not
+      land again when you come back to the screen.
+   d. The Dashboard and Sent in Large: the small stamps; nothing covered or cut off.
+   e. Pass a task by dragging it onto a face, and by the box's button; pass it on again from the
+      second person to a third; the sender's card follows; "via" shows the chain in order.
+   f. Try to break passing: drop on empty space, on your own card, press Escape mid-drag, pass
+      while the sender withdraws it, pass a task whose box is open in another tab, twelve people
+      on the hub (tools/seed-demo.mjs) so the faces must scroll.
+   g. A title of 120 characters and a name of 24 on the receipt and in the "via" row.
+
+3. By use with the real agent, Claude Code with the haiku model, once: a task that makes a small
+   file in a folder under /tmp and hands it back. Is the receipt right: Worked, Turns, Tokens in
+   and out, Cost, the file's name; does the sender see the same? Put the picture in the record.
+   If Codex is installed, the same once with Codex, and say what its receipt shows for tokens and
+   cost.
+
+4. Judge the look against the owner's words and the rest of Spot, and write the answers in
+   docs/plan/look-review-3.md with the picture that shows each:
+   - Does the receipt read as a small paper slip, and tell "how much time/tokens/cost the agent
+     executing the task took" at a glance, for both viewers?
+   - Is the stamp "a big DONE rubber stamp" that "lands on the card", and is NOT DONE red?
+   - Is passing on obvious enough to find without being told, and quiet when not in use?
+   - Do the three still look like the same hand drew them: the two families of surface, ink
+     outlines, hard shadows, the title font, orange only for "this needs you", the arrow cursor?
+   - Is anything a "useless option" or clutter? The owner: "we don't wanna clutter the UI with
+     useless options at all".
+
+5. Fix what you find, in the code and in design/mockup.html together, with tests where behaviour
+   changes. Do not add controls, screens or settings. A matter of taste that could go either way
+   is not yours to settle: make two pictures (A as it is, B the other way) in .docs/visual/ and
+   add the question to docs/plan/look-questions.md, answerable in one word.
+
+6. Records: replace the pictures of S12 and S13 in .docs/VISUAL_IMPROVEMENTS.md that your fixes
+   made stale (same file names); add new ones under today's date heading. In docs/morning.md add,
+   under "After your first feedback", a short section "The receipt, the stamp, passing on": how to
+   see each in the demo in one line, each line ending with its picture's file name, then what was
+   tried with real agents and what was not. docs/follow-ups.md for what you left. Your entry at the
+   end of docs/handoff.md. All checks in AGENTS.md pass.
