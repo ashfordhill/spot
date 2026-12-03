@@ -1,6 +1,6 @@
 import { execFile } from "node:child_process";
 import { readFileSync, realpathSync, statSync } from "node:fs";
-import { isAbsolute, relative, resolve, sep } from "node:path";
+import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import type { Proof, ProofKind } from "@spot/core";
 
 /*
@@ -64,6 +64,14 @@ export function fileChecker(path: string): ProofChecker {
       }
     },
   };
+}
+
+/**
+ * The desk's own checker: the file `<home>/fake-pr-state` with SPOT_FAKE_AGENT=1, `gh` otherwise.
+ * SPOT_SCRIPTED_AGENT=1 changes nothing here: it only adds the scripted agent.
+ */
+export function deskChecker(home: string, env: NodeJS.ProcessEnv = process.env): ProofChecker {
+  return env.SPOT_FAKE_AGENT === "1" ? fileChecker(join(home, "fake-pr-state")) : ghChecker();
 }
 
 /** What a `SPOT: done` report names. */

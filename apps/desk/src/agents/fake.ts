@@ -4,13 +4,16 @@ import { join } from "node:path";
 import type { AgentAdapter, AgentEvent, AgentSession, Refusal, StartOptions } from "./types.ts";
 
 /*
- * The scripted agent (`fake`): what every test uses, registered only when SPOT_FAKE_AGENT=1.
+ * The scripted agent (`fake`): what every test uses, registered only when SPOT_SCRIPTED_AGENT=1 or
+ * SPOT_FAKE_AGENT=1 (registry.ts).
  *
  * Each turn it gives `session`, `text` "Looking at the task.", `tool` "Read README.md" and
  * `turn-end`, SPOT_FAKE_DELAY ms (30) apart, and costs 0.01. On its first turn a mark in the first
- * message decides how the turn ends ([ask], [deny], [fail], [crash], [silent], [slow], [noproof]);
- * every other turn, and a first turn with no mark, is done, with the proofs the message asks for.
- * With permission "read" (asking) it answers "You asked: <the last line of the message>".
+ * message decides how the turn ends ([ask], [deny], [fail], [crash], [silent], [slow], [noproof]),
+ * or that it does not end: [hold] says its two lines and then waits, saying "Heard: …" for what it
+ * is told, until it is stopped. Every other turn, and a first turn with no mark, is done, with the
+ * proofs the message asks for. With permission "read" (asking) it answers "You asked: <the last
+ * line of the message>".
  */
 
 export const FAKE_MODEL = "fake-1";
@@ -56,6 +59,8 @@ export function fakeAgent(options: { delayMs?: number } = {}): FakeAgent {
       let stopped = false;
       let timer: NodeJS.Timeout | null = null;
       let wake: (() => void) | null = null;
+      /** While a [hold] turn waits: what wakes it (being told something, or stopped). */
+      let rouse: (() => void) | null = null;
       const heard: string[] = [];
 
       /** Waits `ms`, or less when stopped. */
@@ -100,6 +105,19 @@ export function fakeAgent(options: { delayMs?: number } = {}): FakeAgent {
 
           let last: AgentEvent;
           const mark = (name: string) => firstTurn && !read && mem.first.includes(`[${name}]`);
+          if (mark("hold")) {
+            // Its two lines are said; the turn never ends, and only a stop takes it away.
+            while (!stopped) {
+              for (const text of heard.splice(0)) yield { type: "text", text: `Heard: ${text}` };
+              if (stopped) return;
+              await new Promise<void>((resolve) => {
+                rouse = resolve;
+                if (stopped || heard.length > 0) resolve();
+              });
+              rouse = null;
+            }
+            return;
+          }
           if (read) last = end(answer);
           else if (mark("ask")) last = end(ASK);
           else if (mark("deny") && start.allow.length === 0) {
@@ -131,6 +149,7 @@ export function fakeAgent(options: { delayMs?: number } = {}): FakeAgent {
         events: turn(),
         send(text) {
           heard.push(text);
+          rouse?.();
         },
         stop() {
           stopped = true;
@@ -139,6 +158,7 @@ export function fakeAgent(options: { delayMs?: number } = {}): FakeAgent {
           const resolve = wake;
           wake = null;
           resolve?.();
+          rouse?.();
         },
       };
     },

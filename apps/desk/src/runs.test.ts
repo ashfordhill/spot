@@ -432,6 +432,46 @@ describe("a run", () => {
   });
 });
 
+describe("[hold]", () => {
+  it("says two lines, then never ends until the run is stopped", async () => {
+    const task = await send(["file"]);
+    const run = await execute(task, "Keep at it.\n\n[hold]");
+    await eventually(async () => expect(await logOf(run.id)).toHaveLength(2));
+    expect((await logOf(run.id)).map((line) => [line.kind, line.text])).toEqual([
+      ["agent", "Looking at the task."],
+      ["tool", "Read README.md"],
+    ]);
+    // Many of its steps later, it is still going and has said nothing more.
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    expect((await getRun(bob, run.id)).state).toBe("running");
+    expect(await logOf(run.id)).toHaveLength(2);
+    expect(fake.running()).toBe(1);
+
+    // It hears what it is told, and still does not end.
+    expect((await say(run.id, "Any news?")).statusCode).toBe(204);
+    await eventually(async () =>
+      expect(await logOf(run.id)).toContainEqual(
+        expect.objectContaining({ kind: "agent", text: "Heard: Any news?" }),
+      ),
+    );
+    expect((await getRun(bob, run.id)).state).toBe("running");
+
+    const stopped = await call(bob.desk, "POST", `/api/runs/${run.id}/stop`);
+    expect(stopped.json<Run>()).toMatchObject({ state: "stopped" });
+    await senderSees(task.id, (t) => expect(t.status).toBe("stopped"));
+    await eventually(() => expect(fake.running()).toBe(0));
+  });
+
+  it("holds only on the first turn: carried on after a stop, the run is done", async () => {
+    const task = await send();
+    const run = await execute(task, "Keep at it.\n\n[hold]");
+    await eventually(async () => expect(await logOf(run.id)).toHaveLength(2));
+    await call(bob.desk, "POST", `/api/runs/${run.id}/stop`);
+    expect((await say(run.id, "Finish it now.")).statusCode).toBe(204);
+    await reach(run.id, "done");
+  });
+});
+
 describe("proofs", () => {
   it("holds a run without its pull request until it is done by hand", async () => {
     const task = await send(["pr-open"]);

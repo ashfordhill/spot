@@ -1,6 +1,6 @@
 import { mkdirSync } from "node:fs";
 import { homedir } from "node:os";
-import { isAbsolute, join, resolve } from "node:path";
+import { isAbsolute, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   AskBody,
@@ -32,7 +32,7 @@ import { HubClient, HubLink } from "./hub-client.ts";
 import { Mirror } from "./mirror.ts";
 import { Plugins } from "./plugins/loader.ts";
 import { clientScript, tokensSheet } from "./plugins/page.ts";
-import { fileChecker, ghChecker, type ProofChecker } from "./proofs.ts";
+import { deskChecker, type ProofChecker } from "./proofs.ts";
 import { type DeskContext, Runs } from "./runs.ts";
 import { hasScreens, sendFileIn, sendStatic } from "./static.ts";
 import { Store } from "./store.ts";
@@ -59,8 +59,8 @@ export type DeskOptions = {
   /** Where the desk says what happens to its link with the hub and its plugins. Default: nowhere. */
   log?: (line: string) => void;
   /**
-   * More agents, added to Claude Code, Codex and (when SPOT_FAKE_AGENT=1) the scripted agent. One
-   * with the id of another takes its place.
+   * More agents, added to Claude Code, Codex and (when SPOT_SCRIPTED_AGENT=1 or SPOT_FAKE_AGENT=1)
+   * the scripted agent. One with the id of another takes its place.
    */
   agents?: AgentAdapter[];
   /**
@@ -98,9 +98,7 @@ export async function buildDesk(options: DeskOptions): Promise<FastifyInstance> 
   let link: HubLink | null = null;
   let joining = false;
   const agents = new AgentRegistry([...builtInAgents(), ...(options.agents ?? [])]);
-  const checker =
-    options.proofs ??
-    (process.env.SPOT_FAKE_AGENT === "1" ? fileChecker(join(home, "fake-pr-state")) : ghChecker());
+  const checker = options.proofs ?? deskChecker(home);
 
   // ── what the screens are told ─────────────────────────────────────────────
 

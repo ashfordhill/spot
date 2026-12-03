@@ -7,12 +7,19 @@ import type { AgentAdapter } from "./types.ts";
 
 /*
  * The agents a desk knows: Claude Code and Codex always (whether they are installed or not), the
- * scripted agent when SPOT_FAKE_AGENT=1, and those given to `buildDesk` or registered by plugins.
- * One registered with the id of another takes its place.
+ * scripted agent when SPOT_SCRIPTED_AGENT=1 or SPOT_FAKE_AGENT=1, and those given to `buildDesk` or
+ * registered by plugins. One registered with the id of another takes its place.
+ *
+ * SPOT_SCRIPTED_AGENT=1 only adds the scripted agent (the demo's examples run with it while real
+ * agents do the rest); SPOT_FAKE_AGENT=1 also reads pull requests from a file (app.ts).
  */
 
+/** True when the scripted agent is one of the desk's own agents. */
+const scriptedAgentWanted = (env: NodeJS.ProcessEnv = process.env): boolean =>
+  env.SPOT_SCRIPTED_AGENT === "1" || env.SPOT_FAKE_AGENT === "1";
+
 export function builtInAgents(env: NodeJS.ProcessEnv = process.env): AgentAdapter[] {
-  return [claudeCode(), codex(), ...(env.SPOT_FAKE_AGENT === "1" ? [fakeAgent()] : [])];
+  return [claudeCode(), codex(), ...(scriptedAgentWanted(env) ? [fakeAgent()] : [])];
 }
 
 export class AgentRegistry {
