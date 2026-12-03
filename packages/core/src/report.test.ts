@@ -1,0 +1,148 @@
+import { describe, expect, it } from "vitest";
+import { buildRunPrompt, parseReport } from "./report.ts";
+
+describe("buildRunPrompt", () => {
+  it("writes the whole first message for an empty prompt, two proofs and two attachments", () => {
+    const text = buildRunPrompt({
+      task: {
+        title: "Fix the flaky checkout test",
+        done: { text: "The checkout test passes 50 runs in a row.", proofs: ["pr-open", "file"] },
+      },
+      senderName: "BobBobber",
+      prompt: "  \n ",
+      attachmentPaths: [
+        "/home/b/.spot/tasks/t1/in/trace.txt",
+        "/home/b/.spot/tasks/t1/in/load.csv",
+      ],
+      outFolder: "/home/b/.spot/tasks/t1/out",
+    });
+    expect(text).toBe(
+      [
+        "# Task: Fix the flaky checkout test",
+        "From BobBobber, sent through Spot.",
+        "",
+        "No prompt was written. Work from the title and The Definition of Done.",
+        "",
+        "## The Definition of Done",
+        "The checkout test passes 50 runs in a row.",
+        "- A pull request must be open.",
+        "- A file must be handed back.",
+        "",
+        "## Attachments",
+        "- /home/b/.spot/tasks/t1/in/trace.txt",
+        "- /home/b/.spot/tasks/t1/in/load.csv",
+        "",
+        "## How to finish",
+        "When The Definition of Done is met, end your last message with these lines:",
+        "SPOT: done",
+        "SUMMARY: <one or two sentences>",
+        "PR: <the pull request's address>",
+        "FILE: <path> (one line for each file handed back; put the files in /home/b/.spot/tasks/t1/out)",
+        "If you cannot go on without the person, end with:",
+        "SPOT: ask",
+        "QUESTION: <what you need from them>",
+        "If the task cannot be done, end with:",
+        "SPOT: failed",
+        "REASON: <why>",
+      ].join("\n"),
+    );
+  });
+
+  it("keeps a written prompt, leaves out attachments when there are none, asks for a link", () => {
+    const text = buildRunPrompt({
+      task: { title: "Docs", done: { text: "The page is up.", proofs: ["link", "pr-merged"] } },
+      senderName: "Lady Allady",
+      prompt: "Write the export docs.",
+      attachmentPaths: [],
+      outFolder: "/out",
+    });
+    expect(text).toContain("\n\nWrite the export docs.\n\n## The Definition of Done\n");
+    expect(text).toContain(
+      "The page is up.\n- A link must be given.\n- A pull request must be merged.\n\n## How to finish",
+    );
+    expect(text).not.toContain("## Attachments");
+    expect(text).not.toContain("FILE:");
+    expect(text).toContain("PR: <the pull request's address>\nLINK: <address>\n");
+  });
+});
+
+describe("parseReport", () => {
+  it("reads done with every kind of line", () => {
+    const text = [
+      "I added the limiter and its tests.",
+      "",
+      "SPOT: done",
+      "SUMMARY: Added a 60-a-minute limit to every /feed route.",
+      "PR: https://github.com/acme/feed/pull/12",
+      "FILE: /home/b/out/report.md",
+      "FILE: /home/b/out/load.csv",
+      "LINK: https://ci.example.com/run/9",
+    ].join("\n");
+    expect(parseReport(text)).toEqual({
+      kind: "done",
+      summary: "Added a 60-a-minute limit to every /feed route.",
+      prs: ["https://github.com/acme/feed/pull/12"],
+      files: ["/home/b/out/report.md", "/home/b/out/load.csv"],
+      links: ["https://ci.example.com/run/9"],
+    });
+  });
+
+  it("reads done with nothing but the word", () => {
+    expect(parseReport("SPOT: done")).toEqual({
+      kind: "done",
+      summary: "",
+      prs: [],
+      files: [],
+      links: [],
+    });
+  });
+
+  it("reads ask", () => {
+    expect(parseReport("Which one?\r\n  SPOT: ask\r\nQUESTION: May I add a fake timer?")).toEqual({
+      kind: "ask",
+      question: "May I add a fake timer?",
+    });
+  });
+
+  it("reads failed", () => {
+    expect(parseReport("SPOT: failed\nREASON: The repository is archived.")).toEqual({
+      kind: "failed",
+      reason: "The repository is archived.",
+    });
+  });
+
+  it("gives none without a SPOT line, or with a word it does not know", () => {
+    expect(parseReport("I am done.\nSUMMARY: all good")).toEqual({ kind: "none" });
+    expect(parseReport("")).toEqual({ kind: "none" });
+    expect(parseReport("SPOT: finished\nSUMMARY: all good")).toEqual({ kind: "none" });
+  });
+
+  it("reads the last of two SPOT lines and only the lines after it", () => {
+    const text = [
+      "SPOT: ask",
+      "QUESTION: Shall I go on?",
+      "PR: https://example.com/old",
+      "You said yes, so:",
+      "SPOT: done",
+      "SUMMARY: Went on.",
+    ].join("\n");
+    expect(parseReport(text)).toEqual({
+      kind: "done",
+      summary: "Went on.",
+      prs: [],
+      files: [],
+      links: [],
+    });
+  });
+
+  it("ignores text after the report", () => {
+    const text = [
+      "SPOT: failed",
+      "REASON: No access to the bucket.",
+      "",
+      "Let me know if you want me to try another way.",
+      "Thanks!",
+    ].join("\n");
+    expect(parseReport(text)).toEqual({ kind: "failed", reason: "No access to the bucket." });
+  });
+});

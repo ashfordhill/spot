@@ -1,0 +1,272 @@
+import { z } from "zod";
+
+/*
+ * Every shape Spot passes around (design sections 4, 5 and 6), as zod schemas. Each schema has a
+ * type of the same name, inferred from it.
+ */
+
+const id = z.string().min(1);
+const time = z.string().min(1);
+const cost = z.number().nonnegative().nullable();
+
+// ── people ───────────────────────────────────────────────────────────────────
+
+export const Colour = z.enum(["lilac", "yellow", "pink", "peach", "aqua", "mint", "sky"]);
+export type Colour = z.infer<typeof Colour>;
+export const colours: readonly Colour[] = Colour.options;
+
+export const Avatar = z.object({ seed: z.string().min(1).max(200), colour: Colour });
+export type Avatar = z.infer<typeof Avatar>;
+
+/** 1..24 characters once trimmed. Unique on a hub without regard to case. */
+export const Name = z.string().trim().min(1).max(24);
+
+export const Person = z.object({ id, name: Name, avatar: Avatar, joinedAt: time });
+export type Person = z.infer<typeof Person>;
+
+// ── the task ─────────────────────────────────────────────────────────────────
+
+export const ProofKind = z.enum(["pr-open", "pr-merged", "file", "link"]);
+export type ProofKind = z.infer<typeof ProofKind>;
+
+export const DefinitionOfDone = z.object({
+  text: z.string().trim().min(1).max(2000),
+  proofs: z
+    .array(ProofKind)
+    .refine((kinds) => new Set(kinds).size === kinds.length, "Each proof may be asked for once."),
+});
+export type DefinitionOfDone = z.infer<typeof DefinitionOfDone>;
+
+/** A file's name as it was uploaded: no folders in it. */
+export const FileName = z
+  .string()
+  .trim()
+  .min(1)
+  .max(255)
+  .refine(
+    (name) => !/[/\\\0]/.test(name) && name !== "." && name !== "..",
+    "A file name has no slashes in it.",
+  );
+
+export const FileRef = z.object({
+  id,
+  name: FileName,
+  size: z.number().int().nonnegative(),
+  mime: z.string(),
+});
+export type FileRef = z.infer<typeof FileRef>;
+
+/** `value` is a URL, or a file id for "file". */
+export const Proof = z.object({ kind: ProofKind, value: z.string(), ok: z.boolean() });
+export type Proof = z.infer<typeof Proof>;
+
+export const TaskResult = z.object({
+  summary: z.string(),
+  proofs: z.array(Proof),
+  costUsd: cost,
+  model: z.string().nullable(),
+});
+export type TaskResult = z.infer<typeof TaskResult>;
+
+export const TaskStatus = z.enum([
+  "waiting",
+  "rejected",
+  "withdrawn",
+  "running",
+  "done",
+  "failed",
+  "stopped",
+]);
+export type TaskStatus = z.infer<typeof TaskStatus>;
+
+export const Need = z.enum(["input", "permission", "proof"]);
+export type Need = z.infer<typeof Need>;
+
+export const TaskEventKind = z.enum([
+  "sent",
+  "revised",
+  "rejected",
+  "withdrawn",
+  "started",
+  "done",
+  "failed",
+  "stopped",
+]);
+export type TaskEventKind = z.infer<typeof TaskEventKind>;
+
+export const TaskEvent = z.object({ at: time, by: id, kind: TaskEventKind, text: z.string() });
+export type TaskEvent = z.infer<typeof TaskEvent>;
+
+export const Title = z.string().trim().min(1).max(120);
+export const Prompt = z.string().max(20000);
+
+export const Task = z.object({
+  id,
+  from: id,
+  to: id,
+  title: Title,
+  prompt: Prompt,
+  done: DefinitionOfDone,
+  files: z.array(FileRef),
+  status: TaskStatus,
+  needs: Need.nullable(),
+  runPrompt: Prompt.nullable(),
+  result: TaskResult.nullable(),
+  costUsd: cost,
+  events: z.array(TaskEvent),
+  createdAt: time,
+  updatedAt: time,
+});
+export type Task = z.infer<typeof Task>;
+
+// ── the hub's request bodies (design section 5) ─────────────────────────────
+
+/** `avatar` may be left out: the hub then draws the default face for the name. */
+export const JoinBody = z.object({ invite: z.string(), name: Name, avatar: Avatar.optional() });
+export type JoinBody = z.infer<typeof JoinBody>;
+
+export const JoinResult = z.object({ token: z.string(), person: Person });
+export type JoinResult = z.infer<typeof JoinResult>;
+
+export const PatchMeBody = z.object({ name: Name.optional(), avatar: Avatar.optional() });
+export type PatchMeBody = z.infer<typeof PatchMeBody>;
+
+const fileIds = z.array(id).max(100).default([]);
+
+export const SendBody = z.object({
+  to: id,
+  title: Title,
+  prompt: Prompt.default(""),
+  done: DefinitionOfDone,
+  fileIds,
+});
+export type SendBody = z.infer<typeof SendBody>;
+
+export const ReviseBody = z.object({
+  title: Title,
+  prompt: Prompt.default(""),
+  done: DefinitionOfDone,
+  fileIds,
+});
+export type ReviseBody = z.infer<typeof ReviseBody>;
+
+export const RejectBody = z.object({ reason: z.string().trim().min(1).max(2000) });
+export type RejectBody = z.infer<typeof RejectBody>;
+
+export const StartBody = z.object({ runPrompt: Prompt });
+export type StartBody = z.infer<typeof StartBody>;
+
+export const ProgressBody = z.object({ needs: Need.nullable(), costUsd: cost.default(null) });
+export type ProgressBody = z.infer<typeof ProgressBody>;
+
+export const Outcome = z.enum(["done", "failed", "stopped"]);
+export type Outcome = z.infer<typeof Outcome>;
+
+export const FinishBody = z.object({
+  outcome: Outcome,
+  summary: z.string().default(""),
+  proofs: z.array(Proof).default([]),
+  costUsd: cost.default(null),
+  model: z.string().nullable().default(null),
+});
+export type FinishBody = z.infer<typeof FinishBody>;
+
+/** The query of `POST /files`. */
+export const UploadQuery = z.object({ name: FileName });
+export type UploadQuery = z.infer<typeof UploadQuery>;
+
+/** Every error the hub and the desk answer with. */
+export const ErrorBody = z.object({ error: z.string() });
+export type ErrorBody = z.infer<typeof ErrorBody>;
+
+// ── the desk (design section 6) ─────────────────────────────────────────────
+
+export const Permission = z.enum(["ask", "edits", "full"]);
+export type Permission = z.infer<typeof Permission>;
+
+export const RunState = z.enum([
+  "running",
+  "needs-input",
+  "needs-permission",
+  "needs-proof",
+  "done",
+  "failed",
+  "stopped",
+]);
+export type RunState = z.infer<typeof RunState>;
+
+export const Denied = z.object({ tool: z.string(), input: z.string() });
+export type Denied = z.infer<typeof Denied>;
+
+export const Run = z.object({
+  id,
+  taskId: id,
+  title: z.string(),
+  /** The sender's person id. */
+  from: id,
+  folder: z.string(),
+  agent: z.string(),
+  model: z.string().nullable(),
+  permission: Permission,
+  state: RunState,
+  /** Set in needs-input. */
+  question: z.string().nullable(),
+  /** Set in needs-permission. */
+  denied: z.array(Denied),
+  proofs: z.array(Proof),
+  summary: z.string().nullable(),
+  error: z.string().nullable(),
+  costUsd: cost,
+  startedAt: time,
+  endedAt: time.nullable(),
+});
+export type Run = z.infer<typeof Run>;
+
+export const LogKind = z.enum(["agent", "tool", "me", "note", "ask", "error"]);
+export type LogKind = z.infer<typeof LogKind>;
+
+export const LogLine = z.object({
+  seq: z.number().int(),
+  at: time,
+  kind: LogKind,
+  text: z.string(),
+});
+export type LogLine = z.infer<typeof LogLine>;
+
+export const AskLine = z.object({
+  seq: z.number().int(),
+  at: time,
+  who: z.enum(["me", "agent"]),
+  text: z.string(),
+  /** Still being written. */
+  open: z.boolean(),
+});
+export type AskLine = z.infer<typeof AskLine>;
+
+export const PluginSetting = z.object({ path: z.string().min(1), enabled: z.boolean() });
+export type PluginSetting = z.infer<typeof PluginSetting>;
+
+/** `Settings.parse({})` gives the defaults. */
+export const Settings = z.object({
+  agent: z.string().min(1).default("claude-code"),
+  model: z.string().nullable().default(null),
+  permission: Permission.default("edits"),
+  folders: z.array(z.string()).default([]),
+  plugins: z.array(PluginSetting).default([]),
+});
+export type Settings = z.infer<typeof Settings>;
+
+export const defaultSettings = (): Settings => Settings.parse({});
+
+/** `icon` and `view` are URLs under `/plugins/<id>/`. */
+export const PluginInfo = z.object({
+  id: z.string().regex(/^[a-z0-9-]+$/),
+  name: z.string(),
+  version: z.string(),
+  path: z.string(),
+  enabled: z.boolean(),
+  icon: z.string().nullable(),
+  view: z.string().nullable(),
+  error: z.string().nullable(),
+});
+export type PluginInfo = z.infer<typeof PluginInfo>;

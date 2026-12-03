@@ -1,0 +1,7 @@
+packages:
+  - apps/*
+  - packages/*
+
+# esbuild (via tsx and vitest) needs its postinstall to fetch the platform binary.
+allowBuilds:
+  esbuild: true
