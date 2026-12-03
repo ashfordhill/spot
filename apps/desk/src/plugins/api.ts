@@ -118,6 +118,8 @@ export class PluginRuntime {
   readonly spot: Spot;
   private readonly routes: Route[] = [];
   private readonly undo: Array<() => void> = [];
+  /** The agent sessions it started whose events have not ended: stopped when it is switched off. */
+  private readonly sessions = new Set<AgentSession>();
   private closed = false;
 
   constructor(
@@ -153,15 +155,17 @@ export class PluginRuntime {
           const id = agent ?? settings.agent;
           const adapter = host.agents.get(id);
           if (!adapter) throw new Error(`There is no agent called ${id}.`);
-          return adapter.start({
-            extraDirs: [],
-            permission: settings.permission,
-            // The saved model belongs to the saved agent; another starts with its own default.
-            model: id === settings.agent ? settings.model : null,
-            resume: null,
-            allow: [],
-            ...rest,
-          });
+          return this.keep(
+            adapter.start({
+              extraDirs: [],
+              permission: settings.permission,
+              // The saved model belongs to the saved agent; another starts with its own default.
+              model: id === settings.agent ? settings.model : null,
+              resume: null,
+              allow: [],
+              ...rest,
+            }),
+          );
         },
 
         register: (adapter) => {
@@ -223,5 +227,26 @@ export class PluginRuntime {
     this.closed = true;
     this.routes.length = 0;
     for (const undo of this.undo.splice(0).reverse()) undo();
+    for (const session of this.sessions) session.stop();
+    this.sessions.clear();
+  }
+
+  /** The session, kept until its events end, so that switching the plugin off can stop it. */
+  private keep(session: AgentSession): AgentSession {
+    const sessions = this.sessions;
+    const kept: AgentSession = {
+      events: session.events,
+      send: (text) => session.send(text),
+      stop: () => session.stop(),
+    };
+    kept.events = (async function* () {
+      try {
+        yield* session.events;
+      } finally {
+        sessions.delete(kept);
+      }
+    })();
+    sessions.add(kept);
+    return kept;
   }
 }

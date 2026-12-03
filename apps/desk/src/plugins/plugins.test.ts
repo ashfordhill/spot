@@ -750,3 +750,48 @@ describe("for a plugin's page", () => {
     }
   });
 });
+
+describe("a plugin's own agent sessions", () => {
+  // Added in the review (unit S7): a session a plugin started went on after it was switched off.
+  const starter = (work: string) =>
+    inHome("starter", manifest("starter", { main: "main.js" }), {
+      "main.js": `export function activate(spot) {
+        const session = spot.agents.start({ agent: "fake", cwd: ${JSON.stringify(work)}, prompt: "Go. [slow]" });
+        (async () => { for await (const event of session.events) {} })();
+      }`,
+    });
+
+  it("are stopped when the plugin is switched off, and when the desk closes", async () => {
+    const work = join(root, "work");
+    mkdirSync(work, { recursive: true });
+    starter(work);
+    // Slow enough that its [slow] turn (about 100 s) cannot end on its own during the test.
+    const fake = fakeAgent({ delayMs: 50 });
+    const build = async () => {
+      const desk = await buildDesk({
+        home,
+        webDist: join(root, "no-screens"),
+        hubRetryMs: 100,
+        agents: [fake],
+      });
+      desks.push(desk);
+      return desk;
+    };
+
+    const desk = await build();
+    await eventually(() => expect(fake.running()).toBe(1));
+    const off = await desk.inject({
+      method: "PATCH",
+      url: "/api/plugins/starter",
+      payload: { enabled: false },
+    });
+    expect(off.statusCode).toBe(200);
+    await eventually(() => expect(fake.running()).toBe(0));
+
+    await desk.inject({ method: "PATCH", url: "/api/plugins/starter", payload: { enabled: true } });
+    await eventually(() => expect(fake.running()).toBe(1));
+    await desk.close();
+    desks = desks.filter((one) => one !== desk);
+    await eventually(() => expect(fake.running()).toBe(0));
+  });
+});

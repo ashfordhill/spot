@@ -54,9 +54,10 @@ The tile shows while the plugin is on and has no error.
 **`main`**: an ES module the desk imports when it starts and when the plugin is switched on. It
 exports `activate(spot)`, which may be async (the desk waits up to 10 s for it), and may export
 `deactivate()`, called when the plugin is switched off, removed, or the desk stops (5 s). After
-`deactivate`, the desk takes away every route, listener and agent the plugin added. The module is
-imported afresh each time it is switched on, so a changed `main` is used without restarting the
-desk (modules it imports itself are not).
+`deactivate`, the desk takes away every route, listener and agent the plugin added, and stops the
+agent sessions it started that are still going. The module is imported afresh each time it is
+switched on, so a changed `main` is used without restarting the desk (modules it imports itself
+are not).
 
 ### The `spot` object
 
