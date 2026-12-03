@@ -113,6 +113,7 @@ noted; an empty body counts as none. Errors are `{ "error": string }`:
   its state does not allow (below); a question while the last is still being answered; a plugin
   folder that is listed already.
 - 502: the hub cannot be reached, or did not answer in time.
+- 503: the desk is closing: `execute` and `ask` start no agent then.
 
 Other answers from the hub (401, 413) are passed on as they came.
 
@@ -199,8 +200,9 @@ show which are missing), `done`, `failed` (its `error` says why) or `stopped`.
 - `permit` answers a refusal: `allow: true` starts the agent again with the refused tools
   allowed, `false` tells it the tool was refused. 409 unless the run is `needs-permission`.
 - `check` looks at the proofs again (409 unless `needs-proof`); the desk also does so every two
-  minutes. `done` declares the run done with the proofs it has (409 unless `needs-proof` or
-  `needs-input`).
+  minutes, and when its link with the hub is back (a file that could not be handed back while
+  the hub was away is handed back then). `done` declares the run done with the proofs it has
+  (409 unless `needs-proof` or `needs-input`).
 - The hub is told each change: the task's `needs` while the run waits for me, and its outcome,
   summary, proofs, cost and model when it ends. `say`, `stop`, `permit`, `check` and `done` answer
   once the hub has been told (or could not be: the run's log then has an `error` line, and the

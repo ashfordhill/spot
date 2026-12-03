@@ -349,8 +349,8 @@ asked of `gh` (open: OPEN or MERGED; merged: MERGED); without `gh`, or for an ad
 GitHub's, any address counts as open and none as merged. A file handed back is uploaded to the hub
 for the sender, but only from inside the run's folder or the task's `out/`: a `FILE:` line naming
 anything else is noted in the log and left alone. A link must start with `http://` or `https://`.
-A run missing a proof waits (`needs-proof`); the desk checks again every two minutes, or when you
-press check, or you declare it done by hand.
+A run missing a proof waits (`needs-proof`); the desk checks again every two minutes, as soon as
+the hub is back after being away, or when you press check, or you declare it done by hand.
 
 ### Cost
 

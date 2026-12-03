@@ -1,4 +1,12 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -18,7 +26,7 @@ import { buildHub } from "@spot/hub";
 import type { FastifyInstance } from "fastify";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { type FakeAgent, fakeAgent } from "./agents/fake.ts";
-import type { AgentAdapter, StartOptions } from "./agents/types.ts";
+import type { AgentAdapter, AgentEvent, AgentSession, StartOptions } from "./agents/types.ts";
 import { buildDesk, type DeskOptions } from "./app.ts";
 import { readEvents } from "./hub-client.ts";
 import type { PullRequestState } from "./proofs.ts";
@@ -682,5 +690,309 @@ describe("the agents", () => {
     const desk = await newDesk(join(root, "plain"), { agents: undefined });
     const agents = (await call(desk, "GET", "/api/agents")).json<AgentInfo[]>();
     expect(agents.map((a) => a.id)).toEqual(["claude-code", "codex"]);
+  });
+});
+
+// ── added in the review (unit S7) ───────────────────────────────────────────
+
+/** An agent that ends its first turn with `finalText`, for reports the scripted agent never gives. */
+function reporting(id: string, finalText: string): AgentAdapter {
+  return {
+    id,
+    name: id,
+    check: async () => ({ ok: true, version: "1", reason: null }),
+    models: () => [],
+    start() {
+      async function* events(): AsyncGenerator<AgentEvent> {
+        yield { type: "session", id: `${id}-session`, model: null };
+        yield { type: "turn-end", finalText, denied: [], costUsd: null, error: null };
+      }
+      return { events: events(), send() {}, stop() {} };
+    },
+  };
+}
+
+/** Ash sends a task to `who`. */
+async function sendTo(who: Who, proofs: string[] = []): Promise<Task> {
+  const res = await call(ash.desk, "POST", "/api/tasks", {
+    to: who.me.id,
+    title: "Add rate limits to the feed API",
+    done: { text: "Every /feed route answers 429 past 60 calls a minute.", proofs },
+  });
+  expect(res.statusCode).toBe(200);
+  return res.json<Task>();
+}
+
+/** The task as the hub has it, asked with the token in the desk's config.json. */
+async function onHub(who: Who, taskId: string): Promise<Task> {
+  const { token } = JSON.parse(readFileSync(join(who.home, "config.json"), "utf8"));
+  const res = await hub.inject({
+    method: "GET",
+    url: `/tasks/${taskId}`,
+    headers: { authorization: `Bearer ${token}` },
+  });
+  return res.json<Task>();
+}
+
+/** Closes the hub; `back()` starts it again on the same port with the same home. */
+async function hubAway(): Promise<{ back: () => Promise<void> }> {
+  const port = Number(new URL(hubUrl).port);
+  await hub.close();
+  return {
+    back: async () => {
+      hub = await buildHub({ home: join(root, "hub"), invite: INVITE });
+      await hub.listen({ port, host: "127.0.0.1" });
+    },
+  };
+}
+
+describe("what is handed back", () => {
+  it("is never a file from outside the run's folder and the task's out/", async () => {
+    const secret = join(root, "secret.txt");
+    writeFileSync(secret, "not for the sender");
+    symlinkSync(secret, join(work, "link-to-secret.txt"));
+    const report = [
+      "SPOT: done",
+      "SUMMARY: Handed back what I found.",
+      `FILE: ${secret}`,
+      "FILE: ../secret.txt",
+      "FILE: link-to-secret.txt",
+    ].join("\n");
+    const carl = await joined("Carl", { agents: [recorded, reporting("reporter", report)] });
+    const task = await sendTo(carl, ["file"]);
+    const res = await call(carl.desk, "POST", `/api/tasks/${task.id}/execute`, {
+      prompt: "",
+      folder: work,
+      agent: "reporter",
+    });
+    const held = await reach(res.json<Run>().id, "needs-proof", carl);
+    expect(held.proofs).toEqual([{ kind: "file", value: "", ok: false }]);
+    const notes = (await logOf(held.id, carl)).map((line) => line.text);
+    for (const path of [secret, "../secret.txt", "link-to-secret.txt"]) {
+      expect(notes).toContain(
+        `Not handed back: ${path} is not a file in the run's folder or out/.`,
+      );
+    }
+    expect(notes.some((text) => text.startsWith("Handed back:"))).toBe(false);
+  });
+});
+
+describe("one agent at a time", () => {
+  it("starts one run when the same task is executed twice at once", async () => {
+    const task = await send();
+    const body = { prompt: "", folder: work, agent: "fake", permission: "edits" };
+    const url = `/api/tasks/${task.id}/execute`;
+    const answers = await Promise.all([
+      call(bob.desk, "POST", url, body),
+      call(bob.desk, "POST", url, body),
+    ]);
+    expect(answers.map((res) => res.statusCode).sort()).toEqual([200, 403]);
+    expect(starts).toHaveLength(1);
+    expect((await call(bob.desk, "GET", "/api/runs")).json<Run[]>()).toHaveLength(1);
+  });
+
+  it("starts one turn when two things are said at once to a run that waits", async () => {
+    const run = await execute(await send(), "Do it. [ask]");
+    await reach(run.id, "needs-input");
+    const [one, two] = await Promise.all([say(run.id, "Use main."), say(run.id, "And be quick.")]);
+    expect([one.statusCode, two.statusCode]).toEqual([204, 204]);
+    await reach(run.id, "done");
+    // The first turn, then one more: the second message went to the turn the first started.
+    expect(starts).toHaveLength(2);
+    expect(fake.running()).toBe(0);
+  });
+});
+
+describe("the hub away as a run ends", () => {
+  it("is told the outcome when it is back", async () => {
+    const task = await send();
+    const run = await execute(task, "Do it. [ask]");
+    await reach(run.id, "needs-input");
+    const away = await hubAway();
+    expect((await say(run.id, "Use main.")).statusCode).toBe(204);
+    await reach(run.id, "done");
+    await away.back();
+    await senderSees(task.id, (t) => expect(t.status).toBe("done"));
+  });
+
+  it("gets the file handed back as soon as it is back, not at the next check", async () => {
+    const task = await send(["file"]);
+    const run = await execute(task, "Do it. [ask]");
+    await reach(run.id, "needs-input");
+    const away = await hubAway();
+    expect((await say(run.id, "Use main.")).statusCode).toBe(204);
+    // The file could not be uploaded: the run waits for it.
+    await reach(run.id, "needs-proof");
+    await away.back();
+    const done = await reach(run.id, "done");
+    expect(done.proofs).toEqual([{ kind: "file", value: expect.any(String), ok: true }]);
+    const seen = await senderSees(task.id, (t) => expect(t.status).toBe("done"));
+    const down = await call(ash.desk, "GET", `/api/files/${seen.result?.proofs[0]?.value}`);
+    expect(down.payload).toBe("result");
+  });
+});
+
+describe("the desk closing while a run is being started", () => {
+  /** The scripted agent, installed only once `open()` is called. */
+  function slowToCheck(): { adapter: AgentAdapter; checks: () => number; open: () => void } {
+    let open = () => {};
+    const gate = new Promise<void>((resolve) => {
+      open = resolve;
+    });
+    let checks = 0;
+    const adapter: AgentAdapter = {
+      ...recorded,
+      id: "slow-check",
+      async check() {
+        checks += 1;
+        await gate;
+        return { ok: true, version: "1", reason: null };
+      },
+    };
+    return { adapter, checks: () => checks, open };
+  }
+
+  it("does not tell the hub the task started, so the task is not left running with no run", async () => {
+    const slow = slowToCheck();
+    const carl = await joined("Carl", { agents: [recorded, slow.adapter] });
+    const task = await sendTo(carl);
+    const answer = call(carl.desk, "POST", `/api/tasks/${task.id}/execute`, {
+      prompt: "",
+      folder: work,
+      agent: "slow-check",
+    });
+    await eventually(() => expect(slow.checks()).toBe(1));
+    await carl.desk.close();
+    desks = desks.filter((desk) => desk !== carl.desk);
+    slow.open();
+
+    expectError(await answer, 503);
+    expect(starts).toHaveLength(0);
+    expect((await onHub(carl, task.id)).status).toBe("waiting");
+  });
+
+  it("starts no agent for a question asked as it closes", async () => {
+    // The first answer's agent takes its time to go once stopped, so the desk waits for it; the
+    // second question's agent is found installed only once the desk has begun to close.
+    const slow = slowToCheck();
+    let gone = () => {};
+    const going = new Promise<void>((resolve) => {
+      gone = resolve;
+    });
+    const lingering: AgentAdapter = {
+      id: "lingering",
+      name: "Lingering",
+      check: async () => ({ ok: true, version: "1", reason: null }),
+      models: () => [],
+      start() {
+        let stopped = () => {};
+        const stopping = new Promise<void>((resolve) => {
+          stopped = resolve;
+        });
+        async function* events(): AsyncGenerator<AgentEvent> {
+          yield { type: "session", id: "lingering-session", model: null };
+          yield { type: "text", text: "Reading the task." };
+          await stopping;
+          await going;
+        }
+        return {
+          events: events(),
+          send() {},
+          stop() {
+            stopped();
+            slow.open();
+          },
+        };
+      },
+    };
+    const carl = await joined("Carl", { agents: [recorded, slow.adapter, lingering] });
+    const [first, second] = [await sendTo(carl), await sendTo(carl)];
+    const asked = await call(carl.desk, "POST", `/api/tasks/${first.id}/ask`, {
+      text: "What is it about?",
+      folder: work,
+      agent: "lingering",
+    });
+    expect(asked.statusCode).toBe(204);
+    const answer = call(carl.desk, "POST", `/api/tasks/${second.id}/ask`, {
+      text: "And this one?",
+      folder: work,
+      agent: "slow-check",
+    });
+    void answer.then(() => gone());
+    await eventually(() => expect(slow.checks()).toBe(1));
+    await carl.desk.close();
+    desks = desks.filter((desk) => desk !== carl.desk);
+
+    expectError(await answer, 503);
+    expect(starts).toHaveLength(0);
+  });
+
+  it("keeps a run the hub was told of, and starts no agent for it", async () => {
+    // Bob's first run works on; his desk stops its agent as it closes, and that is when the hub
+    // answers the second run's start.
+    let answerStart = () => {};
+    const held = new Promise<void>((resolve) => {
+      answerStart = resolve;
+    });
+    let startsSeen = 0;
+    // The hub as before, except that it holds the second `start` until it is let go.
+    await hub.close();
+    hub = await buildHub({ home: join(root, "hub"), invite: INVITE });
+    hub.addHook("onRequest", async (request) => {
+      if (!request.url.endsWith("/start")) return;
+      startsSeen += 1;
+      if (startsSeen === 2) await held;
+    });
+    await hub.listen({ port: Number(new URL(hubUrl).port), host: "127.0.0.1" });
+    await eventually(async () => {
+      const state = (await call(bob.desk, "GET", "/api/state")).json<DeskState>();
+      expect(state.hub.connected).toBe(true);
+    });
+
+    let startedBeforeClosing = -1;
+    const watched: AgentAdapter = {
+      ...recorded,
+      start(options) {
+        const session = recorded.start(options);
+        return {
+          ...session,
+          stop() {
+            startedBeforeClosing = starts.length;
+            answerStart();
+            session.stop();
+          },
+        } satisfies AgentSession;
+      },
+    };
+    const bobAgain = await joined("Bobby", { agents: [watched] });
+    const first = await sendTo(bobAgain);
+    const working = await call(bobAgain.desk, "POST", `/api/tasks/${first.id}/execute`, {
+      prompt: "Take your time. [slow]",
+      folder: work,
+      agent: "fake",
+    });
+    expect(working.statusCode).toBe(200);
+    const second = await sendTo(bobAgain);
+    const answer = call(bobAgain.desk, "POST", `/api/tasks/${second.id}/execute`, {
+      prompt: "",
+      folder: work,
+      agent: "fake",
+    });
+    await eventually(() => expect(startsSeen).toBe(2));
+    await bobAgain.desk.close();
+    desks = desks.filter((desk) => desk !== bobAgain.desk);
+    await answer;
+
+    expect(startedBeforeClosing).toBe(1);
+    expect(starts).toHaveLength(1);
+    expect(fake.running()).toBe(0);
+    // The hub has the task running: the desk kept the run, and finds it waiting when it starts.
+    expect((await onHub(bobAgain, second.id)).status).toBe("running");
+    const again = await newDesk(bobAgain.home, { agents: [watched] });
+    const runs = (await call(again, "GET", "/api/runs")).json<Run[]>();
+    expect(runs.find((run) => run.taskId === second.id)).toMatchObject({
+      state: "needs-input",
+      question: CLOSED_QUESTION,
+    });
   });
 });

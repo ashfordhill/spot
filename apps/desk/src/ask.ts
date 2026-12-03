@@ -38,6 +38,8 @@ export class Asks {
       const model = body.model === undefined ? settings.model : body.model;
       const task = await ctx.task(taskId);
       const attachmentPaths = await fetchAttachments(ctx, task);
+      // A desk that is closing starts no agent.
+      if (this.closing) throw new HttpError(503, "The desk is closing.");
 
       const before = ctx.store.askSession(taskId);
       const resume =

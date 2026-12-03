@@ -199,7 +199,15 @@ export class Runs {
 
   // ── moves ─────────────────────────────────────────────────────────────────
 
-  async execute(taskId: string, body: ExecuteBody): Promise<Run> {
+  /**
+   * Held as a lock, so a desk that is closing waits for a run the hub may have been told of: it is
+   * kept, and found waiting for the person when the desk starts again.
+   */
+  execute(taskId: string, body: ExecuteBody): Promise<Run> {
+    return this.locked(`execute:${taskId}`, () => this.startRun(taskId, body));
+  }
+
+  private async startRun(taskId: string, body: ExecuteBody): Promise<Run> {
     const { ctx } = this;
     const settings = ctx.settings();
     const task = await ctx.task(taskId);
@@ -222,6 +230,8 @@ export class Runs {
       attachmentPaths,
       outFolder: outDir,
     });
+    // Once the hub is told, the task is running: a desk that is closing tells it nothing new.
+    if (this.closing) throw new HttpError(503, "The desk is closing.");
     const started = ctx.took(await ctx.hub().start(task.id, { runPrompt: body.prompt }));
 
     const run: Run = {
@@ -347,6 +357,8 @@ export class Runs {
     for (const record of this.ctx.store.runs()) {
       if (!record.memo.synced) void this.sync(record.run.id);
     }
+    // A file that could not be handed back while the hub was away is handed back now.
+    this.recheckAll();
   }
 
   /** Stops every agent without changing a run: those left running are found when it starts. */
@@ -368,6 +380,8 @@ export class Runs {
 
   /** Starts a turn of the agent with `prompt`, carrying on the run's session if it has one. */
   private begin(record: RunRecord, prompt: string): void {
+    // A desk that is closing starts no agent: the run is left running, and found when it starts.
+    if (this.closing) return;
     const { run, memo } = record;
     const adapter = this.ctx.agents.get(run.agent);
     let session: AgentSession;
