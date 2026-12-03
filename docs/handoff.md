@@ -439,3 +439,103 @@ For the next person
   stream in unit tests (log lines land on the next frame: use `waitFor`).
 - E2E files run in name order (`runs` before `tasks`) on the same desks: each test leaves Ash's
   inbox empty and nothing of Bob's sent back. Ash's `fake-pr-state` holds `MERGED` after `runs`.
+
+## 2026-12-03 · S6: Settings and plugins
+
+What changed
+- `@spot/core`: `PluginManifest` (with `PluginFile`: a file named from the plugin's folder, no
+  way out), `PluginAddBody`, `PluginPatchBody`, `DUPLICATE_PLUGIN` ("another plugin has this id").
+- `apps/desk/src/plugins/`: `loader.ts` (`Plugins`: finds, loads, switches, adds, removes, one
+  change at a time), `api.ts` (the `spot` object, `PluginRuntime`, `callDesk` = `app.inject`),
+  `page.ts` and `spot-client.js` (`/spot-client.js`, `/spot-tokens.css`). Routes: the four
+  `/api/plugins` routes, `/plugins/<id>/api/*` (a plugin's routes), `/plugins/<id>/*` (its files),
+  `/spot-client.js`, `/spot-tokens.css`; a `plugins` event. `PATCH /api/settings` with `plugins`
+  loads and drops plugins to match. `AgentRegistry.register` returns a function that takes the
+  agent away again (the one it replaced comes back). `static.ts`: `sendFileIn`, `sendFile`.
+- `plugins/tally`: manifest, `icon.svg`, `main.js` (`GET /plugins/tally/api/totals`), `view/`.
+- `apps/web`: `settings/Settings.tsx` (replaces `Join.tsx`), `shell/PluginScreen.tsx`, plugin
+  tiles on the rail (`tiled`), the store keeps `plugins` (loaded with the state, then the event),
+  `api.ts` (`patchMe`, the plugins routes), `Face large`, the Settings and plugin rules in
+  `app.css`; the Vite server passes `/spot-tokens.css` on too.
+- `design/mockup.html`: screens 16 (Settings, joined) and 17 (a plugin's tile and screen), their
+  rules and symbols.
+- `docs/plugins.md`: the trust warning, a plugin, the two halves, the `spot` object,
+  `/spot-client.js`, the routes and events, a walk through Tally. `docs/guide.md`: running a hub
+  for a team, joining, choosing an agent, adding a plugin; the rest is under "Reference".
+- Dependencies: `@fontsource/lilita-one` and `@fontsource-variable/nunito` (5.3.0, the design's)
+  now also in the desk: `/spot-tokens.css` carries the two fonts as data, so a plugin's page that
+  links it has Spot's type with nothing else to load.
+
+How it was checked
+- `pnpm check`: Biome clean, type checks, 344 tests (core 171, hub 29, desk 66, web 78). New: the
+  manifest schema; in the desk, every case of the brief (a good plugin and its routes and files;
+  a bad manifest, a missing main, a throwing and a missing `activate` listed while the desk
+  starts; duplicates; off calls `deactivate` and drops the route, on brings it back, off is kept
+  over a restart; add, 400/409, remove, 403 for the plugins folder; settings patched; a registered
+  agent in `GET /api/agents` running a task, gone when off; `spot.api` equal to HTTP, its error and
+  status, `/api/events` refused; `spot.on` hearing a `task`; `spot.home`, `spot.log`; path-leaving
+  refusals over a real socket, links included; the client's methods, stream and faces (equal to
+  `avatarSvg` for 400 seeds); Tally's totals with two desks); in the web app, the wells in jsdom,
+  the rail's plugin tiles, the plugin screen and the `plugins` event.
+- `pnpm test:e2e`: 13 tests (3 new, by mouse: Tally added by path, its tile, a run counted on its
+  screen, switched off; a new name and face seen by the other desk without reloading; the
+  permission on the next task box's chip). Three runs in a row, about 17 s each.
+- `pnpm --filter @spot/web build`.
+- By hand: `pnpm desk` (tsx) loading Tally; `pnpm hub` with `SPOT_INVITE`; `pnpm dev` with Tally
+  through the Vite server on 4520; `pnpm demo --fake` and `pnpm demo` (started and stopped only;
+  no task was run with a real agent). Screenshots at 1440×900 against `pnpm demo --fake` (homes
+  and `HOME` under /tmp, seeded through the hub and desk APIs) are in the visual record under
+  2026-12-03; the mock's new screens were drawn in Chromium and compared with them.
+
+Decided here (the design says nothing)
+- The list: the plugins folder's plugins by folder name, then the added paths in the order added.
+  An id belongs to the first listed with a good manifest. `PATCH` goes to that one; `DELETE`
+  removes the last one listed with the id that was added by path (so a second copy goes first);
+  a second copy's switch is dull in Settings. A plugin whose manifest cannot be read is listed
+  with its folder's name made into an id.
+- Switching a plugin of the plugins folder is kept in `Settings.plugins` under its path; it is on
+  until switched. Adding a path inside the plugins folder is 409 (it is listed already).
+- A plugin's files are served while it owns its id, on or off (Settings shows its icon); its routes
+  only while it is on. `activate` may take 10 s, `deactivate` 5 s; `deactivate` is called before
+  the routes, listeners and agents are taken away. `main` is imported afresh (`?load=<n>`) each
+  time it is switched on. A plugin that failed is tried again only when switched (or the desk
+  starts again), not on every change to the list.
+- `spot.route`: Fastify's request and reply; `:name` parts in `request.params`; what it returns is
+  the answer, nothing is 204, a thrown error's `statusCode` is the status. `spot.api`: JSON or
+  bytes in; JSON, nothing or a Buffer out; throws with `status`. `spot.agents.start` fills what is
+  left out from the settings. The `plugins` event carries the whole list, when it changed (once at
+  start too).
+- `/spot-client.js` has one member the design does not list: `spot.face(avatar)`. Tally's cards
+  need faces and a page cannot import `@spot/core`; it is a plain-JS copy of `avatarSvg`, kept the
+  same by a unit test. `spot.tokens` is the full address of `/spot-tokens.css`.
+- Settings: wells 480 px, 18 px apart. You: a 96 px face with the dice on its edge, the name saved
+  when the field is left (an empty one goes back), seven colour dots as radios with a check on the
+  chosen one. Hub: a dot mint or red (orange means "needs you", so not that). Agent: tiles (the
+  chosen mint, as the rail; one not installed dull with its reason); choosing another agent sets
+  the model back to default; permission chips sky when chosen, as compose's proof chips. Folders:
+  rows with ✕, and `+` as a dashed row (Sent's `+` card). Plugins: the icon on a small paper tile,
+  name and version, a switch (new: card-dim track off, mint on, a paper knob), ✕, the error in red
+  under the row; the path field with a round mint `+` beside it, as the say field has ↑.
+- Plugin tiles show only once joined (every route leads to Settings before). A plugin screen shows
+  nothing for a plugin that is off or gone. The frame sits 2 px to the left, so its dots fall on
+  the desk's.
+- Tally: everyone on the hub but me (me too once I sent myself something); tasks counted unless
+  withdrawn; cost = my runs whose `from` is them; most tasks first; it reads again on `task`,
+  `run` and `state`. Cards as Sent's (330 px, 84 px); the count on a paper chip with the edit icon,
+  the dollars on a mint chip with the coin, as the run's cost chip; "Nobody yet" is the dashed
+  outline. Its icon: a sky sheet with four strokes and a slash; it has a `<title>` because Biome
+  lints SVG files.
+- The store's `load` reads the plugins with the state; a desk that cannot list them shows no tiles.
+  `setState`'s load after joining now catches its error, as `follow` already did (a unit test
+  showed the unhandled rejection).
+
+For the next person
+- E2E: `settings.spec.ts` runs between `runs` and `tasks`. Tally is added on Bob's desk (the
+  earlier specs send him nothing, so "1 task" holds) and removed again; Bob's name and Ash's
+  permission are put back.
+- Not done: the desk does not stop agent sessions a plugin started itself when it is switched off
+  (its `deactivate` should). Settings reads the settings when it opens; a change made in another
+  window shows on the next visit (there is no settings event). A plugin route shadows a file of
+  the plugin under `api/`. A settings patch and a plugins route at the same moment could each
+  write `Settings.plugins`.
+- Only a hub on 127.0.0.1 was tried; the guide says a networked hub needs TLS in front of it.
