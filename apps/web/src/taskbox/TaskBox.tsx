@@ -311,8 +311,9 @@ function Receive({ task, onClose }: { task: Task; onClose: () => void }) {
       <div className="middle">
         <Attachments files={task.files} />
         <Done done={task.done} />
+        {/* Keyed apart: Why? is a field of its own, so it mounts and takes the focus. */}
         {back ? (
-          <Slot caption="Why?" className="prompt why">
+          <Slot key="why" caption="Why?" className="prompt why">
             <textarea
               aria-label="Why?"
               value={reason}
@@ -323,7 +324,7 @@ function Receive({ task, onClose }: { task: Task; onClose: () => void }) {
             />
           </Slot>
         ) : (
-          <Slot caption="Prompt" className="prompt">
+          <Slot key="prompt" caption="Prompt" className="prompt">
             <textarea
               aria-label="Prompt"
               value={prompt}

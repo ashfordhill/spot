@@ -89,7 +89,9 @@ test("Ash sends a task back with a reason; Bob sees it red, with the spot on Sen
   await box.getByRole("button", { name: "Send back" }).click();
   const back = box.getByRole("button", { name: "Send it back" });
   await expect(back).toBeDisabled();
-  await box.getByLabel("Why?").fill("Which queue? We have two.");
+  // ✕ puts the focus in Why?, so the reason is typed straight away (S9 found it left on ✕).
+  await ash.keyboard.type("Which queue? We have two.");
+  await expect(box.getByLabel("Why?")).toHaveValue("Which queue? We have two.");
   await back.click();
   await expect(box).toBeHidden();
   await expect(ash.getByRole("img", { name: "Nothing waiting" })).toBeVisible();

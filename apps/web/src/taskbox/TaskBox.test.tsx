@@ -240,6 +240,24 @@ describe("the task box: receive", () => {
     });
   });
 
+  it("puts the focus in the Why? slot when ✕ is pressed, and keeps the prompt for coming back", async () => {
+    // Found by use (unit S9): the prompt's field was reused for Why?, so its autoFocus never ran
+    // and the focus stayed on ✕, where a space typed pressed ✕ again.
+    fakeDesk({ "GET /api/settings": settings, "GET /api/agents": agents });
+    render(<TaskBox use="receive" task={incoming()} onClose={() => {}} />);
+    type("Prompt", "It fails one run in ten. Look at the retry first.");
+    const cross = button("Send back");
+    cross.focus();
+    fireEvent.click(cross);
+    expect(document.activeElement).toBe(screen.getByLabelText("Why?"));
+    expect((screen.getByLabelText("Why?") as HTMLTextAreaElement).value).toBe("");
+
+    fireEvent.click(button("Keep it"));
+    expect((screen.getByLabelText("Prompt") as HTMLTextAreaElement).value).toBe(
+      "It fails one run in ten. Look at the retry first.",
+    );
+  });
+
   it("keeps ▶ dull until a folder is chosen, then runs the prompt as edited", async () => {
     const calls = fakeDesk({
       "GET /api/settings": { ...settings, folders: ["/work/feed-service"] },
