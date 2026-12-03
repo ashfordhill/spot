@@ -322,3 +322,46 @@ export type FolderList = z.infer<typeof FolderList>;
 /** The events of the desk's stream (`GET /api/events`). */
 export const DeskEventName = z.enum(["state", "task", "run", "log", "ask", "plugins"]);
 export type DeskEventName = z.infer<typeof DeskEventName>;
+
+// ── runs, asking, agents (design sections 6 and 7) ──────────────────────────
+
+/**
+ * `POST /api/tasks/:id/execute`. `folder` is an absolute path. `agent`, `model` and `permission`
+ * may be left out: the settings' are used. `model` null is the agent's own default.
+ */
+export const ExecuteBody = z.object({
+  prompt: Prompt,
+  folder: z.string().min(1),
+  agent: z.string().min(1).optional(),
+  model: z.string().min(1).nullable().optional(),
+  permission: Permission.optional(),
+});
+export type ExecuteBody = z.infer<typeof ExecuteBody>;
+
+/** `POST /api/runs/:id/say`. */
+export const SayBody = z.object({ text: z.string().trim().min(1).max(20000) });
+export type SayBody = z.infer<typeof SayBody>;
+
+/** `POST /api/runs/:id/permit`. */
+export const PermitBody = z.object({ allow: z.boolean() });
+export type PermitBody = z.infer<typeof PermitBody>;
+
+/** `POST /api/tasks/:id/ask`. `agent` and `model` may be left out: the settings' are used. */
+export const AskBody = z.object({
+  text: z.string().trim().min(1).max(20000),
+  folder: z.string().min(1),
+  agent: z.string().min(1).optional(),
+  model: z.string().min(1).nullable().optional(),
+});
+export type AskBody = z.infer<typeof AskBody>;
+
+/** One agent in `GET /api/agents`. `ok` is false, with the reason, when it is not installed. */
+export const AgentInfo = z.object({
+  id: z.string(),
+  name: z.string(),
+  ok: z.boolean(),
+  version: z.string().nullable(),
+  reason: z.string().nullable(),
+  models: z.array(z.string()),
+});
+export type AgentInfo = z.infer<typeof AgentInfo>;

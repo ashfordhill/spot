@@ -1,0 +1,169 @@
+import { randomUUID } from "node:crypto";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import type { AgentAdapter, AgentEvent, AgentSession, Refusal, StartOptions } from "./types.ts";
+
+/*
+ * The scripted agent (`fake`): what every test uses, registered only when SPOT_FAKE_AGENT=1.
+ *
+ * Each turn it gives `session`, `text` "Looking at the task.", `tool` "Read README.md" and
+ * `turn-end`, SPOT_FAKE_DELAY ms (30) apart, and costs 0.01. On its first turn a mark in the first
+ * message decides how the turn ends ([ask], [deny], [fail], [crash], [silent], [slow], [noproof]);
+ * every other turn, and a first turn with no mark, is done, with the proofs the message asks for.
+ * With permission "read" (asking) it answers "You asked: <the last line of the message>".
+ */
+
+export const FAKE_MODEL = "fake-1";
+
+export type FakeAgent = AgentAdapter & {
+  /** How many of its turns are still going (for tests: none is left after a stop). */
+  running(): number;
+};
+
+type Memory = { first: string; turns: number; cost: number };
+
+const ASK = "I need to know one thing.\nSPOT: ask\nQUESTION: Which branch should I use?";
+const DENIED: Refusal[] = [{ tool: "Bash", input: "git push" }];
+
+export function fakeAgent(options: { delayMs?: number } = {}): FakeAgent {
+  const fromEnv = Number(process.env.SPOT_FAKE_DELAY);
+  const delay = options.delayMs ?? (process.env.SPOT_FAKE_DELAY && fromEnv >= 0 ? fromEnv : 30);
+  const sessions = new Map<string, Memory>();
+  let live = 0;
+
+  return {
+    id: "fake",
+    name: "Scripted agent",
+    check: async () => ({ ok: true, version: "1.0.0", reason: null }),
+    models: () => [FAKE_MODEL],
+    running: () => live,
+
+    start(start: StartOptions): AgentSession {
+      let id = start.resume;
+      let memory = id ? sessions.get(id) : undefined;
+      if (!id || !memory) {
+        // A session it never saw (say, from before the desk started again) carries on as done.
+        id ??= `fake-${randomUUID()}`;
+        memory = { first: start.prompt, turns: start.resume ? 1 : 0, cost: 0 };
+        sessions.set(id, memory);
+      }
+      const sessionId = id;
+      const mem = memory;
+      const firstTurn = mem.turns === 0;
+      mem.turns += 1;
+      mem.cost = Math.round((mem.cost + 0.01) * 100) / 100;
+
+      let stopped = false;
+      let timer: NodeJS.Timeout | null = null;
+      let wake: (() => void) | null = null;
+      const heard: string[] = [];
+
+      /** Waits `ms`, or less when stopped. */
+      const wait = (ms: number) =>
+        new Promise<void>((resolve) => {
+          if (stopped) return resolve();
+          wake = resolve;
+          timer = setTimeout(() => {
+            timer = null;
+            wake = null;
+            resolve();
+          }, ms);
+        });
+
+      async function* turn(): AsyncGenerator<AgentEvent> {
+        live += 1;
+        try {
+          const step = async function* (event: AgentEvent): AsyncGenerator<AgentEvent> {
+            for (const text of heard.splice(0)) yield { type: "text", text: `Heard: ${text}` };
+            yield event;
+            await wait(delay);
+          };
+          const read = start.permission === "read";
+          const answer = `You asked: ${lastLine(start.prompt)}`;
+
+          yield* step({ type: "session", id: sessionId, model: FAKE_MODEL });
+          if (stopped) return;
+          yield* step({ type: "text", text: read ? answer : "Looking at the task." });
+          if (stopped) return;
+          yield* step({ type: "tool", text: "Read README.md" });
+          if (stopped) return;
+
+          type End = AgentEvent & { type: "turn-end" };
+          const end = (finalText: string, more: Partial<End> = {}): End => ({
+            type: "turn-end",
+            finalText,
+            denied: [],
+            costUsd: mem.cost,
+            error: null,
+            ...more,
+          });
+
+          let last: AgentEvent;
+          const mark = (name: string) => firstTurn && !read && mem.first.includes(`[${name}]`);
+          if (read) last = end(answer);
+          else if (mark("ask")) last = end(ASK);
+          else if (mark("deny") && start.allow.length === 0) {
+            last = end("I was not allowed to push.", { denied: DENIED });
+          } else if (mark("fail")) last = end("SPOT: failed\nREASON: The tests cannot pass.");
+          else if (mark("crash")) last = end("", { error: "agent crashed" });
+          else if (mark("silent")) last = end("All finished.");
+          else if (mark("noproof")) last = end("SPOT: done\nSUMMARY: Did it.");
+          else {
+            if (mark("slow")) {
+              for (let i = 0; i < 200; i++) {
+                await wait(10 * delay);
+                if (stopped) return;
+                for (const text of heard.splice(0)) yield { type: "text", text: `Heard: ${text}` };
+                yield { type: "text", text: "Working…" };
+              }
+            }
+            last = end(doneText(mem.first));
+          }
+          for (const text of heard.splice(0)) yield { type: "text", text: `Heard: ${text}` };
+          if (!stopped) yield last;
+        } finally {
+          if (timer) clearTimeout(timer);
+          live -= 1;
+        }
+      }
+
+      return {
+        events: turn(),
+        send(text) {
+          heard.push(text);
+        },
+        stop() {
+          stopped = true;
+          if (timer) clearTimeout(timer);
+          timer = null;
+          const resolve = wake;
+          wake = null;
+          resolve?.();
+        },
+      };
+    },
+  };
+}
+
+function lastLine(text: string): string {
+  const lines = text.trimEnd().split("\n");
+  return (lines[lines.length - 1] ?? "").trim();
+}
+
+/** "SPOT: done", and the proofs the message asks for. */
+function doneText(message: string): string {
+  const lines = ["SPOT: done", "SUMMARY: Did it."];
+  if (/pull request must be/.test(message))
+    lines.push("PR: https://github.com/example/repo/pull/7");
+  if (message.includes("A file must be handed back.")) {
+    const out = /put the files in (.+?)\)\s*$/m.exec(message)?.[1];
+    if (out) {
+      mkdirSync(out, { recursive: true });
+      const path = join(out, "result.txt");
+      writeFileSync(path, "result");
+      lines.push(`FILE: ${path}`);
+    }
+  }
+  if (message.includes("A link must be given.")) lines.push("LINK: https://example.com/result");
+  return lines.join("\n");
+}

@@ -1,0 +1,62 @@
+import type { AgentInfo } from "@spot/core";
+import { HttpError } from "../errors.ts";
+import { claudeCode } from "./claude-code.ts";
+import { codex } from "./codex.ts";
+import { fakeAgent } from "./fake.ts";
+import type { AgentAdapter } from "./types.ts";
+
+/*
+ * The agents a desk knows: Claude Code and Codex always (whether they are installed or not), the
+ * scripted agent when SPOT_FAKE_AGENT=1, and those given to `buildDesk` or registered by plugins.
+ * One registered with the id of another takes its place.
+ */
+
+export function builtInAgents(env: NodeJS.ProcessEnv = process.env): AgentAdapter[] {
+  return [claudeCode(), codex(), ...(env.SPOT_FAKE_AGENT === "1" ? [fakeAgent()] : [])];
+}
+
+export class AgentRegistry {
+  private readonly adapters = new Map<string, AgentAdapter>();
+
+  constructor(adapters: AgentAdapter[] = []) {
+    for (const adapter of adapters) this.register(adapter);
+  }
+
+  register(adapter: AgentAdapter): void {
+    this.adapters.set(adapter.id, adapter);
+  }
+
+  list(): AgentAdapter[] {
+    return [...this.adapters.values()];
+  }
+
+  get(id: string): AgentAdapter | null {
+    return this.adapters.get(id) ?? null;
+  }
+
+  /** Each agent, whether it can be used, and its models (`GET /api/agents`). */
+  info(): Promise<AgentInfo[]> {
+    return Promise.all(this.list().map((adapter) => describe(adapter)));
+  }
+
+  /** The agent, when it is known and installed; a 400 that says why otherwise. */
+  async ready(id: string): Promise<AgentAdapter> {
+    const adapter = this.get(id);
+    if (!adapter) throw new HttpError(400, `There is no agent called ${id}.`);
+    const info = await describe(adapter);
+    if (!info.ok) {
+      throw new HttpError(400, `${adapter.name} is not installed: ${info.reason ?? "unknown"}`);
+    }
+    return adapter;
+  }
+}
+
+async function describe(adapter: AgentAdapter): Promise<AgentInfo> {
+  try {
+    const check = await adapter.check();
+    return { id: adapter.id, name: adapter.name, ...check, models: adapter.models() };
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    return { id: adapter.id, name: adapter.name, ok: false, version: null, reason, models: [] };
+  }
+}

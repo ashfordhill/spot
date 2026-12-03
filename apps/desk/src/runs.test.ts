@@ -1,0 +1,681 @@
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import {
+  type AgentInfo,
+  type AskLine,
+  askLead,
+  type DeskState,
+  type FileRef,
+  type LogLine,
+  type Person,
+  type Run,
+  type RunState,
+  type Task,
+} from "@spot/core";
+import { buildHub } from "@spot/hub";
+import type { FastifyInstance } from "fastify";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { type FakeAgent, fakeAgent } from "./agents/fake.ts";
+import type { AgentAdapter, StartOptions } from "./agents/types.ts";
+import { buildDesk, type DeskOptions } from "./app.ts";
+import { readEvents } from "./hub-client.ts";
+import type { PullRequestState } from "./proofs.ts";
+import { ALLOWED_TEXT, CLOSED_QUESTION, REFUSED_TEXT } from "./runs.ts";
+
+/*
+ * Runs, proofs and asking, through the desk's API: a real hub, real desks, and the scripted agent
+ * (SPOT_FAKE_DELAY=1) wrapped so each test can see how it was started.
+ */
+
+process.env.SPOT_FAKE_DELAY = "1";
+
+const INVITE = "spot-test-invite";
+let root: string;
+let hub: FastifyInstance;
+let hubUrl: string;
+let desks: FastifyInstance[];
+let made: number;
+let work: string;
+
+/** The scripted agent, and every start it was given. */
+let fake: FakeAgent;
+let starts: StartOptions[];
+let recorded: AgentAdapter;
+/** What the test's pull request checker answers. */
+let prState: PullRequestState;
+const checker = { checkPullRequest: async () => prState };
+
+beforeEach(async () => {
+  root = mkdtempSync(join(tmpdir(), "spot-runs-test-"));
+  hub = await buildHub({ home: join(root, "hub"), invite: INVITE });
+  await hub.listen({ port: 0, host: "127.0.0.1" });
+  hubUrl = `http://127.0.0.1:${(hub.server.address() as AddressInfo).port}`;
+  desks = [];
+  made = 0;
+  work = join(root, "work");
+  mkdirSync(work);
+  fake = fakeAgent({ delayMs: 1 });
+  starts = [];
+  recorded = {
+    ...fake,
+    start(options) {
+      starts.push(options);
+      return fake.start(options);
+    },
+  };
+  prState = "OPEN";
+});
+
+afterEach(async () => {
+  for (const desk of desks) await desk.close();
+  await hub.close();
+  rmSync(root, { recursive: true, force: true });
+});
+
+type Who = { desk: FastifyInstance; me: Person; home: string };
+
+async function newDesk(home: string, more: Partial<DeskOptions> = {}): Promise<FastifyInstance> {
+  const desk = await buildDesk({
+    home,
+    webDist: join(root, "no-screens"),
+    hubRetryMs: 100,
+    agents: [recorded],
+    proofs: checker,
+    ...more,
+  });
+  desks.push(desk);
+  return desk;
+}
+
+async function joined(name: string, more: Partial<DeskOptions> = {}): Promise<Who> {
+  made += 1;
+  const home = join(root, `desk-${made}`);
+  const desk = await newDesk(home, more);
+  const res = await desk.inject({
+    method: "POST",
+    url: "/api/join",
+    payload: { hubUrl, invite: INVITE, name },
+  });
+  expect(res.statusCode).toBe(200);
+  const me = res.json<DeskState>().me;
+  if (!me) throw new Error("not joined");
+  return { desk, me, home };
+}
+
+function call(desk: FastifyInstance, method: "GET" | "POST", url: string, payload?: object) {
+  return desk.inject({ method, url, ...(payload ? { payload } : {}) });
+}
+
+/** Expects `{ error: string }` with the status. */
+function expectError(res: { statusCode: number; json: () => unknown }, status: number) {
+  expect(res.statusCode).toBe(status);
+  expect(res.json()).toEqual({ error: expect.any(String) });
+}
+
+/** Runs `check` until it passes, for at most `ms`. */
+async function eventually(check: () => Promise<void> | void, ms = 4000): Promise<void> {
+  const end = Date.now() + ms;
+  for (;;) {
+    try {
+      await check();
+      return;
+    } catch (error) {
+      if (Date.now() > end) throw error;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 15));
+  }
+}
+
+let ash: Who;
+let bob: Who;
+
+/** Ash sends Bob a task; Bob's agent will do it. */
+async function send(proofs: string[] = [], more: object = {}): Promise<Task> {
+  const res = await call(ash.desk, "POST", "/api/tasks", {
+    to: bob.me.id,
+    title: "Add rate limits to the feed API",
+    prompt: "Use the limiter in the gateway package.",
+    done: { text: "Every /feed route answers 429 past 60 calls a minute.", proofs },
+    fileIds: [],
+    ...more,
+  });
+  expect(res.statusCode).toBe(200);
+  return res.json<Task>();
+}
+
+async function execute(task: Task, prompt: string, more: object = {}): Promise<Run> {
+  const res = await call(bob.desk, "POST", `/api/tasks/${task.id}/execute`, {
+    prompt,
+    folder: work,
+    agent: "fake",
+    model: null,
+    permission: "edits",
+    ...more,
+  });
+  expect(res.statusCode, res.payload).toBe(200);
+  return res.json<Run>();
+}
+
+const getRun = async (who: Who, id: string) =>
+  (await call(who.desk, "GET", `/api/runs/${id}`)).json<Run>();
+
+/** Waits for the run to reach the state, and gives it. */
+async function reach(id: string, state: RunState, who: Who = bob): Promise<Run> {
+  let run: Run | null = null;
+  await eventually(async () => {
+    run = await getRun(who, id);
+    expect(run.state).toBe(state);
+  });
+  return run as unknown as Run;
+}
+
+const logOf = async (id: string, who: Who = bob, after = 0) =>
+  (await call(who.desk, "GET", `/api/runs/${id}/log?after=${after}`)).json<LogLine[]>();
+
+/** The task as the sender's desk sees it, once `check` passes. */
+async function senderSees(id: string, check: (task: Task) => void): Promise<Task> {
+  let seen: Task | null = null;
+  await eventually(async () => {
+    seen = (await call(ash.desk, "GET", `/api/tasks/${id}`)).json<Task>();
+    check(seen);
+  });
+  return seen as unknown as Task;
+}
+
+const say = (id: string, text: string) => call(bob.desk, "POST", `/api/runs/${id}/say`, { text });
+
+beforeEach(async () => {
+  ash = await joined("Ash");
+  bob = await joined("Bob");
+});
+
+describe("a run", () => {
+  it("goes from running to done, tells the hub, and keeps its log", async () => {
+    // Bob's event stream, to see runs and log lines as they happen.
+    await bob.desk.listen({ port: 0, host: "127.0.0.1" });
+    const port = (bob.desk.server.address() as AddressInfo).port;
+    const stop = new AbortController();
+    const stream = await fetch(`http://127.0.0.1:${port}/api/events`, { signal: stop.signal });
+    const seen: { event: string; data: unknown }[] = [];
+    if (!stream.body) throw new Error("no body");
+    const reading = readEvents(
+      stream.body,
+      5000,
+      () => stop.abort(),
+      (event, data) => seen.push({ event, data }),
+    ).catch(() => {});
+
+    const task = await send();
+    const prompt = "Use the limiter we already have.";
+    const run = await execute(task, prompt);
+    expect(run).toMatchObject({
+      taskId: task.id,
+      title: task.title,
+      from: ash.me.id,
+      folder: work,
+      agent: "fake",
+      permission: "edits",
+      state: "running",
+      endedAt: null,
+    });
+    const done = await reach(run.id, "done");
+    expect(done).toMatchObject({
+      summary: "Did it.",
+      costUsd: 0.01,
+      model: "fake-1",
+      proofs: [],
+      error: null,
+    });
+    expect(done.endedAt).not.toBeNull();
+
+    // The hub's task, as the sender sees it.
+    const seenBySender = await senderSees(task.id, (t) => expect(t.status).toBe("done"));
+    expect(seenBySender.runPrompt).toBe(prompt);
+    expect(seenBySender.result).toEqual({
+      summary: "Did it.",
+      proofs: [],
+      costUsd: 0.01,
+      model: "fake-1",
+    });
+    expect(seenBySender.needs).toBeNull();
+
+    // The agent was given the whole task, with the receiver's prompt, in the folder.
+    expect(starts).toHaveLength(1);
+    expect(starts[0]).toMatchObject({
+      cwd: work,
+      permission: "edits",
+      model: null,
+      resume: null,
+      allow: [],
+    });
+    expect(starts[0]?.prompt).toContain(`# Task: ${task.title}\nFrom Ash, sent through Spot.`);
+    expect(starts[0]?.prompt).toContain(prompt);
+    expect(starts[0]?.extraDirs).toEqual([
+      join(bob.home, "tasks", task.id, "in"),
+      join(bob.home, "tasks", task.id, "out"),
+    ]);
+    expect(existsSync(join(bob.home, "tasks", task.id, "out"))).toBe(true);
+
+    const log = await logOf(run.id);
+    expect(log.map((line) => [line.kind, line.text])).toEqual([
+      ["agent", "Looking at the task."],
+      ["tool", "Read README.md"],
+    ]);
+    expect(log.map((line) => line.seq)).toEqual([1, 2]);
+    expect(await logOf(run.id, bob, 1)).toEqual([log[1]]);
+
+    // Every run, newest first, and the stream told each change as it happened.
+    expect((await call(bob.desk, "GET", "/api/runs")).json<Run[]>().map((r) => r.id)).toEqual([
+      run.id,
+    ]);
+    await eventually(() => {
+      const states = seen.filter((s) => s.event === "run").map((s) => (s.data as Run).state);
+      expect(states[0]).toBe("running");
+      expect(states.at(-1)).toBe("done");
+    });
+    const logged = seen
+      .filter((s) => s.event === "log")
+      .map((s) => s.data as { runId: string; line: LogLine });
+    expect(logged.map((l) => [l.runId, l.line])).toEqual(log.map((line) => [run.id, line]));
+    stop.abort();
+    await reading;
+  });
+
+  it("asks a question, waits for the person, and carries on when they say something", async () => {
+    const task = await send();
+    const run = await execute(task, "Do it. [ask]");
+    const asking = await reach(run.id, "needs-input");
+    expect(asking.question).toBe("Which branch should I use?");
+    await senderSees(task.id, (t) => {
+      expect(t.status).toBe("running");
+      expect(t.needs).toBe("input");
+    });
+    expect((await logOf(run.id)).at(-1)).toMatchObject({
+      kind: "ask",
+      text: "Which branch should I use?",
+    });
+    expect((await call(bob.desk, "GET", "/api/state")).json<DeskState>().signals.dashboard).toBe(1);
+
+    expect((await say(run.id, "Use main.")).statusCode).toBe(204);
+    const done = await reach(run.id, "done");
+    expect(done.question).toBeNull();
+    expect(done.costUsd).toBe(0.02);
+    expect(starts[1]).toMatchObject({
+      prompt: "Use main.",
+      resume: expect.stringMatching(/^fake-/),
+    });
+    expect((await logOf(run.id)).some((l) => l.kind === "me" && l.text === "Use main.")).toBe(true);
+    await senderSees(task.id, (t) => {
+      expect(t.status).toBe("done");
+      expect(t.result?.costUsd).toBe(0.02);
+    });
+    expect((await call(bob.desk, "GET", "/api/state")).json<DeskState>().signals.dashboard).toBe(0);
+
+    // A done run hears nothing more.
+    expectError(await say(run.id, "One more thing."), 409);
+  });
+
+  it("lists a refusal, and starts again with the tool allowed, or told it was refused", async () => {
+    const task = await send();
+    const run = await execute(task, "Push it. [deny]");
+    const waiting = await reach(run.id, "needs-permission");
+    expect(waiting.denied).toEqual([{ tool: "Bash", input: "git push" }]);
+    await senderSees(task.id, (t) => expect(t.needs).toBe("permission"));
+
+    const permitted = await call(bob.desk, "POST", `/api/runs/${run.id}/permit`, { allow: true });
+    expect(permitted.json<Run>()).toMatchObject({ state: "running", denied: [] });
+    await reach(run.id, "done");
+    expect(starts[1]).toMatchObject({
+      prompt: ALLOWED_TEXT,
+      allow: ["Bash"],
+      resume: expect.stringMatching(/^fake-/),
+    });
+    await senderSees(task.id, (t) => expect(t.status).toBe("done"));
+
+    // Another run: refused.
+    const other = await send();
+    const second = await execute(other, "Push it. [deny]");
+    await reach(second.id, "needs-permission");
+    expectError(await call(bob.desk, "POST", `/api/runs/${second.id}/permit`, {}), 400);
+    await call(bob.desk, "POST", `/api/runs/${second.id}/permit`, { allow: false });
+    await reach(second.id, "done");
+    const resumed = starts.at(-1);
+    expect(resumed).toMatchObject({ prompt: REFUSED_TEXT, allow: [] });
+    expect(resumed?.resume).toMatch(/^fake-/);
+    expect(resumed?.resume).not.toBe(starts[1]?.resume);
+    expect((await logOf(second.id)).some((l) => l.text === "Refused: Bash.")).toBe(true);
+    // Permit only while waiting for one.
+    expectError(
+      await call(bob.desk, "POST", `/api/runs/${second.id}/permit`, { allow: true }),
+      409,
+    );
+  });
+
+  it("fails, and goes again when the person says something", async () => {
+    const task = await send();
+    const run = await execute(task, "Try it. [fail]");
+    const failed = await reach(run.id, "failed");
+    expect(failed.error).toBe("The tests cannot pass.");
+    await senderSees(task.id, (t) => {
+      expect(t.status).toBe("failed");
+      expect(t.events.at(-1)).toMatchObject({ kind: "failed", text: "The tests cannot pass." });
+    });
+    expect((await call(bob.desk, "GET", "/api/state")).json<DeskState>().signals.dashboard).toBe(1);
+
+    expect((await say(run.id, "Try again with the fix.")).statusCode).toBe(204);
+    expect((await getRun(bob, run.id)).state).toBe("running");
+    await reach(run.id, "done");
+    await senderSees(task.id, (t) => {
+      expect(t.status).toBe("done");
+      expect(t.events.map((e) => e.kind)).toEqual(["sent", "started", "failed", "started", "done"]);
+    });
+  });
+
+  it("fails with the agent's error when it crashes, and asks when it ends without a report", async () => {
+    const crash = await execute(await send(), "Go. [crash]");
+    const failed = await reach(crash.id, "failed");
+    expect(failed.error).toBe("agent crashed");
+    expect((await logOf(crash.id)).at(-1)).toMatchObject({ kind: "error", text: "agent crashed" });
+
+    const silent = await execute(await send(), "Go. [silent]");
+    expect((await reach(silent.id, "needs-input")).question).toBe("All finished.");
+  });
+
+  it("hears the person while it works, and stops at once", async () => {
+    const task = await send();
+    const run = await execute(task, "Take your time. [slow]");
+    await eventually(async () =>
+      expect((await logOf(run.id)).some((l) => l.text === "Working…")).toBe(true),
+    );
+    expect((await say(run.id, "Also check the coupon test.")).statusCode).toBe(204);
+    await eventually(async () => {
+      const log = await logOf(run.id);
+      expect(log).toContainEqual(
+        expect.objectContaining({ kind: "me", text: "Also check the coupon test." }),
+      );
+      expect(log).toContainEqual(
+        expect.objectContaining({ kind: "agent", text: "Heard: Also check the coupon test." }),
+      );
+    });
+
+    const stopped = await call(bob.desk, "POST", `/api/runs/${run.id}/stop`);
+    expect(stopped.json<Run>()).toMatchObject({ state: "stopped" });
+    await senderSees(task.id, (t) => expect(t.status).toBe("stopped"));
+    await eventually(() => expect(fake.running()).toBe(0));
+    const lines = (await logOf(run.id)).length;
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    expect(await logOf(run.id)).toHaveLength(lines);
+    expect((await getRun(bob, run.id)).state).toBe("stopped");
+    expectError(await call(bob.desk, "POST", `/api/runs/${run.id}/stop`), 409);
+  });
+});
+
+describe("proofs", () => {
+  it("holds a run without its pull request until it is done by hand", async () => {
+    const task = await send(["pr-open"]);
+    const run = await execute(task, "Do it. [noproof]");
+    const held = await reach(run.id, "needs-proof");
+    expect(held.proofs).toEqual([{ kind: "pr-open", value: "", ok: false }]);
+    expect(held.summary).toBe("Did it.");
+    await senderSees(task.id, (t) => expect(t.needs).toBe("proof"));
+
+    const byHand = await call(bob.desk, "POST", `/api/runs/${run.id}/done`);
+    expect(byHand.json<Run>()).toMatchObject({ state: "done" });
+    const seen = await senderSees(task.id, (t) => expect(t.status).toBe("done"));
+    expect(seen.result).toMatchObject({
+      summary: "Did it.",
+      proofs: [{ kind: "pr-open", value: "", ok: false }],
+    });
+    expectError(await call(bob.desk, "POST", `/api/runs/${run.id}/done`), 409);
+  });
+
+  it("waits for a pull request to be merged, and checks again when asked", async () => {
+    const task = await send(["pr-merged"]);
+    const run = await execute(task, "Merge it.");
+    const held = await reach(run.id, "needs-proof");
+    const address = "https://github.com/example/repo/pull/7";
+    expect(held.proofs).toEqual([{ kind: "pr-merged", value: address, ok: false }]);
+    expect(starts[0]?.prompt).toContain("- A pull request must be merged.");
+
+    // Still open.
+    const again = await call(bob.desk, "POST", `/api/runs/${run.id}/check`);
+    expect(again.json<Run>()).toMatchObject({ state: "needs-proof" });
+
+    prState = "MERGED";
+    const merged = await call(bob.desk, "POST", `/api/runs/${run.id}/check`);
+    expect(merged.json<Run>()).toMatchObject({
+      state: "done",
+      proofs: [{ kind: "pr-merged", value: address, ok: true }],
+    });
+    const seen = await senderSees(task.id, (t) => expect(t.status).toBe("done"));
+    expect(seen.result?.proofs).toEqual([{ kind: "pr-merged", value: address, ok: true }]);
+    expectError(await call(bob.desk, "POST", `/api/runs/${run.id}/check`), 409);
+  });
+
+  it("an open pull request is met by OPEN", async () => {
+    const run = await execute(await send(["pr-open"]), "Open one.");
+    const done = await reach(run.id, "done");
+    expect(done.proofs).toEqual([
+      { kind: "pr-open", value: "https://github.com/example/repo/pull/7", ok: true },
+    ]);
+  });
+
+  it("hands a file back, and the sender downloads it through their own desk", async () => {
+    const task = await send(["file"]);
+    const run = await execute(task, "Write the file.");
+    const done = await reach(run.id, "done");
+    const out = join(bob.home, "tasks", task.id, "out", "result.txt");
+    expect(starts[0]?.prompt).toContain(
+      `put the files in ${join(bob.home, "tasks", task.id, "out")})`,
+    );
+    expect(readFileSync(out, "utf8")).toBe("result");
+    expect(done.proofs).toEqual([{ kind: "file", value: expect.any(String), ok: true }]);
+
+    const seen = await senderSees(task.id, (t) => expect(t.status).toBe("done"));
+    const fileId = seen.result?.proofs[0]?.value ?? "";
+    expect(fileId).toBe(done.proofs[0]?.value);
+    const down = await call(ash.desk, "GET", `/api/files/${fileId}`);
+    expect(down.statusCode).toBe(200);
+    expect(down.payload).toBe("result");
+    expect(down.headers["content-type"]).toContain("text/plain");
+  });
+
+  it("takes a link", async () => {
+    const run = await execute(await send(["link"]), "Put it up.");
+    const done = await reach(run.id, "done");
+    expect(done.proofs).toEqual([{ kind: "link", value: "https://example.com/result", ok: true }]);
+  });
+});
+
+describe("a desk that stopped while a run was going", () => {
+  it("finds the run waiting for the person, and carries on when they speak", async () => {
+    const task = await send();
+    const run = await execute(task, "Take your time. [slow]");
+    await eventually(async () =>
+      expect((await logOf(run.id)).some((l) => l.text === "Working…")).toBe(true),
+    );
+    await bob.desk.close();
+    desks = desks.filter((desk) => desk !== bob.desk);
+    expect(fake.running()).toBe(0);
+
+    // A second desk on the same home.
+    const again = await newDesk(bob.home);
+    bob = { ...bob, desk: again };
+    const found = await getRun(bob, run.id);
+    expect(found).toMatchObject({ state: "needs-input", question: CLOSED_QUESTION });
+    await senderSees(task.id, (t) => {
+      expect(t.status).toBe("running");
+      expect(t.needs).toBe("input");
+    });
+    await say(run.id, "Carry on.");
+    await reach(run.id, "done");
+    await senderSees(task.id, (t) => expect(t.status).toBe("done"));
+  });
+});
+
+describe("refusals", () => {
+  it("refuses a folder that is not one, an agent that is not installed, and a task that cannot start", async () => {
+    const task = await send();
+    const url = `/api/tasks/${task.id}/execute`;
+    const body = { prompt: "", folder: work, agent: "fake", model: null, permission: "edits" };
+    writeFileSync(join(root, "a-file.txt"), "x");
+    for (const folder of [join(root, "missing"), join(root, "a-file.txt"), "relative/path"]) {
+      expectError(await call(bob.desk, "POST", url, { ...body, folder }), 400);
+    }
+    expectError(await call(bob.desk, "POST", url, { ...body, agent: "nobody" }), 400);
+    expectError(await call(bob.desk, "POST", url, { ...body, permission: "sometimes" }), 400);
+
+    // An agent that is there but not installed.
+    const absent: AgentAdapter = {
+      id: "absent",
+      name: "Absent",
+      check: async () => ({ ok: false, version: null, reason: "absent was not found on PATH." }),
+      models: () => [],
+      start: () => {
+        throw new Error("not installed");
+      },
+    };
+    const carl = await joined("Carl", { agents: [recorded, absent] });
+    const toCarl = await call(ash.desk, "POST", "/api/tasks", {
+      to: carl.me.id,
+      title: "T",
+      done: { text: "D", proofs: [] },
+    });
+    const refused = await call(carl.desk, "POST", `/api/tasks/${toCarl.json<Task>().id}/execute`, {
+      ...body,
+      agent: "absent",
+    });
+    expectError(refused, 400);
+    expect(refused.json<{ error: string }>().error).toContain("absent was not found on PATH.");
+
+    // Ash sent it: only Bob may run it. Once running, it cannot be run again.
+    expectError(await call(ash.desk, "POST", url, body), 403);
+    const run = await execute(task, "");
+    expectError(await call(bob.desk, "POST", url, body), 403);
+    await reach(run.id, "done");
+    expectError(await call(bob.desk, "POST", url, body), 403);
+    expect(starts[0]?.prompt).toContain("No prompt was written.");
+
+    expectError(await call(bob.desk, "GET", "/api/runs/no-such-run"), 404);
+    expectError(await say("no-such-run", "hi"), 404);
+    expectError(await say(run.id, " "), 400);
+    expectError(await call(bob.desk, "GET", `/api/runs/${run.id}/log?after=x`), 400);
+  });
+});
+
+describe("asking my agent", () => {
+  it("answers two questions in one session, with the attachments in the task's in/", async () => {
+    const bytes = Buffer.from("limit,60\n");
+    const up = await ash.desk.inject({
+      method: "POST",
+      url: "/api/files?name=limits.csv",
+      headers: { "content-type": "text/csv" },
+      payload: bytes,
+    });
+    const file = up.json<FileRef>();
+    const task = await send([], { fileIds: [file.id] });
+    const url = `/api/tasks/${task.id}/ask`;
+    const ask = (text: string) =>
+      call(bob.desk, "POST", url, { text, folder: work, agent: "fake" });
+    const lines = async () => (await call(bob.desk, "GET", url)).json<AskLine[]>();
+
+    expect(await lines()).toEqual([]);
+    expect((await ask("Which limiter?")).statusCode).toBe(204);
+    await eventually(async () => expect((await lines())[1]?.open).toBe(false));
+    expect((await ask("And the window?")).statusCode).toBe(204);
+    await eventually(async () => expect((await lines())[3]?.open).toBe(false));
+
+    const transcript = await lines();
+    expect(transcript.map((l) => [l.seq, l.who, l.text, l.open])).toEqual([
+      [1, "me", "Which limiter?", false],
+      [2, "agent", "You asked: Which limiter?", false],
+      [3, "me", "And the window?", false],
+      [4, "agent", "You asked: And the window?", false],
+    ]);
+
+    // One session: the second question carried the first one's on, with only the question.
+    expect(starts).toHaveLength(2);
+    expect(starts[0]).toMatchObject({ permission: "read", resume: null, cwd: work });
+    const inDir = join(bob.home, "tasks", task.id, "in");
+    expect(starts[0]?.prompt).toContain(`# Task: ${task.title}`);
+    expect(starts[0]?.prompt).toContain(`## Attachments\n- ${join(inDir, "limits.csv")}`);
+    expect(starts[0]?.prompt).toContain(`${askLead}\n\nWhich limiter?`);
+    expect(starts[1]).toMatchObject({
+      permission: "read",
+      prompt: "And the window?",
+      resume: expect.stringMatching(/^fake-/),
+    });
+    expect(readFileSync(join(inDir, "limits.csv")).equals(bytes)).toBe(true);
+
+    expectError(await call(bob.desk, "POST", url, { text: "", folder: work, agent: "fake" }), 400);
+    const missing = { text: "x", folder: join(root, "missing"), agent: "fake" };
+    expectError(await call(bob.desk, "POST", url, missing), 400);
+  });
+
+  it("refuses a second question while the first is being answered", async () => {
+    const slow = fakeAgent({ delayMs: 40 });
+    const carl = await joined("Carl", { agents: [slow] });
+    const res = await call(ash.desk, "POST", "/api/tasks", {
+      to: carl.me.id,
+      title: "T",
+      done: { text: "D", proofs: [] },
+    });
+    const url = `/api/tasks/${res.json<Task>().id}/ask`;
+    const body = { text: "What?", folder: work, agent: "fake" };
+    expect((await call(carl.desk, "POST", url, body)).statusCode).toBe(204);
+    expectError(await call(carl.desk, "POST", url, body), 409);
+    const lines = async () => (await call(carl.desk, "GET", url)).json<AskLine[]>();
+    expect((await lines())[1]).toMatchObject({ who: "agent", open: true });
+    await eventually(async () => expect((await lines())[1]?.open).toBe(false));
+  });
+});
+
+describe("the agents", () => {
+  it("lists the scripted agent when SPOT_FAKE_AGENT=1, and reads the fake pull request state", async () => {
+    process.env.SPOT_FAKE_AGENT = "1";
+    try {
+      // No agents and no checker given: the desk's own.
+      const dana = await joined("Dana", { agents: undefined, proofs: undefined });
+      const agents = (await call(dana.desk, "GET", "/api/agents")).json<AgentInfo[]>();
+      expect(agents.map((a) => a.id)).toEqual(["claude-code", "codex", "fake"]);
+      expect(agents.find((a) => a.id === "fake")).toEqual({
+        id: "fake",
+        name: "Scripted agent",
+        ok: true,
+        version: "1.0.0",
+        reason: null,
+        models: ["fake-1"],
+      });
+      expect(agents.find((a) => a.id === "claude-code")?.models).toEqual([
+        "opus",
+        "sonnet",
+        "haiku",
+        "fable",
+      ]);
+
+      // The checker reads <home>/fake-pr-state.
+      writeFileSync(join(dana.home, "fake-pr-state"), " MERGED\n");
+      const res = await call(ash.desk, "POST", "/api/tasks", {
+        to: dana.me.id,
+        title: "Merge",
+        done: { text: "Merged.", proofs: ["pr-merged"] },
+      });
+      const run = await call(dana.desk, "POST", `/api/tasks/${res.json<Task>().id}/execute`, {
+        prompt: "",
+        folder: work,
+        agent: "fake",
+      });
+      await reach(run.json<Run>().id, "done", dana);
+    } finally {
+      delete process.env.SPOT_FAKE_AGENT;
+    }
+  });
+
+  it("leaves the scripted agent out otherwise", async () => {
+    const desk = await newDesk(join(root, "plain"), { agents: undefined });
+    const agents = (await call(desk, "GET", "/api/agents")).json<AgentInfo[]>();
+    expect(agents.map((a) => a.id)).toEqual(["claude-code", "codex"]);
+  });
+});

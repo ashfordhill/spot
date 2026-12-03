@@ -1,0 +1,710 @@
+import { randomUUID } from "node:crypto";
+import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { basename, extname, isAbsolute, join, resolve } from "node:path";
+import {
+  allowed,
+  buildRunPrompt,
+  type ExecuteBody,
+  type LogKind,
+  type LogLine,
+  type Need,
+  type ProofKind,
+  parseReport,
+  type Run,
+  type RunState,
+  type Settings,
+  type Task,
+} from "@spot/core";
+import type { AgentRegistry } from "./agents/registry.ts";
+import type { AgentEvent, AgentSession } from "./agents/types.ts";
+import { HttpError } from "./errors.ts";
+import type { Events } from "./events.ts";
+import type { HubClient } from "./hub-client.ts";
+import { checkProofs, type Named, type ProofChecker } from "./proofs.ts";
+import type { RunMemo, RunRecord, Store } from "./store.ts";
+
+/*
+ * Runs (design section 7, "How a run moves"). A run is one execution of a task by the receiver's
+ * agent in a folder on this machine. Each turn of the agent is one `start` of its adapter; the
+ * turn's end decides the run's state; the person's `say`, `permit`, `check`, `done` and `stop`
+ * move it on. Runs and their log lines are kept in `desk.db` and told on the event stream as they
+ * happen. Several runs may go at once.
+ *
+ * The hub is told by `sync`, which compares the run with the task as the hub has it and makes the
+ * moves that are missing (start, progress, finish). One that fails is tried again when the link
+ * with the hub is back.
+ */
+
+/** What the run manager and the asking need from the desk. */
+export type DeskContext = {
+  home: string;
+  store: Store;
+  events: Events;
+  agents: AgentRegistry;
+  checker: ProofChecker;
+  /** My person id. A 409 before joining. */
+  me(): string;
+  hub(): HubClient;
+  /** The task as the desk knows it, or as the hub gives it. */
+  task(id: string): Promise<Task>;
+  /** The task as the desk knows it now, without asking the hub. */
+  known(id: string): Task | null;
+  /** Keeps a task the hub answered with. */
+  took(task: Task): Task;
+  personName(id: string): string;
+  settings(): Settings;
+  /** Something the state depends on may have changed. */
+  publish(): void;
+};
+
+export const CLOSED_QUESTION = "Spot was closed while this was running. Say something to carry on.";
+export const ALLOWED_TEXT = "You may use it now. Carry on.";
+export const REFUSED_TEXT = "That was refused. Find another way, or say why you cannot.";
+
+/** How often runs waiting for a proof are checked again. */
+const RECHECK_MS = 2 * 60 * 1000;
+const MAX_FILE_BYTES = 25 * 1024 * 1024;
+
+const needs: Partial<Record<RunState, Need>> = {
+  "needs-input": "input",
+  "needs-permission": "permission",
+  "needs-proof": "proof",
+};
+const finished = (state: RunState) => state === "done" || state === "failed" || state === "stopped";
+const proofNames: Record<ProofKind, string> = {
+  "pr-open": "an open pull request",
+  "pr-merged": "a merged pull request",
+  file: "a file handed back",
+  link: "a link",
+};
+
+// ── the task's folders ──────────────────────────────────────────────────────
+
+export function taskFolders(home: string, taskId: string): { inDir: string; outDir: string } {
+  const base = join(home, "tasks", taskId);
+  return { inDir: join(base, "in"), outDir: join(base, "out") };
+}
+
+/** Downloads the task's attachments to `tasks/<id>/in/`; their absolute paths, in order. */
+export async function fetchAttachments(ctx: DeskContext, task: Task): Promise<string[]> {
+  const { inDir } = taskFolders(ctx.home, task.id);
+  mkdirSync(inDir, { recursive: true });
+  const used = new Set<string>();
+  const paths: string[] = [];
+  for (const file of task.files) {
+    // Two attachments of one name are kept apart by the start of their ids.
+    const name = used.has(file.name) ? `${file.id.slice(0, 8)}-${file.name}` : file.name;
+    used.add(name);
+    const res = await ctx.hub().download(file.id);
+    const path = join(inDir, name);
+    writeFileSync(path, Buffer.from(await res.arrayBuffer()));
+    paths.push(path);
+  }
+  return paths;
+}
+
+/** The folder, when it is an absolute path to a folder that exists; a 400 otherwise. */
+export function existingFolder(folder: string): string {
+  if (!isAbsolute(folder)) throw new HttpError(400, "folder is an absolute path.");
+  const path = resolve(folder);
+  let ok = false;
+  try {
+    ok = statSync(path).isDirectory();
+  } catch {
+    ok = false;
+  }
+  if (!ok) throw new HttpError(400, `${path} is not a folder.`);
+  return path;
+}
+
+const mimes: Record<string, string> = {
+  ".txt": "text/plain",
+  ".md": "text/markdown",
+  ".csv": "text/csv",
+  ".json": "application/json",
+  ".html": "text/html",
+  ".pdf": "application/pdf",
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".gif": "image/gif",
+  ".svg": "image/svg+xml",
+  ".zip": "application/zip",
+};
+
+// ── the run manager ─────────────────────────────────────────────────────────
+
+/** The agent's current turn of a run. */
+type Turn = {
+  session: AgentSession;
+  /** Its `turn-end` has come (or it ended without one). */
+  ended: boolean;
+  /** What was said after the turn ended but before the run had settled: said by resuming. */
+  held: string[];
+  /** Stopped by the person, or by the desk closing: what it gives now is ignored. */
+  stopped: boolean;
+  /** Kept when its events have ended (the process has gone). */
+  gone: Promise<void>;
+};
+
+export class Runs {
+  /** The current turn of each run that has one. */
+  private readonly turns = new Map<string, Turn>();
+  /** The last turn of each run, until its process has gone. */
+  private readonly gone = new Map<string, Promise<void>>();
+  private readonly locks = new Map<string, Promise<unknown>>();
+  private readonly hubQueue = new Map<string, Promise<void>>();
+  private readonly timer: NodeJS.Timeout;
+  private closing = false;
+
+  constructor(private readonly ctx: DeskContext) {
+    // A run marked running has lost its agent: the desk stopped while it worked.
+    for (const record of ctx.store.runs()) {
+      if (record.run.state !== "running") continue;
+      record.run = { ...record.run, state: "needs-input", question: CLOSED_QUESTION };
+      record.memo = { ...record.memo, synced: false };
+      ctx.store.putRun(record);
+      this.line(record.run.id, "note", CLOSED_QUESTION);
+    }
+    this.timer = setInterval(() => this.recheckAll(), RECHECK_MS);
+    this.timer.unref();
+  }
+
+  // ── reading ───────────────────────────────────────────────────────────────
+
+  list(): Run[] {
+    return this.ctx.store.runs().map((record) => record.run);
+  }
+
+  get(id: string): Run {
+    return this.record(id).run;
+  }
+
+  log(id: string, after: number): LogLine[] {
+    this.record(id);
+    return this.ctx.store.log(id, after);
+  }
+
+  /** My runs that need me: the latest run of each task in a needs-* state, or failed. */
+  signal(): number {
+    let count = 0;
+    for (const run of this.latest()) {
+      if (needs[run.state]) count += 1;
+      else if (run.state === "failed" && this.ctx.known(run.taskId)?.status !== "rejected") {
+        count += 1;
+      }
+    }
+    return count;
+  }
+
+  // ── moves ─────────────────────────────────────────────────────────────────
+
+  async execute(taskId: string, body: ExecuteBody): Promise<Run> {
+    const { ctx } = this;
+    const settings = ctx.settings();
+    const task = await ctx.task(taskId);
+    if (!allowed(task, ctx.me(), "start")) {
+      throw new HttpError(403, `You cannot run a task that is ${task.status}.`);
+    }
+    const folder = existingFolder(body.folder);
+    const agent = body.agent ?? settings.agent;
+    await ctx.agents.ready(agent);
+    const model = body.model === undefined ? settings.model : body.model;
+    const permission = body.permission ?? settings.permission;
+
+    const attachmentPaths = await fetchAttachments(ctx, task);
+    const { inDir, outDir } = taskFolders(ctx.home, task.id);
+    mkdirSync(outDir, { recursive: true });
+    const message = buildRunPrompt({
+      task,
+      senderName: ctx.personName(task.from),
+      prompt: body.prompt,
+      attachmentPaths,
+      outFolder: outDir,
+    });
+    const started = ctx.took(await ctx.hub().start(task.id, { runPrompt: body.prompt }));
+
+    const run: Run = {
+      id: randomUUID(),
+      taskId: task.id,
+      title: started.title,
+      from: started.from,
+      folder,
+      agent,
+      model,
+      permission,
+      state: "running",
+      question: null,
+      denied: [],
+      proofs: [],
+      summary: null,
+      error: null,
+      costUsd: null,
+      startedAt: new Date().toISOString(),
+      endedAt: null,
+    };
+    const record: RunRecord = {
+      run,
+      session: null,
+      memo: {
+        prompt: body.prompt,
+        message,
+        model,
+        kinds: started.done.proofs,
+        allow: [],
+        extraDirs: [inDir, outDir],
+        named: null,
+        synced: true,
+      },
+    };
+    this.save(record);
+    this.begin(record, message);
+    return run;
+  }
+
+  say(id: string, text: string): Promise<void> {
+    return this.locked(id, async () => {
+      const record = this.record(id);
+      const { state } = record.run;
+      if (state === "done") throw new HttpError(409, "The run is done.");
+      const turn = this.turns.get(id);
+      if (state === "running" && turn && !turn.stopped) {
+        this.line(id, "me", text);
+        if (turn.ended) turn.held.push(text);
+        else turn.session.send(text);
+        return;
+      }
+      if (state === "failed" || state === "stopped") await this.mayStartAgain(record);
+      this.line(id, "me", text);
+      await this.resume(record, text);
+    });
+  }
+
+  stop(id: string): Promise<Run> {
+    return this.locked(id, async () => {
+      const record = this.record(id);
+      if (finished(record.run.state)) {
+        throw new HttpError(409, `The run is ${record.run.state} already.`);
+      }
+      const turn = this.turns.get(id);
+      if (turn) {
+        turn.stopped = true;
+        turn.session.stop();
+        this.turns.delete(id);
+      }
+      this.line(id, "note", "Stopped.");
+      return this.settle(record, { state: "stopped" });
+    });
+  }
+
+  permit(id: string, allow: boolean): Promise<Run> {
+    return this.locked(id, async () => {
+      const record = this.record(id);
+      if (record.run.state !== "needs-permission") {
+        throw new HttpError(409, "The run is not waiting for a permission.");
+      }
+      const tools = [...new Set(record.run.denied.map((denied) => denied.tool))];
+      this.line(id, "note", `${allow ? "Allowed" : "Refused"}: ${tools.join(", ")}.`);
+      const memo = allow ? { allow: [...new Set([...record.memo.allow, ...tools])] } : {};
+      return this.resume(record, allow ? ALLOWED_TEXT : REFUSED_TEXT, memo);
+    });
+  }
+
+  check(id: string): Promise<Run> {
+    return this.locked(id, async () => {
+      const record = this.record(id);
+      if (record.run.state !== "needs-proof") {
+        throw new HttpError(409, "The run is not waiting for a proof.");
+      }
+      return this.proofs(record, record.run.summary ?? "");
+    });
+  }
+
+  done(id: string): Promise<Run> {
+    return this.locked(id, async () => {
+      const record = this.record(id);
+      const { state } = record.run;
+      if (state !== "needs-proof" && state !== "needs-input") {
+        throw new HttpError(409, "Only a run waiting for a proof or for you can be done by hand.");
+      }
+      this.line(id, "note", "Done by hand.");
+      return this.settle(record, { state: "done", summary: record.run.summary ?? "Done by hand." });
+    });
+  }
+
+  /** Runs whose hub moves failed are told again (the link with the hub is back). */
+  resync(): void {
+    for (const record of this.ctx.store.runs()) {
+      if (!record.memo.synced) void this.sync(record.run.id);
+    }
+  }
+
+  /** Stops every agent without changing a run: those left running are found when it starts. */
+  async close(): Promise<void> {
+    this.closing = true;
+    clearInterval(this.timer);
+    for (const turn of this.turns.values()) {
+      turn.stopped = true;
+      turn.session.stop();
+    }
+    const pending = [...this.gone.values(), ...this.locks.values(), ...this.hubQueue.values()];
+    await Promise.race([
+      Promise.allSettled(pending),
+      new Promise((resolve) => setTimeout(resolve, 5000).unref()),
+    ]);
+  }
+
+  // ── the agent's turns ─────────────────────────────────────────────────────
+
+  /** Starts a turn of the agent with `prompt`, carrying on the run's session if it has one. */
+  private begin(record: RunRecord, prompt: string): void {
+    const { run, memo } = record;
+    const adapter = this.ctx.agents.get(run.agent);
+    let session: AgentSession;
+    try {
+      if (!adapter) throw new Error(`There is no agent called ${run.agent}.`);
+      session = adapter.start({
+        cwd: run.folder,
+        prompt,
+        extraDirs: memo.extraDirs,
+        permission: run.permission,
+        model: memo.model,
+        resume: record.session,
+        allow: memo.allow,
+      });
+    } catch (error) {
+      const text = error instanceof Error ? error.message : String(error);
+      void this.locked(run.id, () => this.turnEnd(run.id, null, failure(text)));
+      return;
+    }
+    const turn: Turn = { session, ended: false, held: [], stopped: false, gone: Promise.resolve() };
+    this.turns.set(run.id, turn);
+    turn.gone = this.follow(run.id, turn);
+    this.gone.set(run.id, turn.gone);
+    void turn.gone.then(() => {
+      if (this.gone.get(run.id) === turn.gone) this.gone.delete(run.id);
+    });
+  }
+
+  /** Reads the turn's events until they end. */
+  private async follow(id: string, turn: Turn): Promise<void> {
+    try {
+      for await (const event of turn.session.events) {
+        if (turn.stopped || this.closing) continue;
+        if (event.type === "turn-end") {
+          turn.ended = true;
+          void this.locked(id, () => this.turnEnd(id, turn, event));
+        } else {
+          this.took(id, event);
+        }
+      }
+    } catch (error) {
+      if (!turn.ended && !turn.stopped && !this.closing) {
+        turn.ended = true;
+        const text = error instanceof Error ? error.message : String(error);
+        void this.locked(id, () => this.turnEnd(id, turn, failure(text)));
+      }
+    } finally {
+      if (!turn.ended && !turn.stopped && !this.closing) {
+        turn.ended = true;
+        const why = "The agent ended without finishing its turn.";
+        void this.locked(id, () => this.turnEnd(id, turn, failure(why)));
+      }
+      if (this.turns.get(id) === turn && (turn.stopped || this.closing)) this.turns.delete(id);
+    }
+  }
+
+  /** An event of a turn: the session, the agent's words, a tool. */
+  private took(id: string, event: AgentEvent): void {
+    if (event.type === "session") {
+      const record = this.record(id);
+      if (record.session === event.id && record.run.model === (event.model ?? record.run.model)) {
+        return;
+      }
+      record.session = event.id;
+      record.run = { ...record.run, model: event.model ?? record.run.model };
+      this.save(record);
+    } else if (event.type === "text") {
+      this.line(id, "agent", event.text);
+    } else if (event.type === "tool") {
+      this.line(id, "tool", event.text);
+    }
+  }
+
+  /** The end of a turn decides the run's state (design section 7, step 3). */
+  private async turnEnd(
+    id: string,
+    turn: Turn | null,
+    end: AgentEvent & { type: "turn-end" },
+  ): Promise<void> {
+    if (this.closing) return;
+    if (turn && (turn.stopped || this.turns.get(id) !== turn)) return;
+    if (turn) this.turns.delete(id);
+    const record = this.record(id);
+    if (record.run.state !== "running") return;
+    if (end.costUsd !== null) record.run = { ...record.run, costUsd: end.costUsd };
+
+    if (turn && turn.held.length > 0 && !end.error) {
+      // The person spoke as the turn ended: the agent hears it before anything is settled.
+      await this.resume(record, turn.held.join("\n\n"));
+      return;
+    }
+    if (end.error) {
+      this.line(id, "error", end.error);
+      this.settle(record, { state: "failed", error: end.error });
+      return;
+    }
+    if (end.denied.length > 0) {
+      for (const denied of end.denied)
+        this.line(id, "note", `Refused: ${denied.tool} ${denied.input}`);
+      this.settle(record, { state: "needs-permission", denied: end.denied });
+      return;
+    }
+    const report = parseReport(end.finalText);
+    switch (report.kind) {
+      case "ask":
+      case "none": {
+        const question =
+          (report.kind === "ask" ? report.question : "") ||
+          end.finalText.trim() ||
+          "The agent stopped without a word.";
+        this.line(id, "ask", question);
+        this.settle(record, { state: "needs-input", question });
+        return;
+      }
+      case "failed": {
+        const reason = report.reason || "The agent says the task cannot be done.";
+        this.line(id, "error", reason);
+        this.settle(record, { state: "failed", error: reason });
+        return;
+      }
+      case "done": {
+        record.memo = {
+          ...record.memo,
+          named: { prs: report.prs, files: report.files, links: report.links },
+        };
+        await this.proofs(record, report.summary);
+        return;
+      }
+    }
+  }
+
+  /** Checks the proofs: done when all are there, needs-proof otherwise. */
+  private async proofs(record: RunRecord, summary: string): Promise<Run> {
+    const { run, memo } = record;
+    const named: Named = memo.named ?? { prs: [], files: [], links: [] };
+    const { outDir } = taskFolders(this.ctx.home, run.taskId);
+    const proofs = await checkProofs(memo.kinds, named, run.proofs, {
+      checker: this.ctx.checker,
+      folder: run.folder,
+      roots: [run.folder, outDir],
+      upload: (path) => this.upload(run.id, path),
+      note: (text) => this.line(run.id, "note", text),
+    });
+    if (this.closing) return run;
+    const fresh = this.record(run.id);
+    fresh.memo = memo;
+    fresh.run = { ...fresh.run, costUsd: run.costUsd };
+    const missing = proofs.filter((proof) => !proof.ok).map((proof) => proofNames[proof.kind]);
+    if (missing.length === 0) return this.settle(fresh, { state: "done", proofs, summary });
+    if (fresh.run.state !== "needs-proof") {
+      this.line(run.id, "note", `Waiting for a proof: ${missing.join(", ")}.`);
+    }
+    return this.settle(fresh, { state: "needs-proof", proofs, summary });
+  }
+
+  /** Hands a file back: uploads it to the hub. Its file id, or null. */
+  private async upload(id: string, path: string): Promise<string | null> {
+    const name = basename(path);
+    try {
+      const bytes = readFileSync(path);
+      if (bytes.length > MAX_FILE_BYTES) {
+        this.line(id, "note", `Not handed back: ${name} is over 25 MB.`);
+        return null;
+      }
+      const mime = mimes[extname(name).toLowerCase()] ?? "application/octet-stream";
+      const file = await this.ctx.hub().upload(name, bytes, mime);
+      this.line(id, "note", `Handed back: ${name}.`);
+      return file.id;
+    } catch (error) {
+      const text = error instanceof Error ? error.message : String(error);
+      this.line(id, "error", `${name} could not be handed back: ${text}`);
+      return null;
+    }
+  }
+
+  /** Back to running: the agent carries its session on with `text`. */
+  private async resume(record: RunRecord, text: string, memo: Partial<RunMemo> = {}): Promise<Run> {
+    const previous = this.turns.get(record.run.id);
+    if (previous) {
+      previous.stopped = true;
+      previous.session.stop();
+      this.turns.delete(record.run.id);
+    }
+    // The last turn's process has gone before the next begins.
+    await this.gone.get(record.run.id);
+    record.memo = { ...record.memo, ...memo };
+    const run = this.settle(record, { state: "running" });
+    // Without a session (the agent never gave one) it starts again with the whole task.
+    const prompt = record.session ? text : `${record.memo.message}\n\n${text}`;
+    this.begin(record, prompt);
+    return run;
+  }
+
+  /** A failed or stopped run may go again only as the latest run of a task that may start. */
+  private async mayStartAgain(record: RunRecord): Promise<void> {
+    const latest = this.latest().find((run) => run.taskId === record.run.taskId);
+    if (latest && latest.id !== record.run.id) {
+      throw new HttpError(409, "A later run of this task has started; say it there.");
+    }
+    const task = await this.ctx.task(record.run.taskId);
+    if (task.status !== "running" && !allowed(task, this.ctx.me(), "start")) {
+      throw new HttpError(403, `The task is ${task.status} now.`);
+    }
+  }
+
+  /** Puts the run in a state, keeps it, tells the screens and then the hub. */
+  private settle(record: RunRecord, change: Partial<Run> & { state: RunState }): Run {
+    const end = finished(change.state);
+    record.run = {
+      ...record.run,
+      question: null,
+      denied: [],
+      error: null,
+      ...change,
+      endedAt: end ? new Date().toISOString() : null,
+    };
+    record.memo = { ...record.memo, synced: false };
+    this.save(record);
+    void this.sync(record.run.id);
+    return record.run;
+  }
+
+  // ── the hub ───────────────────────────────────────────────────────────────
+
+  /** Tells the hub what it does not know yet of the run, one call after another. */
+  private sync(id: string): Promise<void> {
+    const before = this.hubQueue.get(id) ?? Promise.resolve();
+    const next = before.then(() => this.syncNow(id));
+    this.hubQueue.set(id, next);
+    void next.finally(() => {
+      if (this.hubQueue.get(id) === next) this.hubQueue.delete(id);
+    });
+    return next;
+  }
+
+  private async syncNow(id: string): Promise<void> {
+    if (this.closing) return;
+    const record = this.ctx.store.run(id);
+    if (!record) return;
+    let ok = true;
+    // Only the latest run of a task speaks for it.
+    const latest = this.latest().find((run) => run.taskId === record.run.taskId);
+    if (latest?.id === id) {
+      try {
+        await this.tellHub(record);
+      } catch (error) {
+        ok = false;
+        if (!this.closing) {
+          const text = error instanceof Error ? error.message : String(error);
+          this.line(id, "error", `The hub was not told: ${text}`);
+        }
+      }
+    }
+    if (this.closing) return;
+    const fresh = this.ctx.store.run(id);
+    if (fresh && fresh.memo.synced !== ok) {
+      fresh.memo = { ...fresh.memo, synced: ok };
+      this.ctx.store.putRun(fresh);
+    }
+  }
+
+  private async tellHub(record: RunRecord): Promise<void> {
+    const { ctx } = this;
+    const { run, memo } = record;
+    let task = await ctx.task(run.taskId);
+    const hub = ctx.hub();
+    if (!finished(run.state)) {
+      const need = needs[run.state] ?? null;
+      if (task.status !== "running") {
+        task = ctx.took(await hub.start(task.id, { runPrompt: memo.prompt }));
+      }
+      if (task.needs !== need || task.costUsd !== run.costUsd) {
+        ctx.took(await hub.progress(task.id, { needs: need, costUsd: run.costUsd }));
+      }
+      return;
+    }
+    if (task.status !== "running") return;
+    const outcome = run.state as "done" | "failed" | "stopped";
+    ctx.took(
+      await hub.finish(task.id, {
+        outcome,
+        summary:
+          outcome === "done" ? (run.summary ?? "") : outcome === "failed" ? (run.error ?? "") : "",
+        proofs: outcome === "done" ? run.proofs : [],
+        costUsd: run.costUsd,
+        model: run.model,
+      }),
+    );
+  }
+
+  // ── keeping ───────────────────────────────────────────────────────────────
+
+  private record(id: string): RunRecord {
+    const record = this.ctx.store.run(id);
+    if (!record) throw new HttpError(404, "No such run.");
+    return record;
+  }
+
+  /** The latest run of each task, newest first. */
+  private latest(): Run[] {
+    const seen = new Set<string>();
+    const runs: Run[] = [];
+    for (const run of this.list()) {
+      if (seen.has(run.taskId)) continue;
+      seen.add(run.taskId);
+      runs.push(run);
+    }
+    return runs;
+  }
+
+  private save(record: RunRecord): void {
+    this.ctx.store.putRun(record);
+    this.ctx.events.emit("run", record.run);
+    this.ctx.publish();
+  }
+
+  private line(id: string, kind: LogKind, text: string): void {
+    const line = this.ctx.store.addLog(id, kind, text);
+    this.ctx.events.emit("log", { runId: id, line });
+  }
+
+  /** Runs `work` after every earlier piece of work on the same run. */
+  private locked<T>(id: string, work: () => Promise<T>): Promise<T> {
+    const before = this.locks.get(id) ?? Promise.resolve();
+    const next = before.then(work, work);
+    const settled = next.then(
+      () => {},
+      () => {},
+    );
+    this.locks.set(id, settled);
+    void settled.then(() => {
+      if (this.locks.get(id) === settled) this.locks.delete(id);
+    });
+    return next;
+  }
+
+  private recheckAll(): void {
+    for (const record of this.ctx.store.runs()) {
+      if (record.run.state !== "needs-proof") continue;
+      void this.locked(record.run.id, async () => {
+        const now = this.record(record.run.id);
+        if (now.run.state === "needs-proof") await this.proofs(now, now.run.summary ?? "");
+      }).catch(() => {});
+    }
+  }
+}
+
+function failure(error: string): AgentEvent & { type: "turn-end" } {
+  return { type: "turn-end", finalText: "", denied: [], costUsd: null, error };
+}

@@ -24,11 +24,14 @@ const proofLines: Record<ProofKind, string> = {
 
 export const noPrompt = "No prompt was written. Work from the title and The Definition of Done.";
 
-/** The run's first message. */
-export function buildRunPrompt(input: RunPromptInput): string {
-  const { task, senderName, attachmentPaths, outFolder } = input;
-  const proofs = task.done.proofs;
-  const prompt = input.prompt.trim();
+/** The task as the agent reads it: title, sender, prompt, The Definition of Done, attachments. */
+function taskLines(
+  task: Pick<Task, "title" | "done">,
+  senderName: string,
+  promptText: string,
+  attachmentPaths: string[],
+): string[] {
+  const prompt = promptText.trim();
   const lines = [
     `# Task: ${task.title}`,
     `From ${senderName}, sent through Spot.`,
@@ -37,12 +40,20 @@ export function buildRunPrompt(input: RunPromptInput): string {
     "",
     "## The Definition of Done",
     task.done.text,
-    ...proofs.map((kind) => proofLines[kind]),
+    ...task.done.proofs.map((kind) => proofLines[kind]),
     "",
   ];
   if (attachmentPaths.length > 0) {
     lines.push("## Attachments", ...attachmentPaths.map((path) => `- ${path}`), "");
   }
+  return lines;
+}
+
+/** The run's first message. */
+export function buildRunPrompt(input: RunPromptInput): string {
+  const { task, senderName, attachmentPaths, outFolder } = input;
+  const proofs = task.done.proofs;
+  const lines = taskLines(task, senderName, input.prompt, attachmentPaths);
   lines.push(
     "## How to finish",
     "When The Definition of Done is met, end your last message with these lines:",
@@ -65,6 +76,31 @@ export function buildRunPrompt(input: RunPromptInput): string {
     "REASON: <why>",
   );
   return lines.join("\n");
+}
+
+export type AskPromptInput = {
+  task: Pick<Task, "title" | "prompt" | "done">;
+  senderName: string;
+  /** Absolute paths of the task's attachments on this machine. */
+  attachmentPaths: string[];
+  question: string;
+};
+
+export const askLead =
+  "The person who received this task asks you about it. Answer them; change nothing.";
+
+/**
+ * The first message of "ask my agent" (design section 7): the task as it was sent, then the lead
+ * and the question. Later questions are sent alone, into the same session.
+ */
+export function buildAskPrompt(input: AskPromptInput): string {
+  const { task, senderName, attachmentPaths, question } = input;
+  return [
+    ...taskLines(task, senderName, task.prompt, attachmentPaths),
+    askLead,
+    "",
+    question.trim(),
+  ].join("\n");
 }
 
 export type Report =

@@ -1,25 +1,35 @@
 import { mkdirSync } from "node:fs";
 import { homedir } from "node:os";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  AskBody,
   DeskJoinBody,
   type DeskState,
+  ExecuteBody,
   PatchMeBody,
+  PermitBody,
   type Person,
   RejectBody,
   ReviseBody,
+  SayBody,
   SendBody,
   SettingsPatch,
   type Task,
   UploadQuery,
 } from "@spot/core";
 import Fastify, { type FastifyError, type FastifyInstance } from "fastify";
+import { AgentRegistry, builtInAgents } from "./agents/registry.ts";
+import type { AgentAdapter } from "./agents/types.ts";
+import { Asks } from "./ask.ts";
 import { type Config, readConfig, writeConfig } from "./config.ts";
 import { HttpError, parse } from "./errors.ts";
 import { Events } from "./events.ts";
 import { checkFolders, listFolders } from "./folders.ts";
 import { HubClient, HubLink } from "./hub-client.ts";
 import { Mirror } from "./mirror.ts";
+import { fileChecker, ghChecker, type ProofChecker } from "./proofs.ts";
+import { type DeskContext, Runs } from "./runs.ts";
 import { hasScreens, sendStatic } from "./static.ts";
 import { Store } from "./store.ts";
 
@@ -44,6 +54,16 @@ export type DeskOptions = {
   hubRetryMs?: number;
   /** Where the desk says what happens to its link with the hub. Default: nowhere. */
   log?: (line: string) => void;
+  /**
+   * More agents, added to Claude Code, Codex and (when SPOT_FAKE_AGENT=1) the scripted agent. One
+   * with the id of another takes its place.
+   */
+  agents?: AgentAdapter[];
+  /**
+   * How a pull request's state is found. Default: `gh pr view`; with SPOT_FAKE_AGENT=1, the text
+   * of `<home>/fake-pr-state` (OPEN when there is none).
+   */
+  proofs?: ProofChecker;
 };
 
 /** The desk answers only to pages of its own machine: this stops a page elsewhere reaching it. */
@@ -73,6 +93,10 @@ export async function buildDesk(options: DeskOptions): Promise<FastifyInstance> 
   const mirror = new Mirror();
   let link: HubLink | null = null;
   let joining = false;
+  const agents = new AgentRegistry([...builtInAgents(), ...(options.agents ?? [])]);
+  const checker =
+    options.proofs ??
+    (process.env.SPOT_FAKE_AGENT === "1" ? fileChecker(join(home, "fake-pr-state")) : ghChecker());
 
   // ── what the screens are told ─────────────────────────────────────────────
 
@@ -84,15 +108,14 @@ export async function buildDesk(options: DeskOptions): Promise<FastifyInstance> 
       people: mirror.people(),
       signals: {
         inbox: config ? mirror.inbox(me).length : 0,
-        // Unit S3: my runs in needs-input, needs-permission, needs-proof or failed.
-        dashboard: 0,
+        dashboard: runs.signal(),
         sent: config ? mirror.sent(me).filter((task) => task.status === "rejected").length : 0,
       },
     };
   };
 
-  /** Sends `state` when it is not what was sent last. */
-  let lastState = JSON.stringify(state());
+  /** Sends `state` when it is not what was sent last. Set once the runs are known (below). */
+  let lastState = "";
   const publish = (): void => {
     const now = state();
     const text = JSON.stringify(now);
@@ -130,6 +153,31 @@ export async function buildDesk(options: DeskOptions): Promise<FastifyInstance> 
     return new HubClient(config.hubUrl, config.token);
   };
 
+  // ── runs and asking ───────────────────────────────────────────────────────
+
+  const context: DeskContext = {
+    home,
+    store,
+    events,
+    agents,
+    checker,
+    me() {
+      if (!config) throw new HttpError(409, NOT_JOINED);
+      return config.me.id;
+    },
+    hub,
+    task: async (id) => mirror.task(id) ?? took(await hub().task(id)),
+    known: (id) => mirror.task(id),
+    took,
+    personName: (id) =>
+      mirror.person(id)?.name ?? (config?.me.id === id ? config.me.name : "someone"),
+    settings: () => store.settings(),
+    publish: () => publish(),
+  };
+  const runs = new Runs(context);
+  const asks = new Asks(context);
+  lastState = JSON.stringify(state());
+
   /** What was last said of the link, so each change is said once. */
   let told: "connected" | "lost" | null = null;
 
@@ -146,6 +194,8 @@ export async function buildDesk(options: DeskOptions): Promise<FastifyInstance> 
           // Each new or changed task is told; the state once, after them all.
           for (const task of tasks) if (mirror.putTask(task)) events.emit("task", task);
           publish();
+          // Runs the hub missed while the link was down are told now.
+          runs.resync();
         },
         task: (task) => took(task),
         person(person) {
@@ -176,6 +226,7 @@ export async function buildDesk(options: DeskOptions): Promise<FastifyInstance> 
 
   app.addHook("preClose", async () => events.close());
   app.addHook("onClose", async () => {
+    await Promise.all([runs.close(), asks.close()]);
     await link?.stop();
     store.close();
   });
@@ -282,6 +333,17 @@ export async function buildDesk(options: DeskOptions): Promise<FastifyInstance> 
       took(await hub().reject(request.params.id, parse(RejectBody, request.body))),
     );
 
+    joined.post<WithId>("/api/tasks/:id/execute", async (request) =>
+      runs.execute(request.params.id, parse(ExecuteBody, request.body)),
+    );
+
+    joined.get<WithId>("/api/tasks/:id/ask", async (request) => asks.lines(request.params.id));
+
+    joined.post<WithId>("/api/tasks/:id/ask", async (request, reply) => {
+      await asks.ask(request.params.id, parse(AskBody, request.body));
+      return reply.code(204).send();
+    });
+
     await joined.register(async (files) => {
       // Raw bytes of any type, JSON included, passed on to the hub as they are.
       files.removeAllContentTypeParsers();
@@ -315,6 +377,36 @@ export async function buildDesk(options: DeskOptions): Promise<FastifyInstance> 
       return reply.send(Buffer.from(await res.arrayBuffer()));
     });
   });
+
+  // ── runs ──────────────────────────────────────────────────────────────────
+
+  app.get("/api/runs", async () => runs.list());
+
+  app.get<WithId>("/api/runs/:id", async (request) => runs.get(request.params.id));
+
+  app.get<WithId & { Querystring: { after?: unknown } }>("/api/runs/:id/log", async (request) => {
+    const after = request.query.after === undefined ? 0 : Number(request.query.after);
+    if (!Number.isInteger(after) || after < 0)
+      throw new HttpError(400, "after is a seq: 0 or more.");
+    return runs.log(request.params.id, after);
+  });
+
+  app.post<WithId>("/api/runs/:id/say", async (request, reply) => {
+    await runs.say(request.params.id, parse(SayBody, request.body).text);
+    return reply.code(204).send();
+  });
+
+  app.post<WithId>("/api/runs/:id/stop", async (request) => runs.stop(request.params.id));
+
+  app.post<WithId>("/api/runs/:id/permit", async (request) =>
+    runs.permit(request.params.id, parse(PermitBody, request.body).allow),
+  );
+
+  app.post<WithId>("/api/runs/:id/check", async (request) => runs.check(request.params.id));
+
+  app.post<WithId>("/api/runs/:id/done", async (request) => runs.done(request.params.id));
+
+  app.get("/api/agents", async () => agents.info());
 
   // ── settings and folders ──────────────────────────────────────────────────
 

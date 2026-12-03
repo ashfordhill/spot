@@ -1,18 +1,27 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { defaultSettings, Settings, type SettingsPatch } from "@spot/core";
+import {
+  type AskLine,
+  defaultSettings,
+  type LogKind,
+  type LogLine,
+  type ProofKind,
+  Run,
+  Settings,
+  type SettingsPatch,
+} from "@spot/core";
+import type { Named } from "./proofs.ts";
 
 /*
  * The desk's records (design section 6): `desk.db` in the home folder.
  *
- * - `runs`: one row a run; `body` is the whole `Run` as JSON, `session` the agent's session id.
+ * - `runs`: one row a run; `body` is the whole `Run` as JSON, `session` the agent's session id,
+ *   `memo` what the desk keeps to carry the run on (`RunMemo`, as JSON).
  * - `run_log`: a run's log lines, numbered from 1 by `seq`.
- * - `asks`: the "ask my agent" transcript of a task, numbered by `seq`; `session` is the agent's
- *   session id, kept on the lines the agent wrote.
+ * - `asks`: the "ask my agent" transcript of a task, numbered by `seq`; `session`, `agent` and
+ *   `folder` are kept on the lines the agent wrote, so the next question carries the session on.
  * - `settings`: one row a key of `Settings`, the value as JSON.
- *
- * Runs, log lines and asks are used from unit S3 on.
  */
 
 const schema = `
@@ -22,6 +31,7 @@ const schema = `
     state TEXT NOT NULL,
     session TEXT,
     body TEXT NOT NULL,
+    memo TEXT NOT NULL DEFAULT '{}',
     started_at TEXT NOT NULL
   );
   CREATE INDEX IF NOT EXISTS runs_task ON runs (task_id);
@@ -41,6 +51,8 @@ const schema = `
     text TEXT NOT NULL,
     open INTEGER NOT NULL,
     session TEXT,
+    agent TEXT,
+    folder TEXT,
     PRIMARY KEY (task_id, seq)
   );
   CREATE TABLE IF NOT EXISTS settings (
@@ -49,7 +61,40 @@ const schema = `
   );
 `;
 
+/** Columns added after a table was first made (a `desk.db` from an earlier version). */
+const added: [table: string, column: string, definition: string][] = [
+  ["runs", "memo", "TEXT NOT NULL DEFAULT '{}'"],
+  ["asks", "agent", "TEXT"],
+  ["asks", "folder", "TEXT"],
+];
+
 const keys = Object.keys(Settings.shape) as (keyof Settings)[];
+
+/** What the desk keeps of a run besides the `Run`, to carry it on. */
+export type RunMemo = {
+  /** The prompt as the receiver left it (the task's `runPrompt`). */
+  prompt: string;
+  /** The first message the agent was given. */
+  message: string;
+  /** The model chosen (null: the agent's default); the `Run`'s is the one the agent named. */
+  model: string | null;
+  /** The proofs The Definition of Done asks for. */
+  kinds: ProofKind[];
+  /** Tools granted after refusals. */
+  allow: string[];
+  extraDirs: string[];
+  /** What the last `SPOT: done` named, for checking the proofs again. */
+  named: Named | null;
+  /** False while the hub has not been told the run's latest state. */
+  synced: boolean;
+};
+
+export type RunRecord = { run: Run; session: string | null; memo: RunMemo };
+
+/** Where an ask's session is, to carry it on. */
+export type AskSession = { session: string; agent: string; folder: string };
+
+const nowIso = () => new Date().toISOString();
 
 export class Store {
   readonly db: DatabaseSync;
@@ -59,6 +104,12 @@ export class Store {
     this.db = new DatabaseSync(join(home, "desk.db"));
     this.db.exec("PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;");
     this.db.exec(schema);
+    for (const [table, column, definition] of added) {
+      const columns = this.db.prepare(`PRAGMA table_info(${table})`).all();
+      if (!columns.some((row) => row.name === column)) {
+        this.db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
+      }
+    }
   }
 
   close(): void {
@@ -92,4 +143,143 @@ export class Store {
     }
     return this.settings();
   }
+
+  // ── runs ──────────────────────────────────────────────────────────────────
+
+  putRun(record: RunRecord): void {
+    const { run, session, memo } = record;
+    this.db
+      .prepare(
+        `INSERT INTO runs (id, task_id, state, session, body, memo, started_at) VALUES (?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT (id) DO UPDATE SET state = excluded.state, session = excluded.session,
+           body = excluded.body, memo = excluded.memo`,
+      )
+      .run(
+        run.id,
+        run.taskId,
+        run.state,
+        session,
+        JSON.stringify(run),
+        JSON.stringify(memo),
+        run.startedAt,
+      );
+  }
+
+  run(id: string): RunRecord | null {
+    const row = this.db.prepare("SELECT * FROM runs WHERE id = ?").get(id);
+    return row ? toRecord(row) : null;
+  }
+
+  /** Every run, newest first. */
+  runs(): RunRecord[] {
+    return this.db
+      .prepare("SELECT * FROM runs ORDER BY started_at DESC, rowid DESC")
+      .all()
+      .map(toRecord);
+  }
+
+  /** Adds a line to a run's log, numbered after the last. */
+  addLog(runId: string, kind: LogKind, text: string): LogLine {
+    const row = this.db
+      .prepare("SELECT COALESCE(MAX(seq), 0) AS seq FROM run_log WHERE run_id = ?")
+      .get(runId);
+    const line: LogLine = { seq: Number(row?.seq ?? 0) + 1, at: nowIso(), kind, text };
+    this.db
+      .prepare("INSERT INTO run_log (run_id, seq, at, kind, text) VALUES (?, ?, ?, ?, ?)")
+      .run(runId, line.seq, line.at, line.kind, line.text);
+    return line;
+  }
+
+  /** A run's log lines after `after`, in order. */
+  log(runId: string, after = 0): LogLine[] {
+    return this.db
+      .prepare("SELECT seq, at, kind, text FROM run_log WHERE run_id = ? AND seq > ? ORDER BY seq")
+      .all(runId, after)
+      .map((row) => ({
+        seq: Number(row.seq),
+        at: String(row.at),
+        kind: String(row.kind) as LogKind,
+        text: String(row.text),
+      }));
+  }
+
+  // ── asks ──────────────────────────────────────────────────────────────────
+
+  /** A task's ask transcript, in order. */
+  asks(taskId: string): AskLine[] {
+    return this.db
+      .prepare("SELECT seq, at, who, text, open FROM asks WHERE task_id = ? ORDER BY seq")
+      .all(taskId)
+      .map((row) => ({
+        seq: Number(row.seq),
+        at: String(row.at),
+        who: String(row.who) === "agent" ? "agent" : "me",
+        text: String(row.text),
+        open: Number(row.open) === 1,
+      }));
+  }
+
+  /** Adds a line to a task's transcript, numbered after the last. */
+  addAsk(taskId: string, who: AskLine["who"], text: string, open: boolean): AskLine {
+    const row = this.db
+      .prepare("SELECT COALESCE(MAX(seq), 0) AS seq FROM asks WHERE task_id = ?")
+      .get(taskId);
+    const line: AskLine = { seq: Number(row?.seq ?? 0) + 1, at: nowIso(), who, text, open };
+    this.db
+      .prepare("INSERT INTO asks (task_id, seq, at, who, text, open) VALUES (?, ?, ?, ?, ?, ?)")
+      .run(taskId, line.seq, line.at, line.who, line.text, open ? 1 : 0);
+    return line;
+  }
+
+  /** Changes a line's text and whether it is still being written; keeps the agent's session. */
+  updateAsk(taskId: string, line: AskLine, session: AskSession | null): void {
+    this.db
+      .prepare(
+        `UPDATE asks SET text = ?, open = ?, session = COALESCE(?, session),
+           agent = COALESCE(?, agent), folder = COALESCE(?, folder) WHERE task_id = ? AND seq = ?`,
+      )
+      .run(
+        line.text,
+        line.open ? 1 : 0,
+        session?.session ?? null,
+        session?.agent ?? null,
+        session?.folder ?? null,
+        taskId,
+        line.seq,
+      );
+  }
+
+  /** The session of the agent's last answer about the task, if it gave one. */
+  askSession(taskId: string): AskSession | null {
+    const row = this.db
+      .prepare(
+        "SELECT session, agent, folder FROM asks WHERE task_id = ? AND session IS NOT NULL ORDER BY seq DESC LIMIT 1",
+      )
+      .get(taskId);
+    if (!row) return null;
+    return { session: String(row.session), agent: String(row.agent), folder: String(row.folder) };
+  }
+
+  /** Lines left open when the desk last stopped are closed: nobody is writing them now. */
+  closeOpenAsks(): void {
+    this.db.exec("UPDATE asks SET open = 0 WHERE open = 1");
+  }
+}
+
+function toRecord(row: Record<string, unknown>): RunRecord {
+  const memo = JSON.parse(String(row.memo ?? "{}")) as Partial<RunMemo>;
+  return {
+    run: Run.parse(JSON.parse(String(row.body))),
+    session: row.session === null || row.session === undefined ? null : String(row.session),
+    memo: {
+      prompt: memo.prompt ?? "",
+      message: memo.message ?? "",
+      model: memo.model ?? null,
+      kinds: memo.kinds ?? [],
+      allow: memo.allow ?? [],
+      extraDirs: memo.extraDirs ?? [],
+      named: memo.named ?? null,
+      synced: memo.synced ?? true,
+    },
+  };
 }
