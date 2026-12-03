@@ -24,8 +24,8 @@ export type Draft = {
 /** Writes a task in the compose box and sends it. */
 export async function compose(page: Page, draft: Draft) {
   await page.getByRole("link", { name: "Sent" }).click();
-  await page.getByRole("button", { name: "New task" }).click();
-  const box = page.getByRole("dialog", { name: "New task" });
+  await page.getByRole("button", { name: "Send a task", exact: true }).click();
+  const box = page.getByRole("dialog", { name: "Send a task" });
   const send = box.getByRole("button", { name: "Send" });
   await expect(send).toBeDisabled();
 

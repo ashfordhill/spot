@@ -127,6 +127,58 @@ test("[slow]: saying something shows the lilac slip and Heard; stop gives the st
   await expect(card(bob, title).getByRole("img", { name: "stopped" })).toBeVisible();
 });
 
+test("the Dashboard in its three views: a run opens from a card, a square and a row; the choice is kept", async () => {
+  const title = "Profile the search page"; // stopped, so in Finished
+  await ash.getByRole("link", { name: "Dashboard" }).click();
+  const views = ash.getByRole("group", { name: "View" });
+  await expect(views.getByRole("button", { name: "Large" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  for (const lane of ["Needs you", "Running", "Finished"]) {
+    await expect(ash.getByRole("region", { name: lane })).toBeVisible();
+  }
+  const finished = ash.getByRole("region", { name: "Finished" });
+  const opened = ash.getByRole("main").getByRole("heading", { name: title });
+  const back = async () => {
+    await expect(opened).toBeVisible();
+    await ash.getByRole("link", { name: "Back" }).click();
+    await expect(views).toBeVisible();
+  };
+
+  // Large: a card of three lines.
+  const large = finished.getByRole("button", { name: new RegExp(title) });
+  await expect(large).toHaveClass(/\blarge\b/);
+  await expect(large.locator(".fact").first()).toHaveText("Bob");
+  await large.click();
+  await back();
+
+  // Thumbnails: a square, named by the title alone.
+  await views.getByRole("button", { name: "Thumbnails" }).click();
+  const square = finished.getByRole("button", { name: title, exact: true });
+  await expect(square).toHaveClass(/\bthumb\b/);
+  await expect(square.getByRole("img", { name: "stopped" })).toBeVisible();
+  await square.click();
+  await back();
+  await expect(views.getByRole("button", { name: "Thumbnails" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+
+  // List: a row; the choice is still there after a reload.
+  await views.getByRole("button", { name: "List" }).click();
+  const row = finished.getByRole("button", { name: new RegExp(title) });
+  await expect(row).toHaveClass(/\bstrip\b/);
+  await ash.reload();
+  await expect(views.getByRole("button", { name: "List" })).toHaveAttribute("aria-pressed", "true");
+  await row.click();
+  await back();
+
+  // Large again, for the tests after this one.
+  await views.getByRole("button", { name: "Large" }).click();
+  await expect(large).toHaveClass(/\blarge\b/);
+});
+
 test("a pull request to be merged: the yellow row; MERGED and 'check again' make it done", async () => {
   const title = "Merge the flag rename";
   await compose(bob, {
@@ -193,7 +245,7 @@ test("a task sent back is revised and sent again, and is in the inbox again", as
     .click();
   await expect(card(bob, renamed)).toHaveCount(0);
   await expect(card(ash, renamed)).toHaveCount(0);
-  await expect(ash.getByRole("img", { name: "Nothing waiting" })).toBeVisible();
+  await expect(ash.locator(".task.empty").getByText("No tasks")).toBeVisible();
 });
 
 test("a done task opened from Sent shows the summary, the proof chip and the prompt as run", async () => {
@@ -251,5 +303,5 @@ test("the ask panel: a question, its answer, and 'use' puts it in the prompt", a
   // Run it, so the inbox is left empty.
   await box.getByRole("button", { name: "Run" }).click();
   await expect(box).toBeHidden();
-  await expect(ash.getByRole("img", { name: "Nothing waiting" })).toBeVisible();
+  await expect(ash.locator(".task.empty").getByText("No tasks")).toBeVisible();
 });

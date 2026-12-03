@@ -1,29 +1,33 @@
-import type { RunState } from "@spot/core";
-import { fireEvent, render, screen } from "@testing-library/react";
+import type { Run, RunState } from "@spot/core";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { useDesk } from "../store.ts";
-import { ash, lady, resetDesk, run } from "../testing.ts";
-import { Dashboard, dashboardOrder } from "./Dashboard.tsx";
+import { ash, bob, fakeDesk, lady, resetDesk, run } from "../testing.ts";
+import { Dashboard, dashboardOrder, runLanes, runLine } from "./Dashboard.tsx";
 
 const at = (minute: number) => new Date(Date.UTC(2026, 11, 2, 12, minute)).toISOString();
 
-describe("the dashboard", () => {
+const titles = (lane: HTMLElement) =>
+  [...lane.querySelectorAll(".card .title")].map((title) => title.textContent);
+
+describe("the dashboard's lanes", () => {
   beforeEach(() => {
     resetDesk(ash);
-    window.location.hash = "#/dashboard";
+    localStorage.clear();
   });
 
-  it("orders runs: those that need me, then running, then failed and stopped, then done", () => {
-    const runs = [
-      run({ title: "done, newest", state: "done", startedAt: at(9) }),
-      run({ title: "running", state: "running", startedAt: at(8) }),
-      run({ title: "stopped", state: "stopped", startedAt: at(7) }),
-      run({ title: "needs proof", state: "needs-proof", startedAt: at(6) }),
-      run({ title: "failed", state: "failed", startedAt: at(5) }),
-      run({ title: "needs input", state: "needs-input", startedAt: at(4) }),
-      run({ title: "done, oldest", state: "done", startedAt: at(3) }),
-      run({ title: "needs permission", state: "needs-permission", startedAt: at(2) }),
-    ];
+  const runs = [
+    run({ title: "done, newest", state: "done", startedAt: at(9) }),
+    run({ title: "running", state: "running", startedAt: at(8) }),
+    run({ title: "stopped", state: "stopped", startedAt: at(7) }),
+    run({ title: "needs proof", state: "needs-proof", startedAt: at(6) }),
+    run({ title: "failed", state: "failed", startedAt: at(5) }),
+    run({ title: "needs input", state: "needs-input", startedAt: at(4) }),
+    run({ title: "done, oldest", state: "done", startedAt: at(3) }),
+    run({ title: "needs permission", state: "needs-permission", startedAt: at(2) }),
+  ];
+
+  it("keep the dashboard's order: those that need me, running, failed and stopped, then done", () => {
     expect(dashboardOrder(runs).map((r) => r.title)).toEqual([
       "needs proof",
       "needs input",
@@ -34,19 +38,101 @@ describe("the dashboard", () => {
       "done, newest",
       "done, oldest",
     ]);
-
-    useDesk.setState({ runs });
-    render(<Dashboard />);
-    const titles = [...document.querySelectorAll(".grid .run .title")].map((t) => t.textContent);
-    expect(titles).toEqual(dashboardOrder(runs).map((r) => r.title));
   });
 
-  it("shows the latest run of each task only", () => {
-    const runs = [
+  it("put each state in its lane, newest first, failed and stopped before done", () => {
+    expect(runLanes(runs).map((lane) => [lane.name, lane.items.map((r) => r.title)])).toEqual([
+      ["Needs you", ["needs proof", "needs input", "needs permission"]],
+      ["Running", ["running"]],
+      ["Finished", ["stopped", "failed", "done, newest", "done, oldest"]],
+    ]);
+    expect(runLanes(runs).map((lane) => lane.spot)).toEqual([true, false, false]);
+  });
+
+  it("hold the latest run of each task only", () => {
+    const again = [
       run({ taskId: "t1", title: "again", state: "running", startedAt: at(5) }),
       run({ taskId: "t1", title: "first", state: "failed", startedAt: at(1) }),
     ];
-    expect(dashboardOrder(runs).map((r) => r.title)).toEqual(["again"]);
+    expect(runLanes(again).map((lane) => lane.items.map((r) => r.title))).toEqual([
+      [],
+      ["again"],
+      [],
+    ]);
+  });
+
+  it("are all shown, with their counts, the spot on Needs you, and the cards in order", () => {
+    useDesk.setState({ runs });
+    render(<Dashboard />);
+    const needs = screen.getByRole("region", { name: "Needs you" });
+    expect(within(needs).getByRole("heading").textContent).toBe("Needs you3");
+    expect(needs.querySelector(".head .mark")).not.toBeNull();
+    expect(titles(needs)).toEqual(["needs proof", "needs input", "needs permission"]);
+    const running = screen.getByRole("region", { name: "Running" });
+    expect(within(running).getByRole("heading").textContent).toBe("Running1");
+    expect(running.querySelector(".mark")).toBeNull();
+    const finished = screen.getByRole("region", { name: "Finished" });
+    expect(titles(finished)).toEqual(["stopped", "failed", "done, newest", "done, oldest"]);
+  });
+
+  it("say No tasks when empty, with no count and no spot", () => {
+    useDesk.setState({ runs: [run({ state: "done" })] });
+    render(<Dashboard />);
+    const needs = screen.getByRole("region", { name: "Needs you" });
+    expect(within(needs).getByRole("heading").textContent).toBe("Needs you");
+    expect(needs.querySelector(".mark")).toBeNull();
+    expect(within(needs).getByText("No tasks")).toBeTruthy();
+    expect(
+      within(screen.getByRole("region", { name: "Running" })).getByText("No tasks"),
+    ).toBeTruthy();
+    expect(
+      within(screen.getByRole("region", { name: "Finished" })).queryByText("No tasks"),
+    ).toBeNull();
+  });
+});
+
+describe("a card's second line", () => {
+  it("says what matters for each state of a run", () => {
+    const lines: [Partial<Run>, string][] = [
+      [
+        { state: "needs-input", question: "Which branch should I use?" },
+        "Which branch should I use?",
+      ],
+      [
+        {
+          state: "needs-permission",
+          denied: [
+            { tool: "Bash", input: "git push" },
+            { tool: "Write", input: "notes.md" },
+          ],
+        },
+        "Bash git push",
+      ],
+      [{ state: "needs-proof" }, "Waiting for proof"],
+      [{ state: "running", folder: "/home/ash/projects/feed-service/" }, "feed-service"],
+      [{ state: "done", summary: "Added GET /health." }, "Added GET /health."],
+      [{ state: "failed", error: "The tests cannot pass." }, "The tests cannot pass."],
+      [{ state: "stopped", summary: null }, ""],
+    ];
+    for (const [more, line] of lines) expect(runLine(run(more))).toBe(line);
+  });
+});
+
+describe("the dashboard", () => {
+  beforeEach(() => {
+    resetDesk(ash);
+    localStorage.clear();
+    window.location.hash = "#/dashboard";
+  });
+
+  it("begins with its bar: the name and the view switch, Large chosen", () => {
+    render(<Dashboard />);
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Dashboard");
+    const views = screen.getByRole("group", { name: "View" });
+    expect(within(views).getByRole("button", { name: "Large" }).getAttribute("aria-pressed")).toBe(
+      "true",
+    );
+    expect(document.querySelectorAll(".card.large")).toHaveLength(0);
   });
 
   it("gives each run state its tile, and dims the done ones", () => {
@@ -60,11 +146,11 @@ describe("the dashboard", () => {
       ["done", "ok", "done"],
     ];
     useDesk.setState({
-      runs: tiles.map(([state], i) => run({ state, title: state, startedAt: at(i) })),
+      runs: tiles.map(([state], i) => run({ state, title: `the ${state} run`, startedAt: at(i) })),
     });
     render(<Dashboard />);
     for (const [state, tone, label] of tiles) {
-      const card = screen.getByRole("button", { name: new RegExp(`${state}$`) });
+      const card = screen.getByRole("button", { name: new RegExp(`the ${state} run`) });
       const tile = card.querySelector(".state");
       expect(tile?.className).toBe(`state ${tone}`);
       expect(tile?.getAttribute("aria-label")).toBe(label);
@@ -94,21 +180,82 @@ describe("the dashboard", () => {
     expect(tile.querySelector("svg")?.getAttribute("class")).toContain("tabler-icon-link");
   });
 
-  it("shows the sender's face and opens the run when its card is pressed", () => {
-    const mine = run({ id: "r-42", from: lady.id, title: "Fix the flaky checkout test" });
-    useDesk.setState({ runs: [mine] });
+  it("shows on a Large card the face, the second line, the sender, the agent's name, the cost and how long ago", async () => {
+    fakeDesk({
+      "GET /api/agents": [
+        { id: "fake", name: "Scripted agent", ok: true, version: "1", reason: null, models: [] },
+      ],
+    });
+    const started = new Date(Date.now() - 125 * 60_000).toISOString();
+    const mine = run({
+      id: "r-42",
+      from: lady.id,
+      title: "Fix the flaky checkout test",
+      state: "needs-input",
+      question: "Which branch should I use?",
+      costUsd: 0.4211,
+      startedAt: started,
+    });
+    useDesk.setState({ runs: [mine, run({ from: bob.id, title: "free", costUsd: 0 })] });
     render(<Dashboard />);
     const card = screen.getByRole("button", { name: /Fix the flaky checkout test/ });
+    expect(card.className).toContain("card large");
     expect(card.querySelector(".face.small")).not.toBeNull();
+    expect(card.querySelector(".two")?.textContent).toBe("Which branch should I use?");
+    expect(card.querySelector(".two")?.getAttribute("title")).toBe("Which branch should I use?");
+    const facts = () => [...card.querySelectorAll(".fact")].map((fact) => fact.textContent);
+    await waitFor(() => expect(facts()).toEqual(["Lady Allady", "Scripted agent", "$0.42", "2 h"]));
+    // No cost above zero: no cost.
+    const free = screen.getByRole("button", { name: /free/ });
+    expect([...free.querySelectorAll(".fact")].map((fact) => fact.textContent)).not.toContain(
+      "$0.00",
+    );
     fireEvent.click(card);
     expect(window.location.hash).toBe("#/run/r-42");
   });
 
-  it("with no runs, holds one dashed card outline and no words", () => {
+  it("shows squares in Thumbnails and rows in List, and each opens its run", () => {
+    useDesk.setState({
+      runs: [run({ id: "r-7", title: "Rename the billing flags", from: bob.id, state: "failed" })],
+    });
     render(<Dashboard />);
-    const empty = screen.getByRole("img", { name: "No runs" });
-    expect(empty.className).toBe("run empty");
-    expect(empty.textContent).toBe("");
-    expect(document.querySelector(".grid")?.children).toHaveLength(1);
+
+    fireEvent.click(screen.getByRole("button", { name: "Thumbnails" }));
+    const square = screen.getByRole("button", { name: "Rename the billing flags" });
+    expect(square.className).toContain("card thumb");
+    expect(square.getAttribute("title")).toBe("Rename the billing flags");
+    expect(square.textContent).toBe("");
+    expect(square.querySelector(".pic .state.bad")).not.toBeNull();
+    expect(square.querySelector(".pic .face")).not.toBeNull();
+    fireEvent.click(square);
+    expect(window.location.hash).toBe("#/run/r-7");
+
+    window.location.hash = "#/dashboard";
+    fireEvent.click(screen.getByRole("button", { name: "List" }));
+    const row = screen.getByRole("button", { name: /Rename the billing flags/ });
+    expect(row.className).toContain("card strip");
+    expect(row.querySelector(".title")?.getAttribute("title")).toBe("Rename the billing flags");
+    expect(row.querySelector(".person")?.textContent).toBe("Bob");
+    expect(row.querySelectorAll(".dim")).toHaveLength(3);
+    // An empty lane is its head and one dashed row saying so.
+    const running = screen.getByRole("region", { name: "Running" });
+    expect(running.querySelector(".none.strip")?.textContent).toBe("No tasks");
+    fireEvent.click(row);
+    expect(window.location.hash).toBe("#/run/r-7");
+  });
+
+  it("with no runs, shows the three lanes, each saying No tasks", () => {
+    render(<Dashboard />);
+    const lanes = screen.getAllByRole("region");
+    expect(lanes.map((lane) => lane.getAttribute("aria-label"))).toEqual([
+      "Needs you",
+      "Running",
+      "Finished",
+    ]);
+    for (const lane of lanes) {
+      expect(lane.className).toBe("lane");
+      expect(within(lane).getByText("No tasks")).toBeTruthy();
+      expect(lane.querySelector(".mark")).toBeNull();
+    }
   });
 });

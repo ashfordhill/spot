@@ -1,5 +1,5 @@
 import type { AskLine } from "@spot/core";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useDesk } from "../store.ts";
 import { ash, bob, fakeDesk, lady, resetDesk, task } from "../testing.ts";
@@ -31,6 +31,16 @@ const button = (name: string) => screen.getByRole("button", { name }) as HTMLBut
 
 describe("the task box: compose", () => {
   beforeEach(() => resetDesk(ash));
+
+  it("has the heading Send a task at its top left, above the row of faces", () => {
+    render(<TaskBox use="compose" onClose={() => {}} />);
+    const box = screen.getByRole("dialog", { name: "Send a task" });
+    const heading = within(box).getByRole("heading", { name: "Send a task" });
+    expect(heading.className).toBe("heading");
+    expect(box.firstElementChild).toBe(heading);
+    expect(heading.nextElementSibling?.className).toBe("top");
+    expect(within(heading.nextElementSibling as HTMLElement).getAllByRole("radio")).toHaveLength(3);
+  });
 
   it("shows a face for everyone, me first", () => {
     render(<TaskBox use="compose" onClose={() => {}} />);
@@ -162,7 +172,9 @@ describe("the task box: compose", () => {
     });
     render(<TaskBox use="compose" onClose={() => {}} />);
     const files = [new File(["hi"], "notes.txt", { type: "text/plain" })];
-    fireEvent.drop(screen.getByRole("dialog", { name: "New task" }), { dataTransfer: { files } });
+    fireEvent.drop(screen.getByRole("dialog", { name: "Send a task" }), {
+      dataTransfer: { files },
+    });
     await waitFor(() =>
       expect(screen.getByRole("link", { name: "notes.txt" }).getAttribute("href")).toBe(
         "/api/files/f9",

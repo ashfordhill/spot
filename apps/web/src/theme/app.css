@@ -133,21 +133,146 @@ svg.i {
   }
 }
 
+/* The page area keeps 14px from the window's edges, as the rail does: its bar meets the rail's top. */
 .main {
   flex: 1;
   display: flex;
   flex-direction: column;
   align-items: safe center;
-  padding: 30px 30px 30px 10px;
+  padding: 14px 14px 14px 0;
   min-width: 0;
   overflow: auto;
+  box-sizing: border-box;
+}
+
+/* A screen: its bar, then what is under it, as wide as each other. */
+.page {
+  flex: none;
+  width: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* ── the bar each screen begins with ───────────────────────────────────────── */
+
+.topbar {
+  flex: none;
+  height: 52px;
+  padding: 0 14px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--panel);
+  border: 2px solid var(--line-dim);
+  border-radius: var(--r-tile);
+  box-sizing: border-box;
+}
+.topbar h1 {
+  margin: 0;
+  font: 400 24px var(--font-title);
+  letter-spacing: 0.3px;
+  color: var(--text);
+}
+.topbar .tools {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+/* The inbox's number waiting: a small paper pill. */
+.pill {
+  flex: none;
+  min-width: 26px;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 13px;
+  background: var(--paper);
+  border: 2px solid var(--ink);
+  box-shadow: var(--drop-small);
+  color: var(--ink);
+  font: 800 13px var(--font-body);
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+}
+
+/* The view switch: three icon buttons joined as one sticker; the one chosen is mint. */
+.views {
+  display: flex;
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  box-shadow: var(--drop-small);
+}
+.views .view {
+  width: 40px;
+  height: 32px;
+  background: var(--paper);
+  color: var(--ink);
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+}
+.views .view:first-child {
+  border-radius: 10px 0 0 10px;
+}
+.views .view:last-child {
+  border-radius: 0 10px 10px 0;
+}
+.views .view + .view {
+  border-left: 2px solid var(--ink);
+}
+.views .view:hover {
+  background: var(--card-up);
+}
+.views .view.on {
+  background: var(--mint);
+}
+.views .view .i {
+  width: 20px;
+  height: 20px;
+}
+.views .view:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: -6px;
+}
+
+/* Send a task: a mint sticker with the plus and the words, small enough for the bar. */
+.send {
+  height: 36px;
+  padding: 0 14px 0 10px;
+  border-radius: 12px;
+  background: var(--mint);
+  border-width: 2px;
+  box-shadow: var(--drop-small);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font: 400 16px var(--font-title);
+  letter-spacing: 0.2px;
+  white-space: nowrap;
+  box-sizing: border-box;
+}
+.send .i {
+  width: 20px;
+  height: 20px;
+  stroke-width: 3;
+}
+.send.press:hover {
+  box-shadow: 0 3px 0 var(--ink);
+}
+.send.press:active {
+  box-shadow: var(--drop-small);
 }
 
 /* ── the inbox ─────────────────────────────────────────────────────────────── */
 
+.page.inbox {
+  max-width: 1100px;
+}
 .panel {
   flex: none;
-  width: 680px;
   background: var(--panel);
   border: 2px solid var(--line-dim);
   border-radius: var(--r-box);
@@ -158,21 +283,26 @@ svg.i {
   box-sizing: border-box;
 }
 
+/* A card of two lines: the edit tile, the title and the sender; then The Definition of Done, its
+   proofs, the attachments and how long ago. */
 .task {
   flex: none;
-  height: 92px;
+  height: 104px;
   border-radius: var(--r-card);
-  background: var(--card);
   display: flex;
   align-items: center;
   padding: 0 20px;
   gap: 16px;
+  box-sizing: border-box;
 }
-.task:hover {
-  background: var(--card-up);
+.task .lines {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 .task .title {
-  flex: 1;
   margin: 0;
   font: 400 26px var(--font-title);
   letter-spacing: 0.3px;
@@ -180,26 +310,52 @@ svg.i {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.task .i {
-  width: 38px;
-  height: 38px;
-  stroke-width: 2.2;
+.task .sub {
+  height: 30px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.task .sub .two {
+  flex: 1;
+  min-width: 0;
+  font: 700 14px var(--font-body);
+}
+.task .sub .chip {
+  flex: none;
+}
+.task .sub .clip,
+.task .sub .ago {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font: 800 12px var(--font-body);
+  color: color-mix(in srgb, var(--ink) 70%, var(--under));
+}
+.task .sub .clip .i {
+  width: 17px;
+  height: 17px;
 }
 
-/* Nothing waiting: the outline of a card, and the spot dimmed to a solid dot of the outline's colour. */
+/* Nothing waiting: the outline of a card, saying so. */
 .task.empty {
-  background: transparent;
-  border: var(--edge) dashed var(--line-dim);
+  flex-direction: column;
   justify-content: center;
+  gap: 4px;
+  border: var(--edge) dashed var(--line-dim);
 }
-.task.empty svg {
-  width: 30px;
-  height: 30px;
+.task.empty .none {
+  font: 400 22px var(--font-title);
+  color: var(--text-dim);
 }
-.task.empty svg circle {
-  fill: var(--line-dim);
-  stroke: none;
+.task.empty .hint {
+  font: 600 14px var(--font-body);
+  color: var(--text-dim);
 }
+
+/* ── faces, and a face with its name ────────────────────────────────────────── */
 
 .who {
   flex: none;
@@ -308,6 +464,13 @@ svg.i {
   font: 400 26px var(--font-title);
   line-height: 1.1;
   overflow-wrap: anywhere;
+}
+/* A new task's box has a heading of its own, above the row of faces. */
+.box .heading {
+  flex: none;
+  margin: 0;
+  font: 400 22px var(--font-title);
+  color: var(--ink);
 }
 .from {
   flex: none;
@@ -651,35 +814,145 @@ svg.i {
   box-shadow: var(--drop-small);
 }
 
-/* ── Sent ──────────────────────────────────────────────────────────────────── */
+/* ── the Dashboard and Sent: lanes, in three views ─────────────────────────── */
 
-/* Three columns of cards, or as many as the window has room for. */
-.grid {
-  width: 100%;
-  max-width: 1034px;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, 330px);
-  justify-content: center;
-  gap: 22px;
-  align-content: start;
+.page.board {
+  flex: 1;
+  container: board / inline-size;
 }
-.run {
-  height: 84px;
-  border-radius: 20px;
-  background: var(--card);
+
+/* Large and Thumbnails: the lanes side by side, filling the page down to 14px above the bottom.
+   Too narrow for every lane to be 250px wide: two to a row (an odd last one across the row), or
+   one, each at least 160px high; the page area scrolls then. */
+.lanes {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+  grid-auto-rows: minmax(160px, 1fr);
+  gap: 14px;
+  overflow-y: auto;
+}
+@container board (width < 778px) {
+  .lanes.of-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .lanes.of-3 > .lane:last-child {
+    grid-column: 1 / -1;
+  }
+}
+@container board (width < 1042px) {
+  .lanes.of-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container board (width < 514px) {
+  .lanes.of-3,
+  .lanes.of-4 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* A lane: an outline, not a surface. */
+.lane {
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border: 2px dashed var(--line-dim);
+  border-radius: var(--r-card);
+  box-sizing: border-box;
+}
+.lane .head {
+  flex: none;
+  margin: 0;
+  height: 22px;
   display: flex;
   align-items: center;
-  padding: 0 14px;
+  gap: 8px;
+  font: 400 16px var(--font-title);
+  letter-spacing: 0.2px;
+  color: var(--text-dim);
+}
+.lane .head .mark {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--spot);
+  border: 2px solid var(--ink);
+  box-sizing: border-box;
+}
+.lane .head .count {
+  font: 800 13px var(--font-body);
+}
+/* The cards scroll inside their lane; a little room is left for their shadows. */
+.lane .cards {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
   gap: 12px;
-  box-sizing: content-box;
+  padding: 2px 2px 6px;
+  margin: -2px -2px 0;
 }
-.run:hover {
-  background: var(--card-up);
-}
-.run .title {
+.lane .none {
   flex: 1;
   margin: 0;
-  font: 400 19px / 1.15 var(--font-title);
+  display: grid;
+  place-items: center;
+  font: 600 14px var(--font-body);
+  color: var(--text-dim);
+}
+
+/* A card, a square or a row. Ink at 80% and 70% is mixed with what is under it (--under), so the
+   words stay one solid colour. */
+.card {
+  --under: var(--card);
+  background: var(--card);
+  box-sizing: border-box;
+}
+.card:hover {
+  --under: var(--card-up);
+  background: var(--card-up);
+}
+.card.over {
+  --under: var(--card-dim);
+  background: var(--card-dim);
+}
+.card .two {
+  min-height: 18px;
+  font: 700 13px / 18px var(--font-body);
+  color: color-mix(in srgb, var(--ink) 80%, var(--under));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Large: three lines. */
+.card.large {
+  flex: none;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px 11px;
+  border-radius: 18px;
+}
+.card .one {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.card.large .title {
+  flex: 1;
+  min-width: 0;
+  font: 400 17px / 1.15 var(--font-title);
   letter-spacing: 0.2px;
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -688,22 +961,157 @@ svg.i {
   overflow: hidden;
   overflow-wrap: anywhere;
 }
-.run.over {
-  background: var(--card-dim);
+.facts {
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
 }
-.run.new {
-  background: transparent;
-  border-style: dashed;
-  border-color: var(--line);
-  box-shadow: none;
-  color: var(--line);
-  justify-content: center;
+.fact {
+  flex: none;
+  max-width: 160px;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--paper) 45%, var(--under));
+  color: color-mix(in srgb, var(--ink) 70%, var(--under));
+  font: 800 12px / 20px var(--font-body);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
-/* Its + is ink on a paper tile, as every icon is. */
-.run.new .state .i {
-  width: 26px;
-  height: 26px;
-  stroke-width: 2.8;
+
+/* Thumbnails: a square with the state tile, and the face over its lower right corner. */
+.lane .cards.squares {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: 14px 12px;
+}
+.card.thumb {
+  flex: none;
+  width: 76px;
+  height: 76px;
+  border-radius: var(--r-tile);
+  display: grid;
+  place-items: center;
+}
+.pic {
+  position: relative;
+  display: grid;
+}
+.pic .face {
+  position: absolute;
+  right: -13px;
+  bottom: -11px;
+  width: 28px;
+  height: 28px;
+  border-width: 2px;
+}
+.pic .face svg {
+  width: 18px;
+  height: 18px;
+}
+
+/* List: one list, each lane its head and its rows; the columns in line down the whole list. */
+.lanes.list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow-y: auto;
+}
+.lanes.list .lane {
+  flex: none;
+  min-height: auto;
+  padding: 0;
+  border: 0;
+  gap: 8px;
+}
+.lanes.list .head {
+  padding-left: 6px;
+}
+.lanes.list .cards {
+  flex: none;
+  overflow: visible;
+  gap: 8px;
+  padding: 0 2px 4px;
+  margin: 0;
+}
+.card.strip {
+  flex: none;
+  width: 100%;
+  height: 48px;
+  padding: 0 14px 0 9px;
+  border-radius: 14px;
+  display: grid;
+  grid-template-columns: 30px minmax(0, 3fr) minmax(0, 2fr) 130px 110px 56px 48px;
+  gap: 14px;
+  align-items: center;
+}
+.card.strip.sent {
+  grid-template-columns: 30px minmax(0, 3fr) minmax(0, 2fr) 130px 56px 48px;
+}
+.card.strip .state {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  border-width: 2px;
+}
+.card.strip .state .i {
+  width: 17px;
+  height: 17px;
+}
+.card.strip .dots {
+  gap: 3px;
+}
+.card.strip .dots b {
+  width: 5px;
+  height: 5px;
+}
+.card.strip .title {
+  min-width: 0;
+  font: 400 16px var(--font-title);
+  letter-spacing: 0.2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.card.strip .two {
+  min-height: 0;
+}
+.card.strip .person {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font: 800 12px var(--font-body);
+}
+.card.strip .person .face {
+  width: 30px;
+  height: 30px;
+  border-width: 2px;
+}
+.card.strip .person .face svg {
+  width: 20px;
+  height: 20px;
+}
+.card.strip .person span,
+.card.strip .dim {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.card.strip .dim {
+  font: 800 12px var(--font-body);
+  color: color-mix(in srgb, var(--ink) 70%, var(--under));
+}
+.lane .none.strip {
+  flex: none;
+  height: 48px;
+  border: 2px dashed var(--line-dim);
+  border-radius: 14px;
+  box-sizing: border-box;
 }
 
 .state {
@@ -773,14 +1181,6 @@ svg.i {
   width: 13px;
   height: 13px;
   border-width: 2px;
-}
-
-/* ── the dashboard ─────────────────────────────────────────────────────────── */
-
-/* No runs: the outline of a card, and no words. */
-.run.empty {
-  background: transparent;
-  border: var(--edge) dashed var(--line-dim);
 }
 
 /* ── a run ─────────────────────────────────────────────────────────────────── */
@@ -1073,11 +1473,39 @@ a.proofrow:hover span:last-child {
 
 /* ── Settings: one column of wells ─────────────────────────────────────────── */
 
-.wells {
+/* The bar over the wells, as wide as they are. From a page area of 1000px the wells stand in two
+   columns (You, Hub, Agent; Folders, Plugins), each up to 520px, centred as a pair. */
+.page.settings {
+  align-items: center;
+  container: settings / inline-size;
+}
+.sheet {
+  width: 480px;
+  max-width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.wells,
+.wells .col {
   flex: none;
   display: flex;
   flex-direction: column;
   gap: 18px;
+}
+@container settings (width >= 1000px) {
+  .sheet:not(.one) {
+    width: min(100%, 1058px);
+  }
+  .wells.two {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 520px));
+    justify-content: center;
+    align-items: start;
+  }
+  .wells.two .well.settings {
+    width: auto;
+  }
 }
 .well.settings {
   flex: none;

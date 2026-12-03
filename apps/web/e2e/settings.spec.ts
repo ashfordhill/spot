@@ -85,8 +85,8 @@ test("Tally: added by its path, its tile and screen; a task run shows on it; swi
 test("a new name and a new face: the other desk shows them without reloading", async () => {
   // Ash's compose box shows Bob's name and face.
   await rail(ash).getByRole("link", { name: "Sent" }).click();
-  await ash.getByRole("button", { name: "New task" }).click();
-  const box = ash.getByRole("dialog", { name: "New task" });
+  await ash.getByRole("button", { name: "Send a task", exact: true }).click();
+  const box = ash.getByRole("dialog", { name: "Send a task" });
   const before = await box.getByRole("radio", { name: "Bob" }).locator("svg").innerHTML();
 
   await rail(bob).getByRole("link", { name: "Settings" }).click();
@@ -106,11 +106,13 @@ test("a new name and a new face: the other desk shows them without reloading", a
   // Bob's name goes back, for the tests after this one.
   await you.getByLabel("Name").fill("Bob");
   await you.getByLabel("Name").press("Enter");
-  await ash.getByRole("button", { name: "New task" }).click();
+  await ash.getByRole("button", { name: "Send a task", exact: true }).click();
   await expect(
-    ash.getByRole("dialog", { name: "New task" }).getByRole("radio", { name: "Bob", exact: true }),
+    ash
+      .getByRole("dialog", { name: "Send a task" })
+      .getByRole("radio", { name: "Bob", exact: true }),
   ).toBeVisible();
-  await ash.getByRole("dialog", { name: "New task" }).press("Escape");
+  await ash.getByRole("dialog", { name: "Send a task" }).press("Escape");
 });
 
 test("the permission chosen in Settings is on the chip of a task box opened after", async () => {
@@ -136,7 +138,7 @@ test("the permission chosen in Settings is on the chip of a task box opened afte
   await chooseFolder(ash, box);
   await box.getByRole("button", { name: "Run" }).click();
   await expect(box).toBeHidden();
-  await expect(ash.getByRole("img", { name: "Nothing waiting" })).toBeVisible();
+  await expect(ash.locator(".task.empty").getByText("No tasks")).toBeVisible();
 
   // Back to edits, for the tests after this one.
   await rail(ash).getByRole("link", { name: "Settings" }).click();

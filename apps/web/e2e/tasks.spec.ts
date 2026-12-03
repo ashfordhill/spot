@@ -30,7 +30,7 @@ const rateLimits = {
 };
 
 test("Bob sends Ash a task with a file; it reaches her inbox and her rail", async () => {
-  await expect(ash.getByRole("img", { name: "Nothing waiting" })).toBeVisible();
+  await expect(ash.locator(".task.empty").getByText("No tasks")).toBeVisible();
   await expect(spotOn(ash, "Inbox")).toHaveCount(0);
 
   await compose(bob, {
@@ -71,7 +71,7 @@ test("Ash reads it, edits the prompt, picks a folder and runs it; Bob sees it do
 
   await run.click();
   await expect(box).toBeHidden();
-  await expect(ash.getByRole("img", { name: "Nothing waiting" })).toBeVisible();
+  await expect(ash.locator(".task.empty").getByText("No tasks")).toBeVisible();
   await expect(spotOn(ash, "Inbox")).toHaveCount(0);
 
   const card = bob.getByRole("button", { name: new RegExp(rateLimits.title) });
@@ -94,7 +94,7 @@ test("Ash sends a task back with a reason; Bob sees it red, with the spot on Sen
   await expect(box.getByLabel("Why?")).toHaveValue("Which queue? We have two.");
   await back.click();
   await expect(box).toBeHidden();
-  await expect(ash.getByRole("img", { name: "Nothing waiting" })).toBeVisible();
+  await expect(ash.locator(".task.empty").getByText("No tasks")).toBeVisible();
 
   const card = bob.getByRole("button", { name: new RegExp(title) });
   await expect(card.getByRole("img", { name: "sent back" })).toBeVisible();

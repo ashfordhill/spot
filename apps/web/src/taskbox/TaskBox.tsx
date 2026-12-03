@@ -45,7 +45,8 @@ import { useDesk, usePerson } from "../store.ts";
  * The task box (design section 8): one box, four uses.
  *   receive: from an inbox card. The prompt can be edited; run it, or send it back with a reason.
  *            The ask panel, attached to its right edge, asks my own agent about the task.
- *   compose: from the `+` card on Sent. Everything can be written; ▶ sends it.
+ *   compose: from "Send a task" on Sent's bar, with that heading. Everything can be written; ▶
+ *            sends it.
  *   revise:  from a sent-back card on Sent. The reason at the top; everything can be edited; the
  *            bin withdraws it, ▶ sends it again.
  *   look:    from any other card on Sent. Read-only: the prompt as run, the result when done; the
@@ -561,7 +562,8 @@ function Compose({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <Box label="New task" className="compose" onClose={onClose} onDropFiles={tools.add}>
+    <Box label="Send a task" className="compose" onClose={onClose} onDropFiles={tools.add}>
+      <h2 className="heading">Send a task</h2>
       <div className="top">
         <span className="from">to</span>
         <div className="people" role="radiogroup" aria-label="Who it is for">

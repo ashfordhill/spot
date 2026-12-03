@@ -1,14 +1,16 @@
-import type { Run, RunState } from "@spot/core";
-import { Card } from "../parts/Card.tsx";
-import { Face } from "../parts/Face.tsx";
+import type { Person, Run, RunState } from "@spot/core";
+import { useAgentNames } from "../parts/agents.ts";
+import { useNow } from "../parts/ago.ts";
+import { Bar } from "../parts/Bar.tsx";
+import { type Lane, Lanes, type Shown } from "../parts/Lanes.tsx";
 import { RunTile } from "../parts/StateTile.tsx";
-import { useDesk, usePerson } from "../store.ts";
+import { useView, ViewSwitch } from "../parts/ViewSwitch.tsx";
+import { useDesk } from "../store.ts";
 
 /*
- * The dashboard (design section 8): my runs as cards in a grid, each with its state tile, the
- * title and the sender's face. Those that need me first, then running, then failed and stopped,
- * then done (dimmed). A task run more than once shows its latest run. With no runs, one dashed
- * card outline and no words.
+ * The dashboard (design section 8): my runs, the latest of each task, in three lanes always shown:
+ * "Needs you" (input, permission, proof), "Running", "Finished" (failed and stopped, then done,
+ * dimmed). The bar has the view switch: Large, Thumbnails or List (parts/Lanes.tsx).
  */
 
 const rank: Record<RunState, number> = {
@@ -35,31 +37,77 @@ export function dashboardOrder(runs: Run[]): Run[] {
   return latest.sort((a, b) => rank[a.state] - rank[b.state]);
 }
 
+/** The three lanes, from the dashboard's order (so each keeps its order inside). */
+export function runLanes(runs: Run[]): Lane<Run>[] {
+  const shown = dashboardOrder(runs);
+  const of = (lane: number) => shown.filter((run) => Math.min(rank[run.state], 2) === lane);
+  return [
+    { name: "Needs you", spot: true, items: of(0) },
+    { name: "Running", spot: false, items: of(1) },
+    { name: "Finished", spot: false, items: of(2) },
+  ];
+}
+
+const basename = (path: string) => path.split("/").filter(Boolean).at(-1) ?? path;
+
+/** A card's second line: what matters about the run in its state. */
+export function runLine(run: Run): string {
+  switch (run.state) {
+    case "needs-input":
+      return run.question ?? "";
+    case "needs-permission": {
+      const first = run.denied[0];
+      return first ? `${first.tool} ${first.input}` : "";
+    }
+    case "needs-proof":
+      return "Waiting for proof";
+    case "running":
+      return basename(run.folder);
+    case "done":
+      return run.summary ?? "";
+    case "failed":
+      return run.error ?? "";
+    case "stopped":
+      return "";
+  }
+}
+
 export const openRun = (id: string) => {
   window.location.hash = `#/run/${encodeURIComponent(id)}`;
 };
 
-function RunCard({ run }: { run: Run }) {
-  const sender = usePerson(run.from);
-  return (
-    <Card kind="run" over={run.state === "done"} onPress={() => openRun(run.id)}>
-      <RunTile run={run} />
-      <span className="title">{run.title}</span>
-      {sender && <Face avatar={sender.avatar} small />}
-    </Card>
-  );
-}
-
 export function Dashboard() {
   const runs = useDesk((desk) => desk.runs);
-  const shown = dashboardOrder(runs);
+  const people = useDesk((desk) => desk.state?.people);
+  const [view, setView] = useView("dashboard");
+  const agentName = useAgentNames();
+  const now = useNow();
+  const person = (id: string): Person | null => people?.find((p) => p.id === id) ?? null;
+
+  const lanes = runLanes(runs).map((lane) => ({
+    ...lane,
+    items: lane.items.map(
+      (run): Shown => ({
+        id: run.id,
+        title: run.title,
+        tile: <RunTile run={run} />,
+        line: runLine(run),
+        person: person(run.from),
+        agent: agentName(run.agent),
+        cost: run.costUsd,
+        at: run.startedAt,
+        over: run.state === "done",
+        open: () => openRun(run.id),
+      }),
+    ),
+  }));
+
   return (
-    <div className="grid">
-      {shown.length === 0 ? (
-        <div className="run empty" role="img" aria-label="No runs" />
-      ) : (
-        shown.map((run) => <RunCard key={run.id} run={run} />)
-      )}
+    <div className="page board">
+      <Bar name="Dashboard">
+        <ViewSwitch view={view} onChange={setView} />
+      </Bar>
+      <Lanes lanes={lanes} view={view} runs now={now} />
     </div>
   );
 }

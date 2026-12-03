@@ -48,7 +48,8 @@ describe("Settings before joining", () => {
   it("shows only the Hub well, with the address, invite and name, and Join", () => {
     desk();
     render(<Settings />);
-    expect(screen.getAllByRole("heading").map((h) => h.textContent)).toEqual(["Hub"]);
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Settings");
+    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(["Hub"]);
     expect(screen.getByLabelText("Address")).toBeTruthy();
     expect(screen.getByLabelText("Invite")).toBeTruthy();
     expect(screen.getByLabelText("Name")).toBeTruthy();
@@ -80,16 +81,26 @@ describe("Settings before joining", () => {
 describe("Settings, joined", () => {
   beforeEach(() => resetDesk(ash));
 
-  it("has the five wells, in order", async () => {
+  it("begins with its bar, then has the five wells in order, in two columns when wide", async () => {
     desk();
     render(<Settings />);
-    expect(screen.getAllByRole("heading").map((h) => h.textContent)).toEqual([
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Settings");
+    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
       "You",
       "Hub",
       "Agent",
       "Folders",
       "Plugins",
     ]);
+    // You, Hub and Agent in the first column; Folders and Plugins in the second (app.css puts
+    // them side by side from a page area of 1000px, one under the other below it).
+    const columns = [...document.querySelectorAll(".wells.two > .col")];
+    expect(columns.map((col) => [...col.querySelectorAll("h2")].map((h) => h.textContent))).toEqual(
+      [
+        ["You", "Hub", "Agent"],
+        ["Folders", "Plugins"],
+      ],
+    );
     await screen.findByRole("radio", { name: "Claude Code" });
   });
 

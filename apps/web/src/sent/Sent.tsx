@@ -1,49 +1,93 @@
-import type { Task } from "@spot/core";
+import type { Person, Task } from "@spot/core";
 import { IconPlus } from "@tabler/icons-react";
 import { useState } from "react";
-import { Card } from "../parts/Card.tsx";
-import { Face } from "../parts/Face.tsx";
+import { useNow } from "../parts/ago.ts";
+import { Bar } from "../parts/Bar.tsx";
 import { I } from "../parts/Icon.tsx";
+import { type Lane, Lanes, type Shown } from "../parts/Lanes.tsx";
 import { TaskTile } from "../parts/StateTile.tsx";
-import { useDesk, usePerson } from "../store.ts";
-import { TaskBox } from "../taskbox/TaskBox.tsx";
+import { useView, ViewSwitch } from "../parts/ViewSwitch.tsx";
+import { useDesk } from "../store.ts";
+import { reasonOf, TaskBox } from "../taskbox/TaskBox.tsx";
 
 /*
- * Sent (design section 8): a grid. First the dashed `+` card, which opens the task box to write a
- * new task; then my sent tasks, newest first, each with its state tile, title and receiver. A
- * sent-back card opens the box to revise it; any other opens it to look.
+ * Sent (design section 8): my sent tasks, newest first, in four lanes always shown: "Sent back",
+ * "Waiting", "Running", "Finished" (failed and stopped, then done, dimmed). The bar has the view
+ * switch and "Send a task", which opens the task box to write a new one. A sent-back card opens
+ * the box to revise it; any other opens it to look.
  */
 
-function SentCard({ task, onOpen }: { task: Task; onOpen: () => void }) {
-  const receiver = usePerson(task.to);
-  return (
-    <Card kind="run" over={task.status === "done"} onPress={onOpen}>
-      <TaskTile status={task.status} needs={task.needs} />
-      <span className="title">{task.title}</span>
-      {receiver && <Face avatar={receiver.avatar} small />}
-    </Card>
-  );
+/** The four lanes; each keeps the order of `sent` (newest first). */
+export function sentLanes(sent: Task[]): Lane<Task>[] {
+  const having = (...statuses: Task["status"][]) =>
+    sent.filter((task) => statuses.includes(task.status));
+  return [
+    { name: "Sent back", spot: true, items: having("rejected") },
+    { name: "Waiting", spot: false, items: having("waiting") },
+    { name: "Running", spot: false, items: having("running") },
+    { name: "Finished", spot: false, items: [...having("failed", "stopped"), ...having("done")] },
+  ];
+}
+
+/** A card's second line: what matters about the task in its status. */
+export function sentLine(task: Task): string {
+  switch (task.status) {
+    case "rejected":
+      return reasonOf(task);
+    case "done":
+      return task.result?.summary ?? "";
+    case "failed":
+      return task.events.findLast((event) => event.kind === "failed")?.text ?? "";
+    default:
+      return task.done.text;
+  }
 }
 
 type Open = { use: "compose" } | { use: "task"; id: string } | null;
 
 export function Sent() {
   const sent = useDesk((desk) => desk.sent);
+  const people = useDesk((desk) => desk.state?.people);
+  const [view, setView] = useView("sent");
   const [open, setOpen] = useState<Open>(null);
+  const now = useNow();
   const close = () => setOpen(null);
   // A task withdrawn leaves Sent and closes its box.
   const opened = open?.use === "task" ? (sent.find((t) => t.id === open.id) ?? null) : null;
+  const person = (id: string): Person | null => people?.find((p) => p.id === id) ?? null;
+
+  const lanes = sentLanes(sent).map((lane) => ({
+    ...lane,
+    items: lane.items.map(
+      (task): Shown => ({
+        id: task.id,
+        title: task.title,
+        tile: <TaskTile status={task.status} needs={task.needs} />,
+        line: sentLine(task),
+        person: person(task.to),
+        agent: null,
+        cost: task.costUsd,
+        at: task.updatedAt,
+        over: task.status === "done",
+        open: () => setOpen({ use: "task", id: task.id }),
+      }),
+    ),
+  }));
 
   return (
-    <div className="grid">
-      <Card kind="run" dashed label="New task" onPress={() => setOpen({ use: "compose" })}>
-        <span className="state paper">
+    <div className="page board">
+      <Bar name="Sent">
+        <ViewSwitch view={view} onChange={setView} />
+        <button
+          type="button"
+          className="send sticker press"
+          onClick={() => setOpen({ use: "compose" })}
+        >
           <I of={IconPlus} />
-        </span>
-      </Card>
-      {sent.map((task) => (
-        <SentCard key={task.id} task={task} onOpen={() => setOpen({ use: "task", id: task.id })} />
-      ))}
+          Send a task
+        </button>
+      </Bar>
+      <Lanes lanes={lanes} view={view} runs={false} now={now} />
       {open?.use === "compose" && <TaskBox use="compose" onClose={close} />}
       {opened && (
         <TaskBox

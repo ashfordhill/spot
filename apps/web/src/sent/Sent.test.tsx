@@ -1,31 +1,113 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import type { Task } from "@spot/core";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { useDesk } from "../store.ts";
 import { ash, bob, fakeDesk, resetDesk, task } from "../testing.ts";
-import { Sent } from "./Sent.tsx";
+import { Sent, sentLanes, sentLine } from "./Sent.tsx";
+
+const mine = (title: string, more: Parameters<typeof task>[0] = {}) =>
+  task({ from: ash.id, to: bob.id, title, ...more });
+
+const rejected = (title: string, reason: string) =>
+  mine(title, {
+    status: "rejected",
+    events: [{ at: "2026-12-02T10:05:00.000Z", by: bob.id, kind: "rejected", text: reason }],
+  });
+
+describe("Sent's lanes", () => {
+  it("put each status in its lane, keeping the order given, failed and stopped before done", () => {
+    // Newest first, as the store holds them.
+    const sent = [
+      mine("done, newest", { status: "done" }),
+      mine("waiting", { status: "waiting" }),
+      mine("stopped", { status: "stopped" }),
+      rejected("sent back", "Which bucket?"),
+      mine("running", { status: "running" }),
+      mine("failed", { status: "failed" }),
+      mine("done, oldest", { status: "done" }),
+    ];
+    expect(sentLanes(sent).map((lane) => [lane.name, lane.items.map((t) => t.title)])).toEqual([
+      ["Sent back", ["sent back"]],
+      ["Waiting", ["waiting"]],
+      ["Running", ["running"]],
+      ["Finished", ["stopped", "failed", "done, newest", "done, oldest"]],
+    ]);
+    expect(sentLanes(sent).map((lane) => lane.spot)).toEqual([true, false, false, false]);
+  });
+});
+
+describe("a sent card's second line", () => {
+  it("says what matters for each status", () => {
+    const done = { text: "The thing is done.", proofs: [] };
+    const result = { summary: "Added GET /health.", proofs: [], costUsd: 0.4, model: null };
+    const failedEvent = {
+      at: "2026-12-02T10:05:00.000Z",
+      by: bob.id,
+      kind: "failed" as const,
+      text: "The base image is not published yet.",
+    };
+    const lines: [Task, string][] = [
+      [rejected("a", "Which bucket? There are three."), "Which bucket? There are three."],
+      [mine("b", { status: "done", result }), "Added GET /health."],
+      [
+        mine("c", { status: "failed", events: [failedEvent] }),
+        "The base image is not published yet.",
+      ],
+      [mine("d", { status: "waiting", done }), "The thing is done."],
+      [mine("e", { status: "running", done }), "The thing is done."],
+      [mine("f", { status: "stopped", done }), "The thing is done."],
+    ];
+    for (const [sent, line] of lines) expect(sentLine(sent)).toBe(line);
+  });
+});
 
 describe("Sent", () => {
-  beforeEach(() => resetDesk(ash));
+  beforeEach(() => {
+    resetDesk(ash);
+    localStorage.clear();
+  });
 
-  const mine = (title: string, more: Parameters<typeof task>[0] = {}) =>
-    task({ from: ash.id, to: bob.id, title, ...more });
+  it("begins with its bar: the name, the view switch and Send a task; no dashed + card", () => {
+    render(<Sent />);
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Sent");
+    expect(screen.getByRole("group", { name: "View" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "New task" })).toBeNull();
+    expect(document.querySelector(".new")).toBeNull();
+    expect(screen.getAllByRole("region").map((lane) => lane.getAttribute("aria-label"))).toEqual([
+      "Sent back",
+      "Waiting",
+      "Running",
+      "Finished",
+    ]);
+    expect(screen.getAllByText("No tasks")).toHaveLength(4);
+  });
+
+  it("opens the task box for a new task from Send a task, with its heading", () => {
+    fakeDesk({});
+    render(<Sent />);
+    const send = screen.getByRole("button", { name: "Send a task" });
+    expect(send.className).toContain("send sticker press");
+    fireEvent.click(send);
+    const box = screen.getByRole("dialog", { name: "Send a task" });
+    expect(box.className).toContain("compose");
+    const heading = within(box).getByRole("heading", { name: "Send a task" });
+    // The heading is the first thing in the box, above the row of people.
+    expect(box.firstElementChild).toBe(heading);
+    expect(heading.nextElementSibling?.querySelector('[role="radiogroup"]')).not.toBeNull();
+  });
 
   it("opens a sent-back card to revise it, and any other to look at it", () => {
     fakeDesk({});
-    const back = mine("Move the cron jobs", {
-      status: "rejected",
-      events: [
-        { at: "2026-12-02T10:05:00.000Z", by: bob.id, kind: "rejected", text: "Which queue?" },
-      ],
-    });
+    const back = rejected("Move the cron jobs", "Which queue?");
     const waiting = mine("Audit the bucket rules");
     act(() => useDesk.setState({ sent: [back, waiting] }));
     render(<Sent />);
+    expect(screen.getByRole("region", { name: "Sent back" }).querySelector(".mark")).not.toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: /Move the cron jobs/ }));
     const revise = screen.getByRole("dialog", { name: "Move the cron jobs" });
     expect(revise.className).toContain("revise");
-    expect(screen.getByText("Which queue?")).toBeTruthy();
+    expect(within(revise).getByText("Which queue?")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Send again" })).toBeTruthy();
     fireEvent.keyDown(document, { key: "Escape" });
 
@@ -34,6 +116,30 @@ describe("Sent", () => {
       "look",
     );
     expect(screen.getByRole("button", { name: "Withdraw" })).toBeTruthy();
+  });
+
+  it("opens a task from a square and from a row too, and keeps its own view", () => {
+    fakeDesk({});
+    localStorage.setItem("spot.view.dashboard", "list");
+    act(() => useDesk.setState({ sent: [mine("Audit the bucket rules")] }));
+    render(<Sent />);
+    // The dashboard's choice is not Sent's.
+    expect(screen.getByRole("button", { name: "Large" }).getAttribute("aria-pressed")).toBe("true");
+
+    fireEvent.click(screen.getByRole("button", { name: "Thumbnails" }));
+    fireEvent.click(screen.getByRole("button", { name: "Audit the bucket rules" }));
+    expect(screen.getByRole("dialog", { name: "Audit the bucket rules" })).toBeTruthy();
+    fireEvent.keyDown(document, { key: "Escape" });
+
+    fireEvent.click(screen.getByRole("button", { name: "List" }));
+    const row = screen.getByRole("button", { name: /Audit the bucket rules/ });
+    expect(row.className).toBe("card strip sticker press sent");
+    // No agent column on Sent: the cost and how long ago.
+    expect(row.querySelectorAll(".dim")).toHaveLength(2);
+    fireEvent.click(row);
+    expect(screen.getByRole("dialog", { name: "Audit the bucket rules" })).toBeTruthy();
+    expect(localStorage.getItem("spot.view.sent")).toBe("list");
+    expect(localStorage.getItem("spot.view.dashboard")).toBe("list");
   });
 
   it("puts the small spot on a running card's tile while its run needs its receiver", () => {

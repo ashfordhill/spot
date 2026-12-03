@@ -55,7 +55,7 @@ describe("the app", () => {
     render(<App />);
     act(() => FakeEventSource.last?.onopen?.());
     await waitFor(() => expect(window.location.hash).toBe("#/inbox"));
-    expect(screen.getByRole("img", { name: "Nothing waiting" })).toBeTruthy();
+    expect(screen.getByText("No tasks")).toBeTruthy();
 
     const waiting = task({ title: "Fix the flaky checkout test", from: bob.id });
     act(() => {
@@ -76,7 +76,7 @@ describe("the app", () => {
       });
     });
     expect(screen.queryByRole("button", { name: /Fix the flaky checkout test/ })).toBeNull();
-    expect(screen.getByRole("img", { name: "Nothing waiting" })).toBeTruthy();
+    expect(screen.getByText("No tasks")).toBeTruthy();
   });
 
   it("shows a plugin's view in a frame filling the main area; its tile follows the plugins event", async () => {
