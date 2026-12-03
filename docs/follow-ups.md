@@ -57,3 +57,36 @@ or run them with a `PATH` that has neither.
 - Added without the design naming them (keep or drop): `GET /api/tasks` with no `box`,
   `/spot-tokens.css` in section 6's list, `spot.face` in `/spot-client.js`, `agent` and `model`
   in the ask body, `agent` in `spot.agents.start`, `me` in `config.json`.
+
+# Found by use (unit S9, [plan/use-review.md](plan/use-review.md))
+
+## 7. The folder picker: no way to type or jump
+
+The picker (`apps/web/src/parts/FolderPicker.tsx`) opens at the home folder and goes one folder at
+a time. A repository outside home took six presses; `/tmp` on this machine has 22,140 folders,
+shown in 1.3 s, and the one wanted had to be found by scrolling. Let the caption's path be written
+in (Enter goes there; `GET /api/folders?under=` already takes any path), or jump to the first
+folder starting with a typed letter. Both are keyboard; the mouse way would be the saved folders
+plus "recent parents". The owner should choose.
+
+## 8. Adding a plugin needs its path typed
+
+Settings' Plugins well (`apps/web/src/settings/Settings.tsx`, `Plugins`) has a path field and `+`.
+Offer the folder picker from the `+` when the field is empty (the Folders well already opens it),
+so a plugin can be added by mouse alone.
+
+## 9. A file handed back shows no name
+
+On Sent's look box (`ProofLink` in `taskbox/TaskBox.tsx`) and a run's proof rows (`ProofRow` in
+`run/Run.tsx`) a file handed back is a bare paperclip whose `title` is the file's id. Attachments
+are diamonds with names. A `Proof` holds only the file id. Either the desk adds the name to the
+proof's value (a change to `Proof` in the design), or the screens read the name from
+`GET /api/files/:id`'s `content-disposition` (a HEAD route would be new), or `Task.result` keeps
+the `FileRef`s handed back. Then show them as diamonds under the summary.
+
+## 10. Markdown shown as typed
+
+Agents write Markdown. The run's log and the ask panel show it as typed: `**bold**`, backticks,
+code fences. Either draw a small part of it (code spans and fences in the mono font, bold) in
+`Line` (`run/Run.tsx`) and the ask panel's answers, or leave it: the log is mono already, and the
+design names no Markdown.

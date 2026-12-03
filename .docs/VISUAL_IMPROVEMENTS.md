@@ -189,3 +189,35 @@ Settings before joining a hub.
 Tally, the example plugin.
 
 ![](visual/2026-12-03-reviewed-tally.png)
+
+The story by use, with Claude Code (unit S9), a: Bob sends Ash a task.
+
+![](visual/2026-12-03-story-a-send.png)
+
+b: Ash has asked the agent, written a prompt and chosen the folder; ready to run.
+
+![](visual/2026-12-03-story-b-receive.png)
+
+c: the run, done; the log without the agent's report lines.
+
+![](visual/2026-12-03-story-c-run.png)
+
+d: Bob opens it on Sent: the prompt as run, the summary, the files handed back.
+
+![](visual/2026-12-03-story-d-look.png)
+
+d: the file handed back, shown in its tab instead of saved.
+
+![](visual/2026-12-03-story-d-file.png)
+
+e: Ash sends the second task back; the reason typed straight after ✕.
+
+![](visual/2026-12-03-story-e-send-back.png)
+
+e: the revised task run with permission "ask": what the agent asks for, with ✓ and ✕.
+
+![](visual/2026-12-03-story-e-run-ask.png)
+
+f: Tally, added in Settings and opened.
+
+![](visual/2026-12-03-story-f-tally.png)
