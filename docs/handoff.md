@@ -890,3 +890,112 @@ For the next person
 - `window.spec.ts` renames Bob to 24 characters and back, and leaves two tasks in Ash's inbox: keep
   it the last spec by name, or have it clean up.
 - Open: follow-ups 13 to 18, and the morning page's questions 14 and 15.
+
+## 2026-12-03 · S12: the receipt and the stamp
+
+What changed
+- What a run measures (`8293115`). `@spot/core`: `Usage` (`workMs`, `turns`, `tokensIn`,
+  `tokensOut`), `noUsage`, `Run.usage`; `TaskResult` gains `usage`, `agent`, `startedAt`, `endedAt`
+  and `note`; `Proof.name` (a file handed back); `NoteBody`; `FinishBody` gains `usage`, `agent`,
+  `startedAt`, `endedAt` (all may be left out); `apply("finish")` gives every ending a result (the
+  summary only for done; a failed run's reason stays the event's text); `note` is a move of the
+  receiver's on a done, failed or stopped task that has a result; `lastStart(task)`.
+  The adapters' `turn-end` gains `tokensIn`/`tokensOut`, session totals: Claude Code from the
+  result's `modelUsage`, Codex from `turn.completed`'s `usage`, the scripted agent 1200/300 a turn.
+  `runs.ts` counts `turns` (each start of the adapter) and `workMs` (handing over to `turn-end`, or
+  to a stop, a resume or the desk closing; once per turn), keeps the last tokens the agent gave, and
+  sends proofs, usage, the agent's name and the times with every `finish`. The hub: `PUT
+  /tasks/:id/note`; a file proof's `name` from its own record at `finish`; `readTask` fills an old
+  result's times from its events, then the schema's defaults. The desk: `PUT /api/tasks/:id/note`
+  (`HubClient.note`). `tools/examples.mjs`: Ash's line to Mo on the done example with a file.
+- The mock first (`f435f29`): screens 29 to 32 (the receipt on a done run with DONE and the note
+  field; the sender's box on a failed task, numbers, no stamp, the line under "from"; NOT DONE on a
+  run waiting for a proof; the Dashboard in Large with both stamps), photographed and looked at
+  before building. Later fixes there too (the title as plain words, more room under DONE).
+- The screens (`5cc5085`): `parts/Receipt.tsx` (`receiptLines`, `proofLines`, `handedBack`,
+  `costOf`, the zigzag `Edge`, the note's `Write`), `parts/Stamp.tsx` (`runStamp`, `taskStamp`,
+  `Stamp`, `useLanding`), `duration`/`thousands`/`dayAndTime` in `parts/ago.ts`, `api.note`. The run's
+  screen: the receipt under the Prompt slip once ended, DONE beside its cost; NOT DONE in The
+  Definition of Done's checks row. The sender's look box: the receipt after the summary; file chips
+  gone, pull request and link chips kept. `Lanes`: `Shown.stamp`, the third line is `.tail` (facts,
+  then the small stamp). `app.css`: the receipt and stamp rules; `.side` has 18px of room on its
+  right for a stamp over a corner.
+- Docs and records: design sections 4 to 8 and 12 (the owner's words, one line for each thing
+  done); the guide (the receipt, the stamp, cost, time and tokens, the note by hand);
+  `docs/plugins.md` (the note route, `result`, `usage`); follow-up 9 marked done, 19 to 23 added;
+  four pictures in the visual record (`2026-12-03-s12-*.png`).
+- No dependency, setting or event added. New routes: the two note routes.
+
+How it was checked
+- `pnpm check`: Biome clean, type checks, 479 unit tests (new: core's finish for each ending, the
+  note move, the schema defaults; the hub's note rules (who: receiver 200, sender 403, anyone else
+  404; when: 409 waiting, running, sent back; 400 over 200 characters or two lines), the event to
+  both, an old `hub.db` row loading, a file proof's name; the desk's usage with two turns and a
+  1 s wait (`workMs` under 1000 for two 200 ms turns, start to end over 1300), a stopped and a failed
+  run's results, the proofs as far as checked, a run carried on after failing, the note through the
+  desk, an old `desk.db` run loading, the examples' note; each adapter's tokens from recorded lines;
+  the web app's formats, the receipt's lines (full, null tokens and cost, old), the note for each
+  side, when each stamp shows and lands, the run screen, the look box, the Dashboard's and Sent's
+  cards).
+- `pnpm test:e2e`: 22 passed, three runs in a row. New `receipt.spec.ts`: a run to done by mouse,
+  the receipt's numbers and DONE, Ash writes Bob a line, Bob's Sent box shows the same numbers and
+  the line under "from Ash"; a `[noproof]` run shows NOT DONE on its slip and Bob's card, then done
+  by hand, DONE lands. Five lookups of the state tile "done" in older specs are now `exact` (the
+  stamp's "Done" matched them as a substring), and the compose helper's proof chip too ("file"
+  matched "Add files").
+- `pnpm --filter @spot/web build`: built.
+- By mouse in Chromium on `pnpm demo --ports 4530,4531,4532 --home /tmp/spot-s12`, at 1440×900
+  and 1100×700: every ended run's receipt, NOT DONE, the Dashboard and Sent in Large, the sender's
+  box (failed, done); Bob wrote Ash a line on a done run's receipt with the arrow and changed it with
+  the edit tile and Enter, and Ash's box showed each; Bob ran his waiting task with the scripted
+  agent and `[ask]`, answered on the run's screen, and DONE came down while it was open (measured
+  in the page: scale 2.01 → 0.96 → 0.99 at -8°; with reduced motion the animation is `none`). No
+  element scrolls sideways, no pointer cursor, no console error. Everything I started is stopped;
+  only the owner's demo is on 4500, 4510 and 4511.
+- The real commands, in a folder under /tmp, Claude Code 2.1.332 with `haiku` (permission
+  acceptEdits; plan mode answers with sonnet): three turns of one session, the second and third
+  resumed, the third told something mid-turn. Each `result`'s `usage` was that turn's alone (the
+  resumed turn: 2 + 534 + 25,399 in, 4 out), while `modelUsage` and `total_cost_usd` were the
+  session's running totals (6 + 14,094 + 60,309 in, 176 out; then 10 + 16,592 + 112,227, 381). So
+  the tokens come from `modelUsage`. Codex 0.173.0, two turns of one thread, the second resumed:
+  `turn.completed`'s `usage` went 17,067/5 then 34,151/10: a running total; `input_tokens` holds
+  the cached ones (13,824). Those lines are recorded in `adapters.test.ts`.
+
+Decided here (the brief said nothing, or what I saw changed a size)
+- The file's name travels in the proof (`Proof.name`, optional; the hub writes its own record of
+  the name at `finish`), so the receipt reads the files from `result.proofs` as before; an old proof
+  with no name says "a file".
+- A failed or stopped result's `summary` is "" (the failure's reason stays the event's text, where
+  the card reads it); `start` leaves an earlier result in place until the next finish replaces it.
+- The note: trimmed, one line (a line break is 400), "" takes it away; `updatedAt` moves, no event
+  is added. A stranger gets 404 as on every task route (the brief's "403 for anyone else" holds for
+  the sender, the only other person who can see the task). The receiver's field shows only when the
+  hub has the task ended and the run is the task's latest (the note is the task's).
+- The receipt on the run's screen is built from the run (it shows before the hub is told); the
+  agent's name there comes from `GET /api/agents` (so opening a run's screen now runs the agents'
+  `--version`, as the Dashboard does: follow-up 15). Proof lines: one for each kind given, held when
+  any of that kind held. "Worked" and "Turns" are "-" when `turns` is 0 (a run always has a turn).
+  Seconds are shown under ten minutes ("9 min 59 s", then "10 min").
+- The note's button is a round mint button with the ink arrow, as the say field's (the brief's
+  "small round ink arrow button"); dull until the words differ from the note.
+- The receipt's title is plain words, not a heading: on both screens the title is the heading
+  already, and a second one broke a mouse test's lookup.
+- Sizes as the brief gave them, but one place: when a Large card is too narrow for its facts and
+  the small stamp on one line (the Dashboard's three lanes at 1100px: about 257px for 172px of facts
+  at their narrowest and 101px of NOT DONE), the stamp goes down to a line of its own at the card's
+  lower right, rather than cutting the time chip (follow-up 22). DONE stands 14px clear of the note
+  under it.
+- A stamp lands once for each screen: the first state a screen sees a task or run in stays still;
+  a later stamp lands, and once its animation has ended it is drawn still even if the card is drawn
+  again (a view switched back to Large).
+
+For the next person (S13, S14)
+- My scripts are in `/tmp/spot-s12/` (`shoot.mjs`, `note.mjs`, `land.mjs`, `side.mjs`,
+  `record.mjs`, `measure.mjs`, `mock.mjs`, `zoom.mjs`; the real trials' lines in `trial/`), not in the
+  repository.
+- `receipt.spec.ts` runs first by name; it leaves Ash's inbox empty and no run of hers waiting.
+  Playwright matches `name` as a case-insensitive substring: "done" also finds "Done" and "Not
+  done"; use `exact: true`.
+- jsdom has no `AnimationEvent`, so React listens for `webkitAnimationEnd` there (see the landing
+  test).
+- Open: follow-ups 13 to 23.

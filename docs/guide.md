@@ -42,7 +42,7 @@ tasks first:
 - Two more people, Priya and Mo, join the hub (they have no desk).
 - Ash's inbox: three tasks waiting, from Bob, Priya and Mo (one with an attachment).
 - Ash's Dashboard: a run in every state: needs input, needs a permission, waiting for a proof,
-  running, done, done with a file handed back, failed, stopped.
+  running, done, done with a file handed back (its receipt has Ash's line to Mo), failed, stopped.
 - Ash's Sent: a task sent back with a reason, two waiting, one running, one done, one failed.
 - Bob's desk, every state too: one task waiting in the inbox; a run in every state on the
   Dashboard; on Sent a task sent back, one waiting, two running (one needing Ash), one done, one
@@ -105,7 +105,21 @@ refused (✓ allows, ✕ refuses), the proofs (check again, done by hand), the f
 to the agent (Enter sends, Shift+Enter makes a new line) and stop. Before running, the yellow
 chip in the task box asks your own agent about the task, in the folder chosen; "use" puts an
 answer under the prompt. On Sent, a task sent back opens to be revised and sent again; any other
-opens to look at it: the prompt as it was run, and the result with its proofs.
+opens to look at it: the prompt as it was run, the summary, and once its run has ended the receipt.
+
+**The receipt.** When a run ends (done, failed or stopped) it hands back a paper slip, the same
+for both people: on the run's screen under the Prompt slip, and in the box opened from Sent. It
+says which agent and model did it, the time the agent worked (time spent waiting for you is not
+in it), the time from start to end, the turns, the tokens in and out, each proof with a check or a
+cross, each file handed back (press it to open it) and the cost. A "-" is something the agent did
+not report (Codex gives no cost). Once the run has ended, the person who ran it can write the
+sender one line at the bottom of it ("A line for …", Enter or the arrow; the edit tile changes
+it); the sender reads it under "from …".
+
+**The stamp.** A done run or task gets a mint DONE stamp: beside the receipt's cost, and small on
+its card in Large. A run that said it was done but whose proof did not hold gets a red NOT DONE:
+on The Definition of Done on its screen, and on its card. A stamp that comes while you are looking
+comes down once; with reduced motion set in your system, it does not move.
 
 With `--fake`, a mark at the end of the prompt decides how the scripted agent's run goes (see
 "The scripted agent" below): `[ask]` asks a question, `[deny]` is refused a command, `[slow]`
@@ -343,6 +357,11 @@ curl -s -X POST $ASH/api/tasks/<task id>/revise -H 'content-type: application/js
   -d '{"title":"Add rate limits to feed-service","prompt":"","done":{"text":"…","proofs":[]}}'
 curl -s -X POST $ASH/api/tasks/<task id>/withdraw
 
+# Once a run of Bob's has ended (done, failed or stopped), he writes Ash one line on its receipt;
+# Ash's desk hears the task with result.note set ("" takes it away).
+curl -s -X PUT $BOB/api/tasks/<task id>/note -H 'content-type: application/json' \
+  -d '{"note":"Notes are in the file. The upgrade guide still needs a human."}'
+
 # Settings, and the folders under a folder (for the folder picker).
 curl -s $ASH/api/settings
 curl -s -X PATCH $ASH/api/settings -H 'content-type: application/json' \
@@ -404,16 +423,24 @@ anything else is noted in the log and left alone. A link must start with `http:/
 A run missing a proof waits (`needs-proof`); the desk checks again every two minutes, as soon as
 the hub is back after being away, or when you press check, or you declare it done by hand.
 
-### Cost
+### Cost, time and tokens
 
 Claude Code reports the cost of its session in dollars, and the run, the hub and the sender see
 it. Codex reports no cost: the run's cost is left empty.
+
+The desk counts the rest itself, the same for every agent (`Run.usage`, and the task's result for
+the sender): the turns it handed the agent, and the time the agent worked, from handing it a turn
+until the turn ended or the run was stopped, added up (waiting for you is not counted). The tokens
+are the agent's own totals for the run: Claude Code's from the `modelUsage` of its `result` lines
+(input, cache written and cache read in; output out; its `usage` there is the last turn's alone),
+Codex's from the `usage` of `turn.completed` (already a running total), the scripted agent's 1200
+in and 300 out a turn. The hub is given all of it when the run ends, done, failed or stopped.
 
 ### The scripted agent
 
 `SPOT_SCRIPTED_AGENT=1 pnpm desk` adds `fake`, which runs no model: it follows marks in the
 prompt and otherwise does the task, handing back the proofs The Definition of Done asks for, with
-The Definition of Done's text as its summary. A mark is read on the run's first turn only; put it at
+The Definition of Done's text as its summary. Each turn costs $0.01 and 1200 tokens in, 300 out. A mark is read on the run's first turn only; put it at
 the end of the prompt, on a line of its own, or give it as the model (`"model": "hold"` in the
 execute body), which leaves the prompt as it was written (the demo's examples do this):
 

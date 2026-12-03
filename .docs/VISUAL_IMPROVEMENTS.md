@@ -297,3 +297,19 @@ Bob's Sent: every status.
 A run from the examples: its prompt as written.
 
 ![](visual/2026-12-03-s11-run-prompt.png)
+
+Unit S12, the receipt and the stamp. A done run's screen: the receipt under the Prompt slip, DONE beside its cost, the line to the sender.
+
+![](visual/2026-12-03-s12-run-receipt.png)
+
+The receipt in the sender's box on Sent, with the receiver's line under "from Bob".
+
+![](visual/2026-12-03-s12-sent-receipt-note.png)
+
+A run waiting for a proof: NOT DONE on The Definition of Done.
+
+![](visual/2026-12-03-s12-not-done.png)
+
+The Dashboard in Large: NOT DONE and DONE on the cards.
+
+![](visual/2026-12-03-s12-dashboard-stamps.png)

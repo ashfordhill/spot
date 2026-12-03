@@ -84,6 +84,11 @@ proof's value (a change to `Proof` in the design), or the screens read the name 
 `GET /api/files/:id`'s `content-disposition` (a HEAD route would be new), or `Task.result` keeps
 the `FileRef`s handed back. Then show them as diamonds under the summary.
 
+Done in unit S12: a file proof has the file's `name` (the hub sets it from its own record when the
+run finishes), and the receipt lists each file handed back by name, a paperclip before it; pressing
+it opens the file. On Sent's box the bare paperclip is gone (the receipt's lines replace it). A
+run's proof rows on its own screen still show the file proof as the paperclip tile.
+
 ## 10. Markdown shown as typed
 
 Agents write Markdown. The run's log and the ask panel show it as typed: `**bold**`, backticks,
@@ -160,3 +165,38 @@ show its folder (as a running one does) or The Definition of Done's text; left a
 `docs/plan/look-questions.md` 3 ("Send a task" on every bar, or on Sent's alone) and 4 (the scripted
 agent shown among the agents in the demo, or hidden unless chosen). Each is one word; neither is
 built.
+
+# Found in unit S12 (the receipt and the stamp)
+
+## 19. The examples' receipts say "0 s"
+
+The scripted agent takes about a tenth of a second a turn (`SPOT_FAKE_DELAY`, 30 ms a step), so
+every example's receipt says "Worked 0 s" and "Start to end 0 s" (`.docs/visual/2026-12-03-s12-*`).
+It is what was measured. A demo started with `SPOT_FAKE_DELAY=1000` shows seconds; the examples
+could also be given a delay of their own, which would make `pnpm demo` slower to fill.
+
+## 20. A stopped turn reports no tokens
+
+A turn that is stopped never gives its `turn-end`, so the tokens it used are not counted (Claude
+Code's next `result` in the same session would give them, as its totals carry over; a stopped run
+that is never carried on keeps the totals of its last finished turn, or none). Its time is counted.
+
+## 21. The receipt on a small window
+
+At 1100×700 the receipt is below the fold of a run's right column (the column scrolls), and in the
+sender's box it is under the prompt, the prompt as run and the summary, so the box's middle scrolls
+to it. Nothing is cut; the owner may want the receipt higher (above the Prompt slip) or the box
+wider.
+
+## 22. The stamp beside a narrow card's facts
+
+When a Large card is too narrow for its facts and the small stamp on one line (the Dashboard's
+three lanes at a 1100px window), the stamp goes down to a line of its own at the card's lower right,
+so that card is a little taller than its neighbours. The alternative was to hide the agent's name on
+stamped cards; nothing is hidden now.
+
+## 23. Claude Code without `modelUsage`
+
+The session's tokens come from `modelUsage` (seen in 2.1.332). A Claude Code whose `result` lines
+have no `modelUsage` has each result's `usage` added up, within one process only: after a resume
+the count starts again from that turn. Only the installed version was tried.

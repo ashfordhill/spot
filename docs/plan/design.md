@@ -74,8 +74,14 @@ type Person = { id: string; name: string; avatar: Avatar; joinedAt: string };
 type ProofKind = "pr-open" | "pr-merged" | "file" | "link";
 type DefinitionOfDone = { text: string; proofs: ProofKind[] };     // text 1..2000 chars; proofs unique
 type FileRef = { id: string; name: string; size: number; mime: string };
-type Proof = { kind: ProofKind; value: string; ok: boolean };      // value: a URL, or a file id for "file"
-type TaskResult = { summary: string; proofs: Proof[]; costUsd: number | null; model: string | null };
+type Proof = { kind: ProofKind; value: string; ok: boolean;        // value: a URL, or a file id for "file"
+  name?: string };                                                 // a file handed back: its name (S12)
+type Usage = { workMs: number; turns: number;                     // whole numbers, none below zero (S12)
+  tokensIn: number | null; tokensOut: number | null };             // null: the agent reports none
+type TaskResult = { summary: string; proofs: Proof[]; costUsd: number | null; model: string | null;
+  usage: Usage; agent: string;                                     // agent: its name as shown, "Claude Code"
+  startedAt: string; endedAt: string;                              // the run's
+  note: string };                                                  // the receiver's line: 0..200, one line
 
 type TaskStatus = "waiting" | "rejected" | "withdrawn" | "running" | "done" | "failed" | "stopped";
 type Need = "input" | "permission" | "proof";
@@ -101,6 +107,13 @@ type Task = {
 Names are 1..24 characters, trimmed, unique on a hub without regard to case. Ids are
 `crypto.randomUUID()`. Times are ISO strings.
 
+A task's `result` is set whenever its run ends (unit S12): done, failed or stopped. Its `summary` is
+the agent's for done and "" otherwise (a failed run's reason stays the `failed` event's text); its
+`proofs` are as far as they were checked. Tasks and runs kept before S12 read with
+`usage` `{ workMs: 0, turns: 0, tokensIn: null, tokensOut: null }`, `agent` "" and `note` "" (zod
+defaults), and the hub fills an old result's `startedAt` and `endedAt` from the task's last
+`started` event and its last change.
+
 ### What may happen to a task
 
 | Action | Who | From status | To status | Notes |
@@ -111,7 +124,8 @@ Names are 1..24 characters, trimmed, unique on a hub without regard to case. Ids
 | reject | receiver | waiting, failed, stopped | rejected | reason required (1..2000); event `rejected` with the reason as text |
 | start | receiver | waiting, failed, stopped | running | sets `runPrompt`; event `started` |
 | progress | receiver | running | running | sets `needs` and `costUsd`; no event |
-| finish | receiver | running | done, failed, stopped | sets `result` (done) or event text (failed); clears `needs` |
+| finish | receiver | running | done, failed, stopped | sets `result` (every outcome, with the run's usage, agent and times; `note` ""), the event text (failed: the reason); clears `needs` |
+| note | receiver | done, failed, stopped | (the same) | sets `result.note` (0..200, one line; "" takes it away); no event; refused when the task has no result |
 
 `@spot/core` exports `allowed(task, personId, action): boolean` and
 `apply(task, personId, action, input, now): Task` (throws on a move the table forbids). The hub
@@ -132,7 +146,7 @@ Tables: `people(id, name, name_key UNIQUE, avatar, token_hash, joined_at)`,
 
 Every route but `POST /join` needs `Authorization: Bearer <token>`. A token is 32 random bytes in
 hex; the hub stores its SHA-256. Errors are `{ error: string }` with 400 (bad input), 401, 403 (not
-your task, or a move the table forbids), 404, 409 (name taken).
+your task, or a move the table forbids), 404, 409 (name taken; a note before the run has ended).
 
 | Route | Body | Returns |
 | --- | --- | --- |
@@ -148,7 +162,8 @@ your task, or a move the table forbids), 404, 409 (name taken).
 | `POST /tasks/:id/reject` | `{ reason }` | `Task` |
 | `POST /tasks/:id/start` | `{ runPrompt }` | `Task` |
 | `POST /tasks/:id/progress` | `{ needs, costUsd }` | `Task` |
-| `POST /tasks/:id/finish` | `{ outcome: "done" \| "failed" \| "stopped", summary, proofs, costUsd, model }` | `Task` |
+| `POST /tasks/:id/finish` | `{ outcome: "done" \| "failed" \| "stopped", summary, proofs, costUsd, model, usage, agent, startedAt, endedAt }` | `Task`; a file proof's `name` is the hub's record of the file |
+| `PUT /tasks/:id/note` | `{ note }` | `Task`: the receiver only (403 for the sender, 404 for anyone else), once the task is done, failed or stopped (409 otherwise) |
 | `POST /files?name=<name>` | raw bytes, at most 25 MB | `FileRef` |
 | `GET /files/:id` | | the bytes; allowed for the uploader and for both people of any task that lists the file in `files` or in `result.proofs` |
 | `GET /events` | | server-sent events: `task` (the task, to its two people) and `person` (to everyone); a comment line every 25 s |
@@ -182,6 +197,7 @@ Errors are `{ error: string }`. All bodies are JSON unless noted.
 | `POST /api/tasks/:id/revise` | `{ title, prompt, done, fileIds }` | `Task` |
 | `POST /api/tasks/:id/withdraw` | | `Task` |
 | `POST /api/tasks/:id/reject` | `{ reason }` | `Task` |
+| `PUT /api/tasks/:id/note` | `{ note }` | `Task` (passed on to the hub) |
 | `POST /api/tasks/:id/execute` | `{ prompt, folder, agent, model, permission }` | `Run` |
 | `GET /api/runs` | | `Run[]`, newest first |
 | `GET /api/runs/:id` | | `Run` |
@@ -215,7 +231,8 @@ type Run = {
   question: string | null;                          // set in needs-input
   denied: { tool: string; input: string }[];        // set in needs-permission
   proofs: Proof[]; summary: string | null; error: string | null;
-  costUsd: number | null; startedAt: string; endedAt: string | null;
+  costUsd: number | null; usage: Usage;             // usage: what the run measured (section 7)
+  startedAt: string; endedAt: string | null;
 };
 type LogLine = { seq: number; at: string; kind: "agent" | "tool" | "me" | "note" | "ask" | "error"; text: string };
 type AskLine = { seq: number; at: string; who: "me" | "agent"; text: string; open: boolean };  // open: still being written
@@ -245,7 +262,7 @@ type AgentEvent =
   | { type: "text"; text: string }                    // the agent's own words
   | { type: "tool"; text: string }                    // one line: the tool and what it was given
   | { type: "turn-end"; finalText: string; denied: { tool: string; input: string }[];
-      costUsd: number | null; error: string | null };
+      costUsd: number | null; tokensIn: number | null; tokensOut: number | null; error: string | null };
 interface AgentSession {
   events: AsyncIterable<AgentEvent>;   // ends when the process has gone
   send(text: string): void;            // add a prompt while it works
@@ -259,7 +276,8 @@ interface AgentAdapter {
 }
 ```
 
-`costUsd` in `turn-end` is the total for the session so far, not for the turn.
+`costUsd`, `tokensIn` and `tokensOut` in `turn-end` are totals for the session so far, not for the
+turn; null when the agent reports none.
 
 Adapters shipped: `claude-code` (Claude Code), `codex` (Codex) and `fake` (the scripted agent,
 registered only when `SPOT_SCRIPTED_AGENT=1` or `SPOT_FAKE_AGENT=1`; the second also reads pull
@@ -267,6 +285,28 @@ requests from `<SPOT_HOME>/fake-pr-state`). Details are in the brief for unit S3
 `[hold]` (S10), are in `docs/guide.md`. A mark may also be given as the run's model
 (`"model": "hold"`), leaving the prompt as written (S11); its summary is The Definition of Done's
 text.
+
+### What a run measures
+
+A run's `usage` (unit S12) is counted by the desk the same way for every agent:
+
+- `turns`: the turns handed to the agent (each start of its adapter; words taken in during a turn
+  are not a turn).
+- `workMs`: for each turn, from the moment the desk hands it to the agent until its `turn-end`
+  arrives (or the run is stopped), added up. Time waiting for the person (an answer, a permission,
+  a proof) is not in it; "Start to end" on the receipt is `endedAt - startedAt`, which is.
+- `tokensIn`, `tokensOut`: the agent's totals for the run, as its last `turn-end` gave them (a turn
+  that reports none leaves them as they were).
+
+Where the tokens come from, as seen with the real commands on 2026-12-03:
+
+- Claude Code (2.1.332): a `result` record's `usage` is that turn's alone, while its `modelUsage`
+  (one entry for each model) and `total_cost_usd` are the session's totals, carried over a
+  `--resume`. `tokensIn` is input + cache written + cache read, `tokensOut` output, added over
+  `modelUsage`. A Claude Code with no `modelUsage` has each result's `usage` added up instead.
+- Codex (0.173.0): `turn.completed` has `usage` with `input_tokens` (the cached ones are part of
+  it) and `output_tokens`, the thread's totals, carried over a resume. Codex gives no cost.
+- The scripted agent: 1200 in and 300 out for each turn.
 
 ### What the agent is told
 
@@ -327,6 +367,8 @@ message and the lines after it:
    - report `done`: check the proofs (below). All there: state `done`, hub `finish done` with the
      summary, proofs, cost and model. Something missing: state `needs-proof`, hub
      `progress { needs: "proof" }`.
+   Every `finish` (done, failed, stopped) also carries the run's proofs as far as they were
+   checked, its `usage`, the agent's name as shown and its start and end.
 4. `stop`: kill the agent, state `stopped`, hub `finish stopped`.
 5. `say` on a run that is `failed`, `stopped`, `needs-input` or `needs-proof` resumes the agent's
    session with that text and puts the run back to `running` (the hub gets `start` again if the
@@ -397,7 +439,7 @@ component, four uses:
 | receive | an inbox card | title and Definition of Done read-only; prompt can be edited | red ✕ (send back), the chips, green ▶ (run) |
 | compose | "Send a task" on Sent's bar | the heading "Send a task" at the top left; all can be edited; a row of faces to choose who it is for | green ▶ (send); it is dull and does nothing until there is a receiver, a title and a Definition of Done |
 | revise | a rejected card on Sent | all can be edited; the reason it came back is shown at the top on a red-edged slip | bin (withdraw) on the left, green ▶ (send again) |
-| look | any other card on Sent | read-only; shows `runPrompt` when it differs from the prompt, and the result with its proofs when done | none (withdraw while it is `waiting`) |
+| look | any other card on Sent | read-only; shows `runPrompt` when it differs from the prompt, the summary with the pull request and link chips when done, and the receipt once the run has ended (S12) | none (withdraw while it is `waiting`) |
 
 - Attachments: the diamonds, with the file name under each. Pressing one opens it in a new tab. In
   compose and revise a dashed diamond with a `+` adds files (a file picker; dropping files on the
@@ -433,6 +475,7 @@ the chosen one mint) picks one of three views, kept for each screen in `localSto
   cost as $0.00 when above zero, and how long ago ("now", "5 min", "2 h", "3 d"; from a run's
   start, a task's last change). The two names give way (cut with "…") when the card is narrow, so
   the cost and how long ago always show whole and no chip is cut through. Done cards are dimmed.
+  The small stamp (S12) sits at the right end of the third line.
 - *Thumbnails*: the same lanes; a card is a 76px square holding the state tile with the face over
   its lower right corner, no words; its `title` and name are the task's title.
 - *List*: one list as wide as the page area; each lane is its head and its rows (an empty one, its
@@ -467,9 +510,49 @@ plain, `tool` dim with a `›`, `me` as the orange slip, `ask` as the cream slip
 `error` red. In `needs-permission` a cream slip lists what was refused with ✓ (allow) and ✕
 (refuse) buttons. On the right: The Definition of Done with one row for each proof (yellow tile
 while missing, mint when met; a met pull request or link opens in a new tab; "check again" and
-"done by hand" as icon buttons while in `needs-proof`), then the prompt that was run, then the
-summary when done. The field at the bottom sends with the button or with Enter (Shift+Enter makes
-a new line); it is hidden on a `done` run.
+"done by hand" as icon buttons while in `needs-proof`, with the NOT DONE stamp over the slip's lower
+right corner), then the prompt that was run, then the receipt once the run has ended (S12, below),
+then the summary when done. While the run is going nothing more shows: the chips at the top say
+its cost. The field at the bottom sends with the button or with Enter (Shift+Enter makes a new
+line); it is hidden on a `done` run.
+
+**The receipt and the stamp** (S12, the mock's screens 29 to 32). The receipt (`parts/Receipt.tsx`)
+is what a run took, handed back to both people with the same content once the run has ended (done,
+failed, stopped): to the receiver in the run's right column under the Prompt slip (built from the
+run), to the sender in the box opened from Sent (built from the task's result), in place of the
+cost and the bare paperclip there (the summary stays; a pull request and a link still open from its
+chips). Not on the Dashboard's or Sent's cards. A paper slip like a till's, as wide as its column
+and 360px at most: `--paper`, ink words, the ink outline over its top and down its sides and along
+its zigzag bottom edge (an SVG stretched to the slip's width, its line kept 2.5px). Mono lines,
+13px, a label on the left and a value on the right with a dotted leader between. From the top: the
+task's title (title font, 16px, two lines at most; plain words, as the screen has the title as its
+heading); when it ended ("3 Dec 2026, 14:05", the viewer's own time); a dashed rule; Agent, Model
+(left out when none), Worked, Start to end, Turns, Tokens in, Tokens out ("45 s", "1 min 12 s"
+with seconds under ten minutes, "14 min", "2 h 5 min"; thousands commas; "-" for what the agent
+did not give, and for Worked and Turns of a run kept before S12); a dashed rule; one line for each
+kind of proof given (its icon and name, a check when it held, a cross when not) and one for each
+file handed back (a paperclip and its name; it opens the file), left out with their rule when there
+are none; a dashed rule; Cost (title font, 20px; "-" when none); the note. The receiver, while there
+is no note and the task (its latest run) has ended on the hub: a one-line field "A line for
+<sender>" and a small round mint arrow, Enter or the arrow saves it; with a note, the note in
+italics with a small edit tile that brings the field back (Escape leaves it as it was). The sender:
+the note in italics under "from <receiver>" in the hand style (`--hand`, title font, turned -8
+degrees); nothing when "".
+
+The stamp (`parts/Stamp.tsx`) is a rubber stamp as a sticker: radius 8px, the ink outline doubled
+(an inner line 2px inside the edge), turned -8 degrees, the words in the title font in capitals with
+2px letter-spacing, ink on a solid fill: "DONE" on `--mint` when the run (or task) is done, a proof
+accepted by hand included; "NOT DONE" on `--red` while the run waits for a proof (`needs-proof`, or
+a sent task `running` with `needs` "proof"). None for any other state. Large (30px words): DONE
+beside the receipt's cost, over its lower right corner, covering no word; NOT DONE over The
+Definition of Done slip's lower right corner beside check again and done by hand. Small (15px): at
+the right end of a Large card's third line on the Dashboard and Sent (when the card is too narrow
+for the facts and the stamp, the stamp goes down to a line of its own at the right, so no fact is
+cut); not in Thumbnails or List, where the state tile says it. It lands: a stamp that comes while
+the screen is open (the run or task turns done, or to waiting for a proof) comes down once, from
+2.2 times its size and -20 degrees to its own size and -8 degrees in 220ms with a small overshoot,
+solid the whole way; one already there when the screen opened does not move; with
+prefers-reduced-motion it never moves.
 
 **Sent.** The bar: "Sent", the view switch, then a mint sticker button with the plus and the words
 "Send a task" (title font, 16px), which opens the task box to write a new task. My sent tasks,
@@ -534,6 +617,8 @@ from `@tabler/icons-react` at `stroke={2.4}`:
 | permission: ask, edits, full | `IconLock`, `IconPencil`, `IconBolt` |
 | proof: pull request open, merged, file, link | `IconGitPullRequest`, `IconGitMerge`, `IconPaperclip`, `IconLink` |
 | check, allow | `IconCheck` |
+| a proof that held, did not (the receipt) | `IconCheck`, `IconX` |
+| save the note, change the note (the receipt) | `IconArrowUp`, `IconEdit` |
 | check again | `IconRefresh` |
 | waiting | `IconHourglassEmpty` |
 | failed | `IconAlertTriangle` |
@@ -655,3 +740,34 @@ Looked at again (unit S11, `docs/plan/look-review-2.md`), against the owner's wo
   room for it. A card's names give way, so no chip on it is cut through.
 - The examples read as written (no `[mark]` in a prompt), a done example says what was done instead
   of "Did it.", Bob's desk holds every state as Ash's does, and both have the work folders saved.
+
+### The receipt and the stamp, 2026-12-03 (unit S12)
+
+The owner picked these from a list of ideas offered on 2026-12-03. The ideas as offered:
+
+> "A stamp: when The Definition of Done is proven, a big 'DONE' rubber stamp lands on the card,
+> and a red 'NOT DONE' when the proof fails."
+> "A receipt: a done task hands back a small paper slip with cost, time, files, the proof and a
+> one-line note from the receiver."
+
+And their answer:
+
+> "I like #1. and #3 would be good for both viewers - it would be useful to know how much
+> time/tokens/cost the agent executing the task took."
+
+What was done (sections 4 to 8 say the whole of it):
+
+- What a run measures: the desk counts the time the agent worked (waiting for the person left out)
+  and the turns; the agents give their tokens (Claude Code from `modelUsage`, Codex from
+  `turn.completed`, the scripted agent 1200 and 300 a turn); the cost as before.
+- The task carries them to the sender: every ending (done, failed, stopped) has a result with the
+  usage, the agent's name, the start and the end, and the proofs as far as they were checked.
+- The receipt: a paper slip with a zigzag edge, the same for both people, on the run's screen and in
+  the sender's box: the agent, model, time worked, start to end, turns, tokens, proofs, files handed
+  back (named), cost.
+- The note: the receiver writes the sender one line on it once the run has ended (`PUT
+  /tasks/:id/note`, `PUT /api/tasks/:id/note`); the sender reads it under "from <name>".
+- The stamp: DONE (mint) on a done receipt and a done card; NOT DONE (red) on The Definition of Done
+  and the card while a proof is awaited; it lands once when it comes while the screen is open.
+- A file handed back has its name (follow-up 9).
+- The demo's done example with a file has Ash's line to Mo.
