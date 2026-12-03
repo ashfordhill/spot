@@ -1,0 +1,21 @@
+You are building Spot, in this repository (/home/ash/github/spot). Before anything else read, in this order: AGENTS.md; docs/plan/design.md (all of it); the entries of docs/handoff.md; the source of design/mockup.html and design/tokens.css. The owner's sketch is .docs/visual/2026-12-02-first-sketch.png: look at it.
+
+Start your shell with: export PATH=/home/ash/.nvm/versions/node/v24.21.0/bin:$PATH
+
+The work is nine units, run one after another through the night, each by a fresh agent. The owner is asleep and nobody can answer questions.
+  S1 core and hub · S2 desk · S3 agents and runs · S4 screens: shell, inbox, task box, sent · S5 screens: dashboard, a run, the rest of sent · S6 settings and plugins · S7 review of the code · S8 review of the look · S9 review by use
+Your unit is described below. Do only your unit.
+
+Rules for every unit.
+- Follow AGENTS.md and docs/plan/design.md. The names, routes, types, numbers and words given there are used as written.
+- Where the design says nothing, choose the simplest thing that fits it and say what you chose in your handoff entry. Reply BLOCKED only when the work cannot go on at all.
+- If an earlier unit left something broken that your unit needs, fix it, with a test, and say so.
+- Every check in AGENTS.md that applies so far must pass before you finish. Tests are part of the unit: the brief lists the least you must cover.
+- Commit locally in sensible steps; the last commit holds your entry at the end of docs/handoff.md. Stage files by name, never `git add -A` or `git add .`. Never push. Never edit README.md.
+- Ports: use only those in AGENTS.md. Stop every process you started before you finish (check with `ss -ltnp | grep -E ':45[0-9][0-9]'`).
+- /home/ash/github/munkee may be read for its tooling files. Change nothing outside /home/ash/github/spot except temporary folders you make under /tmp.
+- You cannot use the web. Your references are `npm view <package> version`, the type files of installed packages, and the `--help` output of commands.
+- Never write to ~/.spot or ~/.spot-hub: set SPOT_HOME and SPOT_HUB_HOME to folders of your own.
+
+When you finish, reply with the word DONE alone on the first line, with no formatting (or BLOCKED and why). Then say: what changed; the commit hashes; each check you ran and its result; what you decided yourself; anything left undone.
+

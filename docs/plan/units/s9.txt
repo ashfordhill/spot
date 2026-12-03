@@ -1,0 +1,23 @@
+UNIT S9: review by use, and the morning page. You wrote none of it. You are the last agent of the night; the owner reads your page first when they wake.
+
+1. Use Spot as two people, by mouse only (Playwright driving the two desks of `pnpm demo`, pressing what a person would press, never calling the API to skip a step), through the whole story, with the real Claude Code agent and the model "haiku", in a new git repository under /tmp:
+   a. Bob opens Spot and sends Ash a task: title "Add a hello script", no prompt, The Definition of Done "hello.sh prints hello when run", proof "file", one attached text file.
+   b. Ash sees the spot, opens the task, asks her agent one question about it, writes a prompt, picks the folder, sets permission to edits, runs it.
+   c. Ash opens the run from the dashboard, says something to the agent while it works, watches the cost, sees it finish.
+   d. Bob sees it done on Sent, opens it, reads the prompt as run and opens the file that was handed back.
+   e. Bob sends a second task; Ash sends it back with a reason; Bob revises it and sends it again; Ash runs it with permission "ask" and allows what the agent asks for.
+   f. Ash adds the Tally plugin in Settings and opens it.
+   Take a screenshot at each step.
+2. While doing it, write down in docs/plan/use-review.md every place where: a control was hard to find; a press showed nothing; a state could not be told without words; something took more presses than it should; something looked broken, slow or out of line; a word or icon was unclear. Count the presses from opening Spot to "task sent" and from the inbox to "task running", and write the two numbers down.
+3. Fix what is small and clearly wrong, each with a test that fails before and passes after (an e2e spec for a flow, a unit test for a part). Keep to the design and to the owner's taste as unit S8's brief lists it (read docs/plan/units/s8.txt and docs/plan/look-review.md first). Larger things go to docs/follow-ups.md.
+4. Run everything a last time: `pnpm check`, `pnpm test:e2e`, `pnpm --filter @spot/web build`, and `pnpm demo --fake` started, opened, stopped.
+5. Record the final screenshots of the story (the six steps, 1440×900) under today's date as AGENTS.md's visual rule says.
+6. Write docs/morning.md, at most 60 lines, for the owner:
+   - The one command to start it and the two addresses to open, and what to press first.
+   - What works, in six lines or fewer.
+   - What was tried with real agents and what happened (Claude Code, Codex).
+   - What does not work or was not tried, plainly.
+   - The questions waiting for them: gather docs/plan/look-questions.md, docs/follow-ups.md and the "decided myself" notes of the handoff entries into one short list, most important first, each a question they can answer in a word.
+   - The decisions of design section 11, as one line each, since they were made without them.
+
+Done when: step 4 passes and docs/morning.md is committed.

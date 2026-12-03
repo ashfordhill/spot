@@ -1,0 +1,23 @@
+UNIT S4: the screens, part one: the shell, the inbox, the task box (receive and compose) and Sent. (Design section 8; the mock's screens 1, 2 and 5.)
+
+The look is the point of this unit. design/mockup.html is the reference: use its class rules and numbers; where you build something the mock does not show, make it of the same parts (stickers and wells, design/tokens.css). Read AGENTS.md's "No extras" rule twice.
+
+1. apps/web (`@spot/web`): Vite and React, TypeScript, plain CSS.
+   - src/theme/tokens.css is a copy of design/tokens.css (a unit test compares the two files). Fonts through the three fontsource packages. Rail icons are design/icons/*.svg copied to src/icons/ and used as React components without redrawing.
+   - src/api.ts (the desk API and its event stream), src/store.ts (zustand: state, people, the two boxes, kept current from events), src/App.tsx (the hash routes of section 8), src/shell/Rail.tsx.
+   - src/parts/: Face (uses `avatarSvg`), Card, StateTile, Chip, RoundButton, Box (the centre box with its shade), Slot (the cream slot with its caption), Diamond (an attachment), FolderPicker.
+   - src/inbox/Inbox.tsx, src/taskbox/TaskBox.tsx, src/sent/Sent.tsx, and src/settings/Join.tsx: until unit S6 builds Settings, `#/settings` shows only the three join fields (address, invite, name) and a join button, as a well.
+   - vite.config.ts: port 4520, strictPort, passing /api, /plugins and /spot-client.js to 127.0.0.1:4510.
+2. What works after this unit, by mouse:
+   - The rail, with the spot on Inbox and Sent as section 8 says (Dashboard's tile is there and opens an empty screen until S5).
+   - The inbox and its empty state.
+   - The task box in its "receive" use: attachments open; the prompt can be edited; the folder, agent and permission chips work (the folder picker is a small box over the task box: saved folders first, then browsing with `GET /api/folders`); ▶ runs the task (`execute`) and closes the box; ✕ leads to the "Why?" slot and the send-back arrow. The ask chip is drawn but dull until S5.
+   - Sent: the `+` card and the cards with their state tiles, and the task box in its "compose" use: the row of faces to choose a receiver (yourself included, shown first), title, The Definition of Done with the four proof chips, prompt, attachments (picker and drop). Pressing any other Sent card opens the box read-only for now.
+   - Everything stays current without reloading (the event stream).
+3. tools/demo.mjs and the scripts "demo" and "dev" as design section 10 says. It takes `--fake`, and the ports and homes as options so the tests can use it. It prints the two addresses and stops everything it started on Ctrl-C. Add `/.spot-dev/` use to docs/guide.md.
+4. Tests.
+   - Unit (vitest, jsdom, testing-library): the rail's spots from `signals`; compose: ▶ is dull until there is a receiver, a title and a Definition of Done, and the request it sends; choosing "pull request merged" clears "pull request open"; send back: the arrow is dull until a reason is written; the store applies `task` and `state` events.
+   - E2E: tooling/playwright.config.ts and apps/web/e2e/, the root script "test:e2e". A global setup builds the web app and starts one hub (4501) and two desks (4512 "Ash", 4513 "Bob") through tools/demo.mjs with temporary homes and the scripted agent; a teardown stops them. If Chromium cannot start for missing system libraries, see how /home/ash/github/munkee runs `test:e2e:docker` and do the same. Specs, by mouse only: (1) Bob composes a task for Ash with a title, a Definition of Done, "pull request open" and one attached file, and sends it; Ash's inbox shows the card and the spot is on her rail. (2) Ash opens it, sees the file, the Definition of Done and the prompt, edits the prompt, picks a folder, runs it; her inbox empties; Bob's Sent card goes from the hourglass to the check. (3) Ash sends another task back with a reason; Bob's Sent shows the red tile and the spot on his Sent tile.
+5. Look at it. With `pnpm demo --fake` running, take screenshots at 1440×900 of the inbox (three tasks from three people), the open task box, compose, and Sent with one card in each status. Put them beside the mock's screens and the sketch and correct what differs: sizes, gaps, outlines, the hard shadows, the fonts, the dotted desk. Then record the final screenshots as AGENTS.md's visual rule says (files in .docs/visual/, entries in .docs/VISUAL_IMPROVEMENTS.md under today's date).
+
+Done when: `pnpm check`, `pnpm test:e2e` and `pnpm --filter @spot/web build` pass, and the screenshots are recorded.

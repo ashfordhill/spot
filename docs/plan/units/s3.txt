@@ -1,0 +1,46 @@
+UNIT S3: agents and runs. (Design section 7, and the run, ask and agents routes of section 6.)
+
+Files in apps/desk/src: agents/types.ts, agents/registry.ts, agents/fake.ts, agents/claude-code.ts, agents/codex.ts, runs.ts, proofs.ts, ask.ts, and the routes execute, runs (all of them), ask (both) and agents. `buildDesk` gains the options `agents?: AgentAdapter[]` (added to the registry) and `proofs?: { checkPullRequest(address: string): Promise<"OPEN" | "MERGED" | "CLOSED" | "UNKNOWN"> }`.
+
+1. The scripted agent (`fake`, registered only when SPOT_FAKE_AGENT=1). It is what every test uses, so build it first and exactly:
+   - Each turn it gives `session` (id "fake-" plus a UUID on the first turn, the same id afterwards; model "fake-1"), then `text` "Looking at the task.", then `tool` "Read README.md", with SPOT_FAKE_DELAY milliseconds (default 30) between events, then `turn-end`. Cost is 0.01 for each turn, added up.
+   - It decides by marks in the first message it was given. On its FIRST turn:
+     `[ask]`: finalText "I need to know one thing.\nSPOT: ask\nQUESTION: Which branch should I use?"
+     `[deny]` (and `allow` is empty): denied [{ tool: "Bash", input: "git push" }], finalText "I was not allowed to push."
+     `[fail]`: finalText "SPOT: failed\nREASON: The tests cannot pass."
+     `[crash]`: turn-end with error "agent crashed".
+     `[silent]`: finalText "All finished."
+     `[slow]`: before ending, it gives `text` "Working…" every 10 × delay, 200 times; a `send(text)` during that makes it give `text` "Heard: <text>"; `stop()` ends it at once.
+     `[noproof]`: finalText "SPOT: done\nSUMMARY: Did it."
+   - On every other turn, and on a first turn with no mark: it is done. finalText is "SPOT: done\nSUMMARY: Did it." followed by "PR: https://github.com/example/repo/pull/7" when the message has a "pull request must be" line, "FILE: <out folder>/result.txt" after writing that file with the text "result" when the message has "A file must be handed back." (it reads the out folder from the "put the files in" line), and "LINK: https://example.com/result" when the message has "A link must be given."
+   - With permission "read" (asking): `text` and finalText are "You asked: <the last line of the message>".
+   - When SPOT_FAKE_AGENT=1 and no `proofs` option is given, `checkPullRequest` answers with the trimmed text of the file <SPOT_HOME>/fake-pr-state, or "OPEN" when there is none.
+2. The run manager and the proofs: design section 7, "How a run moves" and "Proofs", step for step. Log lines and runs are stored in desk.db and sent on the event stream as they happen. Several runs may go at once. `execute` answers 400 for a folder that is not an existing directory, 400 for an agent that is not installed, 403 when the task's state does not allow `start`.
+3. Asking: design section 7, "Asking my agent about a task".
+4. Claude Code (`claude-code`). First read `claude --help`. What is expected, to be checked against the installed command (2.1.332) and corrected where it differs:
+   - check: `claude --version`. models: "opus", "sonnet", "haiku", "fable".
+   - start: `claude -p --output-format stream-json --verbose --input-format stream-json --permission-mode <mode>` with read → plan, ask → default, edits → acceptEdits, full → bypassPermissions; `--model` when set; `--resume <id>` when resuming; `--add-dir` for each extra folder; `--allowedTools` for the `allow` list.
+   - The first message goes to its input as one JSON line: {"type":"user","message":{"role":"user","content":[{"type":"text","text":"…"}]}}. `send` during a turn writes another such line.
+   - Its output is one JSON object a line: the first `system` object gives the session id and model; `assistant` objects hold text blocks (→ `text`) and tool_use blocks (→ `tool`: the tool's name and, for Bash, the command; for Read, Edit and Write, the file path; otherwise the input as JSON cut to 120 characters); the `result` object ends the turn: its `result` is the final text, `total_cost_usd` the cost, `permission_denials` the refusals (tool name and input cut to 200 characters), `is_error` an error.
+   - After `result`, close its input so that the process ends. `stop` sends SIGTERM, then SIGKILL after 3 s.
+   - Start it with the desk's environment minus every variable whose name begins with CLAUDE (so a desk started from inside an agent session behaves like one a person started). If that breaks its sign-in, keep those it needs and say which.
+   - Parsing is a pure function from lines to events, tested with recorded lines kept in the test file (record them from your trial below).
+   - Try it for real, with the model "haiku" to keep it cheap, in a new git repository under /tmp, through the desk's API (a hub and one desk joined, a task sent to yourself): (a) permission full, prompt "Create hello.txt containing the word spot.", Definition of Done "hello.txt exists": expect done, a cost above zero, the file there. (b) permission ask, prompt "Run `git status` and tell me the branch name.": see whether the refusal arrives as `denied`; allow it; expect done. (c) a longer task and a `say` while it works: see whether the agent takes the message in during the turn. If it does not, hold `send` texts and deliver them by resuming when the turn ends, and say so in docs/guide.md. (d) one ask about a task. Put what happened in your handoff entry. These four trials are the only real-agent use allowed in this unit.
+5. Codex (`codex`). Read `codex --help` and `codex exec --help` (codex-cli 0.172.0). Expected: `codex exec --json` in the folder, sandbox read-only / workspace-write / danger-full-access for read and ask / edits / full, a way to resume a session, events as JSON lines, no cost in dollars (costUsd null). `send` during a turn is held and delivered by resuming. Parsing is a pure function tested with recorded lines. Try trial (a) once with it; if it cannot run for account reasons, keep the adapter, and say plainly in the handoff entry and in docs/guide.md that it was not tried.
+
+Tests (a real hub and desks as in unit S2's tests, the scripted agent with SPOT_FAKE_DELAY=1, a `proofs` option the test controls):
+   - No mark: running, then done; the hub's task is done with the summary, cost 0.01 and model; `runPrompt` is what was sent; the log has agent and tool lines in order with rising seq.
+   - `[ask]`: needs-input with the question; the hub's task has needs "input"; `say` → done.
+   - `[deny]`: needs-permission with the refusal listed; permit true → done and the next start got "Bash" in `allow`; in another run permit false → the agent is resumed with the refusal text.
+   - `[fail]` → failed and the hub's task failed; `say` → running → done and the hub's task done.
+   - `[crash]` → failed with the error. `[silent]` → needs-input with "All finished.".
+   - `[slow]`: `say` gives a `me` line and a "Heard:" line; `stop` → stopped, the hub's task stopped, no process or timer left.
+   - Proofs: `[noproof]` with pr-open → needs-proof, hub needs "proof"; pr-merged with the checker saying OPEN → needs-proof; the checker changes to MERGED and `check` → done; `done` by hand from needs-proof → done; a file proof is uploaded and the sender downloads it through their own desk; a link proof.
+   - A second desk on the same home after a run was left `running` → needs-input with the fixed sentence.
+   - execute refusals: the three above. `say` on a done run → 409.
+   - Ask: two questions give four lines in order and one session; attachments are in tasks/<id>/in/.
+   - `GET /api/agents` lists `fake` as ok.
+
+Add to docs/guide.md: which agents work, what the three permissions mean for each, and what was tried.
+
+Done when: `pnpm check` passes and the trials are written up.

@@ -1,0 +1,20 @@
+UNIT S6: Settings and plugins. (Design sections 8 "Settings" and 9, and the plugins routes of section 6.)
+
+1. src/settings/Settings.tsx replaces the join-only screen: the five wells of section 8 (You, Hub, Agent, Folders, Plugins). Before joining, only the Hub well shows, with the three fields. A changed name or face is seen by the other desk without reloading.
+2. Plugins in the desk: apps/desk/src/plugins/ (loader.ts, api.ts) and the four plugins routes.
+   - Found in <SPOT_HOME>/plugins/*/ and at the paths in Settings.plugins. `POST /api/plugins { path }` adds the path to the settings and loads it; DELETE removes a path that was added (a plugin in the home's plugins folder cannot be deleted through the API, only switched off); PATCH switches on and off, calling `deactivate` and removing the plugin's routes and agents when off.
+   - The manifest is checked with a zod schema in @spot/core. Two plugins with one id: the second is listed with the error "another plugin has this id".
+   - The `spot` object given to `activate`, exactly as section 9 lists it. `spot.api` goes through the same route handlers as HTTP (use `app.inject`).
+   - `/plugins/<id>/…` serves the plugin's own files (refuse any path that leaves its folder) and its added routes under `/plugins/<id>/api/`.
+   - `/spot-client.js` as section 9 says; `spot.tokens` is the address of the tokens stylesheet, which the desk serves at `/spot-tokens.css`.
+   - A `plugins` event whenever the list changes.
+3. The screens: a rail tile for each switched-on plugin with a view (its icon as an <img>, or the puzzle piece) and `#/plugin/<id>` showing its view in an iframe that fills the main area, with no frame of its own.
+4. plugins/tally, the example of section 9, looking like Spot (it links the tokens stylesheet): one sticker card for each person with their face, the count of tasks they sent me and the dollars my runs for them cost. Its icon is drawn in the style of design/icons (ink outline, one sky or mint fill).
+5. docs/plugins.md: the first lines say a plugin is trusted code with the person's own rights; then the manifest, the two halves (view and main), the `spot` object, `/spot-client.js`, the events and the desk API's routes (take the table from design section 6 and keep it true), and a walk through plugins/tally. docs/guide.md: finish it as the one page a new person needs: `pnpm demo`; running a hub for a team (SPOT_HUB_HOST and SPOT_INVITE; say that nothing but 127.0.0.1 was tried and that a hub on a network needs TLS in front of it); joining; choosing an agent; adding a plugin.
+6. Root scripts check: hub, desk, dev, demo, check, test:e2e all work as section 10 says.
+7. Tests.
+   - Unit: a good plugin loads and its route answers; a bad manifest and a throwing `activate` are listed with their errors and the desk still starts; switching off calls `deactivate` and removes the route; a registered agent shows in `GET /api/agents` and can run a task; `spot.api("GET", "/api/state")` equals the HTTP answer; `spot.on` receives a `task` event; the path-leaving refusals; the Settings wells in jsdom.
+   - E2E by mouse: in Settings add plugins/tally by its path: its tile comes on the rail; after a task is run its screen shows the sender with 1 task and a cost; switching it off removes the tile. Change the name and press the dice: the other desk shows the new name and face. Change the permission in Settings: a newly opened task box shows it on the chip.
+8. Look at it: screenshots at 1440×900 of Settings (joined), Settings before joining, and Tally; correct against the style of the mock; record them under today's date.
+
+Done when: `pnpm check`, `pnpm test:e2e` and `pnpm --filter @spot/web build` pass, and the screenshots are recorded.

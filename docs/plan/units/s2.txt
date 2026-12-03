@@ -1,0 +1,25 @@
+UNIT S2: the desk, without agents and without plugins. (Design section 6.)
+
+Build apps/desk (`@spot/desk`):
+   - src/app.ts exports `buildDesk(options): Promise<FastifyInstance>` with options `{ home: string, webDist?: string }` (later units add options; keep it one object). src/main.ts reads SPOT_HOME and SPOT_PORT, listens on 127.0.0.1 only and prints the address.
+   - src/config.ts (config.json), src/store.ts (desk.db: create the four tables runs, run_log, asks, settings now; this unit uses only settings), src/hub-client.ts (the hub's routes over fetch, and a reader of its event stream that reconnects every 3 s and reloads people and tasks each time it connects), src/events.ts (the desk's own event stream).
+   - Routes of section 6 that this unit owns: state, join, me, tasks (both boxes, one task, send, revise, withdraw, reject), files (both), settings (both), folders, events. Do NOT add execute, runs, ask, agents or plugins routes: units S3 and S6 own them.
+   - Before joining, `GET /api/state` answers with `me: null` and every tasks, files and me route answers 409 `{ "error": "not joined" }`.
+   - `PATCH /api/settings` refuses unknown keys (400) and a folder that is not an existing directory (400). `permission` and `agent` are checked as plain values here; S3 checks the agent against the installed ones.
+   - `GET /api/folders` lists directories only, never files, skips names that begin with a dot, sorts by name, and answers 400 for a path that is not a directory.
+   - When `webDist` (default: apps/web/dist beside the desk) exists, serve it at `/`, with index.html for unknown paths that do not begin with /api or /plugins. Serve files with plain Node code (no new dependency): resolve the path and refuse anything that leaves the folder.
+   - Root scripts: "desk": "pnpm --filter @spot/desk start", and "dev" starting the hub and one desk together.
+
+Tests (a real hub from `buildHub` listening on port 0 with a temporary home; desks from `buildDesk` with temporary homes, called through `app.inject`; wait for things that arrive over the event stream by polling for at most 2 s):
+   - Two desks join. A sends to B: B's inbox box shows it and B's `signals.inbox` is 1. B rejects with a reason: A's sent box shows `rejected` with the reason in its events and A's `signals.sent` is 1. A revises: it is back in B's inbox. A withdraws: gone from both boxes.
+   - A file uploaded through desk A, listed in a task to B, downloads through desk B with the same bytes.
+   - Settings: the defaults of section 6; a good patch; the two refusals.
+   - Folders: a temporary tree with nested, hidden and file entries.
+   - The desk's event stream (listen on port 0) gives `task` and `state` events when a task arrives.
+   - The hub goes away: `hub.connected` turns false; it comes back on the same port: true again and tasks sent meanwhile by the other desk appear.
+   - Not joined: `me` is null and the 409.
+   - Static files: a temporary webDist with index.html is served at `/` and at `/inbox-like-path`; `/../config.json` style paths are refused.
+
+Add to docs/guide.md: starting a desk, its environment variables, joining a hub with curl.
+
+Done when: `pnpm check` passes, and by hand: one hub and two desks (ports 4510 and 4511, homes under /tmp), joined with curl; a task sent, sent back and revised is seen from both desks.

@@ -1,0 +1,23 @@
+UNIT S8: review of the look. You wrote none of it. The owner cares most about this: they asked for "a cool but practical UI" in "a darkish theme with some character", "very streamlined and simple", with "icons instead of text where it makes sense and would be clear", and said "don't add extra". They do not want it to look like every other AI-made app. You judge the screens as their designer would and fix what falls short.
+
+What the owner is known to like and dislike (from their other projects):
+- Solid colour. Every coloured surface is one solid colour. A see-through tint of a colour over a dark background looks wrong to them. No gradients on surfaces, no blur, no glow, no soft grey shadows: the only shadow is the hard ink one.
+- Icons keep a dark ink outline and sit on a light or pastel tile. Light outlines on dark look wrong to them (the one exception is the quiet Settings tile, as designed).
+- Orange is the spot and means "this needs you". If orange is used for anything else, that is a defect.
+- Few words. No subtitles, helper paragraphs, empty-state sentences or labels beside an icon that is clear alone. But an icon nobody could guess is worse than a word: such a control gets a short word or a better icon, and always a `title`.
+- The cursor stays an arrow over things that can be pressed; never the hand.
+- Nothing jumps or shifts the layout when hovered or when data arrives.
+- Things line up. Equal gaps; nothing clipped, overlapping or touching an edge; one corner radius for one kind of thing; one outline weight.
+- It should have the hand-made feel of the sketch: chunky title font, thick ink outlines, stickers on a dark desk, scribbled faces.
+
+1. Make every state visible. Write tools/seed-demo.mjs: with `pnpm demo --fake` running it uses the two desks' APIs to make three more people (join the hub directly) and tasks and runs in every status and state of design section 8 (the scripted agent's marks give each state), including: a title of 120 characters, a name of 24 characters, a task with 20 attachments, a prompt of 300 lines, a run with 500 log lines, a compose box with 12 people to choose from, and a second desk with nothing at all.
+2. Take screenshots with Playwright at 1440×900 and at 1100×700 of every screen and state: inbox (full, empty), the task box in its four uses, send back, the ask panel, the folder picker, the dashboard (full, empty), a run in each of its seven states, Sent, Settings (joined, not joined), the Tally plugin, and hover and keyboard-focus on a card, a rail tile and a round button. Keep them under /tmp.
+3. Look at each one (open the image). Compare with the mock's screens (take screenshots of design/mockup.html the same way) and the sketch. For each screen write down what falls short of the list above or of the mock, in docs/plan/look-review.md, with the screenshot's name.
+4. Fix what you found, in the CSS and components, smallest change first. After fixing, take the screenshots again and look again; go round until a screen has nothing left on its list. Check contrast with numbers: text on the dark desk and wells at least 4.5 to 1, ink on every pastel.
+5. Where you cannot tell which of two ways the owner would want (not a defect, a matter of taste), do not guess a large change: keep what is there, and put the question in docs/plan/look-questions.md with a screenshot of each way.
+6. Update design/mockup.html and design/tokens.css (and the copy in apps/web) when a fix changes a rule of the look, so the design stays the truth.
+7. Record the final screenshots of every screen (1440×900) under today's date as AGENTS.md's visual rule says, one line each naming the screen.
+
+Do not add features, screens, settings, animations beyond those in the design, or words. Do not change what the server does.
+
+Done when: `pnpm check`, `pnpm test:e2e` and `pnpm --filter @spot/web build` pass; docs/plan/look-review.md has no open item that is a defect; the record is updated.

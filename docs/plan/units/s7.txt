@@ -1,0 +1,17 @@
+UNIT S7: review of the code. You wrote none of it. Find what is wrong between the units; change little.
+
+1. Read every entry of docs/handoff.md and the whole diff since the first commit (`git log --oneline`, `git diff $(git rev-list --max-parents=0 HEAD) HEAD --stat`, then the files).
+2. Write docs/plan/review.md with two lists:
+   - Rough edges handed on: every "left undone", "decided myself" and "not tried" from the handoff entries, each marked dealt with / still open, with where.
+   - Defects you verified yourself (a failing test or a command and its output), most serious first.
+3. Look in particular at:
+   - The design against the code: every route, type and state of docs/plan/design.md sections 4 to 7 and 9 exists as written; nothing extra was added (a route, a setting, a screen or a dependency the design does not name is a finding).
+   - Who may see what on the hub: a third person can read no task, no file, no event of a task that is not theirs; tokens are stored hashed; the invite is checked.
+   - The desk: listens on 127.0.0.1 only; no path given by a client or a plugin manifest can leave its folder (static files, plugin files, attachment names written to tasks/<id>/in/, FILE: paths from an agent's report); `GET /api/folders` gives folder names only.
+   - Agents: no process or timer is left after stop, after a run ends, or after the desk closes; a run cannot be started twice; two `say` calls close together do not start two processes; what happens when the hub is away while a run finishes (the result must reach the hub when it is back).
+   - Tests: none touches ~/.spot or ~/.spot-hub, the network or a real agent; none passes by waiting a fixed time where it should wait for a state.
+   - Docs: docs/guide.md and docs/plugins.md say what the code does.
+4. Fix a defect only with a test that fails before and passes after. No renames, no moving code about, no rewording of docs that are right. What is too large to fix safely goes to docs/follow-ups.md with enough detail to act on.
+5. One whole path with a real agent, once: `pnpm demo` (real agents), a new git repository under /tmp as the folder, Claude Code with the model "haiku": by the API, Bob sends Ash "Add a hello script" with the Definition of Done "hello.sh prints hello" and the proof "file"; Ash runs it with permission "edits"; it must end done with the file handed back and readable from Bob's desk. Say in the review what happened. If it fails for a reason in Spot, that is a defect to fix.
+
+Done when: `pnpm check`, `pnpm test:e2e` and `pnpm --filter @spot/web build` pass, docs/plan/review.md is committed.

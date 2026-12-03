@@ -1,0 +1,20 @@
+UNIT S1: the workspace, @spot/core and the hub. (Design sections 3, 4, 5 and the parts of 7 and 8 named below.)
+
+1. The workspace.
+   - package.json at the root: name "spot", private, type "module", packageManager "pnpm@12.16.1", engines node ">=24", the pinned dev dependencies from design section 3 that apply (biome, typescript, vitest, @types/node, tsx), and the scripts lint, format, typecheck, test, check (as in /home/ash/github/munkee/package.json) and "hub": "pnpm --filter @spot/hub start".
+   - pnpm-workspace.yaml with `apps/*` and `packages/*`, and `allowBuilds: { esbuild: true }`.
+   - .nvmrc containing 24.21.0.
+   - tooling/biome.config.json, tooling/tsconfig.base.json, tooling/vitest.config.ts, in the shape of Munkee's. Biome leaves out `**/pnpm-lock.yaml`, `.docs/**`, `design/**`, `runs/**`, `.spot-dev/**`. Drop Munkee's rule about packages/board.
+2. packages/core (`@spot/core`, exports "./src/index.ts", depends on zod only):
+   - src/schemas.ts: every type of design section 4 and the Run, LogLine, AskLine, Settings, PluginInfo, Permission and RunState types of section 6, as zod schemas with inferred types, and the request bodies of the hub routes.
+   - src/machine.ts: `allowed` and `apply`, exactly the table in section 4.
+   - src/report.ts: `buildRunPrompt({ task, senderName, prompt, attachmentPaths, outFolder })` and `parseReport(finalText)`, exactly as in section 7. `parseReport` reads the last line that begins with `SPOT:` (leading spaces allowed) and only the lines after it; unknown lines after it are ignored; a `SPOT:` word other than done, ask or failed gives kind "none".
+   - src/avatar.ts: `avatarSvg(avatar)` and `defaultAvatar(name)`, exactly as "Faces" in section 8.
+   - Tests: one table-driven test with every row of the table and, for both people and a stranger, every move the table forbids; parseReport for done with every line kind, ask, failed, none, two SPOT lines (the last wins), text after the report; buildRunPrompt for an empty prompt with two proofs and two attachments (compare the whole text); avatarSvg gives the same text for the same seed, contains no "NaN" for 500 seeds, and both kinds (smile, scribble) turn up among them.
+3. apps/hub (`@spot/hub`): design section 5 in full.
+   - src/app.ts exports `buildHub({ home, invite }): Promise<FastifyInstance>` (invite optional); src/main.ts reads the environment, listens and prints the address and the invite code; src/store.ts holds the `node:sqlite` code; src/events.ts the event stream fan-out.
+   - Request bodies are checked with the zod schemas from @spot/core.
+   - Tests with a temporary home, through `app.inject` unless noted: join (wrong invite 403; same name in another case 409); no token 401; send (no title 400; empty Definition of Done text 400; unknown receiver 400; a fileId that is not a file the sender uploaded 400); a whole life: send, reject, revise, start, progress, finish done, with the events list checked at the end; every forbidden move answers 403 (the sender cannot start; the receiver cannot revise; a third person gets 404 on the task); files: upload then download gives the same bytes; the receiver gets 403 for a file until a task to them lists it, and can read it after; a third person always gets 403; a body over 25 MB answers 413; the event stream (listen on port 0 and read it with fetch): both people of a task get the `task` event and a third person does not.
+4. docs/guide.md: start it with how to start the hub and what its environment variables are. Later units add to it.
+
+Done when: `pnpm install` works from a clean checkout; `pnpm check` passes; `SPOT_HUB_HOME=/tmp/<yours> pnpm hub` starts on 4500 and prints the invite; with curl you join two people, send a task from one to the other and read it back as the receiver.

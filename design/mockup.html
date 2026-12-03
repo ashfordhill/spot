@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Spot: the look</title>
+<link rel="stylesheet" href="tokens.css">
+<style>
+/* The mock of Spot's screens. Class names and numbers here are the reference for apps/web. */
+@font-face{font-family:"Lilita One";src:url("fonts/Lilita-Regular-i7dPIFZ9Zz-WBtRtedDbYEF8RXi4EwQ.woff2") format("woff2")}
+@font-face{font-family:"Nunito Variable";src:url("fonts/nunito-latin-wght-normal.woff2") format("woff2");font-weight:200 1000}
+body{height:auto;padding:20px 0 60px}
+.label{width:1280px;margin:34px auto 8px;font:400 20px var(--font-title);color:var(--text-dim)}
+.screen{position:relative;width:1280px;height:800px;margin:0 auto;border:2px dashed var(--line-dim);border-radius:14px;overflow:hidden;display:flex}
+svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;flex:none}
+svg.i.fill{fill:currentColor}
+
+/* rail */
+.rail{flex:none;width:84px;margin:14px;padding:14px 0;background:var(--rail);border:var(--edge) solid var(--ink);border-radius:26px;box-shadow:var(--drop);display:flex;flex-direction:column;align-items:center;gap:16px}
+.tile{position:relative;width:60px;height:60px;border-radius:var(--r-tile);background:var(--paper);display:grid;place-items:center}
+.tile svg{width:42px;height:42px}
+.tile.on{background:var(--mint)}
+.tile.quiet{margin-top:auto;background:var(--rail);border-color:var(--line);box-shadow:none;color:var(--line)}
+.dot{position:absolute;top:-7px;right:-7px;width:17px;height:17px;border-radius:50%;background:var(--spot);border:var(--edge) solid var(--ink);box-sizing:border-box}
+.tile.inbox .dot{top:5px;right:6px}
+.dot.live{animation:beat 1.8s ease-in-out infinite}
+@keyframes beat{0%,100%{transform:scale(1)}50%{transform:scale(1.22)}}
+
+/* main */
+.main{flex:1;display:flex;flex-direction:column;align-items:center;padding:30px 30px 30px 10px;min-width:0}
+.panel{width:680px;background:var(--panel);border:2px solid var(--line-dim);border-radius:var(--r-box);padding:28px;display:flex;flex-direction:column;gap:20px;box-sizing:border-box}
+.task{height:92px;border-radius:var(--r-card);background:var(--card);display:flex;align-items:center;padding:0 20px;gap:16px}
+.task:hover{background:var(--card-up)}
+.task h3{flex:1;margin:0;font:400 26px var(--font-title);letter-spacing:.3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.task .i{width:38px;height:38px;stroke-width:2.2}
+.who{flex:none;width:76px;display:flex;flex-direction:column;align-items:center;gap:3px;font:800 11px var(--font-body);color:var(--ink)}
+.face{width:52px;height:52px;border-radius:50%;border:var(--edge) solid var(--ink);display:grid;place-items:center;box-sizing:border-box}
+.face svg{width:34px;height:34px;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.face.small{width:38px;height:38px}.face.small svg{width:24px;height:24px}
+
+/* the task box */
+.shade{position:absolute;inset:0;background:rgba(13,10,28,.72)}
+.box{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:560px;background:var(--card);border-radius:var(--r-box);padding:20px 22px 22px;display:flex;flex-direction:column;gap:12px;box-sizing:border-box}
+.box .top{display:flex;align-items:center;gap:12px}
+.box .top h2{flex:1;margin:0;font:400 26px var(--font-title);line-height:1.1}
+.from{font:400 22px var(--font-title);color:#6b5fc4;transform:rotate(-8deg)}
+.slot{background:var(--paper);border:var(--edge) solid var(--ink);border-radius:20px;padding:10px 16px 12px;color:var(--ink)}
+.cap{font:400 14px var(--font-title);margin-bottom:6px;display:flex;align-items:center;gap:8px}
+.files{display:flex;gap:26px;padding:8px 10px 2px}
+.file{display:flex;flex-direction:column;align-items:center;gap:10px;font:800 11px var(--font-body)}
+.gem{width:34px;height:34px;transform:rotate(45deg);border-radius:8px;background:var(--sky);border:var(--edge) solid var(--ink)}
+.proofs{display:flex;gap:8px;margin-top:8px}
+.chip{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 10px;border-radius:10px;background:var(--paper);border:2px solid var(--ink);font:800 12px var(--font-body);color:var(--ink);box-sizing:border-box}
+.chip .i{width:17px;height:17px}
+.chip.mint{background:var(--mint)}.chip.sky{background:var(--sky)}.chip.yellow{background:var(--yellow)}
+.prompt{min-height:170px;font:600 15px/1.5 var(--font-body)}
+.acts{display:flex;align-items:center;gap:8px;margin-top:4px}
+.round{flex:none;width:62px;height:62px;border-radius:50%;display:grid;place-items:center}
+.round .i{width:30px;height:30px;stroke-width:3.4}
+.round.no{background:var(--red)}.round.go{background:var(--mint)}
+.acts .mid{flex:1;display:flex;justify-content:center;gap:8px;flex-wrap:wrap}
+
+/* dashboard and sent */
+.grid{display:grid;grid-template-columns:repeat(3,330px);gap:22px;align-content:start}
+.run{height:84px;border-radius:20px;background:var(--card);display:flex;align-items:center;padding:0 14px;gap:12px}
+.run h4{flex:1;margin:0;font:400 19px/1.15 var(--font-title);letter-spacing:.2px}
+.run.over{background:var(--card-dim)}
+.run.new{background:transparent;border-style:dashed;border-color:var(--line);box-shadow:none;color:var(--line);justify-content:center}
+.state{flex:none;width:42px;height:42px;border-radius:13px;border:var(--edge) solid var(--ink);display:grid;place-items:center;box-sizing:border-box}
+.state.going{background:var(--sky)}.state.you{background:var(--spot)}.state.bad{background:var(--red)}.state.ok{background:var(--mint)}.state.wait{background:var(--yellow)}
+.dots{display:flex;gap:4px}.dots b{width:6px;height:6px;border-radius:50%;background:var(--ink);animation:hop 1s infinite}
+.dots b:nth-child(2){animation-delay:.15s}.dots b:nth-child(3){animation-delay:.3s}
+@keyframes hop{0%,60%,100%{transform:none}30%{transform:translateY(-5px)}}
+
+/* a run */
+.runview{flex:1;display:flex;flex-direction:column;gap:14px;padding:22px 26px 22px 6px;min-width:0}
+.bar{display:flex;align-items:center;gap:12px}
+.bar h2{flex:1;margin:0;font:400 28px var(--font-title)}
+.sq{flex:none;width:44px;height:44px;border-radius:14px;background:var(--paper);display:grid;place-items:center}
+.sq.stop{background:var(--red)}
+.cols{flex:1;display:flex;gap:16px;min-height:0}
+.log{flex:1;border-radius:20px;padding:16px 18px;font:500 13px/1.7 var(--font-mono),monospace;overflow:hidden;display:flex;flex-direction:column;gap:2px}
+.log .tool{color:var(--text-dim)}.log .tool::before{content:"› ";color:var(--line)}
+.log .me{align-self:flex-start;margin:6px 0;padding:4px 12px;border-radius:12px;background:var(--spot);border:2px solid var(--ink);color:var(--ink);font:800 13px var(--font-body)}
+.log .ask{margin:8px 0;padding:10px 14px;border-radius:14px;background:var(--paper);border:var(--edge) solid var(--ink);color:var(--ink);font:700 14px/1.4 var(--font-body);display:flex;gap:10px;align-items:center}
+.side{flex:none;width:290px;display:flex;flex-direction:column;gap:12px}
+.side .slot{font-size:14px;line-height:1.4}
+.proofrow{display:flex;align-items:center;gap:8px;font:800 12px var(--font-body);margin-top:8px}
+.say{display:flex;gap:10px;align-items:center}
+.say .field{flex:1;height:50px;border-radius:16px;display:flex;align-items:center;padding:0 16px;color:var(--text-dim);font:600 15px var(--font-body)}
+.say .round{width:50px;height:50px}.say .round .i{width:24px;height:24px}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="edit" viewBox="0 0 24 24"><path d="M7 7H6a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2v-1"/><path d="M20.4 6.6a2.1 2.1 0 0 0-3-3L9 12v3h3z"/><path d="M16 5l3 3"/></symbol>
+  <symbol id="x" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></symbol>
+  <symbol id="play" viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></symbol>
+  <symbol id="check" viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></symbol>
+  <symbol id="ask" viewBox="0 0 24 24"><path d="M18 4a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-5l-5 3v-3H6a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3z"/><path d="M10 9.5a2 2 0 1 1 2.6 1.9c-.4.2-.6.5-.6 1M12 14.5v.1"/></symbol>
+  <symbol id="key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M10.8 12.2L20 3M16 7l3 3"/></symbol>
+  <symbol id="warn" viewBox="0 0 24 24"><path d="M12 9v4M12 17h.01"/><path d="M10.4 3.6L2.3 17.1A1.9 1.9 0 0 0 3.9 20h16.2a1.9 1.9 0 0 0 1.6-2.9L13.6 3.6a1.9 1.9 0 0 0-3.2 0z"/></symbol>
+  <symbol id="glass" viewBox="0 0 24 24"><path d="M6 20v-2a6 6 0 1 1 12 0v2a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1zM6 4v2a6 6 0 1 0 12 0V4a1 1 0 0 0-1-1H7a1 1 0 0 0-1 1z"/></symbol>
+  <symbol id="back" viewBox="0 0 24 24"><path d="M9 14l-4-4 4-4"/><path d="M5 10h11a4 4 0 1 1 0 8h-1"/></symbol>
+  <symbol id="left" viewBox="0 0 24 24"><path d="M5 12h14M5 12l6 6M5 12l6-6"/></symbol>
+  <symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="folder" viewBox="0 0 24 24"><path d="M5 4h4l3 3h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2"/></symbol>
+  <symbol id="coin" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M14.8 9A2 2 0 0 0 13 8h-2a2 2 0 0 0 0 4h2a2 2 0 0 1 0 4h-2a2 2 0 0 1-1.8-1M12 6v2M12 16v2"/></symbol>
+  <symbol id="pr" viewBox="0 0 24 24"><circle cx="6" cy="18" r="2"/><circle cx="6" cy="6" r="2"/><circle cx="18" cy="18" r="2"/><path d="M6 8v8M11 6h5a2 2 0 0 1 2 2v8M14 9l-3-3 3-3"/></symbol>
+  <symbol id="clip" viewBox="0 0 24 24"><path d="M15 7l-6.5 6.5a1.5 1.5 0 0 0 3 3L18 10a3 3 0 0 0-6-6l-6.5 6.5a4.5 4.5 0 0 0 9 9L21 13"/></symbol>
+  <symbol id="lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+  <symbol id="bot" viewBox="0 0 24 24"><rect x="5" y="8" width="14" height="11" rx="3"/><path d="M12 4v4M9 13v1M15 13v1"/></symbol>
+  <symbol id="stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2.5"/></symbol>
+  <symbol id="up" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></symbol>
+
+  <symbol id="r-inbox" viewBox="0 0 48 48"><g fill="none" stroke="#16131f" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M27 8H17a9 9 0 0 0-9 9v14a9 9 0 0 0 9 9h14a9 9 0 0 0 9-9v-8"/><path d="M15 23h9M15 31h15"/></g></symbol>
+  <symbol id="r-dash" viewBox="0 0 48 48"><g fill="none" stroke="#16131f" stroke-width="3" stroke-linejoin="round"><rect x="8" y="8" width="14" height="17" rx="3.5"/><rect x="27" y="8" width="13" height="8" rx="3.5" fill="#a5d8ff"/><rect x="8" y="30" width="14" height="10" rx="3.5" fill="#a5d8ff"/><rect x="27" y="21" width="13" height="19" rx="3.5"/></g></symbol>
+  <symbol id="r-sent" viewBox="0 0 48 48"><g fill="none" stroke="#16131f" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M24 30V14"/><path d="M24 6l-6 10h12z" fill="#16131f"/><circle cx="24" cy="36" r="5.5" fill="#ff9a1f"/></g></symbol>
+  <symbol id="r-set" viewBox="0 0 48 48"><g fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M10 15h28M10 24h28M10 33h28"/><circle cx="30" cy="15" r="4.5" fill="#3b3271"/><circle cx="17" cy="24" r="4.5" fill="#3b3271"/><circle cx="27" cy="33" r="4.5" fill="#3b3271"/></g></symbol>
+
+  <!-- three scribble faces; the app draws these from a seed (see the plan) -->
+  <symbol id="f1" viewBox="0 0 40 40"><path stroke="#16131f" d="M9 27c3-9 7-13 10-12s-6 9-2 10 8-11 12-9-3 10 2 11"/><circle cx="24" cy="11" r="3.4" fill="#16131f" stroke="none"/></symbol>
+  <symbol id="f2" viewBox="0 0 40 40"><path stroke="#1971c2" d="M12 23c3 5 12 5 16-1"/><circle cx="15" cy="15" r="1.8" fill="#1971c2" stroke="none"/><path stroke="#1971c2" d="M24 13l3 2"/></symbol>
+  <symbol id="f3" viewBox="0 0 40 40"><path stroke="#f08c00" d="M8 22c1-8 9-12 14-9s1 9-4 8 2-9 9-6 3 12-5 13-12 0-14-6z"/></symbol>
+</svg>
+
+<!-- ───────────── 1. Inbox ───────────── -->
+<div class="label">1 · Inbox</div>
+<div class="screen">
+  <nav class="rail">
+    <div class="tile sticker press on inbox"><svg><use href="#r-inbox"/></svg><span class="dot live"></span></div>
+    <div class="tile sticker press"><svg><use href="#r-dash"/></svg><span class="dot"></span></div>
+    <div class="tile sticker press"><svg><use href="#r-sent"/></svg></div>
+    <div class="tile sticker press quiet"><svg><use href="#r-set"/></svg></div>
+  </nav>
+  <div class="main">
+    <div class="panel">
+      <div class="task sticker press"><svg class="i"><use href="#edit"/></svg><h3>Add rate limits to the feed API</h3><div class="who"><div class="face" style="background:var(--lilac)"><svg><use href="#f1"/></svg></div>BobBobber</div></div>
+      <div class="task sticker press"><svg class="i"><use href="#edit"/></svg><h3>Fix the flaky checkout test</h3><div class="who"><div class="face" style="background:var(--yellow)"><svg><use href="#f2"/></svg></div>Lady Allady</div></div>
+      <div class="task sticker press"><svg class="i"><use href="#edit"/></svg><h3>Write the migration for orders</h3><div class="who"><div class="face" style="background:var(--pink)"><svg><use href="#f3"/></svg></div>Keymaster99</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ───────────── 2. The task box ───────────── -->
+<div class="label">2 · The task box, opened from the inbox</div>
+<div class="screen">
+  <nav class="rail">
+    <div class="tile sticker on inbox"><svg><use href="#r-inbox"/></svg><span class="dot"></span></div>
+    <div class="tile sticker"><svg><use href="#r-dash"/></svg></div>
+    <div class="tile sticker"><svg><use href="#r-sent"/></svg></div>
+    <div class="tile sticker quiet"><svg><use href="#r-set"/></svg></div>
+  </nav>
+  <div class="main"><div class="panel"><div class="task sticker"><svg class="i"><use href="#edit"/></svg><h3>Add rate limits to the feed API</h3></div><div class="task sticker"></div><div class="task sticker"></div></div></div>
+  <div class="shade"></div>
+  <div class="box sticker">
+    <div class="top"><h2>Add rate limits to the feed API</h2><span class="from">from</span><div class="who"><div class="face" style="background:var(--lilac)"><svg><use href="#f1"/></svg></div>BobBobber</div></div>
+    <div class="slot"><div class="cap">Attachments</div><div class="files"><div class="file"><div class="gem"></div>limits.md</div><div class="file"><div class="gem"></div>trace.png</div><div class="file"><div class="gem"></div>load.csv</div></div></div>
+    <div class="slot"><div class="cap">The Definition of Done</div>Every route under /feed answers 429 past 60 calls a minute for one key, and the tests show it.<div class="proofs"><span class="chip sky"><svg class="i"><use href="#pr"/></svg>open</span></div></div>
+    <div class="slot prompt"><div class="cap">Prompt</div>In the feed service, put a rate limit in front of every /feed route: 60 calls a minute for one API key. Use the limiter we already have in the gateway package. Add tests for the limit and for the reset.</div>
+    <div class="acts">
+      <div class="round no sticker press"><svg class="i"><use href="#x"/></svg></div>
+      <div class="mid"><span class="chip press"><svg class="i"><use href="#folder"/></svg>feed-service</span><span class="chip press"><svg class="i"><use href="#bot"/></svg>Claude Code</span><span class="chip press"><svg class="i"><use href="#lock"/></svg></span><span class="chip press yellow"><svg class="i"><use href="#ask"/></svg></span></div>
+      <div class="round go sticker press"><svg class="i fill"><use href="#play"/></svg></div>
+    </div>
+  </div>
+</div>
+
+<!-- ───────────── 3. Dashboard ───────────── -->
+<div class="label">3 · Dashboard: what my agents are doing</div>
+<div class="screen">
+  <nav class="rail">
+    <div class="tile sticker inbox"><svg><use href="#r-inbox"/></svg></div>
+    <div class="tile sticker on"><svg><use href="#r-dash"/></svg><span class="dot live"></span></div>
+    <div class="tile sticker"><svg><use href="#r-sent"/></svg></div>
+    <div class="tile sticker quiet"><svg><use href="#r-set"/></svg></div>
+  </nav>
+  <div class="main">
+    <div class="grid">
+      <div class="run sticker press"><div class="state you"><svg class="i"><use href="#ask"/></svg></div><h4>Fix the flaky checkout test</h4><div class="face small" style="background:var(--yellow)"><svg><use href="#f2"/></svg></div></div>
+      <div class="run sticker press"><div class="state you"><svg class="i"><use href="#key"/></svg></div><h4>Write the migration for orders</h4><div class="face small" style="background:var(--pink)"><svg><use href="#f3"/></svg></div></div>
+      <div class="run sticker press"><div class="state going"><span class="dots"><b></b><b></b><b></b></span></div><h4>Add rate limits to the feed API</h4><div class="face small" style="background:var(--lilac)"><svg><use href="#f1"/></svg></div></div>
+      <div class="run sticker press"><div class="state bad"><svg class="i"><use href="#warn"/></svg></div><h4>Bump the SDK to 4.2</h4><div class="face small" style="background:var(--lilac)"><svg><use href="#f1"/></svg></div></div>
+      <div class="run sticker press over"><div class="state ok"><svg class="i"><use href="#check"/></svg></div><h4>Rename the billing flags</h4><div class="face small" style="background:var(--yellow)"><svg><use href="#f2"/></svg></div></div>
+      <div class="run sticker press over"><div class="state ok"><svg class="i"><use href="#check"/></svg></div><h4>Docs for the export job</h4><div class="face small" style="background:var(--pink)"><svg><use href="#f3"/></svg></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ───────────── 4. A run ───────────── -->
+<div class="label">4 · A run, opened from the dashboard</div>
+<div class="screen">
+  <nav class="rail">
+    <div class="tile sticker inbox"><svg><use href="#r-inbox"/></svg></div>
+    <div class="tile sticker on"><svg><use href="#r-dash"/></svg><span class="dot"></span></div>
+    <div class="tile sticker"><svg><use href="#r-sent"/></svg></div>
+    <div class="tile sticker quiet"><svg><use href="#r-set"/></svg></div>
+  </nav>
+  <div class="runview">
+    <div class="bar">
+      <div class="sq sticker press"><svg class="i"><use href="#left"/></svg></div>
+      <div class="state you"><svg class="i"><use href="#ask"/></svg></div>
+      <h2>Fix the flaky checkout test</h2>
+      <span class="chip"><svg class="i"><use href="#folder"/></svg>shop-web</span>
+      <span class="chip"><svg class="i"><use href="#bot"/></svg>opus-5-5</span>
+      <span class="chip mint"><svg class="i"><use href="#coin"/></svg>$0.84</span>
+      <div class="face small" style="background:var(--yellow)"><svg><use href="#f2"/></svg></div>
+      <div class="sq stop sticker press"><svg class="i fill"><use href="#stop"/></svg></div>
+    </div>
+    <div class="cols">
+      <div class="log well">
+        <div>I'll start by running the checkout test a few times to see how it fails.</div>
+        <div class="tool">Bash  pnpm test checkout --repeat 20</div>
+        <div class="tool">Read  src/checkout/cart.test.ts</div>
+        <div>It fails 3 runs in 20. The test reads the cart total before the price request has settled.</div>
+        <div class="tool">Edit  src/checkout/cart.test.ts</div>
+        <div class="me">also check the coupon test, it flakes the same way</div>
+        <div class="tool">Read  src/checkout/coupon.test.ts</div>
+        <div class="ask"><svg class="i"><use href="#ask"/></svg>The coupon test needs a fixed clock. May I add a fake timer to the shared test setup, or keep it inside this one test?</div>
+      </div>
+      <div class="side">
+        <div class="slot"><div class="cap">The Definition of Done</div>The checkout test passes 50 runs in a row, and a pull request is open.
+          <div class="proofrow"><span class="state wait" style="width:28px;height:28px;border-radius:9px"><svg class="i" style="width:16px;height:16px"><use href="#pr"/></svg></span>pull request open</div>
+        </div>
+        <div class="slot"><div class="cap">Prompt</div>The checkout test fails about one run in ten on CI. Find why and fix the test or the code, whichever is wrong.</div>
+      </div>
+    </div>
+    <div class="say"><div class="field well">Say something to the agent</div><div class="round go sticker press"><svg class="i"><use href="#up"/></svg></div></div>
+  </div>
+</div>
+
+<!-- ───────────── 5. Sent ───────────── -->
+<div class="label">5 · Sent: what I asked of others</div>
+<div class="screen">
+  <nav class="rail">
+    <div class="tile sticker inbox"><svg><use href="#r-inbox"/></svg></div>
+    <div class="tile sticker"><svg><use href="#r-dash"/></svg></div>
+    <div class="tile sticker on"><svg><use href="#r-sent"/></svg><span class="dot live"></span></div>
+    <div class="tile sticker quiet"><svg><use href="#r-set"/></svg></div>
+  </nav>
+  <div class="main">
+    <div class="grid">
+      <div class="run sticker press new"><svg class="i" style="width:34px;height:34px"><use href="#plus"/></svg></div>
+      <div class="run sticker press"><div class="state bad"><svg class="i"><use href="#back"/></svg></div><h4>Move the cron jobs to the queue</h4><div class="face small" style="background:var(--pink)"><svg><use href="#f3"/></svg></div></div>
+      <div class="run sticker press"><div class="state wait"><svg class="i"><use href="#glass"/></svg></div><h4>Audit the S3 bucket rules</h4><div class="face small" style="background:var(--lilac)"><svg><use href="#f1"/></svg></div></div>
+      <div class="run sticker press"><div class="state going"><span class="dots"><b></b><b></b><b></b></span></div><h4>Speed up the search page</h4><div class="face small" style="background:var(--yellow)"><svg><use href="#f2"/></svg></div></div>
+      <div class="run sticker press over"><div class="state ok"><svg class="i"><use href="#check"/></svg></div><h4>Add the health endpoint</h4><div class="face small" style="background:var(--lilac)"><svg><use href="#f1"/></svg></div></div>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>
