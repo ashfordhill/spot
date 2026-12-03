@@ -591,3 +591,67 @@ For the next person
 - Still open: follow-ups 1 to 5 (a narrower stuck-task window, hub moves retried only on
   reconnect, `execute` and `say` on an older run at once, tests starting `claude --version`,
   Codex and a networked hub not tried).
+
+## 2026-12-03 · S8: review of the look
+
+What changed
+- `tools/seed-demo.mjs`: fills a running `pnpm demo --fake` (fresh `--home`) with every state:
+  ten more people joined to the hub directly (twelve, one named with 24 characters), tasks to and
+  from Ash in every status, runs in every state (the scripted agent's marks), a title of 120
+  characters, 20 attachments, a 300-line prompt, a 500-line log, an asked question, saved folders,
+  Tally and a plugin that fails to load; Bob has nothing. In the guide under `pnpm demo`.
+- Fixed, each seen in screenshots before and after (all in `docs/plan/look-review.md`):
+  - Every `agent` line of a run's log was drawn as a cream Settings agent tile, unreadable: S6's
+    `.agent` and `.me` rules were not scoped and a log line's class is its kind. Now
+    `.agents .agent`, `.settings .me`; a test fails if app.css names a log kind's class on its own,
+    or names `.fill` (the class filled icons carry; my first box wrapper had it, now `.middle`).
+  - Orange only for "needs you": the focus ring is the lilac line on the dark and ink inside a
+    sticker (tokens.css); what I said is a lilac slip.
+  - Nothing see-through but the shade (a test checks app.css): dull is a solid `--card-dim` fill,
+    the empty inbox's spot a solid `--line-dim` dot, a pending file's diamond `--card-dim`.
+  - Icons ink on paper tiles: the `+` of the new-task card and of Folders, the folder rows.
+  - Contrast: placeholders `--text-dim`; the words from/to a new token `--hand` (4.63:1).
+  - The task box keeps its top and buttons in view: the slots between scroll (`.middle`),
+    attachments sit in even 84 px columns and scroll past two rows, long read-only text scrolls in
+    its slot, compose's faces wrap into rows of six; compose and revise's prompt starts at 120 px
+    as the mock. Boxes are centred on the main area (`left: calc(50% + 46px)`), so the ask panel no
+    longer covers the rail at 1100 px.
+  - Grids (and Tally's) take as many 330 px columns as fit; `.main` uses `safe center`. At
+    1100 px cards had run under the rail and off the edge.
+  - Names take two lines under a face; the inbox title has its `title`.
+  - Thin scroll bars in the look's colours (tokens.css).
+  - A run's proof rows say what the task box's chips say ("open", "merged"; paperclip and link
+    alone); the full name is the tile's label.
+- `design/tokens.css` (and the copy), `design/mockup.html`: the rules above.
+- `docs/plan/look-review.md` (every finding, by screen, with its shot's name; contrast numbers),
+  `docs/plan/look-questions.md` with pictures in `docs/plan/look-questions/`.
+- The visual record: 23 screens at 1440×900, `2026-12-03-reviewed-*.png`.
+
+How it was checked
+- `pnpm check`: Biome clean, type checks, 357 unit tests (web 81: three new theme tests; the run's
+  proof-row test now expects the chips' words).
+- `pnpm test:e2e`: 13 passed (one title said "orange slip"; one locator now finds the row by
+  "merged"). `pnpm --filter @spot/web build`: built.
+- Screens: 39 shots at 1440×900 and 1100×700 in each of six rounds under `/tmp/s8/shots/`, every
+  one opened and looked at, against the mock's 17 screens photographed the same way; from round
+  three with scroll bars shown. By mouse in Chromium: a face on compose's second row chosen, the
+  box's middle and the attachments scrolled by wheel, the 20th file opened, ▶ dull until a folder
+  is chosen. Every element of every screen scanned for a pointer cursor: none. No Spot process is
+  left running.
+
+Decided here
+- Orange in the design's own text ("`me` as the orange slip") was overruled by its word table and
+  the owner's rule; the slip is lilac, which means nothing else. The faces' `#f08c00` strokes stay
+  (drawing colours from the sketch).
+- Dull is the dim card colour, solid, everywhere, rather than a see-through fade.
+- The focus ring: lilac line on the dark, ink inside a sticker.
+- Two questions are left as they are for the owner: the see-through shade behind a box, and the
+  orange circle of the Sent icon (both from the mock and the sketch).
+
+For the next person
+- To look again: `SPOT_FAKE_DELAY=1000 pnpm demo --fake --home /tmp/x`, then
+  `node tools/seed-demo.mjs --home /tmp/x`; a desk on 4512 with a fresh `SPOT_HOME` shows the join
+  screen. The screenshot script was kept under /tmp (`/tmp/s8/shoot.mjs`), not in the repository.
+- The seed refuses a hub that has more than two people (seed a fresh home).
+- `/spot-tokens.css` is read once when the desk starts: restart a desk to see tokens changes in a
+  plugin.
