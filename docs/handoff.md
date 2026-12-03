@@ -539,3 +539,55 @@ For the next person
   the plugin under `api/`. A settings patch and a plugins route at the same moment could each
   write `Settings.plugins`.
 - Only a hub on 127.0.0.1 was tried; the guide says a networked hub needs TLS in front of it.
+
+## 2026-12-03 · S7: review of the code
+
+What changed
+- `docs/plan/review.md`: the review. Every rough edge the units handed on, marked dealt with or
+  open; five defects verified, each with a test that failed before; the design against the code
+  (what was added without the design naming it); the hub's privacy, the desk's paths, agents'
+  processes, the tests and the docs; one whole path with Claude Code.
+- `docs/follow-ups.md`: what was too large to do safely here, with where and how.
+- Fixed, each with its test: the desk now writes attachments only inside `tasks/<id>/in/`,
+  whatever names and ids the hub gives (502 otherwise) (`1d8897d`); a desk closing while a run
+  is being started no longer leaves the task `running` on the hub with no run, and starts no agent
+  (runs or asks) once it is closing (503) (`455e14a`); a plugin's own agent sessions are stopped
+  when it is switched off or the desk closes (`caaa562`); proofs of waiting runs are checked again
+  as soon as the hub is back, so a file handed back while it was away reaches the sender then
+  (`455e14a`); a desk test that read a passing state (`a615fe6`).
+- New tests (desk 66 → 76): also `FILE:` paths outside the run's folders, two executes at once,
+  two says at once, the hub away as a run ends.
+- `docs/plugins.md`: the 503, proofs checked when the hub is back, a plugin's sessions stopped.
+  `docs/guide.md`: the same proof check; Claude Code's "edits" is now tried (the run below).
+- No dependency, route or setting added. The body `Runs.execute` had is now `startRun`, which
+  `execute` runs under a lock (`execute:<taskId>`), so closing waits for it.
+
+How it was checked
+- `pnpm check`: Biome clean, type checks, 354 unit tests. The desk's suite five times in a row
+  after the last change.
+- `pnpm test:e2e`: 13 passed. `pnpm --filter @spot/web build`: built.
+- The real path: `pnpm demo --home /tmp/s7-real/spot`, a new git repository under /tmp; by the
+  API Bob sent Ash "Add a hello script" (The Definition of Done "hello.sh prints hello", proof
+  file); Ash ran it with Claude Code, `haiku`, permission edits. It was refused one Bash command
+  (`needs-permission`), allowed, and ended done in 22 s ($0.0063) with `hello.sh` handed back;
+  Bob's desk read the file. No agent process was left; the demo stopped on Ctrl-C.
+- While the e2e ran, `ss` showed the hub and desks on 127.0.0.1 only. Tokens in the demo's
+  `hub.db` are SHA-256 hashes.
+
+Decided here
+- Fixes went in only where a test showed the defect; a hub that lies about names was counted as
+  a defect (the brief names attachment names), with the hub's own check left as it was.
+- The 503 for a desk that is closing (the design lists no status for it).
+- Two says at once may give one more turn after the first instead of none; the test now checks
+  that no two turns are ever going at once and that both messages reach the agent.
+- The review marks the look's decisions "open for S8" rather than judging them.
+
+For the next person
+- S8: every look decision the units made is listed in the review's tables as "open for S8".
+- S9: follow-up 6 lists what the design does not say (sending back a failed task, the restart
+  question as a note line) and the additions the owner may keep or drop.
+- `runs.test.ts` has `reporting(id, finalText)` (an agent with any report), `sendTo(who)`,
+  `onHub(who, taskId)` (the hub's own view with the desk's token) and `hubAway()`.
+- Still open: follow-ups 1 to 5 (a narrower stuck-task window, hub moves retried only on
+  reconnect, `execute` and `say` on an older run at once, tests starting `claude --version`,
+  Codex and a networked hub not tried).

@@ -322,7 +322,7 @@ to: Claude Code's `opus`, `sonnet`, `haiku`, `fable`; Codex's are read from its 
 | Permission | Claude Code | Codex |
 | --- | --- | --- |
 | ask (lock) | `--permission-mode manual`: it may read and run commands Claude Code counts as read-only (such as `git status`); anything else is refused at once and the run waits (`needs-permission`) for you to allow or refuse it. Allowing adds the tool to `--allowedTools` for the rest of the run. | `--sandbox read-only`: it may read and run commands that change nothing. Codex has no refusals to settle: what the sandbox stops fails inside the turn. |
-| edits (pencil) | `--permission-mode acceptEdits`: file edits are allowed; commands it does not count as safe are refused and wait for you, as above. (Not tried.) | `--sandbox workspace-write`: it may change files in the folder and the task's `in/` and `out/`. |
+| edits (pencil) | `--permission-mode acceptEdits`: file edits are allowed; commands it does not count as safe are refused and wait for you, as above. (Tried: below.) | `--sandbox workspace-write`: it may change files in the folder and the task's `in/` and `out/`. |
 | full (bolt) | `--permission-mode bypassPermissions`: anything, without asking. | `--sandbox danger-full-access`: anything. |
 
 Asking your agent about a task uses a fourth, "read": Claude Code's plan mode, Codex's read-only
@@ -404,6 +404,13 @@ the model `haiku`:
    ask cost $0.066.
 5. Codex, permission full, the task of 1, with its default model: done in 13 s, the file there,
    no cost given.
+
+On 2026-12-03, with `pnpm demo` (Ash and Bob), a new git repository under /tmp and `haiku`: Bob
+sent Ash "Add a hello script" (The Definition of Done "hello.sh prints hello", a file to hand
+back); Ash ran it with Claude Code, permission edits. It wrote `hello.sh` and a copy in `out/`
+(edits are allowed), then was refused `chmod +x hello.sh && ./hello.sh …` (`needs-permission`).
+Allowed, it ran the script and ended `SPOT: done` with the `FILE:` line: done in 22 s, $0.0063,
+`hello.sh` handed back, and Bob's desk read it (`#!/usr/bin/env bash`, `echo "hello"`).
 
 ## Checks
 
