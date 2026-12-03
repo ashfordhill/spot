@@ -10,15 +10,18 @@
   "scripts": {
     "hub": "pnpm --filter @spot/hub start",
     "desk": "pnpm --filter @spot/desk start",
-    "dev": "pnpm --parallel --filter @spot/hub --filter @spot/desk dev",
+    "dev": "pnpm --parallel --filter @spot/hub --filter @spot/desk --filter @spot/web dev",
+    "demo": "node tools/demo.mjs",
     "lint": "biome check --config-path=tooling/biome.config.json .",
     "format": "biome check --config-path=tooling/biome.config.json --write .",
     "typecheck": "pnpm -r --no-bail typecheck",
     "test": "vitest run --config tooling/vitest.config.ts",
+    "test:e2e": "playwright test -c tooling/playwright.config.ts",
     "check": "pnpm lint && pnpm typecheck && pnpm test"
   },
   "devDependencies": {
     "@biomejs/biome": "2.5.15",
+    "@playwright/test": "1.63.0",
     "@types/node": "24.19.2",
     "tsx": "4.23.15",
     "typescript": "7.0.2",

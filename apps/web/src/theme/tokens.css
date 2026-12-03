@@ -1,0 +1,105 @@
+/*
+ * Spot's look. The web app copies this file unchanged to apps/web/src/theme/tokens.css.
+ *
+ * Two families of surface, and nothing else:
+ *   stickers: a solid pastel fill, an ink outline, ink text, a hard shadow with no blur.
+ *             Task cards, the task box, rail tiles, buttons, avatars, chips.
+ *   wells:    a dark fill with a lilac line and light text. The desk, panels, the log, inputs.
+ * Orange (--spot) means "this needs you" and is used for nothing else.
+ */
+:root {
+  color-scheme: dark;
+
+  /* ink and the dark desk */
+  --ink: #16131f;
+  --desk: #1d1933;
+  --desk-dot: #2b2550;
+  --well: #141126;
+  --panel: #2a2352;
+  --rail: #3b3271;
+  --line: #a998f5;
+  --line-dim: #5d5399;
+  --text: #f1edff;
+  --text-dim: #aaa3d0;
+
+  /* stickers */
+  --card: #a9b9ee;
+  --card-up: #bfcbf7;
+  --card-dim: #7c88bd;
+  --paper: #fff6ea;
+  --mint: #b2f2bb;
+  --spot: #ff9a1f;
+  --red: #fa5252;
+  --yellow: #ffe58a;
+  --sky: #a5d8ff;
+  --lilac: #d0bfff;
+  --pink: #ffc9c9;
+  --peach: #ffd8a8;
+  --aqua: #99e9f2;
+
+  /* shape */
+  --edge: 2.5px;
+  --r-tile: 16px;
+  --r-card: 22px;
+  --r-box: 28px;
+  --drop: 0 4px 0 var(--ink);
+  --drop-small: 0 2px 0 var(--ink);
+
+  /* type */
+  --font-title: "Lilita One", "Nunito Variable", system-ui, sans-serif;
+  --font-body: "Nunito Variable", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background-color: var(--desk);
+  background-image: radial-gradient(var(--desk-dot) 1.6px, transparent 1.7px);
+  background-size: 22px 22px;
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+/* A sticker: add a background colour of its own. */
+.sticker {
+  border: var(--edge) solid var(--ink);
+  box-shadow: var(--drop);
+  color: var(--ink);
+}
+
+/* A well. */
+.well {
+  background: var(--well);
+  border: 2px solid var(--line-dim);
+  color: var(--text);
+}
+
+/* Anything that can be pressed moves down onto its shadow. The cursor stays an arrow. */
+.press {
+  cursor: default;
+  transition: transform 80ms, box-shadow 80ms, background-color 80ms;
+}
+.press:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 5px 0 var(--ink);
+}
+.press:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 var(--ink);
+}
+
+:focus-visible {
+  outline: 3px solid var(--spot);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

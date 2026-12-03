@@ -1,0 +1,80 @@
+import type { DeskState, Person, Task } from "@spot/core";
+import { vi } from "vitest";
+import { useDesk } from "./store.ts";
+
+/* What the unit tests share: people, tasks, a desk state, and a stand-in for the desk's HTTP API. */
+
+export const person = (name: string, id = name.toLowerCase()): Person => ({
+  id,
+  name,
+  avatar: { seed: name, colour: "lilac" },
+  joinedAt: "2026-12-02T10:00:00.000Z",
+});
+
+export const ash = person("Ash");
+export const bob = person("Bob");
+export const lady = person("Lady Allady", "lady");
+
+export const deskState = (me: Person | null, more: Partial<DeskState> = {}): DeskState => ({
+  me,
+  hub: { url: me ? "http://127.0.0.1:4500" : null, connected: Boolean(me) },
+  people: me ? [bob, ash, lady] : [],
+  signals: { inbox: 0, dashboard: 0, sent: 0 },
+  ...more,
+});
+
+let made = 0;
+export const task = (more: Partial<Task> = {}): Task => {
+  made += 1;
+  const at = new Date(Date.UTC(2026, 11, 2, 10, 0, made)).toISOString();
+  return {
+    id: `task-${made}`,
+    from: bob.id,
+    to: ash.id,
+    title: `Task ${made}`,
+    prompt: "Do the thing.",
+    done: { text: "The thing is done.", proofs: [] },
+    files: [],
+    status: "waiting",
+    needs: null,
+    runPrompt: null,
+    result: null,
+    costUsd: null,
+    events: [],
+    createdAt: at,
+    updatedAt: at,
+    ...more,
+  };
+};
+
+/** Puts the store back as a desk that has just answered, as `me`. */
+export function resetDesk(me: Person | null = ash): void {
+  useDesk.setState({ state: deskState(me), inbox: [], sent: [], seen: {} });
+}
+
+export type Call = { method: string; path: string; body: unknown };
+type Answer = unknown | ((body: unknown) => unknown);
+
+/**
+ * Answers fetch as the desk would, from `answers` (keyed "METHOD /path"); anything else is a 404.
+ * Returns the calls made, in order.
+ */
+export function fakeDesk(answers: Record<string, Answer>): Call[] {
+  const calls: Call[] = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const path = String(input);
+      const method = init?.method ?? "GET";
+      const body = typeof init?.body === "string" ? JSON.parse(init.body) : init?.body;
+      calls.push({ method, path, body });
+      const key = `${method} ${path}`;
+      if (!(key in answers)) {
+        return Response.json({ error: `nothing for ${key}` }, { status: 404 });
+      }
+      const answer = answers[key];
+      return Response.json(typeof answer === "function" ? answer(body) : answer);
+    }),
+  );
+  return calls;
+}

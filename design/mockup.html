@@ -88,6 +88,36 @@ svg.i.fill{fill:currentColor}
 .say{display:flex;gap:10px;align-items:center}
 .say .field{flex:1;height:50px;border-radius:16px;display:flex;align-items:center;padding:0 16px;color:var(--text-dim);font:600 15px var(--font-body)}
 .say .round{width:50px;height:50px}.say .round .i{width:24px;height:24px}
+
+/* added with the screens (unit S4): compose, sending back, the folder picker, nothing waiting, joining */
+.task.empty{background:transparent;border:var(--edge) dashed var(--line-dim);box-shadow:none;justify-content:center}
+.task.empty .spotmark{width:19px;height:19px;border-radius:50%;background:var(--spot);border:2.5px solid var(--ink);box-sizing:border-box;opacity:.35}
+.people{flex:1;display:flex;gap:6px}
+.pick{width:76px;padding:6px 0 5px;border:var(--edge) solid transparent;border-radius:var(--r-tile);display:flex;flex-direction:column;align-items:center;gap:3px;font:800 11px var(--font-body);box-sizing:border-box}
+.pick.on{background:var(--mint);border-color:var(--ink);box-shadow:var(--drop-small)}
+.slot .field-in{font:400 22px var(--font-title)}
+.file{position:relative}
+.file .rm{position:absolute;top:-8px;left:calc(50% + 10px);width:20px;height:20px;border-radius:50%;background:var(--paper);border:2px solid var(--ink);box-sizing:border-box;display:grid;place-items:center}
+.file .rm .i{width:12px;height:12px;stroke-width:3.4}
+.gem.add{background:transparent;border-style:dashed;display:grid;place-items:center}
+.gem.add .i{transform:rotate(-45deg);width:20px;height:20px;stroke-width:3}
+.dull{opacity:.45}
+.slip{margin:0;padding:8px 14px;border-radius:14px;background:var(--paper);color:var(--ink);font:700 14px/1.4 var(--font-body)}
+.slip.bad{border:var(--edge) solid var(--red)}
+.box.picker{width:420px}
+.rows{display:flex;flex-direction:column;gap:2px}
+.row{display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:10px;font:700 14px var(--font-body)}
+.row.hover{background:var(--card-up)}
+.row .i{width:18px;height:18px}
+.cap .path{font:800 13px var(--font-body)}
+.sq.small{width:30px;height:30px;border-radius:10px;border-width:2px;box-shadow:var(--drop-small)}
+.sq.small .i{width:18px;height:18px}
+.state.paper{background:var(--paper)}
+.well.settings{width:480px;padding:22px 24px 24px;border-radius:var(--r-box);display:flex;flex-direction:column;gap:14px;box-sizing:border-box}
+.well.settings h2{margin:0;font:400 20px var(--font-title);letter-spacing:.3px}
+.field{display:flex;flex-direction:column;gap:6px;font:400 14px var(--font-title);color:var(--text-dim)}
+.field .in{height:44px;padding:0 14px;border-radius:14px;background:var(--well);border:2px solid var(--line-dim);color:var(--text);font:600 15px var(--font-body);display:flex;align-items:center;box-sizing:border-box}
+.join{align-self:flex-end;height:48px;padding:0 26px;border-radius:var(--r-tile);background:var(--mint);font:400 20px var(--font-title);display:grid;place-items:center}
 </style>
 </head>
 <body>
@@ -112,6 +142,9 @@ svg.i.fill{fill:currentColor}
   <symbol id="bot" viewBox="0 0 24 24"><rect x="5" y="8" width="14" height="11" rx="3"/><path d="M12 4v4M9 13v1M15 13v1"/></symbol>
   <symbol id="stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2.5"/></symbol>
   <symbol id="up" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></symbol>
+  <symbol id="merge" viewBox="0 0 24 24"><circle cx="7" cy="18" r="2"/><circle cx="7" cy="6" r="2"/><circle cx="17" cy="12" r="2"/><path d="M7 8v8M7 8a4 4 0 0 0 4 4h4"/></symbol>
+  <symbol id="link" viewBox="0 0 24 24"><path d="M9 15l6-6M11 6l.5-.5a5 5 0 0 1 7 7L18 13M13 18l-.4.5a5 5 0 0 1-7-7L6 11"/></symbol>
+  <symbol id="pencil" viewBox="0 0 24 24"><path d="M4 20h4L18.5 9.5a2.8 2.8 0 0 0-4-4L4 16v4M13.5 6.5l4 4"/></symbol>
 
   <symbol id="r-inbox" viewBox="0 0 48 48"><g fill="none" stroke="#16131f" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M27 8H17a9 9 0 0 0-9 9v14a9 9 0 0 0 9 9h14a9 9 0 0 0 9-9v-8"/><path d="M15 23h9M15 31h15"/></g></symbol>
   <symbol id="r-dash" viewBox="0 0 48 48"><g fill="none" stroke="#16131f" stroke-width="3" stroke-linejoin="round"><rect x="8" y="8" width="14" height="17" rx="3.5"/><rect x="27" y="8" width="13" height="8" rx="3.5" fill="#a5d8ff"/><rect x="8" y="30" width="14" height="10" rx="3.5" fill="#a5d8ff"/><rect x="27" y="21" width="13" height="19" rx="3.5"/></g></symbol>
@@ -245,6 +278,90 @@ svg.i.fill{fill:currentColor}
       <div class="run sticker press"><div class="state wait"><svg class="i"><use href="#glass"/></svg></div><h4>Audit the S3 bucket rules</h4><div class="face small" style="background:var(--lilac)"><svg><use href="#f1"/></svg></div></div>
       <div class="run sticker press"><div class="state going"><span class="dots"><b></b><b></b><b></b></span></div><h4>Speed up the search page</h4><div class="face small" style="background:var(--yellow)"><svg><use href="#f2"/></svg></div></div>
       <div class="run sticker press over"><div class="state ok"><svg class="i"><use href="#check"/></svg></div><h4>Add the health endpoint</h4><div class="face small" style="background:var(--lilac)"><svg><use href="#f1"/></svg></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ───────────── 6. Compose ───────────── -->
+<div class="label">6 · Compose: a new task, from the + card on Sent</div>
+<div class="screen">
+  <nav class="rail">
+    <div class="tile sticker inbox"><svg><use href="#r-inbox"/></svg></div>
+    <div class="tile sticker"><svg><use href="#r-dash"/></svg></div>
+    <div class="tile sticker on"><svg><use href="#r-sent"/></svg></div>
+    <div class="tile sticker quiet"><svg><use href="#r-set"/></svg></div>
+  </nav>
+  <div class="main"><div class="grid"><div class="run sticker new"><svg class="i" style="width:34px;height:34px"><use href="#plus"/></svg></div><div class="run sticker"></div><div class="run sticker"></div></div></div>
+  <div class="shade"></div>
+  <div class="box sticker">
+    <div class="top"><span class="from">to</span><div class="people">
+      <div class="pick"><div class="face" style="background:var(--lilac)"><svg><use href="#f1"/></svg></div>BobBobber</div>
+      <div class="pick on"><div class="face" style="background:var(--yellow)"><svg><use href="#f2"/></svg></div>Lady Allady</div>
+      <div class="pick"><div class="face" style="background:var(--pink)"><svg><use href="#f3"/></svg></div>Keymaster99</div>
+    </div></div>
+    <div class="slot"><div class="cap">Title</div><div class="field-in">Fix the flaky checkout test</div></div>
+    <div class="slot"><div class="cap">Attachments</div><div class="files"><div class="file"><div class="gem"></div>trace.png<span class="rm"><svg class="i"><use href="#x"/></svg></span></div><div class="file"><div class="gem add"><svg class="i"><use href="#plus"/></svg></div></div></div></div>
+    <div class="slot"><div class="cap">The Definition of Done</div>The checkout test passes 50 runs in a row, and a pull request is open.<div class="proofs"><span class="chip sky press"><svg class="i"><use href="#pr"/></svg>open</span><span class="chip press"><svg class="i"><use href="#merge"/></svg>merged</span><span class="chip press"><svg class="i"><use href="#clip"/></svg></span><span class="chip press"><svg class="i"><use href="#link"/></svg></span></div></div>
+    <div class="slot prompt" style="min-height:120px"><div class="cap">Prompt</div>The checkout test fails about one run in ten on CI. Find why and fix the test or the code, whichever is wrong.</div>
+    <div class="acts"><div class="mid"></div><div class="round go sticker press"><svg class="i fill"><use href="#play"/></svg></div></div>
+  </div>
+</div>
+
+<!-- ───────────── 7. Sending a task back ───────────── -->
+<div class="label">7 · Sending a task back: ✕ swaps the prompt for "Why?"; the arrow is dull until a reason is written</div>
+<div class="screen">
+  <nav class="rail">
+    <div class="tile sticker on inbox"><svg><use href="#r-inbox"/></svg><span class="dot"></span></div>
+    <div class="tile sticker"><svg><use href="#r-dash"/></svg></div>
+    <div class="tile sticker"><svg><use href="#r-sent"/></svg></div>
+    <div class="tile sticker quiet"><svg><use href="#r-set"/></svg></div>
+  </nav>
+  <div class="main"><div class="panel"><div class="task sticker"></div><div class="task sticker"></div></div></div>
+  <div class="shade"></div>
+  <div class="box sticker">
+    <div class="top"><h2>Move the cron jobs to the queue</h2><span class="from">from</span><div class="who"><div class="face" style="background:var(--lilac)"><svg><use href="#f1"/></svg></div>BobBobber</div></div>
+    <div class="slot"><div class="cap">The Definition of Done</div>Every cron job runs from the queue.</div>
+    <div class="slot prompt"><div class="cap">Why?</div>Which queue? We have two.</div>
+    <div class="acts"><div class="round no sticker press"><svg class="i"><use href="#x"/></svg></div><div class="mid"></div><div class="round no sticker press"><svg class="i"><use href="#back"/></svg></div></div>
+  </div>
+</div>
+
+<!-- ───────────── 8. The folder picker ───────────── -->
+<div class="label">8 · The folder picker, over the task box: saved folders, then browsing from the home folder</div>
+<div class="screen">
+  <nav class="rail">
+    <div class="tile sticker on inbox"><svg><use href="#r-inbox"/></svg></div>
+    <div class="tile sticker"><svg><use href="#r-dash"/></svg></div>
+    <div class="tile sticker"><svg><use href="#r-sent"/></svg></div>
+    <div class="tile sticker quiet"><svg><use href="#r-set"/></svg></div>
+  </nav>
+  <div class="main"></div>
+  <div class="shade"></div>
+  <div class="box sticker" style="height:560px"><div class="top"><h2>Add rate limits to the feed API</h2></div></div>
+  <div class="shade" style="background:rgba(13,10,28,.4)"></div>
+  <div class="box sticker picker">
+    <div class="slot"><div class="cap">Saved</div><div class="rows"><div class="row"><svg class="i"><use href="#folder"/></svg>~/github/shop-web</div><div class="row"><svg class="i"><use href="#folder"/></svg>~/github/feed-service</div></div></div>
+    <div class="slot"><div class="cap"><span class="sq small sticker"><svg class="i"><use href="#left"/></svg></span><span class="path">~/github</span></div><div class="rows"><div class="row"><svg class="i"><use href="#folder"/></svg>billing</div><div class="row hover"><svg class="i"><use href="#folder"/></svg>feed-service</div><div class="row"><svg class="i"><use href="#folder"/></svg>gateway</div><div class="row"><svg class="i"><use href="#folder"/></svg>shop-web</div></div></div>
+    <div class="acts"><div class="mid"></div><div class="round go sticker press"><svg class="i"><use href="#check"/></svg></div></div>
+  </div>
+</div>
+
+<!-- ───────────── 9. Nothing waiting; joining ───────────── -->
+<div class="label">9 · Nothing waiting (left); Settings before joining a hub (right)</div>
+<div class="screen">
+  <nav class="rail">
+    <div class="tile sticker on inbox"><svg><use href="#r-inbox"/></svg></div>
+    <div class="tile sticker"><svg><use href="#r-dash"/></svg></div>
+    <div class="tile sticker"><svg><use href="#r-sent"/></svg><span class="dot"></span></div>
+    <div class="tile sticker quiet"><svg><use href="#r-set"/></svg></div>
+  </nav>
+  <div class="main" style="flex-direction:row;align-items:flex-start;gap:40px;justify-content:center">
+    <div class="panel" style="width:520px"><div class="task empty"><span class="spotmark"></span></div></div>
+    <div class="well settings"><h2>Hub</h2>
+      <div class="field">Address<div class="in">http://hub.example:4500</div></div>
+      <div class="field">Invite<div class="in">6f267e1fb30b2727</div></div>
+      <div class="field">Name<div class="in">Lady Allady</div></div>
+      <div class="join sticker press">Join</div>
     </div>
   </div>
 </div>

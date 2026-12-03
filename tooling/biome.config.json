@@ -7,7 +7,16 @@
     "root": "."
   },
   "files": {
-    "includes": ["**", "!**/pnpm-lock.yaml", "!.docs/**", "!design/**", "!runs/**", "!.spot-dev/**"]
+    "includes": [
+      "**",
+      "!**/pnpm-lock.yaml",
+      "!.docs/**",
+      "!design/**",
+      "!runs/**",
+      "!.spot-dev/**",
+      "!apps/web/src/theme/tokens.css",
+      "!apps/web/src/icons/*.svg"
+    ]
   },
   "formatter": {
     "indentStyle": "space",
@@ -38,6 +47,9 @@
         "rules": {
           "complexity": {
             "noImportantStyles": "off"
+          },
+          "style": {
+            "noDescendingSpecificity": "off"
           }
         }
       }
