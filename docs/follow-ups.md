@@ -113,12 +113,14 @@ was left out because the brief did not name it.
 demo now joins Bob with lilac and the examples give Priya pink and Mo aqua. Anyone joining through
 the screens still gets the colour of their name (they can change it in Settings).
 
-## 14. A build changes a running demo (unit S10)
+## 14. A build changes a demo running from the same checkout (unit S10)
 
 A desk reads `apps/web/dist` on each request, so `pnpm --filter @spot/web build` (the checks, or
-another demo starting) changes what an already running demo shows after a reload, and for a
-moment during the build the page is not there. Harmless while one person works; worth knowing
-when the owner's demo runs beside an agent's.
+another demo starting) changes what an already running demo of the same checkout shows after a
+reload, and for a moment during the build the page is not there. `tools/show.sh` (added while S10
+worked) runs the owner's demo from a copy in `~/.cache/spot-show`, which avoids it; a demo started
+with `pnpm demo` in this checkout still has it. Each `show.sh` now also starts from fresh homes
+with examples, since it runs `pnpm demo`.
 
 ## 15. Small things about the lanes (unit S10)
 

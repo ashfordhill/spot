@@ -710,3 +710,98 @@ For the next person
 - Claude Code on this machine loads the owner's own MCP tools; an agent mentioned them in a run.
   It did no harm.
 - Still open: follow-ups 1 to 10 and the questions in `docs/morning.md`.
+
+## 2026-12-03 · S10: the owner's first feedback
+
+What changed
+- `design/mockup.html`: screens 18 to 26 first (the inbox with the bar and fuller cards, the inbox
+  with no tasks, the dashboard in Large, Thumbnails and List, the dashboard with no runs, Sent in
+  Large with "Send a task", the new task's box with its heading, Settings in two columns), drawn,
+  screenshotted and looked at before the app was changed (`ae0c850`).
+- The desk: `SPOT_SCRIPTED_AGENT=1` adds the scripted agent and nothing else; `SPOT_FAKE_AGENT=1`
+  keeps meaning both (the agent, and pull requests read from a file: `deskChecker` in
+  `proofs.ts`). The scripted agent's new mark `[hold]`: two lines, then the turn never ends until
+  the run is stopped ("Heard: …" for what it is told) (`174a348`).
+- `pnpm demo` starts from fresh homes with examples each start (`9f4fc6b`): it deletes
+  `<home>/hub`, `ash` and `bob` only, makes `<home>/work/{shop-web,billing,feed-service}` with a
+  README each, and runs `seedExamples` (`tools/examples.mjs`, the set a to q of the brief, Priya and
+  Mo joined to the hub directly). `--keep` keeps the homes and adds nothing; `--empty` starts fresh
+  with nothing; both together is a one-line error. The desks always get
+  `SPOT_SCRIPTED_AGENT=1`; their own agent stays Claude Code unless `--fake`. `call` and `until`
+  moved to `tools/seed-lib.mjs`; `tools/seed-demo.mjs` uses them and now says to start the demo
+  with `--empty`. The mouse tests start their own hub and desks (`e2e/global-setup.ts`), not the
+  demo.
+- The screens (`9c7c973`): `parts/Bar.tsx` (the bar on Inbox, Dashboard, Sent, Settings),
+  `parts/ViewSwitch.tsx` (Large, Thumbnails, List, kept in `spot.view.dashboard` and
+  `spot.view.sent`), `parts/Lanes.tsx` (the lanes in the three views), `parts/ago.ts` (`ago`,
+  `useNow`, `dollars`), `parts/agents.ts` (the agents' names). Dashboard: `runLanes`, `runLine`
+  (`dashboardOrder` kept and used). Sent: `sentLanes`, `sentLine`, "Send a task" on the bar (the
+  dashed `+` card and `parts/Card.tsx` are gone). Inbox: cards of two lines, the edit icon on a
+  `state paper` tile, the pill with the number waiting, "No tasks" and "Tasks sent to you land
+  here." in place of the dot. The compose box has the heading "Send a task" (and that is now the
+  dialog's name). Settings: the bar, and two columns from a page area of 1000px (a container
+  query). `.main`'s padding is now 14px 14px 14px 0, so the bars meet the rail's top.
+- Docs (`10bdb9d`): design sections 7, 8, 10 and a new 12 (the owner's message and one line for
+  each thing done); the guide (the demo, the screens, the scripted agent's marks in a table,
+  `SPOT_SCRIPTED_AGENT`, the e2e); the morning page's start; `docs/plugins.md` (which variables
+  list the scripted agent); AGENTS.md's ports (4530 to 4532, an agent's own demo); follow-ups 11 to
+  15; eleven screens in the visual record under 2026-12-03 (`2026-12-03-s10-*.png`).
+- No dependency added; no route, setting or event added. The icons are Tabler's `IconLayoutGrid`,
+  `IconGridDots`, `IconListDetails` (all in 3.46.0).
+
+How it was checked
+- `pnpm check`: Biome clean, type checks, 399 unit tests (new: the registry with each variable
+  alone, both and neither, and the pull request checker for each; `[hold]` twice; the examples on
+  a hub and two desks on 4501, 4512 and 4513: Ash's inbox 3, Ash's runs one in each of the seven
+  states and a second done one with its file, Ash's Sent one of each of sent back, running, done
+  and failed (and two waiting, below), Bob's inbox 1; in the web app the lanes (place, order,
+  counts, spot, No tasks), the second line for every run state and every sent status, how long
+  ago, the cost, the view switch (default Large, each screen its own, kept), squares and rows
+  opening, the inbox's second line and empty inbox, Send a task opening the box, the box's
+  heading, Settings' columns).
+- `pnpm test:e2e`: 14 passed (one new: the Dashboard switched through the three views by mouse, a
+  run opened from a card, a square and a row, the choice kept over a reload; the specs that used
+  the `+` card and the old empty mark changed).
+- `pnpm --filter @spot/web build`: built.
+- By mouse in Chromium (Playwright) on `pnpm demo --ports 4530,4531,4532 --home /tmp/spot-s10`, both
+  desks at 1440×900 and 1100×700: every screen, each view of the Dashboard and Sent with a run or
+  task opened from each, the task box from the inbox, Send a task, Settings; no console error, no
+  pointer cursor anywhere. With `--empty`: the empty inbox and dashboard, a task sent by mouse from
+  Bob reached Ash's inbox (pill 1); then `--keep` kept it and added nothing; `--keep --empty` said
+  its line and stopped; a file of mine in the demo's home survived the fresh start. A lone desk on
+  4531 with an empty home showed Settings before joining with its bar. Everything I started is
+  stopped; only the owner's demo is on 4500, 4510 and 4511.
+
+Decided here (the design said nothing, or what I saw changed a size)
+- Faces: Ash, Bob, Priya and Mo all draw yellow from their names. The demo joins Bob with lilac,
+  and the examples give Priya pink and Mo aqua; Ash keeps yellow.
+- q is sent by Ash, so Ash's Sent holds two waiting tasks (m and q); the test counts them so.
+- Prompts: each example with a prompt has two or three sentences; a mark ends it after a blank
+  line, so the run's Prompt slot and the sender's look show it on its own line. Waiting tasks' times
+  and the done examples' "Did it." are what the hub and the scripted agent give (follow-up 11).
+- Inbox "how long ago" counts from the task's last change (for a waiting task, when it was sent
+  or sent again).
+- Large lanes wrap two to a row (the odd last one across the row), then one, instead of three and
+  one; at 1100 px Sent is 2×2 and the Dashboard three across.
+- List columns: the title wider than the second line (3fr to 2fr), the person 130px, the agent
+  110px; the brief's start (2fr to 3fr, 150px, 120px) cut every title at 1100px. The mock follows.
+- The bar's controls use the small drop (`--drop-small`) and a 2px edge, so they sit inside a 52px
+  bar; the joined view switch changes colour on hover instead of moving, and its focus ring is ink
+  inside the button.
+- Line 3's chips and "ink at 80%/70%" are `color-mix` of ink with the card's own colour
+  (`--under`), so nothing is see-through (the theme test still holds).
+- The lane's spot is aria-hidden (the lane's name says it); lanes are `section`s named by their
+  name (role region); the bar's name is the page's h1, lane heads h2.
+- The agent's name on cards comes from `GET /api/agents` once per visit; the id until it answers.
+- The compose dialog is named "Send a task", as its heading.
+
+For the next person (S11)
+- Your demo: `pnpm demo --ports 4530,4531,4532 --home /tmp/spot-s11` (add `--empty` for the empty
+  screens). Seeding takes about five seconds; with `SPOT_FAKE_DELAY` it takes longer (60 s is the
+  limit for each state).
+- My walk and screenshot scripts are in `/tmp/s10/` (`walk.mjs`, `shoot.mjs`, `mock.mjs`), not in
+  the repository.
+- `tools/show.sh` (added meanwhile by the planner) runs `pnpm demo` from a copy, so it too now
+  starts from fresh homes with examples.
+- Follow-ups 11 to 15 are what I saw and left (thin example words, folders not saved, one-colour
+  faces, a build changing a demo of the same checkout, small things about the lanes).
