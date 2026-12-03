@@ -22,7 +22,7 @@
 | S11 | Review of the look after S10 |
 | S12 | The receipt and the stamp (ideas the owner picked, 2026-12-03) |
 | S13 | Pass it on: a waiting task handed to someone else |
-| S14 | Review of S12 and S13 by use |
+| S14 | Review of S12 and S13 by use, after the owner's redesign of the look (commit c0052d4) |
 
 Read before the plan was written: the owner's request and sketch, and Munkee's tooling files.
 Nothing was built or run beforehand except `design/mockup.html`, which was opened and looked at.

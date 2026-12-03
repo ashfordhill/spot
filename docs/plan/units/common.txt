@@ -4,7 +4,8 @@ Start your shell with: export PATH=/home/ash/.nvm/versions/node/v24.21.0/bin:$PA
 
 The work is done in units, one after another, each by a fresh agent. Nobody can answer questions while you work.
   The first nine built Spot in one night and are finished (see docs/handoff.md): S1 core and hub · S2 desk · S3 agents and runs · S4 screens: shell, inbox, task box, sent · S5 screens: dashboard, a run, the rest of sent · S6 settings and plugins · S7 review of the code · S8 review of the look · S9 review by use
-  Later units answer the owner's feedback: S10 the owner's first feedback · S11 review of the look after it · S12 the receipt and the stamp · S13 pass it on · S14 review of those three
+  Later units answer the owner's feedback: S10 the owner's first feedback · S11 review of the look after it · S12 the receipt and the stamp · S13 pass it on · S14 review of those three, in the redesigned workspace
+  On 2026-12-03 the owner also had the whole look redesigned (commit c0052d4; docs/plan/workspace-refresh.md and the handoff entry "Workspace redesign"): light surfaces, a labelled rail, system type. That is the look now. Where an older brief, handoff entry or review describes the look differently, the redesign wins; never bring the earlier look back.
 Your unit is described below. Do only your unit.
 
 Rules for every unit.

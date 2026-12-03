@@ -1,60 +1,102 @@
-UNIT S14: review of the receipt, the stamp and passing on
+UNIT S14: review of the receipt, the stamp and passing on, in the redesigned workspace
 
-Units S12 and S13 added three things the owner picked on 2026-12-03: the receipt, the stamp, and
-passing a task on. Their briefs (docs/plan/units/s12.txt and s13.txt) quote the owner's words:
-read both, then their handoff entries, then docs/plan/design.md section 12. You did not write that
-code. Your job is to use the three things as the owner will, on real work, find what is wrong or
-would disappoint, and fix it.
+Three things came before you, in this order.
+
+1. Units S12 and S13 added three things the owner picked on 2026-12-03: the receipt, the stamp,
+   and passing a task on. Their briefs (docs/plan/units/s12.txt and s13.txt) quote the owner's
+   words. Read both, then their handoff entries.
+2. The owner then had the whole look redesigned by other agents: commit c0052d4, "Redesign Spot's
+   desk for team task review". Read docs/plan/workspace-refresh.md, the handoff entry "Workspace
+   redesign", the revised docs/plan/design.md, design/tokens.css and design/mockup.html, and look
+   at the ten pictures named 2026-12-03-workspace-*.png in .docs/visual/. That is Spot's look now:
+   light surfaces, a labelled rail, system type.
+3. The owner's instruction for this unit: "you'll have to work with those changes".
+
+So: the redesign stands. Never bring the earlier look back (the dark desk, stickers, ink
+outlines, hard shadows, Lilita One, the paper slip with a zigzag edge). The briefs of S12 and S13
+describe that earlier look; where they speak of looks, the redesign wins. Where they speak of
+behaviour (what a run measures, who may do what, when a stamp shows, how passing works, what the
+receipt lists), they still hold. An earlier try at this unit was cut off before the redesign;
+nothing of it is to be carried on.
+
+You wrote none of this code. Your job is to use the three things as the owner will, in the
+redesigned workspace, find what is wrong or would disappoint, and fix it.
 
 The owner's demo runs on ports 4500, 4510 and 4511 from another copy of the repository. Leave it.
 Use your own: pnpm demo --ports 4530,4531,4532 --home /tmp/spot-s14
+README.md is modified and .docs/readme/ is new in the working tree: both are the owner's own
+unfinished work. Do not change, stage or commit either.
 
-1. Review the code of S12 and S13 first (git log since the commit before S12's first): the usage
-   a run adds up, the result of failed and stopped tasks, the note's and the pass's rules at the
-   hub (who may, when, what others can read afterwards), the file rule after a pass, old stored
-   rows. Look for a way to read or change a task you should not be able to. Fix what you find,
-   with a test for each.
+1. Behaviour first. Go through s12.txt and s13.txt rule by rule and check each against the code
+   and the running app as they are after the redesign (it changed Receipt.tsx, Stamp.tsx,
+   Inbox.tsx, Run.tsx, Sent.tsx, Bar.tsx, Lanes.tsx and the styles). Write a table in
+   docs/plan/look-review-3.md: the rule, "holds" or "broken", and what you did. Rules of looks
+   that the redesign replaced are marked "replaced by the redesign" and left. Among the rules:
+   what the receipt lists and for whom; the note's field for the receiver and its text for the
+   sender; when DONE and NOT DONE show and where; that a stamp lands once and not again; passing
+   by dragging and by the box's button; who can be passed to; "via" in the box and on the cards.
 
-2. By use, with the scripted agent, by mouse in a real browser at 1920x1080, 1440x900 and
-   1100x700, screenshotting and looking at each picture:
+2. The code of S12 and S13 (git log from 8293115 to 4f0139c): the usage a run adds up, the result
+   of failed and stopped tasks, the note's and the pass's rules at the hub (who may, when, what
+   others can read afterwards), the file rule after a pass, old stored rows. Look for a way to
+   read or change a task you should not be able to. Fix what you find, with a test for each.
+
+3. By use, with the scripted agent, by mouse in a real browser at 1920x1080, 1440x900, 1100x700
+   and 420x800 (the redesign has a compact layout), screenshotting and looking at each picture:
    a. Run a task to done; the receipt on the run's screen; write a note; the sender's box shows
       the same receipt and the note. Is every number right against the run's log and clock?
    b. A run that fails and one that is stopped: both people see the numbers; no stamp.
-   c. A run with [noproof]: NOT DONE; accept the proof by hand: DONE lands once, and does not
-      land again when you come back to the screen.
-   d. The Dashboard and Sent in Large: the small stamps; nothing covered or cut off.
+   c. A run that waits for a proof: NOT DONE; accept the proof by hand: DONE lands once, and does
+      not land again when you come back to the screen.
+   d. The Dashboard and Sent in the Large view: the stamps; nothing covered or cut off.
    e. Pass a task by dragging it onto a face, and by the box's button; pass it on again from the
       second person to a third; the sender's card follows; "via" shows the chain in order.
    f. Try to break passing: drop on empty space, on your own card, press Escape mid-drag, pass
       while the sender withdraws it, pass a task whose box is open in another tab, twelve people
       on the hub (tools/seed-demo.mjs) so the faces must scroll.
    g. A title of 120 characters and a name of 24 on the receipt and in the "via" row.
+   h. At 420x800: can a task be passed at all (dragging is hard on a narrow window: the box's
+      button must do)? Does the receipt fit?
+   Three things already seen at 1440x900, to check and fix:
+   - A run shorter than a second reads "Worked 0 s" and "Start to end 0 s". A time under one
+     second should read "<1 s".
+   - On a run's screen the Summary under the receipt is cut off at the bottom of the window. The
+     right column must scroll or fit.
+   - The "pass to" faces stand at the far right of the Inbox's head, a long way from the card
+     being dragged. Judge it by use; move nothing unless dragging there is awkward.
 
-3. By use with the real agent, Claude Code with the haiku model, once: a task that makes a small
+4. By use with the real agent, Claude Code with the haiku model, once: a task that makes a small
    file in a folder under /tmp and hands it back. Is the receipt right: Worked, Turns, Tokens in
    and out, Cost, the file's name; does the sender see the same? Put the picture in the record.
    If Codex is installed, the same once with Codex, and say what its receipt shows for tokens and
    cost.
 
-4. Judge the look against the owner's words and the rest of Spot, and write the answers in
-   docs/plan/look-review-3.md with the picture that shows each:
-   - Does the receipt read as a small paper slip, and tell "how much time/tokens/cost the agent
-     executing the task took" at a glance, for both viewers?
-   - Is the stamp "a big DONE rubber stamp" that "lands on the card", and is NOT DONE red?
-   - Is passing on obvious enough to find without being told, and quiet when not in use?
-   - Do the three still look like the same hand drew them: the two families of surface, ink
-     outlines, hard shadows, the title font, orange only for "this needs you", the arrow cursor?
+5. The look. Judge the three things against the redesign and the owner's words, and write the
+   answers in docs/plan/look-review-3.md with the picture that shows each:
+   - Do the receipt, the stamps, the note, the "pass to" faces, the pass button and "via" use the
+     redesign's surfaces, type, spacing and colours, all from design/tokens.css? Is anything left
+     of the earlier look in them, on screen or as dead rules in the styles? Remove what is left.
+   - Does the receipt tell "how much time/tokens/cost the agent executing the task took" at a
+     glance, for both viewers?
+   - Is passing on easy enough to find without being told, and quiet when not in use?
    - Is anything a "useless option" or clutter? The owner: "we don't wanna clutter the UI with
      useless options at all".
+   - design/mockup.html: does it show the receipt, the stamps and passing as they now are? Bring
+     the mock in line with the app where they differ.
 
-5. Fix what you find, in the code and in design/mockup.html together, with tests where behaviour
-   changes. Do not add controls, screens or settings. A matter of taste that could go either way
-   is not yours to settle: make two pictures (A as it is, B the other way) in .docs/visual/ and
-   add the question to docs/plan/look-questions.md, answerable in one word.
+6. One question is the owner's, not yours. The owner liked "a big 'DONE' rubber stamp" that
+   "lands on the card"; the redesign made the stamp a small status pill. Change nothing. Make two
+   pictures of a done card and of a receipt (A: the pill as it is; B: a stamp drawn in the
+   redesign's own colours and type, larger, turned a few degrees) in .docs/visual/, and add the
+   question to docs/plan/look-questions.md, answerable in one word. B is drawn in the mock only.
 
-6. Records: replace the pictures of S12 and S13 in .docs/VISUAL_IMPROVEMENTS.md that your fixes
-   made stale (same file names); add new ones under today's date heading. In docs/morning.md add,
-   under "After your first feedback", a short section "The receipt, the stamp, passing on": how to
-   see each in the demo in one line, each line ending with its picture's file name, then what was
-   tried with real agents and what was not. docs/follow-ups.md for what you left. Your entry at the
-   end of docs/handoff.md. All checks in AGENTS.md pass.
+7. Fix what you find, in the code and in design/mockup.html together, with tests where behaviour
+   changes. Do not add controls, screens or settings. Any other matter of taste that could go
+   either way goes to docs/plan/look-questions.md the same way, as two pictures and one question.
+
+8. Records: add your pictures to .docs/VISUAL_IMPROVEMENTS.md under today's date heading, in the
+   form the redesign's entries use. In docs/morning.md add, under "After your first feedback", a
+   short section "The receipt, the stamp, passing on": how to see each in the demo in one line,
+   each line ending with its picture's file name, then what was tried with real agents and what
+   was not. docs/follow-ups.md for what you left. Your entry at the end of docs/handoff.md. All
+   checks in AGENTS.md pass.
