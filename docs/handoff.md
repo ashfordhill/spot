@@ -153,3 +153,106 @@ For the next person
   (polls for 2 s) and `rawGet`. Give desks a small `hubRetryMs`. `app.inject` tidies `/../` out
   of a path, so path-leaving tests need `rawGet` over a real socket.
 - `pnpm dev` runs each package's `dev` script; S4 adds `--filter @spot/web` to it.
+
+## 2026-12-02 · S3: agents and runs
+
+What changed
+- `apps/desk/src/agents/`: `types.ts` (design section 7), `registry.ts` (`AgentRegistry`,
+  `builtInAgents`), `fake.ts` (the scripted agent, as the brief has it), `claude-code.ts`,
+  `codex.ts`, and two helpers: `process.ts` (start a command, read it a line at a time, SIGTERM
+  then SIGKILL after 3 s) and `channel.ts` (the async queue a session's `events` is).
+- `runs.ts` (`Runs`: execute, say, stop, permit, check, done; the restart rule; the two-minute
+  proof check; telling the hub), `proofs.ts` (`checkProofs`, `ghChecker`, `fileChecker`),
+  `ask.ts` (`Asks`). `store.ts` writes `runs` (new column `memo`), `run_log` and `asks` (new
+  columns `agent`, `folder`); missing columns are added to an older `desk.db` when it opens.
+- `app.ts`: `buildDesk` options `agents` and `proofs`; routes execute, runs (all), ask (both),
+  agents; `signals.dashboard`; runs the hub missed are told again when the link is back; agents
+  are stopped when the desk closes.
+- `@spot/core`: `ExecuteBody`, `SayBody`, `PermitBody`, `AskBody`, `AgentInfo`,
+  `buildAskPrompt`, `askLead`.
+- `docs/guide.md`: agents, the three permissions for each, speaking mid-turn, proofs, the scripted
+  agent, a run by hand, what was tried. `docs/plugins.md`: the new routes and events.
+- No new dependency.
+
+How it was checked
+- `pnpm check`: Biome clean, type checks, 247 tests (core 167, hub 29, desk 51: runs and asking
+  through a real hub and desks with the scripted agent, every case the brief lists; the adapters'
+  parsers on lines recorded in the trials; their process handling against a stand-in command).
+  The desk's suite passed five runs in a row.
+- The trials, through the desk's API (a hub on 4500, one desk on 4510, tasks sent to myself, a
+  new git repository under /tmp, model `haiku`; written up in `docs/guide.md`):
+  (a) Claude Code, full: done in 4 s, $0.0033, `hello.txt` holds "spot", model
+  `claude-haiku-5-5`. Its sign-in works with every `CLAUDE*` variable removed: none is kept.
+  (b) Claude Code, ask, `git status`: done with no refusal. Claude Code counts `git status` as
+  read-only (`permission_decision: subcommandResults`) and allows it even in `manual` mode.
+  (c) Claude Code, ask, `sleep 15 && date > when.txt`: refused at once, listed as `denied`, run
+  `needs-permission`; allowed (resumed with `--allowedTools Bash`); a `say` during the sleep was
+  taken into the same turn (repeated back after the tool's result, one `result`,
+  `queued_turn_count` 0) and answered. So `send` is not held for Claude Code. The cost after the
+  resume was the session's total (0.00312623 + 0.00182497 = 0.0049512).
+  (d) Ask (plan mode): answered from the repository, changed nothing. Plan mode answered with
+  `claude-sonnet-5-5` although `haiku` was asked, so it cost $0.066.
+  Codex (a), full, its default model: done in 13 s, the file there, no cost.
+- By hand with `SPOT_FAKE_AGENT=1 pnpm desk`: `[ask]` → needs-input (dashboard signal 1) → say
+  → needs-proof (pr-merged, OPEN) → `MERGED` in `fake-pr-state` → check → done, $0.02.
+- Nothing visible changed: no screens yet.
+
+Decided here (the design says nothing, or the installed command differs)
+- Claude Code: "ask" is `--permission-mode manual` (2.1.332 lists `manual`, not `default`; its
+  init line reports it as `default`). Added `--permission-prompts none` (anything that would ask is
+  refused and listed, never left waiting) and `--replay-user-messages`: a `result` ends the turn
+  when no turn is queued and every message sent was repeated back (or each had its own result),
+  with a 30 s fallback. `bypassPermissions` needed no other flag.
+- Codex: `codex exec --json --skip-git-repo-check --sandbox … [--add-dir …] -`, the message on its
+  input. `exec resume` has no `--sandbox` or `--add-dir`, so a resume passes
+  `-c sandbox_mode=…` and `-c sandbox_workspace_write.writable_roots=[…]`. `--add-dir` only for
+  workspace-write. `send` is held and the session resumed inside the same `AgentSession`, so the
+  run sees one `turn-end`. Its models come from `~/.codex/models_cache.json`: `codex debug models`
+  goes to the network.
+- Tool lines are `<Tool> <what>`: Bash's command on one line, cut at 300; Read, Edit, Write the
+  path; others JSON cut at 120. Codex's `/bin/bash -lc '…'` is unwrapped. A helper agent's own
+  steps (`parent_tool_use_id` set) are left out.
+- `execute`: `agent`, `model`, `permission` may be left out (the settings'); `folder` must be
+  absolute. Checks in this order: task (404), `start` allowed (403), folder (400), agent (400).
+  `runPrompt` is the prompt in the body, not the whole first message. `ask` takes `agent` and
+  `model` too.
+- `Run.model` becomes the model the agent names (`claude-haiku-5-5`, `fake-1`); the chosen one is
+  kept for resuming.
+- The hub is told by comparing the run with the task: start again if the task left running,
+  `progress` when `needs` or the cost differ (needs null when running again), `finish` when the
+  run ended (summary: done → the summary, failed → the reason, stopped → ""). Only the latest run
+  of a task speaks for it. A failed call is an `error` line and is tried again when the link is
+  back. say, stop, permit, check and done answer once the hub has been told.
+- `say` in needs-permission also carries the session on (the tools stay refused). On a failed or
+  stopped run that is not the task's latest: 409; on a task that cannot start: 403. A run with no
+  session (the agent never gave one) starts again with the whole first message and the text.
+- Log kinds: `note` for what Spot did (Refused: …, Allowed: …, Stopped., Done by hand., Handed
+  back: …, Waiting for a proof: …, the restart sentence), `ask` for the agent's question (for a
+  report of `none`, its final text), `error` for errors and reasons for failing.
+- Done by hand: the report's summary, or "Done by hand."; every proof sent with its `ok`.
+- A file is handed back only from inside the run's folder or `tasks/<id>/out/` (real paths): a
+  prompt could otherwise lead the agent to hand any file of the receiver's to the sender. Others
+  are noted in the log. Proofs met once are kept on a re-check, so nothing is uploaded twice.
+- Two attachments of one name: the later is prefixed with the first 8 characters of its id.
+- `signals.dashboard`: the latest run of each task in a needs-* state, or failed unless the task
+  has since been sent back.
+- Asks: the agent's line is open and grows as its words arrive (joined by blank lines), then
+  holds the final text. A later question carries the session on only with the same agent and
+  folder. 409 while answering; lines left open are closed when the desk starts.
+- Closing the desk stops its agents and leaves runs as they are, so a run that was going is
+  needs-input at the next start.
+- The scripted agent reads proof lines from the session's first message, says "Heard: …" for a
+  `send` in any turn, and treats a session it never saw (after a restart) as a later turn.
+
+For the next person
+- S4/S5: the run screen reads `Run`, `GET /api/runs/:id/log?after=` and the `run` and `log`
+  events; `needs-permission` shows `run.denied` with permit ✓/✕; the proofs come from `run.proofs`
+  with `ok`; the ask panel reads `AskLine.open`. Chips: `GET /api/agents` (`ok`, `models`).
+- e2e: start desks with `SPOT_FAKE_AGENT=1` (and `SPOT_FAKE_DELAY`); a merged pull request is
+  `MERGED` in `<SPOT_HOME>/fake-pr-state`.
+- Not tried with a real agent: Claude Code in `edits`; Codex in `ask` and `edits`, Codex resumes
+  and a `say` to Codex (tested only against the stand-in).
+- An agent started in a folder that does not exist reports ENOENT for the command itself; execute
+  and ask check the folder first.
+- The adapters take their command's path (`claudeCode(path)`, `codex(path)`), which is how the
+  tests use a stand-in.
