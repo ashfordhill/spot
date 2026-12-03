@@ -1,62 +1,58 @@
 import type {
   AgentInfo,
+  AskLine,
   DefinitionOfDone,
   FileRef,
   Permission,
   Person,
+  Proof,
   ProofKind,
   Settings,
   Task,
 } from "@spot/core";
 import {
   IconArrowBackUp,
+  IconArrowBarToLeft,
+  IconArrowUp,
   IconBolt,
   IconFolder,
-  IconGitMerge,
-  IconGitPullRequest,
-  IconLink,
   IconLock,
   IconMessageQuestion,
-  IconPaperclip,
   IconPencil,
   IconPlayerPlayFilled,
   IconRobot,
+  IconTrash,
   IconX,
   type TablerIcon,
 } from "@tabler/icons-react";
 import { useEffect, useState } from "react";
-import { api } from "../api.ts";
+import { api, type ReviseInput } from "../api.ts";
 import { Box } from "../parts/Box.tsx";
 import { Chip } from "../parts/Chip.tsx";
 import { AddDiamond, Diamond } from "../parts/Diamond.tsx";
 import { Face, Who } from "../parts/Face.tsx";
 import { FolderPicker } from "../parts/FolderPicker.tsx";
 import { I } from "../parts/Icon.tsx";
+import { ProofInside, proofChip, proofChips, proofHref } from "../parts/Proofs.tsx";
 import { RoundButton } from "../parts/RoundButton.tsx";
 import { Slip } from "../parts/Slip.tsx";
 import { Slot } from "../parts/Slot.tsx";
+import { Dots } from "../parts/StateTile.tsx";
+import { useBottom } from "../parts/useBottom.ts";
 import { useDesk, usePerson } from "../store.ts";
 
 /*
- * The task box (design section 8): one box, several uses.
+ * The task box (design section 8): one box, four uses.
  *   receive: from an inbox card. The prompt can be edited; run it, or send it back with a reason.
+ *            The ask panel, attached to its right edge, asks my own agent about the task.
  *   compose: from the `+` card on Sent. Everything can be written; ▶ sends it.
- *   look:    from any other card on Sent. Read-only.
+ *   revise:  from a sent-back card on Sent. The reason at the top; everything can be edited; the
+ *            bin withdraws it, ▶ sends it again.
+ *   look:    from any other card on Sent. Read-only: the prompt as run, the result when done; the
+ *            bin withdraws it while it waits.
  */
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
-
-// ── The Definition of Done's proofs ─────────────────────────────────────────
-
-type ProofChip = { kind: ProofKind; icon: TablerIcon; word: string | null; label: string };
-
-/** The four proofs, in the order they are shown and sent. */
-export const proofChips: ProofChip[] = [
-  { kind: "pr-open", icon: IconGitPullRequest, word: "open", label: "pull request open" },
-  { kind: "pr-merged", icon: IconGitMerge, word: "merged", label: "pull request merged" },
-  { kind: "file", icon: IconPaperclip, word: null, label: "file" },
-  { kind: "link", icon: IconLink, word: null, label: "link" },
-];
 
 /** Turns one proof on or off. A pull request is asked for open or merged, never both. */
 export function toggleProof(proofs: ProofKind[], kind: ProofKind): ProofKind[] {
@@ -64,15 +60,6 @@ export function toggleProof(proofs: ProofKind[], kind: ProofKind): ProofKind[] {
   const other = kind === "pr-open" ? "pr-merged" : kind === "pr-merged" ? "pr-open" : null;
   const next = [...proofs.filter((k) => k !== other), kind];
   return proofChips.map((chip) => chip.kind).filter((k) => next.includes(k));
-}
-
-function ProofInside({ chip }: { chip: ProofChip }) {
-  return (
-    <>
-      <I of={chip.icon} />
-      {chip.word && <span>{chip.word}</span>}
-    </>
-  );
 }
 
 // ── Parts every use shares ──────────────────────────────────────────────────
@@ -118,6 +105,115 @@ function Done({ done }: { done: DefinitionOfDone }) {
   );
 }
 
+// ── the ask panel ───────────────────────────────────────────────────────────
+
+const noAsks: AskLine[] = [];
+
+type AskProps = {
+  task: Task;
+  folder: string;
+  agent: string;
+  /** Left out: the saved model. */
+  model: { model?: null };
+  onUse: (answer: string) => void;
+};
+
+/** A second box on the task box's right edge: the transcript in a well, and a field. */
+function AskPanel({ task, folder, agent, model, onUse }: AskProps) {
+  const lines = useDesk((desk) => desk.asks[task.id] ?? noAsks);
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const { ref, onScroll } = useBottom<HTMLDivElement>(lines);
+  const answering = busy || lines.some((line) => line.open);
+
+  useEffect(() => {
+    useDesk
+      .getState()
+      .loadAsks(task.id)
+      .catch((e) => setError(message(e)));
+  }, [task.id]);
+
+  const ask = async () => {
+    const question = text.trim();
+    if (!question || answering) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await api.ask(task.id, { text: question, folder, agent, ...model });
+      setText("");
+    } catch (e) {
+      setError(message(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className="asker sticker" aria-label="Ask my agent">
+      <div
+        ref={ref}
+        className="talk well"
+        role="log"
+        aria-label="Asked and answered"
+        onScroll={onScroll}
+      >
+        {lines.map((line) =>
+          line.who === "me" ? (
+            <p key={line.seq} className="me">
+              {line.text}
+            </p>
+          ) : (
+            <div key={line.seq} className="answer">
+              {line.text && <p>{line.text}</p>}
+              {line.open ? (
+                <Dots />
+              ) : (
+                line.text && (
+                  <button
+                    type="button"
+                    className="use sq small sticker press"
+                    title="Use this answer"
+                    aria-label="Use this answer"
+                    onClick={() => onUse(line.text)}
+                  >
+                    <I of={IconArrowBarToLeft} />
+                  </button>
+                )
+              )}
+            </div>
+          ),
+        )}
+      </div>
+      {error && <Slip>{error}</Slip>}
+      <div className="say">
+        <textarea
+          className="field well"
+          rows={1}
+          aria-label="Ask my agent about it"
+          value={text}
+          maxLength={20000}
+          onChange={(event) => setText(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+              event.preventDefault();
+              void ask();
+            }
+          }}
+        />
+        <RoundButton
+          tone="go"
+          label="Send the question"
+          disabled={!text.trim() || answering}
+          onPress={() => void ask()}
+        >
+          <I of={IconArrowUp} />
+        </RoundButton>
+      </div>
+    </section>
+  );
+}
+
 // ── receive ─────────────────────────────────────────────────────────────────
 
 const permissions: { id: Permission; icon: TablerIcon }[] = [
@@ -137,6 +233,7 @@ function Receive({ task, onClose }: { task: Task; onClose: () => void }) {
   const [permission, setPermission] = useState<Permission>("edits");
   const [folder, setFolder] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
+  const [asking, setAsking] = useState(false);
   const [back, setBack] = useState(false);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
@@ -162,6 +259,8 @@ function Receive({ task, onClose }: { task: Task; onClose: () => void }) {
 
   const chosen = agents.find((a) => a.id === agent) ?? null;
   const shown = permissions.find((p) => p.id === permission) ?? permissions[1];
+  // The saved model belongs to the saved agent; another agent runs with its own default.
+  const model = agent === settings?.agent ? {} : { model: null };
 
   const nextAgent = () => {
     const at = agents.findIndex((a) => a.id === agent);
@@ -177,8 +276,6 @@ function Receive({ task, onClose }: { task: Task; onClose: () => void }) {
     setBusy(true);
     setError(null);
     try {
-      // The saved model belongs to the saved agent; another agent runs with its own default.
-      const model = agent === settings?.agent ? {} : { model: null };
       await api.execute(task.id, { prompt, folder, agent, permission, ...model });
       onClose();
     } catch (e) {
@@ -199,8 +296,17 @@ function Receive({ task, onClose }: { task: Task; onClose: () => void }) {
     }
   };
 
+  // The answer goes under what the prompt already says.
+  const use = (answer: string) =>
+    setPrompt((now) => (now.trim() ? `${now.trimEnd()}\n\n${answer}` : answer));
+
+  const aside =
+    asking && folder && agent && !back ? (
+      <AskPanel task={task} folder={folder} agent={agent} model={model} onUse={use} />
+    ) : null;
+
   return (
-    <Box label={task.title} className="receive" onClose={onClose}>
+    <Box label={task.title} className="receive" onClose={onClose} aside={aside}>
       <Top title={task.title} word="from" person={sender} />
       <Attachments files={task.files} />
       <Done done={task.done} />
@@ -255,7 +361,13 @@ function Receive({ task, onClose }: { task: Task; onClose: () => void }) {
               <Chip label={`Permission: ${permission}`} onPress={nextPermission}>
                 <I of={shown?.icon ?? IconPencil} />
               </Chip>
-              <Chip tone="yellow" label="Ask my agent" onPress={() => {}} disabled>
+              <Chip
+                tone="yellow"
+                label="Ask my agent"
+                pressed={Boolean(aside)}
+                onPress={() => setAsking(!asking)}
+                disabled={!folder || !agent}
+              >
                 <I of={IconMessageQuestion} />
               </Chip>
             </>
@@ -294,24 +406,37 @@ function Receive({ task, onClose }: { task: Task; onClose: () => void }) {
   );
 }
 
-// ── compose ─────────────────────────────────────────────────────────────────
+// ── compose and revise: the fields that can be written ──────────────────────
 
 type Attached = { key: number; name: string; ref: FileRef | null };
 let attachedKeys = 0;
+const attach = (ref: FileRef): Attached => {
+  attachedKeys += 1;
+  return { key: attachedKeys, name: ref.name, ref };
+};
 
-function Compose({ onClose }: { onClose: () => void }) {
-  const me = useDesk((desk) => desk.state?.me ?? null);
-  const people = useDesk((desk) => desk.state?.people);
-  const row = me ? [me, ...(people ?? []).filter((p) => p.id !== me.id)] : (people ?? []);
-  const [to, setTo] = useState<string | null>(null);
-  const [title, setTitle] = useState("");
-  const [doneText, setDoneText] = useState("");
-  const [proofs, setProofs] = useState<ProofKind[]>([]);
-  const [prompt, setPrompt] = useState("");
-  const [files, setFiles] = useState<Attached[]>([]);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+type Draft = {
+  title: string;
+  doneText: string;
+  proofs: ProofKind[];
+  prompt: string;
+  files: Attached[];
+};
 
+/** What compose and revise write: the title, attachments, The Definition of Done and prompt. */
+function useDraft(start: Task | null, onError: (text: string) => void) {
+  const [draft, setDraft] = useState<Draft>(() => ({
+    title: start?.title ?? "",
+    doneText: start?.done.text ?? "",
+    proofs: start?.done.proofs ?? [],
+    prompt: start?.prompt ?? "",
+    files: (start?.files ?? []).map(attach),
+  }));
+  const change = (patch: Partial<Draft>) => setDraft((now) => ({ ...now, ...patch }));
+  const setFiles = (fn: (files: Attached[]) => Attached[]) =>
+    setDraft((now) => ({ ...now, files: fn(now.files) }));
+
+  /** Uploads each file at once; ▶ stays dull while one is on its way. */
   const add = (list: File[]) => {
     for (const file of list) {
       attachedKeys += 1;
@@ -321,32 +446,110 @@ function Compose({ onClose }: { onClose: () => void }) {
         (ref) => setFiles((now) => now.map((f) => (f.key === key ? { ...f, ref } : f))),
         (e) => {
           setFiles((now) => now.filter((f) => f.key !== key));
-          setError(message(e));
+          onError(message(e));
         },
       );
     }
   };
 
   const ready =
-    to !== null &&
-    title.trim() !== "" &&
-    doneText.trim() !== "" &&
-    files.every((f) => f.ref) &&
-    !busy;
+    draft.title.trim() !== "" &&
+    draft.doneText.trim() !== "" &&
+    draft.files.every((f) => f.ref !== null);
+
+  const body = (): ReviseInput => ({
+    title: draft.title.trim(),
+    prompt: draft.prompt,
+    done: { text: draft.doneText.trim(), proofs: draft.proofs },
+    fileIds: draft.files.flatMap((f) => (f.ref ? [f.ref.id] : [])),
+  });
+
+  return { draft, change, setFiles, add, ready, body };
+}
+
+type DraftTools = ReturnType<typeof useDraft>;
+
+function DraftFields({ tools }: { tools: DraftTools }) {
+  const { draft, change, setFiles, add } = tools;
+  return (
+    <>
+      <Slot caption="Title">
+        <input
+          className="title"
+          aria-label="Title"
+          value={draft.title}
+          maxLength={120}
+          onChange={(event) => change({ title: event.target.value })}
+        />
+      </Slot>
+      <Slot caption="Attachments">
+        <div className="files">
+          {draft.files.map((file) => (
+            <Diamond
+              key={file.key}
+              file={{ name: file.name, id: file.ref?.id }}
+              pending={!file.ref}
+              onRemove={() => setFiles((now) => now.filter((f) => f.key !== file.key))}
+            />
+          ))}
+          <AddDiamond onFiles={add} />
+        </div>
+      </Slot>
+      <Slot caption="The Definition of Done">
+        <textarea
+          className="done"
+          aria-label="The Definition of Done"
+          value={draft.doneText}
+          maxLength={2000}
+          onChange={(event) => change({ doneText: event.target.value })}
+        />
+        <div className="proofs">
+          {proofChips.map((chip) => {
+            const on = draft.proofs.includes(chip.kind);
+            return (
+              <Chip
+                key={chip.kind}
+                tone={on ? "sky" : null}
+                label={chip.label}
+                pressed={on}
+                onPress={() => change({ proofs: toggleProof(draft.proofs, chip.kind) })}
+              >
+                <ProofInside chip={chip} />
+              </Chip>
+            );
+          })}
+        </div>
+      </Slot>
+      <Slot caption="Prompt" className="prompt">
+        <textarea
+          aria-label="Prompt"
+          value={draft.prompt}
+          maxLength={20000}
+          onChange={(event) => change({ prompt: event.target.value })}
+        />
+      </Slot>
+    </>
+  );
+}
+
+// ── compose ─────────────────────────────────────────────────────────────────
+
+function Compose({ onClose }: { onClose: () => void }) {
+  const me = useDesk((desk) => desk.state?.me ?? null);
+  const people = useDesk((desk) => desk.state?.people);
+  const row = me ? [me, ...(people ?? []).filter((p) => p.id !== me.id)] : (people ?? []);
+  const [to, setTo] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const tools = useDraft(null, setError);
+  const ready = to !== null && tools.ready && !busy;
 
   const send = async () => {
     if (!ready || !to) return;
     setBusy(true);
     setError(null);
     try {
-      const task = await api.send({
-        to,
-        title: title.trim(),
-        prompt,
-        done: { text: doneText.trim(), proofs },
-        fileIds: files.flatMap((f) => (f.ref ? [f.ref.id] : [])),
-      });
-      useDesk.getState().putTask(task);
+      useDesk.getState().putTask(await api.send({ to, ...tools.body() }));
       onClose();
     } catch (e) {
       setError(message(e));
@@ -355,7 +558,7 @@ function Compose({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <Box label="New task" className="compose" onClose={onClose} onDropFiles={add}>
+    <Box label="New task" className="compose" onClose={onClose} onDropFiles={tools.add}>
       <div className="top">
         <span className="from">to</span>
         <div className="people" role="radiogroup" aria-label="Who it is for">
@@ -377,61 +580,7 @@ function Compose({ onClose }: { onClose: () => void }) {
           ))}
         </div>
       </div>
-      <Slot caption="Title">
-        <input
-          className="title"
-          aria-label="Title"
-          value={title}
-          maxLength={120}
-          onChange={(event) => setTitle(event.target.value)}
-        />
-      </Slot>
-      <Slot caption="Attachments">
-        <div className="files">
-          {files.map((file) => (
-            <Diamond
-              key={file.key}
-              file={{ name: file.name, id: file.ref?.id }}
-              pending={!file.ref}
-              onRemove={() => setFiles((now) => now.filter((f) => f.key !== file.key))}
-            />
-          ))}
-          <AddDiamond onFiles={add} />
-        </div>
-      </Slot>
-      <Slot caption="The Definition of Done">
-        <textarea
-          className="done"
-          aria-label="The Definition of Done"
-          value={doneText}
-          maxLength={2000}
-          onChange={(event) => setDoneText(event.target.value)}
-        />
-        <div className="proofs">
-          {proofChips.map((chip) => {
-            const on = proofs.includes(chip.kind);
-            return (
-              <Chip
-                key={chip.kind}
-                tone={on ? "sky" : null}
-                label={chip.label}
-                pressed={on}
-                onPress={() => setProofs((now) => toggleProof(now, chip.kind))}
-              >
-                <ProofInside chip={chip} />
-              </Chip>
-            );
-          })}
-        </div>
-      </Slot>
-      <Slot caption="Prompt" className="prompt">
-        <textarea
-          aria-label="Prompt"
-          value={prompt}
-          maxLength={20000}
-          onChange={(event) => setPrompt(event.target.value)}
-        />
-      </Slot>
+      <DraftFields tools={tools} />
       {error && <Slip>{error}</Slip>}
       <div className="acts">
         <span className="mid" />
@@ -443,10 +592,122 @@ function Compose({ onClose }: { onClose: () => void }) {
   );
 }
 
+// ── revise ──────────────────────────────────────────────────────────────────
+
+/** Why it came back: the text of its latest `rejected` event. */
+export const reasonOf = (task: Task): string =>
+  task.events.findLast((event) => event.kind === "rejected")?.text ?? "";
+
+/** The bin: withdraws a task I sent. */
+function Withdraw({ task, busy, onDone, onError, setBusy }: WithdrawProps) {
+  const withdraw = async () => {
+    setBusy(true);
+    try {
+      useDesk.getState().putTask(await api.withdraw(task.id));
+      onDone();
+    } catch (e) {
+      onError(message(e));
+      setBusy(false);
+    }
+  };
+  return (
+    <RoundButton tone="no" label="Withdraw" disabled={busy} onPress={() => void withdraw()}>
+      <I of={IconTrash} />
+    </RoundButton>
+  );
+}
+type WithdrawProps = {
+  task: Task;
+  busy: boolean;
+  onDone: () => void;
+  onError: (text: string) => void;
+  setBusy: (busy: boolean) => void;
+};
+
+function Revise({ task, onClose }: { task: Task; onClose: () => void }) {
+  const receiver = usePerson(task.to);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const tools = useDraft(task, setError);
+  const ready = tools.ready && !busy;
+
+  const sendAgain = async () => {
+    if (!ready) return;
+    setBusy(true);
+    setError(null);
+    try {
+      useDesk.getState().putTask(await api.revise(task.id, tools.body()));
+      onClose();
+    } catch (e) {
+      setError(message(e));
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Box label={task.title} className="revise" onClose={onClose} onDropFiles={tools.add}>
+      <div className="top">
+        <p className="slip bad reason">{reasonOf(task)}</p>
+        <Who person={receiver} />
+      </div>
+      <DraftFields tools={tools} />
+      {error && <Slip>{error}</Slip>}
+      <div className="acts">
+        <Withdraw
+          task={task}
+          busy={busy}
+          setBusy={setBusy}
+          onDone={onClose}
+          onError={(text) => setError(text)}
+        />
+        <span className="mid" />
+        <RoundButton
+          tone="go"
+          label="Send again"
+          disabled={!ready}
+          onPress={() => void sendAgain()}
+        >
+          <I of={IconPlayerPlayFilled} className="fill" />
+        </RoundButton>
+      </div>
+    </Box>
+  );
+}
+
 // ── look ────────────────────────────────────────────────────────────────────
+
+/** A proof handed back: a chip that opens the pull request, link or file; yellow if not met. */
+function ProofLink({ proof }: { proof: Proof }) {
+  const chip = proofChip(proof.kind);
+  const href = proofHref(proof);
+  const tone = proof.ok ? "mint" : "yellow";
+  if (!href) {
+    return (
+      <Chip tone={tone} label={chip.label}>
+        <ProofInside chip={chip} />
+      </Chip>
+    );
+  }
+  return (
+    <a
+      className={`chip ${tone} press`}
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      title={proof.value}
+      aria-label={chip.label}
+    >
+      <ProofInside chip={chip} />
+    </a>
+  );
+}
 
 function Look({ task, onClose }: { task: Task; onClose: () => void }) {
   const receiver = usePerson(task.to);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const asRun = task.runPrompt !== null && task.runPrompt !== task.prompt ? task.runPrompt : null;
+  const result = task.status === "done" ? task.result : null;
   return (
     <Box label={task.title} className="look" onClose={onClose}>
       <Top title={task.title} word="to" person={receiver} />
@@ -457,6 +718,31 @@ function Look({ task, onClose }: { task: Task; onClose: () => void }) {
           <p className="text">{task.prompt}</p>
         </Slot>
       )}
+      {asRun !== null && (
+        <Slot caption="Prompt as run">
+          <p className="text">{asRun}</p>
+        </Slot>
+      )}
+      {result && (
+        <Slot caption="Summary">
+          {result.summary && <p className="text">{result.summary}</p>}
+          {result.proofs.length > 0 && (
+            <div className="proofs">
+              {result.proofs.map((proof, i) => (
+                // biome-ignore lint/suspicious/noArrayIndexKey: two files handed back are two chips.
+                <ProofLink key={`${proof.kind}-${i}`} proof={proof} />
+              ))}
+            </div>
+          )}
+        </Slot>
+      )}
+      {error && <Slip>{error}</Slip>}
+      {task.status === "waiting" && (
+        <div className="acts">
+          <Withdraw task={task} busy={busy} setBusy={setBusy} onDone={onClose} onError={setError} />
+          <span className="mid" />
+        </div>
+      )}
     </Box>
   );
 }
@@ -465,10 +751,11 @@ function Look({ task, onClose }: { task: Task; onClose: () => void }) {
 
 export type TaskBoxProps =
   | { use: "compose"; onClose: () => void }
-  | { use: "receive" | "look"; task: Task; onClose: () => void };
+  | { use: "receive" | "revise" | "look"; task: Task; onClose: () => void };
 
 export function TaskBox(props: TaskBoxProps) {
   if (props.use === "compose") return <Compose onClose={props.onClose} />;
   if (props.use === "receive") return <Receive task={props.task} onClose={props.onClose} />;
+  if (props.use === "revise") return <Revise task={props.task} onClose={props.onClose} />;
   return <Look task={props.task} onClose={props.onClose} />;
 }

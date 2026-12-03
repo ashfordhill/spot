@@ -20,7 +20,16 @@ describe("the routes", () => {
 
 describe("the app", () => {
   beforeEach(() => {
-    useDesk.setState({ state: null, inbox: [], sent: [], seen: {} });
+    useDesk.setState({
+      state: null,
+      inbox: [],
+      sent: [],
+      tasks: {},
+      seen: {},
+      runs: [],
+      logs: {},
+      asks: {},
+    });
     window.location.hash = "";
   });
 
@@ -40,6 +49,7 @@ describe("the app", () => {
       "GET /api/state": deskState(ash),
       "GET /api/tasks?box=inbox": [],
       "GET /api/tasks?box=sent": [],
+      "GET /api/runs": [],
     });
     render(<App />);
     act(() => FakeEventSource.last?.onopen?.());

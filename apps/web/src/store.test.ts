@@ -1,6 +1,7 @@
+import type { AskLine, LogLine } from "@spot/core";
 import { beforeEach, describe, expect, it } from "vitest";
 import { useDesk } from "./store.ts";
-import { ash, bob, deskState, lady, resetDesk, task } from "./testing.ts";
+import { ash, bob, deskState, fakeDesk, lady, resetDesk, run, task } from "./testing.ts";
 
 describe("the store", () => {
   beforeEach(() => resetDesk(ash));
@@ -64,5 +65,88 @@ describe("the store", () => {
     useDesk.getState().take("task", running);
     useDesk.getState().take("task", waiting);
     expect(useDesk.getState().inbox).toEqual([]);
+  });
+});
+
+describe("the store: runs, logs and asking", () => {
+  beforeEach(() => resetDesk(ash));
+
+  const line = (seq: number, text = `line ${seq}`): LogLine => ({
+    seq,
+    at: "2026-12-02T12:00:00.000Z",
+    kind: "agent",
+    text,
+  });
+  const frame = () => new Promise((resolve) => setTimeout(resolve, 40));
+
+  it("keeps my runs newest first, each in its latest state", () => {
+    const older = run({ startedAt: "2026-12-02T10:00:00.000Z" });
+    const newer = run({ startedAt: "2026-12-02T11:00:00.000Z" });
+    useDesk.getState().take("run", older);
+    useDesk.getState().take("run", newer);
+    expect(useDesk.getState().runs.map((r) => r.id)).toEqual([newer.id, older.id]);
+    useDesk.getState().take("run", { ...older, state: "done" });
+    expect(useDesk.getState().runs.map((r) => r.state)).toEqual(["running", "done"]);
+  });
+
+  it("remembers every task heard of, for the run screen", () => {
+    const running = task({ status: "running" });
+    useDesk.getState().take("task", running);
+    expect(useDesk.getState().tasks[running.id]).toEqual(running);
+  });
+
+  it("adds log lines only to a log that was opened, each line once and in order", async () => {
+    useDesk.getState().take("log", { runId: "r1", line: line(1) });
+    await frame();
+    expect(useDesk.getState().logs.r1).toBeUndefined();
+
+    // Lines arriving while the log is read are kept, and the read fills in the rest.
+    fakeDesk({ "GET /api/runs/r1/log?after=0": [line(1), line(2), line(3)] });
+    const loading = useDesk.getState().loadLog("r1");
+    useDesk.getState().take("log", { runId: "r1", line: line(3) });
+    useDesk.getState().take("log", { runId: "r1", line: line(4) });
+    await frame();
+    await loading;
+    expect(useDesk.getState().logs.r1?.map((l) => l.seq)).toEqual([1, 2, 3, 4]);
+
+    // Opened again (or the stream is back): only the lines after the last one are read.
+    const calls = fakeDesk({ "GET /api/runs/r1/log?after=4": [line(5)] });
+    await useDesk.getState().loadLog("r1");
+    expect(calls.map((c) => c.path)).toEqual(["/api/runs/r1/log?after=4"]);
+    expect(useDesk.getState().logs.r1?.map((l) => l.seq)).toEqual([1, 2, 3, 4, 5]);
+  });
+
+  it("adds a burst of log lines at once", async () => {
+    fakeDesk({ "GET /api/runs/r1/log?after=0": [] });
+    await useDesk.getState().loadLog("r1");
+    let drawn = 0;
+    const stop = useDesk.subscribe((desk, before) => {
+      if (desk.logs !== before.logs) drawn += 1;
+    });
+    for (let seq = 1; seq <= 500; seq++)
+      useDesk.getState().take("log", { runId: "r1", line: line(seq) });
+    await frame();
+    stop();
+    expect(useDesk.getState().logs.r1).toHaveLength(500);
+    expect(drawn).toBe(1);
+  });
+
+  it("keeps an ask transcript current: a line grows, then closes", async () => {
+    const said = (text: string, open: boolean): AskLine => ({
+      seq: 2,
+      at: "2026-12-02T12:00:00.000Z",
+      who: "agent",
+      text,
+      open,
+    });
+    useDesk.getState().take("ask", { taskId: "t1", line: said("Ignored", true) });
+    expect(useDesk.getState().asks.t1).toBeUndefined();
+
+    fakeDesk({ "GET /api/tasks/t1/ask": [said("In gate", true)] });
+    const loading = useDesk.getState().loadAsks("t1");
+    useDesk.getState().take("ask", { taskId: "t1", line: said("In gateway/limit.ts.", false) });
+    await loading;
+    // The read was older than the event: the closed line stays.
+    expect(useDesk.getState().asks.t1).toEqual([said("In gateway/limit.ts.", false)]);
   });
 });

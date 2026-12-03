@@ -1,5 +1,7 @@
 import { useEffect, useSyncExternalStore } from "react";
+import { Dashboard } from "./dashboard/Dashboard.tsx";
 import { Inbox } from "./inbox/Inbox.tsx";
+import { RunScreen } from "./run/Run.tsx";
 import { Sent } from "./sent/Sent.tsx";
 import { Join } from "./settings/Join.tsx";
 import { Rail } from "./shell/Rail.tsx";
@@ -54,8 +56,10 @@ export function App() {
   return (
     <div className="app">
       <Rail screen={screen ?? "inbox"} signals={state.signals} />
-      <main className="main">
+      <main className={screen === "run" ? "runview" : "main"}>
         {screen === "inbox" && joined && <Inbox />}
+        {screen === "dashboard" && joined && <Dashboard />}
+        {route?.screen === "run" && joined && <RunScreen key={route.id} id={route.id} />}
         {screen === "sent" && joined && <Sent />}
         {screen === "settings" && <Join />}
       </main>

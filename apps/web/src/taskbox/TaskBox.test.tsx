@@ -1,5 +1,7 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import type { AskLine } from "@spot/core";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { useDesk } from "../store.ts";
 import { ash, bob, fakeDesk, lady, resetDesk, task } from "../testing.ts";
 import { TaskBox, toggleProof } from "./TaskBox.tsx";
 
@@ -201,7 +203,7 @@ describe("the task box: receive", () => {
     expect((screen.getByLabelText("Prompt") as HTMLTextAreaElement).value).toBe(
       "It fails one run in ten.",
     );
-    // The agent chip shows only installed agents; the ask chip is drawn but dull.
+    // The agent chip shows only installed agents; the ask chip is dull until a folder is chosen.
     await waitFor(() => expect(button("Agent: Scripted agent")).toBeTruthy());
     expect(button("Ask my agent").disabled).toBe(true);
   });
@@ -271,5 +273,267 @@ describe("the task box: receive", () => {
         permission: "full",
       },
     });
+  });
+});
+
+describe("the task box: the ask panel", () => {
+  beforeEach(() => resetDesk(ash));
+
+  const incoming = () =>
+    task({
+      id: "t1",
+      title: "Fix the flaky test",
+      prompt: "It fails one run in ten.",
+      done: { text: "It passes 50 runs in a row.", proofs: [] },
+    });
+  const said = (seq: number, who: AskLine["who"], text: string, open = false): AskLine => ({
+    seq,
+    at: "2026-12-02T12:00:00.000Z",
+    who,
+    text,
+    open,
+  });
+
+  /** Opens the box, chooses the saved folder and opens the panel. */
+  async function openPanel(lines: AskLine[] = []) {
+    const calls = fakeDesk({
+      "GET /api/settings": { ...settings, folders: ["/work/feed-service"] },
+      "GET /api/agents": agents,
+      "GET /api/folders": { path: "/home/ash", parent: "/home", folders: [] },
+      "GET /api/tasks/t1/ask": lines,
+      "POST /api/tasks/t1/ask": null,
+    });
+    render(<TaskBox use="receive" task={incoming()} onClose={() => {}} />);
+    await waitFor(() => expect(button("Agent: Scripted agent")).toBeTruthy());
+    expect(button("Ask my agent").disabled).toBe(true);
+    fireEvent.click(button("Choose a folder"));
+    fireEvent.click(await screen.findByRole("button", { name: "/work/feed-service" }));
+    await waitFor(() => expect(button("Ask my agent").disabled).toBe(false));
+    expect(screen.queryByRole("region", { name: "Ask my agent" })).toBeNull();
+    fireEvent.click(button("Ask my agent"));
+    const panel = screen.getByRole("region", { name: "Ask my agent" });
+    return { calls, panel };
+  }
+
+  it("opens from the chip once a folder is chosen, and shows the transcript", async () => {
+    const { panel } = await openPanel([
+      said(1, "me", "Where is the limiter?"),
+      said(2, "agent", "In gateway/limit.ts."),
+    ]);
+    expect(button("Ask my agent").getAttribute("aria-pressed")).toBe("true");
+    // The panel is part of the box's dialog.
+    expect(screen.getByRole("dialog", { name: "Fix the flaky test" }).contains(panel)).toBe(true);
+    await waitFor(() =>
+      expect(panel.querySelector(".me")?.textContent).toBe("Where is the limiter?"),
+    );
+    expect(panel.querySelector(".answer")?.textContent).toBe("In gateway/limit.ts.");
+
+    fireEvent.click(button("Ask my agent"));
+    expect(screen.queryByRole("region", { name: "Ask my agent" })).toBeNull();
+  });
+
+  it("asks in the chosen folder with the chosen agent, and fills as the answer arrives", async () => {
+    const { calls, panel } = await openPanel();
+    const field = screen.getByLabelText("Ask my agent about it") as HTMLTextAreaElement;
+    fireEvent.change(field, { target: { value: "Where is the limiter?" } });
+    fireEvent.keyDown(field, { key: "Enter" });
+    await waitFor(() =>
+      expect(calls.at(-1)).toEqual({
+        method: "POST",
+        path: "/api/tasks/t1/ask",
+        body: { text: "Where is the limiter?", folder: "/work/feed-service", agent: "fake" },
+      }),
+    );
+    await waitFor(() => expect(field.value).toBe(""));
+
+    const take = (line: AskLine) =>
+      act(() => useDesk.getState().take("ask", { taskId: "t1", line }));
+    take(said(1, "me", "Where is the limiter?"));
+    take(said(2, "agent", "", true));
+    // Still being written: the dots, no "use", and nothing more can be asked yet.
+    expect(panel.querySelector(".answer .dots")).not.toBeNull();
+    expect(screen.queryByRole("button", { name: "Use this answer" })).toBeNull();
+    fireEvent.change(field, { target: { value: "And the reset?" } });
+    expect(button("Send the question").disabled).toBe(true);
+
+    take(said(2, "agent", "In gateway", true));
+    take(said(2, "agent", "In gateway/limit.ts.", false));
+    expect(panel.querySelector(".answer")?.textContent).toBe("In gateway/limit.ts.");
+    expect(button("Send the question").disabled).toBe(false);
+    // An answer for another task is not this one's.
+    act(() =>
+      useDesk.getState().take("ask", { taskId: "t2", line: said(3, "agent", "Elsewhere.") }),
+    );
+    expect(panel.querySelectorAll(".answer")).toHaveLength(1);
+  });
+
+  it('puts an answer into the prompt slot with "use"', async () => {
+    await openPanel([said(1, "me", "Which clock?"), said(2, "agent", "Use the fake timers.")]);
+    fireEvent.click(await screen.findByRole("button", { name: "Use this answer" }));
+    expect((screen.getByLabelText("Prompt") as HTMLTextAreaElement).value).toBe(
+      "It fails one run in ten.\n\nUse the fake timers.",
+    );
+  });
+});
+
+describe("the task box: revise", () => {
+  beforeEach(() => resetDesk(ash));
+
+  const back = () =>
+    task({
+      id: "t9",
+      from: ash.id,
+      to: lady.id,
+      title: "Move the cron jobs",
+      prompt: "Move every cron job.",
+      done: { text: "Every cron job runs from the queue.", proofs: ["pr-open"] },
+      files: [{ id: "f1", name: "trace.png", size: 3, mime: "image/png" }],
+      status: "rejected",
+      events: [
+        { at: "2026-12-02T10:00:00.000Z", by: ash.id, kind: "sent", text: "" },
+        { at: "2026-12-02T10:05:00.000Z", by: lady.id, kind: "rejected", text: "Which queue?" },
+      ],
+    });
+
+  it("shows the reason at the top on a red-edged slip, and everything as it was sent", () => {
+    fakeDesk({});
+    render(<TaskBox use="revise" task={back()} onClose={() => {}} />);
+    const reason = screen.getByText("Which queue?");
+    expect(reason.className).toBe("slip bad reason");
+    expect(reason.closest(".top")?.textContent).toContain("Lady Allady");
+    expect((screen.getByLabelText("Title") as HTMLInputElement).value).toBe("Move the cron jobs");
+    expect((screen.getByLabelText("Prompt") as HTMLTextAreaElement).value).toBe(
+      "Move every cron job.",
+    );
+    expect((screen.getByLabelText("The Definition of Done") as HTMLTextAreaElement).value).toBe(
+      "Every cron job runs from the queue.",
+    );
+    expect(button("pull request open").getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("link", { name: "trace.png" }).getAttribute("href")).toBe(
+      "/api/files/f1",
+    );
+  });
+
+  it("sends the changed fields again with ▶", async () => {
+    const calls = fakeDesk({
+      "POST /api/tasks/t9/revise": { ...back(), status: "waiting" },
+    });
+    const onClose = vi.fn();
+    render(<TaskBox use="revise" task={back()} onClose={onClose} />);
+    type("Title", "Move the cron jobs to the jobs queue");
+    type("The Definition of Done", "Every cron job runs from the jobs queue.");
+    fireEvent.click(button("pull request merged"));
+    type("Prompt", "Move every cron job to the jobs queue, not the mail queue.");
+    fireEvent.click(button("Take off trace.png"));
+    fireEvent.click(button("Send again"));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(calls.at(-1)).toEqual({
+      method: "POST",
+      path: "/api/tasks/t9/revise",
+      body: {
+        title: "Move the cron jobs to the jobs queue",
+        prompt: "Move every cron job to the jobs queue, not the mail queue.",
+        done: { text: "Every cron job runs from the jobs queue.", proofs: ["pr-merged"] },
+        fileIds: [],
+      },
+    });
+    expect(useDesk.getState().sent.map((t) => t.status)).toEqual(["waiting"]);
+  });
+
+  it("keeps the files it had when they are left alone, and ▶ dull without a title", async () => {
+    const calls = fakeDesk({ "POST /api/tasks/t9/revise": { ...back(), status: "waiting" } });
+    render(<TaskBox use="revise" task={back()} onClose={() => {}} />);
+    type("Title", " ");
+    expect(button("Send again").disabled).toBe(true);
+    type("Title", "Move the cron jobs");
+    fireEvent.click(button("Send again"));
+    await waitFor(() => expect(calls.at(-1)?.body).toMatchObject({ fileIds: ["f1"] }));
+  });
+
+  it("withdraws it with the bin", async () => {
+    const calls = fakeDesk({ "POST /api/tasks/t9/withdraw": { ...back(), status: "withdrawn" } });
+    const onClose = vi.fn();
+    render(<TaskBox use="revise" task={back()} onClose={onClose} />);
+    fireEvent.click(button("Withdraw"));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(calls.at(-1)).toMatchObject({ method: "POST", path: "/api/tasks/t9/withdraw" });
+  });
+});
+
+describe("the task box: look", () => {
+  beforeEach(() => resetDesk(ash));
+
+  const sent = (more: Parameters<typeof task>[0] = {}) =>
+    task({
+      id: "t5",
+      from: ash.id,
+      to: bob.id,
+      title: "Add the health endpoint",
+      prompt: "Add GET /health.",
+      done: { text: "GET /health answers 200.", proofs: ["pr-open", "file", "link"] },
+      ...more,
+    });
+
+  it("is read-only, with a bin to withdraw it while it waits", async () => {
+    const calls = fakeDesk({ "POST /api/tasks/t5/withdraw": sent({ status: "withdrawn" }) });
+    const onClose = vi.fn();
+    render(<TaskBox use="look" task={sent()} onClose={onClose} />);
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(screen.queryByText("Prompt as run")).toBeNull();
+    fireEvent.click(button("Withdraw"));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(calls.at(-1)?.path).toBe("/api/tasks/t5/withdraw");
+  });
+
+  it("has no bin once the task has left waiting", () => {
+    render(<TaskBox use="look" task={sent({ status: "running" })} onClose={() => {}} />);
+    expect(screen.queryByRole("button", { name: "Withdraw" })).toBeNull();
+  });
+
+  it("shows the prompt as run when it differs, and only then", () => {
+    const { unmount } = render(
+      <TaskBox
+        use="look"
+        task={sent({ status: "running", runPrompt: "Add GET /health." })}
+        onClose={() => {}}
+      />,
+    );
+    expect(screen.queryByText("Prompt as run")).toBeNull();
+    unmount();
+    render(
+      <TaskBox
+        use="look"
+        task={sent({ status: "running", runPrompt: "Add GET /health next to /ready." })}
+        onClose={() => {}}
+      />,
+    );
+    expect(screen.getByText("Prompt as run").closest(".slot")?.textContent).toContain(
+      "Add GET /health next to /ready.",
+    );
+  });
+
+  it("when done, shows the summary and each proof as a chip that opens it", () => {
+    const done = sent({
+      status: "done",
+      runPrompt: "Add GET /health.",
+      result: {
+        summary: "Added /health.",
+        proofs: [
+          { kind: "pr-open", value: "https://github.com/a/b/pull/7", ok: true },
+          { kind: "file", value: "file-3", ok: true },
+          { kind: "link", value: "https://example.com/health", ok: true },
+        ],
+        costUsd: 0.02,
+        model: "fake-1",
+      },
+    });
+    render(<TaskBox use="look" task={done} onClose={() => {}} />);
+    expect(screen.getByText("Added /health.")).toBeTruthy();
+    const opens = (name: string) => screen.getByRole("link", { name }).getAttribute("href");
+    expect(opens("pull request open")).toBe("https://github.com/a/b/pull/7");
+    expect(opens("file")).toBe("/api/files/file-3");
+    expect(opens("link")).toBe("https://example.com/health");
+    expect(screen.getByRole("link", { name: "link" }).getAttribute("target")).toBe("_blank");
+    expect(screen.queryByRole("button", { name: "Withdraw" })).toBeNull();
   });
 });

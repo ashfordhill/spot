@@ -1,13 +1,17 @@
-import type { TaskStatus } from "@spot/core";
+import type { Need, Run, TaskStatus } from "@spot/core";
 import {
   IconAlertTriangle,
   IconArrowBackUp,
   IconCheck,
+  IconGitPullRequest,
   IconHourglassEmpty,
+  IconKey,
+  IconMessageQuestion,
   IconPlayerStopFilled,
 } from "@tabler/icons-react";
 import type { ReactNode } from "react";
 import { I } from "./Icon.tsx";
+import { proofChip } from "./Proofs.tsx";
 
 /*
  * The small square that says where a task or a run is: a colour and an icon (design section 8,
@@ -43,8 +47,8 @@ export function Dots() {
   );
 }
 
-/** A sent task's tile, by its status. */
-export function TaskTile({ status }: { status: TaskStatus }) {
+/** A sent task's tile, by its status. A running task that needs its receiver has a small spot. */
+export function TaskTile({ status, needs = null }: { status: TaskStatus; needs?: Need | null }) {
   switch (status) {
     case "waiting":
       return (
@@ -60,8 +64,9 @@ export function TaskTile({ status }: { status: TaskStatus }) {
       );
     case "running":
       return (
-        <StateTile tone="going" label="running">
+        <StateTile tone="going" label={needs ? `running: needs ${needs}` : "running"}>
           <Dots />
+          {needs && <span className="dot" />}
         </StateTile>
       );
     case "done":
@@ -85,5 +90,56 @@ export function TaskTile({ status }: { status: TaskStatus }) {
     case "withdrawn":
       // Sent leaves withdrawn tasks out; the design gives them no tile.
       return null;
+  }
+}
+
+/** A run's tile, by its state (design section 8, Dashboard). */
+export function RunTile({ run }: { run: Pick<Run, "state" | "proofs"> }) {
+  switch (run.state) {
+    case "running":
+      return (
+        <StateTile tone="going" label="running">
+          <Dots />
+        </StateTile>
+      );
+    case "needs-input":
+      return (
+        <StateTile tone="you" label="needs input">
+          <I of={IconMessageQuestion} />
+        </StateTile>
+      );
+    case "needs-permission":
+      return (
+        <StateTile tone="you" label="needs permission">
+          <I of={IconKey} />
+        </StateTile>
+      );
+    case "needs-proof": {
+      // The icon of the proof that is missing.
+      const missing = run.proofs.find((proof) => !proof.ok);
+      return (
+        <StateTile tone="you" label="needs proof">
+          <I of={missing ? proofChip(missing.kind).icon : IconGitPullRequest} />
+        </StateTile>
+      );
+    }
+    case "failed":
+      return (
+        <StateTile tone="bad" label="failed">
+          <I of={IconAlertTriangle} />
+        </StateTile>
+      );
+    case "stopped":
+      return (
+        <StateTile tone="paper" label="stopped">
+          <I of={IconPlayerStopFilled} className="fill" />
+        </StateTile>
+      );
+    case "done":
+      return (
+        <StateTile tone="ok" label="done">
+          <I of={IconCheck} />
+        </StateTile>
+      );
   }
 }

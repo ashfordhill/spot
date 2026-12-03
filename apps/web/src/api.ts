@@ -1,10 +1,12 @@
 import type {
   AgentInfo,
+  AskLine,
   DefinitionOfDone,
   DeskEventName,
   DeskState,
   FileRef,
   FolderList,
+  LogLine,
   Permission,
   Run,
   Settings,
@@ -58,6 +60,8 @@ export type SendInput = {
   done: DefinitionOfDone;
   fileIds: string[];
 };
+export type ReviseInput = Omit<SendInput, "to">;
+export type AskInput = { text: string; folder: string; agent?: string; model?: string | null };
 export type ExecuteInput = {
   prompt: string;
   folder: string;
@@ -75,10 +79,25 @@ export const api = {
   sent: () => call<Task[]>("GET", "/api/tasks?box=sent"),
   task: (taskId: string) => call<Task>("GET", `/api/tasks/${id(taskId)}`),
   send: (body: SendInput) => call<Task>("POST", "/api/tasks", body),
+  revise: (taskId: string, body: ReviseInput) =>
+    call<Task>("POST", `/api/tasks/${id(taskId)}/revise`, body),
+  withdraw: (taskId: string) => call<Task>("POST", `/api/tasks/${id(taskId)}/withdraw`),
   reject: (taskId: string, reason: string) =>
     call<Task>("POST", `/api/tasks/${id(taskId)}/reject`, { reason }),
   execute: (taskId: string, body: ExecuteInput) =>
     call<Run>("POST", `/api/tasks/${id(taskId)}/execute`, body),
+  runs: () => call<Run[]>("GET", "/api/runs"),
+  run: (runId: string) => call<Run>("GET", `/api/runs/${id(runId)}`),
+  log: (runId: string, after = 0) =>
+    call<LogLine[]>("GET", `/api/runs/${id(runId)}/log?after=${after}`),
+  say: (runId: string, text: string) => call<void>("POST", `/api/runs/${id(runId)}/say`, { text }),
+  stop: (runId: string) => call<Run>("POST", `/api/runs/${id(runId)}/stop`),
+  permit: (runId: string, allow: boolean) =>
+    call<Run>("POST", `/api/runs/${id(runId)}/permit`, { allow }),
+  check: (runId: string) => call<Run>("POST", `/api/runs/${id(runId)}/check`),
+  doneByHand: (runId: string) => call<Run>("POST", `/api/runs/${id(runId)}/done`),
+  askLines: (taskId: string) => call<AskLine[]>("GET", `/api/tasks/${id(taskId)}/ask`),
+  ask: (taskId: string, body: AskInput) => call<void>("POST", `/api/tasks/${id(taskId)}/ask`, body),
   /** Sends the file's bytes as they are; the desk passes them on to the hub. */
   upload: async (file: File): Promise<FileRef> =>
     answer<FileRef>(

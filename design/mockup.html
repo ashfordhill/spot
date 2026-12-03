@@ -86,7 +86,7 @@ svg.i.fill{fill:currentColor}
 .side .slot{font-size:14px;line-height:1.4}
 .proofrow{display:flex;align-items:center;gap:8px;font:800 12px var(--font-body);margin-top:8px}
 .say{display:flex;gap:10px;align-items:center}
-.say .field{flex:1;height:50px;border-radius:16px;display:flex;align-items:center;padding:0 16px;color:var(--text-dim);font:600 15px var(--font-body)}
+.say .field{flex:1;height:50px;border-radius:16px;display:flex;flex-direction:row;align-items:center;padding:0 16px;color:var(--text-dim);font:600 15px var(--font-body)}
 .say .round{width:50px;height:50px}.say .round .i{width:24px;height:24px}
 
 /* added with the screens (unit S4): compose, sending back, the folder picker, nothing waiting, joining */
@@ -118,6 +118,23 @@ svg.i.fill{fill:currentColor}
 .field{display:flex;flex-direction:column;gap:6px;font:400 14px var(--font-title);color:var(--text-dim)}
 .field .in{height:44px;padding:0 14px;border-radius:14px;background:var(--well);border:2px solid var(--line-dim);color:var(--text);font:600 15px var(--font-body);display:flex;align-items:center;box-sizing:border-box}
 .join{align-self:flex-end;height:48px;padding:0 26px;border-radius:var(--r-tile);background:var(--mint);font:400 20px var(--font-title);display:grid;place-items:center}
+
+/* added with the screens (unit S5): a run's refusal and proofs, the ask panel, revise, look, no runs */
+.log .note{color:var(--text-dim);font-style:italic}.log .error{color:var(--red)}
+.log .refused ul{flex:1;margin:0;padding:0;list-style:none}.log .refused code{font:500 13px var(--font-mono),monospace}
+.log .refused .round{width:40px;height:40px}.log .refused .round .i{width:22px;height:22px;stroke-width:3}
+.state.mini{width:28px;height:28px;border-radius:9px}.state.mini .i{width:16px;height:16px}
+.checks{display:flex;gap:8px;margin-top:12px}
+.state{position:relative}.state .dot{top:-6px;right:-6px;width:13px;height:13px;border-width:2px}
+.run.empty{background:transparent;border:var(--edge) dashed var(--line-dim);box-shadow:none}
+.pair{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;align-items:stretch}
+.pair>.box{position:relative;left:auto;top:auto;transform:none;z-index:1}
+.asker{flex:none;width:360px;margin:26px 0 26px calc(-1 * var(--edge));padding:14px 14px 16px;background:var(--card);border-radius:0 var(--r-box) var(--r-box) 0;display:flex;flex-direction:column;gap:10px;box-sizing:border-box}
+.talk{flex:1;border-radius:20px;padding:12px 14px;display:flex;flex-direction:column;gap:10px;font:600 14px/1.5 var(--font-body)}
+.talk p{margin:0}.talk .me{align-self:flex-end;max-width:85%;padding:4px 12px;border-radius:12px;background:var(--spot);border:2px solid var(--ink);color:var(--ink);font:800 13px/1.4 var(--font-body)}
+.talk .answer{display:flex;align-items:flex-end;gap:8px}.talk .answer p{flex:1}
+.asker .say .field{height:44px;border-radius:16px;font-size:14px}.asker .say .round{width:44px;height:44px}
+.top .reason{flex:1}
 </style>
 </head>
 <body>
@@ -145,6 +162,9 @@ svg.i.fill{fill:currentColor}
   <symbol id="merge" viewBox="0 0 24 24"><circle cx="7" cy="18" r="2"/><circle cx="7" cy="6" r="2"/><circle cx="17" cy="12" r="2"/><path d="M7 8v8M7 8a4 4 0 0 0 4 4h4"/></symbol>
   <symbol id="link" viewBox="0 0 24 24"><path d="M9 15l6-6M11 6l.5-.5a5 5 0 0 1 7 7L18 13M13 18l-.4.5a5 5 0 0 1-7-7L6 11"/></symbol>
   <symbol id="pencil" viewBox="0 0 24 24"><path d="M4 20h4L18.5 9.5a2.8 2.8 0 0 0-4-4L4 16v4M13.5 6.5l4 4"/></symbol>
+  <symbol id="refresh" viewBox="0 0 24 24"><path d="M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4"/><path d="M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4"/></symbol>
+  <symbol id="trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6"/><path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12"/><path d="M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3"/></symbol>
+  <symbol id="use" viewBox="0 0 24 24"><path d="M10 12h10M10 12l4 4M10 12l4 -4M4 4v16"/></symbol>
 
   <symbol id="r-inbox" viewBox="0 0 48 48"><g fill="none" stroke="#16131f" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M27 8H17a9 9 0 0 0-9 9v14a9 9 0 0 0 9 9h14a9 9 0 0 0 9-9v-8"/><path d="M15 23h9M15 31h15"/></g></symbol>
   <symbol id="r-dash" viewBox="0 0 48 48"><g fill="none" stroke="#16131f" stroke-width="3" stroke-linejoin="round"><rect x="8" y="8" width="14" height="17" rx="3.5"/><rect x="27" y="8" width="13" height="8" rx="3.5" fill="#a5d8ff"/><rect x="8" y="30" width="14" height="10" rx="3.5" fill="#a5d8ff"/><rect x="27" y="21" width="13" height="19" rx="3.5"/></g></symbol>
@@ -363,6 +383,174 @@ svg.i.fill{fill:currentColor}
       <div class="field">Name<div class="in">Lady Allady</div></div>
       <div class="join sticker press">Join</div>
     </div>
+  </div>
+</div>
+
+<!-- ───────────── 10. A run that needs a permission ───────────── -->
+<div class="label">10 · A run that needs a permission: the refusal at the end of the log, ✓ allows, ✕ refuses</div>
+<div class="screen">
+  <nav class="rail">
+    <div class="tile sticker inbox"><svg><use href="#r-inbox"/></svg></div>
+    <div class="tile sticker on"><svg><use href="#r-dash"/></svg><span class="dot"></span></div>
+    <div class="tile sticker"><svg><use href="#r-sent"/></svg></div>
+    <div class="tile sticker quiet"><svg><use href="#r-set"/></svg></div>
+  </nav>
+  <div class="runview">
+    <div class="bar">
+      <div class="sq sticker press"><svg class="i"><use href="#left"/></svg></div>
+      <div class="state you"><svg class="i"><use href="#key"/></svg></div>
+      <h2>Write the migration for orders</h2>
+      <span class="chip"><svg class="i"><use href="#folder"/></svg>billing</span>
+      <span class="chip"><svg class="i"><use href="#bot"/></svg>opus-5-5</span>
+      <span class="chip mint"><svg class="i"><use href="#coin"/></svg>$0.31</span>
+      <div class="face small" style="background:var(--pink)"><svg><use href="#f3"/></svg></div>
+      <div class="sq stop sticker press"><svg class="i fill"><use href="#stop"/></svg></div>
+    </div>
+    <div class="cols">
+      <div class="log well">
+        <div>I'll write the migration and push a branch for it.</div>
+        <div class="tool">Write  migrations/0042_orders.sql</div>
+        <div class="tool">Bash  pnpm db:migrate --dry-run</div>
+        <div>The migration runs up and down. Pushing the branch now.</div>
+        <div class="note">Refused: Bash git push</div>
+        <div class="ask refused"><svg class="i"><use href="#key"/></svg><ul><li><b>Bash</b> <code>git push -u origin orders-migration</code></li></ul><div class="round go sticker press"><svg class="i"><use href="#check"/></svg></div><div class="round no sticker press"><svg class="i"><use href="#x"/></svg></div></div>
+      </div>
+      <div class="side">
+        <div class="slot"><div class="cap">The Definition of Done</div>The migration runs up and down, and a pull request is open.
+          <div class="proofrow"><span class="state mini wait"><svg class="i"><use href="#pr"/></svg></span>pull request open</div>
+        </div>
+        <div class="slot"><div class="cap">Prompt</div>Write the migration for the orders table: add the status column and back-fill it.</div>
+      </div>
+    </div>
+    <div class="say"><div class="field well">Say something to the agent</div><div class="round go sticker press"><svg class="i"><use href="#up"/></svg></div></div>
+  </div>
+</div>
+
+<!-- ───────────── 11. A run waiting for a proof ───────────── -->
+<div class="label">11 · A run waiting for a proof: a yellow row while missing, mint when met; check again, done by hand</div>
+<div class="screen">
+  <nav class="rail">
+    <div class="tile sticker inbox"><svg><use href="#r-inbox"/></svg></div>
+    <div class="tile sticker on"><svg><use href="#r-dash"/></svg><span class="dot"></span></div>
+    <div class="tile sticker"><svg><use href="#r-sent"/></svg></div>
+    <div class="tile sticker quiet"><svg><use href="#r-set"/></svg></div>
+  </nav>
+  <div class="runview">
+    <div class="bar">
+      <div class="sq sticker press"><svg class="i"><use href="#left"/></svg></div>
+      <div class="state you"><svg class="i"><use href="#merge"/></svg></div>
+      <h2>Rename the billing flags</h2>
+      <span class="chip"><svg class="i"><use href="#folder"/></svg>billing</span>
+      <span class="chip"><svg class="i"><use href="#bot"/></svg>opus-5-5</span>
+      <span class="chip mint"><svg class="i"><use href="#coin"/></svg>$0.52</span>
+      <div class="face small" style="background:var(--yellow)"><svg><use href="#f2"/></svg></div>
+      <div class="sq stop sticker press"><svg class="i fill"><use href="#stop"/></svg></div>
+    </div>
+    <div class="cols">
+      <div class="log well">
+        <div>Every flag has its new name, and the docs page lists them.</div>
+        <div class="tool">Bash  gh pr create --fill</div>
+        <div>The pull request is open: github.com/shop/billing/pull/212</div>
+        <div class="note">Waiting for a proof: a merged pull request.</div>
+      </div>
+      <div class="side">
+        <div class="slot"><div class="cap">The Definition of Done</div>No flag has its old name; the pull request is merged and the docs page is linked.
+          <div class="proofrow"><span class="state mini wait"><svg class="i"><use href="#merge"/></svg></span>pull request merged</div>
+          <div class="proofrow"><span class="state mini ok"><svg class="i"><use href="#link"/></svg></span>link</div>
+          <div class="checks"><span class="sq small sticker press"><svg class="i"><use href="#refresh"/></svg></span><span class="sq small sticker press"><svg class="i"><use href="#check"/></svg></span></div>
+        </div>
+        <div class="slot"><div class="cap">Prompt</div>Rename the billing flags to the names in the new spec.</div>
+      </div>
+    </div>
+    <div class="say"><div class="field well">Say something to the agent</div><div class="round go sticker press"><svg class="i"><use href="#up"/></svg></div></div>
+  </div>
+</div>
+
+<!-- ───────────── 12. The ask panel ───────────── -->
+<div class="label">12 · The ask panel, on the task box's right edge (the chip is dull until a folder is chosen); "use" puts an answer in the prompt</div>
+<div class="screen">
+  <nav class="rail">
+    <div class="tile sticker on inbox"><svg><use href="#r-inbox"/></svg><span class="dot"></span></div>
+    <div class="tile sticker"><svg><use href="#r-dash"/></svg></div>
+    <div class="tile sticker"><svg><use href="#r-sent"/></svg></div>
+    <div class="tile sticker quiet"><svg><use href="#r-set"/></svg></div>
+  </nav>
+  <div class="main"><div class="panel"><div class="task sticker"></div><div class="task sticker"></div></div></div>
+  <div class="shade"></div>
+  <div class="pair">
+    <div class="box sticker">
+      <div class="top"><h2>Add rate limits to the feed API</h2><span class="from">from</span><div class="who"><div class="face" style="background:var(--lilac)"><svg><use href="#f1"/></svg></div>BobBobber</div></div>
+      <div class="slot"><div class="cap">The Definition of Done</div>Every route under /feed answers 429 past 60 calls a minute for one key, and the tests show it.<div class="proofs"><span class="chip sky"><svg class="i"><use href="#pr"/></svg>open</span></div></div>
+      <div class="slot prompt"><div class="cap">Prompt</div>In the feed service, put a rate limit in front of every /feed route: 60 calls a minute for one API key.</div>
+      <div class="acts">
+        <div class="round no sticker press"><svg class="i"><use href="#x"/></svg></div>
+        <div class="mid"><span class="chip press"><svg class="i"><use href="#folder"/></svg>feed-service</span><span class="chip press"><svg class="i"><use href="#bot"/></svg>Claude Code</span><span class="chip press"><svg class="i"><use href="#pencil"/></svg></span><span class="chip press yellow"><svg class="i"><use href="#ask"/></svg></span></div>
+        <div class="round go sticker press"><svg class="i fill"><use href="#play"/></svg></div>
+      </div>
+    </div>
+    <div class="asker sticker">
+      <div class="talk well">
+        <p class="me">Where is the limiter in the gateway package?</p>
+        <div class="answer"><p>In gateway/src/limit.ts: <b>rateLimit(key, perMinute)</b>. The auth routes already use it.</p><span class="sq small sticker press"><svg class="i"><use href="#use"/></svg></span></div>
+      </div>
+      <div class="say"><div class="field well">Does it count by key or by address?</div><div class="round go sticker press"><svg class="i"><use href="#up"/></svg></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ───────────── 13. Revise ───────────── -->
+<div class="label">13 · Revise, from a sent-back card on Sent: the reason at the top; everything can be edited; the bin withdraws, ▶ sends again</div>
+<div class="screen">
+  <nav class="rail">
+    <div class="tile sticker inbox"><svg><use href="#r-inbox"/></svg></div>
+    <div class="tile sticker"><svg><use href="#r-dash"/></svg></div>
+    <div class="tile sticker on"><svg><use href="#r-sent"/></svg><span class="dot"></span></div>
+    <div class="tile sticker quiet"><svg><use href="#r-set"/></svg></div>
+  </nav>
+  <div class="main"><div class="grid"><div class="run sticker new"><svg class="i" style="width:34px;height:34px"><use href="#plus"/></svg></div><div class="run sticker"></div><div class="run sticker"></div></div></div>
+  <div class="shade"></div>
+  <div class="box sticker">
+    <div class="top"><p class="slip bad reason">Which queue? We have two.</p><div class="who"><div class="face" style="background:var(--pink)"><svg><use href="#f3"/></svg></div>Keymaster99</div></div>
+    <div class="slot"><div class="cap">Title</div><div class="field-in">Move the cron jobs to the queue</div></div>
+    <div class="slot"><div class="cap">Attachments</div><div class="files"><div class="file"><div class="gem add"><svg class="i"><use href="#plus"/></svg></div></div></div></div>
+    <div class="slot"><div class="cap">The Definition of Done</div>Every cron job runs from the jobs queue.<div class="proofs"><span class="chip sky press"><svg class="i"><use href="#pr"/></svg>open</span><span class="chip press"><svg class="i"><use href="#merge"/></svg>merged</span><span class="chip press"><svg class="i"><use href="#clip"/></svg></span><span class="chip press"><svg class="i"><use href="#link"/></svg></span></div></div>
+    <div class="slot prompt" style="min-height:120px"><div class="cap">Prompt</div>Move every cron job to the jobs queue (not the mail queue).</div>
+    <div class="acts"><div class="round no sticker press"><svg class="i"><use href="#trash"/></svg></div><div class="mid"></div><div class="round go sticker press"><svg class="i fill"><use href="#play"/></svg></div></div>
+  </div>
+</div>
+
+<!-- ───────────── 14. Look: a done task ───────────── -->
+<div class="label">14 · Look, from a done card on Sent: the prompt as run when it differs, the summary and each proof as a chip that opens it</div>
+<div class="screen">
+  <nav class="rail">
+    <div class="tile sticker inbox"><svg><use href="#r-inbox"/></svg></div>
+    <div class="tile sticker"><svg><use href="#r-dash"/></svg></div>
+    <div class="tile sticker on"><svg><use href="#r-sent"/></svg><span class="dot"></span></div>
+    <div class="tile sticker quiet"><svg><use href="#r-set"/></svg></div>
+  </nav>
+  <div class="main"><div class="grid"><div class="run sticker new"><svg class="i" style="width:34px;height:34px"><use href="#plus"/></svg></div><div class="run sticker"></div><div class="run sticker"></div></div></div>
+  <div class="shade"></div>
+  <div class="box sticker">
+    <div class="top"><h2>Add the health endpoint</h2><span class="from">to</span><div class="who"><div class="face" style="background:var(--lilac)"><svg><use href="#f1"/></svg></div>BobBobber</div></div>
+    <div class="slot"><div class="cap">The Definition of Done</div>GET /health answers 200 with the version.<div class="proofs"><span class="chip sky"><svg class="i"><use href="#pr"/></svg>open</span></div></div>
+    <div class="slot prompt"><div class="cap">Prompt</div>Add GET /health to the API.</div>
+    <div class="slot"><div class="cap">Prompt as run</div>Add GET /health to the API. Put it next to /ready and use the same handler style.</div>
+    <div class="slot"><div class="cap">Summary</div>Added GET /health next to /ready; it answers 200 with the version from package.json.<div class="proofs"><span class="chip mint press"><svg class="i"><use href="#pr"/></svg>open</span></div></div>
+  </div>
+</div>
+
+<!-- ───────────── 15. No runs; a running task that needs its receiver ───────────── -->
+<div class="label">15 · The dashboard with no runs (left); on Sent, a running task whose run needs its receiver has a small spot (right)</div>
+<div class="screen">
+  <nav class="rail">
+    <div class="tile sticker inbox"><svg><use href="#r-inbox"/></svg></div>
+    <div class="tile sticker on"><svg><use href="#r-dash"/></svg><span class="dot"></span></div>
+    <div class="tile sticker"><svg><use href="#r-sent"/></svg></div>
+    <div class="tile sticker quiet"><svg><use href="#r-set"/></svg></div>
+  </nav>
+  <div class="main" style="flex-direction:row;align-items:flex-start;gap:40px;justify-content:center">
+    <div class="grid" style="grid-template-columns:330px"><div class="run empty"></div></div>
+    <div class="grid" style="grid-template-columns:330px"><div class="run sticker press"><div class="state going"><span class="dots"><b></b><b></b><b></b></span><span class="dot"></span></div><h4>Speed up the search page</h4><div class="face small" style="background:var(--yellow)"><svg><use href="#f2"/></svg></div></div></div>
   </div>
 </div>
 

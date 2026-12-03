@@ -710,6 +710,313 @@ svg.i {
   }
 }
 
+/* The small spot on a running tile whose run needs its receiver. */
+.state {
+  position: relative;
+}
+.state .dot {
+  top: -6px;
+  right: -6px;
+  width: 13px;
+  height: 13px;
+  border-width: 2px;
+}
+
+/* ── the dashboard ─────────────────────────────────────────────────────────── */
+
+/* No runs: the outline of a card, and no words. */
+.run.empty {
+  background: transparent;
+  border: var(--edge) dashed var(--line-dim);
+}
+
+/* ── a run ─────────────────────────────────────────────────────────────────── */
+
+.runview {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 22px 26px 22px 6px;
+  min-width: 0;
+  min-height: 0;
+  box-sizing: border-box;
+}
+.bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.bar h2 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font: 400 28px var(--font-title);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sq.stop {
+  background: var(--red);
+}
+
+.cols {
+  flex: 1;
+  display: flex;
+  gap: 16px;
+  min-height: 0;
+}
+
+.log {
+  flex: 1;
+  min-width: 0;
+  border-radius: 20px;
+  padding: 16px 18px;
+  font:
+    500 13px / 1.7 var(--font-mono),
+    monospace;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  box-sizing: border-box;
+}
+.log > div {
+  flex: none;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.log .tool {
+  color: var(--text-dim);
+}
+.log .tool::before {
+  content: "› ";
+  color: var(--line);
+}
+.log .note {
+  color: var(--text-dim);
+  font-style: italic;
+}
+.log .error {
+  color: var(--red);
+}
+.log .me {
+  align-self: flex-start;
+  max-width: 85%;
+  margin: 6px 0;
+  padding: 4px 12px;
+  border-radius: 12px;
+  background: var(--spot);
+  border: 2px solid var(--ink);
+  color: var(--ink);
+  font: 800 13px var(--font-body);
+}
+.log .ask {
+  margin: 8px 0;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: var(--paper);
+  border: var(--edge) solid var(--ink);
+  color: var(--ink);
+  font: 700 14px / 1.4 var(--font-body);
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+/* What was refused, with ✓ (allow) and ✕ (refuse). */
+.log .refused .denied {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.log .refused code {
+  font:
+    500 13px var(--font-mono),
+    monospace;
+  overflow-wrap: anywhere;
+}
+.log .refused .round {
+  width: 40px;
+  height: 40px;
+}
+.log .refused .round .i {
+  width: 22px;
+  height: 22px;
+  stroke-width: 3;
+}
+
+.side {
+  flex: none;
+  width: 290px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  overflow-y: auto;
+  padding-bottom: 4px;
+}
+.side .slot {
+  font-size: 14px;
+  line-height: 1.4;
+}
+.proofrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: 800 12px var(--font-body);
+  margin-top: 8px;
+}
+a.proofrow:hover span:last-child {
+  text-decoration: underline;
+}
+.state.mini {
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+}
+.state.mini .i {
+  width: 16px;
+  height: 16px;
+}
+.checks {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+/* The field to say something; also the ask panel's. Enter sends, Shift+Enter makes a new line. */
+.say {
+  flex: none;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.say textarea.field {
+  flex: 1;
+  display: block;
+  min-height: 50px;
+  max-height: 160px;
+  margin: 0;
+  padding: 12px 16px;
+  border-radius: 16px;
+  font: 600 15px / 1.5 var(--font-body);
+  color: var(--text);
+  box-sizing: border-box;
+  resize: none;
+  outline: none;
+  field-sizing: content;
+}
+.say textarea.field:focus {
+  border-color: var(--line);
+}
+.say textarea.field::placeholder {
+  color: var(--text-dim);
+}
+.say .round {
+  width: 50px;
+  height: 50px;
+}
+.say .round .i {
+  width: 24px;
+  height: 24px;
+}
+
+/* ── the ask panel: a second box on the task box's right edge ──────────────── */
+
+.pair {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: stretch;
+  max-height: calc(100vh - 40px);
+}
+.pair > .box {
+  position: relative;
+  left: auto;
+  top: auto;
+  transform: none;
+  z-index: 1;
+  max-height: calc(100vh - 40px);
+}
+.asker {
+  flex: none;
+  width: 360px;
+  margin: 26px 0 26px calc(-1 * var(--edge));
+  padding: 14px 14px 16px;
+  background: var(--card);
+  border-radius: 0 var(--r-box) var(--r-box) 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  box-sizing: border-box;
+}
+.talk {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  border-radius: 20px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font: 600 14px / 1.5 var(--font-body);
+}
+.talk p {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.talk .me {
+  align-self: flex-end;
+  max-width: 85%;
+  padding: 4px 12px;
+  border-radius: 12px;
+  background: var(--spot);
+  border: 2px solid var(--ink);
+  color: var(--ink);
+  font: 800 13px / 1.4 var(--font-body);
+}
+.talk .answer {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+.talk .answer p {
+  flex: 1;
+  min-width: 0;
+}
+.talk .dots b {
+  background: var(--line);
+}
+.talk .answer .dots {
+  padding: 8px 0;
+}
+.asker .say .round {
+  width: 44px;
+  height: 44px;
+}
+.asker .say textarea.field {
+  min-height: 44px;
+  padding: 9px 14px;
+  font-size: 14px;
+}
+
+/* ── revise: why it came back ──────────────────────────────────────────────── */
+
+.top .reason {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
 /* ── Settings ──────────────────────────────────────────────────────────────── */
 
 .well.settings {

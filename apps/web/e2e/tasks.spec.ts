@@ -1,6 +1,7 @@
 import { join } from "node:path";
-import { type Browser, expect, type Page, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { ASH, BOB } from "./desks.ts";
+import { chooseFolder, compose, open, spotOn } from "./helpers.ts";
 
 /*
  * Bob sends Ash tasks; Ash runs one and sends one back. By mouse, in two browsers at once, with
@@ -12,13 +13,6 @@ test.describe.configure({ mode: "serial" });
 let ash: Page;
 let bob: Page;
 
-const open = async (browser: Browser, url: string) => {
-  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-  const page = await context.newPage();
-  await page.goto(url);
-  return page;
-};
-
 test.beforeAll(async ({ browser }) => {
   ash = await open(browser, `${ASH}/`);
   bob = await open(browser, `${BOB}/`);
@@ -28,42 +22,6 @@ test.afterAll(async () => {
   await ash.context().close();
   await bob.context().close();
 });
-
-const spotOn = (page: Page, tile: string) =>
-  page.getByRole("navigation").getByRole("link", { name: tile }).locator(".dot");
-
-type Draft = {
-  to: string;
-  title: string;
-  done: string;
-  prompt?: string;
-  proof?: string;
-  file?: string;
-};
-
-/** Bob writes a task in the compose box and sends it. */
-async function compose(page: Page, draft: Draft) {
-  await page.getByRole("link", { name: "Sent" }).click();
-  await page.getByRole("button", { name: "New task" }).click();
-  const box = page.getByRole("dialog", { name: "New task" });
-  const send = box.getByRole("button", { name: "Send" });
-  await expect(send).toBeDisabled();
-
-  await box.getByRole("radio", { name: draft.to }).click();
-  await box.getByLabel("Title").fill(draft.title);
-  await box.getByLabel("The Definition of Done").fill(draft.done);
-  if (draft.proof) await box.getByRole("button", { name: draft.proof }).click();
-  if (draft.prompt) await box.getByLabel("Prompt").fill(draft.prompt);
-  if (draft.file) {
-    const chooser = page.waitForEvent("filechooser");
-    await box.getByRole("button", { name: "Add files" }).click();
-    await (await chooser).setFiles(draft.file);
-    await expect(box.getByRole("link", { name: "limits.txt" })).toBeVisible();
-  }
-  await expect(send).toBeEnabled();
-  await send.click();
-  await expect(box).toBeHidden();
-}
 
 const rateLimits = {
   title: "Add rate limits to the feed API",
@@ -109,13 +67,7 @@ test("Ash reads it, edits the prompt, picks a folder and runs it; Bob sees it do
   await expect(run).toBeDisabled();
 
   // The folder picker, over the task box: browse from the home folder and choose.
-  await box.getByRole("button", { name: "Choose a folder" }).click();
-  const picker = ash.getByRole("dialog", { name: "Choose a folder" });
-  await picker.getByRole("button", { name: "projects" }).click();
-  await picker.getByRole("button", { name: "feed-service" }).click();
-  await picker.getByRole("button", { name: "Choose this folder" }).click();
-  await expect(picker).toBeHidden();
-  await expect(box.getByRole("button", { name: /^Folder: .*feed-service$/ })).toBeVisible();
+  await chooseFolder(ash, box);
 
   await run.click();
   await expect(box).toBeHidden();

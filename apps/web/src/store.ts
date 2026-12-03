@@ -1,10 +1,10 @@
-import type { DeskEventName, DeskState, Person, Task } from "@spot/core";
+import type { AskLine, DeskEventName, DeskState, LogLine, Person, Run, Task } from "@spot/core";
 import { create } from "zustand";
 import { api, listen } from "./api.ts";
 
 /*
- * What the screens know: the desk's state (me, the hub, people, signals) and the two boxes, kept
- * current from the desk's event stream.
+ * What the screens know: the desk's state (me, the hub, people, signals), the two boxes, my runs,
+ * and the logs and ask transcripts a screen has opened, kept current from the desk's event stream.
  */
 
 export type Desk = {
@@ -14,14 +14,27 @@ export type Desk = {
   inbox: Task[];
   /** Tasks I sent, except withdrawn ones, newest first. */
   sent: Task[];
+  /** Every task heard of, by id: the run screen reads its task here. */
+  tasks: Record<string, Task>;
   /** When each task heard of was last updated, so that an older copy arriving late is let go. */
   seen: Record<string, string>;
-  /** Reads the state, and the boxes when joined. */
+  /** My runs, newest first. */
+  runs: Run[];
+  /** The log of each run a screen has opened (`loadLog`), oldest line first. */
+  logs: Record<string, LogLine[]>;
+  /** The ask transcript of each task a screen has opened (`loadAsks`), oldest line first. */
+  asks: Record<string, AskLine[]>;
+  /** Reads the state, and the boxes, runs and opened logs and transcripts when joined. */
   load: () => Promise<void>;
   /** Applies one event of the stream. */
   take: (event: DeskEventName, data: unknown) => void;
   setState: (state: DeskState) => void;
   putTask: (task: Task) => void;
+  putRun: (run: Run) => void;
+  /** Reads a run's log (the lines after those already here); `log` events then add to it. */
+  loadLog: (runId: string) => Promise<void>;
+  /** Reads a task's ask transcript; `ask` events then keep it current. */
+  loadAsks: (taskId: string) => Promise<void>;
 };
 
 const byCreated = (a: Task, b: Task) =>
@@ -38,25 +51,121 @@ function place(list: Task[], task: Task, keep: boolean, newestFirst: boolean): T
 const seenIn = (lists: Task[][]): Record<string, string> =>
   Object.fromEntries(lists.flat().map((task) => [task.id, task.updatedAt]));
 
+const byId = (lists: Task[][]): Record<string, Task> =>
+  Object.fromEntries(lists.flat().map((task) => [task.id, task]));
+
+/** Runs newest first, by when they started. */
+const newestRuns = (runs: Run[]): Run[] =>
+  [...runs].sort((a, b) => (a.startedAt < b.startedAt ? 1 : a.startedAt > b.startedAt ? -1 : 0));
+
+/** True when each line comes after `last` and the one before it. */
+function follows(lines: LogLine[], last: number): boolean {
+  let before = last;
+  for (const line of lines) {
+    if (line.seq <= before) return false;
+    before = line.seq;
+  }
+  return true;
+}
+
+/** The lines of both, each seq once, in order. */
+function mergeLog(have: LogLine[], more: LogLine[]): LogLine[] {
+  if (more.length === 0) return have;
+  // The usual case: every new line comes after the last one here, in order.
+  if (follows(more, have.at(-1)?.seq ?? Number.NEGATIVE_INFINITY)) return [...have, ...more];
+  const all = new Map<number, LogLine>();
+  for (const line of [...have, ...more]) all.set(line.seq, line);
+  return [...all.values()].sort((a, b) => a.seq - b.seq);
+}
+
+/** A transcript line only grows, then closes: of two copies, the closed or the longer is newer. */
+const newer = (a: AskLine, b: AskLine): AskLine =>
+  a.open !== b.open ? (a.open ? b : a) : b.text.length >= a.text.length ? b : a;
+
+function mergeAsks(have: AskLine[], more: AskLine[]): AskLine[] {
+  const all = new Map<number, AskLine>(have.map((line) => [line.seq, line]));
+  for (const line of more) {
+    const before = all.get(line.seq);
+    all.set(line.seq, before ? newer(before, line) : line);
+  }
+  return [...all.values()].sort((a, b) => a.seq - b.seq);
+}
+
+/*
+ * Log lines can come in bursts (an agent reading many files). They are gathered and added once a
+ * frame, so a long log is drawn again once a frame at most, not once a line.
+ */
+const pending = new Map<string, LogLine[]>();
+let flushing = false;
+
+const nextFrame = (fn: () => void) =>
+  typeof requestAnimationFrame === "function" ? requestAnimationFrame(fn) : setTimeout(fn, 16);
+
+function flushLogs() {
+  flushing = false;
+  if (pending.size === 0) return;
+  const batch = new Map(pending);
+  pending.clear();
+  useDesk.setState((desk) => {
+    const logs = { ...desk.logs };
+    for (const [runId, lines] of batch) {
+      const have = logs[runId];
+      if (have) logs[runId] = mergeLog(have, lines);
+    }
+    return { logs };
+  });
+}
+
 export const useDesk = create<Desk>((set, get) => ({
   state: null,
   inbox: [],
   sent: [],
+  tasks: {},
   seen: {},
+  runs: [],
+  logs: {},
+  asks: {},
 
   async load() {
     const state = await api.state();
     if (!state.me) {
-      set({ state, inbox: [], sent: [], seen: {} });
+      set({ state, inbox: [], sent: [], tasks: {}, seen: {}, runs: [], logs: {}, asks: {} });
       return;
     }
-    const [inbox, sent] = await Promise.all([api.inbox(), api.sent()]);
-    set((desk) => ({ state, inbox, sent, seen: { ...desk.seen, ...seenIn([inbox, sent]) } }));
+    const [inbox, sent, runs] = await Promise.all([api.inbox(), api.sent(), api.runs()]);
+    set((desk) => ({
+      state,
+      inbox,
+      sent,
+      runs: newestRuns(runs),
+      tasks: { ...desk.tasks, ...byId([inbox, sent]) },
+      seen: { ...desk.seen, ...seenIn([inbox, sent]) },
+    }));
+    // Whatever was missed while the stream was away.
+    const { logs, asks } = get();
+    await Promise.all([
+      ...Object.keys(logs).map((runId) => get().loadLog(runId)),
+      ...Object.keys(asks).map((taskId) => get().loadAsks(taskId)),
+    ]);
   },
 
   take(event, data) {
     if (event === "state") get().setState(data as DeskState);
     else if (event === "task") get().putTask(data as Task);
+    else if (event === "run") get().putRun(data as Run);
+    else if (event === "log") {
+      const { runId, line } = data as { runId: string; line: LogLine };
+      if (!get().logs[runId]) return;
+      pending.set(runId, [...(pending.get(runId) ?? []), line]);
+      if (!flushing) {
+        flushing = true;
+        nextFrame(flushLogs);
+      }
+    } else if (event === "ask") {
+      const { taskId, line } = data as { taskId: string; line: AskLine };
+      const have = get().asks[taskId];
+      if (have) set((desk) => ({ asks: { ...desk.asks, [taskId]: mergeAsks(have, [line]) } }));
+    }
   },
 
   setState(state) {
@@ -73,7 +182,33 @@ export const useDesk = create<Desk>((set, get) => ({
     set((desk) => ({
       inbox: place(desk.inbox, task, task.to === me && task.status === "waiting", false),
       sent: place(desk.sent, task, task.from === me && task.status !== "withdrawn", true),
+      tasks: { ...desk.tasks, [task.id]: task },
       seen: { ...desk.seen, [task.id]: task.updatedAt },
+    }));
+  },
+
+  putRun(run) {
+    set((desk) => {
+      const at = desk.runs.findIndex((r) => r.id === run.id);
+      if (at === -1) return { runs: newestRuns([...desk.runs, run]) };
+      const runs = [...desk.runs];
+      runs[at] = run;
+      return { runs };
+    });
+  },
+
+  async loadLog(runId) {
+    if (!get().logs[runId]) set((desk) => ({ logs: { ...desk.logs, [runId]: [] } }));
+    const after = get().logs[runId]?.at(-1)?.seq ?? 0;
+    const lines = await api.log(runId, after);
+    set((desk) => ({ logs: { ...desk.logs, [runId]: mergeLog(desk.logs[runId] ?? [], lines) } }));
+  },
+
+  async loadAsks(taskId) {
+    if (!get().asks[taskId]) set((desk) => ({ asks: { ...desk.asks, [taskId]: [] } }));
+    const lines = await api.askLines(taskId);
+    set((desk) => ({
+      asks: { ...desk.asks, [taskId]: mergeAsks(desk.asks[taskId] ?? [], lines) },
     }));
   },
 }));

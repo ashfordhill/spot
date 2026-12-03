@@ -1,4 +1,4 @@
-import type { DeskState, Person, Task } from "@spot/core";
+import type { DeskState, Person, Run, Task } from "@spot/core";
 import { vi } from "vitest";
 import { useDesk } from "./store.ts";
 
@@ -47,9 +47,45 @@ export const task = (more: Partial<Task> = {}): Task => {
   };
 };
 
+let runsMade = 0;
+/** A run of mine, for a task Bob sent me. */
+export const run = (more: Partial<Run> = {}): Run => {
+  runsMade += 1;
+  const at = new Date(Date.UTC(2026, 11, 2, 11, 0, runsMade)).toISOString();
+  return {
+    id: `run-${runsMade}`,
+    taskId: `task-of-run-${runsMade}`,
+    title: `Run ${runsMade}`,
+    from: bob.id,
+    folder: "/home/ash/projects/feed-service",
+    agent: "fake",
+    model: "fake-1",
+    permission: "edits",
+    state: "running",
+    question: null,
+    denied: [],
+    proofs: [],
+    summary: null,
+    error: null,
+    costUsd: null,
+    startedAt: at,
+    endedAt: null,
+    ...more,
+  };
+};
+
 /** Puts the store back as a desk that has just answered, as `me`. */
 export function resetDesk(me: Person | null = ash): void {
-  useDesk.setState({ state: deskState(me), inbox: [], sent: [], seen: {} });
+  useDesk.setState({
+    state: deskState(me),
+    inbox: [],
+    sent: [],
+    tasks: {},
+    seen: {},
+    runs: [],
+    logs: {},
+    asks: {},
+  });
 }
 
 export type Call = { method: string; path: string; body: unknown };
