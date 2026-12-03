@@ -277,6 +277,7 @@ export class Runs {
       if (state === "failed" || state === "stopped") await this.mayStartAgain(record);
       this.line(id, "me", text);
       await this.resume(record, text);
+      await this.told(id);
     });
   }
 
@@ -293,7 +294,9 @@ export class Runs {
         this.turns.delete(id);
       }
       this.line(id, "note", "Stopped.");
-      return this.settle(record, { state: "stopped" });
+      const run = this.settle(record, { state: "stopped" });
+      await this.told(id);
+      return run;
     });
   }
 
@@ -306,7 +309,9 @@ export class Runs {
       const tools = [...new Set(record.run.denied.map((denied) => denied.tool))];
       this.line(id, "note", `${allow ? "Allowed" : "Refused"}: ${tools.join(", ")}.`);
       const memo = allow ? { allow: [...new Set([...record.memo.allow, ...tools])] } : {};
-      return this.resume(record, allow ? ALLOWED_TEXT : REFUSED_TEXT, memo);
+      const run = await this.resume(record, allow ? ALLOWED_TEXT : REFUSED_TEXT, memo);
+      await this.told(id);
+      return run;
     });
   }
 
@@ -316,7 +321,9 @@ export class Runs {
       if (record.run.state !== "needs-proof") {
         throw new HttpError(409, "The run is not waiting for a proof.");
       }
-      return this.proofs(record, record.run.summary ?? "");
+      const run = await this.proofs(record, record.run.summary ?? "");
+      await this.told(id);
+      return run;
     });
   }
 
@@ -328,7 +335,10 @@ export class Runs {
         throw new HttpError(409, "Only a run waiting for a proof or for you can be done by hand.");
       }
       this.line(id, "note", "Done by hand.");
-      return this.settle(record, { state: "done", summary: record.run.summary ?? "Done by hand." });
+      const summary = record.run.summary ?? "Done by hand.";
+      const run = this.settle(record, { state: "done", summary });
+      await this.told(id);
+      return run;
     });
   }
 
@@ -583,10 +593,15 @@ export class Runs {
 
   // ── the hub ───────────────────────────────────────────────────────────────
 
+  /** Kept when the hub has been told (or could not be) what the run is now. */
+  private told(id: string): Promise<void> {
+    return (this.hubQueue.get(id) ?? Promise.resolve()).catch(() => {});
+  }
+
   /** Tells the hub what it does not know yet of the run, one call after another. */
   private sync(id: string): Promise<void> {
     const before = this.hubQueue.get(id) ?? Promise.resolve();
-    const next = before.then(() => this.syncNow(id));
+    const next = before.catch(() => {}).then(() => this.syncNow(id));
     this.hubQueue.set(id, next);
     void next.finally(() => {
       if (this.hubQueue.get(id) === next) this.hubQueue.delete(id);

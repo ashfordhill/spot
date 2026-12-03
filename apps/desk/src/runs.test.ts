@@ -402,6 +402,10 @@ describe("a run", () => {
 
     const stopped = await call(bob.desk, "POST", `/api/runs/${run.id}/stop`);
     expect(stopped.json<Run>()).toMatchObject({ state: "stopped" });
+    // The hub was told before the answer came.
+    expect((await call(bob.desk, "GET", `/api/tasks/${task.id}`)).json<Task>().status).toBe(
+      "stopped",
+    );
     await senderSees(task.id, (t) => expect(t.status).toBe("stopped"));
     await eventually(() => expect(fake.running()).toBe(0));
     const lines = (await logOf(run.id)).length;
@@ -423,6 +427,7 @@ describe("proofs", () => {
 
     const byHand = await call(bob.desk, "POST", `/api/runs/${run.id}/done`);
     expect(byHand.json<Run>()).toMatchObject({ state: "done" });
+    expect((await call(bob.desk, "GET", `/api/tasks/${task.id}`)).json<Task>().status).toBe("done");
     const seen = await senderSees(task.id, (t) => expect(t.status).toBe("done"));
     expect(seen.result).toMatchObject({
       summary: "Did it.",

@@ -98,7 +98,9 @@ show which are missing), `done`, `failed` (its `error` says why) or `stopped`.
   minutes. `done` declares the run done with the proofs it has (409 unless `needs-proof` or
   `needs-input`).
 - The hub is told each change: the task's `needs` while the run waits for me, and its outcome,
-  summary, proofs, cost and model when it ends.
+  summary, proofs, cost and model when it ends. `say`, `stop`, `permit`, `check` and `done` answer
+  once the hub has been told (or could not be: the run's log then has an `error` line, and the
+  desk tells it again when its link with the hub is back).
 - Log lines (`LogLine`): `agent` (its words), `tool` (a tool and what it was given, one line),
   `me` (what I said), `note` (what Spot did: allowed, refused, handed back, stopped), `ask` (the
   agent's question), `error`.

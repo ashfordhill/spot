@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildRunPrompt, parseReport } from "./report.ts";
+import { askLead, buildAskPrompt, buildRunPrompt, parseReport } from "./report.ts";
 
 describe("buildRunPrompt", () => {
   it("writes the whole first message for an empty prompt, two proofs and two attachments", () => {
@@ -144,5 +144,54 @@ describe("parseReport", () => {
       "Thanks!",
     ].join("\n");
     expect(parseReport(text)).toEqual({ kind: "failed", reason: "No access to the bucket." });
+  });
+});
+
+describe("buildAskPrompt", () => {
+  it("gives the task as it was sent, then the lead and the question", () => {
+    const text = buildAskPrompt({
+      task: {
+        title: "Fix the flaky checkout test",
+        prompt: "Find why it fails.",
+        done: { text: "It passes 50 runs in a row.", proofs: ["pr-open"] },
+      },
+      senderName: "BobBobber",
+      attachmentPaths: ["/home/b/.spot/tasks/t1/in/trace.txt"],
+      question: "  Which test file is it?\n",
+    });
+    expect(text).toBe(
+      [
+        "# Task: Fix the flaky checkout test",
+        "From BobBobber, sent through Spot.",
+        "",
+        "Find why it fails.",
+        "",
+        "## The Definition of Done",
+        "It passes 50 runs in a row.",
+        "- A pull request must be open.",
+        "",
+        "## Attachments",
+        "- /home/b/.spot/tasks/t1/in/trace.txt",
+        "",
+        "The person who received this task asks you about it. Answer them; change nothing.",
+        "",
+        "Which test file is it?",
+      ].join("\n"),
+    );
+    expect(askLead).toBe(
+      "The person who received this task asks you about it. Answer them; change nothing.",
+    );
+  });
+
+  it("says when no prompt was written, and leaves out attachments when there are none", () => {
+    const text = buildAskPrompt({
+      task: { title: "Docs", prompt: "", done: { text: "The page is up.", proofs: [] } },
+      senderName: "Lady Allady",
+      attachmentPaths: [],
+      question: "Where are the docs?",
+    });
+    expect(text).toContain("No prompt was written.");
+    expect(text).not.toContain("## Attachments");
+    expect(text.endsWith(`${askLead}\n\nWhere are the docs?`)).toBe(true);
   });
 });
