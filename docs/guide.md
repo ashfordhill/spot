@@ -44,12 +44,16 @@ tasks first:
 - Ash's Dashboard: a run in every state: needs input, needs a permission, waiting for a proof,
   running, done, done with a file handed back, failed, stopped.
 - Ash's Sent: a task sent back with a reason, two waiting, one running, one done, one failed.
-- Bob's desk: those running, done and failed runs, four tasks on Sent, one waiting in the inbox.
+- Bob's desk, every state too: one task waiting in the inbox; a run in every state on the
+  Dashboard; on Sent a task sent back, one waiting, two running (one needing Ash), one done, one
+  failed, one stopped.
 
 The examples run with the scripted agent in three small projects made in `.spot-dev/work/`
-(`shop-web`, `billing`, `feed-service`); nothing is sent outside this machine. Both desks have the
-scripted agent for that (`SPOT_SCRIPTED_AGENT=1`), but each desk's own agent stays Claude Code: a
-task you run (from the inbox, or one you send) uses your real agent, in a folder you choose.
+(`shop-web`, `billing`, `feed-service`), saved as both desks' folders; nothing is sent outside this
+machine. Both desks have the scripted agent for that (`SPOT_SCRIPTED_AGENT=1`), but each desk's own
+agent stays Claude Code: a task you run (from the inbox, or one you send) uses your real agent, in
+a folder you choose. The examples' prompts read as written: how each run goes is given to the
+scripted agent as its model, not in the prompt.
 
 | Option | Default | What |
 | --- | --- | --- |
@@ -407,8 +411,10 @@ it. Codex reports no cost: the run's cost is left empty.
 ### The scripted agent
 
 `SPOT_SCRIPTED_AGENT=1 pnpm desk` adds `fake`, which runs no model: it follows marks in the
-prompt and otherwise does the task, handing back the proofs The Definition of Done asks for. A
-mark is read on the run's first turn only; put it at the end of the prompt, on a line of its own:
+prompt and otherwise does the task, handing back the proofs The Definition of Done asks for, with
+The Definition of Done's text as its summary. A mark is read on the run's first turn only; put it at
+the end of the prompt, on a line of its own, or give it as the model (`"model": "hold"` in the
+execute body), which leaves the prompt as it was written (the demo's examples do this):
 
 | Mark | The first turn |
 | --- | --- |

@@ -7,14 +7,18 @@
  *                   (SPOT_SCRIPTED_AGENT=1); every example that runs, runs with it.
  *   work            a folder holding shop-web, billing and feed-service: the runs' folders.
  *
- * Ash ends with 3 tasks waiting in the inbox; 8 runs (needs input, needs a permission, waiting for
- * a proof, running, done, done with a file handed back, failed, stopped); and on Sent one task sent
- * back, one waiting, one running, one done and one failed. Bob ends with those running, done and
- * failed runs, 4 tasks on Sent and 1 waiting in the inbox.
+ * Each desk holds every state. Ash ends with 3 tasks waiting in the inbox; 8 runs (needs input,
+ * needs a permission, waiting for a proof, running, done, done with a file handed back, failed,
+ * stopped); and on Sent one task sent back, two waiting, one running, one done and one failed. Bob
+ * ends with 1 task waiting in the inbox; 7 runs (needs input, needs a permission, waiting for a
+ * proof, running, done, failed, stopped); and on Sent one task sent back, one waiting, two running
+ * (one needing Ash), one done, one failed and one stopped. Both desks have the three work folders
+ * saved, so a task can be run there with the real agent in two presses.
  *
- * Nothing goes outside 127.0.0.1: no example that runs asks for a pull request or a link. A mark
- * for the scripted agent ends a prompt, on a line of its own. Each state asked for is waited for
- * (60 s at most); one that does not come throws, saying which.
+ * Nothing goes outside 127.0.0.1: no example that runs asks for a pull request or a link. The mark
+ * that tells the scripted agent how a run goes is given as the run's model, so every prompt reads
+ * as it was written. Each state asked for is waited for (60 s at most); one that does not come
+ * throws, saying which.
  */
 import { join } from "node:path";
 import { call, until } from "./seed-lib.mjs";
@@ -44,7 +48,10 @@ export async function seedExamples({ hubUrl, invite, ash, bob, work }) {
   const idOf = (name) => me[name]?.id ?? direct[name].id;
 
   const folder = (name) => join(work, name);
-  const withMark = (prompt, mark) => (mark ? `${prompt}\n\n[${mark}]` : prompt);
+  const projects = ["shop-web", "billing", "feed-service"].map(folder);
+  for (const url of Object.values(desks)) {
+    await call(url, "/api/settings", { method: "PATCH", body: { folders: projects } });
+  }
 
   /** `from` sends `to` a task, and it is waited for in the receiver's inbox. */
   async function send(from, to, { title, done, proofs = [], prompt = "", fileIds = [] }) {
@@ -63,11 +70,20 @@ export async function seedExamples({ hubUrl, invite, ash, bob, work }) {
     return task;
   }
 
-  /** `who` runs the task with the scripted agent, in one of the work folders. */
-  const execute = (who, task, where, permission = "edits") =>
+  /**
+   * `who` runs the task with the scripted agent, in one of the work folders. The mark (ask, deny,
+   * noproof, hold, fail; none: done) goes as the model, so the prompt stays as it was written.
+   */
+  const execute = (who, task, where, mark = null, permission = "edits") =>
     call(desks[who], `/api/tasks/${task.id}/execute`, {
       method: "POST",
-      body: { prompt: task.prompt, folder: folder(where), agent: "fake", permission },
+      body: {
+        prompt: task.prompt,
+        folder: folder(where),
+        agent: "fake",
+        ...(mark ? { model: mark } : {}),
+        permission,
+      },
     });
 
   const runOf = (who, run) => call(desks[who], `/api/runs/${run.id}`);
@@ -123,8 +139,8 @@ export async function seedExamples({ hubUrl, invite, ash, bob, work }) {
 
   const ashRuns = [];
   async function runOnAsh(from, task, where, mark, permission) {
-    const sent = await send(from, "Ash", { ...task, prompt: withMark(task.prompt, mark) });
-    const run = await execute("Ash", sent, where, permission);
+    const sent = await send(from, "Ash", task);
+    const run = await execute("Ash", sent, where, mark, permission);
     ashRuns.push(run);
     return run;
   }
@@ -176,7 +192,7 @@ export async function seedExamples({ hubUrl, invite, ash, bob, work }) {
     "hold",
   );
   const done = await runOnAsh(
-    "Priya",
+    "Bob",
     {
       title: "Add the health endpoint",
       done: "GET /health answers 200 with the version.",
@@ -208,7 +224,7 @@ export async function seedExamples({ hubUrl, invite, ash, bob, work }) {
     "fail",
   );
   const stopped = await runOnAsh(
-    "Priya",
+    "Bob",
     {
       title: "Move the cron jobs to the queue",
       done: "Every cron job runs from the jobs queue.",
@@ -262,8 +278,8 @@ export async function seedExamples({ hubUrl, invite, ash, bob, work }) {
 
   const bobRuns = [];
   async function runOnBob(task, where, mark, status) {
-    const sent = await send("Ash", "Bob", { ...task, prompt: withMark(task.prompt, mark) });
-    bobRuns.push(await execute("Bob", sent, where));
+    const sent = await send("Ash", "Bob", task);
+    bobRuns.push(await execute("Bob", sent, where, mark));
     await seenByAsh(sent, status);
   }
   await runOnBob(
@@ -303,6 +319,86 @@ export async function seedExamples({ hubUrl, invite, ash, bob, work }) {
     title: "Add a dark mode to the docs site",
     done: "Every page of the docs reads well in the dark.",
   });
+
+  // ── Bob's desk holds every state too ────────────────────────────────────────
+
+  // Sent back to Bob by Ash, for Bob's Sent (and its spot).
+  const flags = await send("Bob", "Ash", {
+    title: "Clean up the old feature flags",
+    done: "No flag that has been on for everyone for a month is left in the code.",
+    prompt:
+      "Some feature flags have been on for everyone for months. Take them out of the code, and leave the billing ones alone.",
+  });
+  await call(ash, `/api/tasks/${flags.id}/reject`, {
+    method: "POST",
+    body: { reason: "Which flags? There is no list of the ones that are always on." },
+  });
+  await until(
+    `"${flags.title}" to be sent back on Bob's Sent`,
+    () => call(bob, "/api/tasks?box=sent"),
+    (sent) => sent.some((t) => t.id === flags.id && t.status === "rejected"),
+    WAIT,
+  );
+
+  // Runs on Bob's desk that need him, and one he stopped: from Priya and Mo, through the hub.
+  async function runOnBobFrom(from, task, where, mark, permission) {
+    const sent = await send(from, "Bob", task);
+    const run = await execute("Bob", sent, where, mark, permission);
+    bobRuns.push(run);
+    return run;
+  }
+  const bobInput = await runOnBobFrom(
+    "Mo",
+    {
+      title: "Tidy the docs sidebar",
+      done: "The docs sidebar lists every page once, in the order of the guide.",
+      prompt:
+        "The docs sidebar lists some pages twice and leaves others out. Make it list every page once, in the order the guide uses.",
+    },
+    "feed-service",
+    "ask",
+  );
+  const bobPermission = await runOnBobFrom(
+    "Priya",
+    {
+      title: "Tag the 2.8 release",
+      done: "The tag v2.8.0 is on the remote.",
+      prompt:
+        "Everything for 2.8 is merged. Tag the release and push the tag, so the build picks it up.",
+    },
+    "billing",
+    "deny",
+    "ask",
+  );
+  const bobProof = await runOnBobFrom(
+    "Mo",
+    {
+      title: "Write the on-call notes",
+      done: "The on-call notes for the feed service are handed back as a file.",
+      proofs: ["file"],
+      prompt:
+        "Write down what the person on call needs to know about the feed service: the alarms, the dashboards, and what to restart. Hand the notes back to me.",
+    },
+    "feed-service",
+    "noproof",
+  );
+  const bobStopped = await runOnBobFrom(
+    "Priya",
+    {
+      title: "Rebuild the search index",
+      done: "The search index is rebuilt and the search page reads from it.",
+      prompt:
+        "The search index has drifted from the database. Rebuild it from scratch, and switch the search page over once it is done.",
+    },
+    "shop-web",
+    "hold",
+  );
+  await reach("Bob", bobInput, "needs-input");
+  await reach("Bob", bobPermission, "needs-permission");
+  await reach("Bob", bobProof, "needs-proof");
+  await working("Bob", bobStopped);
+  await call(bob, `/api/runs/${bobStopped.id}/stop`, { method: "POST" });
+  await reach("Bob", bobStopped, "stopped");
 
   return { ashRuns: ashRuns.length, bobRuns: bobRuns.length };
 }

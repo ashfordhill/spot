@@ -11,9 +11,11 @@ import type { AgentAdapter, AgentEvent, AgentSession, Refusal, StartOptions } fr
  * `turn-end`, SPOT_FAKE_DELAY ms (30) apart, and costs 0.01. On its first turn a mark in the first
  * message decides how the turn ends ([ask], [deny], [fail], [crash], [silent], [slow], [noproof]),
  * or that it does not end: [hold] says its two lines and then waits, saying "Heard: …" for what it
- * is told, until it is stopped. Every other turn, and a first turn with no mark, is done, with the
- * proofs the message asks for. With permission "read" (asking) it answers "You asked: <the last
- * line of the message>".
+ * is told, until it is stopped. The mark may also be given as the model (`model: "hold"`), so the
+ * prompt reads as it was written (the demo's examples do this). Every other turn, and a first turn
+ * with no mark, is done, with the proofs the message asks for; its summary is The Definition of
+ * Done's text, as met. With permission "read" (asking) it answers "You asked: <the last line of the
+ * message>".
  */
 
 export const FAKE_MODEL = "fake-1";
@@ -104,7 +106,8 @@ export function fakeAgent(options: { delayMs?: number } = {}): FakeAgent {
           });
 
           let last: AgentEvent;
-          const mark = (name: string) => firstTurn && !read && mem.first.includes(`[${name}]`);
+          const mark = (name: string) =>
+            firstTurn && !read && (mem.first.includes(`[${name}]`) || start.model === name);
           if (mark("hold")) {
             // Its two lines are said; the turn never ends, and only a stop takes it away.
             while (!stopped) {
@@ -125,7 +128,7 @@ export function fakeAgent(options: { delayMs?: number } = {}): FakeAgent {
           } else if (mark("fail")) last = end("SPOT: failed\nREASON: The tests cannot pass.");
           else if (mark("crash")) last = end("", { error: "agent crashed" });
           else if (mark("silent")) last = end("All finished.");
-          else if (mark("noproof")) last = end("SPOT: done\nSUMMARY: Did it.");
+          else if (mark("noproof")) last = end(`SPOT: done\nSUMMARY: ${summaryOf(mem.first)}`);
           else {
             if (mark("slow")) {
               for (let i = 0; i < 200; i++) {
@@ -170,9 +173,28 @@ function lastLine(text: string): string {
   return (lines[lines.length - 1] ?? "").trim();
 }
 
+/** The lines of the message's proofs, which follow The Definition of Done's text. */
+const proofSentences = [
+  "- A pull request must be open.",
+  "- A pull request must be merged.",
+  "- A file must be handed back.",
+  "- A link must be given.",
+];
+
+/** What it says it did: The Definition of Done's text, as met (or "Did it." without one). */
+export function summaryOf(message: string): string {
+  const after = message.split("\n## The Definition of Done\n")[1] ?? "";
+  const text: string[] = [];
+  for (const line of after.split("\n")) {
+    if (line.trim() === "" || proofSentences.includes(line)) break;
+    text.push(line.trim());
+  }
+  return text.join(" ") || "Did it.";
+}
+
 /** "SPOT: done", and the proofs the message asks for. */
 function doneText(message: string): string {
-  const lines = ["SPOT: done", "SUMMARY: Did it."];
+  const lines = ["SPOT: done", `SUMMARY: ${summaryOf(message)}`];
   if (/pull request must be/.test(message))
     lines.push("PR: https://github.com/example/repo/pull/7");
   if (message.includes("A file must be handed back.")) {

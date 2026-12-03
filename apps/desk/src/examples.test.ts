@@ -97,19 +97,43 @@ describe("the demo's examples", () => {
     const handedBack = runs.find((run) => run.title === "Write the release notes for 3.1");
     expect(handedBack?.proofs).toEqual([{ kind: "file", value: expect.any(String), ok: true }]);
     expect(runs.find((run) => run.state === "needs-permission")?.permission).toBe("ask");
-    // Every run is the scripted agent's; the mark ends the prompt on a line of its own.
+    // Every run is the scripted agent's.
     expect(new Set(runs.map((run) => run.agent))).toEqual(new Set(["fake"]));
     const people = await get<{ people: { id: string; name: string }[] }>(ashUrl, "/api/state");
     const names = new Set(
       runs.map((run) => people.people.find((person) => person.id === run.from)?.name),
     );
     expect(names).toEqual(new Set(["Bob", "Priya", "Mo"]));
-    const tasks = await Promise.all(
-      runs.map((run) => get<Task>(ashUrl, `/api/tasks/${run.taskId}`)),
-    );
-    const marked = tasks.filter((task) => /\[\w+\]/.test(task.prompt));
-    expect(marked).toHaveLength(6);
-    for (const task of marked) expect(task.prompt).toMatch(/\n\n\[(ask|deny|noproof|hold|fail)\]$/);
+  });
+
+  it("read as written: no prompt carries a mark, and a done run's summary says what was done", async () => {
+    for (const base of [ashUrl, bobUrl]) {
+      const runs = await get<Run[]>(base, "/api/runs");
+      const tasks = await Promise.all(
+        runs.map((run) => get<Task>(base, `/api/tasks/${run.taskId}`)),
+      );
+      for (const task of tasks) {
+        expect(task.prompt).not.toMatch(/\[\w+\]/);
+        expect(task.runPrompt).toBe(task.prompt);
+      }
+      for (const run of runs.filter((r) => r.state === "done" || r.state === "needs-proof")) {
+        const task = tasks.find((t) => t.id === run.taskId);
+        expect(run.summary).toBe(task?.done.text);
+      }
+      // The model the run names is the scripted agent's own, not the mark it was given.
+      expect(new Set(runs.map((run) => run.model))).toEqual(new Set(["fake-1"]));
+    }
+  });
+
+  it("save the three work folders on both desks", async () => {
+    for (const base of [ashUrl, bobUrl]) {
+      const settings = await get<{ folders: string[] }>(base, "/api/settings");
+      expect(settings.folders.map((path) => path.split("/").at(-1))).toEqual([
+        "shop-web",
+        "billing",
+        "feed-service",
+      ]);
+    }
   });
 
   it("give Ash's Sent one task in each of sent back, waiting, running, done and failed", async () => {
@@ -129,17 +153,36 @@ describe("the demo's examples", () => {
     });
   });
 
-  it("leave Bob one task waiting, three runs and four tasks on Sent", async () => {
+  it("give Bob every state too: one task waiting, a run in each of the seven states, Sent in each status", async () => {
     const inbox = await get<Task[]>(bobUrl, "/api/tasks?box=inbox");
     expect(inbox.map((task) => task.title)).toEqual(["Add a dark mode to the docs site"]);
     const runs = await get<Run[]>(bobUrl, "/api/runs");
-    expect(count(runs.map((run) => run.state))).toEqual({ running: 1, done: 1, failed: 1 });
+    expect(count(runs.map((run) => run.state))).toEqual({
+      "needs-input": 1,
+      "needs-permission": 1,
+      "needs-proof": 1,
+      running: 1,
+      done: 1,
+      failed: 1,
+      stopped: 1,
+    });
     const sent = await get<Task[]>(bobUrl, "/api/tasks?box=sent");
-    expect(sent.map((task) => task.title).sort()).toEqual([
-      "Fix the flaky checkout test",
-      "Make the search page twice as fast",
-      "Rename the billing flags",
-      "Speed up the image proxy",
-    ]);
+    expect(count(sent.map((task) => task.status))).toEqual({
+      rejected: 1,
+      waiting: 1,
+      running: 2,
+      done: 1,
+      failed: 1,
+      stopped: 1,
+    });
+    expect(sent.find((task) => task.status === "rejected")?.title).toBe(
+      "Clean up the old feature flags",
+    );
+    // One of the two running needs Ash: Bob's Sent shows it with the small spot.
+    expect(sent.filter((task) => task.status === "running").map((task) => task.needs)).toContain(
+      "input",
+    );
+    const state = await get<{ signals: Record<string, number> }>(bobUrl, "/api/state");
+    expect(state.signals).toEqual({ inbox: 1, dashboard: 4, sent: 1 });
   });
 });

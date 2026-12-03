@@ -1,6 +1,7 @@
 import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { buildRunPrompt } from "@spot/core";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   claudeArgs,
@@ -12,6 +13,7 @@ import {
   replayedTexts,
 } from "./claude-code.ts";
 import { codex, codexArgs, parseCodexLines, unwrap } from "./codex.ts";
+import { summaryOf } from "./fake.ts";
 import type { AgentEvent, AgentSession, StartOptions } from "./types.ts";
 
 /*
@@ -578,3 +580,27 @@ const recorded = {
     '{"type":"turn.completed","usage":{"input_tokens":52589,"cached_input_tokens":42240,"cache_write_input_tokens":0,"output_tokens":183,"reasoning_output_tokens":8}}',
   ],
 };
+
+describe("the scripted agent's summary", () => {
+  const message = (text: string, proofs: ("pr-open" | "file")[] = []) =>
+    buildRunPrompt({
+      task: { title: "Write the release notes", done: { text, proofs } },
+      senderName: "Mo",
+      prompt: "Group them into features and fixes.",
+      attachmentPaths: [],
+      outFolder: "/tmp/out",
+    });
+
+  it("is The Definition of Done's text, as met", () => {
+    expect(summaryOf(message("The notes for 3.1 are handed back.", ["file"]))).toBe(
+      "The notes for 3.1 are handed back.",
+    );
+    expect(
+      summaryOf(message("The notes are written.\nEach fix names its issue.", ["pr-open"])),
+    ).toBe("The notes are written. Each fix names its issue.");
+  });
+
+  it('is "Did it." when the message has none', () => {
+    expect(summaryOf("Just do it.")).toBe("Did it.");
+  });
+});

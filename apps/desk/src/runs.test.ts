@@ -237,7 +237,7 @@ describe("a run", () => {
     });
     const done = await reach(run.id, "done");
     expect(done).toMatchObject({
-      summary: "Did it.",
+      summary: "Every /feed route answers 429 past 60 calls a minute.",
       costUsd: 0.01,
       model: "fake-1",
       proofs: [],
@@ -249,7 +249,7 @@ describe("a run", () => {
     const seenBySender = await senderSees(task.id, (t) => expect(t.status).toBe("done"));
     expect(seenBySender.runPrompt).toBe(prompt);
     expect(seenBySender.result).toEqual({
-      summary: "Did it.",
+      summary: "Every /feed route answers 429 past 60 calls a minute.",
       proofs: [],
       costUsd: 0.01,
       model: "fake-1",
@@ -462,6 +462,21 @@ describe("[hold]", () => {
     await eventually(() => expect(fake.running()).toBe(0));
   });
 
+  it("is a mark given as the model too, so the prompt carries none", async () => {
+    const task = await send();
+    const run = await execute(task, "Keep at it.", { model: "hold" });
+    await eventually(async () => expect(await logOf(run.id)).toHaveLength(2));
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect((await getRun(bob, run.id)).state).toBe("running");
+    // The run names the model the agent gave, and the prompt is as it was written.
+    expect((await getRun(bob, run.id)).model).toBe("fake-1");
+    await senderSees(task.id, (t) => expect(t.runPrompt).toBe("Keep at it."));
+    await call(bob.desk, "POST", `/api/runs/${run.id}/stop`);
+    // Carried on, it is done: the model's mark, like the prompt's, holds for the first turn only.
+    expect((await say(run.id, "Finish it now.")).statusCode).toBe(204);
+    await reach(run.id, "done");
+  });
+
   it("holds only on the first turn: carried on after a stop, the run is done", async () => {
     const task = await send();
     const run = await execute(task, "Keep at it.\n\n[hold]");
@@ -478,7 +493,7 @@ describe("proofs", () => {
     const run = await execute(task, "Do it. [noproof]");
     const held = await reach(run.id, "needs-proof");
     expect(held.proofs).toEqual([{ kind: "pr-open", value: "", ok: false }]);
-    expect(held.summary).toBe("Did it.");
+    expect(held.summary).toBe("Every /feed route answers 429 past 60 calls a minute.");
     await senderSees(task.id, (t) => expect(t.needs).toBe("proof"));
 
     const byHand = await call(bob.desk, "POST", `/api/runs/${run.id}/done`);
@@ -486,7 +501,7 @@ describe("proofs", () => {
     expect((await call(bob.desk, "GET", `/api/tasks/${task.id}`)).json<Task>().status).toBe("done");
     const seen = await senderSees(task.id, (t) => expect(t.status).toBe("done"));
     expect(seen.result).toMatchObject({
-      summary: "Did it.",
+      summary: "Every /feed route answers 429 past 60 calls a minute.",
       proofs: [{ kind: "pr-open", value: "", ok: false }],
     });
     expectError(await call(bob.desk, "POST", `/api/runs/${run.id}/done`), 409);

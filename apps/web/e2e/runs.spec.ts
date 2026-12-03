@@ -265,7 +265,10 @@ test("a done task opened from Sent shows the summary, the proof chip and the pro
   const look = bob.getByRole("dialog", { name: title });
   await expect(look.getByText("Prompt as run")).toBeVisible();
   await expect(look.getByText("Add GET /health. Put it next to /ready.")).toBeVisible();
-  await expect(look.getByText("Did it.")).toBeVisible();
+  // The scripted agent's summary is The Definition of Done's text, as met.
+  await expect(look.locator("section.slot", { hasText: "Summary" })).toContainText(
+    "GET /health answers 200.",
+  );
   const chip = look.getByRole("link", { name: "pull request open" });
   await expect(chip).toHaveAttribute("href", "https://github.com/example/repo/pull/7");
   await expect(chip).toHaveAttribute("target", "_blank");
