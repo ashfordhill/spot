@@ -3,6 +3,7 @@
 # starts the demo from that copy on the usual ports (4500, 4510, 4511), in place of the one running
 # there. The owner can then look at a finished state while agents change this checkout: the copy's
 # files do not move under the running demo. The demo's output goes to runs/demo.log.
+# SPOT_SHOW_KEEP=1 starts the copy as it is, without moving it to the last commit.
 set -u
 S=/home/ash/github/spot; C=${SPOT_SHOW:-$HOME/.cache/spot-show}; LOG=$S/runs/demo.log
 export PATH=/home/ash/.nvm/versions/node/v24.21.0/bin:$PATH
@@ -10,14 +11,17 @@ die(){ echo "show: $*" >&2; exit 1; }
 busy(){ ss -ltn | grep -qE ':(4500|4510|4511)\b'; }
 
 # 1. The copy, at this checkout's last commit (before the old demo is stopped, to keep the gap short).
-if [ -d "$C/.git" ]; then
+if [ "${SPOT_SHOW_KEEP:-}" = 1 ] && [ -d "$C/.git" ]; then
+  :
+elif [ -d "$C/.git" ]; then
   git -C "$C" fetch -q origin || die "could not fetch into $C"
   git -C "$C" reset -q --hard origin/main || die "could not move $C to the last commit"
 else
   mkdir -p "$(dirname "$C")" || die "could not make $(dirname "$C")"
   git clone -q "$S" "$C" || die "could not copy the repository to $C"
 fi
-( cd "$C" && pnpm install --offline --frozen-lockfile > "$S/runs/show-install.log" 2>&1 ) \
+# --offline fails here (pnpm wants its metadata files); --prefer-offline takes the packages from the local store.
+( cd "$C" && pnpm install --prefer-offline --frozen-lockfile > "$S/runs/show-install.log" 2>&1 ) \
   || die "pnpm install failed in $C (see runs/show-install.log)"
 
 # 2. Stop the demo on the usual ports. An agent's own demo is started with --ports and is left alone.
