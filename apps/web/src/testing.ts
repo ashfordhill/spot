@@ -1,4 +1,4 @@
-import type { DeskState, Person, Run, Task } from "@spot/core";
+import type { DeskState, Person, PluginInfo, Run, Task } from "@spot/core";
 import { vi } from "vitest";
 import { useDesk } from "./store.ts";
 
@@ -85,8 +85,22 @@ export function resetDesk(me: Person | null = ash): void {
     runs: [],
     logs: {},
     asks: {},
+    plugins: [],
   });
 }
+
+/** A plugin as the desk lists it: on, with an icon and a view. */
+export const pluginInfo = (id: string, more: Partial<PluginInfo> = {}): PluginInfo => ({
+  id,
+  name: id[0]?.toUpperCase() + id.slice(1),
+  version: "0.1.0",
+  path: `/home/ash/plugins/${id}`,
+  enabled: true,
+  icon: `/plugins/${id}/icon.svg`,
+  view: `/plugins/${id}/view/index.html`,
+  error: null,
+  ...more,
+});
 
 export type Call = { method: string; path: string; body: unknown };
 type Answer = unknown | ((body: unknown) => unknown);

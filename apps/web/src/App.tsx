@@ -3,8 +3,9 @@ import { Dashboard } from "./dashboard/Dashboard.tsx";
 import { Inbox } from "./inbox/Inbox.tsx";
 import { RunScreen } from "./run/Run.tsx";
 import { Sent } from "./sent/Sent.tsx";
-import { Join } from "./settings/Join.tsx";
-import { Rail } from "./shell/Rail.tsx";
+import { Settings } from "./settings/Settings.tsx";
+import { PluginScreen } from "./shell/PluginScreen.tsx";
+import { Rail, tiled } from "./shell/Rail.tsx";
 import { follow, useDesk } from "./store.ts";
 
 /*
@@ -36,8 +37,11 @@ function useHash(): string {
   return useSyncExternalStore(onHash, () => window.location.hash);
 }
 
+const mainClass: Record<string, string> = { run: "runview", plugin: "plugin" };
+
 export function App() {
   const state = useDesk((desk) => desk.state);
+  const plugins = useDesk((desk) => desk.plugins);
   const route = parseRoute(useHash());
   const screen = route?.screen ?? null;
   const joined = Boolean(state?.me);
@@ -55,13 +59,19 @@ export function App() {
 
   return (
     <div className="app">
-      <Rail screen={screen ?? "inbox"} signals={state.signals} />
-      <main className={screen === "run" ? "runview" : "main"}>
+      <Rail
+        screen={screen ?? "inbox"}
+        signals={state.signals}
+        plugins={joined ? tiled(plugins) : []}
+        plugin={route?.screen === "plugin" ? route.id : null}
+      />
+      <main className={mainClass[screen ?? ""] ?? "main"}>
         {screen === "inbox" && joined && <Inbox />}
         {screen === "dashboard" && joined && <Dashboard />}
         {route?.screen === "run" && joined && <RunScreen key={route.id} id={route.id} />}
         {screen === "sent" && joined && <Sent />}
-        {screen === "settings" && <Join />}
+        {screen === "settings" && <Settings />}
+        {route?.screen === "plugin" && joined && <PluginScreen id={route.id} />}
       </main>
     </div>
   );

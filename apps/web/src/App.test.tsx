@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { App, parseRoute } from "./App.tsx";
 import { useDesk } from "./store.ts";
 import { FakeEventSource } from "./test-setup.ts";
-import { ash, bob, deskState, fakeDesk, task } from "./testing.ts";
+import { ash, bob, deskState, fakeDesk, pluginInfo, task } from "./testing.ts";
 
 describe("the routes", () => {
   it("reads the hash routes of the design", () => {
@@ -29,6 +29,7 @@ describe("the app", () => {
       runs: [],
       logs: {},
       asks: {},
+      plugins: [],
     });
     window.location.hash = "";
   });
@@ -76,5 +77,38 @@ describe("the app", () => {
     });
     expect(screen.queryByRole("button", { name: /Fix the flaky checkout test/ })).toBeNull();
     expect(screen.getByRole("img", { name: "Nothing waiting" })).toBeTruthy();
+  });
+
+  it("shows a plugin's view in a frame filling the main area; its tile follows the plugins event", async () => {
+    const tally = pluginInfo("tally");
+    fakeDesk({
+      "GET /api/state": deskState(ash),
+      "GET /api/plugins": [tally],
+      "GET /api/tasks?box=inbox": [],
+      "GET /api/tasks?box=sent": [],
+      "GET /api/runs": [],
+    });
+    window.location.hash = "#/plugin/tally";
+    render(<App />);
+    act(() => FakeEventSource.last?.onopen?.());
+    await waitFor(() => expect(document.querySelector("iframe")).not.toBeNull());
+    const view = document.querySelector("iframe") as HTMLIFrameElement;
+    expect(view.title).toBe("Tally");
+    expect(view.getAttribute("src")).toBe("/plugins/tally/view/index.html");
+    expect(view.parentElement?.className).toBe("plugin");
+    expect(screen.getByRole("link", { name: "Tally" }).className).toContain("on");
+
+    // Switched off (here, or in another window): its tile and its screen go.
+    act(() => FakeEventSource.last?.emit("plugins", [{ ...tally, enabled: false }]));
+    expect(screen.queryByRole("link", { name: "Tally" })).toBeNull();
+    expect(document.querySelector("iframe")).toBeNull();
+  });
+
+  it("shows no plugin tiles before joining", async () => {
+    fakeDesk({ "GET /api/state": deskState(null), "GET /api/plugins": [pluginInfo("tally")] });
+    render(<App />);
+    act(() => FakeEventSource.last?.onopen?.());
+    await waitFor(() => expect(useDesk.getState().plugins).toHaveLength(1));
+    expect(screen.queryByRole("link", { name: "Tally" })).toBeNull();
   });
 });

@@ -135,6 +135,43 @@ svg.i.fill{fill:currentColor}
 .talk .answer{display:flex;align-items:flex-end;gap:8px}.talk .answer p{flex:1}
 .asker .say .field{height:44px;border-radius:16px;font-size:14px}.asker .say .round{width:44px;height:44px}
 .top .reason{flex:1}
+
+/* added with the screens (unit S6): Settings, joined; a plugin's tile and screen */
+.wells{display:flex;flex-direction:column;gap:18px}
+.me{display:flex;align-items:center;gap:24px}
+.portrait{position:relative;flex:none;display:grid}
+.face.large{width:96px;height:96px}.face.large svg{width:64px;height:64px}
+.portrait .dice{position:absolute;right:-6px;bottom:-2px}
+.mine{flex:1;min-width:0;display:flex;flex-direction:column;gap:12px}
+.colours{display:flex;gap:9px}
+.colour{width:28px;height:28px;border-radius:50%;border-width:2px;box-shadow:var(--drop-small);display:grid;place-items:center;box-sizing:border-box}
+.colour .i{width:16px;height:16px;stroke-width:3.2}
+.hubline{display:flex;align-items:center;gap:10px}
+.linked{flex:none;width:14px;height:14px;border-radius:50%;background:var(--red);border:2px solid var(--ink);box-sizing:border-box}.linked.on{background:var(--mint)}
+.agents{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.agent{min-height:82px;padding:10px 8px;border-radius:var(--r-tile);background:var(--paper);box-shadow:var(--drop-small);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;text-align:center;box-sizing:border-box}
+.agent.on{background:var(--mint)}.agent .name{font:400 16px/1.15 var(--font-title)}.agent .note{font:800 11px/1.3 var(--font-body)}
+.pair-fields{display:flex;gap:16px}.pair-fields>.field:first-child{flex:1}
+.perms{height:44px;display:flex;align-items:center;gap:8px}
+.items{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:10px}
+.item{display:flex;flex-wrap:wrap;align-items:center;column-gap:10px;row-gap:6px;min-height:32px;font:700 14px var(--font-body)}
+.item>.i{width:20px;height:20px;color:var(--line)}
+.item .what{flex:1;min-width:0}.item .what small{margin-left:4px;font:800 11px var(--font-body);color:var(--text-dim)}
+.item .trouble{flex-basis:100%;margin:0 0 0 46px;color:var(--red);font:700 13px/1.4 var(--font-body)}
+.picture{flex:none;width:36px;height:36px;border-radius:11px;border-width:2px;background:var(--paper);box-shadow:var(--drop-small);display:grid;place-items:center;box-sizing:border-box}
+.picture svg{width:26px;height:26px}.picture .i{width:20px;height:20px}
+.more{height:40px;border-radius:14px;background:transparent;border-style:dashed;border-color:var(--line);box-shadow:none;color:var(--line);display:grid;place-items:center;box-sizing:border-box}
+.switch{flex:none;position:relative;width:46px;height:26px;border-radius:13px;background:var(--card-dim);border:2px solid var(--ink);box-shadow:var(--drop-small);box-sizing:border-box}
+.switch .knob{position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:var(--paper);border:2px solid var(--ink);box-sizing:border-box}
+.switch.on{background:var(--mint)}.switch.on .knob{left:22px}
+.adding{display:flex;align-items:center;gap:10px}
+.adding .in{flex:1;height:44px;padding:0 14px;border-radius:14px;background:var(--well);border:2px solid var(--line-dim);color:var(--text);font:600 15px var(--font-body);display:flex;align-items:center;box-sizing:border-box}
+.adding .round{width:44px;height:44px}.adding .round .i{width:22px;height:22px;stroke-width:3}
+.tile .i{width:32px;height:32px}
+.tally{height:84px;padding:0 14px;border-radius:20px;background:var(--card);display:flex;align-items:center;gap:12px}
+.tally .side{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+.tally .name{font:400 19px/1.15 var(--font-title);letter-spacing:.2px}
+.counts{display:flex;gap:8px}
 </style>
 </head>
 <body>
@@ -165,10 +202,14 @@ svg.i.fill{fill:currentColor}
   <symbol id="refresh" viewBox="0 0 24 24"><path d="M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4"/><path d="M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4"/></symbol>
   <symbol id="trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6"/><path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12"/><path d="M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3"/></symbol>
   <symbol id="use" viewBox="0 0 24 24"><path d="M10 12h10M10 12l4 4M10 12l4 -4M4 4v16"/></symbol>
+  <symbol id="bolt" viewBox="0 0 24 24"><path d="M13 3v7h6l-8 11v-7H5l8-11"/></symbol>
+  <symbol id="dice" viewBox="0 0 24 24"><path d="M3 5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="8.5" cy="8.5" r=".6" fill="currentColor"/><circle cx="15.5" cy="8.5" r=".6" fill="currentColor"/><circle cx="15.5" cy="15.5" r=".6" fill="currentColor"/><circle cx="8.5" cy="15.5" r=".6" fill="currentColor"/><circle cx="12" cy="12" r=".6" fill="currentColor"/></symbol>
+  <symbol id="puzzle" viewBox="0 0 24 24"><path d="M4 7h3a1 1 0 0 0 1-1v-1a2 2 0 0 1 4 0v1a1 1 0 0 0 1 1h3a1 1 0 0 1 1 1v3a1 1 0 0 0 1 1h1a2 2 0 0 1 0 4h-1a1 1 0 0 0-1 1v3a1 1 0 0 1-1 1h-3a1 1 0 0 1-1-1v-1a2 2 0 0 0-4 0v1a1 1 0 0 1-1 1h-3a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1h1a2 2 0 0 0 0-4h-1a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1"/></symbol>
 
   <symbol id="r-inbox" viewBox="0 0 48 48"><g fill="none" stroke="#16131f" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M27 8H17a9 9 0 0 0-9 9v14a9 9 0 0 0 9 9h14a9 9 0 0 0 9-9v-8"/><path d="M15 23h9M15 31h15"/></g></symbol>
   <symbol id="r-dash" viewBox="0 0 48 48"><g fill="none" stroke="#16131f" stroke-width="3" stroke-linejoin="round"><rect x="8" y="8" width="14" height="17" rx="3.5"/><rect x="27" y="8" width="13" height="8" rx="3.5" fill="#a5d8ff"/><rect x="8" y="30" width="14" height="10" rx="3.5" fill="#a5d8ff"/><rect x="27" y="21" width="13" height="19" rx="3.5"/></g></symbol>
   <symbol id="r-sent" viewBox="0 0 48 48"><g fill="none" stroke="#16131f" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M24 30V14"/><path d="M24 6l-6 10h12z" fill="#16131f"/><circle cx="24" cy="36" r="5.5" fill="#ff9a1f"/></g></symbol>
+  <symbol id="r-tally" viewBox="0 0 48 48"><g fill="none" stroke="#16131f" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="9" width="34" height="30" rx="7" fill="#a5d8ff"/><path d="M15 17v14M21 17v14M27 17v14M33 17v14"/><path d="M12 29l24-10"/></g></symbol>
   <symbol id="r-set" viewBox="0 0 48 48"><g fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M10 15h28M10 24h28M10 33h28"/><circle cx="30" cy="15" r="4.5" fill="#3b3271"/><circle cx="17" cy="24" r="4.5" fill="#3b3271"/><circle cx="27" cy="33" r="4.5" fill="#3b3271"/></g></symbol>
 
   <!-- three scribble faces; the app draws these from a seed (see the plan) -->
@@ -551,6 +592,67 @@ svg.i.fill{fill:currentColor}
   <div class="main" style="flex-direction:row;align-items:flex-start;gap:40px;justify-content:center">
     <div class="grid" style="grid-template-columns:330px"><div class="run empty"></div></div>
     <div class="grid" style="grid-template-columns:330px"><div class="run sticker press"><div class="state going"><span class="dots"><b></b><b></b><b></b></span><span class="dot"></span></div><h4>Speed up the search page</h4><div class="face small" style="background:var(--yellow)"><svg><use href="#f2"/></svg></div></div></div>
+  </div>
+</div>
+
+<!-- ───────────── 16. Settings ───────────── -->
+<div class="label">16 · Settings, joined: one column of wells (You, Hub, Agent, Folders, Plugins); the page scrolls</div>
+<div class="screen" style="height:1170px">
+  <nav class="rail">
+    <div class="tile sticker press inbox"><svg><use href="#r-inbox"/></svg></div>
+    <div class="tile sticker press"><svg><use href="#r-dash"/></svg></div>
+    <div class="tile sticker press"><svg><use href="#r-sent"/></svg></div>
+    <div class="tile sticker press"><svg><use href="#r-tally"/></svg></div>
+    <div class="tile sticker press quiet" style="background:var(--mint);border-color:var(--ink);box-shadow:var(--drop);color:var(--ink)"><svg style="--knob:var(--mint)"><use href="#r-set"/></svg></div>
+  </nav>
+  <div class="main">
+    <div class="wells">
+      <section class="well settings"><h2>You</h2>
+        <div class="me">
+          <span class="portrait"><div class="face large" style="background:var(--yellow)"><svg><use href="#f2"/></svg></div><span class="sq small sticker press dice"><svg class="i"><use href="#dice"/></svg></span></span>
+          <div class="mine">
+            <div class="field">Name<div class="in">Lady Allady</div></div>
+            <div class="colours"><span class="colour sticker press" style="background:var(--lilac)"></span><span class="colour sticker press" style="background:var(--yellow)"><svg class="i"><use href="#check"/></svg></span><span class="colour sticker press" style="background:var(--pink)"></span><span class="colour sticker press" style="background:var(--peach)"></span><span class="colour sticker press" style="background:var(--aqua)"></span><span class="colour sticker press" style="background:var(--mint)"></span><span class="colour sticker press" style="background:var(--sky)"></span></div>
+          </div>
+        </div>
+      </section>
+      <section class="well settings"><h2>Hub</h2><p class="line hubline" style="margin:0;font:700 15px var(--font-body)"><span class="linked on"></span>http://hub.example:4500</p></section>
+      <section class="well settings"><h2>Agent</h2>
+        <div class="agents"><div class="agent sticker press on"><svg class="i"><use href="#bot"/></svg><span class="name">Claude Code</span><span class="note">2.1.332</span></div><div class="agent sticker dull"><svg class="i"><use href="#bot"/></svg><span class="name">Codex</span><span class="note">codex was not found on PATH.</span></div></div>
+        <div class="pair-fields"><div class="field">Model<div class="in">default</div></div><div class="field">Permission<div class="perms"><span class="chip press"><svg class="i"><use href="#lock"/></svg></span><span class="chip sky press"><svg class="i"><use href="#pencil"/></svg></span><span class="chip press"><svg class="i"><use href="#bolt"/></svg></span></div></div></div>
+      </section>
+      <section class="well settings"><h2>Folders</h2>
+        <ul class="items"><li class="item"><svg class="i"><use href="#folder"/></svg><span class="what">~/github/shop-web</span><span class="sq small sticker press"><svg class="i"><use href="#x"/></svg></span></li><li class="item"><svg class="i"><use href="#folder"/></svg><span class="what">~/github/feed-service</span><span class="sq small sticker press"><svg class="i"><use href="#x"/></svg></span></li></ul>
+        <div class="more sticker press"><svg class="i"><use href="#plus"/></svg></div>
+      </section>
+      <section class="well settings"><h2>Plugins</h2>
+        <ul class="items">
+          <li class="item"><span class="picture sticker"><svg><use href="#r-tally"/></svg></span><span class="what">Tally <small>0.1.0</small></span><span class="switch on"><span class="knob"></span></span><span class="sq small sticker press"><svg class="i"><use href="#x"/></svg></span></li>
+          <li class="item"><span class="picture sticker"><svg class="i"><use href="#puzzle"/></svg></span><span class="what">Standup <small>0.2.0</small></span><span class="switch on"><span class="knob"></span></span><span class="sq small sticker press"><svg class="i"><use href="#x"/></svg></span><p class="trouble">activate did not finish in 10 s.</p></li>
+        </ul>
+        <div class="adding"><div class="in" style="color:var(--line-dim)">/path/to/a/plugin</div><div class="round go sticker press"><svg class="i"><use href="#plus"/></svg></div></div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<!-- ───────────── 17. A plugin's screen ───────────── -->
+<div class="label">17 · A plugin's screen: its tile below Sent (its own icon, or the puzzle piece); its page fills the main area (here Tally, linking the tokens)</div>
+<div class="screen">
+  <nav class="rail">
+    <div class="tile sticker press inbox"><svg><use href="#r-inbox"/></svg></div>
+    <div class="tile sticker press"><svg><use href="#r-dash"/></svg></div>
+    <div class="tile sticker press"><svg><use href="#r-sent"/></svg></div>
+    <div class="tile sticker press on"><svg><use href="#r-tally"/></svg></div>
+    <div class="tile sticker press"><svg class="i"><use href="#puzzle"/></svg></div>
+    <div class="tile sticker press quiet"><svg><use href="#r-set"/></svg></div>
+  </nav>
+  <div class="main">
+    <div class="grid">
+      <div class="tally sticker"><div class="face" style="background:var(--lilac)"><svg><use href="#f1"/></svg></div><div class="side"><span class="name">BobBobber</span><div class="counts"><span class="chip"><svg class="i"><use href="#edit"/></svg>4</span><span class="chip mint"><svg class="i"><use href="#coin"/></svg>$2.31</span></div></div></div>
+      <div class="tally sticker"><div class="face" style="background:var(--yellow)"><svg><use href="#f2"/></svg></div><div class="side"><span class="name">Lady Allady</span><div class="counts"><span class="chip"><svg class="i"><use href="#edit"/></svg>2</span><span class="chip mint"><svg class="i"><use href="#coin"/></svg>$0.84</span></div></div></div>
+      <div class="tally sticker"><div class="face" style="background:var(--pink)"><svg><use href="#f3"/></svg></div><div class="side"><span class="name">Keymaster99</span><div class="counts"><span class="chip"><svg class="i"><use href="#edit"/></svg>1</span><span class="chip mint"><svg class="i"><use href="#coin"/></svg>$0.00</span></div></div></div>
+    </div>
   </div>
 </div>
 

@@ -1,7 +1,7 @@
 import { mkdirSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { type PluginInfo, PluginManifest, type PluginSetting } from "@spot/core";
+import { DUPLICATE_PLUGIN, type PluginInfo, PluginManifest, type PluginSetting } from "@spot/core";
 import { HttpError, parse } from "../errors.ts";
 import { inside } from "../static.ts";
 import { type PluginHost, PluginRuntime } from "./api.ts";
@@ -22,7 +22,7 @@ import { type PluginHost, PluginRuntime } from "./api.ts";
  */
 
 export const MANIFEST = "spot-plugin.json";
-export const DUPLICATE = "another plugin has this id";
+export const DUPLICATE = DUPLICATE_PLUGIN;
 
 /** How long `activate` and `deactivate` may take. */
 const ACTIVATE_MS = 10_000;

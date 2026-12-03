@@ -1,6 +1,7 @@
 import type {
   AgentInfo,
   AskLine,
+  Avatar,
   DefinitionOfDone,
   DeskEventName,
   DeskState,
@@ -8,6 +9,8 @@ import type {
   FolderList,
   LogLine,
   Permission,
+  Person,
+  PluginInfo,
   Run,
   Settings,
   SettingsPatch,
@@ -116,6 +119,12 @@ export const api = {
       under === undefined ? "/api/folders" : `/api/folders?under=${encodeURIComponent(under)}`,
     ),
   agents: () => call<AgentInfo[]>("GET", "/api/agents"),
+  patchMe: (body: { name?: string; avatar?: Avatar }) => call<Person>("PATCH", "/api/me", body),
+  plugins: () => call<PluginInfo[]>("GET", "/api/plugins"),
+  addPlugin: (path: string) => call<PluginInfo>("POST", "/api/plugins", { path }),
+  switchPlugin: (pluginId: string, enabled: boolean) =>
+    call<PluginInfo>("PATCH", `/api/plugins/${id(pluginId)}`, { enabled }),
+  removePlugin: (pluginId: string) => call<void>("DELETE", `/api/plugins/${id(pluginId)}`),
 };
 
 const eventNames: DeskEventName[] = ["state", "task", "run", "log", "ask", "plugins"];

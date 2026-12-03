@@ -1,10 +1,20 @@
-import type { AskLine, DeskEventName, DeskState, LogLine, Person, Run, Task } from "@spot/core";
+import type {
+  AskLine,
+  DeskEventName,
+  DeskState,
+  LogLine,
+  Person,
+  PluginInfo,
+  Run,
+  Task,
+} from "@spot/core";
 import { create } from "zustand";
 import { api, listen } from "./api.ts";
 
 /*
  * What the screens know: the desk's state (me, the hub, people, signals), the two boxes, my runs,
- * and the logs and ask transcripts a screen has opened, kept current from the desk's event stream.
+ * the plugins, and the logs and ask transcripts a screen has opened, kept current from the desk's
+ * event stream.
  */
 
 export type Desk = {
@@ -24,7 +34,9 @@ export type Desk = {
   logs: Record<string, LogLine[]>;
   /** The ask transcript of each task a screen has opened (`loadAsks`), oldest line first. */
   asks: Record<string, AskLine[]>;
-  /** Reads the state, and the boxes, runs and opened logs and transcripts when joined. */
+  /** The desk's plugins, as `GET /api/plugins` lists them. */
+  plugins: PluginInfo[];
+  /** Reads the state and the plugins, and the boxes, runs and opened logs and transcripts when joined. */
   load: () => Promise<void>;
   /** Applies one event of the stream. */
   take: (event: DeskEventName, data: unknown) => void;
@@ -125,16 +137,32 @@ export const useDesk = create<Desk>((set, get) => ({
   runs: [],
   logs: {},
   asks: {},
+  plugins: [],
 
   async load() {
-    const state = await api.state();
+    // The screens work without the plugins' list: a desk that cannot give it shows no tiles.
+    const [state, plugins] = await Promise.all([
+      api.state(),
+      api.plugins().catch(() => get().plugins),
+    ]);
     if (!state.me) {
-      set({ state, inbox: [], sent: [], tasks: {}, seen: {}, runs: [], logs: {}, asks: {} });
+      set({
+        state,
+        plugins,
+        inbox: [],
+        sent: [],
+        tasks: {},
+        seen: {},
+        runs: [],
+        logs: {},
+        asks: {},
+      });
       return;
     }
     const [inbox, sent, runs] = await Promise.all([api.inbox(), api.sent(), api.runs()]);
     set((desk) => ({
       state,
+      plugins,
       inbox,
       sent,
       runs: newestRuns(runs),
@@ -153,6 +181,7 @@ export const useDesk = create<Desk>((set, get) => ({
     if (event === "state") get().setState(data as DeskState);
     else if (event === "task") get().putTask(data as Task);
     else if (event === "run") get().putRun(data as Run);
+    else if (event === "plugins") set({ plugins: data as PluginInfo[] });
     else if (event === "log") {
       const { runId, line } = data as { runId: string; line: LogLine };
       if (!get().logs[runId]) return;
@@ -172,7 +201,10 @@ export const useDesk = create<Desk>((set, get) => ({
     const was = get().state;
     set({ state });
     // Joined just now (here or in another window): the boxes can be read.
-    if (state.me && !was?.me) void get().load();
+    if (state.me && !was?.me)
+      void get()
+        .load()
+        .catch(() => {});
   },
 
   putTask(task) {

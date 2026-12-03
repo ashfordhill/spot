@@ -3,11 +3,13 @@ import { useMemo } from "react";
 
 /* A person's face (design section 8, "Faces"): their drawing in a circle of their colour. */
 
-export function Face({ avatar, small = false }: { avatar: Avatar; small?: boolean }) {
+type FaceProps = { avatar: Avatar; small?: boolean; large?: boolean };
+
+export function Face({ avatar, small = false, large = false }: FaceProps) {
   const inside = useMemo(() => ({ __html: avatarSvg(avatar) }), [avatar]);
   return (
     <span
-      className={small ? "face small" : "face"}
+      className={small ? "face small" : large ? "face large" : "face"}
       style={{ background: `var(--${avatar.colour})` }}
     >
       {/* biome-ignore lint/security/noDangerouslySetInnerHtml: avatarSvg draws it from the seed. */}

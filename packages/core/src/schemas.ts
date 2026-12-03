@@ -295,6 +295,9 @@ export const PluginManifest = z.object({
 });
 export type PluginManifest = z.infer<typeof PluginManifest>;
 
+/** The error of a plugin listed after another with the same id. */
+export const DUPLICATE_PLUGIN = "another plugin has this id";
+
 /** `POST /api/plugins`: the plugin's folder, an absolute path. */
 export const PluginAddBody = z.object({ path: z.string().trim().min(1) });
 export type PluginAddBody = z.infer<typeof PluginAddBody>;

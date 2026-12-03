@@ -10,6 +10,11 @@ export default defineConfig({
     host: "127.0.0.1",
     port: 4520,
     strictPort: true,
-    proxy: { "/api": desk, "/plugins": desk, "/spot-client.js": desk },
+    proxy: {
+      "/api": desk,
+      "/plugins": desk,
+      "/spot-client.js": desk,
+      "/spot-tokens.css": desk,
+    },
   },
 });

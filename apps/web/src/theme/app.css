@@ -1017,8 +1017,14 @@ a.proofrow:hover span:last-child {
   white-space: pre-wrap;
 }
 
-/* ── Settings ──────────────────────────────────────────────────────────────── */
+/* ── Settings: one column of wells ─────────────────────────────────────────── */
 
+.wells {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
 .well.settings {
   flex: none;
   width: 480px;
@@ -1046,7 +1052,9 @@ a.proofrow:hover span:last-child {
   font: 400 14px var(--font-title);
   color: var(--text-dim);
 }
-.field input {
+.field input,
+.field select,
+.adding input {
   height: 44px;
   padding: 0 14px;
   border-radius: 14px;
@@ -1057,10 +1065,13 @@ a.proofrow:hover span:last-child {
   box-sizing: border-box;
   outline: none;
 }
-.field input:focus {
+.field input:focus,
+.field select:focus,
+.adding input:focus {
   border-color: var(--line);
 }
-.field input::placeholder {
+.field input::placeholder,
+.adding input::placeholder {
   color: var(--line-dim);
 }
 .join {
@@ -1070,4 +1081,292 @@ a.proofrow:hover span:last-child {
   border-radius: var(--r-tile);
   background: var(--mint);
   font: 400 20px var(--font-title);
+}
+
+/* You: the face, large, with the dice on its edge; the name; the seven colours. */
+.me {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+.portrait {
+  position: relative;
+  flex: none;
+  display: grid;
+}
+.face.large {
+  width: 96px;
+  height: 96px;
+}
+.face.large svg {
+  width: 64px;
+  height: 64px;
+}
+.portrait .dice {
+  position: absolute;
+  right: -6px;
+  bottom: -2px;
+}
+.mine {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.colours {
+  display: flex;
+  gap: 9px;
+}
+.colour {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border-width: 2px;
+  box-shadow: var(--drop-small);
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+}
+.colour .i {
+  width: 16px;
+  height: 16px;
+  stroke-width: 3.2;
+}
+.colour.press:hover,
+.agent.press:hover {
+  box-shadow: 0 3px 0 var(--ink);
+}
+.colour.press:active {
+  box-shadow: var(--drop-small);
+}
+
+/* Hub: the address, and a dot: mint when the hub is reached, red when not. */
+.hubline {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.linked {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--red);
+  border: 2px solid var(--ink);
+  box-sizing: border-box;
+}
+.linked.on {
+  background: var(--mint);
+}
+.hubline .address {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Agent: a tile for each agent; the chosen one mint; one not installed dull, with why. */
+.agents {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+.agent {
+  min-height: 82px;
+  padding: 10px 8px;
+  border-radius: var(--r-tile);
+  background: var(--paper);
+  box-shadow: var(--drop-small);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  text-align: center;
+  box-sizing: border-box;
+}
+.agent.on {
+  background: var(--mint);
+}
+.agent .name {
+  font: 400 16px / 1.15 var(--font-title);
+}
+.agent .note {
+  font: 800 11px / 1.3 var(--font-body);
+  overflow-wrap: anywhere;
+}
+.agent.press:active,
+.agent.press:disabled:hover {
+  box-shadow: var(--drop-small);
+}
+.pair-fields {
+  display: flex;
+  gap: 16px;
+}
+.pair-fields > label {
+  flex: 1;
+  min-width: 0;
+}
+.perms {
+  height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Folders and plugins: a row each on the well; the ✕ at the end. */
+.items {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 10px;
+  row-gap: 6px;
+  min-height: 32px;
+  font: 700 14px var(--font-body);
+}
+.item > .i {
+  width: 20px;
+  height: 20px;
+  color: var(--line);
+}
+.item .what {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.item .what small {
+  margin-left: 4px;
+  font: 800 11px var(--font-body);
+  color: var(--text-dim);
+}
+/* A plugin that did not load: its error, in red, under its name. */
+.item .trouble {
+  flex-basis: 100%;
+  margin: 0 0 0 46px;
+  color: var(--red);
+  font: 700 13px / 1.4 var(--font-body);
+  overflow-wrap: anywhere;
+}
+.picture {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  border-width: 2px;
+  background: var(--paper);
+  box-shadow: var(--drop-small);
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+}
+.picture img {
+  width: 26px;
+  height: 26px;
+}
+.picture .i {
+  width: 20px;
+  height: 20px;
+}
+
+/* +: a dashed outline, as the new task card on Sent. */
+.more.sticker {
+  height: 40px;
+  border-radius: 14px;
+  background: transparent;
+  border-style: dashed;
+  border-color: var(--line);
+  box-shadow: none;
+  color: var(--line);
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+}
+.more.press:hover,
+.more.press:active {
+  box-shadow: none;
+}
+
+/* On and off: a track with a knob; on, the track is mint and the knob at the right. */
+.switch {
+  flex: none;
+  position: relative;
+  width: 46px;
+  height: 26px;
+  border-radius: 13px;
+  background: var(--card-dim);
+  border: 2px solid var(--ink);
+  box-shadow: var(--drop-small);
+  box-sizing: border-box;
+  transition: background-color 80ms;
+}
+.switch .knob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--paper);
+  border: 2px solid var(--ink);
+  box-sizing: border-box;
+  transition: left 80ms;
+}
+.switch.on {
+  background: var(--mint);
+}
+.switch.on .knob {
+  left: 22px;
+}
+
+/* Adding a plugin: its folder's path, and + beside it, as the field to say something has ↑. */
+.adding {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.adding input {
+  flex: 1;
+  min-width: 0;
+}
+.adding .round {
+  width: 44px;
+  height: 44px;
+}
+.adding .round .i {
+  width: 22px;
+  height: 22px;
+  stroke-width: 3;
+}
+
+/* ── a plugin's screen: its page fills the main area, with no frame of its own ── */
+
+main.plugin {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+}
+/* 2 px to the left, so the page's dots fall on the desk's (the main area starts at 112 px). */
+main.plugin .view {
+  flex: 1;
+  display: block;
+  margin-left: -2px;
+  border: 0;
+}
+.tile img {
+  width: 42px;
+  height: 42px;
+}
+.tile svg.i {
+  width: 32px;
+  height: 32px;
 }
