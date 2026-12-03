@@ -355,3 +355,87 @@ For the next person
 - S6: `settings/Join.tsx` is the stand-in to replace; the rail has no plugin tiles yet.
 - The screenshots were taken with a seed script outside the repository: two more people joined
   through the hub's `POST /join` and sent and moved tasks with their tokens.
+
+## 2026-12-03 · S5: the screens, part two (dashboard, a run, the ask panel, the rest of Sent)
+
+What changed
+- `apps/web/src/dashboard/Dashboard.tsx` (`dashboardOrder`), `run/Run.tsx` (`RunScreen` at
+  `#/run/<id>`), and in `parts/`: `Proofs.tsx` (the four proofs' icons and words, moved out of the
+  task box; `proofRows`, `proofHref`), `useBottom.ts` (keeps a well at its bottom unless scrolled
+  up), `RunTile` and the small spot on a running `TaskTile` in `StateTile.tsx`, and `Box`'s
+  `aside` (a second box on the right edge; the two are one dialog, `.pair`).
+- `taskbox/TaskBox.tsx`: the ask panel in receive; `revise`; look's "Prompt as run", the result
+  with its proof chips and the bin. Compose and revise share `useDraft` and `DraftFields`.
+- `sent/Sent.tsx`: a sent-back card opens revise, any other look; running tiles show `needs`.
+- `store.ts`: `runs`, `tasks` (every task heard of), `logs` and `asks` (for each run or task a
+  screen opened, read again when the stream reconnects), `putRun`, `loadLog`, `loadAsks`.
+  `api.ts`: the run, ask, revise and withdraw routes.
+- `design/mockup.html`: screens 10 to 15 (a run's refusal; proofs with check again and done by
+  hand; the ask panel; revise; look when done; no runs and the small spot on Sent). Fixed in the
+  mock: S4's `.field` rule had pushed screen 4's say-field text to the top centre.
+- E2E: `e2e/runs.spec.ts`; the helpers moved to `e2e/helpers.ts`. `chooseFolder` matches names
+  exactly, since a saved folder's row (`~/projects/feed-service`) also matched the old names.
+- `docs/guide.md`: following a run in the screens. `docs/plugins.md` unchanged: every route the
+  screens use is in it. No new dependency.
+
+How it was checked
+- `pnpm check`: Biome clean, type checks, 311 tests (web 64: the dashboard's order, latest run
+  per task, every state's tile, the missing proof's icon, the empty outline; the run's log loading
+  and following, the bar, proof rows yellow and mint and opening, check again and done by hand,
+  allow and refuse, Enter and Shift+Enter, the field hidden when done, the error when failed, a
+  late answer not undoing a newer event; the ask panel; revise sending the changed fields and
+  withdrawing; look; Sent's spot; the store's runs, logs and asks).
+- `pnpm test:e2e`: 10 tests (7 new, by mouse) passed on three runs in a row, about 14 s each.
+- `pnpm --filter @spot/web build`.
+- By mouse in Chromium at 1440×900 against `pnpm demo --fake` (homes and `HOME` under /tmp),
+  seeded through the hub and desk APIs with one run in each state: every screen of the brief.
+  Measured against the mock's screen 4: bar, chips, tiles, face, log well, side column, slots,
+  proof rows and say field have the mock's sizes. Two things differed and were changed: the say
+  button was dull with an empty field (the mock draws it bright) and the field was 51 px, not 54.
+- 2,000 lines: 2,000 rows put into a run's log in `desk.db`. The run screen showed them in
+  140 ms with no long task, scrolled at 60 frames a second, stayed where it was when scrolled up
+  while lines came, and followed the bottom of a `[slow]` run's 2,000-line log.
+- Screenshots are in the visual record under 2026-12-03.
+
+Decided here (the design says nothing)
+- The brief's `[noproof]` with "pull request merged" cannot become done by "check again": the
+  scripted agent names no pull request then, so there is nothing to check. The e2e uses no mark
+  (it names one; the checker reads OPEN until `MERGED` is written), as S3's test does. Done by
+  hand is covered by a unit test.
+- Dashboard: the latest run of each task (as `signals.dashboard` counts); newest first within
+  each part of the order. The empty outline is a dashed `.run` with no spot, named "No runs" for
+  screen readers only. A needs-proof tile shows the first missing proof's chip icon.
+- A run: the model chip shows the agent's id when no model is known. The refusal slip sits at the
+  end of the log well (it is not a log line), with round ✓ "Allow" and ✕ "Refuse". Proof rows come
+  from the task's Definition of Done, one for each proof (a row for each file handed back); a
+  proof not given yet is a yellow row. A met file opens through `/api/files/<id>`. Check again
+  and done by hand are small paper squares (refresh, check) under the rows. The prompt that was
+  run is under "Prompt", left out when empty; the summary is under "Summary"; the error is on a
+  red-edged slip. Stop shows until the run is done, failed or stopped. What the desk refuses is
+  said on a slip above the field; the words stay in it.
+- Log lines from the stream are added once an animation frame. A move's answer (stop, allow, check,
+  done by hand) is put in the store only when no `run` event changed the run meanwhile: the desk
+  answers after telling the hub, by which time the run may have gone on.
+- The ask panel: 360 px, 26 px shorter than the box at each end, its left edge under the box's;
+  my lines are orange slips on the right, answers plain text in the well with the hopping dots
+  while written and a small "use" square once finished. "Use" puts the answer under the prompt
+  after a blank line (it does not replace what was written). It asks with the chosen agent, by the
+  run's model rule; its send button ("Send the question") is dull while an answer is written. It
+  closes while sending back.
+- Revise: the top row is the reason slip and the receiver's face. The bin is a red round button;
+  withdrawing asks nothing. ▶ is dull only without a title or Definition of Done, or while a file
+  uploads.
+- Look: "Prompt as run" and "Summary" are plain slots; the result's proofs are mint chips (yellow
+  when not met, as after done by hand) that open the pull request, link or file.
+- Sent's running tile is named "running: needs input" (or permission, proof) when it has the spot.
+
+For the next person
+- S6: Settings is still `settings/Join.tsx`; no plugin tiles yet. The run screen and the ask
+  panel use only routes in `docs/plugins.md`.
+- Not built, as the design names no control for it: the receiver sending back a failed or stopped
+  task (the table allows it). After the desk restarts, a needs-input run's question is a `note`
+  line (the desk writes it so), not the cream slip.
+- `testing.ts` has `run()`; `useDesk.getState().take("log" | "ask" | "run", …)` speaks for the
+  stream in unit tests (log lines land on the next frame: use `waitFor`).
+- E2E files run in name order (`runs` before `tasks`) on the same desks: each test leaves Ash's
+  inbox empty and nothing of Bob's sent back. Ash's `fake-pr-state` holds `MERGED` after `runs`.
