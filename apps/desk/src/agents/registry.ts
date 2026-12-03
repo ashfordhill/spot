@@ -16,22 +16,32 @@ export function builtInAgents(env: NodeJS.ProcessEnv = process.env): AgentAdapte
 }
 
 export class AgentRegistry {
-  private readonly adapters = new Map<string, AgentAdapter>();
+  /** For each id, the adapters registered with it; the last one is in use. */
+  private readonly adapters = new Map<string, AgentAdapter[]>();
 
   constructor(adapters: AgentAdapter[] = []) {
     for (const adapter of adapters) this.register(adapter);
   }
 
-  register(adapter: AgentAdapter): void {
-    this.adapters.set(adapter.id, adapter);
+  /**
+   * Adds an agent; one with the id of another takes its place. Returns a function that takes it
+   * away again (a plugin switched off), so the one it replaced is back.
+   */
+  register(adapter: AgentAdapter): () => void {
+    this.adapters.set(adapter.id, [...(this.adapters.get(adapter.id) ?? []), adapter]);
+    return () => {
+      const left = (this.adapters.get(adapter.id) ?? []).filter((one) => one !== adapter);
+      if (left.length > 0) this.adapters.set(adapter.id, left);
+      else this.adapters.delete(adapter.id);
+    };
   }
 
   list(): AgentAdapter[] {
-    return [...this.adapters.values()];
+    return [...this.adapters.values()].flatMap((stack) => stack.slice(-1));
   }
 
   get(id: string): AgentAdapter | null {
-    return this.adapters.get(id) ?? null;
+    return this.adapters.get(id)?.at(-1) ?? null;
   }
 
   /** Each agent, whether it can be used, and its models (`GET /api/agents`). */

@@ -1,10 +1,101 @@
 # Plugins and the desk API
 
 A plugin is trusted code. It runs with your own rights, like an editor extension: it can use the
-whole desk API and your agents. Add only plugins you would run yourself.
+whole desk API and your agents, read and write your files, and start programs. There is no
+sandbox. Add only plugins you would run yourself.
 
-The desk's HTTP API is the plugin API: the screens use nothing a plugin cannot. This page lists the
-API as it is now; how to write a plugin will be described here when the desk can load them.
+The desk's HTTP API is the plugin API: the screens use nothing a plugin cannot. This page says
+what a plugin is, then lists the API, then walks through the example, `plugins/tally`.
+
+## A plugin
+
+A plugin is a folder with a `spot-plugin.json`:
+
+```json
+{ "id": "tally", "name": "Tally", "version": "0.1.0",
+  "icon": "icon.svg", "view": "view/index.html", "main": "main.js" }
+```
+
+- `id`: lowercase letters, digits and dashes. Its routes and files are under `/plugins/<id>/`.
+- `name`, `version`: shown in Settings.
+- `icon`, `view`, `main`: files of the plugin, named from its folder (none may lead out of it).
+  Each may be left out.
+
+The desk finds plugins in two places: every folder in `<SPOT_HOME>/plugins/` (looked at when the
+desk starts), and every folder added by its path (Settings, or `POST /api/plugins`), kept in
+`Settings.plugins`. They are listed in that order: the plugins folder's by name, then the added
+ones as they were added.
+
+- A plugin is on when it is found or added. Switching it off (Settings, or
+  `PATCH /api/plugins/:id`) is kept in `Settings.plugins`, so it stays off when the desk starts
+  again.
+- A plugin added by its path can be removed (`DELETE /api/plugins/:id`). One in the plugins folder
+  can only be switched off; take its folder out of `<SPOT_HOME>/plugins/` to remove it.
+- An id belongs to the first plugin listed with it. Another plugin with the same id is listed with
+  the error "another plugin has this id" and is not loaded. `PATCH` and the plugin's routes and
+  files go to the first; `DELETE` removes the last one listed that was added by its path, so a
+  second copy goes before the first.
+- A plugin that cannot be read (no `spot-plugin.json`, not JSON, a field that is not right, a file
+  that is not there) or whose `main` throws while loading is listed with its error, in red in
+  Settings, and does not stop the desk. Switching it off and on again gives it another try.
+- A plugin's files are served at `/plugins/<id>/<file>`: `/plugins/tally/view/index.html`,
+  `/plugins/tally/icon.svg`. A path that leads out of the folder (`..`, or a link to a file
+  outside it) is refused with 403.
+
+### The two halves
+
+**`view`**: a page. The plugin gets a tile on the rail (its `icon`, or a puzzle piece when it has
+none) below Inbox, Dashboard and Sent, and a screen at `#/plugin/<id>`: the page in a frame that
+fills the main area. The page is served by the desk, from the desk's own address, so it can call
+the whole desk API with `fetch`, or through `/spot-client.js` (below). Link `/spot-tokens.css` to
+look like Spot: it holds Spot's colours, shapes, `.sticker`, `.well`, `.press` and its two fonts.
+The tile shows while the plugin is on and has no error.
+
+**`main`**: an ES module the desk imports when it starts and when the plugin is switched on. It
+exports `activate(spot)`, which may be async (the desk waits up to 10 s for it), and may export
+`deactivate()`, called when the plugin is switched off, removed, or the desk stops (5 s). After
+`deactivate`, the desk takes away every route, listener and agent the plugin added. The module is
+imported afresh each time it is switched on, so a changed `main` is used without restarting the
+desk (modules it imports itself are not).
+
+### The `spot` object
+
+What `activate(spot)` is given:
+
+| Member | What |
+| --- | --- |
+| `spot.api(method, path, body?)` | The desk API, called in-process through the same route handlers as HTTP: `await spot.api("GET", "/api/state")`. It gives the JSON answer (nothing for 204, a `Buffer` for bytes), and throws an `Error` with the desk's message and `status` when the desk refuses. `body` is sent as JSON, or as it is when it is a `Buffer` or `Uint8Array` (for `POST /api/files`). `/api/events` cannot be called: use `spot.on`. |
+| `spot.on(event, fn)` | `fn(data)` for each event of that name: the same events the screens get (below). Returns a function that stops it. |
+| `spot.agents.list()` | The agent adapters (design section 7): `{ id, name, check(), models(), start(options) }`. |
+| `spot.agents.start(options)` | Starts an agent and gives its `AgentSession` (`events`, `send(text)`, `stop()`). `options` are the adapter's `StartOptions` with `cwd` and `prompt` required; `agent` (default: the settings' agent), `permission` (the settings'), `model` (the settings' for the settings' agent, else the agent's own), `extraDirs` (`[]`), `resume` (null) and `allow` (`[]`) may be left out. |
+| `spot.agents.register(adapter)` | Adds an agent of the plugin's own. It shows in `GET /api/agents` and in Settings, and runs tasks like any other. One with the id of another takes its place until the plugin is switched off. |
+| `spot.route(method, path, handler)` | Adds a route at `/plugins/<id>/api/<path>`. A part of the path written `:name` matches any one part and is given in `request.params.name`. The handler gets Fastify's `request` and `reply`; what it returns is the answer (an object as JSON; nothing as 204). An error it throws answers `{ error }` with the error's `statusCode` (500 when it has none). |
+| `spot.home` | `<SPOT_HOME>/plugin-data/<id>`: a folder of the plugin's own for its data. It is made before `activate`. |
+| `spot.log(text)` | A line in the desk's output, as `[<id>] text`. |
+
+### `/spot-client.js`
+
+A small module the desk serves for a plugin's page:
+
+```html
+<link rel="stylesheet" href="/spot-tokens.css">
+<script type="module">
+  import { spot } from "/spot-client.js";
+  const state = await spot.get("/api/state");
+  const stop = spot.on("task", (task) => console.log(task.title));
+</script>
+```
+
+| Member | What |
+| --- | --- |
+| `spot.get(path)`, `spot.del(path)` | GET and DELETE. |
+| `spot.post(path, body)`, `spot.patch(path, body)` | POST and PATCH with a JSON body. |
+| `spot.on(event, fn)` | Follows the desk's event stream; `fn(data)` for each event of that name. Returns a function that stops it (the stream closes with the last one). |
+| `spot.tokens` | The address of the tokens stylesheet, `/spot-tokens.css`. |
+| `spot.face(avatar)` | A person's face, drawn as the screens draw it: the inside of a 40×40 `<svg>` (put it in an `<svg viewBox="0 0 40 40">` on a circle of `var(--<avatar.colour>)`). |
+
+Each request answers the desk's JSON (nothing for 204, a `Blob` for bytes) and throws an `Error`
+with the desk's message and `status` when the desk refuses.
 
 ## The desk API
 
@@ -13,12 +104,14 @@ The desk answers on `http://127.0.0.1:<SPOT_PORT>` (4510 by default), and only t
 noted; an empty body counts as none. Errors are `{ "error": string }`:
 
 - 400: the body, query or path is not right (the message says what).
-- 403: the hub refused the move (not yours, or not allowed in the task's status), or the request
-  came from a page that is not on this machine.
+- 403: the hub refused the move (not yours, or not allowed in the task's status), the request
+  came from a page that is not on this machine, a plugin's file path leads out of its folder, or
+  a plugin of the plugins folder was to be removed.
 - 404: no such task, run, file or route.
 - 409: `{ "error": "not joined" }` from the me, tasks, files and ask routes before the desk has
   joined a hub; `already joined` from `POST /api/join` after; a name that is taken; a run move
-  its state does not allow (below); a question while the last is still being answered.
+  its state does not allow (below); a question while the last is still being answered; a plugin
+  folder that is listed already.
 - 502: the hub cannot be reached, or did not answer in time.
 
 Other answers from the hub (401, 413) are passed on as they came.
@@ -53,10 +146,19 @@ Other answers from the hub (401, 413) are passed on as they came.
 | `GET /api/settings` | | `Settings` |
 | `PATCH /api/settings` | part of `Settings` | `Settings` |
 | `GET /api/folders?under=<path>` | | `{ path, parent, folders }` |
+| `GET /api/plugins` | | `PluginInfo[]`, in the order they are listed |
+| `POST /api/plugins` | `{ path }` | `PluginInfo`: the plugin in that folder, added and loaded |
+| `PATCH /api/plugins/:id` | `{ enabled }` | `PluginInfo`: switched on or off |
+| `DELETE /api/plugins/:id` | | 204: an added plugin removed |
 | `GET /api/events` | | server-sent events (below) |
+| `GET /spot-client.js` | | the module above |
+| `GET /spot-tokens.css` | | Spot's tokens stylesheet, with its fonts |
+| `GET /plugins/<id>/<file>` | | one of the plugin's files |
+| `/plugins/<id>/api/<path>` | | the plugin's own routes, while it is on |
 
-The shapes (`Person`, `Task`, `FileRef`, `Settings`, …) are in section 4 and 6 of
-[plan/design.md](plan/design.md) and, as zod schemas, in `packages/core/src/schemas.ts`.
+The shapes (`Person`, `Task`, `FileRef`, `Settings`, `PluginInfo`, …) are in section 4 and 6 of
+[plan/design.md](plan/design.md) and, as zod schemas, in `packages/core/src/schemas.ts`. The
+manifest is `PluginManifest` there.
 
 Notes:
 
@@ -69,6 +171,8 @@ Notes:
 - `PATCH /api/settings` takes any of `agent`, `model` (a name, or null for the agent's default),
   `permission` (`ask`, `edits`, `full`), `folders` and `plugins`. Any other key is refused (400).
   Each folder must be an absolute path to a folder that exists (400 otherwise); repeats are dropped.
+  Each plugin's `path` must be absolute (400 otherwise); the plugins are loaded, switched and
+  dropped to match at once, as the plugins routes do.
 - `GET /api/folders`: `under` defaults to the home folder; a relative path is read from the home
   folder. `folders` holds names (not paths) of the folders inside it, sorted by name, without files
   and without names that begin with a dot. `parent` is null at the top. A path that is not a
@@ -121,8 +225,22 @@ with the task: `me` (the question), then `agent` (the answer, `open` while it is
 ### Agents
 
 `GET /api/agents` lists `claude-code` (Claude Code) and `codex` (Codex), with `ok: false` and a
-`reason` when one is not installed, and the scripted agent `fake` when the desk was started with
-`SPOT_FAKE_AGENT=1`. `models` are the names its model can be set to.
+`reason` when one is not installed, the scripted agent `fake` when the desk was started with
+`SPOT_FAKE_AGENT=1`, and the agents plugins registered. `models` are the names its model can be
+set to.
+
+### Plugins
+
+`PluginInfo` is `{ id, name, version, path, enabled, icon, view, error }`: `icon` and `view` are
+addresses under `/plugins/<id>/` (null when the plugin has none, or cannot be read), `error` says
+why it is not loaded (null when it is, or is only switched off).
+
+- `POST /api/plugins` takes the folder's absolute path. 400 when it is not absolute or not a
+  folder; 409 when that folder is listed already. A folder whose manifest is wrong is still added
+  and listed with its error.
+- `PATCH /api/plugins/:id` switches the plugin with that id on or off; 404 when there is none.
+- `DELETE /api/plugins/:id` removes an added plugin with that id; 403 for one in the plugins
+  folder, 404 when there is none.
 
 ### Events
 
@@ -136,3 +254,46 @@ comes every 25 s to keep it open.
 | `run` | the `Run` | when a run started or changed |
 | `log` | `{ runId, line }` | when a line was added to a run's log |
 | `ask` | `{ taskId, line }` | when an ask line was added, or its text grew |
+| `plugins` | `PluginInfo[]`, as `GET /api/plugins` | when the list changed: a plugin added, removed, switched, or failing |
+
+A plugin's `spot.on` hears the same events, in the desk's own process.
+
+## A walk through `plugins/tally`
+
+Tally shows, for each person, how many tasks they sent me and what my runs for them cost. To try
+it, add it in Settings: in the Plugins well, write the folder's path
+(`/home/you/github/spot/plugins/tally`) and press `+`. Its tile comes on the rail.
+
+```
+plugins/tally/
+  spot-plugin.json     the manifest above
+  icon.svg             the rail tile's icon, drawn like Spot's: ink outline, one sky fill
+  main.js              the main half: one route
+  view/index.html      the view half: a page
+  view/tally.js        the page's script
+  view/tally.css       the page's own rules, on top of the tokens
+```
+
+**`main.js`** adds `GET /plugins/tally/api/totals`. It reads the state (me and the people), every
+task (`GET /api/tasks`) and my runs (`GET /api/runs`) through `spot.api`, and answers one row for
+each person: `{ person, tasks, costUsd }`, where `tasks` counts the tasks they sent me that they
+did not take back, and `costUsd` adds up the cost of my runs whose `from` is them. Everyone on
+the hub is there but me (I am there too once I have sent myself something); the most tasks first.
+
+```js
+export function activate(spot) {
+  spot.route("GET", "totals", () => totals(spot));
+}
+```
+
+**`view/index.html`** links `/spot-tokens.css`, so its page has Spot's dark desk, colours and
+fonts, then its own `tally.css` (the grid and card of Spot's Sent screen: 330 px cards, 22 px
+apart) and the module `tally.js`.
+
+**`view/tally.js`** imports `spot` from `/spot-client.js`, reads `/plugins/tally/api/totals`, and
+draws one sticker card for each row: the face (`spot.face(person.avatar)` on a circle of the
+person's colour), the name, the number of tasks on a paper chip, and the dollars on a mint chip,
+as the run screen's cost chip. It listens with `spot.on` for `task`, `run` and `state` events and
+reads the totals again, so the cards follow as tasks arrive and runs cost.
+
+Nothing in Tally is special to it: every call it makes is one this page lists.

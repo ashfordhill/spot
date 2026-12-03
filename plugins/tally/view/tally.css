@@ -1,0 +1,105 @@
+/*
+ * Tally looks like Spot: the tokens stylesheet (/spot-tokens.css) gives the colours, the fonts,
+ * the desk and the sticker; the numbers here are those of Spot's own grid of cards.
+ */
+
+main {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 30px 30px 30px 10px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, 330px);
+  gap: 22px;
+  align-content: start;
+}
+
+.tally {
+  height: 84px;
+  padding: 0 14px;
+  border-radius: 20px;
+  background: var(--card);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.tally.empty {
+  border: var(--edge) dashed var(--line-dim);
+  background: transparent;
+}
+
+.face {
+  flex: none;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  border: var(--edge) solid var(--ink);
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+}
+.face svg {
+  width: 34px;
+  height: 34px;
+}
+
+.side {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.name {
+  font: 400 19px / 1.15 var(--font-title);
+  letter-spacing: 0.2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.counts {
+  display: flex;
+  gap: 8px;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 10px;
+  background: var(--paper);
+  border: 2px solid var(--ink);
+  font: 800 12px var(--font-body);
+  color: var(--ink);
+  box-sizing: border-box;
+}
+.chip.mint {
+  background: var(--mint);
+}
+.i {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.slip {
+  margin: 0;
+  padding: 8px 14px;
+  border-radius: 14px;
+  background: var(--paper);
+  color: var(--ink);
+  font: 700 14px / 1.4 var(--font-body);
+}
+.slip.bad {
+  border: var(--edge) solid var(--red);
+}

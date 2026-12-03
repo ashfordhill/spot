@@ -1,0 +1,8 @@
+{
+  "id": "tally",
+  "name": "Tally",
+  "version": "0.1.0",
+  "icon": "icon.svg",
+  "view": "view/index.html",
+  "main": "main.js"
+}

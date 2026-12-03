@@ -271,6 +271,38 @@ export const PluginInfo = z.object({
 });
 export type PluginInfo = z.infer<typeof PluginInfo>;
 
+/** One of a plugin's files, named from its folder (`icon.svg`, `view/index.html`): no way out. */
+export const PluginFile = z
+  .string()
+  .min(1)
+  .refine(
+    (path) =>
+      !path.startsWith("/") &&
+      !/[\\\0]/.test(path) &&
+      !/^[a-z]:/i.test(path) &&
+      !path.split("/").includes(".."),
+    "A plugin's file is named from its own folder, with no way out of it.",
+  );
+
+/** A plugin's `spot-plugin.json` (design section 9). `icon`, `view` and `main` are optional. */
+export const PluginManifest = z.object({
+  id: z.string().regex(/^[a-z0-9-]+$/, "id is lowercase letters, digits and dashes."),
+  name: z.string().trim().min(1),
+  version: z.string().trim().min(1),
+  icon: PluginFile.optional(),
+  view: PluginFile.optional(),
+  main: PluginFile.optional(),
+});
+export type PluginManifest = z.infer<typeof PluginManifest>;
+
+/** `POST /api/plugins`: the plugin's folder, an absolute path. */
+export const PluginAddBody = z.object({ path: z.string().trim().min(1) });
+export type PluginAddBody = z.infer<typeof PluginAddBody>;
+
+/** `PATCH /api/plugins/:id`: on or off. */
+export const PluginPatchBody = z.object({ enabled: z.boolean() });
+export type PluginPatchBody = z.infer<typeof PluginPatchBody>;
+
 export const Signals = z.object({
   /** Waiting tasks sent to me. */
   inbox: z.number().int().nonnegative(),

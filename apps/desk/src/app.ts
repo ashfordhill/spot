@@ -1,6 +1,6 @@
 import { mkdirSync } from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   AskBody,
@@ -10,6 +10,8 @@ import {
   PatchMeBody,
   PermitBody,
   type Person,
+  PluginAddBody,
+  PluginPatchBody,
   RejectBody,
   ReviseBody,
   SayBody,
@@ -28,15 +30,17 @@ import { Events } from "./events.ts";
 import { checkFolders, listFolders } from "./folders.ts";
 import { HubClient, HubLink } from "./hub-client.ts";
 import { Mirror } from "./mirror.ts";
+import { Plugins } from "./plugins/loader.ts";
+import { clientScript, tokensSheet } from "./plugins/page.ts";
 import { fileChecker, ghChecker, type ProofChecker } from "./proofs.ts";
 import { type DeskContext, Runs } from "./runs.ts";
-import { hasScreens, sendStatic } from "./static.ts";
+import { hasScreens, sendFileIn, sendStatic } from "./static.ts";
 import { Store } from "./store.ts";
 
 /*
  * The desk (design section 6): the person's own server on 127.0.0.1. It speaks to the hub for
- * them, keeps the hub's people and tasks in memory, keeps its settings in `desk.db`, and serves
- * the screens. Its HTTP API is also the plugin API.
+ * them, keeps the hub's people and tasks in memory, keeps its settings in `desk.db`, runs their
+ * agents and plugins, and serves the screens. Its HTTP API is also the plugin API.
  */
 
 /** The hub's limit on a file. */
@@ -52,7 +56,7 @@ export type DeskOptions = {
   webDist?: string;
   /** How long to wait before following the hub again after the link is lost; 3 s (tests: less). */
   hubRetryMs?: number;
-  /** Where the desk says what happens to its link with the hub. Default: nowhere. */
+  /** Where the desk says what happens to its link with the hub and its plugins. Default: nowhere. */
   log?: (line: string) => void;
   /**
    * More agents, added to Claude Code, Codex and (when SPOT_FAKE_AGENT=1) the scripted agent. One
@@ -224,7 +228,17 @@ export async function buildDesk(options: DeskOptions): Promise<FastifyInstance> 
   // ends just after `close` began is kept alive (72 s) and holds the close up.
   const app = Fastify({ logger: false, forceCloseConnections: true });
 
-  app.addHook("preClose", async () => events.close());
+  const plugins = new Plugins(
+    { home, app, events, agents, settings: () => store.settings(), log },
+    (list) => store.patchSettings({ plugins: list }),
+    (list) => events.emit("plugins", list),
+  );
+
+  // Plugins are switched off while the desk can still answer them.
+  app.addHook("preClose", async () => {
+    await plugins.close();
+    events.close();
+  });
   app.addHook("onClose", async () => {
     await Promise.all([runs.close(), asks.close()]);
     await link?.stop();
@@ -415,7 +429,20 @@ export async function buildDesk(options: DeskOptions): Promise<FastifyInstance> 
   app.patch("/api/settings", async (request) => {
     const patch = parse(SettingsPatch, request.body ?? {});
     if (patch.folders) patch.folders = checkFolders(patch.folders);
-    return store.patchSettings(patch);
+    if (patch.plugins) {
+      const paths = new Set<string>();
+      patch.plugins = patch.plugins.flatMap(({ path, enabled }) => {
+        if (!isAbsolute(path))
+          throw new HttpError(400, `plugins: ${path} is not an absolute path.`);
+        const full = resolve(path);
+        if (paths.has(full)) return [];
+        paths.add(full);
+        return [{ path: full, enabled }];
+      });
+    }
+    store.patchSettings(patch);
+    if (patch.plugins) await plugins.sync();
+    return store.settings();
   });
 
   app.get<{ Querystring: { under?: unknown } }>("/api/folders", async (request) => {
@@ -426,12 +453,64 @@ export async function buildDesk(options: DeskOptions): Promise<FastifyInstance> 
     return listFolders(under || homedir(), homedir());
   });
 
+  // ── plugins (design section 9) ────────────────────────────────────────────
+
+  app.get("/api/plugins", async () => plugins.list());
+
+  app.post("/api/plugins", async (request) => plugins.add(parse(PluginAddBody, request.body).path));
+
+  app.patch<WithId>("/api/plugins/:id", async (request) =>
+    plugins.setEnabled(request.params.id, parse(PluginPatchBody, request.body).enabled),
+  );
+
+  app.delete<WithId>("/api/plugins/:id", async (request, reply) => {
+    await plugins.remove(request.params.id);
+    return reply.code(204).send();
+  });
+
+  type PluginPath = { Params: { id: string; "*": string } };
+
+  // A plugin's own routes, while it is on.
+  app.all<PluginPath>("/plugins/:id/api/*", async (request, reply) => {
+    const found = plugins.route(request.params.id, request.method, request.params["*"]);
+    if (!found) throw new HttpError(404, "Not found.");
+    (request as { params: unknown }).params = found.params;
+    const answer = await found.handler(request, reply);
+    if (reply.sent) return reply;
+    if (answer === undefined) return reply.code(204).send();
+    return answer;
+  });
+
+  // A plugin's own files.
+  app.get<PluginPath>("/plugins/:id/*", async (request, reply) => {
+    const folder = plugins.files(request.params.id);
+    if (!folder) throw new HttpError(404, "Not found.");
+    return sendFileIn(folder, request.params["*"], reply);
+  });
+
+  app.get("/spot-client.js", async (_request, reply) =>
+    reply
+      .header("content-type", "text/javascript; charset=utf-8")
+      .header("cache-control", "no-cache")
+      .send(clientScript()),
+  );
+
+  app.get("/spot-tokens.css", async (_request, reply) =>
+    reply
+      .header("content-type", "text/css; charset=utf-8")
+      .header("cache-control", "no-cache")
+      .send(tokensSheet()),
+  );
+
   // ── the event stream ──────────────────────────────────────────────────────
 
   app.get("/api/events", async (_request, reply) => {
     reply.hijack();
     events.add(reply.raw);
   });
+
+  // Last, once every route is there: a plugin's activate may call the desk API at once.
+  await plugins.start();
 
   return app;
 }
