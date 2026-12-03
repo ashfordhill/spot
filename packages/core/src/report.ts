@@ -121,15 +121,22 @@ function lastSpotLine(lines: string[]): number {
 }
 
 /**
- * The agent's words without its report: what comes before the last `SPOT:` line, with the blank
- * lines before the report dropped. The report is Spot's to read; a run's screen shows what it says
- * in other places (the summary, the question, the reason). Text with no report is given back as is.
+ * The agent's words without its report: the last `SPOT:` line and the report's fields after it
+ * (the lines parseReport reads) are taken out; words before and after them stay, a blank line
+ * between. The report is Spot's to read; a run's screen shows what it says in other places (the
+ * summary, the question, the reason). Text with no report is given back as is.
  */
 export function withoutReport(text: string): string {
   const lines = text.split(/\r?\n/);
   const at = lastSpotLine(lines);
   if (at < 0) return text;
-  return lines.slice(0, at).join("\n").trimEnd();
+  const before = lines.slice(0, at).join("\n").trimEnd();
+  const after = lines
+    .slice(at + 1)
+    .filter((line) => !fieldLine.test(line))
+    .join("\n")
+    .trim();
+  return [before, after].filter((part) => part !== "").join("\n\n");
 }
 
 /**

@@ -211,6 +211,23 @@ describe("withoutReport", () => {
     expect(parseReport(text)).toMatchObject({ kind: "done", files: ["/tmp/out/hello.sh"] });
   });
 
+  it("keeps words the agent wrote after its report, as parseReport ignores them", () => {
+    // Seen with Claude Code: a question to the person after the FILE: lines.
+    const text = [
+      "It prints hello.",
+      "",
+      "SPOT: done",
+      "SUMMARY: hello.sh prints hello.",
+      "FILE: /repo/hello.sh",
+      "FILE: /out/hello.sh",
+      "",
+      "The file is not committed. Say if you want a commit.",
+    ].join("\n");
+    expect(withoutReport(text)).toBe(
+      "It prints hello.\n\nThe file is not committed. Say if you want a commit.",
+    );
+  });
+
   it("drops only the last report, as parseReport reads only the last", () => {
     const text = [
       "SPOT: ask",
