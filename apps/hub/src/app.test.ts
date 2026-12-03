@@ -1,0 +1,583 @@
+import { randomBytes, randomUUID } from "node:crypto";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { defaultAvatar, type FileRef, type JoinResult, type Person, type Task } from "@spot/core";
+import type { FastifyInstance } from "fastify";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { buildHub, MAX_FILE_BYTES, readInvite } from "./app.ts";
+
+const INVITE = "spot-test-invite";
+let home: string;
+let hub: FastifyInstance;
+
+beforeEach(async () => {
+  home = mkdtempSync(join(tmpdir(), "spot-hub-test-"));
+  hub = await buildHub({ home, invite: INVITE });
+});
+
+afterEach(async () => {
+  await hub.close();
+  rmSync(home, { recursive: true, force: true });
+});
+
+type Method = "GET" | "POST" | "PATCH";
+type Who = { token: string; person: Person };
+
+async function joinHub(name: string): Promise<Who> {
+  const res = await hub.inject({ method: "POST", url: "/join", payload: { invite: INVITE, name } });
+  expect(res.statusCode).toBe(200);
+  return res.json<JoinResult>();
+}
+
+function call(who: Who | null, method: Method, url: string, payload?: object) {
+  const headers = who ? { authorization: `Bearer ${who.token}` } : {};
+  return hub.inject({ method, url, headers, ...(payload ? { payload } : {}) });
+}
+
+async function upload(who: Who, name: string, bytes: Buffer, type = "application/octet-stream") {
+  const res = await hub.inject({
+    method: "POST",
+    url: `/files?name=${encodeURIComponent(name)}`,
+    headers: { authorization: `Bearer ${who.token}`, "content-type": type },
+    payload: bytes,
+  });
+  expect(res.statusCode).toBe(200);
+  return res.json<FileRef>();
+}
+
+const taskBody = (to: Who, more: object = {}) => ({
+  to: to.person.id,
+  title: "Add rate limits to the feed API",
+  prompt: "Use the limiter in the gateway package.",
+  done: { text: "Every /feed route answers 429 past 60 calls a minute.", proofs: ["pr-open"] },
+  fileIds: [],
+  ...more,
+});
+
+async function send(from: Who, to: Who, more: object = {}): Promise<Task> {
+  const res = await call(from, "POST", "/tasks", taskBody(to, more));
+  expect(res.statusCode).toBe(200);
+  return res.json<Task>();
+}
+
+/** Expects `{ error: string }` with the status. */
+function expectError(res: { statusCode: number; json: () => unknown }, status: number) {
+  expect(res.statusCode).toBe(status);
+  expect(res.json()).toEqual({ error: expect.any(String) });
+}
+
+describe("join", () => {
+  it("lets a person in with the invite and gives a token", async () => {
+    const res = await hub.inject({
+      method: "POST",
+      url: "/join",
+      payload: { invite: INVITE, name: "  BobBobber  " },
+    });
+    expect(res.statusCode).toBe(200);
+    const { token, person } = res.json<JoinResult>();
+    expect(token).toMatch(/^[0-9a-f]{64}$/);
+    expect(person).toMatchObject({ name: "BobBobber", avatar: defaultAvatar("BobBobber") });
+    const me = await call({ token, person }, "GET", "/me");
+    expect(me.json()).toEqual(person);
+  });
+
+  it("keeps the avatar a person chose", async () => {
+    const avatar = { seed: "dice-42", colour: "mint" };
+    const res = await hub.inject({
+      method: "POST",
+      url: "/join",
+      payload: { invite: INVITE, name: "Lady Allady", avatar },
+    });
+    expect(res.json<JoinResult>().person.avatar).toEqual(avatar);
+  });
+
+  it("refuses a wrong invite with 403", async () => {
+    const res = await hub.inject({
+      method: "POST",
+      url: "/join",
+      payload: { invite: "not-it", name: "BobBobber" },
+    });
+    expectError(res, 403);
+  });
+
+  it("refuses a name that is taken in another case with 409", async () => {
+    await joinHub("BobBobber");
+    const res = await hub.inject({
+      method: "POST",
+      url: "/join",
+      payload: { invite: INVITE, name: "bobBOBBER" },
+    });
+    expectError(res, 409);
+  });
+
+  it("refuses a name that is empty or longer than 24 with 400", async () => {
+    for (const name of ["   ", "x".repeat(25)]) {
+      const res = await hub.inject({
+        method: "POST",
+        url: "/join",
+        payload: { invite: INVITE, name },
+      });
+      expectError(res, 400);
+    }
+  });
+
+  it("lets a person change their name and face, but not to a name that is taken", async () => {
+    const bob = await joinHub("BobBobber");
+    await joinHub("Keymaster99");
+    expectError(await call(bob, "PATCH", "/me", { name: "KEYMASTER99" }), 409);
+    const res = await call(bob, "PATCH", "/me", {
+      name: "bobbobber",
+      avatar: { seed: "new", colour: "sky" },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({ name: "bobbobber", avatar: { seed: "new", colour: "sky" } });
+    const people = (await call(bob, "GET", "/people")).json<Person[]>();
+    expect(people.map((p) => p.name)).toEqual(["bobbobber", "Keymaster99"]);
+  });
+});
+
+describe("tokens", () => {
+  it("answers 401 without a token or with a wrong one", async () => {
+    const bob = await joinHub("BobBobber");
+    expectError(await call(null, "GET", "/me"), 401);
+    expectError(await call(null, "GET", "/tasks"), 401);
+    expectError(await call(null, "GET", "/events"), 401);
+    expectError(await call({ ...bob, token: "0".repeat(64) }, "GET", "/me"), 401);
+    const res = await hub.inject({
+      method: "POST",
+      url: "/files?name=a.txt",
+      headers: { "content-type": "text/plain" },
+      payload: "hello",
+    });
+    expectError(res, 401);
+  });
+});
+
+describe("send", () => {
+  let bob: Who;
+  let lady: Who;
+  beforeEach(async () => {
+    bob = await joinHub("BobBobber");
+    lady = await joinHub("Lady Allady");
+  });
+
+  it("sends a task that both people can read", async () => {
+    const task = await send(bob, lady);
+    expect(task).toMatchObject({
+      from: bob.person.id,
+      to: lady.person.id,
+      status: "waiting",
+      needs: null,
+      runPrompt: null,
+      result: null,
+      costUsd: null,
+    });
+    expect((await call(lady, "GET", `/tasks/${task.id}`)).json()).toEqual(task);
+    expect((await call(lady, "GET", "/tasks")).json()).toEqual([task]);
+    expect((await call(bob, "GET", "/tasks")).json()).toEqual([task]);
+  });
+
+  it("lists my tasks newest first, sent and received", async () => {
+    const first = await send(bob, lady);
+    const second = await send(lady, bob);
+    const third = await send(bob, bob);
+    const ids = (await call(bob, "GET", "/tasks")).json<Task[]>().map((t) => t.id);
+    expect(ids).toEqual([third.id, second.id, first.id]);
+  });
+
+  it("answers 400 without a title", async () => {
+    const { title: _, ...body } = taskBody(lady);
+    expectError(await call(bob, "POST", "/tasks", body), 400);
+    expectError(await call(bob, "POST", "/tasks", taskBody(lady, { title: "  " })), 400);
+  });
+
+  it("answers 400 for an empty Definition of Done", async () => {
+    for (const text of ["", "   "]) {
+      const body = taskBody(lady, { done: { text, proofs: [] } });
+      expectError(await call(bob, "POST", "/tasks", body), 400);
+    }
+  });
+
+  it("answers 400 for a receiver who is not on the hub", async () => {
+    const body = { ...taskBody(lady), to: randomUUID() };
+    expectError(await call(bob, "POST", "/tasks", body), 400);
+  });
+
+  it("answers 400 for a file the sender did not upload", async () => {
+    const hers = await upload(lady, "hers.txt", Buffer.from("hers"));
+    expectError(await call(bob, "POST", "/tasks", taskBody(lady, { fileIds: [hers.id] })), 400);
+    const unknown = taskBody(lady, { fileIds: [randomUUID()] });
+    expectError(await call(bob, "POST", "/tasks", unknown), 400);
+    expect((await call(bob, "GET", "/tasks")).json()).toEqual([]);
+  });
+});
+
+describe("the life of a task", () => {
+  it("send, reject, revise, start, progress, finish done", async () => {
+    const bob = await joinHub("BobBobber");
+    const lady = await joinHub("Lady Allady");
+    const sent = await send(bob, lady);
+    const url = `/tasks/${sent.id}`;
+
+    const rejected = await call(lady, "POST", `${url}/reject`, { reason: " Wrong repository. " });
+    expect(rejected.json()).toMatchObject({ status: "rejected" });
+
+    const revised = await call(bob, "POST", `${url}/revise`, {
+      title: "Add rate limits to the feed service",
+      prompt: "In feed-service, not feed-api.",
+      done: { text: "Every /feed route answers 429.", proofs: ["pr-open", "link"] },
+      fileIds: [],
+    });
+    expect(revised.json()).toMatchObject({
+      status: "waiting",
+      title: "Add rate limits to the feed service",
+      done: { proofs: ["pr-open", "link"] },
+    });
+
+    const started = await call(lady, "POST", `${url}/start`, { runPrompt: "Edited by Lady." });
+    expect(started.json()).toMatchObject({ status: "running", runPrompt: "Edited by Lady." });
+
+    const progressed = await call(lady, "POST", `${url}/progress`, {
+      needs: "input",
+      costUsd: 0.12,
+    });
+    expect(progressed.json()).toMatchObject({ status: "running", needs: "input", costUsd: 0.12 });
+
+    const proofs = [
+      { kind: "pr-open", value: "https://github.com/acme/feed/pull/12", ok: true },
+      { kind: "link", value: "https://ci.example.com/9", ok: true },
+    ];
+    const finished = await call(lady, "POST", `${url}/finish`, {
+      outcome: "done",
+      summary: "Added the limiter and its tests.",
+      proofs,
+      costUsd: 0.84,
+      model: "opus-5-5",
+    });
+    expect(finished.statusCode).toBe(200);
+
+    const task = (await call(bob, "GET", url)).json<Task>();
+    expect(task).toEqual(finished.json());
+    expect(task).toMatchObject({
+      status: "done",
+      needs: null,
+      costUsd: 0.84,
+      result: {
+        summary: "Added the limiter and its tests.",
+        proofs,
+        costUsd: 0.84,
+        model: "opus-5-5",
+      },
+    });
+    expect(task.events.map(({ kind, by, text }) => ({ kind, by, text }))).toEqual([
+      { kind: "sent", by: bob.person.id, text: "" },
+      { kind: "rejected", by: lady.person.id, text: "Wrong repository." },
+      { kind: "revised", by: bob.person.id, text: "" },
+      { kind: "started", by: lady.person.id, text: "" },
+      { kind: "done", by: lady.person.id, text: "" },
+    ]);
+    for (const event of task.events) expect(Date.parse(event.at)).not.toBeNaN();
+  });
+
+  it("withdraw, and a failed run that is started again then stopped", async () => {
+    const bob = await joinHub("BobBobber");
+    const lady = await joinHub("Lady Allady");
+    const one = await send(bob, lady);
+    expect((await call(bob, "POST", `/tasks/${one.id}/withdraw`)).json()).toMatchObject({
+      status: "withdrawn",
+    });
+
+    const two = await send(bob, lady);
+    const url = `/tasks/${two.id}`;
+    await call(lady, "POST", `${url}/start`, { runPrompt: "" });
+    const failed = await call(lady, "POST", `${url}/finish`, {
+      outcome: "failed",
+      summary: "The tests would not run.",
+    });
+    expect(failed.json()).toMatchObject({ status: "failed", result: null });
+    await call(lady, "POST", `${url}/start`, { runPrompt: "Try again." });
+    const stopped = (
+      await call(lady, "POST", `${url}/finish`, { outcome: "stopped" })
+    ).json<Task>();
+    expect(stopped.status).toBe("stopped");
+    expect(stopped.events.map((e) => e.kind)).toEqual([
+      "sent",
+      "started",
+      "failed",
+      "started",
+      "stopped",
+    ]);
+    expect(stopped.events[2]?.text).toBe("The tests would not run.");
+  });
+});
+
+describe("forbidden moves", () => {
+  let bob: Who;
+  let lady: Who;
+  let key: Who;
+  let task: Task;
+  let url: string;
+  const revision = {
+    title: "Another title",
+    prompt: "",
+    done: { text: "Done.", proofs: [] },
+    fileIds: [],
+  };
+  beforeEach(async () => {
+    bob = await joinHub("BobBobber");
+    lady = await joinHub("Lady Allady");
+    key = await joinHub("Keymaster99");
+    task = await send(bob, lady);
+    url = `/tasks/${task.id}`;
+  });
+
+  it("the sender cannot make the receiver's moves", async () => {
+    expectError(await call(bob, "POST", `${url}/start`, { runPrompt: "x" }), 403);
+    expectError(await call(bob, "POST", `${url}/reject`, { reason: "no" }), 403);
+    await call(lady, "POST", `${url}/start`, { runPrompt: "x" });
+    expectError(await call(bob, "POST", `${url}/progress`, { needs: null, costUsd: null }), 403);
+    expectError(await call(bob, "POST", `${url}/finish`, { outcome: "done" }), 403);
+  });
+
+  it("the receiver cannot make the sender's moves", async () => {
+    expectError(await call(lady, "POST", `${url}/revise`, revision), 403);
+    expectError(await call(lady, "POST", `${url}/withdraw`), 403);
+  });
+
+  it("a move from the wrong status is refused", async () => {
+    expectError(await call(lady, "POST", `${url}/progress`, { needs: "input", costUsd: 1 }), 403);
+    expectError(await call(lady, "POST", `${url}/finish`, { outcome: "done" }), 403);
+    await call(lady, "POST", `${url}/start`, { runPrompt: "x" });
+    expectError(await call(bob, "POST", `${url}/revise`, revision), 403);
+    expectError(await call(bob, "POST", `${url}/withdraw`), 403);
+    expectError(await call(lady, "POST", `${url}/reject`, { reason: "no" }), 403);
+    expectError(await call(lady, "POST", `${url}/start`, { runPrompt: "x" }), 403);
+    await call(lady, "POST", `${url}/finish`, { outcome: "done" });
+    expectError(await call(lady, "POST", `${url}/start`, { runPrompt: "x" }), 403);
+    expectError(await call(lady, "POST", `${url}/reject`, { reason: "no" }), 403);
+    expect((await call(bob, "GET", url)).json()).toMatchObject({ status: "done" });
+  });
+
+  it("a third person gets 404 on the task, whatever they try", async () => {
+    expectError(await call(key, "GET", url), 404);
+    expectError(await call(key, "POST", `${url}/start`, { runPrompt: "x" }), 404);
+    expectError(await call(key, "POST", `${url}/reject`, { reason: "no" }), 404);
+    expectError(await call(key, "POST", `${url}/revise`, revision), 404);
+    expectError(await call(key, "POST", `${url}/withdraw`), 404);
+    expect((await call(key, "GET", "/tasks")).json()).toEqual([]);
+    expectError(await call(bob, "GET", `/tasks/${randomUUID()}`), 404);
+  });
+
+  it("a bad body for an allowed move answers 400 and changes nothing", async () => {
+    expectError(await call(lady, "POST", `${url}/reject`, { reason: "  " }), 400);
+    expectError(await call(lady, "POST", `${url}/start`, {}), 400);
+    expectError(await call(bob, "POST", `${url}/revise`, { ...revision, title: "" }), 400);
+    expect((await call(bob, "GET", url)).json()).toEqual(task);
+  });
+});
+
+describe("files", () => {
+  let bob: Who;
+  let lady: Who;
+  let key: Who;
+  beforeEach(async () => {
+    bob = await joinHub("BobBobber");
+    lady = await joinHub("Lady Allady");
+    key = await joinHub("Keymaster99");
+  });
+
+  it("gives back the same bytes that were uploaded", async () => {
+    const bytes = randomBytes(70_000);
+    const file = await upload(bob, "trace.bin", bytes);
+    expect(file).toEqual({
+      id: expect.any(String),
+      name: "trace.bin",
+      size: 70_000,
+      mime: "application/octet-stream",
+    });
+    expect(existsSync(join(home, "files", file.id))).toBe(true);
+    const res = await call(bob, "GET", `/files/${file.id}`);
+    expect(res.statusCode).toBe(200);
+    expect(res.headers["content-type"]).toBe("application/octet-stream");
+    expect(Buffer.compare(res.rawPayload, bytes)).toBe(0);
+  });
+
+  it("keeps JSON and text as bytes, with their type", async () => {
+    const json = await upload(
+      bob,
+      "limits.json",
+      Buffer.from('{"perMinute":60}'),
+      "application/json",
+    );
+    expect(json.mime).toBe("application/json");
+    expect((await call(bob, "GET", `/files/${json.id}`)).body).toBe('{"perMinute":60}');
+    const empty = await upload(bob, "empty.txt", Buffer.alloc(0), "text/plain");
+    expect(empty.size).toBe(0);
+    expect((await call(bob, "GET", `/files/${empty.id}`)).body).toBe("");
+  });
+
+  it("refuses an upload without a proper name", async () => {
+    for (const query of ["", "?name=", "?name=..%2Fhub.db"]) {
+      const res = await hub.inject({
+        method: "POST",
+        url: `/files${query}`,
+        headers: { authorization: `Bearer ${bob.token}`, "content-type": "text/plain" },
+        payload: "hello",
+      });
+      expectError(res, 400);
+    }
+  });
+
+  it("lets the receiver read a file once a task to them lists it; never a third person", async () => {
+    const bytes = Buffer.from("the load test numbers");
+    const file = await upload(bob, "load.csv", bytes, "text/csv");
+    const fileUrl = `/files/${file.id}`;
+    expectError(await call(lady, "GET", fileUrl), 403);
+    expectError(await call(key, "GET", fileUrl), 403);
+
+    const task = await send(bob, lady, { fileIds: [file.id] });
+    expect(task.files).toEqual([file]);
+    const res = await call(lady, "GET", fileUrl);
+    expect(res.statusCode).toBe(200);
+    expect(res.headers["content-type"]).toBe("text/csv");
+    expect(Buffer.compare(res.rawPayload, bytes)).toBe(0);
+    expectError(await call(key, "GET", fileUrl), 403);
+    expectError(await call(key, "GET", `/files/${randomUUID()}`), 404);
+  });
+
+  it("lets the sender read a file the receiver hands back as proof", async () => {
+    const task = await send(bob, lady, {
+      done: { text: "The report is written.", proofs: ["file"] },
+    });
+    const out = await upload(lady, "report.md", Buffer.from("# Report"), "text/markdown");
+    expectError(await call(bob, "GET", `/files/${out.id}`), 403);
+
+    await call(lady, "POST", `/tasks/${task.id}/start`, { runPrompt: "" });
+    const stolen = await upload(key, "theirs.txt", Buffer.from("not hers"));
+    const bad = await call(lady, "POST", `/tasks/${task.id}/finish`, {
+      outcome: "done",
+      proofs: [{ kind: "file", value: stolen.id, ok: true }],
+    });
+    expectError(bad, 400);
+
+    const done = await call(lady, "POST", `/tasks/${task.id}/finish`, {
+      outcome: "done",
+      summary: "Wrote it.",
+      proofs: [{ kind: "file", value: out.id, ok: true }],
+    });
+    expect(done.statusCode).toBe(200);
+    expect((await call(bob, "GET", `/files/${out.id}`)).body).toBe("# Report");
+    expectError(await call(key, "GET", `/files/${out.id}`), 403);
+  });
+
+  it("answers 413 for a body over 25 MB", async () => {
+    const res = await hub.inject({
+      method: "POST",
+      url: "/files?name=big.bin",
+      headers: { authorization: `Bearer ${bob.token}`, "content-type": "application/octet-stream" },
+      payload: Buffer.alloc(MAX_FILE_BYTES + 1),
+    });
+    expectError(res, 413);
+    const exact = await upload(bob, "max.bin", Buffer.alloc(MAX_FILE_BYTES));
+    expect(exact.size).toBe(MAX_FILE_BYTES);
+  });
+});
+
+describe("the event stream", () => {
+  type Seen = { event: string; data: { id: string } & Record<string, unknown> };
+
+  /** Reads server-sent events until `until` matches one; returns all seen, in order. */
+  async function readUntil(
+    body: ReadableStream<Uint8Array>,
+    until: (seen: Seen) => boolean,
+  ): Promise<Seen[]> {
+    const reader = body.getReader();
+    const decoder = new TextDecoder();
+    const seen: Seen[] = [];
+    let buffer = "";
+    try {
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) throw new Error(`The stream ended; seen: ${JSON.stringify(seen)}`);
+        buffer += decoder.decode(value, { stream: true });
+        for (let at = buffer.indexOf("\n\n"); at >= 0; at = buffer.indexOf("\n\n")) {
+          const block = buffer.slice(0, at);
+          buffer = buffer.slice(at + 2);
+          const event = /^event: (.+)$/m.exec(block)?.[1];
+          const data = /^data: (.+)$/m.exec(block)?.[1];
+          if (!event || !data) continue; // a comment line
+          const one = { event, data: JSON.parse(data) };
+          seen.push(one);
+          if (until(one)) return seen;
+        }
+      }
+    } finally {
+      reader.releaseLock();
+    }
+  }
+
+  it("sends a task to its two people only, and a person to everyone", async () => {
+    await hub.listen({ port: 0, host: "127.0.0.1" });
+    const base = `http://127.0.0.1:${(hub.server.address() as AddressInfo).port}`;
+    const bob = await joinHub("BobBobber");
+    const lady = await joinHub("Lady Allady");
+    const key = await joinHub("Keymaster99");
+
+    const stop = new AbortController();
+    const open = async (who: Who) => {
+      const res = await fetch(`${base}/events`, {
+        headers: { authorization: `Bearer ${who.token}` },
+        signal: stop.signal,
+      });
+      expect(res.status).toBe(200);
+      expect(res.headers.get("content-type")).toContain("text/event-stream");
+      if (!res.body) throw new Error("no body");
+      return res.body;
+    };
+    const [bobStream, ladyStream, keyStream] = await Promise.all([
+      open(bob),
+      open(lady),
+      open(key),
+    ]);
+
+    const task = await send(bob, lady);
+    // Keymaster changes their face after the task went out: everyone hears of it.
+    await call(key, "PATCH", "/me", { avatar: { seed: "dice-7", colour: "aqua" } });
+
+    const isPerson = (seen: Seen) => seen.event === "person";
+    const [bobSaw, ladySaw, keySaw] = await Promise.all([
+      readUntil(bobStream, isPerson),
+      readUntil(ladyStream, isPerson),
+      readUntil(keyStream, isPerson),
+    ]);
+    for (const saw of [bobSaw, ladySaw]) {
+      expect(saw.map((s) => s.event)).toEqual(["task", "person"]);
+      expect(saw[0]?.data).toEqual(task);
+      expect(saw[1]?.data).toMatchObject({ id: key.person.id, avatar: { seed: "dice-7" } });
+    }
+    expect(keySaw.map((s) => s.event)).toEqual(["person"]);
+
+    // A move is heard too.
+    await call(lady, "POST", `/tasks/${task.id}/reject`, { reason: "Not mine." });
+    const [moved] = await readUntil(bobStream, (s) => s.event === "task");
+    expect(moved?.data).toMatchObject({ id: task.id, status: "rejected" });
+    stop.abort();
+  });
+});
+
+describe("the invite", () => {
+  it("is made on first start, kept in hub.json and used again", () => {
+    const fresh = mkdtempSync(join(tmpdir(), "spot-hub-invite-"));
+    try {
+      const made = readInvite(fresh);
+      expect(made).toMatch(/^[0-9a-f]{16}$/);
+      expect(JSON.parse(readFileSync(join(fresh, "hub.json"), "utf8"))).toEqual({ invite: made });
+      expect(readInvite(fresh)).toBe(made);
+      expect(readInvite(fresh, "given")).toBe("given");
+    } finally {
+      rmSync(fresh, { recursive: true, force: true });
+    }
+  });
+});

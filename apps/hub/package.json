@@ -1,0 +1,16 @@
+{
+  "name": "@spot/hub",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "start": "tsx src/main.ts",
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@spot/core": "workspace:*",
+    "fastify": "5.12.7",
+    "tsx": "4.23.15",
+    "zod": "4.5.4"
+  }
+}
