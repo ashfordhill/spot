@@ -174,7 +174,7 @@ svg.i.fill{fill:currentColor}
 
 /* added with the review of the look (unit S8): what lies between a box's top and its buttons scrolls; even
    columns of diamonds; faces in rows; names on two lines; dull is a solid fill */
-.box .fill{flex:0 1 auto;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:12px}
+.box .middle{flex:0 1 auto;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:12px}
 .files{display:grid;grid-template-columns:repeat(auto-fill,84px);gap:14px 8px;padding:8px 2px 2px;max-height:184px;overflow-y:auto}
 .people{flex-wrap:wrap;gap:4px;max-height:216px;overflow-y:auto}
 .who,.pick{text-align:center;line-height:1.1}
@@ -321,7 +321,7 @@ svg.i.fill{fill:currentColor}
       </div>
       <div class="side">
         <div class="slot"><div class="cap">The Definition of Done</div>The checkout test passes 50 runs in a row, and a pull request is open.
-          <div class="proofrow"><span class="state wait" style="width:28px;height:28px;border-radius:9px"><svg class="i" style="width:16px;height:16px"><use href="#pr"/></svg></span>pull request open</div>
+          <div class="proofrow"><span class="state wait" style="width:28px;height:28px;border-radius:9px"><svg class="i" style="width:16px;height:16px"><use href="#pr"/></svg></span>open</div>
         </div>
         <div class="slot"><div class="cap">Prompt</div>The checkout test fails about one run in ten on CI. Find why and fix the test or the code, whichever is wrong.</div>
       </div>
@@ -465,7 +465,7 @@ svg.i.fill{fill:currentColor}
       </div>
       <div class="side">
         <div class="slot"><div class="cap">The Definition of Done</div>The migration runs up and down, and a pull request is open.
-          <div class="proofrow"><span class="state mini wait"><svg class="i"><use href="#pr"/></svg></span>pull request open</div>
+          <div class="proofrow"><span class="state mini wait"><svg class="i"><use href="#pr"/></svg></span>open</div>
         </div>
         <div class="slot"><div class="cap">Prompt</div>Write the migration for the orders table: add the status column and back-fill it.</div>
       </div>
@@ -503,8 +503,8 @@ svg.i.fill{fill:currentColor}
       </div>
       <div class="side">
         <div class="slot"><div class="cap">The Definition of Done</div>No flag has its old name; the pull request is merged and the docs page is linked.
-          <div class="proofrow"><span class="state mini wait"><svg class="i"><use href="#merge"/></svg></span>pull request merged</div>
-          <div class="proofrow"><span class="state mini ok"><svg class="i"><use href="#link"/></svg></span>link</div>
+          <div class="proofrow"><span class="state mini wait"><svg class="i"><use href="#merge"/></svg></span>merged</div>
+          <div class="proofrow"><span class="state mini ok"><svg class="i"><use href="#link"/></svg></span></div>
           <div class="checks"><span class="sq small sticker press"><svg class="i"><use href="#refresh"/></svg></span><span class="sq small sticker press"><svg class="i"><use href="#check"/></svg></span></div>
         </div>
         <div class="slot"><div class="cap">Prompt</div>Rename the billing flags to the names in the new spec.</div>

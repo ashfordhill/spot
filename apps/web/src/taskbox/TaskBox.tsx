@@ -308,7 +308,7 @@ function Receive({ task, onClose }: { task: Task; onClose: () => void }) {
   return (
     <Box label={task.title} className="receive" onClose={onClose} aside={aside}>
       <Top title={task.title} word="from" person={sender} />
-      <div className="fill">
+      <div className="middle">
         <Attachments files={task.files} />
         <Done done={task.done} />
         {back ? (
@@ -582,7 +582,7 @@ function Compose({ onClose }: { onClose: () => void }) {
           ))}
         </div>
       </div>
-      <div className="fill">
+      <div className="middle">
         <DraftFields tools={tools} />
       </div>
       {error && <Slip>{error}</Slip>}
@@ -654,7 +654,7 @@ function Revise({ task, onClose }: { task: Task; onClose: () => void }) {
         <p className="slip bad reason">{reasonOf(task)}</p>
         <Who person={receiver} />
       </div>
-      <div className="fill">
+      <div className="middle">
         <DraftFields tools={tools} />
       </div>
       {error && <Slip>{error}</Slip>}
@@ -717,7 +717,7 @@ function Look({ task, onClose }: { task: Task; onClose: () => void }) {
   return (
     <Box label={task.title} className="look" onClose={onClose}>
       <Top title={task.title} word="to" person={receiver} />
-      <div className="fill">
+      <div className="middle">
         <Attachments files={task.files} />
         <Done done={task.done} />
         {task.prompt.trim() !== "" && (

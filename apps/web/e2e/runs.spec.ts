@@ -144,7 +144,7 @@ test("a pull request to be merged: the yellow row; MERGED and 'check again' make
   await expect(card(bob, title).getByRole("img", { name: "running: needs proof" })).toBeVisible();
 
   await openRun(title);
-  const row = ash.locator(".side .proofrow", { hasText: "pull request merged" });
+  const row = ash.locator(".side .proofrow", { hasText: "merged" });
   await expect(row.getByRole("img", { name: "missing" })).toHaveClass(/\bwait\b/);
 
   writeFileSync(join(process.env.SPOT_E2E_BASE ?? "", "spot", "ash", "fake-pr-state"), "MERGED");

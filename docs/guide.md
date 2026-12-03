@@ -44,6 +44,15 @@ the scripted agent; without it, a desk left on the scripted agent goes back to C
 | `--ports <hub>,<desk>,<desk>` | `4500,4510,4511` | The three ports. |
 | `--home <folder>` | `.spot-dev` | The folder holding `hub/`, `ash/` and `bob/`. |
 
+To see every screen in every state at once, fill a fresh demo with `tools/seed-demo.mjs` (ten more
+people, tasks in every status, runs in every state, long titles and names, many attachments, a
+long log; Bob is left with nothing). A slow scripted agent keeps the running runs running:
+
+```sh
+SPOT_FAKE_DELAY=1000 pnpm demo --fake --home /tmp/spot-look
+node tools/seed-demo.mjs --home /tmp/spot-look    # in a second terminal
+```
+
 ### Following a run in the screens
 
 Pressing ▶ on a task in the inbox runs it. The run is on the Dashboard (the spot comes on the

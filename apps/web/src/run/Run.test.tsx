@@ -120,7 +120,12 @@ describe("a run", () => {
       },
     );
     const rows = [...document.querySelectorAll(".side .proofrow")];
-    expect(rows.map((row) => row.textContent)).toEqual(["pull request merged", "link"]);
+    // The words of the task box's chips: "merged"; the link's icon stands alone.
+    expect(rows.map((row) => row.textContent)).toEqual(["merged", ""]);
+    expect(rows.map((row) => row.querySelector(".state")?.getAttribute("aria-label"))).toEqual([
+      "pull request merged: missing",
+      "link: met",
+    ]);
     expect(rows.map((row) => row.querySelector(".state")?.className)).toEqual([
       "state mini wait",
       "state mini ok",
@@ -143,8 +148,8 @@ describe("a run", () => {
     show({ state: "running", proofs: [] });
     const rows = [...document.querySelectorAll(".side .proofrow")];
     expect(rows.map((row) => row.querySelector(".state")?.getAttribute("aria-label"))).toEqual([
-      "missing",
-      "missing",
+      "pull request merged: missing",
+      "link: missing",
     ]);
     expect(screen.queryByRole("button", { name: "Check again" })).toBeNull();
   });

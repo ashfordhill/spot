@@ -43,6 +43,12 @@ describe("app.css", () => {
     expect(bare).toEqual([]);
   });
 
+  // Filled icons carry the class `fill` (`<I className="fill">`): a rule for anything else by that
+  // name would reach them too.
+  it("names no class `fill`", () => {
+    expect(selectors.filter((selector) => /\.fill(?![\w-])/.test(selector))).toEqual([]);
+  });
+
   // Every coloured surface is one solid colour (tokens.css). The shade over the screens when a box
   // is open is the one thing that lets what is under it through.
   it("has nothing see-through but the shade", () => {

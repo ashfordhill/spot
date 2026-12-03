@@ -99,20 +99,25 @@ function Refused({
 
 // ── the right column ────────────────────────────────────────────────────────
 
-/** One proof: a yellow tile while missing, mint when met. A met proof opens in a new tab. */
+/**
+ * One proof: a yellow tile while missing, mint when met, with the word its chip has in the task
+ * box ("open", "merged"; the paperclip and the link stand alone). A met proof opens in a new tab.
+ */
 function ProofRow({ proof }: { proof: Proof }) {
   const chip = proofChip(proof.kind);
   const href = proof.ok ? proofHref(proof) : null;
+  const said = `${chip.label}: ${proof.ok ? "met" : "missing"}`;
   const inside = (
     <>
       <span
         className={proof.ok ? "state mini ok" : "state mini wait"}
         role="img"
-        aria-label={proof.ok ? "met" : "missing"}
+        aria-label={said}
+        title={said}
       >
         <I of={chip.icon} />
       </span>
-      <span>{chip.label}</span>
+      {chip.word && <span>{chip.word}</span>}
     </>
   );
   if (!href) return <div className="proofrow">{inside}</div>;

@@ -294,7 +294,7 @@ svg.i {
   gap: 12px;
 }
 /* What lies between the top and the buttons scrolls when the box is taller than the window. */
-.box .fill {
+.box .middle {
   flex: 0 1 auto;
   min-height: 0;
   overflow-y: auto;

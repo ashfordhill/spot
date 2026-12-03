@@ -68,7 +68,7 @@ export function FolderPicker({ onChoose, onClose }: PickerProps) {
 
   return (
     <Box label="Choose a folder" className="picker" onClose={onClose}>
-      <div className="fill">
+      <div className="middle">
         {saved.length > 0 && (
           <Slot caption="Saved">
             <div className="rows">
