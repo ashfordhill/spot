@@ -805,3 +805,88 @@ For the next person (S11)
   starts from fresh homes with examples.
 - Follow-ups 11 to 15 are what I saw and left (thin example words, folders not saved, one-colour
   faces, a build changing a demo of the same checkout, small things about the lanes).
+
+## 2026-12-03 · S11: review of the look after the owner's first feedback
+
+What changed
+- `docs/plan/look-review-2.md`: the owner's words a to i answered one by one with the pictures,
+  and the checks by use. Found and fixed:
+  - The bar moved between screens (Inbox 1100px and Settings 1058px wide and centred; Dashboard and
+    Sent across the page area), and at 1440 and 1920 the inbox and Settings stood in a column in the
+    middle with the rest bare. Every bar now spans the page area; the inbox's panel fills it down to
+    14px above the bottom (its cards as wide as it, more than fit scroll inside); Settings' wells
+    fill its width in three columns from a page area of 1300px (You, Hub; Agent; Folders, Plugins),
+    two from 860px, one of 520px at most below (`114f7d7`).
+  - Sent at 1100×700 (lanes two to a row) gave each row half the room and cut a lane's second card
+    through its chips. A row is now as tall as its fullest lane (`grid-auto-rows:
+    minmax(max-content, auto)`, a lane at most `100cqh` of `.lanes`, which is a size container); the
+    rows share what room is left, a lane taller than the room scrolls inside, and the rows that do
+    not fit scroll the page area. Side by side nothing changed (`114f7d7`).
+  - With a name of 24 characters at 1100, a card's facts cut the last chips in half. The person's
+    and the agent's names now give way (`fact name`: shrink, "…"); the cost and how long ago stay
+    whole (`114f7d7`).
+  - The examples (`7431c33`): the scripted agent's mark ended every prompt that ran ("[hold]" on
+    the run's Prompt and the sender's look box); it now goes as the run's model, which the scripted
+    agent also reads (first turn only, as before), so every prompt reads as written and the run's
+    model is still `fake-1`. Its summary is The Definition of Done's text instead of "Did it."
+    (`summaryOf` in `fake.ts`). Bob's desk now holds every state as Ash's does: three runs that
+    need him (from Mo and Priya: "Tidy the docs sidebar" [ask], "Tag the 2.8 release" [deny],
+    "Write the on-call notes" [noproof]), one stopped ("Rebuild the search index"), a task of his
+    Ash sent back ("Clean up the old feature flags"), and h and k now come from Bob, so his Sent has
+    a done and a stopped one. Both desks have the three work folders saved (follow-ups 11, 12).
+- `design/mockup.html`: screens 18, 19 and 26 follow the fixes; new 27 (Settings in three columns,
+  a 1600px window) and 28 (Sent at 1100×700, rows as tall as their cards, a long name giving way).
+  `docs/plan/design.md` sections 7, 8, 10 and 12 say the same. `docs/guide.md`: the examples, the
+  scripted agent's mark as the model and its summary, Settings' columns.
+- `docs/plan/look-questions.md` 3 ("Send a task" on every bar or on Sent's alone) and 4 (the
+  scripted agent shown among the agents in the demo, or hidden unless chosen), with A and B pictures
+  in `.docs/visual/2026-12-03-question-*.png`. Not built.
+- Records: S10's pictures retaken where the fixes made them stale (inbox, inbox empty, the
+  Dashboard's and Sent's three views, the new task, Settings; same names), eight new
+  `2026-12-03-s11-*.png` under today's heading; `docs/morning.md` begins with "After your first
+  feedback" (one line for each thing the owner said, each with its picture) and questions 14 and 15;
+  follow-ups 11 and 12 marked done, 16 to 18 added.
+- No dependency, route, setting or control added.
+
+How it was checked
+- `pnpm check`: Biome clean, type checks, 404 unit tests (new: the examples read as written, a done
+  run's summary is its Definition of Done, the model each run names is `fake-1`, the folders saved,
+  Bob's every state and signals; the mark given as the model holds a run and only on its first turn;
+  `summaryOf`; Settings' three groups; the summaries the desk tests expect).
+- `pnpm test:e2e`: 20 passed. New `window.spec.ts` (runs last): at 1920×1080, 1440×900 and
+  1100×700, every screen's bar spans the page area, the inbox's panel ends 14px above the bottom, no
+  lane shorter than the room scrolls, no fact chip is cut, with a name of 24 characters and a title
+  of 120. Against S10's app.css it fails 4 of its 6 tests (the bars at every size, the lanes and
+  facts at 1100). `runs.spec.ts` reads the summary from its slot now.
+- `pnpm --filter @spot/web build`: built.
+- By mouse in Chromium (Playwright) on `pnpm demo --ports 4530,4531,4532 --home /tmp/spot-s11`,
+  `--empty`, a `--fake --empty` demo filled by `tools/seed-demo.mjs` and 30 more runs in one lane,
+  and a lone desk before joining: every screen of the brief on both desks at the three sizes, before
+  and after, every picture looked at. 42 presses on each desk opened the right run or box from every
+  card, square and row; the view kept over a reload on each screen; a wheel over a 31-run lane
+  scrolled that lane alone at every size; no element scrolls sideways, none has a hand cursor, no
+  console error; the keyboard's ring shows on the view switch, Send a task, cards, squares and rows.
+  Everything I started is stopped; only the owner's demo is on 4500, 4510 and 4511.
+
+Decided here (the design said nothing, or what I saw changed a size)
+- The mark as the model rather than a hidden mark in the prompt: the execute body already takes any
+  model, the run shows the model the agent names, and a resumed session never re-reads it.
+- The summary from The Definition of Done rather than a `[summary: …]` mark: every scripted run gets
+  words of its own with nothing more to write.
+- Settings' thresholds (860px and 1300px of page area) are where each well still has room for the
+  You well's face, name and seven colours (about 420px).
+- Bob's missing states came from changing two senders (h, k) and adding five examples, not from
+  copying Ash's set: his Sent and Dashboard each show every state once, and Ash's stay as they were.
+- The inbox's cards are as wide as the panel at every size (one column, as the sketch); the
+  empty-inbox outline stays one card high at the panel's top.
+- The question pictures live in `.docs/visual/` (the brief) and are not listed in
+  `VISUAL_IMPROVEMENTS.md`: they are questions, not improvements.
+
+For the next person
+- My scripts are in `/tmp/s11/` (`shoot.mjs` every screen at three sizes, `walk.mjs` every card,
+  `sideways.mjs`, `wheel.mjs`, `focus.mjs`, `mock.mjs`, `record.mjs` the pictures, `stop.sh` stops
+  only my demo), not in the repository. `pkill -f` with a pattern that is also in your own command
+  line kills your own shell.
+- `window.spec.ts` renames Bob to 24 characters and back, and leaves two tasks in Ash's inbox: keep
+  it the last spec by name, or have it clean up.
+- Open: follow-ups 13 to 18, and the morning page's questions 14 and 15.
