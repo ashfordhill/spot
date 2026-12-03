@@ -256,3 +256,102 @@ For the next person
   and ask check the folder first.
 - The adapters take their command's path (`claudeCode(path)`, `codex(path)`), which is how the
   tests use a stand-in.
+
+## 2026-12-02 · S4: the screens, part one (shell, inbox, task box, Sent)
+
+What changed
+- `apps/web` (`@spot/web`): Vite and React, plain CSS. `theme/tokens.css` (a copy of
+  `design/tokens.css`), `theme/app.css` (the mock's rules and numbers, then the parts the mock
+  did not have), `icons/` (`design/icons/*.svg` copied; `icons/index.tsx` makes each a component,
+  the file's own `<svg>` attributes and inside unchanged), `api.ts`, `store.ts` (zustand),
+  `App.tsx` (the hash routes), `shell/Rail.tsx`, `parts/` (Face and Who, Card, StateTile with
+  TaskTile and Dots, Chip, RoundButton, Box, Slot, Diamond and AddDiamond, FolderPicker, and two
+  small ones: `I` for Tabler icons at stroke 2.4, Slip), `inbox/Inbox.tsx`, `taskbox/TaskBox.tsx`
+  (receive, compose, look), `sent/Sent.tsx`, `settings/Join.tsx`. `#/dashboard`, `#/run/<id>` and
+  `#/plugin/<id>` show an empty main area.
+- `tools/demo.mjs`; root scripts `demo`, `test:e2e`, and `dev` now runs the Vite server too.
+  `tooling/playwright.config.ts`, `apps/web/e2e/` (global setup and teardown, three specs).
+- `design/mockup.html`: screens 6 to 9 (compose; sending back; the folder picker; nothing waiting
+  and joining) with their rules, for what this unit built that the mock did not show.
+- `tooling/biome.config.json`: the copies `apps/web/src/theme/tokens.css` and
+  `apps/web/src/icons/*.svg` are left out (Biome would reformat or lint them and they must stay
+  identical to `design/`); `noDescendingSpecificity` is off for CSS (it flagged ordinary
+  component rules).
+- `docs/guide.md`: `pnpm demo` and `.spot-dev/`, `pnpm dev` with the Vite server, the e2e and
+  the build under Checks. `docs/plugins.md` unchanged: the screens use only routes it lists.
+- Dependencies, all from the design's list: react, react-dom, zustand, @tabler/icons-react, the
+  three fontsource packages, vite, @vitejs/plugin-react, @testing-library/react, jsdom, @types/react,
+  @types/react-dom; @playwright/test at the root; @types/node in the web app (vite config, e2e).
+
+How it was checked
+- `pnpm check`: Biome clean, type checks, 272 tests (web 26: the copies of design/, the rail's
+  spots and beat, compose's dull ▶ and the request, open/merged, attaching and dropping files,
+  send back, run with a chosen folder, the store's events, routes, the app on the stream).
+- `pnpm test:e2e`: the three specs of the brief, by mouse, passed on four runs in a row (about
+  5 s each); the demo, hub and desks stop and the temporary folder is removed.
+  Playwright's Chromium starts here without Docker.
+- `pnpm --filter @spot/web build`.
+- By mouse in Chromium against `pnpm demo --fake`, seeded with three senders and one sent task in
+  each status: the inbox, the task box, the folder picker, send back, compose with files, Sent,
+  the read-only box, the empty inbox, joining (a wrong invite shows the hub's error, then a right
+  one opens the inbox). The Vite server at 4520 passes the API and the event stream on.
+  `pnpm dev` started hub, desk and Vite and stopped. SIGINT to the demo stops all three servers.
+- Measured against the mock in the same browser: rail, tiles, dot, panel, cards, faces, the box
+  (560×677 in both), slots, captions, diamonds, chips, round buttons, the grid, cards and state
+  tiles have the same sizes, borders, radii and shadows. Screenshots are in the visual record.
+
+Decided here (the design says nothing)
+- Fonts: the mock's own Lilita file is hinted and draws wider at small sizes ("Attachments" at
+  14px is 89px in the mock, 76px with fontsource's file). The app uses fontsource's file, as the
+  brief says, at the mock's sizes, with no letter-spacing of its own.
+- Cards are buttons and rail tiles are links, so titles are spans (`.task .title`,
+  `.run .title`), not h3/h4. Long titles: one line with an ellipsis in the inbox, two lines on a
+  grid card. Names under faces are cut with an ellipsis.
+- The spot does not beat for the number the rail first shows (a reload does not beat), only when
+  it goes up after; it stops if the number goes down.
+- Receive: no folder is chosen when the box opens. The agent is the saved one when installed,
+  else the first installed; the chip cycles through installed agents and is dull only with none.
+  The model is left out (the desk's saved one) when the agent is the saved one, and null for
+  another agent. In send-back mode the chips are hidden. Labels: ✕ "Send back" (then "Keep it"),
+  the arrow "Send it back", ▶ "Run" or "Send".
+- The Attachments slot is left out when there are none (receive, look); look shows the prompt
+  slot only when there is a prompt.
+- Compose: the word "to" before the faces, as "from" in receive; the chosen face sits on a mint
+  tile, as the rail's tile of the screen you are on. The title is a slot captioned "Title". Proof
+  chips: pull requests with "open" and "merged", file and link as icons alone; chosen ones sky.
+  Proofs are sent in the chips' order. A file uploads as soon as it is added; ▶ stays dull while
+  one is on its way; a failed upload drops its diamond and says why.
+- What went wrong is said in the box on a paper slip with a red edge (`.slip.bad`).
+- Folder picker: home is written `~`; a saved folder is chosen at once; a browsed one is gone into,
+  and ✓ chooses the folder being shown; the list is 260px tall whatever it holds, so ✓ does not
+  move; its shade is lighter than the task box's.
+- Before joining, every route leads to `#/settings`. Once joined, until S6, `#/settings` shows
+  the hub's address and my name.
+- The empty inbox's dimmed spot is `design/icons/spot.svg` at 35%. No favicon: the only icon that
+  would fit is the spot, and it means "needs you".
+- A rejected task's tile is named "sent back".
+- The store remembers when each task it has seen was updated, so an older copy (a load racing an
+  event) is let go.
+- Boxes are put at the end of the page (a portal): the task box's transform would otherwise hold
+  the folder picker's fixed shade inside it. Escape closes the top box only.
+- demo.mjs: homes `<home>/hub`, `ash`, `bob`, kept between runs; it joins only desks that have not
+  joined; `--fake` also sets each desk's agent setting to `fake` (Claude Code is installed here
+  and must not be run by a test), and without it a desk left on `fake` goes back to
+  `claude-code`. Children run as `node --import tsx`, so a signal reaches the server itself.
+- E2E: the demo and its desks get a temporary `HOME` holding `projects/feed-service`, so the
+  picker browses the same folders on every machine and never the person's own. One worker; the
+  specs run in order and share the desks.
+
+For the next person
+- S5: reuse StateTile (tones `going`, `you`, `bad`, `ok`, `wait`, `paper`) and Dots, Card
+  `kind="run"`, Slip, Chip, RoundButton and Box. TaskBox has `compose`, `receive` and `look`; add
+  `revise` and finish `look` (withdraw, "Prompt as run", the result). Sent opens `look` for every
+  card, rejected ones too. The ask chip is in Receive, dull. The small spot on a running Sent tile
+  is not done. The store holds no runs; App.tsx renders nothing for `dashboard` and `run`.
+- E2E: `compose()` and `spotOn()` in `apps/web/e2e/tasks.spec.ts`; the addresses in
+  `e2e/desks.ts`; `SPOT_E2E_BASE` is the temporary folder (it holds `limits.txt` and `home/`).
+- Unit tests: `fakeDesk(answers)` and the people and task makers in `src/testing.ts`;
+  `FakeEventSource.last.emit(name, data)` speaks for the desk's stream (`src/test-setup.ts`).
+- S6: `settings/Join.tsx` is the stand-in to replace; the rail has no plugin tiles yet.
+- The screenshots were taken with a seed script outside the repository: two more people joined
+  through the hub's `POST /join` and sent and moved tasks with their tokens.
