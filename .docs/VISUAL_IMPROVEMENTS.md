@@ -81,3 +81,19 @@ Look: a done task, opened from Sent.
 Sent: a running task whose run needs its receiver has the small spot.
 
 ![](visual/2026-12-03-sent-needs.png)
+
+Settings, joined: You, Hub, Agent, Folders.
+
+![](visual/2026-12-03-settings.png)
+
+Settings, joined, scrolled down: Plugins, one that failed to load.
+
+![](visual/2026-12-03-settings-plugins.png)
+
+Settings before joining a hub.
+
+![](visual/2026-12-03-settings-before-joining.png)
+
+Tally, the example plugin: its tile on the rail and its screen.
+
+![](visual/2026-12-03-tally.png)

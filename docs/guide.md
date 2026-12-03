@@ -1,6 +1,12 @@
 # Running Spot
 
-Spot needs Node 24 and pnpm 12.16.1. On the owner's machine:
+Spot sends a task from one person to another person's coding agent. Each person runs a **desk**
+on their own machine (the screens, their agents, their plugins); a team runs one **hub**, the
+shared mailbox the desks talk through. This page is all a new person needs: try it, run a hub for
+a team, join it, choose an agent, add a plugin. The reference after that says the rest.
+
+Spot needs Node 24 and pnpm 12.16.1, and for real work a coding agent you already use (Claude
+Code or Codex) signed in on your machine. On the owner's machine:
 
 ```sh
 export PATH=/home/ash/.nvm/versions/node/v24.21.0/bin:$PATH
@@ -54,6 +60,79 @@ A task asking for a merged pull request waits for it: write `MERGED` to
 `.spot-dev/ash/fake-pr-state` (or `bob/`) and press check again.
 
 The end-to-end tests start it with `--fake --ports 4501,4512,4513` and a temporary home.
+
+## Running a hub for a team
+
+One person runs the hub where everyone's desk can reach it:
+
+```sh
+SPOT_HUB_HOST=0.0.0.0 SPOT_INVITE=<a code you choose> pnpm hub
+```
+
+- `SPOT_HUB_HOST`: the address it listens on. The default, `127.0.0.1`, lets only desks on the
+  same machine in; `0.0.0.0` lets other machines reach it on port 4500 (`SPOT_HUB_PORT`).
+- `SPOT_INVITE`: the one invite code for the whole hub. Without it the hub makes one on its first
+  start, keeps it in `hub.json` and prints it each time it starts. Give the code and the hub's
+  address (`http://<its machine>:4500`) to your team; anyone with both can join.
+- `SPOT_HUB_HOME`: where it keeps people, tasks and files (`~/.spot-hub`).
+
+Only a hub on `127.0.0.1` has been tried. The hub speaks plain HTTP, and each desk's token goes
+with every request: a hub reached over a network needs TLS in front of it (a reverse proxy with a
+certificate, giving the desks an `https://` address), and should be reachable only by your team.
+There are no roles or passwords: the invite is the only key.
+
+## Joining
+
+Each person starts their own desk and opens it:
+
+```sh
+pnpm --filter @spot/web build   # the screens, once (pnpm demo does this too)
+pnpm desk                       # then open http://127.0.0.1:4510
+```
+
+The desk opens on Settings with the Hub well: write the hub's address, the invite and your name
+(1 to 24 characters, not taken on the hub), and press Join. The inbox opens. A desk joins one hub;
+to join another, start a desk with another `SPOT_HOME`.
+
+Once joined, Settings has five wells:
+
+- **You**: your face, your name (saved when you leave the field), seven colours for the circle
+  behind the face, and the dice, which draws a new face. Everyone sees the change at once.
+- **Hub**: the hub's address; the dot is mint while the desk reaches it, red while it does not.
+- **Agent**, **Folders**, **Plugins**: below.
+
+## Choosing an agent
+
+In Settings, the Agent well has a tile for each agent the desk knows: Claude Code and Codex (dull,
+with the reason, when not installed), and any a plugin adds. Press one to run tasks with it. Under
+the tiles:
+
+- **Model**: "default" (the agent's own) or one of its models.
+- **Permission**: the lock (ask), the pencil (edits) or the bolt (full): how far the agent may go
+  without you. With Claude Code, what goes further waits for you to allow or refuse it in the run;
+  what each means for each agent is in "What the three permissions mean" below.
+
+These are what a task box starts with when you open a task; its chips change them for that run.
+The Folders well keeps the folders you run tasks in: `+` opens the folder picker, ✕ forgets one.
+Choosing a folder in a task box saves it here too.
+
+## Adding a plugin
+
+A plugin adds a screen of its own to the rail, and can use everything the screens use and your
+agents. It is trusted code that runs with your rights: add only plugins you would run yourself.
+
+- In Settings, the Plugins well: write the plugin's folder (an absolute path) in the field and
+  press `+`. Try the example, Tally: `/home/you/github/spot/plugins/tally`. Its tile comes on the
+  rail; its screen shows, for each person, how many tasks they sent you and what your runs for
+  them cost.
+- Or put the plugin's folder in `~/.spot/plugins/` (`<SPOT_HOME>/plugins/`); the desk finds it when
+  it starts.
+- The switch turns a plugin off and on; ✕ removes one that was added by its path. A plugin that
+  failed to load shows why, in red.
+
+How to write one is in [plugins.md](plugins.md).
+
+# Reference
 
 ## The hub
 
@@ -144,7 +223,7 @@ with Ctrl+C.
 
 | Variable | Default | What |
 | --- | --- | --- |
-| `SPOT_HOME` | `~/.spot` | The desk's folder: `config.json` (the hub's address, this desk's token there and who you are on it; readable by you only), `desk.db` (settings; runs and their logs; asks) and `tasks/<task id>/` (`in/`: the attachments, `out/`: files the agent hands back). |
+| `SPOT_HOME` | `~/.spot` | The desk's folder: `config.json` (the hub's address, this desk's token there and who you are on it; readable by you only), `desk.db` (settings; runs and their logs; asks), `tasks/<task id>/` (`in/`: the attachments, `out/`: files the agent hands back), `plugins/` (plugins found when the desk starts) and `plugin-data/<id>/` (each plugin's own data). |
 | `SPOT_PORT` | `4510` | The port. |
 | `SPOT_FAKE_AGENT` | unset | `1` adds the scripted agent (below). |
 | `SPOT_FAKE_DELAY` | `30` | The scripted agent's time between steps, in ms. |
@@ -159,8 +238,8 @@ SPOT_HOME=/tmp/spot-bob SPOT_PORT=4511 pnpm desk
 
 `pnpm dev` starts a hub, a desk and the screens' Vite server together, the hub and the desk each
 started again when its code changes and the screens as you edit them. Open
-`http://127.0.0.1:4520`: the Vite server passes `/api`, `/plugins` and `/spot-client.js` on to the
-desk. It reads the same variables as `pnpm hub` and `pnpm desk`, so it uses `~/.spot` and
+`http://127.0.0.1:4520`: the Vite server passes `/api`, `/plugins`, `/spot-client.js` and
+`/spot-tokens.css` on to the desk. It reads the same variables as `pnpm hub` and `pnpm desk`, so it uses `~/.spot` and
 `~/.spot-hub` unless you set `SPOT_HOME` and `SPOT_HUB_HOME`.
 
 While the hub cannot be reached, the desk keeps what it knows, `GET /api/state` says
