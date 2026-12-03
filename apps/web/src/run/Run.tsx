@@ -209,12 +209,7 @@ function Say({ busy, onSay }: { busy: boolean; onSay: (text: string) => Promise<
           }
         }}
       />
-      <RoundButton
-        tone="go"
-        label="Say"
-        disabled={!text.trim() || busy}
-        onPress={() => void send()}
-      >
+      <RoundButton tone="go" label="Say" disabled={busy} onPress={() => void send()}>
         <I of={IconArrowUp} />
       </RoundButton>
     </div>

@@ -204,7 +204,7 @@ function AskPanel({ task, folder, agent, model, onUse }: AskProps) {
         <RoundButton
           tone="go"
           label="Send the question"
-          disabled={!text.trim() || answering}
+          disabled={answering}
           onPress={() => void ask()}
         >
           <I of={IconArrowUp} />

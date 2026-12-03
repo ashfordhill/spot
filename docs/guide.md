@@ -38,6 +38,21 @@ the scripted agent; without it, a desk left on the scripted agent goes back to C
 | `--ports <hub>,<desk>,<desk>` | `4500,4510,4511` | The three ports. |
 | `--home <folder>` | `.spot-dev` | The folder holding `hub/`, `ash/` and `bob/`. |
 
+### Following a run in the screens
+
+Pressing ▶ on a task in the inbox runs it. The run is on the Dashboard (the spot comes on the
+Dashboard tile while one needs you) and opens at `#/run/<id>`: the log as it is written, what was
+refused (✓ allows, ✕ refuses), the proofs (check again, done by hand), the field to say something
+to the agent (Enter sends, Shift+Enter makes a new line) and stop. Before running, the yellow
+chip in the task box asks your own agent about the task, in the folder chosen; "use" puts an
+answer under the prompt. On Sent, a task sent back opens to be revised and sent again; any other
+opens to look at it: the prompt as it was run, and the result with its proofs.
+
+With `--fake`, a mark in the prompt decides how the scripted agent's run goes (see "The scripted
+agent" below): `[ask]` asks a question, `[deny]` is refused a command, `[slow]` works for a minute.
+A task asking for a merged pull request waits for it: write `MERGED` to
+`.spot-dev/ash/fake-pr-state` (or `bob/`) and press check again.
+
 The end-to-end tests start it with `--fake --ports 4501,4512,4513` and a temporary home.
 
 ## The hub

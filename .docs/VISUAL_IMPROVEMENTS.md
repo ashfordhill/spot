@@ -39,3 +39,45 @@ The inbox with nothing waiting.
 Settings before joining a hub.
 
 ![](visual/2026-12-02-join.png)
+
+## 2026-12-03
+
+The dashboard: one run in each state.
+
+![](visual/2026-12-03-dashboard.png)
+
+A run that needs input: the question on the cream slip.
+
+![](visual/2026-12-03-run-needs-input.png)
+
+A run that needs a permission: what was refused, with ✓ and ✕.
+
+![](visual/2026-12-03-run-needs-permission.png)
+
+A run waiting for a proof: the yellow row, check again and done by hand.
+
+![](visual/2026-12-03-run-needs-proof.png)
+
+A run that is done: the summary; no field.
+
+![](visual/2026-12-03-run-done.png)
+
+A run that failed: the error on a red-edged slip.
+
+![](visual/2026-12-03-run-failed.png)
+
+The task box with the ask panel open.
+
+![](visual/2026-12-03-ask-panel.png)
+
+Revise: a task sent back, opened from Sent.
+
+![](visual/2026-12-03-revise.png)
+
+Look: a done task, opened from Sent.
+
+![](visual/2026-12-03-look-done.png)
+
+Sent: a running task whose run needs its receiver has the small spot.
+
+![](visual/2026-12-03-sent-needs.png)

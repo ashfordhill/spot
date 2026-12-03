@@ -209,7 +209,10 @@ describe("a run", () => {
   it("says something with Enter or the button; Shift+Enter makes a new line", async () => {
     const { calls } = show({ state: "needs-input" }, [], { "POST /api/runs/r1/say": null });
     const field = screen.getByLabelText("Say something to the agent") as HTMLTextAreaElement;
-    expect(button("Say").disabled).toBe(true);
+    // Bright, as drawn, but with nothing written it sends nothing.
+    expect(button("Say").disabled).toBe(false);
+    fireEvent.click(button("Say"));
+    fireEvent.keyDown(field, { key: "Enter" });
 
     fireEvent.change(field, { target: { value: "Use main." } });
     fireEvent.keyDown(field, { key: "Enter", shiftKey: true });
