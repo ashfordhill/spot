@@ -1,6 +1,6 @@
 import type { LogLine, Run } from "@spot/core";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useDesk } from "../store.ts";
 import { ash, bob, fakeDesk, resetDesk, run, task } from "../testing.ts";
 import { RunScreen } from "./Run.tsx";
@@ -194,6 +194,33 @@ describe("a run", () => {
       }),
     );
     await waitFor(() => expect(screen.queryByRole("button", { name: "Allow" })).toBeNull());
+  });
+
+  it("keeps a newer state the event stream brought before the desk answered", async () => {
+    let answer: (value: Response) => void = () => {};
+    fakeDesk({ "GET /api/runs/r1/log?after=0": [] });
+    const mine = run({
+      id: "r1",
+      taskId: "t-run",
+      state: "needs-permission",
+      denied: [{ tool: "Bash", input: "git push" }],
+    });
+    useDesk.setState({ runs: [mine], tasks: { "t-run": theTask() } });
+    const fetchNow = globalThis.fetch;
+    vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) =>
+      String(input).endsWith("/permit")
+        ? new Promise<Response>((resolve) => {
+            answer = resolve;
+          })
+        : fetchNow(input, init),
+    );
+    render(<RunScreen id="r1" />);
+    fireEvent.click(button("Allow"));
+    // The run goes on and finishes; its events arrive before the answer to "allow".
+    act(() => useDesk.getState().take("run", { ...mine, state: "running", denied: [] }));
+    act(() => useDesk.getState().take("run", { ...mine, state: "done", denied: [] }));
+    await act(async () => answer(Response.json(after("running"))));
+    expect(screen.getByRole("img", { name: "done" })).toBeTruthy();
   });
 
   it("refuses with ✕", async () => {

@@ -255,13 +255,18 @@ export function RunScreen({ id }: { id: string }) {
     );
   }, [taskId, haveTask]);
 
-  /** Does one move; the run that comes back (and the events) show what it did. */
+  /**
+   * Does one move. The desk answers once the hub is told, so its `run` events can be newer than
+   * the run it answers with: that is kept only when no event has changed the run meanwhile.
+   */
   const move = async (work: () => Promise<Run | null>): Promise<boolean> => {
     setBusy(true);
     setError(null);
+    const current = () => useDesk.getState().runs.find((r) => r.id === id);
+    const before = current();
     try {
       const after = await work();
-      if (after) useDesk.getState().putRun(after);
+      if (after && current() === before) useDesk.getState().putRun(after);
       return true;
     } catch (e) {
       setError(message(e));

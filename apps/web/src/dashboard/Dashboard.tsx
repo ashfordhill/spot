@@ -27,7 +27,11 @@ export function dashboardOrder(runs: Run[]): Run[] {
     a.startedAt < b.startedAt ? 1 : a.startedAt > b.startedAt ? -1 : 0,
   );
   const seen = new Set<string>();
-  const latest = newest.filter((run) => !seen.has(run.taskId) && seen.add(run.taskId));
+  const latest = newest.filter((run) => {
+    if (seen.has(run.taskId)) return false;
+    seen.add(run.taskId);
+    return true;
+  });
   return latest.sort((a, b) => rank[a.state] - rank[b.state]);
 }
 
