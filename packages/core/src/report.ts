@@ -112,19 +112,33 @@ export type Report =
 const spotLine = /^\s*SPOT:(.*)$/;
 const fieldLine = /^\s*(SUMMARY|PR|FILE|LINK|QUESTION|REASON):(.*)$/;
 
+/** The index of the last `SPOT:` line, or -1. */
+function lastSpotLine(lines: string[]): number {
+  for (let i = lines.length - 1; i >= 0; i--) {
+    if (spotLine.test(lines[i] ?? "")) return i;
+  }
+  return -1;
+}
+
+/**
+ * The agent's words without its report: what comes before the last `SPOT:` line, with the blank
+ * lines before the report dropped. The report is Spot's to read; a run's screen shows what it says
+ * in other places (the summary, the question, the reason). Text with no report is given back as is.
+ */
+export function withoutReport(text: string): string {
+  const lines = text.split(/\r?\n/);
+  const at = lastSpotLine(lines);
+  if (at < 0) return text;
+  return lines.slice(0, at).join("\n").trimEnd();
+}
+
 /**
  * Reads the last `SPOT:` line of the agent's final message and only the lines after it. Lines
  * after it that are not one of the report's fields are ignored.
  */
 export function parseReport(finalText: string): Report {
   const lines = finalText.split(/\r?\n/);
-  let at = -1;
-  for (let i = lines.length - 1; i >= 0; i--) {
-    if (spotLine.test(lines[i] ?? "")) {
-      at = i;
-      break;
-    }
-  }
+  const at = lastSpotLine(lines);
   if (at < 0) return { kind: "none" };
 
   const word = (spotLine.exec(lines[at] ?? "")?.[1] ?? "").trim().toLowerCase();

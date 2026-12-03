@@ -76,6 +76,29 @@ describe("a run", () => {
     expect(ask.querySelector("svg")).not.toBeNull();
   });
 
+  it("shows the agent's words without its report, which the screen shows in other places", async () => {
+    // Found by use (unit S9): "SPOT: failed" stood in the log of a run that was only waiting for a
+    // permission, and every done run ended in SPOT:, SUMMARY: and FILE: lines.
+    show({ state: "done", summary: "Wrote hello.sh." }, [
+      line(1, "agent", "Reading the notes first."),
+      line(2, "agent", "SPOT: failed\nREASON: Writing was refused."),
+      line(3, "note", "Allowed: Bash."),
+      line(
+        4,
+        "agent",
+        "It prints hello.\n\nSPOT: done\nSUMMARY: Wrote hello.sh.\nFILE: /out/hello.sh",
+      ),
+    ]);
+    const log = screen.getByRole("log", { name: "Log" });
+    await waitFor(() => expect(log.children).toHaveLength(3));
+    expect([...log.children].map((child) => child.textContent)).toEqual([
+      "Reading the notes first.",
+      "Allowed: Bash.",
+      "It prints hello.",
+    ]);
+    expect(log.textContent).not.toContain("SPOT:");
+  });
+
   it("has the bar: back, the state, the title, folder, model and cost, the sender, and stop", async () => {
     const { calls } = show(
       { state: "needs-input", costUsd: 0.836, folder: "/home/ash/shop-web", model: "opus-5-5" },

@@ -1,4 +1,11 @@
-import type { LogLine, Proof, Run, RunState, Task } from "@spot/core";
+import {
+  type LogLine,
+  type Proof,
+  type Run,
+  type RunState,
+  type Task,
+  withoutReport,
+} from "@spot/core";
 import {
   IconArrowLeft,
   IconArrowUp,
@@ -40,8 +47,15 @@ const over = (state: RunState) => state === "done" || state === "failed" || stat
 
 // ── the log ─────────────────────────────────────────────────────────────────
 
-/** One line; drawn once, as a line never changes. */
+/**
+ * One line; drawn once, as a line never changes. The agent's report (`SPOT:` and its fields) is
+ * Spot's to read: what it says is shown as the summary, the question or the error.
+ */
 const Line = memo(function Line({ line }: { line: LogLine }) {
+  if (line.kind === "agent") {
+    const words = withoutReport(line.text);
+    return words.trim() === "" ? null : <div className="agent">{words}</div>;
+  }
   if (line.kind === "ask") {
     return (
       <div className="ask">

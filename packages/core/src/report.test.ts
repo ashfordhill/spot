@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { askLead, buildAskPrompt, buildRunPrompt, parseReport } from "./report.ts";
+import { askLead, buildAskPrompt, buildRunPrompt, parseReport, withoutReport } from "./report.ts";
 
 describe("buildRunPrompt", () => {
   it("writes the whole first message for an empty prompt, two proofs and two attachments", () => {
@@ -193,5 +193,40 @@ describe("buildAskPrompt", () => {
     expect(text).toContain("No prompt was written.");
     expect(text).not.toContain("## Attachments");
     expect(text.endsWith(`${askLead}\n\nWhere are the docs?`)).toBe(true);
+  });
+});
+
+describe("withoutReport", () => {
+  // Added by the review by use (unit S9): the report is for Spot, and a run's screen shows what it
+  // says elsewhere (the summary, the question, the reason), so the log shows the words before it.
+  it("keeps the words before the last SPOT: line and drops the report", () => {
+    const text = [
+      "I wrote hello.sh and ran it.",
+      "",
+      "SPOT: done",
+      "SUMMARY: Wrote hello.sh.",
+      "FILE: /tmp/out/hello.sh",
+    ].join("\n");
+    expect(withoutReport(text)).toBe("I wrote hello.sh and ran it.");
+    expect(parseReport(text)).toMatchObject({ kind: "done", files: ["/tmp/out/hello.sh"] });
+  });
+
+  it("drops only the last report, as parseReport reads only the last", () => {
+    const text = [
+      "SPOT: ask",
+      "QUESTION: Which?",
+      "Then I went on.",
+      "  SPOT: failed",
+      "REASON: No.",
+    ];
+    expect(withoutReport(text.join("\n"))).toBe("SPOT: ask\nQUESTION: Which?\nThen I went on.");
+  });
+
+  it("gives nothing for a report alone, and the text as it is when there is no report", () => {
+    expect(withoutReport("SPOT: done\nSUMMARY: Done.")).toBe("");
+    expect(withoutReport("Reading the tests first.\n")).toBe("Reading the tests first.\n");
+    expect(withoutReport("The word SPOT: in a sentence stays.")).toBe(
+      "The word SPOT: in a sentence stays.",
+    );
   });
 });
