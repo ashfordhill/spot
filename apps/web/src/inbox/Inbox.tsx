@@ -1,21 +1,34 @@
-import type { Task } from "@spot/core";
+import type { Person, Task } from "@spot/core";
 import { IconEdit, IconPaperclip } from "@tabler/icons-react";
-import { useState } from "react";
+import { type DragEvent, useState } from "react";
+import { api } from "../api.ts";
 import { ago, useNow } from "../parts/ago.ts";
 import { Bar } from "../parts/Bar.tsx";
 import { Chip } from "../parts/Chip.tsx";
-import { Who } from "../parts/Face.tsx";
+import { Face, Who } from "../parts/Face.tsx";
 import { I } from "../parts/Icon.tsx";
+import { Passed, passTargets, usePeople } from "../parts/Passed.tsx";
 import { ProofInside, proofChips } from "../parts/Proofs.tsx";
+import { Slip } from "../parts/Slip.tsx";
 import { useDesk, usePerson } from "../store.ts";
 import { TaskBox } from "../taskbox/TaskBox.tsx";
 
 /*
  * The inbox (design section 8): the bar with the number waiting, then one card for each waiting
- * task, oldest first. A card has two lines: the edit tile, the title and the sender; then The
- * Definition of Done, its proofs, the attachments and how long ago it was sent. Pressing a card
- * opens the task box. With nothing waiting, a dashed card outline says so in words.
+ * task, oldest first. A card has two lines: the edit tile, the title and the sender (with the
+ * small forward arrow when someone passed it on); then The Definition of Done, its proofs, the
+ * attachments and how long ago it was sent. Pressing a card opens the task box. With nothing
+ * waiting, a dashed card outline says so in words.
+ *
+ * Passing it on (unit S13): a card can be picked up with the mouse. While it is dragged the bar
+ * says "pass to" and shows the faces of everyone who may get it; dropping it on one passes it
+ * there. The card leaves at once; a pass the hub refuses puts it back and says why.
  */
+
+/** What a dragged card carries, so dropping it on anything that is not ours does nothing. */
+const DRAGGED = "application/x-spot-task";
+
+const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 /** A card's second line, at its right: the proofs asked for, the attachments, how long ago. */
 export function InboxLine({ task, now }: { task: Task; now: number }) {
@@ -47,10 +60,33 @@ export function InboxLine({ task, now }: { task: Task; now: number }) {
   );
 }
 
-function InboxCard({ task, now, onOpen }: { task: Task; now: number; onOpen: () => void }) {
+type CardProps = {
+  task: Task;
+  now: number;
+  onOpen: () => void;
+  /** Set when there is someone to pass it to: the card can then be picked up. */
+  onLift?: () => void;
+  onDrop?: () => void;
+  lifted: boolean;
+};
+
+function InboxCard({ task, now, onOpen, onLift, onDrop, lifted }: CardProps) {
   const sender = usePerson(task.from);
+  const lift = (event: DragEvent) => {
+    // Firefox starts a drag only with something to carry.
+    event.dataTransfer?.setData(DRAGGED, task.id);
+    if (event.dataTransfer) event.dataTransfer.effectAllowed = "move";
+    onLift?.();
+  };
   return (
-    <button type="button" className="task card sticker press" onClick={onOpen}>
+    <button
+      type="button"
+      className={lifted ? "task card sticker press lifted" : "task card sticker press"}
+      onClick={onOpen}
+      draggable={onLift ? true : undefined}
+      onDragStart={onLift ? lift : undefined}
+      onDragEnd={onDrop}
+    >
       <span className="state paper">
         <I of={IconEdit} />
       </span>
@@ -60,44 +96,169 @@ function InboxCard({ task, now, onOpen }: { task: Task; now: number; onOpen: () 
         </span>
         <InboxLine task={task} now={now} />
       </span>
-      <Who person={sender} />
+      <Who person={sender}>
+        <Passed via={task.via} />
+      </Who>
     </button>
+  );
+}
+
+type PassToProps = {
+  people: Person[];
+  /** The one under the dragged card, or null. */
+  over: string | null;
+  onOver: (id: string | null) => void;
+  onPass: (id: string) => void;
+};
+
+/** At the bar's right while a card is dragged: "pass to", then the faces it may be dropped on. */
+function PassTo({ people, over, onOver, onPass }: PassToProps) {
+  const ours = (event: DragEvent) => event.dataTransfer?.types?.includes(DRAGGED) ?? true;
+  return (
+    <div className="passto">
+      <span className="word">pass to</span>
+      <div className="faces">
+        {people.map((person) => (
+          // biome-ignore lint/a11y/noStaticElementInteractions: a face to drop a card on, by mouse.
+          <span
+            key={person.id}
+            className={over === person.id ? "at over" : "at"}
+            title={person.name}
+            onDragEnter={(event) => {
+              if (!ours(event)) return;
+              event.preventDefault();
+              onOver(person.id);
+            }}
+            onDragOver={(event) => {
+              if (!ours(event)) return;
+              event.preventDefault();
+              if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
+              if (over !== person.id) onOver(person.id);
+            }}
+            onDragLeave={(event) => {
+              const into = event.relatedTarget as Node | null;
+              if (into && event.currentTarget.contains(into)) return;
+              if (over === person.id) onOver(null);
+            }}
+            onDrop={(event) => {
+              if (!ours(event)) return;
+              event.preventDefault();
+              onPass(person.id);
+            }}
+          >
+            <Face avatar={person.avatar} mini />
+          </span>
+        ))}
+      </div>
+    </div>
   );
 }
 
 export function Inbox() {
   const inbox = useDesk((desk) => desk.inbox);
+  const me = useDesk((desk) => desk.state?.me?.id);
+  const people = usePeople();
   const [openId, setOpenId] = useState<string | null>(null);
+  const [dragged, setDragged] = useState<Task | null>(null);
+  const [over, setOver] = useState<string | null>(null);
+  // Cards on their way to someone else: gone from here at once, back if the hub says no.
+  const [leaving, setLeaving] = useState<string[]>([]);
+  const [refused, setRefused] = useState<string | null>(null);
   const now = useNow();
-  // A task that leaves the inbox (run, sent back, withdrawn) closes its box.
-  const open = inbox.find((task) => task.id === openId) ?? null;
-  const waiting = inbox.length;
+  const shown = inbox.filter((task) => !leaving.includes(task.id));
+  // A task that leaves the inbox (run, sent back, passed on, withdrawn) closes its box.
+  const open = shown.find((task) => task.id === openId) ?? null;
+  const waiting = shown.length;
+  const targets = dragged ? passTargets(dragged, me, people) : [];
+
+  const pass = async (task: Task, to: string) => {
+    setRefused(null);
+    setLeaving((now) => [...now, task.id]);
+    try {
+      useDesk.getState().putTask(await api.pass(task.id, to));
+    } catch (error) {
+      setRefused(message(error));
+    } finally {
+      setLeaving((now) => now.filter((id) => id !== task.id));
+    }
+  };
+
+  const putDown = () => {
+    setDragged(null);
+    setOver(null);
+  };
 
   return (
     <div className="page inbox">
       <Bar
         name="Inbox"
         after={
-          waiting > 0 && (
-            <span className="pill" title={`${waiting} waiting`}>
-              {waiting}
-            </span>
-          )
+          <>
+            {waiting > 0 && (
+              <span className="pill" title={`${waiting} waiting`}>
+                {waiting}
+              </span>
+            )}
+            {dragged && targets.length > 0 && (
+              <PassTo
+                people={targets}
+                over={over}
+                onOver={setOver}
+                onPass={(to) => {
+                  // The card is gone once passed: it never hears its own drag end.
+                  putDown();
+                  void pass(dragged, to);
+                }}
+              />
+            )}
+          </>
         }
       />
       <div className="panel">
+        {refused && <Slip>{refused}</Slip>}
         {waiting === 0 ? (
           <div className="task empty">
             <span className="none">No tasks</span>
             <span className="hint">Tasks sent to you land here.</span>
           </div>
         ) : (
-          inbox.map((task) => (
-            <InboxCard key={task.id} task={task} now={now} onOpen={() => setOpenId(task.id)} />
-          ))
+          shown.map((task) => {
+            const anyone = passTargets(task, me, people).length > 0;
+            return (
+              <InboxCard
+                key={task.id}
+                task={task}
+                now={now}
+                lifted={dragged?.id === task.id}
+                onOpen={() => {
+                  setRefused(null);
+                  setOpenId(task.id);
+                }}
+                onLift={
+                  anyone
+                    ? () => {
+                        setRefused(null);
+                        setDragged(task);
+                      }
+                    : undefined
+                }
+                onDrop={putDown}
+              />
+            );
+          })
         )}
       </div>
-      {open && <TaskBox use="receive" task={open} onClose={() => setOpenId(null)} />}
+      {open && (
+        <TaskBox
+          use="receive"
+          task={open}
+          onClose={() => setOpenId(null)}
+          onPass={(to) => {
+            setOpenId(null);
+            void pass(open, to);
+          }}
+        />
+      )}
     </div>
   );
 }

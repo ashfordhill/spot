@@ -16,7 +16,8 @@ import { reasonOf, TaskBox } from "../taskbox/TaskBox.tsx";
  * "Waiting", "Running", "Finished" (failed and stopped, then done, dimmed). The bar has the view
  * switch and "Send a task", which opens the task box to write a new one. A sent-back card opens
  * the box to revise it; any other opens it to look. A Large card has the small stamp: DONE on a
- * done task, NOT DONE on one whose run waits for a proof.
+ * done task, NOT DONE on one whose run waits for a proof. A task passed on shows the person it is
+ * with now, and the small forward arrow (after the face; in List, before the name).
  */
 
 /** The four lanes; each keeps the order of `sent` (newest first). */
@@ -73,6 +74,7 @@ export function Sent() {
         tile: <TaskTile status={task.status} needs={task.needs} />,
         line: sentLine(task),
         person: person(task.to),
+        via: task.via,
         agent: null,
         cost: task.costUsd,
         at: task.updatedAt,

@@ -11,7 +11,8 @@ import { ASH, BOB, HUB_PORT } from "./desks.ts";
  * itself with examples): the scripted agent, homes in a new temporary folder, nothing in them but
  * what the specs make. HOME is a temporary folder too, holding projects/feed-service, so the folder
  * picker browses the same folders on every machine and nothing of the person's own is read or
- * written.
+ * written. A third person, Cleo, joins the hub directly (no desk), so a task can be passed on
+ * between two desks that neither of them sent.
  */
 
 const root = fileURLToPath(new URL("../../../", import.meta.url));
@@ -118,4 +119,16 @@ async function startAll(
     await desk(url, "/api/join", { hubUrl, invite: INVITE, name });
     await desk(url, "/api/settings", { agent: "fake" });
   }
+  const res = await fetch(`${hubUrl}/join`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      invite: INVITE,
+      name: "Cleo",
+      avatar: { seed: "Cleo", colour: "peach" },
+    }),
+  });
+  if (!res.ok) throw new Error(`Cleo could not join the hub: ${res.status} ${await res.text()}`);
+  const { token, person } = (await res.json()) as { token: string; person: { id: string } };
+  process.env.SPOT_E2E_CLEO = JSON.stringify({ token, id: person.id });
 }

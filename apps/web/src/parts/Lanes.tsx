@@ -2,6 +2,7 @@ import type { Person } from "@spot/core";
 import type { CSSProperties, ReactNode } from "react";
 import { ago, dollars } from "./ago.ts";
 import { Face } from "./Face.tsx";
+import { Passed } from "./Passed.tsx";
 import { Stamp, type StampKind } from "./Stamp.tsx";
 import type { View } from "./ViewSwitch.tsx";
 
@@ -30,8 +31,10 @@ export type Shown = {
   tile: ReactNode;
   /** The second line: what matters for its state. */
   line: string;
-  /** The sender of a run, the receiver of a sent task. */
+  /** The sender of a run, the receiver of a sent task (the one it is with now). */
   person: Person | null;
+  /** A sent task's: those who passed it on, in order; the small forward arrow says so. */
+  via?: string[];
   /** The agent's name: runs only. */
   agent: string | null;
   cost: number | null;
@@ -86,6 +89,7 @@ function LargeCard({ item, now }: { item: Shown; now: number }) {
           {item.title}
         </span>
         {item.person && <Face avatar={item.person.avatar} small />}
+        <Passed via={item.via ?? []} />
       </span>
       <span className="two" title={item.line || undefined}>
         {item.line}
@@ -149,6 +153,7 @@ function Row({ item, runs, now }: { item: Shown; runs: boolean; now: number }) {
       </span>
       <span className="person">
         {item.person && <Face avatar={item.person.avatar} />}
+        <Passed via={item.via ?? []} />
         <span title={item.person?.name}>{item.person?.name}</span>
       </span>
       {runs && (

@@ -1,4 +1,5 @@
 import type { AskLine, LogLine } from "@spot/core";
+import { waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { useDesk } from "./store.ts";
 import { ash, bob, deskState, fakeDesk, lady, resetDesk, run, task } from "./testing.ts";
@@ -65,6 +66,36 @@ describe("the store", () => {
     useDesk.getState().take("task", running);
     useDesk.getState().take("task", waiting);
     expect(useDesk.getState().inbox).toEqual([]);
+  });
+});
+
+describe("the store, when the desk's link with the hub comes back", () => {
+  beforeEach(() => resetDesk(ash));
+
+  it("reads the boxes again: a task passed on meanwhile is told by no event of its own", async () => {
+    const left = task({ title: "Passed on while away" });
+    useDesk.setState({ inbox: [left] });
+    const calls = fakeDesk({
+      "GET /api/state": deskState(ash),
+      "GET /api/plugins": [],
+      "GET /api/tasks?box=inbox": [],
+      "GET /api/tasks?box=sent": [],
+      "GET /api/runs": [],
+    });
+    const lost = deskState(ash, { hub: { url: "http://127.0.0.1:4500", connected: false } });
+    useDesk.getState().take("state", lost);
+    expect(calls).toEqual([]);
+    useDesk.getState().take("state", deskState(ash));
+    await waitFor(() => expect(useDesk.getState().inbox).toEqual([]));
+    expect(calls.map((call) => call.path)).toContain("/api/tasks?box=inbox");
+  });
+
+  it("does not read them again for a state that changes nothing of the link", () => {
+    const calls = fakeDesk({});
+    useDesk
+      .getState()
+      .take("state", deskState(ash, { signals: { inbox: 1, dashboard: 0, sent: 0 } }));
+    expect(calls).toEqual([]);
   });
 });
 

@@ -2,7 +2,7 @@ import type { Task } from "@spot/core";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { useDesk } from "../store.ts";
-import { ash, bob, fakeDesk, resetDesk, result, task } from "../testing.ts";
+import { ash, bob, fakeDesk, lady, resetDesk, result, task } from "../testing.ts";
 import { Sent, sentLanes, sentLine } from "./Sent.tsx";
 
 const mine = (title: string, more: Parameters<typeof task>[0] = {}) =>
@@ -175,6 +175,101 @@ describe("Sent", () => {
       }),
     );
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
+describe("a task passed on, on Sent", () => {
+  beforeEach(() => {
+    resetDesk(ash);
+    localStorage.clear();
+    fakeDesk({});
+  });
+
+  it("stays in its lane; the card shows who has it now, then the small arrow naming who passed it", () => {
+    // I sent it to Lady; she passed it on to Bob.
+    const passed = mine("Rewrite the importer", { to: bob.id, via: [lady.id] });
+    const plain = mine("Audit the bucket rules", { to: lady.id });
+    act(() => useDesk.setState({ sent: [passed, plain] }));
+    render(<Sent />);
+    const lane = screen.getByRole("region", { name: "Waiting" });
+    const card = within(lane).getByRole("button", { name: /Rewrite the importer/ });
+    const one = card.querySelector(".one") as HTMLElement;
+    const face = one.querySelector(".face.small") as HTMLElement;
+    expect(face.getAttribute("style")).toContain(bob.avatar.colour);
+    const arrow = within(card).getByRole("img", { name: "Passed on by Lady Allady" });
+    expect(arrow.getAttribute("title")).toBe("Passed on by Lady Allady");
+    expect(face.nextElementSibling).toBe(arrow);
+    expect(card.querySelector(".fact.name")?.textContent).toBe("Bob");
+    expect(
+      within(lane)
+        .getByRole("button", { name: /Audit the bucket rules/ })
+        .querySelector(".passed"),
+    ).toBeNull();
+
+    // List: the arrow before the name.
+    fireEvent.click(screen.getByRole("button", { name: "List" }));
+    const row = screen.getByRole("button", { name: /Rewrite the importer/ });
+    const who = row.querySelector(".person") as HTMLElement;
+    expect([...who.children].map((child) => child.className)).toEqual(["face", "passed", ""]);
+    expect(who.lastElementChild?.textContent).toBe("Bob");
+  });
+
+  it("moves to the person it is with when the pass is heard, without a reload", () => {
+    const waiting = mine("Rewrite the importer", { to: lady.id });
+    act(() => useDesk.setState({ sent: [waiting] }));
+    render(<Sent />);
+    act(() =>
+      useDesk.getState().putTask({
+        ...waiting,
+        to: bob.id,
+        via: [lady.id],
+        updatedAt: "2026-12-02T13:00:00.000Z",
+      }),
+    );
+    const card = screen.getByRole("button", { name: /Rewrite the importer/ });
+    expect(card.querySelector(".fact.name")?.textContent).toBe("Bob");
+    expect(within(card).getByRole("img", { name: "Passed on by Lady Allady" })).toBeTruthy();
+    expect(within(screen.getByRole("region", { name: "Waiting" })).getByRole("button")).toBe(card);
+  });
+
+  it("the box says 'to' the one who has it, then 'via' and the faces of those it went through", () => {
+    const passed = mine("Rewrite the importer", { to: bob.id, via: [lady.id, ash.id] });
+    act(() => useDesk.setState({ sent: [passed] }));
+    render(<Sent />);
+    fireEvent.click(screen.getByRole("button", { name: /Rewrite the importer/ }));
+    const box = screen.getByRole("dialog", { name: "Rewrite the importer" });
+    const top = box.querySelector(".top") as HTMLElement;
+    expect([...top.children].map((child) => child.className)).toEqual(["", "from", "who", "via"]);
+    expect(top.querySelector(".who .name")?.textContent).toBe("Bob");
+    expect([...top.querySelectorAll(".via .one")].map((one) => one.getAttribute("title"))).toEqual([
+      "Lady Allady",
+      "Ash",
+    ]);
+  });
+
+  it("the box of a task sent back after it was passed on shows 'via' too (revise)", () => {
+    const back = mine("Rewrite the importer", {
+      to: bob.id,
+      via: [lady.id],
+      status: "rejected",
+      events: [{ at: "2026-12-02T10:05:00.000Z", by: bob.id, kind: "rejected", text: "Not mine." }],
+    });
+    act(() => useDesk.setState({ sent: [back] }));
+    render(<Sent />);
+    fireEvent.click(screen.getByRole("button", { name: /Rewrite the importer/ }));
+    const box = screen.getByRole("dialog", { name: "Rewrite the importer" });
+    expect(box.className).toContain("revise");
+    const via = box.querySelector(".top .via") as HTMLElement;
+    expect(via.previousElementSibling?.className).toBe("who");
+    expect(via.querySelector(".one")?.getAttribute("title")).toBe("Lady Allady");
+  });
+
+  it("a task never passed on shows no 'via' and no arrow", () => {
+    act(() => useDesk.setState({ sent: [mine("Audit the bucket rules")] }));
+    render(<Sent />);
+    expect(document.querySelector(".passed")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Audit the bucket rules/ }));
+    expect(screen.getByRole("dialog").querySelector(".via")).toBeNull();
   });
 });
 

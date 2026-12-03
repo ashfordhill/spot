@@ -13,6 +13,7 @@ import type {
 import {
   IconArrowBackUp,
   IconArrowBarToLeft,
+  IconArrowForwardUp,
   IconArrowUp,
   IconBolt,
   IconFolder,
@@ -33,6 +34,7 @@ import { AddDiamond, Diamond } from "../parts/Diamond.tsx";
 import { Face, Who } from "../parts/Face.tsx";
 import { FolderPicker } from "../parts/FolderPicker.tsx";
 import { I } from "../parts/Icon.tsx";
+import { passTargets, usePeople, Via } from "../parts/Passed.tsx";
 import { ProofInside, proofChip, proofChips, proofHref } from "../parts/Proofs.tsx";
 import { Receipt } from "../parts/Receipt.tsx";
 import { RoundButton } from "../parts/RoundButton.tsx";
@@ -45,8 +47,9 @@ import { useDesk, usePerson } from "../store.ts";
 
 /*
  * The task box (design section 8): one box, four uses.
- *   receive: from an inbox card. The prompt can be edited; run it, or send it back with a reason.
- *            The ask panel, attached to its right edge, asks my own agent about the task.
+ *   receive: from an inbox card. The prompt can be edited; run it, send it back with a reason, or
+ *            pass it on to someone else. The ask panel, attached to its right edge, asks my own
+ *            agent about the task.
  *   compose: from "Send a task" on Sent's bar, with that heading. Everything can be written; ▶
  *            sends it.
  *   revise:  from a sent-back card on Sent. The reason at the top; everything can be edited; the
@@ -54,6 +57,7 @@ import { useDesk, usePerson } from "../store.ts";
  *   look:    from any other card on Sent. Read-only: the prompt as run, the summary when done, and
  *            the receipt once its run has ended (done, failed or stopped): what it took, the files
  *            handed back, the receiver's line; the bin withdraws it while it waits.
+ * Every use but compose shows, after the person, who passed the task on ("via" and their faces).
  */
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -68,12 +72,15 @@ export function toggleProof(proofs: ProofKind[], kind: ProofKind): ProofKind[] {
 
 // ── Parts every use shares ──────────────────────────────────────────────────
 
-function Top({ title, word, person }: { title: string; word: string; person: Person | null }) {
+type TopProps = { title: string; word: string; person: Person | null; via: string[] };
+
+function Top({ title, word, person, via }: TopProps) {
   return (
     <div className="top">
       <h2>{title}</h2>
       <span className="from">{word}</span>
       <Who person={person} />
+      <Via via={via} />
     </div>
   );
 }
@@ -228,8 +235,44 @@ const permissions: { id: Permission; icon: TablerIcon }[] = [
 
 const basename = (path: string) => path.split("/").filter(Boolean).at(-1) ?? path;
 
-function Receive({ task, onClose }: { task: Task; onClose: () => void }) {
+/** Pass to: the faces of everyone who may get the task, each with its name under it. */
+function PassRow({ people, onPass }: { people: Person[]; onPass: (to: string) => void }) {
+  return (
+    <Slot key="pass" className="prompt passing">
+      <div className="passrow">
+        <span className="from">pass to</span>
+        <div className="people">
+          {people.map((person) => (
+            <button
+              key={person.id}
+              type="button"
+              className="pick"
+              title={person.name}
+              aria-label={`Pass it to ${person.name}`}
+              onClick={() => onPass(person.id)}
+            >
+              <Face avatar={person.avatar} />
+              <span className="name">{person.name}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+    </Slot>
+  );
+}
+
+type ReceiveProps = {
+  task: Task;
+  onClose: () => void;
+  /** Passes the task to this person; the inbox closes the box. Left out: no passing. */
+  onPass?: (to: string) => void;
+};
+
+function Receive({ task, onClose, onPass }: ReceiveProps) {
   const sender = usePerson(task.from);
+  const me = useDesk((desk) => desk.state?.me?.id);
+  const people = usePeople();
+  const targets = onPass ? passTargets(task, me, people) : [];
   const [prompt, setPrompt] = useState(task.prompt);
   const [settings, setSettings] = useState<Settings | null>(null);
   const [agents, setAgents] = useState<AgentInfo[]>([]);
@@ -238,7 +281,11 @@ function Receive({ task, onClose }: { task: Task; onClose: () => void }) {
   const [folder, setFolder] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
   const [asking, setAsking] = useState(false);
-  const [back, setBack] = useState(false);
+  // What the slot under The Definition of Done holds: the prompt, Why? (sending it back), or the
+  // faces to pass it to. Each button opens its own and puts the other away.
+  const [slot, setSlot] = useState<"prompt" | "back" | "pass">("prompt");
+  const back = slot === "back";
+  const passing = slot === "pass" && targets.length > 0;
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -305,18 +352,20 @@ function Receive({ task, onClose }: { task: Task; onClose: () => void }) {
     setPrompt((now) => (now.trim() ? `${now.trimEnd()}\n\n${answer}` : answer));
 
   const aside =
-    asking && folder && agent && !back ? (
+    asking && folder && agent && !back && !passing ? (
       <AskPanel task={task} folder={folder} agent={agent} model={model} onUse={use} />
     ) : null;
 
   return (
     <Box label={task.title} className="receive" onClose={onClose} aside={aside}>
-      <Top title={task.title} word="from" person={sender} />
+      <Top title={task.title} word="from" person={sender} via={task.via} />
       <div className="middle">
         <Attachments files={task.files} />
         <Done done={task.done} />
         {/* Keyed apart: Why? is a field of its own, so it mounts and takes the focus. */}
-        {back ? (
+        {passing && onPass ? (
+          <PassRow people={targets} onPass={onPass} />
+        ) : back ? (
           <Slot key="why" caption="Why?" className="prompt why">
             <textarea
               aria-label="Why?"
@@ -343,10 +392,20 @@ function Receive({ task, onClose }: { task: Task; onClose: () => void }) {
         <RoundButton
           tone="no"
           label={back ? "Keep it" : "Send back"}
-          onPress={() => setBack(!back)}
+          onPress={() => setSlot(back ? "prompt" : "back")}
         >
           <I of={IconX} />
         </RoundButton>
+        {targets.length > 0 && (
+          <RoundButton
+            tone="paper"
+            label="Pass it on"
+            pressed={passing}
+            onPress={() => setSlot(passing ? "prompt" : "pass")}
+          >
+            <I of={IconArrowForwardUp} />
+          </RoundButton>
+        )}
         <div className="mid">
           {!back && (
             <>
@@ -659,6 +718,7 @@ function Revise({ task, onClose }: { task: Task; onClose: () => void }) {
       <div className="top">
         <p className="slip bad reason">{reasonOf(task)}</p>
         <Who person={receiver} />
+        <Via via={task.via} />
       </div>
       <div className="middle">
         <DraftFields tools={tools} />
@@ -731,7 +791,7 @@ function Look({ task, onClose }: { task: Task; onClose: () => void }) {
   const lands = landing.lands(task.id, stamp);
   return (
     <Box label={task.title} className="look" onClose={onClose}>
-      <Top title={task.title} word="to" person={receiver} />
+      <Top title={task.title} word="to" person={receiver} via={task.via} />
       <div className="middle">
         <Attachments files={task.files} />
         <Done done={task.done} />
@@ -782,11 +842,14 @@ function Look({ task, onClose }: { task: Task; onClose: () => void }) {
 
 export type TaskBoxProps =
   | { use: "compose"; onClose: () => void }
-  | { use: "receive" | "revise" | "look"; task: Task; onClose: () => void };
+  | { use: "receive"; task: Task; onClose: () => void; onPass?: (to: string) => void }
+  | { use: "revise" | "look"; task: Task; onClose: () => void };
 
 export function TaskBox(props: TaskBoxProps) {
   if (props.use === "compose") return <Compose onClose={props.onClose} />;
-  if (props.use === "receive") return <Receive task={props.task} onClose={props.onClose} />;
+  if (props.use === "receive") {
+    return <Receive task={props.task} onClose={props.onClose} onPass={props.onPass} />;
+  }
   if (props.use === "revise") return <Revise task={props.task} onClose={props.onClose} />;
   return <Look task={props.task} onClose={props.onClose} />;
 }

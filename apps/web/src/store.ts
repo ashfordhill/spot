@@ -200,8 +200,12 @@ export const useDesk = create<Desk>((set, get) => ({
   setState(state) {
     const was = get().state;
     set({ state });
-    // Joined just now (here or in another window): the boxes can be read.
-    if (state.me && !was?.me)
+    // Joined just now (here or in another window): the boxes can be read. Or the desk's link with
+    // the hub is back: read them again, for a task that left meanwhile (passed on) is told by no
+    // event of its own.
+    const joinedNow = state.me && !was?.me;
+    const backNow = state.me && was?.me && state.hub.connected && !was.hub.connected;
+    if (joinedNow || backNow)
       void get()
         .load()
         .catch(() => {});
