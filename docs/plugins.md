@@ -132,6 +132,7 @@ Other answers from the hub (401, 413) are passed on as they came.
 | `POST /api/tasks/:id/withdraw` | | `Task` |
 | `POST /api/tasks/:id/reject` | `{ reason }` | `Task` |
 | `PUT /api/tasks/:id/note` | `{ note }` | `Task`: the receiver's one line on the result, once the run has ended |
+| `POST /api/tasks/:id/pass` | `{ to }` | `Task`: passed on to someone else while it waits; no longer mine |
 | `POST /api/files?name=<name>` | raw bytes (any content type, at most 25 MB) | `FileRef`, from the hub |
 | `GET /api/files/:id` | | the bytes, with the hub's content type |
 | `POST /api/tasks/:id/execute` | `{ prompt, folder, agent?, model?, permission? }` | `Run`: the task runs (below) |
@@ -180,6 +181,15 @@ Notes:
   characters at most, no line break; "" takes it away) once the task is `done`, `failed` or
   `stopped`. It is kept as the task's `result.note`, and both desks hear the task again. 403 for
   the sender, 409 in any other status (passed on from the hub).
+- `POST /api/tasks/:id/pass`: the person a waiting task is with hands it to someone else on the
+  hub (`to`: a person's id, not mine, not the task's sender). It stays the sender's task and stays
+  `waiting`; `to` becomes the new person, I am added to the end of its `via` (who passed it on,
+  oldest first) and an event `passed` is added (`text`: the new person's id). The sender's desk, the
+  new receiver's and mine all hear the task; mine then lets it go (it leaves `GET /api/tasks`, and
+  `GET /api/tasks/:id` is 404), as do its attachments. 403 for the sender, 409 when it is not
+  `waiting`, 400 for a `to` that is me, the sender or nobody on the hub (passed on from the hub).
+  The same person may get it again later. A plugin passes a task with
+  `spot.api("POST", "/api/tasks/<id>/pass", { to })`.
 - A task's `result` is set when its run ends, whatever the ending: `summary` (the agent's, for
   `done`; "" otherwise), `proofs` (as far as they were checked; a file handed back has its `name`),
   `costUsd`, `model`, `usage` (below), `agent` (the agent's name as shown, "Claude Code"),
@@ -268,7 +278,7 @@ comes every 25 s to keep it open.
 | Event | Data | When |
 | --- | --- | --- |
 | `state` | the state, as `GET /api/state` | when anything in it changed: me, people, the hub's link, a signal |
-| `task` | the `Task` | when one of my tasks arrived or changed |
+| `task` | the `Task` | when one of my tasks arrived or changed, or left me (passed on: its `to` is someone else) |
 | `run` | the `Run` | when a run started or changed |
 | `log` | `{ runId, line }` | when a line was added to a run's log |
 | `ask` | `{ taskId, line }` | when an ask line was added, or its text grew |

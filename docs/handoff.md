@@ -999,3 +999,102 @@ For the next person (S13, S14)
 - jsdom has no `AnimationEvent`, so React listens for `webkitAnimationEnd` there (see the landing
   test).
 - Open: follow-ups 13 to 23.
+
+## 2026-12-03 · S13: pass it on
+
+What changed
+- `@spot/core` (`9805964`): the move `pass` (the receiver, while `waiting`, input `{ to }`), the
+  event kind `passed` (`text`: the new receiver's id), `Task.via` (who passed it on, oldest first; a
+  zod default, so an old task reads as []), `PassBody`, `passRefusal(task, personId, to)` (not
+  yourself, not the sender). `apply("pass")` sets `to`, appends the passer to `via`, keeps the
+  status. Revise leaves `to` and `via` alone.
+- The hub: `POST /tasks/:id/pass` (404 for anyone who is neither of its people, then 403 for the
+  sender, 409 when not waiting, 400 for the body, a refused `to` or nobody on the hub);
+  `Events.task(task, also)` tells the one who passed it too. Fixed on the way: `saveTask` never
+  updated `to_id` (no move changed `to` before), so lists and the files rule would have followed
+  the old receiver; tests fail without it.
+- The desk: `POST /api/tasks/:id/pass` (`HubClient.pass`); `took` lets go of a task that is no longer
+  mine (`Mirror.dropTask`) and still tells the screens, so it leaves the inbox; a reload keeps only
+  what the hub lists (`Mirror.keepTasks`). `tools/examples.mjs`: Mo sends "Bump the SDK to 4.2" to
+  Priya, Priya passes it to Ash through the hub.
+- The mock first (`6c216a7`): screens 33 to 36 (the inbox mid-drag, the box with the pass row and
+  "via", Sent Large and List with a passed task, the sender's box), photographed and looked at
+  before building.
+- The screens (`64b2e97`, `39370ce`): `parts/Passed.tsx` (`passTargets`, `passedBy`, `Passed` the
+  small arrow, `Via`), `Face mini` (32px), `Who` takes children, `RoundButton` tone `paper` and
+  `pressed`, `Slot` with no caption, a `height` and a `ref`, `api.pass`. Inbox: cards draggable
+  when anyone may get them; `PassTo` in the bar; the card leaves at once and comes back with the
+  hub's words on a red-edged slip at the top of the panel. The receive box: the third round button
+  and `PassRow`. "via" in the receive, look and revise boxes; the arrow on the inbox card and on
+  Sent's Large card and List row (`Shown.via`). The store reads the boxes again when the desk's link
+  with the hub comes back (a task passed on while away is told by no event of its own).
+- Docs: design sections 4, 5, 6, 8, 10 and a new part of 12 (the owner's words, one line for each
+  thing done); the guide (the examples, the screens, passing a task on, the curl line);
+  `docs/plugins.md` (the route, its notes, the `task` event); follow-ups 24 to 28; four pictures in
+  the visual record (`2026-12-03-s13-*.png`).
+- No dependency, setting or event name added. The icon is Tabler's `IconArrowForwardUp` (in 3.46.0).
+
+How it was checked
+- `pnpm check`: Biome clean, type checks, 541 unit tests (479 before). New: the machine's pass and
+  each rule (not yourself, not the sender, only waiting, only the receiver, may go round, revise
+  keeps `to` and `via`, an old task reads `via` []); the hub's answers (200, 403, 404, 409, 400 ×6
+  with the task unchanged), lists, files (the new receiver reads them, the old one gets 403), and the
+  event to the sender, the passer and the new receiver but not a fourth person; the desk's route,
+  refusals, its own stream (task then state), a task going round between two desks, `spot.api`
+  passing a task from a plugin, the mirror; the examples' passed task; the drag (dragstart shows the
+  faces in order, dragover lights one, dragleave unlights, drop passes and the card leaves before the
+  answer, dragend puts them away, a file's drag does nothing, nobody to pass to, a card leaving
+  mid-drag, the row scrolling at its ends), a refusal, the box's button and row (shown, pressed,
+  away, swapped with Why?, a face passes and closes, not shown with nobody), "via" in every box and
+  the arrow on every card, the store's reload.
+- `pnpm test:e2e`: 25 passed, three runs in a row. New `pass.spec.ts` (runs first by name): Cleo
+  joins the hub directly (global setup, `SPOT_E2E_CLEO`); she sends Ash a task, Ash drags it onto
+  Bob's face with `page.mouse` (the face lights), it leaves Ash's inbox and is in Bob's with "Passed
+  on by Ash", Cleo's copy has Bob, Bob's box shows "via" Ash; Bob passes it back with the box's
+  button; Ash sends Cleo a task, Cleo passes it to Bob, Ash's Sent card shows Bob and "Passed on by
+  Cleo" without a reload (List: the arrow before the name), the box "to Bob via Cleo".
+- `pnpm --filter @spot/web build`: built.
+- By mouse in Chromium on `pnpm demo --ports 4530,4531,4532 --home /tmp/spot-s13` at 1440×900 and
+  1100×700: dragging a card lit Bob's face (40px measured), a drop elsewhere did nothing, the box's
+  row opened and closed, Bob dragged Ash's task onto Priya and Ash's Sent, List and box followed; no
+  cursor but the arrow, no console error. With 30 more people the row (1540px in 755px) scrolled to
+  its end with the card held there, the bar kept its width and the page did not scroll sideways, and
+  a drop on the 29th face passed it. With the hub stopped, a drag and the box's button each put the
+  card back under "The hub at … cannot be reached.". With a 14-line prompt the row kept the slot's
+  363px. Everything I started is stopped; only the owner's demo is on 4500, 4510 and 4511.
+
+Decided here (the brief said nothing, or what I saw changed a size)
+- Who is told what: anyone who is neither the sender nor the receiver gets 404, as on every task
+  route, the one who just passed it included; 403 is the sender's. Checked in the order 404, 403,
+  409, 400.
+- Whether `to` is on the hub is the hub's to check (`apply` knows no people); `passRefusal` says
+  the other two rules for the hub, `apply` and anything else.
+- The desk drops a task passed on from its memory rather than keep one it can no longer read; the
+  web store reloads on the hub's return for the same case.
+- A drag carries `application/x-spot-task`; a face lights and takes a drop only for that. The card
+  being dragged goes `--card-dim` where it was (in the mock). Each face sits in a 44px place, so
+  one growing moves no other. "pass to" is 20px in the bar (22px in the box, as "from").
+- The row scrolls when the card is held within 40px of either end (12px a dragover): without it a
+  row wider than the bar could not be reached mid-drag.
+- A refusal is said at the top of the inbox panel (the box has closed by then), and goes at the
+  next drag or opened card.
+- The box's pass row sits in a paper slot with no caption, at the height of the slot it replaces;
+  the button stays pressed in (`aria-pressed`) while it is open; the ask panel closes while it is
+  open, as while sending back. Its faces are buttons named "Pass it to <name>", their `title` the
+  name.
+- "via" faces are 32px, top-aligned with the person's face; in revise they follow the receiver. The
+  inbox card's arrow sits 4px right of the face, inside the face's column.
+- The sender's Sent card is checked by mouse with Ash as the sender and Cleo, who has no screen,
+  passing it on through the hub; the drag is checked with Cleo as the sender.
+
+For the next person (S14)
+- My scripts are in `/tmp/spot-s13/` (`walk.mjs` the drag and the box, `sent.mjs` Bob passes by drag
+  and Ash's Sent, `crowd.mjs` 30 more people, `refuse.mjs` with the hub stopped, `steady.mjs` the
+  long prompt, `mock.mjs` and `mockzoom.mjs` the mock), not in the repository.
+- `pass.spec.ts` runs first by name and leaves both inboxes empty and nothing sent back. Cleo is on
+  the hub for every spec now (a third face in compose and in Tally).
+- jsdom has no DragEvent: `fireEvent.dragStart(el, { dataTransfer })` takes a stand-in, and a
+  pointer position must be put on the event by hand (see the row-scrolling test).
+- My demo's hub cannot be stopped alone: `tools/demo.mjs` stops everything when its hub stops. Run
+  the hub and a desk by hand on the same homes for that.
+- Open: follow-ups 13 to 28.

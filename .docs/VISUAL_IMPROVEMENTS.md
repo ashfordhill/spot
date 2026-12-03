@@ -313,3 +313,19 @@ A run waiting for a proof: NOT DONE on The Definition of Done.
 The Dashboard in Large: NOT DONE and DONE on the cards.
 
 ![](visual/2026-12-03-s12-dashboard-stamps.png)
+
+Unit S13, pass it on. The inbox while a card is dragged: "pass to" and the faces in the bar, Bob's lit with the mint ring.
+
+![](visual/2026-12-03-s13-inbox-drag.png)
+
+The box from the inbox with "Pass it on" pressed: the row of faces in the prompt's place; "via Priya" at the top.
+
+![](visual/2026-12-03-s13-box-pass.png)
+
+The sender's box on Sent: to Priya, via Bob.
+
+![](visual/2026-12-03-s13-box-via.png)
+
+Sent with a passed task: Priya's face and the forward arrow, still in Waiting.
+
+![](visual/2026-12-03-s13-sent.png)

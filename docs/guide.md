@@ -40,7 +40,8 @@ fills it with examples (`tools/examples.mjs`), so there is something to look at 
 tasks first:
 
 - Two more people, Priya and Mo, join the hub (they have no desk).
-- Ash's inbox: three tasks waiting, from Bob, Priya and Mo (one with an attachment).
+- Ash's inbox: three tasks waiting, from Bob, Priya and Mo (one with an attachment). Mo's, "Bump
+  the SDK to 4.2", went to Priya first: she passed it on to Ash, so it shows "via Priya".
 - Ash's Dashboard: a run in every state: needs input, needs a permission, waiting for a proof,
   running, done, done with a file handed back (its receipt has Ash's line to Mo), failed, stopped.
 - Ash's Sent: a task sent back with a reason, two waiting, one running, one done, one failed.
@@ -83,7 +84,7 @@ What is under the bar fills the window, at any size.
 - **Inbox**: the number waiting next to the name. Each task is a card of two lines: the title and
   the sender, then The Definition of Done, the proofs it asks for, a paperclip with the number of
   attachments and how long ago it was sent. Pressing a card opens it. With nothing waiting it
-  says "No tasks".
+  says "No tasks". A card can be dragged onto a face to pass the task on (below).
 - **Dashboard**: your runs in three lanes, always shown: Needs you (the spot beside it when it
   holds anything), Running, Finished.
 - **Sent**: what you sent, in four lanes: Sent back, Waiting, Running, Finished. "Send a task" on
@@ -120,6 +121,16 @@ it); the sender reads it under "from …".
 its card in Large. A run that said it was done but whose proof did not hold gets a red NOT DONE:
 on The Definition of Done on its screen, and on its card. A stamp that comes while you are looking
 comes down once; with reduced motion set in your system, it does not move.
+
+**Passing a task on.** A task in your inbox that someone else should do can be passed on instead
+of run or sent back: it stays the sender's, only who has it changes. Drag its card with the mouse:
+the bar says "pass to" and shows the faces of everyone who may get it (not you, not its sender);
+drop the card on one. Or open it and press the paper button with the forward arrow beside ✕, then
+a face. The card leaves your inbox at once and lands in theirs; if the hub says no, it comes back
+with the hub's words above the cards. Nothing is asked, and there is no undo: the person who got it
+can pass it back. Who passed a task on shows wherever it does: "via" and their faces in the box,
+and a small forward arrow (its tooltip names them) on the inbox card and on the sender's card in
+Sent, which shows the person it is with now.
 
 With `--fake`, a mark at the end of the prompt decides how the scripted agent's run goes (see
 "The scripted agent" below): `[ask]` asks a question, `[deny]` is refused a command, `[slow]`
@@ -336,6 +347,7 @@ Every route is listed in [plugins.md](plugins.md). With two desks joined (Ash on
 ```sh
 ASH=http://127.0.0.1:4510; BOB=http://127.0.0.1:4511
 BOB_ID=<Bob's id, from GET $BOB/api/state>
+LADY_ID=<a third person's id, from people in the same state>
 
 # Ash attaches a file and sends Bob a task.
 curl -s -X POST "$ASH/api/files?name=load.csv" -H 'content-type: text/csv' --data-binary @load.csv
@@ -356,6 +368,11 @@ curl -s "$ASH/api/tasks?box=sent"
 curl -s -X POST $ASH/api/tasks/<task id>/revise -H 'content-type: application/json' \
   -d '{"title":"Add rate limits to feed-service","prompt":"","done":{"text":"…","proofs":[]}}'
 curl -s -X POST $ASH/api/tasks/<task id>/withdraw
+
+# Bob passes a waiting task on to Lady instead (not to himself, not to Ash, who sent it). It leaves
+# his inbox and lands in hers; Ash's sent box has it with Lady, via Bob.
+curl -s -X POST $BOB/api/tasks/<task id>/pass -H 'content-type: application/json' \
+  -d "{\"to\":\"$LADY_ID\"}"
 
 # Once a run of Bob's has ended (done, failed or stopped), he writes Ash one line on its receipt;
 # Ash's desk hears the task with result.note set ("" takes it away).

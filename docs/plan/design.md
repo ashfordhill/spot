@@ -86,7 +86,7 @@ type TaskResult = { summary: string; proofs: Proof[]; costUsd: number | null; mo
 type TaskStatus = "waiting" | "rejected" | "withdrawn" | "running" | "done" | "failed" | "stopped";
 type Need = "input" | "permission" | "proof";
 type TaskEvent = { at: string; by: string; kind: "sent" | "revised" | "rejected" | "withdrawn"
-  | "started" | "done" | "failed" | "stopped"; text: string };
+  | "started" | "done" | "failed" | "stopped" | "passed"; text: string };  // passed: text = the new receiver's id
 
 type Task = {
   id: string; from: string; to: string;          // person ids; from === to is allowed
@@ -100,6 +100,7 @@ type Task = {
   result: TaskResult | null;
   costUsd: number | null;
   events: TaskEvent[];                           // oldest first
+  via: string[];                                 // who passed it on, oldest first (S13); [] until passed
   createdAt: string; updatedAt: string;
 };
 ```
@@ -112,7 +113,11 @@ the agent's for done and "" otherwise (a failed run's reason stays the `failed` 
 `proofs` are as far as they were checked. Tasks and runs kept before S12 read with
 `usage` `{ workMs: 0, turns: 0, tokensIn: null, tokensOut: null }`, `agent` "" and `note` "" (zod
 defaults), and the hub fills an old result's `startedAt` and `endedAt` from the task's last
-`started` event and its last change.
+`started` event and its last change. A task kept before S13 reads with `via` [].
+
+A task passed on (unit S13) stays the sender's: only who it is with (`to`) changes, and the one
+who passed it is added to the end of `via`. A revise by the sender after a send-back leaves `to`
+and `via` as they are.
 
 ### What may happen to a task
 
@@ -126,9 +131,11 @@ defaults), and the hub fills an old result's `startedAt` and `endedAt` from the 
 | progress | receiver | running | running | sets `needs` and `costUsd`; no event |
 | finish | receiver | running | done, failed, stopped | sets `result` (every outcome, with the run's usage, agent and times; `note` ""), the event text (failed: the reason); clears `needs` |
 | note | receiver | done, failed, stopped | (the same) | sets `result.note` (0..200, one line; "" takes it away); no event; refused when the task has no result |
+| pass | receiver | waiting | waiting | input `{ to }`: not the receiver, not the sender (the hub: someone on the hub); sets `to`, adds the receiver to `via`; event `passed` with the new receiver's id as text. The same person may get it again later |
 
-`@spot/core` exports `allowed(task, personId, action): boolean` and
-`apply(task, personId, action, input, now): Task` (throws on a move the table forbids). The hub
+`@spot/core` exports `allowed(task, personId, action): boolean`,
+`apply(task, personId, action, input, now): Task` (throws on a move the table forbids) and
+`passRefusal(task, personId, to): string | null` (why a pass to `to` is refused, or null). The hub
 is the only place that calls `apply` for real; the desk and the web app use `allowed` to decide
 which controls to show.
 
@@ -146,7 +153,8 @@ Tables: `people(id, name, name_key UNIQUE, avatar, token_hash, joined_at)`,
 
 Every route but `POST /join` needs `Authorization: Bearer <token>`. A token is 32 random bytes in
 hex; the hub stores its SHA-256. Errors are `{ error: string }` with 400 (bad input), 401, 403 (not
-your task, or a move the table forbids), 404, 409 (name taken; a note before the run has ended).
+your task, or a move the table forbids), 404, 409 (name taken; a note before the run has ended; a
+pass of a task that is not waiting).
 
 | Route | Body | Returns |
 | --- | --- | --- |
@@ -164,9 +172,10 @@ your task, or a move the table forbids), 404, 409 (name taken; a note before the
 | `POST /tasks/:id/progress` | `{ needs, costUsd }` | `Task` |
 | `POST /tasks/:id/finish` | `{ outcome: "done" \| "failed" \| "stopped", summary, proofs, costUsd, model, usage, agent, startedAt, endedAt }` | `Task`; a file proof's `name` is the hub's record of the file |
 | `PUT /tasks/:id/note` | `{ note }` | `Task`: the receiver only (403 for the sender, 404 for anyone else), once the task is done, failed or stopped (409 otherwise) |
+| `POST /tasks/:id/pass` | `{ to }` | `Task`: the receiver only (403 for the sender, 404 for anyone else, the one who passed it included), while it waits (409 otherwise); 400 for a `to` that is the receiver, the sender or nobody on the hub |
 | `POST /files?name=<name>` | raw bytes, at most 25 MB | `FileRef` |
-| `GET /files/:id` | | the bytes; allowed for the uploader and for both people of any task that lists the file in `files` or in `result.proofs` |
-| `GET /events` | | server-sent events: `task` (the task, to its two people) and `person` (to everyone); a comment line every 25 s |
+| `GET /files/:id` | | the bytes; allowed for the uploader and for both people of any task that lists the file in `files` or in `result.proofs` (its two people now: a task passed on is no longer the one who passed it, so its files are not either) |
+| `GET /events` | | server-sent events: `task` (the task, to its two people; a pass also to the one who passed it on) and `person` (to everyone); a comment line every 25 s |
 
 ## 6. The desk
 
@@ -179,7 +188,9 @@ Home folder: `SPOT_HOME`, default `~/.spot`. Port `SPOT_PORT`, default 4510. Alw
 - `plugins/`: plugins dropped here are found at start.
 
 The desk keeps the hub's people and tasks in memory: it loads them when it starts and whenever the
-event stream reconnects (retry every 3 s), then follows `GET /events`.
+event stream reconnects (retry every 3 s), then follows `GET /events`. A task I passed on is let go
+(when the hub answers or tells of it, and when a reload no longer lists it); the screens hear of it
+once more, so it leaves the inbox.
 
 ### The desk's API (also the plugin API)
 
@@ -198,6 +209,7 @@ Errors are `{ error: string }`. All bodies are JSON unless noted.
 | `POST /api/tasks/:id/withdraw` | | `Task` |
 | `POST /api/tasks/:id/reject` | `{ reason }` | `Task` |
 | `PUT /api/tasks/:id/note` | `{ note }` | `Task` (passed on to the hub) |
+| `POST /api/tasks/:id/pass` | `{ to }` | `Task` (passed on to the hub); the task leaves this desk's memory, since it is no longer mine |
 | `POST /api/tasks/:id/execute` | `{ prompt, folder, agent, model, permission }` | `Run` |
 | `GET /api/runs` | | `Run[]`, newest first |
 | `GET /api/runs/:id` | | `Run` |
@@ -405,7 +417,8 @@ question. Later questions resume the same session. The transcript is kept in `as
 ## 8. The screens
 
 Follow `design/mockup.html` and `design/tokens.css` (screens 18 to 28, drawn after the owner's
-feedback of 2026-12-03, win where they differ from the earlier ones). The app's routes are
+feedback of 2026-12-03, win where they differ from the earlier ones; 29 to 32 are the receipt and
+the stamp, 33 to 36 passing a task on). The app's routes are
 `#/inbox`, `#/dashboard`, `#/run/<id>`, `#/sent`, `#/settings`, `#/plugin/<id>`; it opens on
 `#/inbox`, or on `#/settings` when the desk has not joined a hub.
 
@@ -431,12 +444,25 @@ are any, and how long ago it was sent. Pressing a card opens the task box. With 
 the panel holds one dashed card outline with the words "No tasks" (title font, 22px) over "Tasks
 sent to you land here." (14px), both `--text-dim`.
 
+**Passing a task on** (S13, the mock's screens 33 to 36). An inbox card can be picked up with the
+mouse (HTML drag and drop; the cursor stays the arrow) when anyone may get it: everyone on the hub
+but me and the task's sender, in the order the new-task box lists people. While it is dragged the
+card goes `--card-dim` and the right of the bar shows "pass to" in the hand style in `--line`
+(title font, 20px, turned -8 degrees: `--hand` does not read on the dark), then their faces (32px,
+each in a 44px place so none moves, its name as `title`). The face under the card grows to 40px
+with a mint ring (a 3px `--mint` line outside its ink outline). Dropping it there passes the task;
+anywhere else does nothing. More faces than fit scroll sideways inside the bar; the card held within
+40px of either end of the row scrolls it. The faces go when the drag ends, or when the card's task
+leaves the inbox meanwhile. The card leaves at once; a pass the hub refuses puts it back, and its
+words show on a red-edged slip at the top of the panel. No question, no reason, no undo (the person
+who got it can pass it back).
+
 **The task box.** The centre box over a shade; pressing the shade or Escape closes it. One
 component, four uses:
 
 | Use | Opened from | Title, prompt, Definition of Done | Buttons |
 | --- | --- | --- | --- |
-| receive | an inbox card | title and Definition of Done read-only; prompt can be edited | red ✕ (send back), the chips, green ▶ (run) |
+| receive | an inbox card | title and Definition of Done read-only; prompt can be edited | red ✕ (send back), paper ↪ (pass it on, S13), the chips, green ▶ (run) |
 | compose | "Send a task" on Sent's bar | the heading "Send a task" at the top left; all can be edited; a row of faces to choose who it is for | green ▶ (send); it is dull and does nothing until there is a receiver, a title and a Definition of Done |
 | revise | a rejected card on Sent | all can be edited; the reason it came back is shown at the top on a red-edged slip | bin (withdraw) on the left, green ▶ (send again) |
 | look | any other card on Sent | read-only; shows `runPrompt` when it differs from the prompt, the summary with the pull request and link chips when done, and the receipt once the run has ended (S12) | none (withdraw while it is `waiting`) |
@@ -452,6 +478,14 @@ component, four uses:
   ask (opens the ask panel). ▶ is dull until a folder is chosen.
 - Send back: pressing ✕ swaps the prompt slot for a "Why?" slot and turns ▶ into a red send-back
   arrow that is dull until a reason is written; ✕ again goes back.
+- Pass it on (S13): beside ✕ a third round button of the same size, paper, `IconArrowForwardUp`,
+  "Pass it on" (shown only when anyone may get it). Pressed, it stays pressed in and the slot under
+  The Definition of Done (the prompt's, the size it has) holds "pass to" in the hand style and the
+  faces as the new-task box has them, each with its name under it; pressing one passes the task and
+  closes the box. Pressing the button again puts the row away. ✕ and ↪ each put the other's slot
+  away; ▶ runs as before.
+- Via (S13): in every use with a task, after the person, "via" in the hand style and the small faces
+  (32px) of the people in `via`, in order, each with its name as `title`.
 - The ask panel: a second box attached to the right edge of the task box, 360px wide, a well with
   the transcript and a field at the bottom. Each agent answer has a small "use" arrow that puts
   that answer into the prompt slot.
@@ -557,7 +591,11 @@ prefers-reduced-motion it never moves.
 **Sent.** The bar: "Sent", the view switch, then a mint sticker button with the plus and the words
 "Send a task" (title font, 16px), which opens the task box to write a new task. My sent tasks,
 newest first, in four lanes: "Sent back" (rejected), "Waiting", "Running", "Finished" (failed and
-stopped first, then done), each with a state tile, the title and the receiver's face:
+stopped first, then done), each with a state tile, the title and the receiver's face (the person it
+is with now). A task passed on (S13) stays in its lane; on a Large card a small forward arrow
+(`IconArrowForwardUp`, 16px) follows the face, in List it comes before the name, with the `title`
+"Passed on by <names, in order, comma separated>". The inbox card has the same arrow after the
+sender's face:
 
 | Status | Tile colour | Icon |
 | --- | --- | --- |
@@ -604,6 +642,7 @@ from `@tabler/icons-react` at `stroke={2.4}`:
 | send back, refuse, remove | `IconX` |
 | run, send | `IconPlayerPlayFilled` |
 | send back (confirm) | `IconArrowBackUp` |
+| pass it on; a task passed on (S13) | `IconArrowForwardUp` |
 | withdraw | `IconTrash` |
 | say | `IconArrowUp` |
 | stop | `IconPlayerStopFilled` |
@@ -669,7 +708,8 @@ view reads.
 - `pnpm demo`: builds the web app, then starts one hub and two desks with homes under
   `.spot-dev/` (ports 4500, 4510, 4511), joined as Ash and Bob. Each start begins from fresh homes
   (it deletes `.spot-dev/hub`, `ash` and `bob`, nothing else) and fills them with examples
-  (`tools/examples.mjs`): Priya and Mo join the hub; Ash has tasks waiting, a run in every state
+  (`tools/examples.mjs`): Priya and Mo join the hub; Ash has tasks waiting (one, "Bump the SDK to
+  4.2", Mo sent to Priya and Priya passed on to Ash, so "via" shows from the start), a run in every state
   and Sent in every status; Bob has runs, Sent and a task waiting. The examples run with the
   scripted agent (`SPOT_SCRIPTED_AGENT=1`) in small projects in `.spot-dev/work/`, and nothing goes
   outside 127.0.0.1; each desk's own agent stays Claude Code, so a task the person runs uses the
@@ -771,3 +811,32 @@ What was done (sections 4 to 8 say the whole of it):
   and the card while a proof is awaited; it lands once when it comes while the screen is open.
 - A file handed back has its name (follow-up 9).
 - The demo's done example with a file has Ash's line to Mo.
+
+### Pass it on, 2026-12-03 (unit S13)
+
+The owner picked this from a list of ideas offered on 2026-12-03. The idea as offered:
+
+> "Pass it on: drag a task onto another face to forward it."
+
+And their answer:
+
+> "And I like #6".
+
+What was done (sections 4 to 8 and 10 say the whole of it):
+
+- The move `pass`: the receiver of a waiting task hands it to someone else on the hub (not
+  themselves, not its sender); it stays the sender's and stays waiting; `via` keeps who passed it on;
+  an event `passed`; it may go round.
+- The hub: `POST /tasks/:id/pass` (403, 409, 400 as the table says); the sender, the new receiver and
+  the one who passed it are told; the files go with the task (the new receiver reads them, the one
+  who passed it no longer does).
+- The desk: `POST /api/tasks/:id/pass`, also for plugins through `spot.api`; a task passed on leaves
+  its memory.
+- By dragging: an inbox card picked up shows "pass to" and the faces in the bar; the face under it
+  lights; dropping it there passes it.
+- By pressing: the box's third round button and its row of faces in the prompt's place.
+- At once: the card leaves the inbox before the hub answers, and comes back with the hub's words if
+  it refuses.
+- Who passed it: "via" and small faces in every box; the forward arrow on the inbox card and on
+  Sent's cards, which show the person it is with now.
+- The examples: Mo sent "Bump the SDK to 4.2" to Priya, who passed it on to Ash.

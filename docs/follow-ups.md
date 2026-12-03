@@ -200,3 +200,37 @@ stamped cards; nothing is hidden now.
 The session's tokens come from `modelUsage` (seen in 2.1.332). A Claude Code whose `result` lines
 have no `modelUsage` has each result's `usage` added up, within one process only: after a resume
 the count starts again from that turn. Only the installed version was tried.
+
+## 24. Dragging in Firefox (unit S13)
+
+An inbox card is a `<button draggable>`. Chromium (the browser the mouse tests and my looking used)
+starts a drag from it; Firefox has long started no drag from a button. Not tried there. If the
+owner uses Firefox, the card could become a draggable element holding the button, or the box's
+"Pass it on" is the way.
+
+## 25. The drag's picture is the browser's own (unit S13)
+
+While a card is dragged the browser draws a faded copy of the whole card under the pointer: the
+only see-through thing besides the shade, and a wide one on a wide inbox. `setDragImage` could give
+a small solid picture of its own (the card's edit tile, or the sender's face) instead.
+
+## 26. "via" on the Dashboard and a run's screen (unit S13)
+
+A task passed on to me shows who passed it in its box and on its inbox card; once I run it, its run
+card on the Dashboard and the run's screen show the sender's face alone, as the brief named only the
+box, the inbox card and Sent. The run could carry `via` from its task, or read the task's.
+
+## 27. What a passed task leaves on the desk that passed it (unit S13)
+
+A task passed on leaves the desk's memory and its files are no longer the passer's to read, but an
+ask transcript about it (in `desk.db`) and attachments downloaded for asking (`tasks/<id>/in/`) stay
+on that desk. So does a run of it from before it was sent back and revised; a failed one of those
+still counts on the passer's Dashboard spot (the spot counts a failed run unless its task is sent
+back, and a revised task waits again: the same before S13).
+
+## 28. "Why?" on a long prompt (unit S13)
+
+The row of faces keeps the height of the slot it replaces, so the box and its buttons stay put
+when "Pass it on" is pressed. "Why?" (from before S13) takes the prompt slot's least height
+instead: when the prompt is longer than that, the box gets shorter as ✕ is pressed and ✕ moves up
+from under the pointer. The same few lines would keep it put.
