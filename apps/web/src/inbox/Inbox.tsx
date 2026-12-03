@@ -111,13 +111,27 @@ type PassToProps = {
   onPass: (id: string) => void;
 };
 
-/** At the bar's right while a card is dragged: "pass to", then the faces it may be dropped on. */
+/** How near an end of the row of faces a dragged card scrolls it that way, and by how much. */
+const EDGE = 40;
+const STEP = 12;
+
+/**
+ * At the bar's right while a card is dragged: "pass to", then the faces it may be dropped on. More
+ * than fit scroll sideways; held near either end of the row, the card scrolls it.
+ */
 function PassTo({ people, over, onOver, onPass }: PassToProps) {
   const ours = (event: DragEvent) => event.dataTransfer?.types?.includes(DRAGGED) ?? true;
+  const scroll = (event: DragEvent<HTMLDivElement>) => {
+    const row = event.currentTarget;
+    const { left, right } = row.getBoundingClientRect();
+    if (event.clientX < left + EDGE) row.scrollLeft -= STEP;
+    else if (event.clientX > right - EDGE) row.scrollLeft += STEP;
+  };
   return (
     <div className="passto">
       <span className="word">pass to</span>
-      <div className="faces">
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: a dragged card scrolls it, by mouse. */}
+      <div className="faces" onDragOver={scroll}>
         {people.map((person) => (
           // biome-ignore lint/a11y/noStaticElementInteractions: a face to drop a card on, by mouse.
           <span
@@ -169,7 +183,9 @@ export function Inbox() {
   // A task that leaves the inbox (run, sent back, passed on, withdrawn) closes its box.
   const open = shown.find((task) => task.id === openId) ?? null;
   const waiting = shown.length;
-  const targets = dragged ? passTargets(dragged, me, people) : [];
+  // A card that leaves while it is dragged (withdrawn) never hears its drag end: its faces go.
+  const still = dragged ? shown.find((task) => task.id === dragged.id) : undefined;
+  const targets = still ? passTargets(still, me, people) : [];
 
   const pass = async (task: Task, to: string) => {
     setRefused(null);
@@ -199,7 +215,7 @@ export function Inbox() {
                 {waiting}
               </span>
             )}
-            {dragged && targets.length > 0 && (
+            {still && targets.length > 0 && (
               <PassTo
                 people={targets}
                 over={over}
@@ -207,7 +223,7 @@ export function Inbox() {
                 onPass={(to) => {
                   // The card is gone once passed: it never hears its own drag end.
                   putDown();
-                  void pass(dragged, to);
+                  void pass(still, to);
                 }}
               />
             )}

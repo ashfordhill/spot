@@ -1,4 +1,12 @@
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import {
+  act,
+  createEvent,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useDesk } from "../store.ts";
 import { ash, bob, deskState, fakeDesk, lady, person, resetDesk, task } from "../testing.ts";
@@ -142,6 +150,49 @@ describe("passing a task on", () => {
     fireEvent.drop(faceIn("Bob"), { dataTransfer: file });
     expect(calls).toEqual([]);
     expect(card("Write the migration")).toBeTruthy();
+  });
+
+  it("a card that leaves while it is dragged (withdrawn) takes its faces with it", () => {
+    const waiting = task({ title: "Write the migration", from: lady.id });
+    act(() => useDesk.setState({ inbox: [waiting] }));
+    render(<Inbox />);
+    fireEvent.dragStart(card("Write the migration"), { dataTransfer: carrying() });
+    expect(bar().querySelector(".passto")).not.toBeNull();
+    act(() =>
+      useDesk.getState().putTask({
+        ...waiting,
+        status: "withdrawn",
+        updatedAt: "2026-12-02T13:00:00.000Z",
+      }),
+    );
+    expect(bar().querySelector(".passto")).toBeNull();
+  });
+
+  it("held near either end of a row of faces that does not fit, a dragged card scrolls it", () => {
+    const many = Array.from({ length: 30 }, (_, at) => person(`Person ${at}`));
+    act(() => useDesk.setState({ state: deskState(ash, { people: [ash, ...many] }) }));
+    const waiting = task({ title: "Write the migration", from: many[0]?.id });
+    act(() => useDesk.setState({ inbox: [waiting] }));
+    render(<Inbox />);
+    const data = carrying();
+    fireEvent.dragStart(card("Write the migration"), { dataTransfer: data });
+    const row = bar().querySelector(".passto .faces") as HTMLElement;
+    expect(row.querySelectorAll(".at")).toHaveLength(29);
+    row.getBoundingClientRect = () => ({ left: 600, right: 1000 }) as DOMRect;
+    row.scrollLeft = 100;
+    // jsdom has no DragEvent: the pointer's place is put on the event by hand.
+    const overAt = (clientX: number) => {
+      const event = createEvent.dragOver(row, { dataTransfer: data });
+      Object.defineProperty(event, "clientX", { value: clientX });
+      fireEvent(row, event);
+    };
+    overAt(990);
+    expect(row.scrollLeft).toBe(112);
+    overAt(610);
+    overAt(610);
+    expect(row.scrollLeft).toBe(88);
+    overAt(800);
+    expect(row.scrollLeft).toBe(88);
   });
 
   it("with nobody to pass to (only me and the sender on the hub), nothing can be picked up", () => {

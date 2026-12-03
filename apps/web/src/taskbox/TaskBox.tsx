@@ -26,7 +26,7 @@ import {
   IconX,
   type TablerIcon,
 } from "@tabler/icons-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, type ReviseInput } from "../api.ts";
 import { Box } from "../parts/Box.tsx";
 import { Chip } from "../parts/Chip.tsx";
@@ -235,10 +235,17 @@ const permissions: { id: Permission; icon: TablerIcon }[] = [
 
 const basename = (path: string) => path.split("/").filter(Boolean).at(-1) ?? path;
 
+type PassRowProps = {
+  people: Person[];
+  onPass: (to: string) => void;
+  /** The height of the slot it took the place of, so the box and its buttons stay put. */
+  height: number | null;
+};
+
 /** Pass to: the faces of everyone who may get the task, each with its name under it. */
-function PassRow({ people, onPass }: { people: Person[]; onPass: (to: string) => void }) {
+function PassRow({ people, onPass, height }: PassRowProps) {
   return (
-    <Slot key="pass" className="prompt passing">
+    <Slot className="prompt passing" height={height}>
       <div className="passrow">
         <span className="from">pass to</span>
         <div className="people">
@@ -286,6 +293,9 @@ function Receive({ task, onClose, onPass }: ReceiveProps) {
   const [slot, setSlot] = useState<"prompt" | "back" | "pass">("prompt");
   const back = slot === "back";
   const passing = slot === "pass" && targets.length > 0;
+  // The row of faces is as tall as the slot it replaces, so the pass button stays under the pointer.
+  const shownSlot = useRef<HTMLElement>(null);
+  const [slotHeight, setSlotHeight] = useState<number | null>(null);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -364,9 +374,9 @@ function Receive({ task, onClose, onPass }: ReceiveProps) {
         <Done done={task.done} />
         {/* Keyed apart: Why? is a field of its own, so it mounts and takes the focus. */}
         {passing && onPass ? (
-          <PassRow people={targets} onPass={onPass} />
+          <PassRow people={targets} onPass={onPass} height={slotHeight} />
         ) : back ? (
-          <Slot key="why" caption="Why?" className="prompt why">
+          <Slot key="why" caption="Why?" className="prompt why" ref={shownSlot}>
             <textarea
               aria-label="Why?"
               value={reason}
@@ -377,7 +387,7 @@ function Receive({ task, onClose, onPass }: ReceiveProps) {
             />
           </Slot>
         ) : (
-          <Slot key="prompt" caption="Prompt" className="prompt">
+          <Slot key="prompt" caption="Prompt" className="prompt" ref={shownSlot}>
             <textarea
               aria-label="Prompt"
               value={prompt}
@@ -401,7 +411,10 @@ function Receive({ task, onClose, onPass }: ReceiveProps) {
             tone="paper"
             label="Pass it on"
             pressed={passing}
-            onPress={() => setSlot(passing ? "prompt" : "pass")}
+            onPress={() => {
+              if (!passing) setSlotHeight(shownSlot.current?.offsetHeight ?? null);
+              setSlot(passing ? "prompt" : "pass");
+            }}
           >
             <I of={IconArrowForwardUp} />
           </RoundButton>
