@@ -103,13 +103,13 @@ each, the columns in line). An empty lane says "No tasks".
 Pressing ▶ on a task in the inbox runs it. The run is on the Dashboard (the spot comes on the
 Dashboard tile while one needs you) and opens at `#/run/<id>`: the log as it is written, what was
 refused (✓ allows, ✕ refuses), the proofs (check again, done by hand), the field to say something
-to the agent (Enter sends, Shift+Enter makes a new line) and stop. Before running, the yellow
-chip in the task box asks your own agent about the task, in the folder chosen; "use" puts an
+to the agent (Enter sends, Shift+Enter makes a new line) and stop. Before running, the “Ask my agent”
+button in the task box asks your own agent about the task, in the folder chosen; "use" puts an
 answer under the prompt. On Sent, a task sent back opens to be revised and sent again; any other
 opens to look at it: the prompt as it was run, the summary, and once its run has ended the receipt.
 
-**The receipt.** When a run ends (done, failed or stopped) it hands back a paper slip, the same
-for both people: on the run's screen under the Prompt slip, and in the box opened from Sent. It
+**The receipt.** When a run ends, the receiver can read its receipt on the run screen. The sender
+can open the same receipt from Sent. It
 says which agent and model did it, the time the agent worked (time spent waiting for you is not
 in it), the time from start to end, the turns, the tokens in and out, each proof with a check or a
 cross, each file handed back (press it to open it) and the cost. A "-" is something the agent did
@@ -117,15 +117,12 @@ not report (Codex gives no cost). Once the run has ended, the person who ran it 
 sender one line at the bottom of it ("A line for …", Enter or the arrow; the edit tile changes
 it); the sender reads it under "from …".
 
-**The stamp.** A done run or task gets a mint DONE stamp: beside the receipt's cost, and small on
-its card in Large. A run that said it was done but whose proof did not hold gets a red NOT DONE:
-on The Definition of Done on its screen, and on its card. A stamp that comes while you are looking
-comes down once; with reduced motion set in your system, it does not move.
+**Proof status.** A green Done badge appears beside the receipt total and on the task's Large card. If a run finishes with a missing proof, a red Not done badge appears beside The Definition of Done and on the card.
 
 **Passing a task on.** A task in your inbox that someone else should do can be passed on instead
 of run or sent back: it stays the sender's, only who has it changes. Drag its card with the mouse:
 the bar says "pass to" and shows the faces of everyone who may get it (not you, not its sender);
-drop the card on one. Or open it and press the paper button with the forward arrow beside ✕, then
+drop the card on one. Or open it and press the forward arrow, then
 a face. The card leaves your inbox at once and lands in theirs; if the hub says no, it comes back
 with the hub's words above the cards. Nothing is asked, and there is no undo: the person who got it
 can pass it back. Who passed a task on shows wherever it does: "via" and their faces in the box,

@@ -4,14 +4,14 @@ import { useDesk } from "../store.ts";
 import { ash, fakeDesk, lady, resetDesk, task } from "../testing.ts";
 import { Inbox } from "./Inbox.tsx";
 
-/* The inbox: its bar, its cards of two lines, and the words when nothing waits. */
+/* The inbox: its bar, its task rows, and the words when nothing waits. */
 
 const file = (name: string) => ({ id: `f-${name}`, name, size: 12, mime: "text/plain" });
 
 describe("the inbox", () => {
   beforeEach(() => resetDesk(ash));
 
-  it("with no tasks, says so in words in the dashed outline, and the bar has no number", () => {
+  it("with no tasks, shows an empty state and the bar has no number", () => {
     render(<Inbox />);
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Inbox");
     expect(document.querySelector(".pill")).toBeNull();
@@ -33,7 +33,7 @@ describe("the inbox", () => {
     expect(pill?.getAttribute("title")).toBe("2 waiting");
   });
 
-  it("gives a card its second line: The Definition of Done, the proofs, the attachments, how long ago", () => {
+  it("shows the Definition of Done, proofs, attachments, sender, and how long ago", () => {
     const sent = new Date(Date.now() - 12 * 60_000).toISOString();
     const waiting = task({
       title: "Fix the flaky checkout test",
@@ -49,12 +49,10 @@ describe("the inbox", () => {
     act(() => useDesk.setState({ inbox: [waiting] }));
     render(<Inbox />);
     const card = screen.getByRole("button", { name: /Fix the flaky checkout test/ });
-    // Line one: the edit icon on a paper tile, the title, the sender.
     expect(card.firstElementChild?.className).toBe("state paper");
     expect(card.firstElementChild?.querySelector("svg.tabler-icon-edit")).not.toBeNull();
     expect(card.querySelector(".title")?.getAttribute("title")).toBe(waiting.title);
     expect(card.querySelector(".who .name")?.textContent).toBe("Lady Allady");
-    // Line two.
     const line = card.querySelector(".sub") as HTMLElement;
     const two = line.querySelector(".two");
     expect(two?.textContent).toBe(waiting.done.text);
@@ -62,22 +60,15 @@ describe("the inbox", () => {
     expect(within(line).getByRole("img", { name: "pull request open" }).className).toBe("chip sky");
     expect(within(line).getByRole("img", { name: "file" })).toBeTruthy();
     expect(within(line).getByRole("img", { name: "2 attachments" }).textContent).toBe("2");
-    expect(line.querySelector(".ago")?.textContent).toBe("12 min");
-    // In this order: the text, the proofs, the attachments, how long ago.
-    expect([...line.children].map((child) => child.className)).toEqual([
-      "two",
-      "chip sky",
-      "chip sky",
-      "clip",
-      "ago",
-    ]);
+    expect(card.querySelector(".ago")?.textContent).toBe("12 min");
+    expect([...line.children].map((child) => child.className)).toEqual(["two", "evidence"]);
   });
 
   it("leaves out the proofs and the paperclip when there are none", () => {
     act(() => useDesk.setState({ inbox: [task({ title: "Write the migration" })] }));
     render(<Inbox />);
     const line = screen.getByRole("button", { name: /Write the migration/ }).querySelector(".sub");
-    expect([...(line?.children ?? [])].map((child) => child.className)).toEqual(["two", "ago"]);
+    expect([...(line?.children ?? [])].map((child) => child.className)).toEqual(["two"]);
   });
 
   it("opens the task box when a card is pressed", () => {

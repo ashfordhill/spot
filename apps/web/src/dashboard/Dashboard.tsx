@@ -116,7 +116,7 @@ export function Dashboard() {
 
   return (
     <div className="page board">
-      <Bar name="Dashboard">
+      <Bar name="Dashboard" description="Monitor runs and see what needs your attention.">
         <ViewSwitch view={view} onChange={setView} />
       </Bar>
       <Lanes lanes={lanes} view={view} runs now={now} />

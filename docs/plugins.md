@@ -48,7 +48,7 @@ ones as they were added.
 none) below Inbox, Dashboard and Sent, and a screen at `#/plugin/<id>`: the page in a frame that
 fills the main area. The page is served by the desk, from the desk's own address, so it can call
 the whole desk API with `fetch`, or through `/spot-client.js` (below). Link `/spot-tokens.css` to
-look like Spot: it holds Spot's colours, shapes, `.sticker`, `.well`, `.press` and its two fonts.
+look like Spot: it holds Spot's colours, shapes, `.sticker`, `.well`, `.press` and native sans-serif and monospace font stacks.
 The tile shows while the plugin is on and has no error.
 
 **`main`**: an ES module the desk imports when it starts and when the plugin is switched on. It
@@ -156,7 +156,7 @@ Other answers from the hub (401, 413) are passed on as they came.
 | `DELETE /api/plugins/:id` | | 204: an added plugin removed |
 | `GET /api/events` | | server-sent events (below) |
 | `GET /spot-client.js` | | the module above |
-| `GET /spot-tokens.css` | | Spot's tokens stylesheet, with its fonts |
+| `GET /spot-tokens.css` | | Shared colors, surfaces, and native typography |
 | `GET /plugins/<id>/<file>` | | one of the plugin's files |
 | `/plugins/<id>/api/<path>` | | the plugin's own routes, while it is on |
 
@@ -314,14 +314,11 @@ export function activate(spot) {
 }
 ```
 
-**`view/index.html`** links `/spot-tokens.css`, so its page has Spot's dark desk, colours and
-fonts, then its own `tally.css` (the grid and card of Spot's Sent screen: 330 px cards, 22 px
-apart) and the module `tally.js`.
+**`view/index.html`** links the desk's shared stylesheet and uses a responsive grid for the people on the hub.
 
 **`view/tally.js`** imports `spot` from `/spot-client.js`, reads `/plugins/tally/api/totals`, and
-draws one sticker card for each row: the face (`spot.face(person.avatar)` on a circle of the
-person's colour), the name, the number of tasks on a paper chip, and the dollars on a mint chip,
-as the run screen's cost chip. It listens with `spot.on` for `task`, `run` and `state` events and
+draws one card for each row with the face (`spot.face(person.avatar)` on a circle of the
+person's colour), the name, the task count, and the total run cost. It listens with `spot.on` for `task`, `run` and `state` events and
 reads the totals again, so the cards follow as tasks arrive and runs cost.
 
 Nothing in Tally is special to it: every call it makes is one this page lists.

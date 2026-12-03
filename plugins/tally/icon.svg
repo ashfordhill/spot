@@ -1,6 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none" stroke="#16131f" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#b9c2d8" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
   <title>Tally</title>
-  <rect x="7" y="9" width="34" height="30" rx="7" fill="#a5d8ff"/>
-  <path d="M15 17v14M21 17v14M27 17v14M33 17v14"/>
-  <path d="M12 29l24-10"/>
+  <path d="M5 20V11m5 9V5m5 15V9m5 11V3"/>
 </svg>

@@ -98,8 +98,6 @@ describe("the receipt", () => {
     expect(file.getAttribute("href")).toBe("/api/files/file-1");
     expect(file.getAttribute("target")).toBe("_blank");
     expect(receipt.querySelectorAll(".rule")).toHaveLength(3);
-    // The bottom edge is drawn, its outline following the teeth.
-    expect(receipt.querySelector("svg.edge path.rim")).not.toBeNull();
     // No stamp unless one is given.
     expect(within(receipt).queryByRole("img", { name: "Done" })).toBeNull();
   });
@@ -262,7 +260,7 @@ describe("the stamp", () => {
     rerender(<Stamp kind="not-done" size="small" />);
     const stamp = screen.getByRole("img", { name: "Not done" });
     expect(stamp.className).toBe("stamp small not");
-    expect(stamp.textContent).toBe("Not done"); // in capitals by the stylesheet
+    expect(stamp.textContent).toBe("Not done");
   });
 
   /** A screen that shows one task's stamp, as its state changes. */

@@ -8,12 +8,8 @@ import { proofChip, proofChips } from "./Proofs.tsx";
 import { Stamp } from "./Stamp.tsx";
 
 /*
- * The receipt (design section 8): what a run took, handed back as a paper slip like a till's, the
- * same for both people once the run has ended (done, failed or stopped). Mono lines, a label on
- * the left and a value on the right with a dotted leader between; dashed rules; the proofs and the
- * files handed back; the cost; the receiver's one line to the sender. The ink outline runs down
- * its sides and along its zigzag bottom edge (an SVG). A done one has the DONE stamp beside its
- * cost.
+ * Both people see the run's receipt after it ends. The receipt shows usage, proofs, returned
+ * files, cost, and the receiver's note.
  */
 
 /** What a receipt is made of: a run's, or a task's result. */
@@ -91,38 +87,12 @@ type ReceiptProps = {
   note?: NoteSide | null;
 };
 
-function Leader({ label, value }: ReceiptLine) {
+function Fact({ label, value }: ReceiptLine) {
   return (
     <div className="line">
       <span className="k">{label}</span>
-      <span className="lead" />
       <span className="v">{value}</span>
     </div>
-  );
-}
-
-/** The bottom edge: teeth whose ink outline follows them; stretched to the slip's width. */
-const TEETH = 20;
-const TOOTH = 12;
-const zigzag = (() => {
-  const points = ["0 0", "0 10"];
-  for (let i = 0; i < TEETH; i++)
-    points.push(`${i * TOOTH + TOOTH / 2} 2`, `${(i + 1) * TOOTH} 10`);
-  points.push(`${TEETH * TOOTH} 0`);
-  return `M${points.join(" L")}`;
-})();
-
-function Edge() {
-  return (
-    <svg
-      className="edge"
-      viewBox={`0 0 ${TEETH * TOOTH} 11`}
-      preserveAspectRatio="none"
-      aria-hidden="true"
-    >
-      <path className="sheet" d={`${zigzag} Z`} />
-      <path className="rim" d={zigzag} />
-    </svg>
   );
 }
 
@@ -223,7 +193,7 @@ export function Receipt({ bill, stamp = null, note = null }: ReceiptProps) {
         {bill.endedAt && <div className="when">{dayAndTime(bill.endedAt)}</div>}
         <div className="rule" />
         {receiptLines(bill).map((line) => (
-          <Leader key={line.label} {...line} />
+          <Fact key={line.label} {...line} />
         ))}
         {(proofs.length > 0 || files.length > 0) && <div className="rule" />}
         {proofs.map((proof) => {
@@ -235,8 +205,12 @@ export function Receipt({ bill, stamp = null, note = null }: ReceiptProps) {
                 <I of={chip.icon} />
                 {chip.label}
               </span>
-              <span className="lead" />
-              <span className="v" role="img" aria-label={said} title={said}>
+              <span
+                className={proof.ok ? "v held" : "v unheld"}
+                role="img"
+                aria-label={said}
+                title={said}
+              >
                 <I of={proof.ok ? IconCheck : IconX} />
               </span>
             </div>
@@ -259,7 +233,7 @@ export function Receipt({ bill, stamp = null, note = null }: ReceiptProps) {
         ))}
         <div className="rule" />
         <div className="total">
-          <Leader label="Cost" value={costOf(bill.costUsd)} />
+          <Fact label="Cost" value={costOf(bill.costUsd)} />
           {stamp && <Stamp kind="done" lands={stamp.lands} onLanded={stamp.onLanded} />}
         </div>
         {note?.side === "receiver" && <Write {...note} />}
@@ -272,7 +246,6 @@ export function Receipt({ bill, stamp = null, note = null }: ReceiptProps) {
           </>
         )}
       </div>
-      <Edge />
     </section>
   );
 }

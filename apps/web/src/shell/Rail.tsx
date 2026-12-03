@@ -1,13 +1,13 @@
 import type { PluginInfo, Signals } from "@spot/core";
 import { IconPuzzle } from "@tabler/icons-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { DashboardIcon, InboxIcon, SentIcon, SettingsIcon } from "../icons/index.tsx";
+import { DashboardIcon, InboxIcon, SentIcon, SettingsIcon, SpotIcon } from "../icons/index.tsx";
 import { I } from "../parts/Icon.tsx";
 
 /*
  * The rail (design section 8): Inbox, Dashboard and Sent at the top; below them a tile for each
  * plugin that is on and has a view (its icon, or the puzzle piece); Settings at the bottom as the
- * quiet tile. The tile of the screen you are on is mint. The spot shows on a tile whose signal is
+ * bottom link. The spot shows on a link whose signal is
  * above zero, and beats for the first 10 seconds after its number goes up.
  */
 
@@ -43,7 +43,7 @@ type TileProps = {
 
 function Tile({ href, label, icon, on, spot = 0, className }: TileProps) {
   const live = useBeat(spot);
-  const classes = ["tile", "sticker", "press", className, on && "on"].filter(Boolean).join(" ");
+  const classes = ["tile", className, on && "on"].filter(Boolean).join(" ");
   return (
     <a
       href={href}
@@ -53,6 +53,7 @@ function Tile({ href, label, icon, on, spot = 0, className }: TileProps) {
       aria-current={on ? "page" : undefined}
     >
       {icon}
+      <span className="tile-label">{label}</span>
       {spot > 0 && <span className={live ? "dot live" : "dot"} aria-hidden="true" />}
     </a>
   );
@@ -74,6 +75,10 @@ type RailProps = {
 export function Rail({ screen, signals, plugins = [], plugin = null }: RailProps) {
   return (
     <nav className="rail" aria-label="Screens">
+      <div className="rail-brand">
+        <SpotIcon />
+        <span>Spot</span>
+      </div>
       <Tile
         href="#/inbox"
         label="Inbox"

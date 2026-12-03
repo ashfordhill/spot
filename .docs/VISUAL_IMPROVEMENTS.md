@@ -329,3 +329,23 @@ The sender's box on Sent: to Priya, via Bob.
 Sent with a passed task: Priya's face and the forward arrow, still in Waiting.
 
 ![](visual/2026-12-03-s13-sent.png)
+
+![Inbox](visual/2026-12-03-workspace-inbox.png)
+
+![Dashboard](visual/2026-12-03-workspace-dashboard.png)
+
+![Sent](visual/2026-12-03-workspace-sent.png)
+
+![Task review](visual/2026-12-03-workspace-review.png)
+
+![Ask my agent](visual/2026-12-03-workspace-ask.png)
+
+![Folder picker](visual/2026-12-03-workspace-folders.png)
+
+![Compose](visual/2026-12-03-workspace-compose.png)
+
+![Run and receipt](visual/2026-12-03-workspace-run.png)
+
+![Settings](visual/2026-12-03-workspace-settings.png)
+
+![Compact Inbox](visual/2026-12-03-workspace-inbox-compact.png)

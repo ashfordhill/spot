@@ -28,7 +28,11 @@ export function sentLanes(sent: Task[]): Lane<Task>[] {
     { name: "Sent back", spot: true, items: having("rejected") },
     { name: "Waiting", spot: false, items: having("waiting") },
     { name: "Running", spot: false, items: having("running") },
-    { name: "Finished", spot: false, items: [...having("failed", "stopped"), ...having("done")] },
+    {
+      name: "Finished",
+      spot: false,
+      items: [...having("failed", "stopped"), ...having("done")],
+    },
   ];
 }
 
@@ -87,15 +91,17 @@ export function Sent() {
 
   return (
     <div className="page board">
-      <Bar name="Sent">
+      <Bar name="Sent" description="Track the tasks you’ve sent to your team.">
         <ViewSwitch view={view} onChange={setView} />
         <button
           type="button"
           className="send sticker press"
+          title="Send a task"
+          aria-label="Send a task"
           onClick={() => setOpen({ use: "compose" })}
         >
           <I of={IconPlus} />
-          Send a task
+          <span>Send a task</span>
         </button>
       </Bar>
       <Lanes lanes={lanes} view={view} runs={false} now={now} />

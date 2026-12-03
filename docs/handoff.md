@@ -1098,3 +1098,10 @@ For the next person (S14)
 - My demo's hub cannot be stopped alone: `tools/demo.mjs` stops everything when its hub stops. Run
   the hub and a desk by hand on the same homes for that.
 - Open: follow-ups 13 to 28.
+
+## 2026-12-03 · Workspace redesign
+
+- The Inbox now aligns tasks, senders, and arrival times. The desktop rail names each screen and collapses to icons on small windows. Dashboard and Sent retain all three views. Task review, compose, folder selection, run logs, receipts, Settings, and Tally use the same light surfaces and native system typography.
+- The shared tokens live in `design/tokens.css`. The offline mock illustrates the layouts, and the plugin stylesheet serves the same tokens. Removed the three custom font packages and the mock's font files.
+- Checked with Node 24. `pnpm check` passed all 541 unit tests, `pnpm test:e2e` passed all 25 Chromium cases, and the web production build passed. Clicked through review, folder selection, asking an agent, compose, board views, run receipts, and Settings. Checked compact layouts at 390px and 420px. Screenshots are in the December 3 visual record.
+- Future UI work should follow the revised screen guidance in `docs/plan/design.md` and `design/mockup.html`. Older unit briefs and handoffs describe the previous appearance.

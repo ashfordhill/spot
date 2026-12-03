@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-/* The big round buttons of the task box: red (send back), mint (run, send), paper (pass it on). */
+/* The task box uses distinct icon buttons for primary, destructive, and secondary actions. */
 
 type RoundProps = {
   tone: "go" | "no" | "paper";

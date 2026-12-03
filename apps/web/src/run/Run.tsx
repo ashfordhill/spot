@@ -367,21 +367,23 @@ export function RunScreen({ id }: { id: string }) {
         </a>
         <RunTile run={run} />
         <h2 title={run.title}>{run.title}</h2>
-        <Chip label={`Folder: ${run.folder}`}>
-          <I of={IconFolder} />
-          <span>{basename(run.folder)}</span>
-        </Chip>
-        <Chip label={`Model: ${run.model ?? run.agent}`}>
-          <I of={IconRobot} />
-          <span>{run.model ?? run.agent}</span>
-        </Chip>
-        {run.costUsd !== null && (
-          <Chip tone="mint" label={`Cost: $${run.costUsd.toFixed(2)}`}>
-            <I of={IconCoin} />
-            <span>${run.costUsd.toFixed(2)}</span>
+        <div className="run-meta">
+          <Chip label={`Folder: ${run.folder}`}>
+            <I of={IconFolder} />
+            <span>{basename(run.folder)}</span>
           </Chip>
-        )}
-        {sender && <Face avatar={sender.avatar} small />}
+          <Chip label={`Model: ${run.model ?? run.agent}`}>
+            <I of={IconRobot} />
+            <span>{run.model ?? run.agent}</span>
+          </Chip>
+          {run.costUsd !== null && (
+            <Chip tone="mint" label={`Cost: $${run.costUsd.toFixed(2)}`}>
+              <I of={IconCoin} />
+              <span>${run.costUsd.toFixed(2)}</span>
+            </Chip>
+          )}
+          {sender && <Face avatar={sender.avatar} small />}
+        </div>
         {!over(run.state) && (
           <button
             type="button"

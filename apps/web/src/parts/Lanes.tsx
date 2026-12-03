@@ -8,8 +8,7 @@ import type { View } from "./ViewSwitch.tsx";
 
 /*
  * The lanes of the Dashboard and Sent, always all shown, in each of the three views. A lane is an
- * outline, not a surface: its head (the spot when it is "Needs you" or "Sent back" and holds
- * anything, its name, its count) and its cards, or "No tasks".
+ * labeled group showing its count and cards, or "No tasks".
  *   Large:      the lanes side by side filling the page (in rows when too narrow); a card of three
  *               lines: the state tile, title and face; what matters for its state; the facts, and
  *               at their right end the small stamp (DONE, NOT DONE) when it has one.
@@ -67,8 +66,9 @@ function factsOf(item: Shown, now: number): [string, string][] {
 
 function Head({ lane }: { lane: Lane<unknown> }) {
   const count = lane.items.length;
+  const tone = lane.spot ? "attention" : lane.name.toLowerCase();
   return (
-    <h2 className="head">
+    <h2 className={`head ${tone}`}>
       {lane.spot && count > 0 && <span className="mark" aria-hidden="true" />}
       <span>{lane.name}</span>
       {count > 0 && <span className="count">{count}</span>}
@@ -157,12 +157,14 @@ function Row({ item, runs, now }: { item: Shown; runs: boolean; now: number }) {
         <span title={item.person?.name}>{item.person?.name}</span>
       </span>
       {runs && (
-        <span className="dim" title={item.agent ?? undefined}>
+        <span className="dim runner" title={item.agent ?? undefined}>
           {item.agent}
         </span>
       )}
-      <span className="dim">{cost}</span>
-      <span className="dim">{ago(item.at, now)}</span>
+      <span className="dim cost">{cost}</span>
+      <time className="dim age" dateTime={item.at}>
+        {ago(item.at, now)}
+      </time>
     </button>
   );
 }

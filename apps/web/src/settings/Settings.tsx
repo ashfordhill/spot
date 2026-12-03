@@ -462,9 +462,7 @@ function Folders({ settings, home, patch, onChange }: FoldersProps) {
         disabled={!settings}
         onClick={() => setPicking(true)}
       >
-        <span className="state mini paper">
-          <I of={IconPlus} />
-        </span>
+        <I of={IconPlus} />
       </button>
       {picking && (
         <FolderPicker

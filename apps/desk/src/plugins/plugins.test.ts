@@ -27,7 +27,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { fakeAgent } from "../agents/fake.ts";
 import { buildDesk } from "../app.ts";
 import { DUPLICATE } from "./loader.ts";
-import { clientFile } from "./page.ts";
+import { clientFile, tokensFile } from "./page.ts";
 
 /** The example plugin, in the repository. */
 const TALLY = fileURLToPath(new URL("../../../../plugins/tally", import.meta.url));
@@ -696,7 +696,7 @@ describe("a plugin's files", () => {
 });
 
 describe("for a plugin's page", () => {
-  it("serves /spot-client.js and /spot-tokens.css, with the fonts inside", async () => {
+  it("serves /spot-client.js and the shared design stylesheet", async () => {
     const desk = await newDesk();
     const client = await desk.inject({ url: "/spot-client.js" });
     expect(client.statusCode).toBe(200);
@@ -706,10 +706,7 @@ describe("for a plugin's page", () => {
     const tokens = await desk.inject({ url: "/spot-tokens.css" });
     expect(tokens.statusCode).toBe(200);
     expect(tokens.headers["content-type"]).toContain("text/css");
-    expect(tokens.body).toContain("--ink: #16131f;");
-    expect(tokens.body).toContain('font-family: "Lilita One";');
-    expect(tokens.body).toContain('font-family: "Nunito Variable";');
-    expect(tokens.body).toContain("data:font/woff2;base64,");
+    expect(tokens.body).toBe(readFileSync(tokensFile, "utf8"));
   });
 
   it("the client's methods, its event stream and its faces", async () => {

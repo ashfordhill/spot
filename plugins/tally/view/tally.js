@@ -1,7 +1,7 @@
 import { spot } from "/spot-client.js";
 
 /*
- * Tally's view: one sticker card for each person, with their face, how many tasks they sent me
+ * Tally's view: one card for each person, with their face, how many tasks they sent me
  * and what my runs for them cost. It reads /plugins/tally/api/totals (the route its main half
  * adds) when it opens, and again whenever a task, a run or a person changes.
  */
@@ -83,10 +83,7 @@ function card({ person, tasks, costUsd }) {
 
 /** Nobody yet: the outline of a card, as Spot's empty screens have. */
 function empty() {
-  const node = el("div", "tally empty");
-  node.setAttribute("role", "img");
-  node.setAttribute("aria-label", "Nobody yet");
-  return node;
+  return el("p", "tally empty", "Nobody yet");
 }
 
 let reading = false;

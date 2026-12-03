@@ -2,14 +2,8 @@ import type { Run, Task } from "@spot/core";
 import { useCallback, useRef } from "react";
 
 /*
- * The stamp (design section 8): a rubber stamp as a sticker, turned -8 degrees, the words in the
- * title font in capitals, ink on a solid fill, the ink outline doubled. "DONE" (mint) when The
- * Definition of Done is proven; "NOT DONE" (red) when the agent said it was done and a proof did
- * not hold. Large on the receipt and on The Definition of Done's slip; small on a Large card.
- *
- * It lands: a stamp that comes to be while the screen is open comes down once (from 2.2 times its
- * size and -20 degrees, in 220 ms); one already there when the screen opened does not move. With
- * prefers-reduced-motion it never moves (tokens.css stops every animation).
+ * Shows whether the Definition of Done was proven. The badge enters once when that status changes
+ * on the active screen, with reduced motion handled by the shared theme.
  */
 
 export type StampKind = "done" | "not-done";

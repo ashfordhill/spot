@@ -1,124 +1,107 @@
-/*
- * Spot's look. The web app copies this file unchanged to apps/web/src/theme/tokens.css.
- *
- * Two families of surface, and nothing else:
- *   stickers: a solid pastel fill, an ink outline, ink text, a hard shadow with no blur.
- *             Task cards, the task box, rail tiles, buttons, avatars, chips.
- *   wells:    a dark fill with a lilac line and light text. The desk, panels, the log, inputs.
- * Orange (--spot) means "this needs you" and is used for nothing else.
- * Every coloured surface is one solid colour: no see-through tint, no gradient, no blur, no soft
- * shadow (the only shadow is the hard ink one).
- * Icons are ink on a light or pastel tile (the quiet Settings tile is the one exception).
- */
+/* Shared by the desk, its plugin pages and the offline design mock. */
 :root {
-  color-scheme: dark;
+  color-scheme: light;
 
-  /* ink and the dark desk */
-  --ink: #16131f;
-  --desk: #1d1933;
-  --desk-dot: #2b2550;
-  --well: #141126;
-  --panel: #2a2352;
-  --rail: #3b3271;
-  --line: #a998f5;
-  --line-dim: #5d5399;
-  --text: #f1edff;
-  --text-dim: #aaa3d0;
-  --hand: #463a9c; /* the written words "from" and "to" on the card */
+  --desk: #f6f7fb;
+  --well: #f3f5f9;
+  --panel: #ffffff;
+  --paper: #ffffff;
+  --card: #ffffff;
+  --card-up: #f4f4ff;
+  --card-dim: #e5e8ef;
+  --ink: #202637;
+  --text: #202637;
+  --text-dim: #576277;
+  --line-dim: #d7dce6;
+  --accent: #4f46d8;
+  --accent-hover: #4037b8;
+  --accent-soft: #eeedff;
+  --on-accent: #ffffff;
+  --line: var(--accent);
+  --hand: var(--text-dim);
 
-  /* stickers */
-  --card: #a9b9ee;
-  --card-up: #bfcbf7;
-  --card-dim: #7c88bd;
-  --paper: #fff6ea;
-  --mint: #b2f2bb;
-  --spot: #ff9a1f;
-  --red: #fa5252;
-  --yellow: #ffe58a;
-  --sky: #a5d8ff;
-  --lilac: #d0bfff;
-  --pink: #ffc9c9;
-  --peach: #ffd8a8;
-  --aqua: #99e9f2;
+  --rail: #1a2033;
+  --rail-text: #f7f8ff;
+  --rail-muted: #c3c9d9;
+  --rail-hover: #272e45;
+  --rail-active: #373854;
 
-  /* shape */
-  --edge: 2.5px;
-  --r-tile: 16px;
-  --r-card: 22px;
-  --r-box: 28px;
-  --drop: 0 4px 0 var(--ink);
-  --drop-small: 0 2px 0 var(--ink);
+  /* A spot marks work that needs the user's attention. */
+  --spot: #f2a353;
+  --success: #176447;
+  --danger: #ab3545;
+  --warning: #885812;
+  --info: #275a93;
+  --mint: #def2e8;
+  --red: #fbe5e8;
+  --yellow: #fcf0cf;
+  --sky: #e2edfb;
+  --lilac: #e7e4fa;
+  --pink: #f5e5ed;
+  --peach: #fae6d8;
+  --aqua: #d9efef;
 
-  /* type */
-  --font-title: "Lilita One", "Nunito Variable", system-ui, sans-serif;
-  --font-body: "Nunito Variable", system-ui, sans-serif;
-  --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
+  /* Retain the surface helpers and token names exposed to plugin authors. */
+  --desk-dot: #e6e8f0;
+  --edge: 1px;
+  --r-tile: 8px;
+  --r-card: 10px;
+  --r-box: 14px;
+  --drop: 0 2px 6px #1921390a;
+  --drop-small: 0 1px 2px #1921390a;
+
+  --font-body: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-title: var(--font-body);
+  --font-mono: ui-monospace, "SFMono-Regular", Consolas, monospace;
 }
 
 html,
 body {
-  margin: 0;
   height: 100%;
+  margin: 0;
   background-color: var(--desk);
-  background-image: radial-gradient(var(--desk-dot) 1.6px, transparent 1.7px);
-  background-size: 22px 22px;
   color: var(--text);
-  font-family: var(--font-body);
-  font-size: 15px;
-  font-weight: 600;
+  font: 400 14px / 1.45 var(--font-body);
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
 }
 
-/* A sticker: add a background colour of its own. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #aeb6c5 transparent;
+}
+
 .sticker {
-  border: var(--edge) solid var(--ink);
-  box-shadow: var(--drop);
+  border: var(--edge) solid var(--line-dim);
+  box-shadow: var(--drop-small);
   color: var(--ink);
 }
 
-/* Scroll bars: thin, a solid thumb on no track; the dim line's colour on the dark, ink on a sticker. */
-:root {
-  scrollbar-color: var(--line-dim) transparent;
-}
-* {
-  scrollbar-width: thin;
-}
-.sticker {
-  scrollbar-color: var(--ink) transparent;
-}
-
-/* A well. */
 .well {
   background: var(--well);
-  border: 2px solid var(--line-dim);
+  border: var(--edge) solid var(--line-dim);
   color: var(--text);
-  scrollbar-color: var(--line-dim) transparent;
 }
 
-/* Anything that can be pressed moves down onto its shadow. The cursor stays an arrow. */
 .press {
   cursor: default;
-  transition: transform 80ms, box-shadow 80ms, background-color 80ms;
-}
-.press:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 5px 0 var(--ink);
-}
-.press:active {
-  transform: translateY(3px);
-  box-shadow: 0 1px 0 var(--ink);
+  transition: background-color 120ms, border-color 120ms, box-shadow 120ms;
 }
 
-/* The keyboard's place: the lilac line on the dark, ink inside a sticker. Never orange. */
-:focus-visible {
-  outline: 3px solid var(--line);
-  outline-offset: 2px;
+.press:enabled:hover,
+a.press:hover {
+  border-color: var(--text-dim);
 }
-.sticker :focus-visible {
-  outline-color: var(--ink);
+
+:focus-visible {
+  outline: 2px solid var(--line);
+  outline-offset: 2px;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  * {
+  *,
+  *::before,
+  *::after {
     animation: none !important;
     transition: none !important;
   }

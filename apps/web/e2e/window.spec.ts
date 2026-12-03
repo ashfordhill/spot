@@ -5,8 +5,8 @@ import { open } from "./helpers.ts";
 /*
  * The page used, at three window sizes (1920×1080, 1440×900, 1100×700), on what the earlier specs
  * left on the desks, with a name of 24 characters and a title of 120: every screen's bar spans the
- * page area, so it does not move between screens; the inbox fills the page down to 14px above the
- * bottom; a lane is cut only when its cards are more than the page holds; and no fact on a card is
+ * page area, so it does not move between screens; the inbox fills the page down to the bottom
+ * inset; a lane is cut only when its cards are more than the page holds; and no fact on a card is
  * cut through. Runs last: it renames Bob for a while and leaves two tasks in Ash's inbox.
  */
 
@@ -41,7 +41,10 @@ test.beforeAll(async ({ browser }) => {
       to: ashMe.id,
       title,
       prompt: "",
-      done: { text: "The tests pass and a pull request is open.", proofs: ["pr-open"] },
+      done: {
+        text: "The tests pass and a pull request is open.",
+        proofs: ["pr-open"],
+      },
       fileIds: [],
     });
   }
@@ -54,14 +57,20 @@ test.afterAll(async () => {
   await desk(BOB, "PATCH", "/api/me", { name: "Bob" });
 });
 
-/** Where the bar is: it spans the page area, 14px in from the rail and from the window's edge. */
+const pageInset = (page: Page) =>
+  page
+    .locator(".app")
+    .evaluate((app) => Number.parseFloat(getComputedStyle(app).getPropertyValue("--page-inset")));
+
+/** The bar spans the page area between the left and right page insets. */
 async function barSpansThePage(page: Page, width: number) {
   const rail = await page.locator("nav.rail").boundingBox();
   const bar = await page.locator(".topbar").boundingBox();
   expect(rail && bar).toBeTruthy();
   if (!rail || !bar) return;
-  expect(Math.round(bar.x)).toBe(Math.round(rail.x + rail.width + 14));
-  expect(Math.round(bar.x + bar.width)).toBe(width - 14);
+  const inset = await pageInset(page);
+  expect(Math.round(bar.x)).toBe(Math.round(rail.x + rail.width + inset));
+  expect(Math.round(bar.x + bar.width)).toBe(width - inset);
 }
 
 const screens = ["Inbox", "Dashboard", "Sent", "Settings"];
@@ -76,7 +85,9 @@ for (const size of SIZES) {
     }
     await ash.getByRole("navigation").getByRole("link", { name: "Inbox" }).click();
     const panel = await ash.locator(".panel").boundingBox();
-    expect(Math.round((panel?.y ?? 0) + (panel?.height ?? 0))).toBe(size.height - 14);
+    expect(Math.round((panel?.y ?? 0) + (panel?.height ?? 0))).toBe(
+      size.height - (await pageInset(ash)),
+    );
   });
 
   test(`${size.width}×${size.height}: lanes are cut only when full; no fact is cut through`, async () => {

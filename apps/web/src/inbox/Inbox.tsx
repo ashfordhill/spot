@@ -1,5 +1,5 @@
 import type { Person, Task } from "@spot/core";
-import { IconEdit, IconPaperclip } from "@tabler/icons-react";
+import { IconChevronRight, IconEdit, IconPaperclip } from "@tabler/icons-react";
 import { type DragEvent, useState } from "react";
 import { api } from "../api.ts";
 import { ago, useNow } from "../parts/ago.ts";
@@ -15,10 +15,8 @@ import { TaskBox } from "../taskbox/TaskBox.tsx";
 
 /*
  * The inbox (design section 8): the bar with the number waiting, then one card for each waiting
- * task, oldest first. A card has two lines: the edit tile, the title and the sender (with the
- * small forward arrow when someone passed it on); then The Definition of Done, its proofs, the
- * attachments and how long ago it was sent. Pressing a card opens the task box. With nothing
- * waiting, a dashed card outline says so in words.
+ * task, oldest first. A row shows the title, Definition of Done, proofs and attachments, followed
+ * by the sender (with the forward arrow when someone passed it on) and how long ago it was sent.
  *
  * Passing it on (unit S13): a card can be picked up with the mouse. While it is dragged the bar
  * says "pass to" and shows the faces of everyone who may get it; dropping it on one passes it
@@ -30,8 +28,7 @@ const DRAGGED = "application/x-spot-task";
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
-/** A card's second line, at its right: the proofs asked for, the attachments, how long ago. */
-export function InboxLine({ task, now }: { task: Task; now: number }) {
+function InboxDetails({ task }: { task: Task }) {
   const asked = proofChips.filter((chip) => task.done.proofs.includes(chip.kind));
   const files = task.files.length;
   return (
@@ -39,23 +36,26 @@ export function InboxLine({ task, now }: { task: Task; now: number }) {
       <span className="two" title={task.done.text}>
         {task.done.text}
       </span>
-      {asked.map((chip) => (
-        <Chip key={chip.kind} tone="sky" label={chip.label}>
-          <ProofInside chip={chip} />
-        </Chip>
-      ))}
-      {files > 0 && (
-        <span
-          className="clip"
-          role="img"
-          title={files === 1 ? "1 attachment" : `${files} attachments`}
-          aria-label={files === 1 ? "1 attachment" : `${files} attachments`}
-        >
-          <I of={IconPaperclip} />
-          {files}
+      {(asked.length > 0 || files > 0) && (
+        <span className="evidence">
+          {asked.map((chip) => (
+            <Chip key={chip.kind} tone="sky" label={chip.label}>
+              <ProofInside chip={chip} />
+            </Chip>
+          ))}
+          {files > 0 && (
+            <span
+              className="clip"
+              role="img"
+              title={files === 1 ? "1 attachment" : `${files} attachments`}
+              aria-label={files === 1 ? "1 attachment" : `${files} attachments`}
+            >
+              <I of={IconPaperclip} />
+              {files}
+            </span>
+          )}
         </span>
       )}
-      <span className="ago">{ago(task.updatedAt, now)}</span>
     </span>
   );
 }
@@ -94,11 +94,15 @@ function InboxCard({ task, now, onOpen, onLift, onDrop, lifted }: CardProps) {
         <span className="title" title={task.title}>
           {task.title}
         </span>
-        <InboxLine task={task} now={now} />
+        <InboxDetails task={task} />
       </span>
       <Who person={sender}>
         <Passed via={task.via} />
       </Who>
+      <time className="ago" dateTime={task.updatedAt}>
+        {ago(task.updatedAt, now)}
+      </time>
+      <I of={IconChevronRight} className="row-arrow" />
     </button>
   );
 }
@@ -208,26 +212,28 @@ export function Inbox() {
     <div className="page inbox">
       <Bar
         name="Inbox"
+        description="Review tasks sent to your agent."
+        badge={
+          waiting > 0 && (
+            <span className="pill" title={`${waiting} waiting`}>
+              {waiting}
+            </span>
+          )
+        }
         after={
-          <>
-            {waiting > 0 && (
-              <span className="pill" title={`${waiting} waiting`}>
-                {waiting}
-              </span>
-            )}
-            {still && targets.length > 0 && (
-              <PassTo
-                people={targets}
-                over={over}
-                onOver={setOver}
-                onPass={(to) => {
-                  // The card is gone once passed: it never hears its own drag end.
-                  putDown();
-                  void pass(still, to);
-                }}
-              />
-            )}
-          </>
+          still &&
+          targets.length > 0 && (
+            <PassTo
+              people={targets}
+              over={over}
+              onOver={setOver}
+              onPass={(to) => {
+                // The card is gone once passed: it never hears its own drag end.
+                putDown();
+                void pass(still, to);
+              }}
+            />
+          )
         }
       />
       <div className="panel">
@@ -238,30 +244,37 @@ export function Inbox() {
             <span className="hint">Tasks sent to you land here.</span>
           </div>
         ) : (
-          shown.map((task) => {
-            const anyone = passTargets(task, me, people).length > 0;
-            return (
-              <InboxCard
-                key={task.id}
-                task={task}
-                now={now}
-                lifted={dragged?.id === task.id}
-                onOpen={() => {
-                  setRefused(null);
-                  setOpenId(task.id);
-                }}
-                onLift={
-                  anyone
-                    ? () => {
-                        setRefused(null);
-                        setDragged(task);
-                      }
-                    : undefined
-                }
-                onDrop={putDown}
-              />
-            );
-          })
+          <div className="task-queue">
+            <div className="queue-head" aria-hidden="true">
+              <span>Task</span>
+              <span>From</span>
+              <span>Received</span>
+            </div>
+            {shown.map((task) => {
+              const anyone = passTargets(task, me, people).length > 0;
+              return (
+                <InboxCard
+                  key={task.id}
+                  task={task}
+                  now={now}
+                  lifted={dragged?.id === task.id}
+                  onOpen={() => {
+                    setRefused(null);
+                    setOpenId(task.id);
+                  }}
+                  onLift={
+                    anyone
+                      ? () => {
+                          setRefused(null);
+                          setDragged(task);
+                        }
+                      : undefined
+                  }
+                  onDrop={putDown}
+                />
+              );
+            })}
+          </div>
         )}
       </div>
       {open && (

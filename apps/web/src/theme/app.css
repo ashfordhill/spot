@@ -1,8 +1,3 @@
-/*
- * The screens' own rules. The numbers come from design/mockup.html; what the mock does not show is
- * made of the same parts: stickers and wells (tokens.css).
- */
-
 #root {
   height: 100%;
 }
@@ -30,95 +25,115 @@ a {
   cursor: default;
 }
 
-/* Anything dull does nothing: it neither lifts nor sinks, and its fill is the dim card colour (solid,
-   never see-through). */
 button.sticker:disabled,
 button.chip:disabled {
   background-color: var(--card-dim);
-}
-.press:disabled:hover,
-.press:disabled:active {
-  transform: none;
-}
-.sticker.press:disabled:hover,
-.sticker.press:disabled:active {
-  box-shadow: var(--drop);
+  color: var(--text-dim);
+  box-shadow: none;
 }
 
 svg.i {
   width: 24px;
   height: 24px;
-  stroke-width: 2.4;
+  stroke-width: 1.75;
   flex: none;
 }
 
 /* ── the shell ─────────────────────────────────────────────────────────────── */
 
 .app {
+  --rail-width: 216px;
+  --page-inset: 32px;
   height: 100%;
   display: flex;
 }
 
 .rail {
   flex: none;
-  width: 84px;
-  margin: 14px;
-  padding: 14px 0;
+  width: var(--rail-width);
+  padding: 25px 14px 16px;
   background: var(--rail);
-  border: var(--edge) solid var(--ink);
-  border-radius: 26px;
-  box-shadow: var(--drop);
+  color: var(--rail-muted);
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 16px;
+  gap: 4px;
+  overflow: auto;
+  box-sizing: border-box;
 }
-
+.rail-brand {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 7px 27px;
+  color: var(--rail-text);
+  font: 750 23px / 1 var(--font-title);
+  letter-spacing: -0.06em;
+}
+.rail-brand svg {
+  width: 30px;
+  height: 30px;
+  flex: none;
+}
 .tile {
   position: relative;
-  width: 60px;
-  height: 60px;
-  border-radius: var(--r-tile);
-  background: var(--paper);
-  display: grid;
-  place-items: center;
+  min-width: 0;
+  min-height: 42px;
+  padding: 0 12px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  font-weight: 550;
+  transition:
+    background-color 100ms,
+    color 100ms;
 }
-.tile svg {
-  width: 42px;
-  height: 42px;
+.rail .tile svg,
+.rail .tile img {
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+.rail .tile img {
+  object-fit: contain;
+}
+.tile-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tile:hover {
+  background: var(--rail-hover);
+  color: var(--rail-text);
 }
 .tile.on {
-  background: var(--mint);
+  background: var(--rail-active);
+  color: var(--rail-text);
+  font-weight: 650;
 }
 .tile.quiet {
   margin-top: auto;
-  background: var(--rail);
-  border-color: var(--line);
-  box-shadow: none;
-  color: var(--line);
 }
-.tile.quiet.on {
-  background: var(--mint);
-  border-color: var(--ink);
-  box-shadow: var(--drop);
-  color: var(--ink);
-  --knob: var(--mint);
+.tile:focus-visible {
+  outline-offset: -2px;
 }
 
 .dot {
   position: absolute;
-  top: -7px;
-  right: -7px;
-  width: 17px;
-  height: 17px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
   background: var(--spot);
-  border: var(--edge) solid var(--ink);
   box-sizing: border-box;
 }
-.tile.inbox .dot {
-  top: 5px;
-  right: 6px;
+.tile .dot {
+  right: 12px;
+  top: calc(50% - 4px);
+}
+.tile:has(.dot) {
+  padding-right: 26px;
 }
 .dot.live {
   animation: beat 1.8s ease-in-out infinite;
@@ -129,237 +144,358 @@ svg.i {
     transform: scale(1);
   }
   50% {
-    transform: scale(1.22);
+    transform: scale(1.3);
   }
 }
 
-/* The page area keeps 14px from the window's edges, as the rail does: its bar meets the rail's top. */
 .main {
   flex: 1;
   display: flex;
   flex-direction: column;
   align-items: safe center;
-  padding: 14px 14px 14px 0;
+  padding: var(--page-inset);
   min-width: 0;
   overflow: auto;
   box-sizing: border-box;
 }
 
-/* A screen: its bar, then what is under it, as wide as each other. */
 .page {
   flex: none;
   width: 100%;
   min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 22px;
+}
+
+@media (max-width: 700px) {
+  .app {
+    --rail-width: 60px;
+    --page-inset: 14px;
+  }
+  .rail {
+    padding: 16px 9px 12px;
+  }
+  .rail-brand {
+    justify-content: center;
+    margin: 0 0 20px;
+  }
+  .rail-brand span,
+  .tile-label {
+    display: none;
+  }
+  .tile,
+  .tile:has(.dot) {
+    justify-content: center;
+    padding: 0;
+  }
+  .tile .dot {
+    inset: 5px 5px auto auto;
+  }
 }
 
 /* ── the bar each screen begins with ───────────────────────────────────────── */
 
 .topbar {
   flex: none;
-  height: 52px;
-  padding: 0 14px;
   display: flex;
   align-items: center;
-  gap: 12px;
-  background: var(--panel);
-  border: 2px solid var(--line-dim);
-  border-radius: var(--r-tile);
-  box-sizing: border-box;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+}
+.topbar .heading {
+  min-width: 0;
+}
+.topbar .heading-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
 .topbar h1 {
   margin: 0;
-  font: 400 24px var(--font-title);
-  letter-spacing: 0.3px;
+  font: 700 30px / 1.15 var(--font-title);
+  letter-spacing: -0.035em;
   color: var(--text);
+}
+.topbar p {
+  margin: 6px 0 0;
+  color: var(--text-dim);
+  font-size: 14px;
+  font-weight: 450;
 }
 .topbar .tools {
   margin-left: auto;
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
 }
-/* The inbox's number waiting: a small paper pill. */
 .pill {
   flex: none;
-  min-width: 26px;
-  height: 26px;
-  padding: 0 8px;
-  border-radius: 13px;
-  background: var(--paper);
-  border: 2px solid var(--ink);
-  box-shadow: var(--drop-small);
-  color: var(--ink);
-  font: 800 13px var(--font-body);
-  display: grid;
-  place-items: center;
+  min-width: 24px;
+  padding: 2px 8px;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font: 650 12px / 20px var(--font-body);
+  text-align: center;
   box-sizing: border-box;
 }
 
-/* The view switch: three icon buttons joined as one sticker; the one chosen is mint. */
 .views {
   display: flex;
-  border: 2px solid var(--ink);
-  border-radius: 12px;
-  box-shadow: var(--drop-small);
+  gap: 2px;
+  padding: 3px;
+  background: var(--well);
+  border: 1px solid var(--line-dim);
+  border-radius: 9px;
 }
 .views .view {
-  width: 40px;
-  height: 32px;
-  background: var(--paper);
-  color: var(--ink);
+  width: 34px;
+  height: 30px;
+  border-radius: 6px;
+  color: var(--text-dim);
   display: grid;
   place-items: center;
-  box-sizing: border-box;
-}
-.views .view:first-child {
-  border-radius: 10px 0 0 10px;
-}
-.views .view:last-child {
-  border-radius: 0 10px 10px 0;
-}
-.views .view + .view {
-  border-left: 2px solid var(--ink);
 }
 .views .view:hover {
-  background: var(--card-up);
+  background: var(--card);
+  color: var(--text);
 }
 .views .view.on {
-  background: var(--mint);
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 .views .view .i {
-  width: 20px;
-  height: 20px;
+  width: 17px;
+  height: 17px;
+  stroke-width: 1.8;
 }
 .views .view:focus-visible {
-  outline: 3px solid var(--ink);
-  outline-offset: -6px;
+  outline-offset: -1px;
 }
 
-/* Send a task: a mint sticker with the plus and the words, small enough for the bar. */
 .send {
-  height: 36px;
-  padding: 0 14px 0 10px;
-  border-radius: 12px;
-  background: var(--mint);
-  border-width: 2px;
-  box-shadow: var(--drop-small);
+  height: 38px;
+  padding: 0 13px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: var(--accent);
+  color: var(--on-accent);
   display: flex;
   align-items: center;
   gap: 6px;
-  font: 400 16px var(--font-title);
-  letter-spacing: 0.2px;
+  font: 650 13px var(--font-body);
   white-space: nowrap;
   box-sizing: border-box;
 }
 .send .i {
-  width: 20px;
-  height: 20px;
-  stroke-width: 3;
+  width: 17px;
+  height: 17px;
 }
 .send.press:hover {
-  box-shadow: 0 3px 0 var(--ink);
-}
-.send.press:active {
-  box-shadow: var(--drop-small);
+  background: var(--accent-hover);
 }
 
 /* ── the inbox ─────────────────────────────────────────────────────────────── */
 
-/* The panel fills the page area under the bar, as the lanes do, so the page keeps its shape however
-   few cards there are; more cards than fit scroll inside it. */
 .page.inbox {
   flex: 1;
+  container: inbox / inline-size;
 }
 .page.inbox .panel {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-}
-.panel {
-  flex: none;
-  background: var(--panel);
-  border: 2px solid var(--line-dim);
-  border-radius: var(--r-box);
-  padding: 28px;
   display: flex;
   flex-direction: column;
-  gap: 20px;
-  box-sizing: border-box;
+  gap: 12px;
 }
 
-/* A card of two lines: the edit tile, the title and the sender; then The Definition of Done, its
-   proofs, the attachments and how long ago. */
-.task {
-  flex: none;
-  height: 104px;
-  border-radius: var(--r-card);
-  display: flex;
-  align-items: center;
-  padding: 0 20px;
-  gap: 16px;
-  box-sizing: border-box;
+.task-queue {
+  --queue-cols: 38px minmax(0, 1fr) minmax(110px, 19%) minmax(72px, 12%) 16px;
+  overflow: clip;
+  background: var(--card);
+  border: 1px solid var(--line-dim);
+  border-radius: 12px;
+  box-shadow: var(--drop-small);
 }
-.task .lines {
-  flex: 1;
+.queue-head,
+.task {
+  display: grid;
+  grid-template-columns: var(--queue-cols);
+  align-items: center;
+  padding: 0 18px;
+  gap: 14px;
+}
+.queue-head {
+  min-height: 38px;
+  background: var(--well);
+  color: var(--text-dim);
+  font: 650 11px var(--font-body);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.queue-head > :first-child {
+  grid-column: span 2;
+}
+.task.card {
+  width: 100%;
+  min-height: 96px;
+  padding-block: 14px;
+  border: 0;
+  border-top: 1px solid var(--line-dim);
+  border-radius: 0;
+  box-shadow: none;
+  transform: none;
+}
+.task.card:hover {
+  background: var(--card-up);
+}
+.task.card:focus-visible {
+  outline-offset: -2px;
+}
+.task .state {
+  width: 38px;
+  height: 38px;
+}
+.task .state .i {
+  width: 19px;
+  height: 19px;
+  stroke-width: 1.8;
+}
+.task .lines,
+.task .sub {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+}
+.task .lines {
+  gap: 4px;
 }
 .task .title {
-  margin: 0;
-  font: 400 26px var(--font-title);
-  letter-spacing: 0.3px;
+  font: 650 15px / 1.35 var(--font-title);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .task .sub {
-  height: 30px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
+  gap: 6px;
 }
 .task .sub .two {
-  flex: 1;
-  min-width: 0;
-  font: 700 14px var(--font-body);
+  min-height: 0;
+  color: var(--text-dim);
+  font: 450 13px / 1.35 var(--font-body);
+}
+.task .evidence {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
 }
 .task .sub .chip {
   flex: none;
+  min-height: 19px;
+  height: auto;
+  padding: 1px 6px;
+  font-size: 11px;
+  border-color: transparent;
+  box-shadow: none;
 }
-.task .sub .clip,
-.task .sub .ago {
-  flex: none;
+.task .sub .chip .i {
+  width: 13px;
+  height: 13px;
+}
+.task .clip,
+.task .ago {
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  font: 800 12px var(--font-body);
-  color: color-mix(in srgb, var(--ink) 70%, var(--under));
+  font: 500 12px var(--font-body);
+  color: var(--text-dim);
 }
-.task .sub .clip .i {
-  width: 17px;
-  height: 17px;
+.task .clip .i {
+  width: 14px;
+  height: 14px;
 }
-
-/* Nothing waiting: the outline of a card, saying so. */
+.task .who {
+  width: auto;
+  min-width: 0;
+  flex-direction: row;
+  gap: 7px;
+  font: 550 13px var(--font-body);
+}
+.task .who .face {
+  width: 28px;
+  height: 28px;
+}
+.task .who .face svg {
+  width: 18px;
+  height: 18px;
+}
+.task .who .name {
+  min-width: 0;
+  text-align: left;
+}
+.task .row-arrow {
+  width: 16px;
+  height: 16px;
+  color: var(--text-dim);
+  stroke-width: 1.7;
+}
 .task.empty {
+  min-height: 230px;
+  display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 4px;
-  border: var(--edge) dashed var(--line-dim);
+  gap: 6px;
+  background: var(--card);
+  border: 1px solid var(--line-dim);
+  border-radius: 12px;
 }
 .task.empty .none {
-  font: 400 22px var(--font-title);
-  color: var(--text-dim);
+  font: 650 15px var(--font-title);
+  color: var(--text);
 }
 .task.empty .hint {
-  font: 600 14px var(--font-body);
+  font: 450 13px var(--font-body);
   color: var(--text-dim);
+}
+
+@container inbox (width < 490px) {
+  .task-queue {
+    --queue-cols: 32px minmax(0, 1fr) auto;
+  }
+  .queue-head {
+    display: none;
+  }
+  .task.card {
+    gap: 8px 10px;
+    padding-inline: 10px;
+    grid-template-areas:
+      "state lines arrow"
+      ". from time";
+  }
+  .task.card:first-of-type {
+    border-top: 0;
+  }
+  .task.card .state {
+    grid-area: state;
+    width: 32px;
+    height: 32px;
+  }
+  .task .lines {
+    grid-area: lines;
+  }
+  .task .row-arrow {
+    grid-area: arrow;
+  }
+  .task .who {
+    grid-area: from;
+  }
+  .task .ago {
+    grid-area: time;
+    font-size: 11px;
+  }
 }
 
 /* ── faces, and a face with its name ────────────────────────────────────────── */
@@ -426,25 +562,25 @@ svg.i {
 .shade {
   position: fixed;
   inset: 0;
-  background: rgba(13, 10, 28, 0.72);
+  background: rgba(13, 10, 28, 0.46);
 }
 /* A box over a box: the second shade is lighter, so the two do not make night. */
 .shade:has(+ .picker) {
-  background: rgba(13, 10, 28, 0.4);
+  background: rgba(13, 10, 28, 0.24);
 }
 
-/* Boxes are centred on the main area (right of the rail), so they line up with the panel and grid. */
 .box {
   position: fixed;
-  left: calc(50% + 46px);
+  left: 50%;
   top: 50%;
   transform: translate(-50%, -50%);
-  width: 560px;
+  width: min(560px, calc(100vw - 32px));
   max-height: calc(100% - 40px);
   overflow: hidden;
   background: var(--card);
   border-radius: var(--r-box);
-  padding: 20px 22px 22px;
+  padding: 22px;
+  box-shadow: var(--drop);
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -463,43 +599,57 @@ svg.i {
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 16px;
 }
 .box .top h2 {
   flex: 1;
+  min-width: 0;
   margin: 0;
-  font: 400 26px var(--font-title);
+  font: 650 22px var(--font-title);
   line-height: 1.1;
   overflow-wrap: anywhere;
 }
-/* A new task's box has a heading of its own, above the row of faces. */
+.box .top .who {
+  width: auto;
+  max-width: 120px;
+  min-width: 0;
+  flex: 0 1 auto;
+  flex-direction: row;
+  gap: 7px;
+  font: 600 12px var(--font-body);
+}
+.box .top .who .name {
+  text-align: start;
+}
 .box .heading {
   flex: none;
   margin: 0;
-  font: 400 22px var(--font-title);
+  font: 650 20px var(--font-title);
   color: var(--ink);
 }
 .from {
   flex: none;
-  font: 400 22px var(--font-title);
-  color: var(--hand);
-  transform: rotate(-8deg);
+  font: 600 13px var(--font-body);
+  color: var(--text-dim);
 }
 
 .slot {
   flex: none;
   background: var(--paper);
-  border: var(--edge) solid var(--ink);
-  border-radius: 20px;
+  border: 1px solid var(--line-dim);
+  border-radius: 10px;
   padding: 10px 16px 12px;
   color: var(--ink);
 }
 .cap {
-  font: 400 14px var(--font-title);
-  margin-bottom: 6px;
+  font: 650 13px var(--font-body);
+  margin-bottom: 8px;
   display: flex;
   align-items: center;
   gap: 8px;
+}
+.slot:has(input:focus, textarea:focus) {
+  border-color: var(--accent);
 }
 .slot .text {
   margin: 0;
@@ -520,7 +670,7 @@ svg.i {
   outline: none;
 }
 .slot input.title {
-  font: 400 22px var(--font-title);
+  font: 650 20px var(--font-title);
   height: 30px;
 }
 .slot textarea {
@@ -536,7 +686,7 @@ svg.i {
   overflow-y: auto;
 }
 
-/* The diamonds in even columns; more than two rows scroll. */
+/* More than two rows of attachments scroll. */
 .files {
   display: grid;
   grid-template-columns: repeat(auto-fill, 84px);
@@ -548,7 +698,7 @@ svg.i {
 .file {
   position: relative;
   min-width: 0;
-  font: 800 11px var(--font-body);
+  font: 650 12px var(--font-body);
 }
 .file .open {
   display: flex;
@@ -557,34 +707,36 @@ svg.i {
   gap: 10px;
   width: 100%;
 }
-/* On its way to the hub: the diamond is dull. */
 .file.pending .gem {
   background: var(--card-dim);
 }
 .gem {
+  display: grid;
+  place-items: center;
   width: 34px;
   height: 34px;
-  transform: rotate(45deg);
+  color: var(--text-dim);
   border-radius: 8px;
-  background: var(--sky);
-  border: var(--edge) solid var(--ink);
+  background: var(--well);
+  border: 1px solid var(--line-dim);
+}
+.gem .i {
+  width: 17px;
+  height: 17px;
+  stroke-width: 1.7;
 }
 .file a.open:hover .gem {
   background: var(--card-up);
 }
-/* Adding files: a dashed diamond with a plus. */
 .file .add {
-  height: 54px;
-  justify-content: center;
+  min-height: 54px;
 }
 .file .add .gem {
-  display: grid;
-  place-items: center;
   background: transparent;
   border-style: dashed;
 }
 .file .add .gem .i {
-  transform: rotate(-45deg);
+  color: var(--text-dim);
   width: 20px;
   height: 20px;
   stroke-width: 3;
@@ -601,7 +753,7 @@ svg.i {
   height: 20px;
   border-radius: 50%;
   background: var(--paper);
-  border: 2px solid var(--ink);
+  border: 1px solid var(--line-dim);
   box-sizing: border-box;
   display: grid;
   place-items: center;
@@ -626,8 +778,8 @@ svg.i {
   padding: 0 10px;
   border-radius: 10px;
   background: var(--paper);
-  border: 2px solid var(--ink);
-  font: 800 12px var(--font-body);
+  border: 1px solid var(--line-dim);
+  font: 600 12px var(--font-body);
   color: var(--ink);
   box-sizing: border-box;
   white-space: nowrap;
@@ -643,17 +795,26 @@ svg.i {
 }
 .chip.mint {
   background: var(--mint);
+  color: var(--success);
 }
 .chip.sky {
   background: var(--sky);
+  color: var(--info);
 }
 .chip.yellow {
   background: var(--yellow);
+  color: var(--warning);
+}
+.chip[aria-checked="true"],
+.chip[aria-pressed="true"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: var(--accent);
 }
 
 .prompt {
   min-height: 170px;
-  font: 600 15px / 1.5 var(--font-body);
+  font: 450 14px / 1.55 var(--font-body);
   display: flex;
   flex-direction: column;
 }
@@ -678,25 +839,37 @@ svg.i {
   align-items: center;
   gap: 8px;
   margin-top: 4px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line-dim);
 }
 .round {
   flex: none;
-  width: 62px;
-  height: 62px;
-  border-radius: 50%;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
   display: grid;
   place-items: center;
 }
 .round .i {
-  width: 30px;
-  height: 30px;
-  stroke-width: 3.4;
+  width: 22px;
+  height: 22px;
+  stroke-width: 2.2;
 }
 .round.no {
   background: var(--red);
+  color: var(--danger);
 }
 .round.go {
-  background: var(--mint);
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: var(--accent);
+}
+.round.go:hover:enabled {
+  background: var(--accent-hover);
+}
+.round.go:disabled {
+  color: var(--text-dim);
+  border-color: var(--line-dim);
 }
 .acts .mid {
   flex: 1;
@@ -706,21 +879,21 @@ svg.i {
   flex-wrap: wrap;
 }
 
-/* A slip of paper with a red edge. */
 .slip {
   flex: none;
   margin: 0;
   padding: 8px 14px;
-  border-radius: 14px;
-  background: var(--paper);
-  color: var(--ink);
-  font: 700 14px / 1.4 var(--font-body);
+  border-radius: 8px;
+  background: var(--well);
+  color: var(--text);
+  font: 500 14px / 1.4 var(--font-body);
 }
 .slip.bad {
-  border: var(--edge) solid var(--red);
+  color: var(--danger);
+  background: var(--red);
+  border: 1px solid var(--line-dim);
 }
 
-/* Compose: the row of faces to choose who it is for. The one chosen sits on a mint tile. */
 .people {
   flex: 1;
   display: flex;
@@ -734,13 +907,13 @@ svg.i {
   flex: none;
   width: 76px;
   padding: 6px 0 5px;
-  border: var(--edge) solid transparent;
+  border: 1px solid transparent;
   border-radius: var(--r-tile);
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 3px;
-  font: 800 11px var(--font-body);
+  font: 650 12px var(--font-body);
   color: var(--ink);
   box-sizing: border-box;
 }
@@ -748,15 +921,15 @@ svg.i {
   background: var(--card-up);
 }
 .pick.on {
-  background: var(--mint);
-  border-color: var(--ink);
-  box-shadow: var(--drop-small);
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: var(--accent);
 }
 
 /* ── the folder picker ─────────────────────────────────────────────────────── */
 
 .box.picker {
-  width: 420px;
+  width: min(420px, calc(100vw - 32px));
 }
 .rows {
   display: flex;
@@ -764,16 +937,16 @@ svg.i {
   gap: 2px;
 }
 .rows.browse {
-  height: 260px;
+  height: min(260px, 36dvh);
   overflow-y: auto;
 }
 .row {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 5px 8px;
-  border-radius: 10px;
-  font: 700 14px var(--font-body);
+  padding: 8px;
+  border-radius: 8px;
+  font: 550 14px var(--font-body);
   color: var(--ink);
 }
 .row:hover {
@@ -782,9 +955,10 @@ svg.i {
 .row .i {
   width: 18px;
   height: 18px;
+  color: var(--text-dim);
 }
 .cap .path {
-  font: 800 13px var(--font-body);
+  font: 600 13px var(--font-body);
 }
 .row span,
 .cap .path {
@@ -797,7 +971,7 @@ svg.i {
   flex: none;
   width: 44px;
   height: 44px;
-  border-radius: 14px;
+  border-radius: 10px;
   background: var(--paper);
   display: grid;
   place-items: center;
@@ -806,19 +980,16 @@ svg.i {
   width: 30px;
   height: 30px;
   border-radius: 10px;
-  border-width: 2px;
-  box-shadow: var(--drop-small);
+  border-width: 1px;
+  box-shadow: none;
 }
 .sq.small .i {
   width: 18px;
   height: 18px;
 }
-.sq.small.press:hover {
-  box-shadow: 0 3px 0 var(--ink);
-}
-.sq.small.press:active,
-.sq.small.press:disabled:hover {
-  box-shadow: var(--drop-small);
+.sq:hover:enabled,
+a.sq:hover {
+  background: var(--card-up);
 }
 
 /* ── the Dashboard and Sent: lanes, in three views ─────────────────────────── */
@@ -839,7 +1010,7 @@ svg.i {
   display: grid;
   grid-template-columns: repeat(var(--n), minmax(0, 1fr));
   grid-auto-rows: minmax(max-content, auto);
-  gap: 14px;
+  gap: 16px;
   overflow-y: auto;
   container: lanes / size;
 }
@@ -867,7 +1038,7 @@ svg.i {
   }
 }
 
-/* A lane: an outline, not a surface. */
+/* A lane groups cards under a status and count. */
 .lane {
   min-width: 0;
   min-height: 0;
@@ -876,8 +1047,9 @@ svg.i {
   flex-direction: column;
   gap: 10px;
   padding: 12px;
-  border: 2px dashed var(--line-dim);
-  border-radius: var(--r-card);
+  border: 1px solid var(--line-dim);
+  border-radius: 12px;
+  background: var(--well);
   box-sizing: border-box;
 }
 .lane .head {
@@ -887,21 +1059,39 @@ svg.i {
   display: flex;
   align-items: center;
   gap: 8px;
-  font: 400 16px var(--font-title);
-  letter-spacing: 0.2px;
-  color: var(--text-dim);
+  font: 650 13px var(--font-title);
+  color: var(--text);
 }
-.lane .head .mark {
+.lane .head .mark,
+.lane .head:not(.attention)::before {
   flex: none;
-  width: 10px;
-  height: 10px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
-  background: var(--spot);
-  border: 2px solid var(--ink);
+  background: var(--text-dim);
   box-sizing: border-box;
 }
+.lane .head.attention .mark {
+  background: var(--warning);
+}
+.lane .head:not(.attention)::before {
+  content: "";
+}
+.lane .head.running::before {
+  background: var(--accent);
+}
+.lane .head.finished::before {
+  background: var(--success);
+}
 .lane .head .count {
-  font: 800 13px var(--font-body);
+  margin-left: auto;
+  min-width: 20px;
+  padding-inline: 4px;
+  border-radius: 10px;
+  background: var(--paper);
+  color: var(--text-dim);
+  font: 650 11px / 19px var(--font-body);
+  text-align: center;
 }
 /* The cards scroll inside their lane; a little room is left for their shadows. */
 .lane .cards {
@@ -919,7 +1109,7 @@ svg.i {
   margin: 0;
   display: grid;
   place-items: center;
-  font: 600 14px var(--font-body);
+  font: 450 13px var(--font-body);
   color: var(--text-dim);
 }
 
@@ -940,8 +1130,8 @@ svg.i {
 }
 .card .two {
   min-height: 18px;
-  font: 700 13px / 18px var(--font-body);
-  color: color-mix(in srgb, var(--ink) 80%, var(--under));
+  font: 450 13px / 18px var(--font-body);
+  color: var(--text-dim);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -953,9 +1143,9 @@ svg.i {
   width: 100%;
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 10px 12px 11px;
-  border-radius: 18px;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 9px;
 }
 .card .one {
   display: flex;
@@ -966,8 +1156,7 @@ svg.i {
 .card.large .title {
   flex: 1;
   min-width: 0;
-  font: 400 17px / 1.15 var(--font-title);
-  letter-spacing: 0.2px;
+  font: 650 14px / 1.3 var(--font-title);
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -981,6 +1170,14 @@ svg.i {
   min-width: 0;
   overflow: hidden;
 }
+.card.large .face.small {
+  width: 28px;
+  height: 28px;
+}
+.card.large .face.small svg {
+  width: 18px;
+  height: 18px;
+}
 /* The person's and the agent's names give way first (cut with "…"), so the cost and how long ago
    always show whole and no chip is cut through. */
 .fact {
@@ -988,10 +1185,10 @@ svg.i {
   max-width: 160px;
   height: 20px;
   padding: 0 7px;
-  border-radius: 7px;
-  background: color-mix(in srgb, var(--paper) 45%, var(--under));
-  color: color-mix(in srgb, var(--ink) 70%, var(--under));
-  font: 800 12px / 20px var(--font-body);
+  border-radius: 5px;
+  background: var(--well);
+  color: var(--text-dim);
+  font: 550 11px / 20px var(--font-body);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1012,7 +1209,7 @@ svg.i {
   flex: none;
   width: 76px;
   height: 76px;
-  border-radius: var(--r-tile);
+  border-radius: 9px;
   display: grid;
   place-items: center;
 }
@@ -1026,7 +1223,7 @@ svg.i {
   bottom: -11px;
   width: 28px;
   height: 28px;
-  border-width: 2px;
+  border-width: 1px;
 }
 .pic .face svg {
   width: 18px;
@@ -1045,6 +1242,8 @@ svg.i {
   min-height: auto;
   padding: 0;
   border: 0;
+  border-radius: 0;
+  background: none;
   gap: 8px;
 }
 .lanes.list .head {
@@ -1062,7 +1261,7 @@ svg.i {
   width: 100%;
   height: 48px;
   padding: 0 14px 0 9px;
-  border-radius: 14px;
+  border-radius: 8px;
   display: grid;
   grid-template-columns: 30px minmax(0, 3fr) minmax(0, 2fr) 130px 110px 56px 48px;
   gap: 14px;
@@ -1075,7 +1274,7 @@ svg.i {
   width: 30px;
   height: 30px;
   border-radius: 9px;
-  border-width: 2px;
+  border-width: 1px;
 }
 .card.strip .state .i {
   width: 17px;
@@ -1090,8 +1289,7 @@ svg.i {
 }
 .card.strip .title {
   min-width: 0;
-  font: 400 16px var(--font-title);
-  letter-spacing: 0.2px;
+  font: 600 14px var(--font-title);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1104,12 +1302,12 @@ svg.i {
   align-items: center;
   gap: 8px;
   min-width: 0;
-  font: 800 12px var(--font-body);
+  font: 550 12px var(--font-body);
 }
 .card.strip .person .face {
   width: 30px;
   height: 30px;
-  border-width: 2px;
+  border-width: 1px;
 }
 .card.strip .person .face svg {
   width: 20px;
@@ -1123,55 +1321,67 @@ svg.i {
   text-overflow: ellipsis;
 }
 .card.strip .dim {
-  font: 800 12px var(--font-body);
-  color: color-mix(in srgb, var(--ink) 70%, var(--under));
+  font: 550 12px var(--font-body);
+  color: var(--text-dim);
 }
 .lane .none.strip {
   flex: none;
   height: 48px;
-  border: 2px dashed var(--line-dim);
-  border-radius: 14px;
+  border: 1px solid var(--line-dim);
+  background: var(--well);
+  border-radius: 8px;
   box-sizing: border-box;
 }
 
 .state {
   flex: none;
-  width: 42px;
-  height: 42px;
-  border-radius: 13px;
-  border: var(--edge) solid var(--ink);
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  border: 1px solid transparent;
   display: grid;
   place-items: center;
   box-sizing: border-box;
   color: var(--ink);
 }
+.state .i {
+  width: 18px;
+  height: 18px;
+  stroke-width: 1.8;
+}
 .state.going {
   background: var(--sky);
+  color: var(--info);
 }
 .state.you {
-  background: var(--spot);
+  background: var(--yellow);
+  color: var(--warning);
 }
 .state.bad {
   background: var(--red);
+  color: var(--danger);
 }
 .state.ok {
   background: var(--mint);
+  color: var(--success);
 }
 .state.wait {
   background: var(--yellow);
+  color: var(--warning);
 }
 .state.paper {
-  background: var(--paper);
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 .dots {
   display: flex;
   gap: 4px;
 }
 .dots b {
-  width: 6px;
-  height: 6px;
+  width: 4px;
+  height: 4px;
   border-radius: 50%;
-  background: var(--ink);
+  background: currentColor;
   animation: hop 1s infinite;
 }
 .dots b:nth-child(2) {
@@ -1196,11 +1406,68 @@ svg.i {
   position: relative;
 }
 .state .dot {
-  top: -6px;
-  right: -6px;
-  width: 13px;
-  height: 13px;
-  border-width: 2px;
+  top: -3px;
+  right: -3px;
+  width: 9px;
+  height: 9px;
+  border: 1px solid var(--card);
+}
+
+@container board (width < 720px) {
+  .card.strip,
+  .card.strip.sent {
+    height: auto;
+    padding-block: 9px;
+    grid-template-columns: 30px minmax(0, 1fr) minmax(58px, 24%) 43px;
+    gap: 4px 8px;
+    grid-template-areas:
+      "state title title age"
+      ". summary summary summary"
+      ". person runner cost";
+  }
+  .card.strip .state {
+    grid-area: state;
+  }
+  .card.strip .title {
+    grid-area: title;
+  }
+  .card.strip .two {
+    grid-area: summary;
+  }
+  .card.strip .two:empty,
+  .card.strip .person:has(> span:only-child:empty),
+  .card.strip .runner:empty,
+  .card.strip .cost:empty {
+    display: none;
+  }
+  .card.strip .person {
+    grid-area: person;
+  }
+  .card.strip .runner {
+    grid-area: runner;
+  }
+  .card.strip .cost {
+    grid-area: cost;
+  }
+  .card.strip .age {
+    grid-area: age;
+  }
+  .card.strip .person .face {
+    width: 22px;
+    height: 22px;
+  }
+  .card.strip .person .face svg {
+    width: 14px;
+    height: 14px;
+  }
+}
+@container board (width < 330px) {
+  .topbar .send {
+    padding: 0 10px;
+  }
+  .topbar .send span {
+    display: none;
+  }
 }
 
 /* ── a run ─────────────────────────────────────────────────────────────────── */
@@ -1210,10 +1477,18 @@ svg.i {
   display: flex;
   flex-direction: column;
   gap: 14px;
-  padding: 22px 26px 22px 6px;
+  padding: var(--page-inset);
+  overflow: auto;
   min-width: 0;
   min-height: 0;
   box-sizing: border-box;
+}
+.run-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
 }
 .bar {
   flex: none;
@@ -1226,13 +1501,14 @@ svg.i {
   flex: 1;
   min-width: 0;
   margin: 0;
-  font: 400 28px var(--font-title);
+  font: 650 24px / 1.2 var(--font-title);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .sq.stop {
   background: var(--red);
+  color: var(--danger);
 }
 
 .cols {
@@ -1245,8 +1521,9 @@ svg.i {
 .log {
   flex: 1;
   min-width: 0;
-  border-radius: 20px;
-  padding: 16px 18px;
+  border-radius: 12px;
+  padding: 18px 20px;
+  background: var(--paper);
   font:
     500 13px / 1.7 var(--font-mono),
     monospace;
@@ -1273,28 +1550,27 @@ svg.i {
   font-style: italic;
 }
 .log .error {
-  color: var(--red);
+  color: var(--danger);
 }
-/* What I said: a lilac slip (orange is the spot's alone). */
 .log .me {
-  align-self: flex-start;
+  align-self: flex-end;
   max-width: 85%;
   margin: 6px 0;
   padding: 4px 12px;
   border-radius: 12px;
-  background: var(--lilac);
-  border: 2px solid var(--ink);
+  background: var(--well);
+  border: 1px solid var(--line-dim);
   color: var(--ink);
-  font: 800 13px var(--font-body);
+  font: 550 13px var(--font-body);
 }
 .log .ask {
   margin: 8px 0;
   padding: 10px 14px;
-  border-radius: 14px;
-  background: var(--paper);
-  border: var(--edge) solid var(--ink);
+  border-radius: 10px;
+  background: var(--yellow);
+  border: 1px solid var(--line-dim);
   color: var(--ink);
-  font: 700 14px / 1.4 var(--font-body);
+  font: 550 14px / 1.4 var(--font-body);
   display: flex;
   gap: 10px;
   align-items: center;
@@ -1332,9 +1608,6 @@ svg.i {
   min-height: 0;
   overflow-y: auto;
   padding-bottom: 4px;
-  /* Room on the right for a stamp over a slip's corner; the column keeps its place. */
-  padding-right: 18px;
-  margin-right: -18px;
 }
 .side .slot {
   font-size: 14px;
@@ -1344,7 +1617,7 @@ svg.i {
   display: flex;
   align-items: center;
   gap: 8px;
-  font: 800 12px var(--font-body);
+  font: 600 12px var(--font-body);
   margin-top: 8px;
 }
 a.proofrow:hover span:last-child {
@@ -1374,13 +1647,14 @@ a.proofrow:hover span:last-child {
 }
 .say textarea.field {
   flex: 1;
+  min-width: 0;
   display: block;
   min-height: 54px;
   max-height: 160px;
   margin: 0;
   padding: 13px 16px;
-  border-radius: 16px;
-  font: 600 15px / 1.5 var(--font-body);
+  border-radius: 10px;
+  font: 450 14px / 1.5 var(--font-body);
   color: var(--text);
   box-sizing: border-box;
   resize: none;
@@ -1394,8 +1668,8 @@ a.proofrow:hover span:last-child {
   color: var(--text-dim);
 }
 .say .round {
-  width: 50px;
-  height: 50px;
+  width: 44px;
+  height: 44px;
 }
 .say .round .i {
   width: 24px;
@@ -1406,12 +1680,14 @@ a.proofrow:hover span:last-child {
 
 .pair {
   position: fixed;
-  left: calc(50% + 46px);
+  left: 50%;
   top: 50%;
   transform: translate(-50%, -50%);
   display: flex;
   align-items: stretch;
-  max-height: calc(100vh - 40px);
+  gap: 12px;
+  max-width: calc(100vw - 32px);
+  max-height: calc(100dvh - 40px);
 }
 .pair > .box {
   position: relative;
@@ -1419,15 +1695,14 @@ a.proofrow:hover span:last-child {
   top: auto;
   transform: none;
   z-index: 1;
-  max-height: calc(100vh - 40px);
+  max-height: calc(100dvh - 40px);
 }
 .asker {
   flex: none;
-  width: 360px;
-  margin: 26px 0 26px calc(-1 * var(--edge));
-  padding: 14px 14px 16px;
+  width: min(340px, calc(100vw - 32px));
+  padding: 16px;
   background: var(--card);
-  border-radius: 0 var(--r-box) var(--r-box) 0;
+  border-radius: var(--r-box);
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -1438,12 +1713,12 @@ a.proofrow:hover span:last-child {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  border-radius: 20px;
+  border-radius: 12px;
   padding: 12px 14px;
   display: flex;
   flex-direction: column;
   gap: 10px;
-  font: 600 14px / 1.5 var(--font-body);
+  font: 450 14px / 1.5 var(--font-body);
 }
 .talk p {
   margin: 0;
@@ -1455,10 +1730,10 @@ a.proofrow:hover span:last-child {
   max-width: 85%;
   padding: 4px 12px;
   border-radius: 12px;
-  background: var(--lilac);
-  border: 2px solid var(--ink);
+  background: var(--well);
+  border: 1px solid var(--line-dim);
   color: var(--ink);
-  font: 800 13px / 1.4 var(--font-body);
+  font: 550 13px / 1.4 var(--font-body);
 }
 .talk .answer {
   display: flex;
@@ -1483,6 +1758,71 @@ a.proofrow:hover span:last-child {
   min-height: 48px;
   padding: 11px 14px;
   font-size: 14px;
+}
+
+@media (max-width: 960px) {
+  .runview .bar {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .runview .bar h2 {
+    font-size: 20px;
+  }
+  .run-meta {
+    flex: 1 0 100%;
+    order: 1;
+  }
+  .run-meta .chip {
+    max-width: 100%;
+  }
+  .runview .cols {
+    flex: none;
+    flex-direction: column;
+  }
+  .runview .log {
+    flex: none;
+    height: clamp(220px, 48dvh, 520px);
+  }
+  .runview .side {
+    width: auto;
+    overflow: visible;
+  }
+  .pair:has(.asker) {
+    flex-direction: column;
+    align-items: center;
+  }
+  .pair > .box {
+    flex: 0 1 auto;
+  }
+  .asker {
+    width: 100%;
+    height: min(280px, 40dvh);
+  }
+}
+
+@media (max-width: 520px) {
+  .box {
+    padding: 16px;
+  }
+  .box .top {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .box .top h2 {
+    flex: 1 0 100%;
+  }
+  .acts {
+    gap: 6px;
+  }
+  .acts .mid {
+    min-width: 0;
+  }
+  .acts .chip {
+    max-width: 100%;
+  }
+  .acts .chip span {
+    min-width: 0;
+  }
 }
 
 /* ── revise: why it came back ──────────────────────────────────────────────── */
@@ -1554,10 +1894,10 @@ a.proofrow:hover span:last-child {
 }
 .well.settings {
   flex: none;
-  width: 480px;
   margin: 0;
   padding: 22px 24px 24px;
   border-radius: var(--r-box);
+  background: var(--paper);
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -1565,18 +1905,17 @@ a.proofrow:hover span:last-child {
 }
 .well.settings h2 {
   margin: 0;
-  font: 400 20px var(--font-title);
-  letter-spacing: 0.3px;
+  font: 650 17px var(--font-title);
 }
 .well.settings .line {
   margin: 0;
-  font: 700 15px var(--font-body);
+  font: 550 14px var(--font-body);
 }
 .field {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  font: 400 14px var(--font-title);
+  font: 600 13px var(--font-body);
   color: var(--text-dim);
 }
 .field input,
@@ -1584,11 +1923,11 @@ a.proofrow:hover span:last-child {
 .adding input {
   height: 44px;
   padding: 0 14px;
-  border-radius: 14px;
-  background: var(--well);
-  border: 2px solid var(--line-dim);
+  border-radius: 9px;
+  background: var(--paper);
+  border: 1px solid var(--line-dim);
   color: var(--text);
-  font: 600 15px var(--font-body);
+  font: 450 14px var(--font-body);
   box-sizing: border-box;
   outline: none;
 }
@@ -1603,18 +1942,27 @@ a.proofrow:hover span:last-child {
 }
 .join {
   align-self: flex-end;
-  height: 48px;
-  padding: 0 26px;
-  border-radius: var(--r-tile);
-  background: var(--mint);
-  font: 400 20px var(--font-title);
+  height: 40px;
+  padding: 0 18px;
+  border-radius: 9px;
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+  font: 650 14px var(--font-body);
 }
 
 /* You: the face, large, with the dice on its edge; the name; the seven colours. */
+.join:hover:enabled {
+  background: var(--accent-hover);
+}
+.join:disabled {
+  color: var(--text-dim);
+  border-color: var(--line-dim);
+}
 .settings .me {
   display: flex;
   align-items: center;
-  gap: 24px;
+  gap: 18px;
 }
 .portrait {
   position: relative;
@@ -1622,12 +1970,12 @@ a.proofrow:hover span:last-child {
   display: grid;
 }
 .face.large {
-  width: 96px;
-  height: 96px;
+  width: 72px;
+  height: 72px;
 }
 .face.large svg {
-  width: 64px;
-  height: 64px;
+  width: 48px;
+  height: 48px;
 }
 .portrait .dice {
   position: absolute;
@@ -1643,15 +1991,16 @@ a.proofrow:hover span:last-child {
 }
 .colours {
   display: flex;
-  gap: 9px;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 .colour {
   flex: none;
   width: 28px;
   height: 28px;
   border-radius: 50%;
-  border-width: 2px;
-  box-shadow: var(--drop-small);
+  border-width: 1px;
+  box-shadow: none;
   display: grid;
   place-items: center;
   box-sizing: border-box;
@@ -1661,15 +2010,11 @@ a.proofrow:hover span:last-child {
   height: 16px;
   stroke-width: 3.2;
 }
-.colour.press:hover,
-.agents .agent.press:hover {
-  box-shadow: 0 3px 0 var(--ink);
-}
-.colour.press:active {
-  box-shadow: var(--drop-small);
+.colour[aria-checked="true"] {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
-/* Hub: the address, and a dot: mint when the hub is reached, red when not. */
 .hubline {
   display: flex;
   align-items: center;
@@ -1677,33 +2022,31 @@ a.proofrow:hover span:last-child {
 }
 .linked {
   flex: none;
-  width: 14px;
-  height: 14px;
+  width: 9px;
+  height: 9px;
   border-radius: 50%;
-  background: var(--red);
-  border: 2px solid var(--ink);
+  background: var(--danger);
   box-sizing: border-box;
 }
 .linked.on {
-  background: var(--mint);
+  background: var(--success);
 }
 .hubline .address {
   min-width: 0;
   overflow-wrap: anywhere;
 }
 
-/* Agent: a tile for each agent; the chosen one mint; one not installed dull, with why. */
 .agents {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 12px;
 }
 .agents .agent {
-  min-height: 82px;
+  min-height: 72px;
   padding: 10px 8px;
-  border-radius: var(--r-tile);
+  border-radius: 10px;
   background: var(--paper);
-  box-shadow: var(--drop-small);
+  box-shadow: none;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1713,18 +2056,18 @@ a.proofrow:hover span:last-child {
   box-sizing: border-box;
 }
 .agents .agent.on {
-  background: var(--mint);
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: var(--accent);
 }
 .agents .agent .name {
-  font: 400 16px / 1.15 var(--font-title);
-}
-.agents .agent .note {
-  font: 800 11px / 1.3 var(--font-body);
+  font: 650 14px / 1.2 var(--font-body);
   overflow-wrap: anywhere;
 }
-.agents .agent.press:active,
-.agents .agent.press:disabled:hover {
-  box-shadow: var(--drop-small);
+.agents .agent .note {
+  color: var(--text-dim);
+  font: 550 11px / 1.3 var(--font-body);
+  overflow-wrap: anywhere;
 }
 .pair-fields {
   display: flex;
@@ -1757,7 +2100,7 @@ a.proofrow:hover span:last-child {
   column-gap: 10px;
   row-gap: 6px;
   min-height: 32px;
-  font: 700 14px var(--font-body);
+  font: 550 14px var(--font-body);
 }
 .item .what {
   flex: 1;
@@ -1768,15 +2111,15 @@ a.proofrow:hover span:last-child {
 }
 .item .what small {
   margin-left: 4px;
-  font: 800 11px var(--font-body);
+  font: 550 11px var(--font-body);
   color: var(--text-dim);
 }
 /* A plugin that did not load: its error, in red, under its name. */
 .item .trouble {
   flex-basis: 100%;
   margin: 0 0 0 46px;
-  color: var(--red);
-  font: 700 13px / 1.4 var(--font-body);
+  color: var(--danger);
+  font: 550 13px / 1.4 var(--font-body);
   overflow-wrap: anywhere;
 }
 .picture {
@@ -1784,9 +2127,9 @@ a.proofrow:hover span:last-child {
   width: 36px;
   height: 36px;
   border-radius: 11px;
-  border-width: 2px;
-  background: var(--paper);
-  box-shadow: var(--drop-small);
+  border-width: 1px;
+  background: var(--well);
+  box-shadow: none;
   display: grid;
   place-items: center;
   box-sizing: border-box;
@@ -1800,18 +2143,20 @@ a.proofrow:hover span:last-child {
   height: 20px;
 }
 
-/* +: a dashed outline, as the new task card on Sent, with the + on a small paper tile. */
 .more.sticker {
   height: 44px;
-  border-radius: 14px;
-  background: transparent;
-  border-style: dashed;
-  border-color: var(--line);
+  border-radius: 9px;
+  background: var(--paper);
+  border-color: var(--line-dim);
   box-shadow: none;
   color: var(--line);
   display: grid;
   place-items: center;
   box-sizing: border-box;
+}
+.more .i {
+  width: 20px;
+  height: 20px;
 }
 .more.press:hover,
 .more.press:active {
@@ -1819,38 +2164,37 @@ a.proofrow:hover span:last-child {
 }
 button.more:disabled {
   background-color: transparent;
+  color: var(--text-dim);
 }
 
-/* On and off: a track with a knob; on, the track is mint and the knob at the right. */
 .switch {
   flex: none;
   position: relative;
   width: 46px;
   height: 26px;
   border-radius: 13px;
-  background: var(--card-dim);
-  border: 2px solid var(--ink);
-  box-shadow: var(--drop-small);
+  background: var(--line-dim);
+  border: 1px solid var(--line-dim);
   box-sizing: border-box;
   transition: background-color 80ms;
 }
 .switch .knob {
   position: absolute;
-  top: 2px;
-  left: 2px;
+  top: 3px;
+  left: 3px;
   width: 18px;
   height: 18px;
   border-radius: 50%;
   background: var(--paper);
-  border: 2px solid var(--ink);
   box-sizing: border-box;
   transition: left 80ms;
 }
 .switch.on {
-  background: var(--mint);
+  background: var(--accent);
+  border-color: var(--accent);
 }
 .switch.on .knob {
-  left: 22px;
+  left: 23px;
 }
 
 /* Adding a plugin: its folder's path, and + beside it, as the field to say something has ↑. */
@@ -1873,6 +2217,28 @@ button.more:disabled {
   stroke-width: 3;
 }
 
+@container settings (width < 400px) {
+  .well.settings {
+    padding: 16px;
+  }
+  .pair-fields {
+    flex-direction: column;
+    gap: 10px;
+  }
+  .settings .me {
+    align-items: flex-start;
+    gap: 12px;
+  }
+  .settings .face.large {
+    width: 54px;
+    height: 54px;
+  }
+  .settings .face.large svg {
+    width: 34px;
+    height: 34px;
+  }
+}
+
 /* ── a plugin's screen: its page fills the main area, with no frame of its own ── */
 
 main.plugin {
@@ -1880,27 +2246,15 @@ main.plugin {
   min-width: 0;
   display: flex;
 }
-/* 2 px to the left, so the page's dots fall on the desk's (the main area starts at 112 px). */
 main.plugin .view {
   flex: 1;
+  min-width: 0;
   display: block;
-  margin-left: -2px;
   border: 0;
-}
-.tile img {
-  width: 42px;
-  height: 42px;
-}
-.tile svg.i {
-  width: 32px;
-  height: 32px;
 }
 
 /* ── the receipt and the stamp (unit S12) ───────────────────────────────────── */
 
-/* The receipt: a paper slip like a till's, as wide as its column (360px at most). The ink outline
-   runs over its top and down its sides, then along the zigzag of its bottom edge (an SVG stretched
-   to its width, the line kept 2.5px whatever the stretch). */
 .receipt {
   position: relative;
   flex: none;
@@ -1913,35 +2267,15 @@ main.plugin .view {
   display: flex;
   flex-direction: column;
   gap: 5px;
-  padding: 14px 16px 8px;
+  padding: 16px;
   background: var(--paper);
-  border: var(--edge) solid var(--ink);
-  border-bottom: 0;
-  font:
-    500 13px / 1.45 var(--font-mono),
-    monospace;
-}
-.receipt .edge {
-  display: block;
-  width: calc(100% - var(--edge));
-  height: 11px;
-  margin: -1px 0 0 calc(var(--edge) / 2);
-  overflow: visible;
-}
-.receipt .edge .sheet {
-  fill: var(--paper);
-}
-.receipt .edge .rim {
-  fill: none;
-  stroke: var(--ink);
-  stroke-width: var(--edge);
-  stroke-linejoin: miter;
-  vector-effect: non-scaling-stroke;
+  border: 1px solid var(--line-dim);
+  border-radius: 10px;
+  font: 500 13px / 1.5 var(--font-body);
 }
 .receipt .what {
   margin: 0;
-  font: 400 16px / 1.2 var(--font-title);
-  letter-spacing: 0.2px;
+  font: 650 16px / 1.25 var(--font-body);
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -1950,18 +2284,19 @@ main.plugin .view {
   overflow-wrap: anywhere;
 }
 .receipt .when {
-  color: color-mix(in srgb, var(--ink) 70%, var(--paper));
+  color: var(--text-dim);
+  font-size: 12px;
 }
 .receipt .rule {
   flex: none;
   height: 0;
-  margin: 5px 0;
-  border-top: 2px dashed var(--ink);
+  margin: 6px 0;
+  border-top: 1px solid var(--line-dim);
 }
-/* A line: the label, a dotted leader, the value. */
 .receipt .line {
   display: flex;
   align-items: baseline;
+  justify-content: space-between;
   gap: 6px;
   min-width: 0;
   white-space: nowrap;
@@ -1973,15 +2308,13 @@ main.plugin .view {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-}
-.receipt .line .lead {
-  flex: 1;
-  min-width: 10px;
-  border-bottom: 2px dotted var(--ink);
+  color: var(--text-dim);
 }
 .receipt .line .v {
   flex: none;
-  max-width: 62%;
+  max-width: 55%;
+  font-variant-numeric: tabular-nums;
+  text-align: end;
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -1993,6 +2326,12 @@ main.plugin .view {
 .receipt .proof .v {
   display: inline-flex;
   align-self: center;
+}
+.receipt .held {
+  color: var(--success);
+}
+.receipt .unheld {
+  color: var(--danger);
 }
 /* A file handed back: the paperclip and its name; pressing it opens the file. */
 .receipt .handed .k {
@@ -2007,7 +2346,6 @@ main.plugin .view {
 .receipt a.handed:hover .k span {
   text-decoration: underline;
 }
-/* The cost, in the title font; a done one has the DONE stamp beside it, over the slip's corner. */
 .receipt .total {
   display: flex;
   align-items: center;
@@ -2015,14 +2353,10 @@ main.plugin .view {
 }
 .receipt .total .line {
   flex: 1;
-  font: 400 20px var(--font-title);
-  letter-spacing: 0.3px;
+  font: 650 15px var(--font-body);
 }
-.receipt .total .stamp {
-  margin: -12px -26px -12px 0;
-}
-.receipt .total:has(.stamp) {
-  margin-bottom: 14px;
+.receipt .total .k {
+  color: var(--text);
 }
 /* The note: the receiver's field (Enter or the arrow saves it), or the line itself. */
 .receipt .write {
@@ -2038,23 +2372,23 @@ main.plugin .view {
   padding: 0 10px;
   border-radius: 10px;
   background: var(--paper);
-  border: 2px solid var(--ink);
+  border: 1px solid var(--line-dim);
   color: var(--ink);
   font: 600 14px var(--font-body);
   box-sizing: border-box;
   outline: none;
 }
 .receipt .write .in::placeholder {
-  color: color-mix(in srgb, var(--ink) 60%, var(--paper));
+  color: var(--text-dim);
 }
 .receipt .write .in:focus {
-  border-width: 2.5px;
+  border-color: var(--accent);
 }
 .receipt .round.tiny {
   width: 34px;
   height: 34px;
-  border-width: 2px;
-  box-shadow: var(--drop-small);
+  border-width: 1px;
+  box-shadow: none;
 }
 .receipt .round.tiny .i {
   width: 18px;
@@ -2069,7 +2403,7 @@ main.plugin .view {
   align-items: flex-start;
   gap: 8px;
   margin-top: 4px;
-  font: italic 600 14px / 1.4 var(--font-body);
+  font: 450 14px / 1.4 var(--font-body);
 }
 .receipt .said p {
   flex: 1;
@@ -2079,71 +2413,44 @@ main.plugin .view {
 .receipt .by {
   align-self: flex-start;
   margin-top: 6px;
-  font: 400 18px var(--font-title);
-  color: var(--hand);
-  transform: rotate(-8deg);
-  transform-origin: left center;
+  font: 600 13px var(--font-body);
+  color: var(--text-dim);
 }
 
-/* The stamp: a sticker turned -8 degrees, the ink outline doubled (an inner line 2px inside the
-   edge), the words in capitals; mint for DONE, red for NOT DONE. */
 .stamp {
-  --fill: var(--mint);
   flex: none;
   display: inline-grid;
   place-items: center;
-  box-sizing: border-box;
-  background: var(--fill);
-  border: var(--edge) solid var(--ink);
-  border-radius: 8px;
-  box-shadow:
-    inset 0 0 0 2px var(--fill),
-    inset 0 0 0 4px var(--ink),
-    var(--drop-small);
-  color: var(--ink);
-  font: 400 30px / 1 var(--font-title);
-  letter-spacing: 2px;
-  text-transform: uppercase;
+  border-radius: 999px;
+  background: var(--mint);
+  color: var(--success);
+  font: 650 12px / 1.2 var(--font-body);
   white-space: nowrap;
-  padding: 9px 12px 8px 14px;
-  transform: rotate(-8deg);
+  padding: 4px 8px;
 }
 .stamp.not {
-  --fill: var(--red);
+  background: var(--red);
+  color: var(--danger);
 }
 .stamp.small {
-  font-size: 15px;
-  border-width: 2px;
-  box-shadow:
-    inset 0 0 0 1.5px var(--fill),
-    inset 0 0 0 3px var(--ink),
-    var(--drop-small);
-  padding: 4px 6px 3px 8px;
+  font-size: 11px;
 }
-/* It lands once: from 2.2 times its size and -20 degrees, a little past, then still. Solid all the
-   way; with reduced motion it does not move (tokens.css). */
 @keyframes land {
-  0% {
-    transform: rotate(-20deg) scale(2.2);
-    animation-timing-function: cubic-bezier(0.5, 0, 1, 1);
+  from {
+    transform: translateY(2px);
   }
-  72% {
-    transform: rotate(-7deg) scale(0.93);
-    animation-timing-function: ease-out;
-  }
-  100% {
-    transform: rotate(-8deg) scale(1);
+  to {
+    transform: translateY(0);
   }
 }
 .stamp.lands {
-  animation: land 220ms both;
+  animation: land 140ms ease-out both;
 }
-/* NOT DONE over The Definition of Done's lower right corner, beside check again and done by hand. */
 .checks {
   align-items: center;
 }
 .checks .stamp {
-  margin: -10px -26px -18px auto;
+  margin-left: auto;
 }
 /* A Large card's third line: the facts, then the small stamp at its right end. When the card is
    too narrow for both, the stamp goes down to a line of its own, at the right, so no fact is cut. */
@@ -2158,7 +2465,7 @@ main.plugin .view {
   flex: 1 1 auto;
 }
 .card .tail .stamp {
-  margin: -5px 0 -5px auto;
+  margin-left: auto;
 }
 
 /* ── pass it on (unit S13) ─────────────────────────────────────────────────── */
@@ -2184,9 +2491,8 @@ main.plugin .view {
 }
 .passto .word {
   flex: none;
-  font: 400 20px var(--font-title);
-  color: var(--line);
-  transform: rotate(-8deg);
+  font: 650 13px var(--font-body);
+  color: var(--text-dim);
 }
 .passto .faces {
   min-width: 0;
@@ -2241,14 +2547,9 @@ main.plugin .view {
   width: 16px;
   height: 16px;
 }
-/* On an inbox card, just after the sender's face. */
-.who {
-  position: relative;
-}
-.who .passed {
-  position: absolute;
-  top: 18px;
-  left: calc(50% + 30px);
+/* Inside the sender column on an inbox row. */
+.task .who .passed {
+  color: var(--text-dim);
 }
 /* On a Large card, after the face; in List, before the name. */
 .card .one .passed {
@@ -2256,18 +2557,20 @@ main.plugin .view {
 }
 /* In the box, after the person: "via" and the faces of those it went through. */
 .top .via {
-  flex: none;
+  flex: 0 1 auto;
   display: flex;
   align-items: center;
   gap: 8px;
-  align-self: flex-start;
-  margin-top: 12px;
+  min-width: 0;
+  max-width: 26%;
 }
 .via .ones {
   display: flex;
   gap: 2px;
+  overflow-x: auto;
 }
 .via .one {
+  flex: none;
   display: grid;
 }
 /* The third round button, pass it on: paper; pressed in while the row of faces is open. */
@@ -2276,8 +2579,9 @@ main.plugin .view {
 }
 .round[aria-pressed="true"],
 .round[aria-pressed="true"]:hover {
-  transform: translateY(3px);
-  box-shadow: 0 1px 0 var(--ink);
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 /* The row of faces, in the place of the prompt (as Why? takes it to send back). */
 .slot.prompt.passing {

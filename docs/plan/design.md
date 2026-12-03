@@ -54,8 +54,8 @@ Versions to pin (the same as the owner's other repositories): pnpm 12.16.1, Node
 typescript 7.0.2, @biomejs/biome 2.5.15, vitest 5.0.0, @playwright/test 1.63.0, @types/node 24.19.2,
 tsx 4.23.15, fastify 5.12.7, zod 4.5.4, react 19.2.8, react-dom 19.2.8, @types/react 19.2.18,
 @types/react-dom 19.2.7, vite 8.2.2, @vitejs/plugin-react 6.1.1, @testing-library/react 16.3.3,
-jsdom 29.1.1, zustand 5.0.15, @tabler/icons-react 3.46.0, @fontsource/lilita-one 5.3.0,
-@fontsource-variable/nunito 5.3.0, @fontsource-variable/jetbrains-mono 5.3.0. The database is
+jsdom 29.1.1, zustand 5.0.15, and @tabler/icons-react 3.46.0. The interface uses the system sans
+and monospace font stacks. The database is
 Node's built-in `node:sqlite` (`DatabaseSync`): no database package, no Docker.
 
 Tooling is copied in shape from `/home/ash/github/munkee` (read-only reference):
@@ -416,60 +416,56 @@ question. Later questions resume the same session. The transcript is kept in `as
 
 ## 8. The screens
 
-Follow `design/mockup.html` and `design/tokens.css` (screens 18 to 28, drawn after the owner's
-feedback of 2026-12-03, win where they differ from the earlier ones; 29 to 32 are the receipt and
-the stamp, 33 to 36 passing a task on). The app's routes are
-`#/inbox`, `#/dashboard`, `#/run/<id>`, `#/sent`, `#/settings`, `#/plugin/<id>`; it opens on
-`#/inbox`, or on `#/settings` when the desk has not joined a hub.
+Follow `design/mockup.html` for the current screen examples and `design/tokens.css` for the
+palette and typography. Spot uses a cool light workspace, white task surfaces, slate text and
+an indigo accent. The app's routes are `#/inbox`, `#/dashboard`, `#/run/<id>`, `#/sent`,
+`#/settings` and `#/plugin/<id>`. It opens on `#/inbox`, or on `#/settings` when the desk has
+not joined a hub.
 
-**Rail.** As drawn: Inbox, Dashboard, Sent at the top; one tile for each plugin that has a view
-below them; Settings at the bottom as the quiet tile. The tile of the screen you are on is mint.
-The spot shows on Inbox when `signals.inbox > 0` (inside the gap of the icon, as in the sketch),
-and at the top right corner of Dashboard and Sent when their signal is above zero. A spot beats
-(the `beat` animation) for the first 10 seconds after its number goes up.
+**Sidebar.** The navy sidebar is 216px wide with the Spot mark and name. Inbox, Dashboard and
+Sent come first, followed by labeled plugins with views. Settings sits at the bottom. The
+selected screen has an indigo-tinted background. A small signal dot appears at the right of
+Inbox, Dashboard and Sent when its signal is above zero. A dot beats for the first 10 seconds
+after its signal increases. Below 700px the sidebar uses a 60px icon layout with accessible
+labels.
 
-**The page area** keeps 14px from the window's edges, as the rail does. Inbox, Dashboard, Sent
-and Settings each begin with one small bar across its top (`parts/Bar.tsx`): 52px high, as wide as
-the page area (so it stays in place from screen to screen), `--panel` with a 2px `--line-dim` line,
-radius `--r-tile`. At its left the
-screen's name (title font, 24px); at its right the screen's controls. A run's screen and plugin
-screens have no such bar.
+**The page area.** Inbox, Dashboard, Sent and Settings start with a page heading and any
+screen controls. Workspace headings use the system sans in 30px. Inbox, Dashboard and Sent
+have a short description beneath the heading. Controls sit at the right when there is room.
+The page inset is 32px and narrows to 14px in the compact layout. A run and a plugin supply
+their own content above their pages.
 
-**Inbox.** The bar: "Inbox" and, when anything waits, a small paper pill with the number. Under it
-the panel, filling the page area down to 14px above the bottom (more cards than fit scroll inside
-it), with one card (104px), as wide as the panel, for each waiting task, oldest first. A card has two lines: the edit icon on a paper tile (`state paper`), the title
-and the sender's face and name; then The Definition of Done's text (one line, cut, ink at 80%), the
-proofs it asks for as the task box's chips, a paperclip with the number of attachments when there
-are any, and how long ago it was sent. Pressing a card opens the task box. With nothing waiting,
-the panel holds one dashed card outline with the words "No tasks" (title font, 22px) over "Tasks
-sent to you land here." (14px), both `--text-dim`.
+**Inbox.** The heading includes a small indigo-tinted count when tasks are waiting. A white
+queue groups rows under Task, From and Received, oldest first. Each row displays the edit icon
+on a tinted tile, task title, one line of the Definition of Done and any proof or attachment
+chips. The sender's avatar and name, the time and a chevron align to the right. Pressing a row
+opens the task box. The empty queue says "No tasks" and "Tasks sent to you land here."
 
 **Passing a task on** (S13, the mock's screens 33 to 36). An inbox card can be picked up with the
 mouse (HTML drag and drop; the cursor stays the arrow) when anyone may get it: everyone on the hub
 but me and the task's sender, in the order the new-task box lists people. While it is dragged the
-card goes `--card-dim` and the right of the bar shows "pass to" in the hand style in `--line`
-(title font, 20px, turned -8 degrees: `--hand` does not read on the dark), then their faces (32px,
-each in a 44px place so none moves, its name as `title`). The face under the card grows to 40px
-with a mint ring (a 3px `--mint` line outside its ink outline). Dropping it there passes the task;
+card uses a muted fill and the header shows "pass to" alongside the target faces. Each target
+has its name as `title`. The face under the card grows and gains a focus ring. Dropping it there passes the task;
 anywhere else does nothing. More faces than fit scroll sideways inside the bar; the card held within
 40px of either end of the row scrolls it. The faces go when the drag ends, or when the card's task
 leaves the inbox meanwhile. The card leaves at once; a pass the hub refuses puts it back, and its
 words show on a red-edged slip at the top of the panel. No question, no reason, no undo (the person
 who got it can pass it back).
 
-**The task box.** The centre box over a shade; pressing the shade or Escape closes it. One
-component, four uses:
+**The task box.** A centered white dialog over a dim backdrop, with a 16px corner radius, a
+light outline and elevation. Inset sections have compact field labels and a light border.
+Pressing the shade or Escape closes the dialog. One component serves four uses:
 
 | Use | Opened from | Title, prompt, Definition of Done | Buttons |
 | --- | --- | --- | --- |
-| receive | an inbox card | title and Definition of Done read-only; prompt can be edited | red ✕ (send back), paper ↪ (pass it on, S13), the chips, green ▶ (run) |
-| compose | "Send a task" on Sent's bar | the heading "Send a task" at the top left; all can be edited; a row of faces to choose who it is for | green ▶ (send); it is dull and does nothing until there is a receiver, a title and a Definition of Done |
-| revise | a rejected card on Sent | all can be edited; the reason it came back is shown at the top on a red-edged slip | bin (withdraw) on the left, green ▶ (send again) |
+| receive | an inbox card | title and Definition of Done read-only; prompt can be edited | red-tinted ✕ (send back), neutral ↪ (pass it on, S13), the chips, indigo ▶ (run) |
+| compose | "Send a task" on Sent's bar | the heading "Send a task" at the top left; all can be edited; a row of faces to choose who it is for | indigo ▶ (send); it is dull and does nothing until there is a receiver, a title and a Definition of Done |
+| revise | a rejected card on Sent | all can be edited; the reason it came back is shown at the top on a red-edged slip | bin (withdraw) on the left, indigo ▶ (send again) |
 | look | any other card on Sent | read-only; shows `runPrompt` when it differs from the prompt, the summary with the pull request and link chips when done, and the receipt once the run has ended (S12) | none (withdraw while it is `waiting`) |
 
-- Attachments: the diamonds, with the file name under each. Pressing one opens it in a new tab. In
-  compose and revise a dashed diamond with a `+` adds files (a file picker; dropping files on the
-  box works too) and each diamond has a small ✕.
+- Attachments: rounded squares with the file name under each. Pressing one opens it in a new tab. In
+  compose and revise a dashed tile with a `+` adds files (a file picker; dropping files on the
+  box works too) and each attachment tile has a small ✕.
 - The Definition of Done: the text, then the proof chips. In compose and revise the four chips are
   toggles: pull request open, pull request merged (choosing one clears the other), file, link.
 - The chips between the buttons (receive): folder (opens the folder picker: the saved folders
@@ -478,9 +474,9 @@ component, four uses:
   ask (opens the ask panel). ▶ is dull until a folder is chosen.
 - Send back: pressing ✕ swaps the prompt slot for a "Why?" slot and turns ▶ into a red send-back
   arrow that is dull until a reason is written; ✕ again goes back.
-- Pass it on (S13): beside ✕ a third round button of the same size, paper, `IconArrowForwardUp`,
+- Pass it on (S13): beside ✕ a neutral button of the same size, `IconArrowForwardUp`,
   "Pass it on" (shown only when anyone may get it). Pressed, it stays pressed in and the slot under
-  The Definition of Done (the prompt's, the size it has) holds "pass to" in the hand style and the
+  The Definition of Done (the prompt's, the size it has) holds "pass to" and the
   faces as the new-task box has them, each with its name under it; pressing one passes the task and
   closes the box. Pressing the button again puts the row away. ✕ and ↪ each put the other's slot
   away; ▶ runs as before.
@@ -490,26 +486,18 @@ component, four uses:
   the transcript and a field at the bottom. Each agent answer has a small "use" arrow that puts
   that answer into the prompt slot.
 
-**Lanes and views (Dashboard and Sent).** The cards are sorted into lanes, always all shown. A lane
-is an outline, not a surface (2px dashed `--line-dim`, radius `--r-card`, padding 12px); its head
-is its name (title font, 16px, `--text-dim`), the count when it holds anything, and the orange
-spot (10px) before "Needs you" and "Sent back" when they hold anything. An empty lane says "No
-tasks". The bar's view switch (`parts/ViewSwitch.tsx`: three icon buttons joined as one sticker,
-the chosen one mint) picks one of three views, kept for each screen in `localStorage`
-(`spot.view.dashboard`, `spot.view.sent`), Large until chosen:
+**Lanes and views (Dashboard and Sent).** Lanes have a pale slate fill, rounded corners and a
+light border. A status dot and label sit at the left of the heading, with the task count at the
+right. Empty lanes say "No tasks". The three icon buttons in the view switch
+(`parts/ViewSwitch.tsx`) highlight the selected view in pale indigo. Each board remembers its
+selection in `localStorage` (`spot.view.dashboard`, `spot.view.sent`) and starts in Large.
 
-- *Large*: the lanes side by side, equal widths, filling the page area down to 14px above the
-  bottom; a lane with more cards than fit scrolls inside itself. Too narrow for every lane to be
-  250px wide, they wrap: two to a row (an odd last one across the row), or one, each at least
-  160px high. A row is as tall as its fullest lane, the rows sharing whatever room is left, so a
-  card is cut only when its lane holds more than the room under the bar: that lane is then as high
-  as the room and scrolls inside, and the rows that do not fit scroll the page area. A card is as wide as its lane, with three lines: the state tile, the title (17px, two
-  lines at most) and the face; what matters for its state (below; one line, ink at 80%); small
-  chips with no outline (12px, ink at 70%): the person's name, for a run the agent's name, the
-  cost as $0.00 when above zero, and how long ago ("now", "5 min", "2 h", "3 d"; from a run's
-  start, a task's last change). The two names give way (cut with "…") when the card is narrow, so
-  the cost and how long ago always show whole and no chip is cut through. Done cards are dimmed.
-  The small stamp (S12) sits at the right end of the third line.
+- *Large*: equal-width lanes sit side by side, then wrap as space narrows. Cards remain in
+  their lanes and long lists can scroll. White cards show a state icon, title and avatar, then
+  one line of relevant context. Small neutral chips show the person's name, agent for runs,
+  cost when above zero and time since the run began or task changed. Longer names give way so
+  the cost and time stay readable. The outcome badge sits at the right of the facts or wraps
+  below them when space is tight.
 - *Thumbnails*: the same lanes; a card is a 76px square holding the state tile with the face over
   its lower right corner, no words; its `title` and name are the task's title.
 - *List*: one list as wide as the page area; each lane is its head and its rows (an empty one, its
@@ -539,57 +527,30 @@ and stopped first, then done; newest first within each). State tiles:
 
 **A run.** As drawn: back, state tile, title, folder chip, model chip, cost chip (coin and dollars
 to two places; left out when the agent gives no cost), the sender's face, stop (while it can be
-stopped). The log well follows the bottom unless the person has scrolled up. Line kinds: `agent`
-plain, `tool` dim with a `›`, `me` as the orange slip, `ask` as the cream slip, `note` dim italic,
-`error` red. In `needs-permission` a cream slip lists what was refused with ✓ (allow) and ✕
+stopped). The white log follows the bottom unless the person has scrolled up. The text uses plain
+agent lines, muted tool lines with a `›`, neutral user bubbles, tinted question panels, italic
+notes and red errors. In `needs-permission` a tinted panel lists what was refused with ✓ (allow) and ✕
 (refuse) buttons. On the right: The Definition of Done with one row for each proof (yellow tile
 while missing, mint when met; a met pull request or link opens in a new tab; "check again" and
-"done by hand" as icon buttons while in `needs-proof`, with the NOT DONE stamp over the slip's lower
-right corner), then the prompt that was run, then the receipt once the run has ended (S12, below),
+"done by hand" as icon buttons while in `needs-proof`, with the Not done badge beside them), then the prompt that was run, then the receipt once the run has ended (S12, below),
 then the summary when done. While the run is going nothing more shows: the chips at the top say
 its cost. The field at the bottom sends with the button or with Enter (Shift+Enter makes a new
 line); it is hidden on a `done` run.
 
-**The receipt and the stamp** (S12, the mock's screens 29 to 32). The receipt (`parts/Receipt.tsx`)
-is what a run took, handed back to both people with the same content once the run has ended (done,
-failed, stopped): to the receiver in the run's right column under the Prompt slip (built from the
-run), to the sender in the box opened from Sent (built from the task's result), in place of the
-cost and the bare paperclip there (the summary stays; a pull request and a link still open from its
-chips). Not on the Dashboard's or Sent's cards. A paper slip like a till's, as wide as its column
-and 360px at most: `--paper`, ink words, the ink outline over its top and down its sides and along
-its zigzag bottom edge (an SVG stretched to the slip's width, its line kept 2.5px). Mono lines,
-13px, a label on the left and a value on the right with a dotted leader between. From the top: the
-task's title (title font, 16px, two lines at most; plain words, as the screen has the title as its
-heading); when it ended ("3 Dec 2026, 14:05", the viewer's own time); a dashed rule; Agent, Model
-(left out when none), Worked, Start to end, Turns, Tokens in, Tokens out ("45 s", "1 min 12 s"
-with seconds under ten minutes, "14 min", "2 h 5 min"; thousands commas; "-" for what the agent
-did not give, and for Worked and Turns of a run kept before S12); a dashed rule; one line for each
-kind of proof given (its icon and name, a check when it held, a cross when not) and one for each
-file handed back (a paperclip and its name; it opens the file), left out with their rule when there
-are none; a dashed rule; Cost (title font, 20px; "-" when none); the note. The receiver, while there
-is no note and the task (its latest run) has ended on the hub: a one-line field "A line for
-<sender>" and a small round mint arrow, Enter or the arrow saves it; with a note, the note in
-italics with a small edit tile that brings the field back (Escape leaves it as it was). The sender:
-the note in italics under "from <receiver>" in the hand style (`--hand`, title font, turned -8
-degrees); nothing when "".
+**The receipt and outcome badge** (mock screens 29 to 32). After a run ends, the same receipt
+appears to the receiver under the Prompt section and to the sender in the task box. Its white
+card has light dividers and aligned labels and values. It shows the title, completion time,
+agent and model when given, elapsed work and total time, turns, token totals, proof results,
+handed-back files and cost. Proof or file sections appear when there is something to show.
+Each handed-back file opens from its receipt row. The receiver can leave or edit a note for the
+sender. The sender sees that note under the receiver's name.
 
-The stamp (`parts/Stamp.tsx`) is a rubber stamp as a sticker: radius 8px, the ink outline doubled
-(an inner line 2px inside the edge), turned -8 degrees, the words in the title font in capitals with
-2px letter-spacing, ink on a solid fill: "DONE" on `--mint` when the run (or task) is done, a proof
-accepted by hand included; "NOT DONE" on `--red` while the run waits for a proof (`needs-proof`, or
-a sent task `running` with `needs` "proof"). None for any other state. Large (30px words): DONE
-beside the receipt's cost, over its lower right corner, covering no word; NOT DONE over The
-Definition of Done slip's lower right corner beside check again and done by hand. Small (15px): at
-the right end of a Large card's third line on the Dashboard and Sent (when the card is too narrow
-for the facts and the stamp, the stamp goes down to a line of its own at the right, so no fact is
-cut); not in Thumbnails or List, where the state tile says it. It lands: a stamp that comes while
-the screen is open (the run or task turns done, or to waiting for a proof) comes down once, from
-2.2 times its size and -20 degrees to its own size and -8 degrees in 220ms with a small overshoot,
-solid the whole way; one already there when the screen opened does not move; with
-prefers-reduced-motion it never moves.
+Done appears as a teal badge beside the receipt's cost. Not done appears as a red badge near
+the proof controls while a run awaits proof. Large board cards also show the outcome badge.
+Thumbnail and List views use the state icon.
 
-**Sent.** The bar: "Sent", the view switch, then a mint sticker button with the plus and the words
-"Send a task" (title font, 16px), which opens the task box to write a new task. My sent tasks,
+**Sent.** The heading is "Sent". To its right are the view switch and an indigo "Send a task"
+button with a plus icon. The button opens the task box to write a new task. My sent tasks,
 newest first, in four lanes: "Sent back" (rejected), "Waiting", "Running", "Finished" (failed and
 stopped first, then done), each with a state tile, the title and the receiver's face (the person it
 is with now). A task passed on (S13) stays in its lane; on a Large card a small forward arrow
@@ -602,7 +563,7 @@ sender's face:
 | waiting | yellow | hourglass |
 | rejected | red | arrow turning back |
 | running | sky | the hopping dots (with a small spot on the tile when `needs` is set) |
-| done | mint | check (card dimmed) |
+| done | mint | check |
 | failed, stopped | red, paper | warning triangle, filled square |
 
 **Settings.** The bar: "Settings". Under it the wells, each with a small title in the title font,
@@ -630,10 +591,10 @@ same seed, so everyone sees the same face for a person:
   (Catmull-Rom through the points, written as cubic Béziers); 45% of those add one filled dot of
   radius 2.6 in the upper half, 11 to 14 from the centre.
 
-The face sits in a circle filled with the avatar's colour token, with the ink edge. A new person's
+The face sits in a circle filled with the avatar's colour token. A new person's
 seed is their name; their colour is picked from the seven by the same hash.
 
-**Icons.** The four rail icons are `design/icons/*.svg`, used as they are. Every other icon comes
+**Icons.** The Spot mark and sidebar line icons are in `design/icons/*.svg`. Every other icon comes
 from `@tabler/icons-react` at `stroke={2.4}`:
 
 | Use | Icon |

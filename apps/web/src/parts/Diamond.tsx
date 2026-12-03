@@ -1,12 +1,12 @@
 import type { FileRef } from "@spot/core";
-import { IconPlus, IconX } from "@tabler/icons-react";
+import { IconFile, IconPlus, IconX } from "@tabler/icons-react";
 import { useRef } from "react";
 import { api } from "../api.ts";
 import { I } from "./Icon.tsx";
 
 /*
- * An attachment: a sky diamond with the file's name under it. Pressing it opens the file in a new
- * tab. In compose a small ✕ takes it off, and a dashed diamond with a `+` adds files.
+ * An attachment with its filename. Pressing it opens the file in a new tab. In compose the
+ * remove button takes it off and the plus button adds files.
  */
 
 type DiamondProps = {
@@ -19,7 +19,9 @@ type DiamondProps = {
 export function Diamond({ file, pending = false, onRemove }: DiamondProps) {
   const inside = (
     <>
-      <span className="gem" />
+      <span className="gem">
+        <I of={IconFile} />
+      </span>
       <span className="name">{file.name}</span>
     </>
   );
@@ -55,7 +57,7 @@ export function Diamond({ file, pending = false, onRemove }: DiamondProps) {
   );
 }
 
-/** The dashed diamond: opens the file picker. */
+/** Opens the file picker. */
 export function AddDiamond({ onFiles }: { onFiles: (files: File[]) => void }) {
   const input = useRef<HTMLInputElement>(null);
   return (
