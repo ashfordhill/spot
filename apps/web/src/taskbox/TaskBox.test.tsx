@@ -542,7 +542,7 @@ describe("the task box: look", () => {
     );
   });
 
-  it("when done, shows the summary and each proof as a chip that opens it", () => {
+  it("when done, shows the summary and the pull request and link as chips that open them; the file is the receipt's", () => {
     const done = sent({
       status: "done",
       runPrompt: "Add GET /health.",
@@ -550,7 +550,7 @@ describe("the task box: look", () => {
         summary: "Added /health.",
         proofs: [
           { kind: "pr-open", value: "https://github.com/a/b/pull/7", ok: true },
-          { kind: "file", value: "file-3", ok: true },
+          { kind: "file", value: "file-3", ok: true, name: "health.md" },
           { kind: "link", value: "https://example.com/health", ok: true },
         ],
         costUsd: 0.02,
@@ -561,9 +561,82 @@ describe("the task box: look", () => {
     expect(screen.getByText("Added /health.")).toBeTruthy();
     const opens = (name: string) => screen.getByRole("link", { name }).getAttribute("href");
     expect(opens("pull request open")).toBe("https://github.com/a/b/pull/7");
-    expect(opens("file")).toBe("/api/files/file-3");
     expect(opens("link")).toBe("https://example.com/health");
+    // The bare paperclip is gone: the file handed back is a line of the receipt, with its name.
+    const summary = screen.getByText("Summary").closest(".slot") as HTMLElement;
+    expect(within(summary).queryByRole("link", { name: "file" })).toBeNull();
+    const receipt = screen.getByRole("region", { name: "Receipt" });
+    expect(within(receipt).getByRole("link", { name: "health.md" }).getAttribute("href")).toBe(
+      "/api/files/file-3",
+    );
     expect(screen.getByRole("link", { name: "link" }).getAttribute("target")).toBe("_blank");
     expect(screen.queryByRole("button", { name: "Withdraw" })).toBeNull();
+  });
+
+  const lineOf = (label: string) =>
+    [...(screen.getByRole("region", { name: "Receipt" }).querySelectorAll(".line") ?? [])]
+      .find((line) => line.querySelector(".k")?.textContent === label)
+      ?.querySelector(".v")?.textContent;
+
+  it("a failed task: the receipt with its numbers and no stamp, and the receiver's line under from", () => {
+    const failed = sent({
+      status: "failed",
+      result: result({
+        summary: "",
+        proofs: [{ kind: "pr-open", value: "", ok: false }],
+        costUsd: 0.4,
+        usage: { workMs: 220_000, turns: 4, tokensIn: 112_804, tokensOut: 6_920 },
+        note: "The index has to be rebuilt first.",
+      }),
+    });
+    render(<TaskBox use="look" task={failed} onClose={() => {}} />);
+    const receipt = screen.getByRole("region", { name: "Receipt" });
+    expect(lineOf("Agent")).toBe("Claude Code");
+    expect(lineOf("Worked")).toBe("3 min 40 s");
+    expect(lineOf("Turns")).toBe("4");
+    expect(lineOf("Tokens in")).toBe("112,804");
+    expect(lineOf("Tokens out")).toBe("6,920");
+    expect(lineOf("Cost")).toBe("$0.40");
+    expect(
+      within(receipt).getByRole("img", { name: "pull request open: did not hold" }),
+    ).toBeTruthy();
+    expect(within(receipt).queryByRole("img", { name: "Done" })).toBeNull();
+    expect(receipt.querySelector(".by")?.textContent).toBe("from Bob");
+    expect(receipt.querySelector(".said")?.textContent).toBe("The index has to be rebuilt first.");
+    // The sender writes nothing on it; a failed task has no Summary slot.
+    expect(within(receipt).queryByRole("textbox")).toBeNull();
+    expect(screen.queryByText("Summary")).toBeNull();
+  });
+
+  it("a done task: the same receipt with DONE; a stopped one with none; a waiting one has no receipt", () => {
+    const { rerender } = render(
+      <TaskBox use="look" task={sent({ status: "done", result: result() })} onClose={() => {}} />,
+    );
+    const done = within(screen.getByRole("region", { name: "Receipt" })).getByRole("img", {
+      name: "Done",
+    });
+    expect(done.classList.contains("lands")).toBe(false);
+    rerender(
+      <TaskBox
+        use="look"
+        task={sent({ status: "stopped", result: result() })}
+        onClose={() => {}}
+      />,
+    );
+    expect(screen.getByRole("region", { name: "Receipt" })).toBeTruthy();
+    expect(screen.queryByRole("img", { name: "Done" })).toBeNull();
+    rerender(<TaskBox use="look" task={sent({ status: "waiting" })} onClose={() => {}} />);
+    expect(screen.queryByRole("region", { name: "Receipt" })).toBeNull();
+  });
+
+  it("DONE lands when the task turns done while the box is open", () => {
+    const { rerender } = render(
+      <TaskBox use="look" task={sent({ status: "running" })} onClose={() => {}} />,
+    );
+    expect(screen.queryByRole("region", { name: "Receipt" })).toBeNull();
+    rerender(
+      <TaskBox use="look" task={sent({ status: "done", result: result() })} onClose={() => {}} />,
+    );
+    expect(screen.getByRole("img", { name: "Done" }).classList.contains("lands")).toBe(true);
   });
 });

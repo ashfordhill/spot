@@ -3,6 +3,7 @@ import { useAgentNames } from "../parts/agents.ts";
 import { useNow } from "../parts/ago.ts";
 import { Bar } from "../parts/Bar.tsx";
 import { type Lane, Lanes, type Shown } from "../parts/Lanes.tsx";
+import { type Landing, runStamp, useLanding } from "../parts/Stamp.tsx";
 import { RunTile } from "../parts/StateTile.tsx";
 import { useView, ViewSwitch } from "../parts/ViewSwitch.tsx";
 import { useDesk } from "../store.ts";
@@ -10,7 +11,8 @@ import { useDesk } from "../store.ts";
 /*
  * The dashboard (design section 8): my runs, the latest of each task, in three lanes always shown:
  * "Needs you" (input, permission, proof), "Running", "Finished" (failed and stopped, then done,
- * dimmed). The bar has the view switch: Large, Thumbnails or List (parts/Lanes.tsx).
+ * dimmed). The bar has the view switch: Large, Thumbnails or List (parts/Lanes.tsx). A Large card
+ * has the small stamp: DONE on a done run, NOT DONE on one waiting for a proof.
  */
 
 const rank: Record<RunState, number> = {
@@ -72,6 +74,14 @@ export function runLine(run: Run): string {
   }
 }
 
+/** A card's stamp, which comes down when the run turns done or to waiting for a proof. */
+export function stampOf(run: Run, landing: Landing): Shown["stamp"] {
+  const kind = runStamp(run);
+  // Seen with no stamp too, so a stamp that comes later lands.
+  const lands = landing.lands(run.id, kind);
+  return kind && { kind, lands, onLanded: () => landing.landed(run.id, kind) };
+}
+
 export const openRun = (id: string) => {
   window.location.hash = `#/run/${encodeURIComponent(id)}`;
 };
@@ -82,6 +92,7 @@ export function Dashboard() {
   const [view, setView] = useView("dashboard");
   const agentName = useAgentNames();
   const now = useNow();
+  const landing = useLanding();
   const person = (id: string): Person | null => people?.find((p) => p.id === id) ?? null;
 
   const lanes = runLanes(runs).map((lane) => ({
@@ -97,6 +108,7 @@ export function Dashboard() {
         cost: run.costUsd,
         at: run.startedAt,
         over: run.state === "done",
+        stamp: stampOf(run, landing),
         open: () => openRun(run.id),
       }),
     ),

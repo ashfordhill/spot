@@ -1,5 +1,5 @@
 import type { Run, RunState } from "@spot/core";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { useDesk } from "../store.ts";
 import { ash, bob, fakeDesk, lady, resetDesk, run } from "../testing.ts";
@@ -257,5 +257,59 @@ describe("the dashboard", () => {
       expect(within(lane).getByText("No tasks")).toBeTruthy();
       expect(lane.querySelector(".mark")).toBeNull();
     }
+  });
+});
+
+describe("the dashboard's stamps", () => {
+  beforeEach(() => {
+    resetDesk(ash);
+    localStorage.clear();
+  });
+
+  const stampOn = (title: string) =>
+    screen
+      .getByRole("button", { name: new RegExp(title) })
+      .querySelector(".tail .stamp") as HTMLElement | null;
+
+  it("a Large card has DONE when done, NOT DONE while waiting for a proof, at the end of its facts", () => {
+    useDesk.setState({
+      runs: [
+        run({ title: "Shipped", state: "done", costUsd: 0.4 }),
+        run({ title: "Unproven", state: "needs-proof" }),
+        run({ title: "Asking", state: "needs-input" }),
+        run({ title: "Working", state: "running" }),
+        run({ title: "Broken", state: "failed" }),
+        run({ title: "Halted", state: "stopped" }),
+      ],
+    });
+    render(<Dashboard />);
+    expect(stampOn("Shipped")?.getAttribute("aria-label")).toBe("Done");
+    expect(stampOn("Shipped")?.className).toBe("stamp small");
+    expect(stampOn("Unproven")?.getAttribute("aria-label")).toBe("Not done");
+    expect(stampOn("Unproven")?.className).toBe("stamp small not");
+    for (const title of ["Asking", "Working", "Broken", "Halted"])
+      expect(stampOn(title)).toBeNull();
+    // After the facts, the cost among them.
+    const tail = stampOn("Shipped")?.parentElement as HTMLElement;
+    expect(tail.firstElementChild?.className).toBe("facts");
+    expect(tail.textContent).toContain("$0.40");
+  });
+
+  it("not in Thumbnails or List, where the state tile says it", () => {
+    useDesk.setState({ runs: [run({ title: "Shipped", state: "done" })] });
+    render(<Dashboard />);
+    for (const view of ["Thumbnails", "List"]) {
+      fireEvent.click(screen.getByRole("button", { name: view }));
+      expect(document.querySelectorAll(".stamp")).toHaveLength(0);
+    }
+  });
+
+  it("lands on a card whose run turns done while the dashboard is open; one done before does not move", () => {
+    const going = run({ id: "r-go", title: "Going", state: "running" });
+    useDesk.setState({ runs: [going, run({ title: "Old news", state: "done" })] });
+    render(<Dashboard />);
+    expect(stampOn("Old news")?.classList.contains("lands")).toBe(false);
+    act(() => useDesk.getState().putRun({ ...going, state: "done" }));
+    expect(stampOn("Going")?.classList.contains("lands")).toBe(true);
   });
 });

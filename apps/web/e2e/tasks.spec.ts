@@ -75,7 +75,7 @@ test("Ash reads it, edits the prompt, picks a folder and runs it; Bob sees it do
   await expect(spotOn(ash, "Inbox")).toHaveCount(0);
 
   const card = bob.getByRole("button", { name: new RegExp(rateLimits.title) });
-  await expect(card.getByRole("img", { name: "done" })).toBeVisible();
+  await expect(card.getByRole("img", { name: "done", exact: true })).toBeVisible();
   await expect(card.getByRole("img", { name: "waiting" })).toHaveCount(0);
 });
 

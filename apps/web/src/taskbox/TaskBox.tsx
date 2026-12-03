@@ -34,9 +34,11 @@ import { Face, Who } from "../parts/Face.tsx";
 import { FolderPicker } from "../parts/FolderPicker.tsx";
 import { I } from "../parts/Icon.tsx";
 import { ProofInside, proofChip, proofChips, proofHref } from "../parts/Proofs.tsx";
+import { Receipt } from "../parts/Receipt.tsx";
 import { RoundButton } from "../parts/RoundButton.tsx";
 import { Slip } from "../parts/Slip.tsx";
 import { Slot } from "../parts/Slot.tsx";
+import { taskStamp, useLanding } from "../parts/Stamp.tsx";
 import { Dots } from "../parts/StateTile.tsx";
 import { useBottom } from "../parts/useBottom.ts";
 import { useDesk, usePerson } from "../store.ts";
@@ -49,8 +51,9 @@ import { useDesk, usePerson } from "../store.ts";
  *            sends it.
  *   revise:  from a sent-back card on Sent. The reason at the top; everything can be edited; the
  *            bin withdraws it, ▶ sends it again.
- *   look:    from any other card on Sent. Read-only: the prompt as run, the result when done; the
- *            bin withdraws it while it waits.
+ *   look:    from any other card on Sent. Read-only: the prompt as run, the summary when done, and
+ *            the receipt once its run has ended (done, failed or stopped): what it took, the files
+ *            handed back, the receiver's line; the bin withdraws it while it waits.
  */
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -711,12 +714,21 @@ function ProofLink({ proof }: { proof: Proof }) {
   );
 }
 
+const ended = (status: Task["status"]) =>
+  status === "done" || status === "failed" || status === "stopped";
+
 function Look({ task, onClose }: { task: Task; onClose: () => void }) {
   const receiver = usePerson(task.to);
+  const landing = useLanding();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const asRun = task.runPrompt !== null && task.runPrompt !== task.prompt ? task.runPrompt : null;
-  const result = task.status === "done" ? task.result : null;
+  const result = ended(task.status) ? task.result : null;
+  // The files handed back are the receipt's lines; the pull request and link open from here.
+  const opened = (result?.proofs ?? []).filter((proof) => proof.kind !== "file");
+  const summary = task.status === "done" && result && (result.summary !== "" || opened.length > 0);
+  const stamp = taskStamp(task);
+  const lands = landing.lands(task.id, stamp);
   return (
     <Box label={task.title} className="look" onClose={onClose}>
       <Top title={task.title} word="to" person={receiver} />
@@ -733,18 +745,26 @@ function Look({ task, onClose }: { task: Task; onClose: () => void }) {
             <p className="text">{asRun}</p>
           </Slot>
         )}
-        {result && (
+        {summary && (
           <Slot caption="Summary">
             {result.summary && <p className="text">{result.summary}</p>}
-            {result.proofs.length > 0 && (
+            {opened.length > 0 && (
               <div className="proofs">
-                {result.proofs.map((proof, i) => (
-                  // biome-ignore lint/suspicious/noArrayIndexKey: two files handed back are two chips.
-                  <ProofLink key={`${proof.kind}-${i}`} proof={proof} />
+                {opened.map((proof) => (
+                  <ProofLink key={proof.kind} proof={proof} />
                 ))}
               </div>
             )}
           </Slot>
+        )}
+        {result && (
+          <Receipt
+            bill={{ title: task.title, ...result }}
+            stamp={
+              stamp === "done" ? { lands, onLanded: () => landing.landed(task.id, "done") } : null
+            }
+            note={{ side: "sender", from: receiver?.name ?? "the receiver", note: result.note }}
+          />
         )}
       </div>
       {error && <Slip>{error}</Slip>}

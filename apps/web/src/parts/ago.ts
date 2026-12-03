@@ -25,3 +25,32 @@ export function useNow(ms = 30_000): number {
 /** "$0.42", or null when there is no cost or it is not above zero. */
 export const dollars = (cost: number | null): string | null =>
   cost !== null && cost > 0 ? `$${cost.toFixed(2)}` : null;
+
+/**
+ * A length of time as a receipt says it: "45 s", "1 min 12 s" (seconds shown under ten minutes),
+ * "14 min", "2 h 5 min". Rounded to the second; nothing below zero.
+ */
+export function duration(ms: number): string {
+  const seconds = Math.max(0, Math.round(ms / 1000));
+  if (seconds < 60) return `${seconds} s`;
+  const minutes = Math.floor(seconds / 60);
+  const rest = seconds % 60;
+  if (minutes < 10) return rest === 0 ? `${minutes} min` : `${minutes} min ${rest} s`;
+  if (minutes < 60) return `${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  return minutes % 60 === 0 ? `${hours} h` : `${hours} h ${minutes % 60} min`;
+}
+
+/** A whole number with thousands commas: 48,210. */
+export const thousands = (n: number): string =>
+  String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+
+const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** The day and time in the viewer's own time zone: "3 Dec 2026, 14:05". */
+export function dayAndTime(at: string): string {
+  const d = new Date(at);
+  if (Number.isNaN(d.getTime())) return "";
+  const two = (n: number) => String(n).padStart(2, "0");
+  return `${d.getDate()} ${months[d.getMonth()]} ${d.getFullYear()}, ${two(d.getHours())}:${two(d.getMinutes())}`;
+}

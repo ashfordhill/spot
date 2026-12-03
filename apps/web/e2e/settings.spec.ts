@@ -59,7 +59,7 @@ test("Tally: added by its path, its tile and screen; a task run shows on it; swi
   const title = "Count the plugin tasks";
   await compose(ash, { to: "Bob", title, done: "They are counted." });
   await run(bob, title);
-  await expect(card(ash, title).getByRole("img", { name: "done" })).toBeVisible();
+  await expect(card(ash, title).getByRole("img", { name: "done", exact: true })).toBeVisible();
 
   await tile.click();
   await expect(bob).toHaveURL(/#\/plugin\/tally$/);

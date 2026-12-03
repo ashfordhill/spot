@@ -276,9 +276,9 @@ svg.i.fill{fill:currentColor}
 .receipt{position:relative;flex:none;width:100%;max-width:360px;color:var(--ink);align-self:center}
 .receipt .paper{display:flex;flex-direction:column;gap:5px;padding:14px 16px 8px;background:var(--paper);border:var(--edge) solid var(--ink);border-bottom:0;font:500 13px/1.45 var(--font-mono),monospace}
 .receipt .edge{display:block;width:calc(100% - var(--edge));height:11px;margin:-1px 0 0 calc(var(--edge) / 2);overflow:visible}
-.receipt .edge .fill{fill:var(--paper)}
+.receipt .edge .sheet{fill:var(--paper)}
 .receipt .edge .rim{fill:none;stroke:var(--ink);stroke-width:var(--edge);stroke-linejoin:miter;vector-effect:non-scaling-stroke}
-.receipt h3{margin:0;font:400 16px/1.2 var(--font-title);letter-spacing:.2px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.receipt .what{margin:0;font:400 16px/1.2 var(--font-title);letter-spacing:.2px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .receipt .when{color:color-mix(in srgb,var(--ink) 70%,var(--paper))}
 .receipt .rule{height:0;margin:5px 0;border-top:2px dashed var(--ink)}
 .receipt .line{display:flex;align-items:baseline;gap:6px;min-width:0;white-space:nowrap}
@@ -292,7 +292,7 @@ svg.i.fill{fill:currentColor}
 .receipt .total .line{flex:1;font:400 20px var(--font-title);letter-spacing:.3px}
 .receipt .total .lead{border-bottom-width:2px}
 .receipt .total .stamp{margin:-12px -26px -12px 0}
-.receipt .total:has(.stamp){margin-bottom:10px}
+.receipt .total:has(.stamp){margin-bottom:14px}
 .receipt .write{display:flex;align-items:center;gap:8px;margin-top:4px}
 .receipt .write .in{flex:1;min-width:0;height:34px;padding:0 10px;border-radius:10px;background:var(--paper);border:2px solid var(--ink);font:600 14px var(--font-body);color:color-mix(in srgb,var(--ink) 60%,var(--paper));display:flex;align-items:center;box-sizing:border-box}
 .receipt .round.tiny{width:34px;height:34px;border-width:2px;box-shadow:var(--drop-small)}.receipt .round.tiny .i{width:18px;height:18px;stroke-width:3}
@@ -1023,7 +1023,7 @@ svg.i.fill{fill:currentColor}
         </div>
         <div class="slot"><div class="cap">Prompt</div>Write the release notes for 3.1 from the pull requests merged since 3.0.</div>
         <div class="receipt"><div class="paper">
-          <h3>Write the release notes for 3.1</h3>
+          <p class="what">Write the release notes for 3.1</p>
           <div class="when">3 Dec 2026, 14:05</div>
           <div class="rule"></div>
           <div class="line"><span class="k">Agent</span><span class="lead"></span><span class="v">Claude Code</span></div>
@@ -1039,7 +1039,7 @@ svg.i.fill{fill:currentColor}
           <div class="rule"></div>
           <div class="total"><div class="line"><span class="k">Cost</span><span class="lead"></span><span class="v">$0.06</span></div><span class="stamp">Done</span></div>
           <div class="write"><span class="in">A line for Mo</span><span class="round go sticker press tiny"><svg class="i"><use href="#up"/></svg></span></div>
-        </div><svg class="edge" viewBox="0 0 240 11" preserveAspectRatio="none" aria-hidden="true"><path class="fill" d="M0 0 L0 10 L6 2 L12 10 L18 2 L24 10 L30 2 L36 10 L42 2 L48 10 L54 2 L60 10 L66 2 L72 10 L78 2 L84 10 L90 2 L96 10 L102 2 L108 10 L114 2 L120 10 L126 2 L132 10 L138 2 L144 10 L150 2 L156 10 L162 2 L168 10 L174 2 L180 10 L186 2 L192 10 L198 2 L204 10 L210 2 L216 10 L222 2 L228 10 L234 2 L240 10 L240 0 Z"/><path class="rim" d="M0 0 L0 10 L6 2 L12 10 L18 2 L24 10 L30 2 L36 10 L42 2 L48 10 L54 2 L60 10 L66 2 L72 10 L78 2 L84 10 L90 2 L96 10 L102 2 L108 10 L114 2 L120 10 L126 2 L132 10 L138 2 L144 10 L150 2 L156 10 L162 2 L168 10 L174 2 L180 10 L186 2 L192 10 L198 2 L204 10 L210 2 L216 10 L222 2 L228 10 L234 2 L240 10 L240 0"/></svg></div>
+        </div><svg class="edge" viewBox="0 0 240 11" preserveAspectRatio="none" aria-hidden="true"><path class="sheet" d="M0 0 L0 10 L6 2 L12 10 L18 2 L24 10 L30 2 L36 10 L42 2 L48 10 L54 2 L60 10 L66 2 L72 10 L78 2 L84 10 L90 2 L96 10 L102 2 L108 10 L114 2 L120 10 L126 2 L132 10 L138 2 L144 10 L150 2 L156 10 L162 2 L168 10 L174 2 L180 10 L186 2 L192 10 L198 2 L204 10 L210 2 L216 10 L222 2 L228 10 L234 2 L240 10 L240 0 Z"/><path class="rim" d="M0 0 L0 10 L6 2 L12 10 L18 2 L24 10 L30 2 L36 10 L42 2 L48 10 L54 2 L60 10 L66 2 L72 10 L78 2 L84 10 L90 2 L96 10 L102 2 L108 10 L114 2 L120 10 L126 2 L132 10 L138 2 L144 10 L150 2 L156 10 L162 2 L168 10 L174 2 L180 10 L186 2 L192 10 L198 2 L204 10 L210 2 L216 10 L222 2 L228 10 L234 2 L240 10 L240 0"/></svg></div>
       </div>
     </div>
   </div>
@@ -1062,7 +1062,7 @@ svg.i.fill{fill:currentColor}
       <div class="slot"><div class="cap">The Definition of Done</div>The search page loads in under a second, even with a cold index.<div class="proofs"><span class="chip sky"><svg class="i"><use href="#pr"/></svg>open</span></div></div>
       <div class="slot"><div class="cap">Prompt</div>The search page is slow when the index is cold. Make it load in under a second.</div>
       <div class="receipt"><div class="paper">
-          <h3>Speed up the search page</h3>
+          <p class="what">Speed up the search page</p>
           <div class="when">3 Dec 2026, 11:42</div>
           <div class="rule"></div>
           <div class="line"><span class="k">Agent</span><span class="lead"></span><span class="v">Claude Code</span></div>
@@ -1078,7 +1078,7 @@ svg.i.fill{fill:currentColor}
           <div class="total"><div class="line"><span class="k">Cost</span><span class="lead"></span><span class="v">$0.40</span></div></div>
           <span class="by">from Bob</span>
           <div class="said"><p>The index has to be rebuilt first; I can pair on it on Friday.</p></div>
-        </div><svg class="edge" viewBox="0 0 240 11" preserveAspectRatio="none" aria-hidden="true"><path class="fill" d="M0 0 L0 10 L6 2 L12 10 L18 2 L24 10 L30 2 L36 10 L42 2 L48 10 L54 2 L60 10 L66 2 L72 10 L78 2 L84 10 L90 2 L96 10 L102 2 L108 10 L114 2 L120 10 L126 2 L132 10 L138 2 L144 10 L150 2 L156 10 L162 2 L168 10 L174 2 L180 10 L186 2 L192 10 L198 2 L204 10 L210 2 L216 10 L222 2 L228 10 L234 2 L240 10 L240 0 Z"/><path class="rim" d="M0 0 L0 10 L6 2 L12 10 L18 2 L24 10 L30 2 L36 10 L42 2 L48 10 L54 2 L60 10 L66 2 L72 10 L78 2 L84 10 L90 2 L96 10 L102 2 L108 10 L114 2 L120 10 L126 2 L132 10 L138 2 L144 10 L150 2 L156 10 L162 2 L168 10 L174 2 L180 10 L186 2 L192 10 L198 2 L204 10 L210 2 L216 10 L222 2 L228 10 L234 2 L240 10 L240 0"/></svg></div>
+        </div><svg class="edge" viewBox="0 0 240 11" preserveAspectRatio="none" aria-hidden="true"><path class="sheet" d="M0 0 L0 10 L6 2 L12 10 L18 2 L24 10 L30 2 L36 10 L42 2 L48 10 L54 2 L60 10 L66 2 L72 10 L78 2 L84 10 L90 2 L96 10 L102 2 L108 10 L114 2 L120 10 L126 2 L132 10 L138 2 L144 10 L150 2 L156 10 L162 2 L168 10 L174 2 L180 10 L186 2 L192 10 L198 2 L204 10 L210 2 L216 10 L222 2 L228 10 L234 2 L240 10 L240 0 Z"/><path class="rim" d="M0 0 L0 10 L6 2 L12 10 L18 2 L24 10 L30 2 L36 10 L42 2 L48 10 L54 2 L60 10 L66 2 L72 10 L78 2 L84 10 L90 2 L96 10 L102 2 L108 10 L114 2 L120 10 L126 2 L132 10 L138 2 L144 10 L150 2 L156 10 L162 2 L168 10 L174 2 L180 10 L186 2 L192 10 L198 2 L204 10 L210 2 L216 10 L222 2 L228 10 L234 2 L240 10 L240 0"/></svg></div>
     </div>
   </div>
 </div>

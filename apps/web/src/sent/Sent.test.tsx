@@ -177,3 +177,40 @@ describe("Sent", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 });
+
+describe("Sent's stamps", () => {
+  beforeEach(() => {
+    resetDesk(ash);
+    localStorage.clear();
+  });
+
+  const stampOn = (title: string) =>
+    screen
+      .getByRole("button", { name: new RegExp(title) })
+      .querySelector(".tail .stamp") as HTMLElement | null;
+
+  it("a Large card has DONE when done, NOT DONE while its run waits for a proof; it lands when it comes", () => {
+    const waitsForProof = mine("Unproven", { status: "running", needs: "input" });
+    act(() =>
+      useDesk.setState({
+        sent: [mine("Shipped", { status: "done", result: result() }), waitsForProof],
+      }),
+    );
+    render(<Sent />);
+    expect(stampOn("Shipped")?.getAttribute("aria-label")).toBe("Done");
+    expect(stampOn("Shipped")?.classList.contains("lands")).toBe(false);
+    expect(stampOn("Unproven")).toBeNull();
+
+    act(() =>
+      useDesk.getState().putTask({
+        ...waitsForProof,
+        needs: "proof",
+        updatedAt: "2026-12-02T13:00:00.000Z",
+      }),
+    );
+    expect(stampOn("Unproven")?.getAttribute("aria-label")).toBe("Not done");
+    expect(stampOn("Unproven")?.classList.contains("lands")).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "List" }));
+    expect(document.querySelectorAll(".stamp")).toHaveLength(0);
+  });
+});

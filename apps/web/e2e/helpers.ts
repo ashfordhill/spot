@@ -32,7 +32,7 @@ export async function compose(page: Page, draft: Draft) {
   await box.getByRole("radio", { name: draft.to }).click();
   await box.getByLabel("Title").fill(draft.title);
   await box.getByLabel("The Definition of Done").fill(draft.done);
-  if (draft.proof) await box.getByRole("button", { name: draft.proof }).click();
+  if (draft.proof) await box.getByRole("button", { name: draft.proof, exact: true }).click();
   if (draft.prompt) await box.getByLabel("Prompt").fill(draft.prompt);
   if (draft.file) {
     const chooser = page.waitForEvent("filechooser");

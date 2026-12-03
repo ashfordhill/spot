@@ -2,6 +2,7 @@ import type { Person } from "@spot/core";
 import type { CSSProperties, ReactNode } from "react";
 import { ago, dollars } from "./ago.ts";
 import { Face } from "./Face.tsx";
+import { Stamp, type StampKind } from "./Stamp.tsx";
 import type { View } from "./ViewSwitch.tsx";
 
 /*
@@ -9,7 +10,8 @@ import type { View } from "./ViewSwitch.tsx";
  * outline, not a surface: its head (the spot when it is "Needs you" or "Sent back" and holds
  * anything, its name, its count) and its cards, or "No tasks".
  *   Large:      the lanes side by side filling the page (in rows when too narrow); a card of three
- *               lines: the state tile, title and face; what matters for its state; the facts.
+ *               lines: the state tile, title and face; what matters for its state; the facts, and
+ *               at their right end the small stamp (DONE, NOT DONE) when it has one.
  *   Thumbnails: the same lanes; a square holding the state tile with the face over its corner.
  *   List:       one list; each lane's head, then its rows, the columns in line down the list.
  */
@@ -37,6 +39,8 @@ export type Shown = {
   at: string;
   /** Done: the card is dimmed. */
   over: boolean;
+  /** The small stamp on a Large card, and whether it comes down now. */
+  stamp?: { kind: StampKind; lands: boolean; onLanded: () => void } | null;
   open: () => void;
 };
 
@@ -86,16 +90,26 @@ function LargeCard({ item, now }: { item: Shown; now: number }) {
       <span className="two" title={item.line || undefined}>
         {item.line}
       </span>
-      <span className="facts">
-        {factsOf(item, now).map(([kind, text]) => (
-          <span
-            key={kind}
-            className={kind === "person" || kind === "agent" ? "fact name" : "fact"}
-            title={text}
-          >
-            {text}
-          </span>
-        ))}
+      <span className="tail">
+        <span className="facts">
+          {factsOf(item, now).map(([kind, text]) => (
+            <span
+              key={kind}
+              className={kind === "person" || kind === "agent" ? "fact name" : "fact"}
+              title={text}
+            >
+              {text}
+            </span>
+          ))}
+        </span>
+        {item.stamp && (
+          <Stamp
+            kind={item.stamp.kind}
+            size="small"
+            lands={item.stamp.lands}
+            onLanded={item.stamp.onLanded}
+          />
+        )}
       </span>
     </button>
   );

@@ -1,5 +1,5 @@
 import type { LogLine, Run } from "@spot/core";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useDesk } from "../store.ts";
 import { ash, bob, fakeDesk, resetDesk, run, task } from "../testing.ts";
@@ -301,5 +301,176 @@ describe("a run", () => {
     const { mine } = show({ state: "running" });
     act(() => useDesk.getState().take("run", { ...mine, state: "needs-input" }));
     expect(screen.getByRole("img", { name: "needs input" })).toBeTruthy();
+  });
+});
+
+describe("a run's receipt and stamps", () => {
+  beforeEach(() => resetDesk(ash));
+
+  const local = (hours: number, minutes: number) =>
+    new Date(2026, 11, 3, hours, minutes).toISOString();
+  const measured = {
+    agent: "claude-code",
+    model: "haiku",
+    costUsd: 0.06,
+    usage: { workMs: 72_000, turns: 3, tokensIn: 48_210, tokensOut: 2_115 },
+    startedAt: local(13, 51),
+    endedAt: local(14, 5),
+  };
+  const agents = {
+    "GET /api/agents": [
+      { id: "claude-code", name: "Claude Code", ok: true, version: "2", reason: null, models: [] },
+    ],
+  };
+  const receipt = () => screen.queryByRole("region", { name: "Receipt" });
+  const lineOf = (label: string) =>
+    [...(receipt()?.querySelectorAll(".line") ?? [])]
+      .find((line) => line.querySelector(".k")?.textContent === label)
+      ?.querySelector(".v")?.textContent;
+
+  it("a done run: the receipt under the Prompt slip, its numbers, and DONE beside its cost", async () => {
+    show(
+      {
+        ...measured,
+        state: "done",
+        summary: "The tests pass 50 runs in a row.",
+        proofs: [{ kind: "file", value: "f-1", ok: true, name: "notes.md" }],
+      },
+      [],
+      agents,
+    );
+    const slip = await screen.findByRole("region", { name: "Receipt" });
+    const side = slip.closest(".side") as HTMLElement;
+    const parts = [...side.children].map(
+      (child) => child.querySelector(".cap")?.textContent ?? child.getAttribute("aria-label"),
+    );
+    expect(parts).toEqual(["The Definition of Done", "Prompt", "Receipt", "Summary"]);
+    await waitFor(() => expect(lineOf("Agent")).toBe("Claude Code"));
+    expect(lineOf("Model")).toBe("haiku");
+    expect(lineOf("Worked")).toBe("1 min 12 s");
+    expect(lineOf("Start to end")).toBe("14 min");
+    expect(lineOf("Turns")).toBe("3");
+    expect(lineOf("Tokens in")).toBe("48,210");
+    expect(lineOf("Tokens out")).toBe("2,115");
+    expect(lineOf("Cost")).toBe("$0.06");
+    expect(slip.querySelector(".when")?.textContent).toBe("3 Dec 2026, 14:05");
+    const stamp = within(slip).getByRole("img", { name: "Done" });
+    // It was done when the screen opened: it does not move.
+    expect(stamp.classList.contains("lands")).toBe(false);
+    expect(screen.queryByRole("img", { name: "Not done" })).toBeNull();
+  });
+
+  it("while it runs or waits for me there is no receipt; waiting for a proof, NOT DONE on The Definition of Done", async () => {
+    show({ ...measured, state: "running", endedAt: null });
+    expect(receipt()).toBeNull();
+    expect(screen.queryByRole("img", { name: "Not done" })).toBeNull();
+
+    for (const state of ["needs-input", "needs-permission"] as const) {
+      act(() => useDesk.getState().putRun(run({ id: "r1", taskId: "t-run", state })));
+      expect(receipt()).toBeNull();
+      expect(screen.queryByRole("img", { name: "Not done" })).toBeNull();
+    }
+
+    act(() => useDesk.getState().putRun(run({ id: "r1", taskId: "t-run", state: "needs-proof" })));
+    const stamp = screen.getByRole("img", { name: "Not done" });
+    // Over the slip's lower right corner, beside check again and done by hand.
+    expect(stamp.closest(".checks")).not.toBeNull();
+    expect(stamp.closest(".slot")?.querySelector(".cap")?.textContent).toBe(
+      "The Definition of Done",
+    );
+    // It came while the screen was open: it lands.
+    expect(stamp.classList.contains("lands")).toBe(true);
+    expect(receipt()).toBeNull();
+  });
+
+  it("failed and stopped runs have the receipt too, with no stamp", () => {
+    show({ ...measured, state: "failed", error: "The tests cannot pass." });
+    expect(receipt()).not.toBeNull();
+    expect(screen.queryByRole("img", { name: "Done" })).toBeNull();
+    act(() =>
+      useDesk.getState().putRun(run({ ...measured, id: "r1", taskId: "t-run", state: "stopped" })),
+    );
+    expect(receipt()).not.toBeNull();
+    expect(screen.queryByRole("img", { name: /done/i })).toBeNull();
+  });
+
+  it("DONE lands when the run turns done while the screen is open", () => {
+    show({ ...measured, state: "running", endedAt: null });
+    act(() =>
+      useDesk.getState().putRun(run({ ...measured, id: "r1", taskId: "t-run", state: "done" })),
+    );
+    const stamp = screen.getByRole("img", { name: "Done" });
+    expect(stamp.closest(".receipt")).not.toBeNull();
+    expect(stamp.classList.contains("lands")).toBe(true);
+  });
+});
+
+describe("the receipt's note on a run", () => {
+  beforeEach(() => resetDesk(ash));
+
+  const ended = (status: "done" | "running", note = "") =>
+    task({
+      id: "t-run",
+      from: bob.id,
+      to: ash.id,
+      title: "Fix the flaky checkout test",
+      status,
+      result:
+        status === "done"
+          ? {
+              summary: "Fixed.",
+              proofs: [],
+              costUsd: 0.06,
+              model: "haiku",
+              usage: { workMs: 72_000, turns: 3, tokensIn: 48_210, tokensOut: 2_115 },
+              agent: "Scripted agent",
+              startedAt: "2026-12-03T13:51:00.000Z",
+              endedAt: "2026-12-03T14:05:00.000Z",
+              note,
+            }
+          : null,
+    });
+
+  function open(status: "done" | "running", runs: ReturnType<typeof run>[] = []) {
+    const mine = run({ id: "r1", taskId: "t-run", state: "done", endedAt: "2026-12-03T14:05:00Z" });
+    useDesk.setState({ runs: [...runs, mine], tasks: { "t-run": ended(status) } });
+    const calls = fakeDesk({
+      "GET /api/runs/r1/log?after=0": [],
+      "PUT /api/tasks/t-run/note": (body: unknown) =>
+        ended("done", (body as { note: string }).note),
+    });
+    render(<RunScreen id="r1" />);
+    return calls;
+  }
+
+  it("the receiver writes a line for the sender once the task has ended; Enter puts it on the task", async () => {
+    const calls = open("done");
+    const field = screen.getByLabelText("A line for Bob");
+    fireEvent.change(field, { target: { value: "Notes are in the file." } });
+    fireEvent.keyDown(field, { key: "Enter" });
+    const said = await screen.findByText("Notes are in the file.");
+    expect(said.closest(".receipt")).not.toBeNull();
+    expect(calls.filter((c) => c.method === "PUT")).toEqual([
+      { method: "PUT", path: "/api/tasks/t-run/note", body: { note: "Notes are in the file." } },
+    ]);
+    expect(useDesk.getState().tasks["t-run"]?.result?.note).toBe("Notes are in the file.");
+    expect(screen.getByRole("button", { name: "Change the note" })).toBeTruthy();
+  });
+
+  it("no field until the hub has the task ended, nor on an older run of the task", () => {
+    open("running");
+    expect(screen.getByRole("region", { name: "Receipt" })).toBeTruthy();
+    expect(screen.queryByLabelText("A line for Bob")).toBeNull();
+    cleanup();
+
+    // A later run of the same task speaks for it.
+    const later = run({
+      id: "r2",
+      taskId: "t-run",
+      state: "done",
+      startedAt: "2026-12-04T10:00:00.000Z",
+    });
+    open("done", [later]);
+    expect(screen.queryByLabelText("A line for Bob")).toBeNull();
   });
 });

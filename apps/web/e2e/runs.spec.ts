@@ -74,12 +74,12 @@ test("[ask]: the spot on Dashboard, the question tile and slip; saying something
 
   await say("Use main.");
   await expect(log().locator(".me")).toHaveText("Use main.");
-  await expect(bar().getByRole("img", { name: "done" })).toBeVisible();
+  await expect(bar().getByRole("img", { name: "done", exact: true })).toBeVisible();
   await expect(ash.getByLabel("Say something to the agent")).toHaveCount(0);
   await expect(spotOn(ash, "Dashboard")).toHaveCount(0);
 
   await ash.getByRole("link", { name: "Back" }).click();
-  await expect(card(ash, title).getByRole("img", { name: "done" })).toBeVisible();
+  await expect(card(ash, title).getByRole("img", { name: "done", exact: true })).toBeVisible();
 });
 
 test("[deny]: the key tile; ✓ allows it and it is done", async () => {
@@ -96,7 +96,7 @@ test("[deny]: the key tile; ✓ allows it and it is done", async () => {
   await expect(refused).toContainText("Bash");
   await expect(refused).toContainText("git push");
   await refused.getByRole("button", { name: "Allow" }).click();
-  await expect(bar().getByRole("img", { name: "done" })).toBeVisible();
+  await expect(bar().getByRole("img", { name: "done", exact: true })).toBeVisible();
   await expect(refused).toHaveCount(0);
   await expect(log()).toContainText("Allowed: Bash.");
   await expect(spotOn(ash, "Dashboard")).toHaveCount(0);
@@ -201,10 +201,10 @@ test("a pull request to be merged: the yellow row; MERGED and 'check again' make
 
   writeFileSync(join(process.env.SPOT_E2E_BASE ?? "", "spot", "ash", "fake-pr-state"), "MERGED");
   await ash.getByRole("button", { name: "Check again" }).click();
-  await expect(bar().getByRole("img", { name: "done" })).toBeVisible();
+  await expect(bar().getByRole("img", { name: "done", exact: true })).toBeVisible();
   await expect(row.getByRole("img", { name: "met" })).toHaveClass(/\bok\b/);
   await expect(ash.getByRole("button", { name: "Check again" })).toHaveCount(0);
-  await expect(card(bob, title).getByRole("img", { name: "done" })).toBeVisible();
+  await expect(card(bob, title).getByRole("img", { name: "done", exact: true })).toBeVisible();
 });
 
 test("a task sent back is revised and sent again, and is in the inbox again", async () => {
@@ -260,7 +260,7 @@ test("a done task opened from Sent shows the summary, the proof chip and the pro
   await run(title, "Add GET /health. Put it next to /ready.");
 
   await bob.getByRole("link", { name: "Sent" }).click();
-  await expect(card(bob, title).getByRole("img", { name: "done" })).toBeVisible();
+  await expect(card(bob, title).getByRole("img", { name: "done", exact: true })).toBeVisible();
   await card(bob, title).click();
   const look = bob.getByRole("dialog", { name: title });
   await expect(look.getByText("Prompt as run")).toBeVisible();

@@ -1332,6 +1332,9 @@ svg.i {
   min-height: 0;
   overflow-y: auto;
   padding-bottom: 4px;
+  /* Room on the right for a stamp over a slip's corner; the column keeps its place. */
+  padding-right: 18px;
+  margin-right: -18px;
 }
 .side .slot {
   font-size: 14px;
@@ -1891,4 +1894,269 @@ main.plugin .view {
 .tile svg.i {
   width: 32px;
   height: 32px;
+}
+
+/* ── the receipt and the stamp (unit S12) ───────────────────────────────────── */
+
+/* The receipt: a paper slip like a till's, as wide as its column (360px at most). The ink outline
+   runs over its top and down its sides, then along the zigzag of its bottom edge (an SVG stretched
+   to its width, the line kept 2.5px whatever the stretch). */
+.receipt {
+  position: relative;
+  flex: none;
+  align-self: center;
+  width: 100%;
+  max-width: 360px;
+  color: var(--ink);
+}
+.receipt .paper {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 14px 16px 8px;
+  background: var(--paper);
+  border: var(--edge) solid var(--ink);
+  border-bottom: 0;
+  font:
+    500 13px / 1.45 var(--font-mono),
+    monospace;
+}
+.receipt .edge {
+  display: block;
+  width: calc(100% - var(--edge));
+  height: 11px;
+  margin: -1px 0 0 calc(var(--edge) / 2);
+  overflow: visible;
+}
+.receipt .edge .sheet {
+  fill: var(--paper);
+}
+.receipt .edge .rim {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: var(--edge);
+  stroke-linejoin: miter;
+  vector-effect: non-scaling-stroke;
+}
+.receipt .what {
+  margin: 0;
+  font: 400 16px / 1.2 var(--font-title);
+  letter-spacing: 0.2px;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.receipt .when {
+  color: color-mix(in srgb, var(--ink) 70%, var(--paper));
+}
+.receipt .rule {
+  flex: none;
+  height: 0;
+  margin: 5px 0;
+  border-top: 2px dashed var(--ink);
+}
+/* A line: the label, a dotted leader, the value. */
+.receipt .line {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  white-space: nowrap;
+  color: var(--ink);
+  text-decoration: none;
+}
+.receipt .line .k {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.receipt .line .lead {
+  flex: 1;
+  min-width: 10px;
+  border-bottom: 2px dotted var(--ink);
+}
+.receipt .line .v {
+  flex: none;
+  max-width: 62%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.receipt .line .i {
+  width: 16px;
+  height: 16px;
+  align-self: center;
+}
+.receipt .proof .v {
+  display: inline-flex;
+  align-self: center;
+}
+/* A file handed back: the paperclip and its name; pressing it opens the file. */
+.receipt .handed .k {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+}
+.receipt .handed .k span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.receipt a.handed:hover .k span {
+  text-decoration: underline;
+}
+/* The cost, in the title font; a done one has the DONE stamp beside it, over the slip's corner. */
+.receipt .total {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.receipt .total .line {
+  flex: 1;
+  font: 400 20px var(--font-title);
+  letter-spacing: 0.3px;
+}
+.receipt .total .stamp {
+  margin: -12px -26px -12px 0;
+}
+.receipt .total:has(.stamp) {
+  margin-bottom: 14px;
+}
+/* The note: the receiver's field (Enter or the arrow saves it), or the line itself. */
+.receipt .write {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+.receipt .write .in {
+  flex: 1;
+  min-width: 0;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 10px;
+  background: var(--paper);
+  border: 2px solid var(--ink);
+  color: var(--ink);
+  font: 600 14px var(--font-body);
+  box-sizing: border-box;
+  outline: none;
+}
+.receipt .write .in::placeholder {
+  color: color-mix(in srgb, var(--ink) 60%, var(--paper));
+}
+.receipt .write .in:focus {
+  border-width: 2.5px;
+}
+.receipt .round.tiny {
+  width: 34px;
+  height: 34px;
+  border-width: 2px;
+  box-shadow: var(--drop-small);
+}
+.receipt .round.tiny .i {
+  width: 18px;
+  height: 18px;
+  stroke-width: 3;
+}
+.receipt .slip.bad {
+  font-size: 13px;
+}
+.receipt .said {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 4px;
+  font: italic 600 14px / 1.4 var(--font-body);
+}
+.receipt .said p {
+  flex: 1;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.receipt .by {
+  align-self: flex-start;
+  margin-top: 6px;
+  font: 400 18px var(--font-title);
+  color: var(--hand);
+  transform: rotate(-8deg);
+  transform-origin: left center;
+}
+
+/* The stamp: a sticker turned -8 degrees, the ink outline doubled (an inner line 2px inside the
+   edge), the words in capitals; mint for DONE, red for NOT DONE. */
+.stamp {
+  --fill: var(--mint);
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  background: var(--fill);
+  border: var(--edge) solid var(--ink);
+  border-radius: 8px;
+  box-shadow:
+    inset 0 0 0 2px var(--fill),
+    inset 0 0 0 4px var(--ink),
+    var(--drop-small);
+  color: var(--ink);
+  font: 400 30px / 1 var(--font-title);
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  white-space: nowrap;
+  padding: 9px 12px 8px 14px;
+  transform: rotate(-8deg);
+}
+.stamp.not {
+  --fill: var(--red);
+}
+.stamp.small {
+  font-size: 15px;
+  border-width: 2px;
+  box-shadow:
+    inset 0 0 0 1.5px var(--fill),
+    inset 0 0 0 3px var(--ink),
+    var(--drop-small);
+  padding: 4px 6px 3px 8px;
+}
+/* It lands once: from 2.2 times its size and -20 degrees, a little past, then still. Solid all the
+   way; with reduced motion it does not move (tokens.css). */
+@keyframes land {
+  0% {
+    transform: rotate(-20deg) scale(2.2);
+    animation-timing-function: cubic-bezier(0.5, 0, 1, 1);
+  }
+  72% {
+    transform: rotate(-7deg) scale(0.93);
+    animation-timing-function: ease-out;
+  }
+  100% {
+    transform: rotate(-8deg) scale(1);
+  }
+}
+.stamp.lands {
+  animation: land 220ms both;
+}
+/* NOT DONE over The Definition of Done's lower right corner, beside check again and done by hand. */
+.checks {
+  align-items: center;
+}
+.checks .stamp {
+  margin: -10px -26px -18px auto;
+}
+/* A Large card's third line: the facts, then the small stamp at its right end. When the card is
+   too narrow for both, the stamp goes down to a line of its own, at the right, so no fact is cut. */
+.card .tail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  min-width: 0;
+}
+.card .tail .facts {
+  flex: 1 1 auto;
+}
+.card .tail .stamp {
+  margin: -5px 0 -5px auto;
 }

@@ -5,6 +5,7 @@ import { useNow } from "../parts/ago.ts";
 import { Bar } from "../parts/Bar.tsx";
 import { I } from "../parts/Icon.tsx";
 import { type Lane, Lanes, type Shown } from "../parts/Lanes.tsx";
+import { taskStamp, useLanding } from "../parts/Stamp.tsx";
 import { TaskTile } from "../parts/StateTile.tsx";
 import { useView, ViewSwitch } from "../parts/ViewSwitch.tsx";
 import { useDesk } from "../store.ts";
@@ -14,7 +15,8 @@ import { reasonOf, TaskBox } from "../taskbox/TaskBox.tsx";
  * Sent (design section 8): my sent tasks, newest first, in four lanes always shown: "Sent back",
  * "Waiting", "Running", "Finished" (failed and stopped, then done, dimmed). The bar has the view
  * switch and "Send a task", which opens the task box to write a new one. A sent-back card opens
- * the box to revise it; any other opens it to look.
+ * the box to revise it; any other opens it to look. A Large card has the small stamp: DONE on a
+ * done task, NOT DONE on one whose run waits for a proof.
  */
 
 /** The four lanes; each keeps the order of `sent` (newest first). */
@@ -51,11 +53,17 @@ export function Sent() {
   const [view, setView] = useView("sent");
   const [open, setOpen] = useState<Open>(null);
   const now = useNow();
+  const landing = useLanding();
   const close = () => setOpen(null);
   // A task withdrawn leaves Sent and closes its box.
   const opened = open?.use === "task" ? (sent.find((t) => t.id === open.id) ?? null) : null;
   const person = (id: string): Person | null => people?.find((p) => p.id === id) ?? null;
 
+  const stampOf = (task: Task): Shown["stamp"] => {
+    const kind = taskStamp(task);
+    const lands = landing.lands(task.id, kind);
+    return kind && { kind, lands, onLanded: () => landing.landed(task.id, kind) };
+  };
   const lanes = sentLanes(sent).map((lane) => ({
     ...lane,
     items: lane.items.map(
@@ -69,6 +77,7 @@ export function Sent() {
         cost: task.costUsd,
         at: task.updatedAt,
         over: task.status === "done",
+        stamp: stampOf(task),
         open: () => setOpen({ use: "task", id: task.id }),
       }),
     ),

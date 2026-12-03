@@ -87,6 +87,9 @@ export const api = {
   withdraw: (taskId: string) => call<Task>("POST", `/api/tasks/${id(taskId)}/withdraw`),
   reject: (taskId: string, reason: string) =>
     call<Task>("POST", `/api/tasks/${id(taskId)}/reject`, { reason }),
+  /** The receiver's one line to the sender, once the run has ended ("" takes it away). */
+  note: (taskId: string, note: string) =>
+    call<Task>("PUT", `/api/tasks/${id(taskId)}/note`, { note }),
   execute: (taskId: string, body: ExecuteInput) =>
     call<Run>("POST", `/api/tasks/${id(taskId)}/execute`, body),
   runs: () => call<Run[]>("GET", "/api/runs"),
