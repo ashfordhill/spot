@@ -81,7 +81,7 @@ describe("Settings before joining", () => {
 describe("Settings, joined", () => {
   beforeEach(() => resetDesk(ash));
 
-  it("begins with its bar, then has the five wells in order, in two columns when wide", async () => {
+  it("begins with its bar, then has the five wells in order, in three groups for the columns", async () => {
     desk();
     render(<Settings />);
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Settings");
@@ -92,14 +92,11 @@ describe("Settings, joined", () => {
       "Folders",
       "Plugins",
     ]);
-    // You, Hub and Agent in the first column; Folders and Plugins in the second (app.css puts
-    // them side by side from a page area of 1000px, one under the other below it).
-    const columns = [...document.querySelectorAll(".wells.two > .col")];
+    // You and Hub; Agent; Folders and Plugins: app.css stands them in three columns from a page
+    // area of 1300px, in two from 860px (the first two groups one under the other), in one below.
+    const columns = [...document.querySelectorAll(".wells.cols > .col")];
     expect(columns.map((col) => [...col.querySelectorAll("h2")].map((h) => h.textContent))).toEqual(
-      [
-        ["You", "Hub", "Agent"],
-        ["Folders", "Plugins"],
-      ],
+      [["You", "Hub"], ["Agent"], ["Folders", "Plugins"]],
     );
     await screen.findByRole("radio", { name: "Claude Code" });
   });

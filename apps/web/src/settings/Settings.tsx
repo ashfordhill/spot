@@ -34,9 +34,10 @@ import { useDesk } from "../store.ts";
 /*
  * Settings (design section 8): the bar, then the wells: You (the face, the name, the colour, a new
  * face), Hub (the address and whether it is reached), Agent (which agent, its model, the
- * permission), Folders (the saved folders) and Plugins; in two columns (You, Hub, Agent; Folders,
- * Plugins) when the page area is 1000px wide or more, in one otherwise. Before joining, only the
- * Hub well shows, with the address, invite and name fields and the join button.
+ * permission), Folders (the saved folders) and Plugins; in three columns (You, Hub; Agent;
+ * Folders, Plugins) when the page area is 1300px wide or more, in two (You, Hub, Agent; Folders,
+ * Plugins) from 860px, in one otherwise. Before joining, only the Hub well shows, with the
+ * address, invite and name fields and the join button.
  */
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -113,15 +114,18 @@ function Joined() {
     }
   };
 
-  // Two columns when the page area is 1000px wide or more (app.css); one otherwise.
+  // Three groups, standing in three columns, two (the first two stacked) or one, as the page area
+  // allows (app.css).
   return (
-    <div className="wells two">
-      <div className="col">
+    <div className="wells cols">
+      <div className="col a">
         <You />
         <Hub />
+      </div>
+      <div className="col b">
         <Agent settings={settings} agents={agents} patch={patch} error={error} />
       </div>
-      <div className="col">
+      <div className="col c">
         <Folders settings={settings} home={home} patch={patch} onChange={setSettings} />
         <Plugins plugins={plugins} />
       </div>

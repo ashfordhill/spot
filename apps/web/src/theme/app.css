@@ -268,8 +268,15 @@ svg.i {
 
 /* ── the inbox ─────────────────────────────────────────────────────────────── */
 
+/* The panel fills the page area under the bar, as the lanes do, so the page keeps its shape however
+   few cards there are; more cards than fit scroll inside it. */
 .page.inbox {
-  max-width: 1100px;
+  flex: 1;
+}
+.page.inbox .panel {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
 }
 .panel {
   flex: none;
@@ -823,15 +830,22 @@ svg.i {
 
 /* Large and Thumbnails: the lanes side by side, filling the page down to 14px above the bottom.
    Too narrow for every lane to be 250px wide: two to a row (an odd last one across the row), or
-   one, each at least 160px high; the page area scrolls then. */
+   one, each at least 160px high. A row is as tall as its fullest lane, and the rows share out what
+   room is left, so a lane is cut only when its cards are more than the room under the bar holds:
+   then it is that high and scrolls inside, and the rows that do not fit scroll the page area. */
 .lanes {
   flex: 1;
   min-height: 0;
   display: grid;
   grid-template-columns: repeat(var(--n), minmax(0, 1fr));
-  grid-auto-rows: minmax(160px, 1fr);
+  grid-auto-rows: minmax(max-content, auto);
   gap: 14px;
   overflow-y: auto;
+  container: lanes / size;
+}
+.lanes:not(.list) > .lane {
+  min-height: 160px;
+  max-height: 100cqh;
 }
 @container board (width < 778px) {
   .lanes.of-3 {
@@ -967,6 +981,8 @@ svg.i {
   min-width: 0;
   overflow: hidden;
 }
+/* The person's and the agent's names give way first (cut with "…"), so the cost and how long ago
+   always show whole and no chip is cut through. */
 .fact {
   flex: none;
   max-width: 160px;
@@ -979,6 +995,10 @@ svg.i {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.fact.name {
+  flex: 0 1 auto;
+  min-width: 18px;
 }
 
 /* Thumbnails: a square with the state tile, and the face over its lower right corner. */
@@ -1471,17 +1491,17 @@ a.proofrow:hover span:last-child {
   white-space: pre-wrap;
 }
 
-/* ── Settings: one column of wells ─────────────────────────────────────────── */
+/* ── Settings: the wells in one, two or three columns ──────────────────────── */
 
-/* The bar over the wells, as wide as they are. From a page area of 1000px the wells stand in two
-   columns (You, Hub, Agent; Folders, Plugins), each up to 520px, centred as a pair. */
+/* The bar spans the page area, as on every screen. Under it the wells fill the width in as many
+   columns as fit: three from a page area of 1300px (You, Hub; Agent; Folders, Plugins), two from
+   860px (You, Hub, Agent; Folders, Plugins), one of 520px at most, centred, below that. Before
+   joining, the one Hub well stands centred under the bar. */
 .page.settings {
-  align-items: center;
   container: settings / inline-size;
 }
 .sheet {
-  width: 480px;
-  max-width: 100%;
+  width: 100%;
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -1493,18 +1513,40 @@ a.proofrow:hover span:last-child {
   flex-direction: column;
   gap: 18px;
 }
-@container settings (width >= 1000px) {
-  .sheet:not(.one) {
-    width: min(100%, 1058px);
-  }
-  .wells.two {
+.wells {
+  align-self: center;
+  width: min(100%, 520px);
+}
+.wells .well.settings {
+  width: auto;
+}
+@container settings (width >= 860px) {
+  .wells.cols {
+    align-self: stretch;
+    width: auto;
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 520px));
-    justify-content: center;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: start;
   }
-  .wells.two .well.settings {
-    width: auto;
+  .wells.cols .col.a {
+    grid-area: 1 / 1;
+  }
+  .wells.cols .col.b {
+    grid-area: 2 / 1;
+  }
+  .wells.cols .col.c {
+    grid-area: 1 / 2 / span 2;
+  }
+}
+@container settings (width >= 1300px) {
+  .wells.cols {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .wells.cols .col.b {
+    grid-area: 1 / 2;
+  }
+  .wells.cols .col.c {
+    grid-area: 1 / 3;
   }
 }
 .well.settings {

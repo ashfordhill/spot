@@ -1,0 +1,117 @@
+import { expect, type Page, test } from "@playwright/test";
+import { ASH, BOB } from "./desks.ts";
+import { open } from "./helpers.ts";
+
+/*
+ * The page used, at three window sizes (1920×1080, 1440×900, 1100×700), on what the earlier specs
+ * left on the desks, with a name of 24 characters and a title of 120: every screen's bar spans the
+ * page area, so it does not move between screens; the inbox fills the page down to 14px above the
+ * bottom; a lane is cut only when its cards are more than the page holds; and no fact on a card is
+ * cut through. Runs last: it renames Bob for a while and leaves two tasks in Ash's inbox.
+ */
+
+const SIZES = [
+  { width: 1920, height: 1080 },
+  { width: 1440, height: 900 },
+  { width: 1100, height: 700 },
+];
+const LONG_NAME = "Bartholomew Quillfeather"; // 24
+const LONG_TITLE =
+  "Make every route under /feed answer 429 past sixty calls a minute for one key, and show it in the tests for the gateways"; // 120
+
+let ash: Page;
+
+async function desk(base: string, method: string, path: string, body?: object) {
+  const res = await fetch(`${base}${path}`, {
+    method,
+    headers: body ? { "content-type": "application/json" } : undefined,
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  expect(res.ok, `${method} ${path}: ${res.status}`).toBe(true);
+  return res.json();
+}
+
+test.beforeAll(async ({ browser }) => {
+  expect(LONG_NAME).toHaveLength(24);
+  expect(LONG_TITLE).toHaveLength(120);
+  await desk(BOB, "PATCH", "/api/me", { name: LONG_NAME });
+  const ashMe = (await desk(ASH, "GET", "/api/state")).me;
+  for (const title of [LONG_TITLE, "Bump the SDK to 4.2"]) {
+    await desk(BOB, "POST", "/api/tasks", {
+      to: ashMe.id,
+      title,
+      prompt: "",
+      done: { text: "The tests pass and a pull request is open.", proofs: ["pr-open"] },
+      fileIds: [],
+    });
+  }
+  ash = await open(browser, `${ASH}/#/inbox`);
+  await expect(ash.locator(".panel .task.card", { hasText: LONG_TITLE }).first()).toBeVisible();
+});
+
+test.afterAll(async () => {
+  await ash.context().close();
+  await desk(BOB, "PATCH", "/api/me", { name: "Bob" });
+});
+
+/** Where the bar is: it spans the page area, 14px in from the rail and from the window's edge. */
+async function barSpansThePage(page: Page, width: number) {
+  const rail = await page.locator("nav.rail").boundingBox();
+  const bar = await page.locator(".topbar").boundingBox();
+  expect(rail && bar).toBeTruthy();
+  if (!rail || !bar) return;
+  expect(Math.round(bar.x)).toBe(Math.round(rail.x + rail.width + 14));
+  expect(Math.round(bar.x + bar.width)).toBe(width - 14);
+}
+
+const screens = ["Inbox", "Dashboard", "Sent", "Settings"];
+
+for (const size of SIZES) {
+  test(`${size.width}×${size.height}: each bar spans the page area; the inbox fills it`, async () => {
+    await ash.setViewportSize(size);
+    for (const name of screens) {
+      await ash.getByRole("navigation").getByRole("link", { name }).click();
+      await expect(ash.locator(".topbar h1")).toHaveText(name);
+      await barSpansThePage(ash, size.width);
+    }
+    await ash.getByRole("navigation").getByRole("link", { name: "Inbox" }).click();
+    const panel = await ash.locator(".panel").boundingBox();
+    expect(Math.round((panel?.y ?? 0) + (panel?.height ?? 0))).toBe(size.height - 14);
+  });
+
+  test(`${size.width}×${size.height}: lanes are cut only when full; no fact is cut through`, async () => {
+    await ash.setViewportSize(size);
+    for (const name of ["Dashboard", "Sent"]) {
+      await ash.getByRole("navigation").getByRole("link", { name }).click();
+      await ash.getByRole("button", { name: "Large", exact: true }).click();
+      await expect(ash.locator(".lanes .lane").first()).toBeVisible();
+      const lanes = await ash.locator(".lanes").evaluate((lanes) => {
+        const room = lanes.clientHeight;
+        return [...lanes.querySelectorAll<HTMLElement>(".lane")].map((lane) => {
+          const cards = lane.querySelector<HTMLElement>(".cards");
+          return {
+            name: lane.getAttribute("aria-label"),
+            short: lane.offsetHeight < room - 1,
+            scrolls: cards ? cards.scrollHeight > cards.clientHeight + 1 : false,
+          };
+        });
+      });
+      // A lane shorter than the room under the bar holds all its cards.
+      for (const lane of lanes) {
+        if (lane.short) expect(lane.scrolls, `${name}: ${lane.name}`).toBe(false);
+      }
+      const cut = await ash.locator(".card.large .facts").evaluateAll((rows) =>
+        rows.flatMap((row) => {
+          const right = row.getBoundingClientRect().right;
+          return [...row.querySelectorAll(".fact")]
+            .filter((fact) => fact.getBoundingClientRect().right > right + 0.5)
+            .map((fact) => fact.textContent);
+        }),
+      );
+      expect(cut, name).toEqual([]);
+    }
+    // The long name is on the Dashboard's cards (Bob's runs on Ash's desk).
+    await ash.getByRole("navigation").getByRole("link", { name: "Dashboard" }).click();
+    await expect(ash.locator(".fact", { hasText: /^Bartholomew/ }).first()).toBeVisible();
+  });
+}

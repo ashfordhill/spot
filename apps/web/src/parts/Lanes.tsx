@@ -88,7 +88,11 @@ function LargeCard({ item, now }: { item: Shown; now: number }) {
       </span>
       <span className="facts">
         {factsOf(item, now).map(([kind, text]) => (
-          <span key={kind} className="fact" title={text}>
+          <span
+            key={kind}
+            className={kind === "person" || kind === "agent" ? "fact name" : "fact"}
+            title={text}
+          >
             {text}
           </span>
         ))}

@@ -264,7 +264,9 @@ interface AgentAdapter {
 Adapters shipped: `claude-code` (Claude Code), `codex` (Codex) and `fake` (the scripted agent,
 registered only when `SPOT_SCRIPTED_AGENT=1` or `SPOT_FAKE_AGENT=1`; the second also reads pull
 requests from `<SPOT_HOME>/fake-pr-state`). Details are in the brief for unit S3; its marks, with
-`[hold]` (S10), are in `docs/guide.md`.
+`[hold]` (S10), are in `docs/guide.md`. A mark may also be given as the run's model
+(`"model": "hold"`), leaving the prompt as written (S11); its summary is The Definition of Done's
+text.
 
 ### What the agent is told
 
@@ -360,7 +362,7 @@ question. Later questions resume the same session. The transcript is kept in `as
 
 ## 8. The screens
 
-Follow `design/mockup.html` and `design/tokens.css` (screens 18 to 26, drawn after the owner's
+Follow `design/mockup.html` and `design/tokens.css` (screens 18 to 28, drawn after the owner's
 feedback of 2026-12-03, win where they differ from the earlier ones). The app's routes are
 `#/inbox`, `#/dashboard`, `#/run/<id>`, `#/sent`, `#/settings`, `#/plugin/<id>`; it opens on
 `#/inbox`, or on `#/settings` when the desk has not joined a hub.
@@ -373,13 +375,14 @@ and at the top right corner of Dashboard and Sent when their signal is above zer
 
 **The page area** keeps 14px from the window's edges, as the rail does. Inbox, Dashboard, Sent
 and Settings each begin with one small bar across its top (`parts/Bar.tsx`): 52px high, as wide as
-what is under it, `--panel` with a 2px `--line-dim` line, radius `--r-tile`. At its left the
+the page area (so it stays in place from screen to screen), `--panel` with a 2px `--line-dim` line,
+radius `--r-tile`. At its left the
 screen's name (title font, 24px); at its right the screen's controls. A run's screen and plugin
 screens have no such bar.
 
 **Inbox.** The bar: "Inbox" and, when anything waits, a small paper pill with the number. Under it
-the panel, as wide as the page area up to 1100px, centred, with one card (104px) for each waiting
-task, oldest first. A card has two lines: the edit icon on a paper tile (`state paper`), the title
+the panel, filling the page area down to 14px above the bottom (more cards than fit scroll inside
+it), with one card (104px), as wide as the panel, for each waiting task, oldest first. A card has two lines: the edit icon on a paper tile (`state paper`), the title
 and the sender's face and name; then The Definition of Done's text (one line, cut, ink at 80%), the
 proofs it asks for as the task box's chips, a paperclip with the number of attachments when there
 are any, and how long ago it was sent. Pressing a card opens the task box. With nothing waiting,
@@ -422,11 +425,14 @@ the chosen one mint) picks one of three views, kept for each screen in `localSto
 - *Large*: the lanes side by side, equal widths, filling the page area down to 14px above the
   bottom; a lane with more cards than fit scrolls inside itself. Too narrow for every lane to be
   250px wide, they wrap: two to a row (an odd last one across the row), or one, each at least
-  160px high. A card is as wide as its lane, with three lines: the state tile, the title (17px, two
+  160px high. A row is as tall as its fullest lane, the rows sharing whatever room is left, so a
+  card is cut only when its lane holds more than the room under the bar: that lane is then as high
+  as the room and scrolls inside, and the rows that do not fit scroll the page area. A card is as wide as its lane, with three lines: the state tile, the title (17px, two
   lines at most) and the face; what matters for its state (below; one line, ink at 80%); small
   chips with no outline (12px, ink at 70%): the person's name, for a run the agent's name, the
   cost as $0.00 when above zero, and how long ago ("now", "5 min", "2 h", "3 d"; from a run's
-  start, a task's last change). Done cards are dimmed.
+  start, a task's last change). The two names give way (cut with "…") when the card is narrow, so
+  the cost and how long ago always show whole and no chip is cut through. Done cards are dimmed.
 - *Thumbnails*: the same lanes; a card is a 76px square holding the state tile with the face over
   its lower right corner, no words; its `title` and name are the task's title.
 - *List*: one list as wide as the page area; each lane is its head and its rows (an empty one, its
@@ -478,9 +484,10 @@ stopped first, then done), each with a state tile, the title and the receiver's 
 | done | mint | check (card dimmed) |
 | failed, stopped | red, paper | warning triangle, filled square |
 
-**Settings.** The bar: "Settings". Under it the wells, each with a small title in the title font;
-when the page area is at least 1000px wide they stand in two columns (You, Hub and Agent; Folders
-and Plugins), each up to 520px, centred as a pair; narrower, one column of 480px:
+**Settings.** The bar: "Settings". Under it the wells, each with a small title in the title font,
+filling the page area's width: in three columns from a page area of 1300px (You and Hub; Agent;
+Folders and Plugins), in two from 860px (You, Hub and Agent; Folders and Plugins); narrower, one
+column of 520px at most, centred (as is the Hub well alone, before joining):
 - *You*: the face (large), the name field, seven colour dots, a dice button that draws a new face.
 - *Hub*: the address, a dot (mint when connected, red when not). Before joining: address, invite
   and name fields and a join button.
@@ -582,7 +589,9 @@ view reads.
   scripted agent (`SPOT_SCRIPTED_AGENT=1`) in small projects in `.spot-dev/work/`, and nothing goes
   outside 127.0.0.1; each desk's own agent stays Claude Code, so a task the person runs uses the
   real agent. `--keep` keeps the last homes and adds nothing; `--empty` starts fresh with nothing
-  in them; `--fake` makes the scripted agent each desk's agent.
+  in them; `--fake` makes the scripted agent each desk's agent. Since S11 Bob's desk holds every
+  state too (a run in each state, Sent in each status), both desks have the three work folders
+  saved, and the examples' prompts carry no mark (it goes as the run's model).
 - Tests (`pnpm test:e2e`) start a hub and two desks of their own (not the demo) on ports 4501,
   4512 and 4513 with temporary homes and the scripted agent.
 
@@ -635,3 +644,14 @@ What was done (unit S10; section 8 and 10 say the whole of it):
 - The page used: the lanes fill the page area's width and height; the inbox is as wide as the page
   up to 1100px with fuller cards; Settings stands in two columns on a wide window.
 - Nothing else added: no search, filters, sort control, counts in the rail or new settings.
+
+Looked at again (unit S11, `docs/plan/look-review-2.md`), against the owner's words, at 1920×1080,
+1440×900 and 1100×700:
+
+- The bar spans the page area on every screen, so it no longer moves between the Inbox, the
+  Dashboard, Sent and Settings; the inbox's panel and Settings' wells fill the page area (Settings in
+  three columns on a wide window), where they had stood in a column in the middle.
+- Lanes that wrap (Sent at 1100×700) are as tall as their cards: no card is cut while the page has
+  room for it. A card's names give way, so no chip on it is cut through.
+- The examples read as written (no `[mark]` in a prompt), a done example says what was done instead
+  of "Did it.", Bob's desk holds every state as Ash's does, and both have the work folders saved.
