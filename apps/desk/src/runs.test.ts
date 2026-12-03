@@ -783,6 +783,41 @@ describe("what is handed back", () => {
     }
     expect(notes.some((text) => text.startsWith("Handed back:"))).toBe(false);
   });
+
+  it("is sent as text when it is text, so the sender's tab shows it rather than saving it", async () => {
+    // Found by use (unit S9): hello.sh went as application/octet-stream, and the browser saved it.
+    writeFileSync(join(work, "hello.sh"), "#!/usr/bin/env bash\necho hello\n");
+    writeFileSync(join(work, "notes.txt"), "plain words\n");
+    writeFileSync(join(work, "blob.bin"), Buffer.from([0x89, 0x00, 0x01, 0xff, 0x00]));
+    writeFileSync(join(work, "picture.png"), Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x00]));
+    const report = [
+      "SPOT: done",
+      "SUMMARY: Four files.",
+      "FILE: hello.sh",
+      "FILE: notes.txt",
+      "FILE: blob.bin",
+      "FILE: picture.png",
+    ].join("\n");
+    const carl = await joined("Carl", { agents: [recorded, reporting("reporter", report)] });
+    const task = await sendTo(carl, ["file"]);
+    const res = await call(carl.desk, "POST", `/api/tasks/${task.id}/execute`, {
+      prompt: "",
+      folder: work,
+      agent: "reporter",
+    });
+    const done = await reach(res.json<Run>().id, "done", carl);
+    const types = [];
+    for (const proof of done.proofs) {
+      const down = await call(ash.desk, "GET", `/api/files/${proof.value}`);
+      types.push(down.headers["content-type"]);
+    }
+    expect(types).toEqual([
+      "text/plain; charset=utf-8",
+      "text/plain",
+      "application/octet-stream",
+      "image/png",
+    ]);
+  });
 });
 
 describe("attachments", () => {

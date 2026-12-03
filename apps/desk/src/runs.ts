@@ -140,6 +140,22 @@ const mimes: Record<string, string> = {
   ".zip": "application/zip",
 };
 
+/**
+ * The type a file handed back is sent with: by its extension, else plain text when its bytes are
+ * UTF-8 with no NUL (scripts and source files, so the sender's tab shows them), else bytes.
+ */
+export function mimeOf(name: string, bytes: Uint8Array): string {
+  const known = mimes[extname(name).toLowerCase()];
+  if (known) return known;
+  try {
+    const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    if (!text.includes("\u0000")) return "text/plain; charset=utf-8";
+  } catch {
+    // Not UTF-8.
+  }
+  return "application/octet-stream";
+}
+
 // ── the run manager ─────────────────────────────────────────────────────────
 
 /** The agent's current turn of a run. */
@@ -555,8 +571,7 @@ export class Runs {
         this.line(id, "note", `Not handed back: ${name} is over 25 MB.`);
         return null;
       }
-      const mime = mimes[extname(name).toLowerCase()] ?? "application/octet-stream";
-      const file = await this.ctx.hub().upload(name, bytes, mime);
+      const file = await this.ctx.hub().upload(name, bytes, mimeOf(name, bytes));
       this.line(id, "note", `Handed back: ${name}.`);
       return file.id;
     } catch (error) {
