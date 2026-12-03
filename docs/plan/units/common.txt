@@ -2,8 +2,9 @@ You are building Spot, in this repository (/home/ash/github/spot). Before anythi
 
 Start your shell with: export PATH=/home/ash/.nvm/versions/node/v24.21.0/bin:$PATH
 
-The work is nine units, run one after another through the night, each by a fresh agent. The owner is asleep and nobody can answer questions.
-  S1 core and hub · S2 desk · S3 agents and runs · S4 screens: shell, inbox, task box, sent · S5 screens: dashboard, a run, the rest of sent · S6 settings and plugins · S7 review of the code · S8 review of the look · S9 review by use
+The work is done in units, one after another, each by a fresh agent. Nobody can answer questions while you work.
+  The first nine built Spot in one night and are finished (see docs/handoff.md): S1 core and hub · S2 desk · S3 agents and runs · S4 screens: shell, inbox, task box, sent · S5 screens: dashboard, a run, the rest of sent · S6 settings and plugins · S7 review of the code · S8 review of the look · S9 review by use
+  Later units answer the owner's feedback: S10 the owner's first feedback · S11 review of the look after it
 Your unit is described below. Do only your unit.
 
 Rules for every unit.
@@ -12,7 +13,7 @@ Rules for every unit.
 - If an earlier unit left something broken that your unit needs, fix it, with a test, and say so.
 - Every check in AGENTS.md that applies so far must pass before you finish. Tests are part of the unit: the brief lists the least you must cover.
 - Commit locally in sensible steps; the last commit holds your entry at the end of docs/handoff.md. Stage files by name, never `git add -A` or `git add .`. Never push. Never edit README.md.
-- Ports: use only those in AGENTS.md. Stop every process you started before you finish (check with `ss -ltnp | grep -E ':45[0-9][0-9]'`).
+- Ports: use only those in AGENTS.md and those your unit names. Stop every process you started before you finish (check with `ss -ltnp | grep -E ':45[0-9][0-9]'`). The owner's own demo may be running on 4500, 4510 and 4511: it is not yours, leave it running.
 - /home/ash/github/munkee may be read for its tooling files. Change nothing outside /home/ash/github/spot except temporary folders you make under /tmp.
 - You cannot use the web. Your references are `npm view <package> version`, the type files of installed packages, and the `--help` output of commands.
 - Never write to ~/.spot or ~/.spot-hub: set SPOT_HOME and SPOT_HUB_HOME to folders of your own.

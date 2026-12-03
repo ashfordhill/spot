@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# run-plan.sh: runs the nine units of docs/plan/units one after another, each with a fresh
+# run-plan.sh [unit ...]: runs units of docs/plan/units one after another, each with a fresh
 # Opus 5.5 agent (the "builder" role of the owner's agent launcher: Opus, full permissions, no web).
 # It waits out usage limits and carries on. Safe to start again: finished units are skipped.
 # State and replies are kept in runs/ (not committed); the log is runs/log.
@@ -44,11 +44,13 @@ agent(){ local name=$1 role=$2 cwd=$3 prompt=$4 min=$5; shift 5
   done
   cp "$out-$n.txt" "$out.reply"; date > "$out.done"; say "$name finished: $(head -c 60 "$out.reply" | head -1)"; }
 
-say "plan begins"
-for u in s1 s2 s3 s4 s5 s6 s7 s8 s9; do
+# With no arguments, the first nine units; otherwise the units named (for example: s10 s11).
+units=("$@"); [ ${#units[@]} -eq 0 ] && units=(s1 s2 s3 s4 s5 s6 s7 s8 s9)
+say "plan begins: ${units[*]}"
+for u in "${units[@]}"; do
   cat "$U/common.txt" "$U/$u.txt" > "$R/$u.prompt.txt"
   agent "$u" builder "$S" "$R/$u.prompt.txt" 300
   ok "$u" || stop "$u did not finish (see runs/$u.reply)"
   say "$u is at commit $(git -C "$S" rev-parse --short HEAD)"
 done
-date > "$R/done"; say "all nine units done"; echo SPOT PLAN DONE
+date > "$R/done"; say "units done: ${units[*]}"; echo SPOT PLAN DONE

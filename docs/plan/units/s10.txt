@@ -1,0 +1,216 @@
+UNIT S10: the owner's first feedback: examples, top bars, lanes, views, fuller pages
+
+The owner tried Spot on 2026-12-03 and said this (their words, the whole message):
+
+  "If no tasks exist, should have a placeholder message saying like 'no tasks exist'. No tasks.
+  Let's have examples in there as well that have completed or have errors so that I don't have to
+  create my own each time. it's fine cuz this is in prototype land rn. And then same for the create
+  a task for someone else page, that could be a little better like maybe a toolbar at the top? a
+  small one and like 'Send a task' or something and then the dashboard should have placeholder
+  outlines maybe as well so it isn't just a random spot on the page? maybe could add a top menu as
+  well to like show diff views of the dashboards kinda like how Windows Explorer you can view
+  things as large w details, thumbnails only. the edit icon should prob have a white bg or
+  something so it doesn't blend into the task option. I think the page space for all just isn't
+  getting utilized well. maybe fit or stretch stuff better cause a lot of empty space can be..eh.
+  weird and barebones seeming. But we don't wanna clutter the UI with useless options at all."
+
+This unit does what is written below, and nothing more. The decisions below are made; do not
+reopen them. Where a size is given, start from it, look at the result in a browser, and change it
+only if it looks wrong, saying so in the handoff entry.
+
+The owner's demo is running now on ports 4500, 4510 and 4511 with its home in .spot-dev/. Do not
+stop it, do not start anything on those ports, and do not touch .spot-dev/. For your own looking
+use: pnpm demo --ports 4530,4531,4532 --home /tmp/spot-s10 (these three ports are allowed for this
+unit and for S11; add them to the ports table in AGENTS.md as "an agent's own demo").
+
+Order of work: 1 the mock, 2 the examples, 3 the screens, 4 tests and records.
+
+--- 1. The mock first ---
+
+AGENTS.md says the look is decided in design/. Before changing the app, add these screens to
+design/mockup.html (new numbered screens after the last one), screenshot them, look at them, and
+only then build: the inbox with the top bar and the fuller cards; the inbox with no tasks; the
+dashboard in each of the three views; the dashboard with no runs; Sent in the Large view with the
+"Send a task" button; the task box for a new task with its heading. Every new style uses the
+tokens in design/tokens.css and the two families of surface. Orange stays "this needs you" only.
+
+--- 2. Examples in the demo ---
+
+2.1 `pnpm demo` now starts from fresh homes with examples in them, every time. Rules:
+- At the start it deletes the three folders <home>/hub, <home>/ash and <home>/bob (those three
+  only, never <home> itself or anything else in it), then starts the hub and desks and fills them.
+- `--keep` keeps the homes as they are and adds nothing (the behaviour until now).
+- `--empty` starts from fresh homes and adds nothing (to look at the "No tasks" screens).
+- `--keep` with `--empty` is an error with one line saying so.
+- After the addresses it prints one line: "Fresh homes with examples each start; --keep keeps the
+  last ones, --empty starts with none."
+- Change the header comment of tools/demo.mjs, docs/guide.md and docs/morning.md's start section
+  to say this.
+
+2.2 The examples are run by the scripted agent, which must be there without `--fake` and without
+changing how pull requests are checked. Today SPOT_FAKE_AGENT=1 does two things (adds the scripted
+agent; swaps the pull request checker for the file one). Add SPOT_SCRIPTED_AGENT=1, which only adds
+the scripted agent to the registry; SPOT_FAKE_AGENT=1 keeps meaning both. The demo always sets
+SPOT_SCRIPTED_AGENT=1; `--fake` still sets SPOT_FAKE_AGENT=1 and makes the scripted agent the
+default. Without `--fake` the default agent stays Claude Code, so a task the owner runs uses the
+real agent. Unit tests for the registry: each env alone, both, neither.
+
+2.3 The scripted agent gets one new mark, [hold]: the turn says two lines and then never ends
+until the run is stopped (so an example can stay "running"). Test it. Document it where the other
+marks are documented.
+
+2.4 A new file tools/examples.mjs exports `seedExamples({ hubUrl, invite, ash, bob, work })` and
+tools/demo.mjs calls it (unless --keep or --empty) before it prints the addresses. Move what it
+shares with tools/seed-demo.mjs (the `call` and `until` helpers) into tools/seed-lib.mjs and use it
+from both; tools/seed-demo.mjs otherwise behaves as before. `work` is a folder the demo makes under
+<home>/work with three small project folders in it (shop-web, billing, feed-service), each with a
+README.md, used as the runs' folders.
+
+Seeding makes no call outside 127.0.0.1: no example that runs has a pull request or link proof
+(use no proof, or a file proof), and the one that waits for a proof uses [noproof].
+
+The marks are part of the prompt the scripted agent reads. Put each mark at the very end of the
+prompt on a line of its own, so the visible text reads naturally.
+
+Two more people join the hub directly: Priya and Mo. With Ash and Bob that is four. The set, with
+these titles and these Definitions of Done (write a natural two or three sentence prompt for each
+that has one; "no prompt" means the prompt is empty):
+
+Ash's inbox (waiting, not run), oldest first:
+  a. from Bob: "Fix the flaky checkout test" · Done: "The checkout test passes 50 runs in a row
+     and a pull request is open." · proof: pr-open · a prompt · one attachment (a small text file
+     named failing-run.log)
+  b. from Priya: "Write the migration for orders" · Done: "The migration runs up and down on a
+     copy of production data." · no prompt
+  c. from Mo: "Bump the SDK to 4.2" · Done: "Everything builds and the changelog has a line." ·
+     proof: pr-merged · a prompt
+
+Ash's runs (sent by the person named, run on Ash's desk with the scripted agent):
+  d. needs input: from Bob: "Rename the billing flags" · [ask]
+  e. needs a permission: from Priya: "Push the orders migration branch" · permission "ask" · [deny]
+  f. waiting for a proof: from Mo: "Merge the docs for the export job" · proof: file · [noproof]
+  g. running: from Bob: "Speed up the image proxy" · [hold]
+  h. done: from Priya: "Add the health endpoint" · proof: none
+  i. done, with a file handed back: from Mo: "Write the release notes for 3.1" · proof: file
+  j. failed: from Bob: "Make the search page twice as fast" · [fail]
+  k. stopped: from Priya: "Move the cron jobs to the queue" · [hold], then stopped through the API
+
+What Ash sent (so Ash's Sent has one of each):
+  l. sent back by Bob, with the reason "Which bucket? There are three.": "Audit the S3 bucket rules"
+  m. waiting at Priya: "Rewrite the importer in Go"
+  n. running at Bob (Bob's desk runs it with [hold]): "Make every route under /feed answer in 200 ms"
+  o. done by Bob (Bob's desk runs it): "Bump the node image to 24"
+  p. failed at Bob (Bob's desk runs it with [fail]): "Speed up the search page"
+
+So Bob's desk is not empty either: l to p give Bob runs n, o and p on the dashboard; a, d, g and j
+are in Bob's Sent; and Bob's inbox holds one more waiting task from Ash:
+  q. "Add a dark mode to the docs site" · Done: "Every page of the docs reads well in the dark." ·
+     no prompt
+
+Seeding waits for each state it asked for (the `until` helper) and fails the demo with a clear
+line if one does not arrive in 60 seconds. A test (Vitest, with a hub and two desks on the test
+ports, no network) runs seedExamples and checks: Ash's inbox has 3, Ash's runs are one each of the
+seven states plus the second done, Ash's Sent has one each of rejected, waiting, running, done and
+failed, Bob's inbox has 1.
+
+--- 3. The screens ---
+
+3.1 The top bar. Inbox, Dashboard, Sent and Settings each begin with one small bar across the top
+of the page area (a new part, parts/Bar.tsx): 52px high, as wide as the content under it, fill
+--panel, a 2px --line-dim line, radius --r-tile, padding 0 14px. Left: the screen's name in the
+title font, 24px, colour --text: "Inbox", "Dashboard", "Sent", "Settings". Right: that screen's
+controls, listed below. The run's screen and plugin screens keep what they have.
+- Inbox: after the name, a small paper sticker pill with the number waiting (not shown at 0).
+- Dashboard: the view switch.
+- Sent: the view switch, then a mint sticker button with the plus icon and the words "Send a
+  task" (title font, 16px). It opens the task box for a new task. The dashed `+` card is removed.
+- Settings: the name only.
+
+3.2 The view switch (a new part, parts/ViewSwitch.tsx) is three icon buttons joined as one
+sticker: Large, Thumbnails, List, in that order. Each has `title` and `aria-label` with that word.
+The chosen one is mint, the others paper. Icons from @tabler/icons-react: IconLayoutGrid,
+IconGridDots, IconListDetails (if a name is not in the installed version, take the nearest and say
+so). The choice is kept in localStorage under `spot.view.dashboard` and `spot.view.sent`
+separately; the default is Large. Nothing else is added to the bar.
+
+3.3 Lanes. The Dashboard and Sent sort their cards into lanes, always all shown, in this order:
+- Dashboard: "Needs you" (needs-input, needs-permission, needs-proof) · "Running" (running) ·
+  "Finished" (failed and stopped first, then done; newest first within each).
+- Sent: "Sent back" (rejected) · "Waiting" (waiting) · "Running" (running) · "Finished" (failed
+  and stopped first, then done; newest first).
+The dashboard still shows only the latest run of each task (`dashboardOrder` stays and is used).
+A lane is an outline, not a surface: a 2px dashed --line-dim line, radius --r-card, padding 12px,
+no fill. Its head is one line: the lane's name (title font, 16px, --text-dim) and, when it holds
+anything, the count after it. "Needs you" and "Sent back" show the orange spot (10px) before the
+name when they hold anything, and at no other time.
+An empty lane shows the words "No tasks" in its middle (body font, 14px, --text-dim), nothing else.
+
+3.4 The three views, the same for the Dashboard and Sent.
+- Large (the default). The lanes stand side by side, equal widths, and fill the page area: its
+  whole width, and its height down to 14px above the bottom. A lane with more cards than fit
+  scrolls inside itself. When the page area is too narrow for every lane to be 250px wide, the
+  lanes wrap into rows instead (each still at least 160px high). A card is as wide as its lane,
+  with three lines:
+    line 1: the state tile, the title (title font 17px, up to two lines), the person's face.
+    line 2, one line cut with an ellipsis, ink at 80%: the thing that matters for its state.
+      A run: needs-input the question · needs-permission what was refused (tool and input of the
+      first one) · needs-proof "Waiting for proof" · running the folder's last name · done the
+      summary · failed the error · stopped nothing.
+      A sent task: rejected the reason · done the summary · failed the error · waiting, running
+      and stopped The Definition of Done's text.
+    line 3, small chips with no outline, ink at 70%, 12px: the person's name; for a run the
+      agent's name; the cost as $0.00 when above zero; how long ago (the run's start, the task's
+      last change) as "now", "5 min", "2 h", "3 d".
+  Done cards stay dimmed as now.
+- Thumbnails. The same lanes side by side. A card is a 76px square sticker holding the state tile
+  with the person's small face over its lower right corner, no words; its `title` and `aria-label`
+  are the task's title. The squares wrap inside the lane.
+- List. One list as wide as the page area. Each lane is its head line followed by its rows; an
+  empty lane is its head line and one dashed row outline with "No tasks". A row is a 48px sticker
+  strip with columns in line down the whole list: state tile (30px) · title (one line) · line 2's
+  text (one line) · face and name · agent (runs only) · cost · how long ago.
+Pressing a card, square or row does what pressing the card does today. `title` on every cut text.
+
+3.5 The inbox. The panel is as wide as the page area up to 1100px, centred, under the bar. Each
+card keeps its place in one column and gains a second line, so the height becomes about 104px:
+  line 1: the edit tile, the title, the sender's face and name (as now).
+  line 2: The Definition of Done's text (one line, ellipsis, ink at 80%); then, at the right, the
+  proofs as the small chips the task box uses (look only), a paperclip and the number of
+  attachments when there are any, and how long ago it was sent.
+The edit icon sits on a paper tile like the other tiles (`state paper`, 42px, ink outline), so it
+no longer sits bare on the card.
+With no tasks: the dashed card outline stays, and in it, in place of the dot, the words "No tasks"
+(title font, 22px, --text-dim) over "Tasks sent to you land here." (body font, 14px, --text-dim).
+`role="img"` and the old aria-label go; it is plain text now.
+
+3.6 The task box for a new task gets the heading "Send a task" at its top left (title font, 22px,
+ink), above the row of people. Nothing else in the box changes. The other uses of the box (from
+the inbox, revise, look) keep what they have.
+
+3.7 Settings: when the page area is at least 1000px wide the sections stand in two columns (You,
+Hub and Agent left; Folders and Plugins right), each column up to 520px, centred as a pair, under
+the bar. Narrower: one column as now.
+
+3.8 Nothing else is added: no search, no filters, no sort control, no counts in the rail, no new
+settings. If something here cannot be done without one, leave it out and say so.
+
+--- 4. Tests and records ---
+
+- Unit tests for: the lanes (which state goes where, the order inside, the counts, "No tasks"),
+  the view switch (keeps its choice per screen, default Large), line 2's text for every state of
+  a run and of a sent task, "how long ago", the inbox card's second line, the empty inbox, the
+  "Send a task" button opening the box, the box's heading.
+- Mouse tests (Playwright): change those that used the `+` card or the old empty marks, and add
+  one that switches the Dashboard through the three views and opens a run from each. The mouse
+  tests keep their own data and do not start the demo.
+- All checks in AGENTS.md pass.
+- Start your own demo (ports above), look at every screen by mouse at 1440x900 and at 1100x700,
+  and screenshot at 1440x900: inbox, empty inbox (--empty), dashboard in each view, empty
+  dashboard, Sent in each view, the new-task box, Settings. Record them in
+  .docs/VISUAL_IMPROVEMENTS.md under today's date heading with a one-line caption each, files in
+  .docs/visual/ named 2026-12-03-s10-<name>.png.
+- docs/plan/design.md: change section 8 (and the demo's part of section 10) to describe what now
+  exists. docs/guide.md likewise. Add a section 12 "The owner's feedback, 2026-12-03" with the
+  owner's message above and one line for each thing done.
+- docs/follow-ups.md: add what you saw and left.
+- Your entry at the end of docs/handoff.md.

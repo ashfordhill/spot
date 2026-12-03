@@ -3,6 +3,7 @@
 - [design.md](design.md): what Spot is and how it is built. Every unit builds part of it.
 - [units/](units/): one brief for each unit. `common.txt` goes in front of every brief.
 - `tools/run-plan.sh` runs them in order, each with a fresh agent, and keeps its log in `runs/log`.
+  With unit names it runs only those: `tools/run-plan.sh s10 s11`.
 
 | Unit | What |
 | --- | --- |
@@ -15,6 +16,8 @@
 | S7 | Review of the code |
 | S8 | Review of the look |
 | S9 | Review by use, and `docs/morning.md` for the owner |
+| S10 | The owner's first feedback (2026-12-03): examples in the demo, top bars, lanes, three views, fuller pages |
+| S11 | Review of the look after S10 |
 
 Read before the plan was written: the owner's request and sketch, and Munkee's tooling files.
 Nothing was built or run beforehand except `design/mockup.html`, which was opened and looked at.

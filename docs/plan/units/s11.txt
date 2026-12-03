@@ -1,0 +1,53 @@
+UNIT S11: review of the look after the owner's first feedback
+
+Unit S10 changed the screens to answer the owner's message of 2026-12-03 (it is quoted whole at
+the top of docs/plan/units/s10.txt and in docs/plan/design.md section 12: read it first, then
+S10's handoff entry). You did not write that code. Your job is to look at the result as the owner
+will, find what they would still be unhappy with, and fix it.
+
+The owner's demo may be running on ports 4500, 4510 and 4511 with its home in .spot-dev/. Do not
+stop it, start nothing on those ports, and do not touch .spot-dev/. Use your own:
+pnpm demo --ports 4530,4531,4532 --home /tmp/spot-s11 (and the same with --empty).
+
+1. Start your demo and go through both desks by mouse in a real browser (Playwright, headed or
+   not) at three window sizes: 1920x1080, 1440x900 and 1100x700. Screenshot every screen in every
+   view at each size, and look at each picture. Screens: inbox, inbox with no tasks, the task box
+   from the inbox, dashboard (Large, Thumbnails, List), dashboard with no runs, a run, Sent (Large,
+   Thumbnails, List), Sent with nothing sent, the new-task box, Settings.
+
+2. Judge each picture against the owner's own words, one by one. Write the answer to each in
+   docs/plan/look-review-2.md with the picture that shows it:
+   a. With no tasks, does every screen say "No tasks" in words? Is anything still "just a random
+      spot on the page"?
+   b. Does a fresh `pnpm demo` open on examples: tasks waiting, done, failed, running, needing
+      input, needing a permission, waiting for a proof, stopped, sent back? On both desks?
+   c. Is sending a task easy to find: a small bar at the top with "Send a task"?
+   d. Does the dashboard have outlines that give the page a shape when it is empty or nearly so?
+   e. Do the three views work on both the Dashboard and Sent, each clearly different, each worth
+      having? Does the choice survive a reload?
+   f. Does the edit icon stand out from its card?
+   g. Is the page used: at each of the three sizes, is there a large dead area on any screen? Do
+      things fit and stretch, with nothing cut off, overlapping, or scrolling sideways?
+   h. Is anything on screen a "useless option" or clutter? The owner: "we don't wanna clutter the
+      UI with useless options at all", and earlier "don't add extra shit and use icons instead of
+      text where it makes sense and would be clear".
+   i. Does it still look like the same hand drew it: the two families of surface, ink outlines,
+      hard shadows, the title font, orange only for "this needs you", the arrow cursor? Compare
+      with design/mockup.html and the pictures of 2026-12-03 in .docs/VISUAL_IMPROVEMENTS.md.
+
+3. Also check by use: every card, square and row opens what it should; the lanes scroll on their
+   own with 30 runs in one lane (make them with the scripted agent); a title of 120 characters and
+   a name of 24 characters break nothing in any view (tools/seed-demo.mjs makes such data); the
+   keyboard's place is visible on the new controls; the examples' prompts read naturally.
+
+4. Fix what you find, in the code and in design/mockup.html together, with tests where behaviour
+   changes. Keep to the owner's message: do not add controls, screens or settings. A matter of
+   taste that could go either way is not yours to settle: make two pictures (A as it is, B the
+   other way) in .docs/visual/ and add the question to docs/plan/look-questions.md, answerable in
+   one word.
+
+5. Records: replace S10's pictures in .docs/VISUAL_IMPROVEMENTS.md that your fixes made stale
+   (same file names), and add any new ones under today's date heading. Add to docs/morning.md, at
+   the top, a short section "After your first feedback" saying what changed, in the owner's order,
+   each line ending with the picture's file name. docs/follow-ups.md for what you left. Your entry
+   at the end of docs/handoff.md. All checks in AGENTS.md pass.
