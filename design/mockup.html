@@ -270,6 +270,47 @@ svg.i.fill{fill:currentColor}
 .wells.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;align-items:start}
 .wells.three .col{display:flex;flex-direction:column;gap:18px}
 .wells.three .well.settings{width:auto}
+
+/* added with the receipt and the stamp (unit S12): a done task hands back a paper slip like a till's, to both people; a
+   rubber stamp lands when The Definition of Done is proven (DONE, mint) or a proof did not hold (NOT DONE, red) */
+.receipt{position:relative;flex:none;width:100%;max-width:360px;color:var(--ink);align-self:center}
+.receipt .paper{display:flex;flex-direction:column;gap:5px;padding:14px 16px 8px;background:var(--paper);border:var(--edge) solid var(--ink);border-bottom:0;font:500 13px/1.45 var(--font-mono),monospace}
+.receipt .edge{display:block;width:calc(100% - var(--edge));height:11px;margin:-1px 0 0 calc(var(--edge) / 2);overflow:visible}
+.receipt .edge .fill{fill:var(--paper)}
+.receipt .edge .rim{fill:none;stroke:var(--ink);stroke-width:var(--edge);stroke-linejoin:miter;vector-effect:non-scaling-stroke}
+.receipt h3{margin:0;font:400 16px/1.2 var(--font-title);letter-spacing:.2px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.receipt .when{color:color-mix(in srgb,var(--ink) 70%,var(--paper))}
+.receipt .rule{height:0;margin:5px 0;border-top:2px dashed var(--ink)}
+.receipt .line{display:flex;align-items:baseline;gap:6px;min-width:0;white-space:nowrap}
+.receipt .line .k{flex:none;display:inline-flex;align-items:center;gap:6px}
+.receipt .line .lead{flex:1;min-width:10px;border-bottom:2px dotted var(--ink)}
+.receipt .line .v{flex:none;max-width:62%;overflow:hidden;text-overflow:ellipsis;display:inline-flex;align-items:center}
+.receipt .line .i{width:16px;height:16px;align-self:center}
+.receipt .handed .k{min-width:0;overflow:hidden}
+.receipt .handed .k span{overflow:hidden;text-overflow:ellipsis}
+.receipt .total{display:flex;align-items:center;gap:8px}
+.receipt .total .line{flex:1;font:400 20px var(--font-title);letter-spacing:.3px}
+.receipt .total .lead{border-bottom-width:2px}
+.receipt .total .stamp{margin:-12px -26px -12px 0}
+.receipt .total:has(.stamp){margin-bottom:10px}
+.receipt .write{display:flex;align-items:center;gap:8px;margin-top:4px}
+.receipt .write .in{flex:1;min-width:0;height:34px;padding:0 10px;border-radius:10px;background:var(--paper);border:2px solid var(--ink);font:600 14px var(--font-body);color:color-mix(in srgb,var(--ink) 60%,var(--paper));display:flex;align-items:center;box-sizing:border-box}
+.receipt .round.tiny{width:34px;height:34px;border-width:2px;box-shadow:var(--drop-small)}.receipt .round.tiny .i{width:18px;height:18px;stroke-width:3}
+.receipt .said{display:flex;align-items:flex-start;gap:8px;margin-top:4px;font:italic 600 14px/1.4 var(--font-body)}
+.receipt .said p{flex:1;margin:0}
+.receipt .by{margin-top:6px;font:400 18px var(--font-title);color:var(--hand);transform:rotate(-8deg);transform-origin:left center;align-self:flex-start}
+/* the stamp: a sticker turned -8 degrees, the ink outline doubled; it lands once */
+.stamp{flex:none;display:inline-grid;place-items:center;box-sizing:border-box;--fill:var(--mint);background:var(--fill);border:var(--edge) solid var(--ink);border-radius:8px;box-shadow:inset 0 0 0 2px var(--fill),inset 0 0 0 4px var(--ink),var(--drop-small);color:var(--ink);font:400 30px/1 var(--font-title);letter-spacing:2px;text-transform:uppercase;white-space:nowrap;padding:9px 12px 8px 14px;transform:rotate(-8deg)}
+.stamp.not{--fill:var(--red)}
+.stamp.small{font-size:15px;border-width:2px;box-shadow:inset 0 0 0 1.5px var(--fill),inset 0 0 0 3px var(--ink),var(--drop-small);padding:4px 6px 3px 8px}
+@keyframes land{0%{transform:rotate(-20deg) scale(2.2);animation-timing-function:cubic-bezier(.5,0,1,1)}72%{transform:rotate(-7deg) scale(.93);animation-timing-function:ease-out}100%{transform:rotate(-8deg) scale(1)}}
+.stamp.lands{animation:land 220ms both}
+.checks{align-items:center}
+.checks .stamp{margin:-10px -26px -18px auto}
+.side.room{padding-right:18px;margin-right:-18px}
+.card .tail{display:flex;align-items:center;gap:6px;min-width:0}
+.card .tail .facts{flex:1;min-width:0}
+.card .tail .stamp{margin:-5px 0 -5px auto}
 </style>
 </head>
 <body>
@@ -945,6 +986,153 @@ svg.i.fill{fill:currentColor}
     <div class="tile sticker press quiet"><svg><use href="#r-set"/></svg></div>
   </nav>
   <div class="main wide" style="overflow:hidden"><div class="page board"><header class="topbar"><h1>Sent</h1><div class="tools"><div class="views"><span class="view on" title="Large"><svg class="i"><use href="#v-large"/></svg></span><span class="view" title="Thumbnails"><svg class="i"><use href="#v-thumbs"/></svg></span><span class="view" title="List"><svg class="i"><use href="#v-list"/></svg></span></div><span class="send sticker press"><svg class="i"><use href="#plus"/></svg>Send a task</span></div></header><div class="lanes wrap2" style="--n:4;overflow:hidden"><section class="lane"><div class="head"><span class="mark"></span>Sent back<span class="count">1</span></div><div class="cards"><div class="card large sticker press"><div class="one"><div class="state bad"><svg class="i"><use href="#back"/></svg></div><span class="title">Audit the S3 bucket rules</span><div class="face small" style="background:var(--lilac)"><svg><use href="#f1"/></svg></div></div><div class="two">Which bucket? There are three.</div><div class="facts"><span class="fact name">Bob</span><span class="fact">4 min</span></div></div></div></section><section class="lane"><div class="head">Waiting<span class="count">2</span></div><div class="cards"><div class="card large sticker press"><div class="one"><div class="state wait"><svg class="i"><use href="#glass"/></svg></div><span class="title">Rewrite the importer in Go</span><div class="face small" style="background:var(--yellow)"><svg><use href="#f2"/></svg></div></div><div class="two">The importer is written in Go and reads every file the old one read.</div><div class="facts"><span class="fact name">Priya</span><span class="fact">6 min</span></div></div><div class="card large sticker press"><div class="one"><div class="state wait"><svg class="i"><use href="#glass"/></svg></div><span class="title">Make every route under /feed answer 429 past sixty calls a minute for one key</span><div class="face small" style="background:var(--pink)"><svg><use href="#f3"/></svg></div></div><div class="two">Every route under /feed answers 429 past 60 calls a minute for one key.</div><div class="facts"><span class="fact name">Bartholomew Quillfeather</span><span class="fact">8 min</span></div></div></div></section><section class="lane"><div class="head">Running<span class="count">1</span></div><div class="cards"><div class="card large sticker press"><div class="one"><div class="state going"><span class="dots"><b></b><b></b><b></b></span></div><span class="title">Make every route under /feed answer in 200 ms</span><div class="face small" style="background:var(--lilac)"><svg><use href="#f1"/></svg></div></div><div class="two">Every route under /feed answers in 200 ms at the 95th percentile.</div><div class="facts"><span class="fact name">Bob</span><span class="fact">$0.12</span><span class="fact">5 min</span></div></div></div></section><section class="lane"><div class="head">Finished<span class="count">3</span></div><div class="cards"><div class="card large sticker press"><div class="one"><div class="state bad"><svg class="i"><use href="#warn"/></svg></div><span class="title">Speed up the search page</span><div class="face small" style="background:var(--lilac)"><svg><use href="#f1"/></svg></div></div><div class="two">The tests cannot pass.</div><div class="facts"><span class="fact name">Bob</span><span class="fact">$0.40</span><span class="fact">1 h</span></div></div><div class="card large sticker press"><div class="one"><div class="state paper"><svg class="i fill"><use href="#stop"/></svg></div><span class="title">Move the cron jobs to the queue</span><div class="face small" style="background:var(--pink)"><svg><use href="#f3"/></svg></div></div><div class="two">Every cron job runs from the jobs queue.</div><div class="facts"><span class="fact name">Bartholomew Quillfeather</span><span class="fact">$0.20</span><span class="fact">2 h</span></div></div><div class="card large sticker press over"><div class="one"><div class="state ok"><svg class="i"><use href="#check"/></svg></div><span class="title">Bump the node image to 24</span><div class="face small" style="background:var(--lilac)"><svg><use href="#f1"/></svg></div></div><div class="two">The image is on node 24 and the build is green.</div><div class="facts"><span class="fact name">Bob</span><span class="fact">$0.18</span><span class="fact">3 h</span></div></div></div></section></div></div></div>
+</div>
+
+<!-- ═════════════ The receipt and the stamp (unit S12). ═════════════ -->
+
+<!-- ───────────── 29 · A done run: the receipt ───────────── -->
+<div class="label">29 · A done run: the receipt under the Prompt slip, the same one the sender sees; the DONE stamp beside its cost; a line for the sender, written in the receipt</div>
+<div class="screen">
+  <nav class="rail">
+    <div class="tile sticker press inbox"><svg><use href="#r-inbox"/></svg></div>
+    <div class="tile sticker press on"><svg><use href="#r-dash"/></svg><span class="dot"></span></div>
+    <div class="tile sticker press"><svg><use href="#r-sent"/></svg></div>
+    <div class="tile sticker press quiet"><svg><use href="#r-set"/></svg></div>
+  </nav>
+  <div class="runview">
+    <div class="bar">
+      <div class="sq sticker press"><svg class="i"><use href="#left"/></svg></div>
+      <div class="state ok"><svg class="i"><use href="#check"/></svg></div>
+      <h2>Write the release notes for 3.1</h2>
+      <span class="chip"><svg class="i"><use href="#folder"/></svg>shop-web</span>
+      <span class="chip"><svg class="i"><use href="#bot"/></svg>haiku</span>
+      <span class="chip mint"><svg class="i"><use href="#coin"/></svg>$0.06</span>
+      <div class="face small" style="background:var(--pink)"><svg><use href="#f3"/></svg></div>
+    </div>
+    <div class="cols">
+      <div class="log well">
+        <div>I'll read the pull requests merged since 3.0 and group them.</div>
+        <div class="tool">Bash  gh pr list --state merged --search "merged:>2026-10-01"</div>
+        <div class="tool">Write  release-notes.md</div>
+        <div>The notes are written: 9 features and 14 fixes. The upgrade guide is not mine to write.</div>
+        <div class="note">Handed back: release-notes.md.</div>
+      </div>
+      <div class="side room">
+        <div class="slot"><div class="cap">The Definition of Done</div>The release notes for 3.1 are handed back as a file.
+          <div class="proofrow"><span class="state mini ok"><svg class="i"><use href="#clip"/></svg></span></div>
+        </div>
+        <div class="slot"><div class="cap">Prompt</div>Write the release notes for 3.1 from the pull requests merged since 3.0.</div>
+        <div class="receipt"><div class="paper">
+          <h3>Write the release notes for 3.1</h3>
+          <div class="when">3 Dec 2026, 14:05</div>
+          <div class="rule"></div>
+          <div class="line"><span class="k">Agent</span><span class="lead"></span><span class="v">Claude Code</span></div>
+          <div class="line"><span class="k">Model</span><span class="lead"></span><span class="v">haiku</span></div>
+          <div class="line"><span class="k">Worked</span><span class="lead"></span><span class="v">1 min 12 s</span></div>
+          <div class="line"><span class="k">Start to end</span><span class="lead"></span><span class="v">14 min</span></div>
+          <div class="line"><span class="k">Turns</span><span class="lead"></span><span class="v">3</span></div>
+          <div class="line"><span class="k">Tokens in</span><span class="lead"></span><span class="v">48,210</span></div>
+          <div class="line"><span class="k">Tokens out</span><span class="lead"></span><span class="v">2,115</span></div>
+          <div class="rule"></div>
+          <div class="line"><span class="k"><svg class="i"><use href="#clip"/></svg>file</span><span class="lead"></span><span class="v"><svg class="i"><use href="#check"/></svg></span></div>
+          <div class="line handed"><span class="k"><svg class="i"><use href="#clip"/></svg><span>release-notes.md</span></span></div>
+          <div class="rule"></div>
+          <div class="total"><div class="line"><span class="k">Cost</span><span class="lead"></span><span class="v">$0.06</span></div><span class="stamp">Done</span></div>
+          <div class="write"><span class="in">A line for Mo</span><span class="round go sticker press tiny"><svg class="i"><use href="#up"/></svg></span></div>
+        </div><svg class="edge" viewBox="0 0 240 11" preserveAspectRatio="none" aria-hidden="true"><path class="fill" d="M0 0 L0 10 L6 2 L12 10 L18 2 L24 10 L30 2 L36 10 L42 2 L48 10 L54 2 L60 10 L66 2 L72 10 L78 2 L84 10 L90 2 L96 10 L102 2 L108 10 L114 2 L120 10 L126 2 L132 10 L138 2 L144 10 L150 2 L156 10 L162 2 L168 10 L174 2 L180 10 L186 2 L192 10 L198 2 L204 10 L210 2 L216 10 L222 2 L228 10 L234 2 L240 10 L240 0 Z"/><path class="rim" d="M0 0 L0 10 L6 2 L12 10 L18 2 L24 10 L30 2 L36 10 L42 2 L48 10 L54 2 L60 10 L66 2 L72 10 L78 2 L84 10 L90 2 L96 10 L102 2 L108 10 L114 2 L120 10 L126 2 L132 10 L138 2 L144 10 L150 2 L156 10 L162 2 L168 10 L174 2 L180 10 L186 2 L192 10 L198 2 L204 10 L210 2 L216 10 L222 2 L228 10 L234 2 L240 10 L240 0"/></svg></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ───────────── 30 · Sent: a failed task's box, with its receipt ───────────── -->
+<div class="label">30 · Sent, the box of a failed task: the receipt in place of the cost and the bare paperclip (its files are its lines); numbers, no stamp; the receiver's line under "from"</div>
+<div class="screen" style="height:880px">
+  <nav class="rail">
+    <div class="tile sticker press inbox"><svg><use href="#r-inbox"/></svg></div>
+    <div class="tile sticker press"><svg><use href="#r-dash"/></svg><span class="dot"></span></div>
+    <div class="tile sticker press on"><svg><use href="#r-sent"/></svg></div>
+    <div class="tile sticker press quiet"><svg><use href="#r-set"/></svg></div>
+  </nav>
+  <div class="main wide"><div class="page board"><header class="topbar"><h1>Sent</h1><div class="tools"><div class="views"><span class="view on" title="Large"><svg class="i"><use href="#v-large"/></svg></span><span class="view" title="Thumbnails"><svg class="i"><use href="#v-thumbs"/></svg></span><span class="view" title="List"><svg class="i"><use href="#v-list"/></svg></span></div><span class="send sticker press"><svg class="i"><use href="#plus"/></svg>Send a task</span></div></header><div class="lanes" style="--n:4"><section class="lane"><div class="head">Sent back</div><div class="none">No tasks</div></section><section class="lane"><div class="head">Waiting</div><div class="none">No tasks</div></section><section class="lane"><div class="head">Running</div><div class="none">No tasks</div></section><section class="lane"><div class="head">Finished<span class="count">1</span></div><div class="cards"><div class="card large sticker press"><div class="one"><div class="state bad"><svg class="i"><use href="#warn"/></svg></div><span class="title">Speed up the search page</span><div class="face small" style="background:var(--lilac)"><svg><use href="#f1"/></svg></div></div><div class="two">The tests cannot pass: the index is rebuilt on every request.</div><div class="facts"><span class="fact name">Bob</span><span class="fact">$0.40</span><span class="fact">1 h</span></div></div></div></section></div></div></div>
+  <div class="shade"></div>
+  <div class="box sticker">
+    <div class="top"><h2>Speed up the search page</h2><span class="from">to</span><div class="who"><div class="face" style="background:var(--lilac)"><svg><use href="#f1"/></svg></div>Bob</div></div>
+    <div class="middle">
+      <div class="slot"><div class="cap">The Definition of Done</div>The search page loads in under a second, even with a cold index.<div class="proofs"><span class="chip sky"><svg class="i"><use href="#pr"/></svg>open</span></div></div>
+      <div class="slot"><div class="cap">Prompt</div>The search page is slow when the index is cold. Make it load in under a second.</div>
+      <div class="receipt"><div class="paper">
+          <h3>Speed up the search page</h3>
+          <div class="when">3 Dec 2026, 11:42</div>
+          <div class="rule"></div>
+          <div class="line"><span class="k">Agent</span><span class="lead"></span><span class="v">Claude Code</span></div>
+          <div class="line"><span class="k">Model</span><span class="lead"></span><span class="v">haiku</span></div>
+          <div class="line"><span class="k">Worked</span><span class="lead"></span><span class="v">3 min 40 s</span></div>
+          <div class="line"><span class="k">Start to end</span><span class="lead"></span><span class="v">22 min</span></div>
+          <div class="line"><span class="k">Turns</span><span class="lead"></span><span class="v">4</span></div>
+          <div class="line"><span class="k">Tokens in</span><span class="lead"></span><span class="v">112,804</span></div>
+          <div class="line"><span class="k">Tokens out</span><span class="lead"></span><span class="v">6,920</span></div>
+          <div class="rule"></div>
+          <div class="line"><span class="k"><svg class="i"><use href="#pr"/></svg>pull request open</span><span class="lead"></span><span class="v"><svg class="i"><use href="#x"/></svg></span></div>
+          <div class="rule"></div>
+          <div class="total"><div class="line"><span class="k">Cost</span><span class="lead"></span><span class="v">$0.40</span></div></div>
+          <span class="by">from Bob</span>
+          <div class="said"><p>The index has to be rebuilt first; I can pair on it on Friday.</p></div>
+        </div><svg class="edge" viewBox="0 0 240 11" preserveAspectRatio="none" aria-hidden="true"><path class="fill" d="M0 0 L0 10 L6 2 L12 10 L18 2 L24 10 L30 2 L36 10 L42 2 L48 10 L54 2 L60 10 L66 2 L72 10 L78 2 L84 10 L90 2 L96 10 L102 2 L108 10 L114 2 L120 10 L126 2 L132 10 L138 2 L144 10 L150 2 L156 10 L162 2 L168 10 L174 2 L180 10 L186 2 L192 10 L198 2 L204 10 L210 2 L216 10 L222 2 L228 10 L234 2 L240 10 L240 0 Z"/><path class="rim" d="M0 0 L0 10 L6 2 L12 10 L18 2 L24 10 L30 2 L36 10 L42 2 L48 10 L54 2 L60 10 L66 2 L72 10 L78 2 L84 10 L90 2 L96 10 L102 2 L108 10 L114 2 L120 10 L126 2 L132 10 L138 2 L144 10 L150 2 L156 10 L162 2 L168 10 L174 2 L180 10 L186 2 L192 10 L198 2 L204 10 L210 2 L216 10 L222 2 L228 10 L234 2 L240 10 L240 0"/></svg></div>
+    </div>
+  </div>
+</div>
+
+<!-- ───────────── 31 · A run waiting for a proof: NOT DONE ───────────── -->
+<div class="label">31 · A run waiting for a proof: the agent said it was done and a proof did not hold; NOT DONE on The Definition of Done's lower right corner, beside check again and done by hand</div>
+<div class="screen">
+  <nav class="rail">
+    <div class="tile sticker press inbox"><svg><use href="#r-inbox"/></svg></div>
+    <div class="tile sticker press on"><svg><use href="#r-dash"/></svg><span class="dot"></span></div>
+    <div class="tile sticker press"><svg><use href="#r-sent"/></svg></div>
+    <div class="tile sticker press quiet"><svg><use href="#r-set"/></svg></div>
+  </nav>
+  <div class="runview">
+    <div class="bar">
+      <div class="sq sticker press"><svg class="i"><use href="#left"/></svg></div>
+      <div class="state you"><svg class="i"><use href="#merge"/></svg></div>
+      <h2>Rename the billing flags</h2>
+      <span class="chip"><svg class="i"><use href="#folder"/></svg>billing</span>
+      <span class="chip"><svg class="i"><use href="#bot"/></svg>opus-5-5</span>
+      <span class="chip mint"><svg class="i"><use href="#coin"/></svg>$0.52</span>
+      <div class="face small" style="background:var(--yellow)"><svg><use href="#f2"/></svg></div>
+      <div class="sq stop sticker press"><svg class="i fill"><use href="#stop"/></svg></div>
+    </div>
+    <div class="cols">
+      <div class="log well">
+        <div>Every flag has its new name, and the docs page lists them.</div>
+        <div class="tool">Bash  gh pr create --fill</div>
+        <div>The pull request is open: github.com/shop/billing/pull/212</div>
+        <div class="note">Waiting for a proof: a merged pull request.</div>
+      </div>
+      <div class="side room">
+        <div class="slot"><div class="cap">The Definition of Done</div>No flag has its old name; the pull request is merged and the docs page is linked.
+          <div class="proofrow"><span class="state mini wait"><svg class="i"><use href="#merge"/></svg></span>merged</div>
+          <div class="proofrow"><span class="state mini ok"><svg class="i"><use href="#link"/></svg></span></div>
+          <div class="checks"><span class="sq small sticker press"><svg class="i"><use href="#refresh"/></svg></span><span class="sq small sticker press"><svg class="i"><use href="#check"/></svg></span><span class="stamp not">Not done</span></div>
+        </div>
+        <div class="slot"><div class="cap">Prompt</div>Rename the billing flags to the names in the new spec.</div>
+      </div>
+    </div>
+    <div class="say"><div class="field well">Say something to the agent</div><div class="round go sticker press"><svg class="i"><use href="#up"/></svg></div></div>
+  </div>
+</div>
+
+<!-- ───────────── 32 · The Dashboard in Large with the stamps ───────────── -->
+<div class="label">32 · The Dashboard in Large: the small stamp at the right end of a card's third line, DONE on a done run, NOT DONE on one waiting for a proof (not in Thumbnails or List, where the state tile says it)</div>
+<div class="screen">
+  <nav class="rail">
+    <div class="tile sticker press inbox"><svg><use href="#r-inbox"/></svg></div>
+    <div class="tile sticker press on"><svg><use href="#r-dash"/></svg><span class="dot"></span></div>
+    <div class="tile sticker press"><svg><use href="#r-sent"/></svg></div>
+    <div class="tile sticker press quiet"><svg><use href="#r-set"/></svg></div>
+  </nav>
+  <div class="main wide"><div class="page board"><header class="topbar"><h1>Dashboard</h1><div class="tools"><div class="views"><span class="view on" title="Large"><svg class="i"><use href="#v-large"/></svg></span><span class="view" title="Thumbnails"><svg class="i"><use href="#v-thumbs"/></svg></span><span class="view" title="List"><svg class="i"><use href="#v-list"/></svg></span></div></div></header><div class="lanes" style="--n:3"><section class="lane"><div class="head"><span class="mark"></span>Needs you<span class="count">2</span></div><div class="cards"><div class="card large sticker press"><div class="one"><div class="state you"><svg class="i"><use href="#ask"/></svg></div><span class="title">Rename the billing flags</span><div class="face small" style="background:var(--lilac)"><svg><use href="#f1"/></svg></div></div><div class="two">Which branch should I use?</div><div class="facts"><span class="fact name">Bob</span><span class="fact name">Claude Code</span><span class="fact">$0.01</span><span class="fact">now</span></div></div><div class="card large sticker press"><div class="one"><div class="state you"><svg class="i"><use href="#clip"/></svg></div><span class="title">Merge the docs for the export job</span><div class="face small" style="background:var(--pink)"><svg><use href="#f3"/></svg></div></div><div class="two">Waiting for proof</div><div class="tail"><div class="facts"><span class="fact name">Mo</span><span class="fact name">Claude Code</span><span class="fact">$0.52</span><span class="fact">1 h</span></div><span class="stamp small not">Not done</span></div></div></div></section><section class="lane"><div class="head">Running<span class="count">1</span></div><div class="cards"><div class="card large sticker press"><div class="one"><div class="state going"><span class="dots"><b></b><b></b><b></b></span></div><span class="title">Speed up the image proxy</span><div class="face small" style="background:var(--lilac)"><svg><use href="#f1"/></svg></div></div><div class="two">shop-web</div><div class="facts"><span class="fact name">Bob</span><span class="fact name">Claude Code</span><span class="fact">$0.84</span><span class="fact">3 min</span></div></div></div></section><section class="lane"><div class="head">Finished<span class="count">3</span></div><div class="cards"><div class="card large sticker press"><div class="one"><div class="state bad"><svg class="i"><use href="#warn"/></svg></div><span class="title">Make the search page twice as fast</span><div class="face small" style="background:var(--lilac)"><svg><use href="#f1"/></svg></div></div><div class="two">The tests cannot pass: the index is rebuilt on every request.</div><div class="facts"><span class="fact name">Bob</span><span class="fact name">Claude Code</span><span class="fact">$1.12</span><span class="fact">2 h</span></div></div><div class="card large sticker press over"><div class="one"><div class="state ok"><svg class="i"><use href="#check"/></svg></div><span class="title">Add the health endpoint</span><div class="face small" style="background:var(--yellow)"><svg><use href="#f2"/></svg></div></div><div class="two">Added GET /health next to /ready; it answers 200 with the version.</div><div class="tail"><div class="facts"><span class="fact name">Priya</span><span class="fact name">Claude Code</span><span class="fact">$0.42</span><span class="fact">1 d</span></div><span class="stamp small">Done</span></div></div><div class="card large sticker press over"><div class="one"><div class="state ok"><svg class="i"><use href="#check"/></svg></div><span class="title">Write the release notes for 3.1</span><div class="face small" style="background:var(--pink)"><svg><use href="#f3"/></svg></div></div><div class="two">The notes for 3.1 are in release-notes.md, handed back.</div><div class="tail"><div class="facts"><span class="fact name">Mo</span><span class="fact name">Codex</span><span class="fact">2 d</span></div><span class="stamp small">Done</span></div></div></div></section></div></div></div>
 </div>
 
 </body>
