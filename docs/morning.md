@@ -1,0 +1,59 @@
+# Good morning: Spot (built overnight by nine agents, S1 to S9)
+
+## Start it
+
+    pnpm demo
+
+It builds the screens and starts a hub and two desks, Ash and Bob, with your real agents (homes in `.spot-dev/`).
+Open **http://127.0.0.1:4510** (Ash) and **http://127.0.0.1:4511** (Bob). In Bob's window press the arrow tile (Sent), then
+the dashed `+` card; write a task for Ash and press ▶. `pnpm demo --fake` uses the scripted agent. Ctrl-C stops all three.
+
+## What works
+
+- Sending a task (title, prompt, The Definition of Done with its proofs, files); it reaches the other desk at once, with the spot.
+- Receiving: edit the prompt, ask your own agent about it, choose folder, agent and permission, run it; or send it back with a reason, and the sender revises or withdraws it.
+- Runs: a live log, saying something while it works, stop, allow or refuse what was refused, the cost, proofs checked before it counts as done.
+- Sent shows every task's state; a done one shows the prompt as run, the summary and the files handed back.
+- Settings (you, hub, agent, model, permission, folders, plugins) and the Tally plugin.
+- `pnpm check` (364 unit tests), `pnpm test:e2e` (13, by mouse) and the build pass; the code (S7) and the look (S8) were reviewed.
+
+## Tried with real agents
+
+- **Claude Code** 2.1.332, model haiku, through both desks' screens by mouse, the whole story twice (S9). Permission edits: one Bash command refused, allowed, done in 18 s, $0.006, `hello.sh` handed back and read by the sender. Permission ask: Write and Bash refused together, one ✓, done in 15 s. Asking the agent about a task: answered in 6 s. A word said mid-run was taken into the same turn.
+- **Codex** 0.172.0, its own default model: permission full through the API (S3, done in 13 s) and edits through the screens (S9, done in about two minutes, file handed back, no refusal). Codex reports no cost, so no cost chip.
+
+## Not working, or not tried
+
+- Not tried: Codex with permission ask, resuming a Codex session, saying something to Codex mid-run; a real pull request proof (`gh`; only a stand-in); a hub on another machine (it needs TLS in front); macOS or Windows.
+- The folder picker goes one folder at a time from home, no typing (follow-up 7); a file handed back is a bare paperclip with no name (9); adding a plugin needs its path typed (8); agents' Markdown shows as typed (10).
+- Rare races, not seen in use: a desk closing mid-start, a hub failing while the link stays up, two agents on one task (follow-ups 1 to 3).
+
+## Questions for you (a word each, most important first)
+
+1. After ▶ Run, go straight to the run's screen instead of staying on the inbox? (yes / no)
+2. The shade behind an open box: see-through as now, or the solid desk? (see-through / solid; `plan/look-questions.md`)
+3. The circle in the Sent icon: orange as in your sketch, or paper, since orange means "needs you"? (orange / paper)
+4. A cost under a cent reads "$0.00" for most of a haiku run: show "<$0.01"? (yes / no)
+5. ▶ and the ask chip are dull until a folder is chosen, with nothing saying why: should their title say "Choose a folder first"? (yes / no)
+6. The folder picker: let a path be typed in? (yes / no)
+7. A model chip in the task box (now the model is only in Settings)? (yes / no)
+8. Let the receiver send back a task that failed or was stopped (the rules allow it; no control for it now)? (yes / no)
+9. The lock for permission "ask": keep it? (yes / no)
+10. Draw a little Markdown (bold, code) in the log and the ask panel? (yes / no)
+11. What you say to the agent is a lilac slip, not orange as the design's text had it: keep lilac? (yes / no)
+12. Claude Code's "ask" refuses at once and lists what it wanted, instead of waiting at a prompt: keep? (yes / no)
+13. Keep the small additions the design did not name (follow-up 6: `GET /api/tasks` with no box, `spot.face`, `/spot-tokens.css`, `me` in `config.json`)? (yes / no)
+
+## Decided without you (design section 11)
+
+1. A hub and a desk, not one hosted app: the receiver's agent runs on the receiver's machine.
+2. Spot drives the agent you already have through its command line and holds no model keys.
+3. The receiver chooses the folder a task runs in; the sender can only name it in the prompt.
+4. The receiver's edited prompt is kept, and the sender can read it.
+5. The Definition of Done is the agent's finishing rule; Spot checks the proofs; a missing proof holds the task at "needs you".
+6. Permissions are settled between turns, not in the middle of a tool call.
+7. A plugin is trusted code with the whole API and the agents; there is no sandbox.
+8. One invite code per hub; no roles, teams or passwords.
+9. The repository has no remote and was never pushed.
+
+More: `docs/plan/use-review.md` (tonight's use: 9 presses to send, 14 inbox to running), `docs/follow-ups.md`, `docs/handoff.md`.

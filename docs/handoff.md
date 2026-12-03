@@ -655,3 +655,58 @@ For the next person
 - The seed refuses a hub that has more than two people (seed a fresh home).
 - `/spot-tokens.css` is read once when the desk starts: restart a desk to see tokens changes in a
   plugin.
+
+## 2026-12-03 · S9: review by use, and the morning page
+
+What changed
+- `docs/plan/use-review.md`: the story (a to f) used as Bob and Ash by mouse, Playwright driving
+  the two desks of `pnpm demo` (real agents) at 1440×900, with Claude Code and `haiku` in a new
+  git repository under /tmp; 18 findings by kind; the two numbers: **9** presses from opening Spot
+  to "task sent", **14** from the inbox to "task running" (6 with the folder saved).
+- Fixed, each with a test that failed before:
+  - Send back: the Why? slot takes the focus after ✕. It was the prompt's field reused, so its
+    `autoFocus` never ran; the focus stayed on ✕ and every space typed pressed ✕ again. The two
+    slots are keyed apart. TaskBox unit test; the e2e send-back now types straight after ✕
+    (`a9172ad`).
+  - A file handed back that the desk has no type for goes to the hub as
+    `text/plain; charset=utf-8` when it is UTF-8 with no NUL (`mimeOf` in `runs.ts`); `hello.sh`
+    went as `application/octet-stream` and the sender's browser saved it instead of showing it.
+    Desk test (`98c2ffb`).
+  - A run's log shows the agent's words without its report: `withoutReport` in `@spot/core`,
+    beside `parseReport`, takes out the last `SPOT:` line and the report's field lines after it
+    and keeps every other word (Claude Code asked a question after its `FILE:` lines). A run
+    waiting for a permission had said "SPOT: failed". Core and run-screen tests (`9cc684a`,
+    `ca14dad`).
+- `docs/follow-ups.md` 7 to 10 (folder picker, plugin path, names of files handed back, Markdown).
+- `docs/morning.md`: the page for the owner.
+- The visual record: eight shots of the story, `2026-12-03-story-*.png`.
+- No dependency, route or setting added; the desk's only change is the type a file handed back is
+  sent with.
+
+How it was checked
+- `pnpm check`: Biome clean, type checks, 364 unit tests. `pnpm test:e2e`: 13 passed (the changed
+  send-back spec failed with the fix taken out). `pnpm --filter @spot/web build`: built.
+  `pnpm demo --fake --home /tmp/s9/fake-demo`: started, both addresses opened in Chromium (no
+  console error), stopped with Ctrl-C (SIGINT); no Spot port left open.
+- The story twice with Claude Code 2.1.332 (`/tmp/s9/spot`, then fresh homes and repository in
+  `/tmp/s9/final` after the fixes): edits, one Bash refusal allowed, done in 18 s ($0.0064); ask,
+  Write and Bash refused together, allowed, done in 15 s; the ask panel answered in 6 s; a word
+  said mid-run was taken. Codex 0.172.0, edits, through the screens: done in about 2 minutes.
+- The folder picker on `/tmp` (22,140 folders): shown 1.3 s after the press, measured in the page.
+
+Decided here
+- A press is one mouse press, pressing into a field included; choosing a file in the file dialog
+  counts one; typing does not.
+- The report is hidden by the screens only: `desk.db`'s log and the plugin API keep the agent's
+  whole text.
+- Left as questions on the morning page, not changed: go to the run after ▶; "$0.00" for a cost
+  under a cent; why ▶ is dull; the lock icon; a model chip; the ask field has no placeholder.
+- The c shot was retaken after the last fix, so Tally's tile (added in f) is on its rail.
+
+For the next person
+- The Playwright scripts are under `/tmp/s9/drive` (not in the repository): `lib.mjs` counts
+  presses, `final.mjs` is the whole story. Playwright's `getByRole` over a 22,140-row list takes
+  about 20 s; locate rows with `.row` and `hasText` instead.
+- Claude Code on this machine loads the owner's own MCP tools; an agent mentioned them in a run.
+  It did no harm.
+- Still open: follow-ups 1 to 10 and the questions in `docs/morning.md`.
