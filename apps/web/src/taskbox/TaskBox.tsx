@@ -247,7 +247,7 @@ function Receive({ task, onClose }: { task: Task; onClose: () => void }) {
               <Chip
                 label={chosen ? `Agent: ${chosen.name}` : "No agent is installed"}
                 onPress={nextAgent}
-                disabled={agents.length < 2}
+                disabled={agents.length === 0}
               >
                 <I of={IconRobot} />
                 {chosen && <span>{chosen.name}</span>}

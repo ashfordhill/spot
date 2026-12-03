@@ -149,6 +149,25 @@ describe("the task box: compose", () => {
     expect(calls.at(-1)?.body).toMatchObject({ to: lady.id, fileIds: ["f2"] });
   });
 
+  it("takes files dropped on the box", async () => {
+    fakeDesk({
+      "POST /api/files?name=notes.txt": {
+        id: "f9",
+        name: "notes.txt",
+        size: 2,
+        mime: "text/plain",
+      },
+    });
+    render(<TaskBox use="compose" onClose={() => {}} />);
+    const files = [new File(["hi"], "notes.txt", { type: "text/plain" })];
+    fireEvent.drop(screen.getByRole("dialog", { name: "New task" }), { dataTransfer: { files } });
+    await waitFor(() =>
+      expect(screen.getByRole("link", { name: "notes.txt" }).getAttribute("href")).toBe(
+        "/api/files/f9",
+      ),
+    );
+  });
+
   it("toggleProof keeps the four proofs in their order", () => {
     expect(toggleProof(["link"], "pr-open")).toEqual(["pr-open", "link"]);
     expect(toggleProof(["pr-open", "file"], "pr-merged")).toEqual(["pr-merged", "file"]);
