@@ -262,7 +262,9 @@ interface AgentAdapter {
 `costUsd` in `turn-end` is the total for the session so far, not for the turn.
 
 Adapters shipped: `claude-code` (Claude Code), `codex` (Codex) and `fake` (the scripted agent,
-registered only when `SPOT_FAKE_AGENT=1`). Details are in the brief for unit S3.
+registered only when `SPOT_SCRIPTED_AGENT=1` or `SPOT_FAKE_AGENT=1`; the second also reads pull
+requests from `<SPOT_HOME>/fake-pr-state`). Details are in the brief for unit S3; its marks, with
+`[hold]` (S10), are in `docs/guide.md`.
 
 ### What the agent is told
 
@@ -358,7 +360,8 @@ question. Later questions resume the same session. The transcript is kept in `as
 
 ## 8. The screens
 
-Follow `design/mockup.html` (five screens) and `design/tokens.css`. The app's routes are
+Follow `design/mockup.html` and `design/tokens.css` (screens 18 to 26, drawn after the owner's
+feedback of 2026-12-03, win where they differ from the earlier ones). The app's routes are
 `#/inbox`, `#/dashboard`, `#/run/<id>`, `#/sent`, `#/settings`, `#/plugin/<id>`; it opens on
 `#/inbox`, or on `#/settings` when the desk has not joined a hub.
 
@@ -368,9 +371,20 @@ The spot shows on Inbox when `signals.inbox > 0` (inside the gap of the icon, as
 and at the top right corner of Dashboard and Sent when their signal is above zero. A spot beats
 (the `beat` animation) for the first 10 seconds after its number goes up.
 
-**Inbox.** The panel with one card for each waiting task: the edit icon, the title, the sender's
-face and name. Pressing a card opens the task box. With nothing waiting, the panel holds one
-dashed, empty card outline with a dimmed spot in the middle and no words.
+**The page area** keeps 14px from the window's edges, as the rail does. Inbox, Dashboard, Sent
+and Settings each begin with one small bar across its top (`parts/Bar.tsx`): 52px high, as wide as
+what is under it, `--panel` with a 2px `--line-dim` line, radius `--r-tile`. At its left the
+screen's name (title font, 24px); at its right the screen's controls. A run's screen and plugin
+screens have no such bar.
+
+**Inbox.** The bar: "Inbox" and, when anything waits, a small paper pill with the number. Under it
+the panel, as wide as the page area up to 1100px, centred, with one card (104px) for each waiting
+task, oldest first. A card has two lines: the edit icon on a paper tile (`state paper`), the title
+and the sender's face and name; then The Definition of Done's text (one line, cut, ink at 80%), the
+proofs it asks for as the task box's chips, a paperclip with the number of attachments when there
+are any, and how long ago it was sent. Pressing a card opens the task box. With nothing waiting,
+the panel holds one dashed card outline with the words "No tasks" (title font, 22px) over "Tasks
+sent to you land here." (14px), both `--text-dim`.
 
 **The task box.** The centre box over a shade; pressing the shade or Escape closes it. One
 component, four uses:
@@ -378,7 +392,7 @@ component, four uses:
 | Use | Opened from | Title, prompt, Definition of Done | Buttons |
 | --- | --- | --- | --- |
 | receive | an inbox card | title and Definition of Done read-only; prompt can be edited | red ✕ (send back), the chips, green ▶ (run) |
-| compose | the `+` card on Sent | all can be edited; a row of faces to choose who it is for | green ▶ (send); it is dull and does nothing until there is a receiver, a title and a Definition of Done |
+| compose | "Send a task" on Sent's bar | the heading "Send a task" at the top left; all can be edited; a row of faces to choose who it is for | green ▶ (send); it is dull and does nothing until there is a receiver, a title and a Definition of Done |
 | revise | a rejected card on Sent | all can be edited; the reason it came back is shown at the top on a red-edged slip | bin (withdraw) on the left, green ▶ (send again) |
 | look | any other card on Sent | read-only; shows `runPrompt` when it differs from the prompt, and the result with its proofs when done | none (withdraw while it is `waiting`) |
 
@@ -397,8 +411,38 @@ component, four uses:
   the transcript and a field at the bottom. Each agent answer has a small "use" arrow that puts
   that answer into the prompt slot.
 
-**Dashboard.** My runs as cards in a grid: the state tile, the title, the sender's face. Order:
-those that need me, then running, then failed and stopped, then done (dimmed). State tiles:
+**Lanes and views (Dashboard and Sent).** The cards are sorted into lanes, always all shown. A lane
+is an outline, not a surface (2px dashed `--line-dim`, radius `--r-card`, padding 12px); its head
+is its name (title font, 16px, `--text-dim`), the count when it holds anything, and the orange
+spot (10px) before "Needs you" and "Sent back" when they hold anything. An empty lane says "No
+tasks". The bar's view switch (`parts/ViewSwitch.tsx`: three icon buttons joined as one sticker,
+the chosen one mint) picks one of three views, kept for each screen in `localStorage`
+(`spot.view.dashboard`, `spot.view.sent`), Large until chosen:
+
+- *Large*: the lanes side by side, equal widths, filling the page area down to 14px above the
+  bottom; a lane with more cards than fit scrolls inside itself. Too narrow for every lane to be
+  250px wide, they wrap: two to a row (an odd last one across the row), or one, each at least
+  160px high. A card is as wide as its lane, with three lines: the state tile, the title (17px, two
+  lines at most) and the face; what matters for its state (below; one line, ink at 80%); small
+  chips with no outline (12px, ink at 70%): the person's name, for a run the agent's name, the
+  cost as $0.00 when above zero, and how long ago ("now", "5 min", "2 h", "3 d"; from a run's
+  start, a task's last change). Done cards are dimmed.
+- *Thumbnails*: the same lanes; a card is a 76px square holding the state tile with the face over
+  its lower right corner, no words; its `title` and name are the task's title.
+- *List*: one list as wide as the page area; each lane is its head and its rows (an empty one, its
+  head and a dashed row saying "No tasks"). A row is a 48px strip with columns in line down the
+  whole list: the state tile (30px), the title, the second line, face and name, the agent (runs
+  only), the cost, how long ago.
+
+What matters, the second line: for a run, needs-input the question; needs-permission the tool and
+input of the first thing refused; needs-proof "Waiting for proof"; running the last name of its
+folder; done the summary; failed the error; stopped nothing. For a sent task, sent back the
+reason; done the summary; failed the reason it failed; waiting, running and stopped The Definition
+of Done's text. Pressing a card, square or row opens what a card opens.
+
+**Dashboard.** The bar: "Dashboard" and the view switch. My runs, the latest of each task, in three
+lanes: "Needs you" (needs-input, needs-permission, needs-proof), "Running", "Finished" (failed
+and stopped first, then done; newest first within each). State tiles:
 
 | State | Tile colour | Icon |
 | --- | --- | --- |
@@ -421,8 +465,10 @@ while missing, mint when met; a met pull request or link opens in a new tab; "ch
 summary when done. The field at the bottom sends with the button or with Enter (Shift+Enter makes
 a new line); it is hidden on a `done` run.
 
-**Sent.** A grid. First the dashed `+` card. Then my sent tasks, newest first, each with a state
-tile, the title and the receiver's face:
+**Sent.** The bar: "Sent", the view switch, then a mint sticker button with the plus and the words
+"Send a task" (title font, 16px), which opens the task box to write a new task. My sent tasks,
+newest first, in four lanes: "Sent back" (rejected), "Waiting", "Running", "Finished" (failed and
+stopped first, then done), each with a state tile, the title and the receiver's face:
 
 | Status | Tile colour | Icon |
 | --- | --- | --- |
@@ -432,7 +478,9 @@ tile, the title and the receiver's face:
 | done | mint | check (card dimmed) |
 | failed, stopped | red, paper | warning triangle, filled square |
 
-**Settings.** One column of wells, each with a small title in the title font:
+**Settings.** The bar: "Settings". Under it the wells, each with a small title in the title font;
+when the page area is at least 1000px wide they stand in two columns (You, Hub and Agent; Folders
+and Plugins), each up to 520px, centred as a pair; narrower, one column of 480px:
 - *You*: the face (large), the name field, seven colour dots, a dice button that draws a new face.
 - *Hub*: the address, a dot (mint when connected, red when not). Before joining: address, invite
   and name fields and a join button.
@@ -485,6 +533,7 @@ from `@tabler/icons-react` at `stroke={2.4}`:
 | needs permission | `IconKey` |
 | new face | `IconDice5` |
 | a plugin with no icon | `IconPuzzle` |
+| view: Large, Thumbnails, List | `IconLayoutGrid`, `IconGridDots`, `IconListDetails` |
 
 ## 9. Plugins
 
@@ -526,10 +575,16 @@ view reads.
 - `pnpm hub`: the hub. `pnpm desk`: a desk. `pnpm dev`: hub, desk and the Vite server (4520,
   passing `/api`, `/plugins` and `/spot-client.js` on to the desk).
 - `pnpm demo`: builds the web app, then starts one hub and two desks with homes under
-  `.spot-dev/` (ports 4500, 4510, 4511), joined as two people, with real agents. Open both
-  addresses and send tasks from one to the other. `pnpm demo --fake` uses the scripted agent.
-- Tests (`pnpm test:e2e`) do the same on ports 4501, 4512 and 4513 with temporary homes and the
-  scripted agent.
+  `.spot-dev/` (ports 4500, 4510, 4511), joined as Ash and Bob. Each start begins from fresh homes
+  (it deletes `.spot-dev/hub`, `ash` and `bob`, nothing else) and fills them with examples
+  (`tools/examples.mjs`): Priya and Mo join the hub; Ash has tasks waiting, a run in every state
+  and Sent in every status; Bob has runs, Sent and a task waiting. The examples run with the
+  scripted agent (`SPOT_SCRIPTED_AGENT=1`) in small projects in `.spot-dev/work/`, and nothing goes
+  outside 127.0.0.1; each desk's own agent stays Claude Code, so a task the person runs uses the
+  real agent. `--keep` keeps the last homes and adds nothing; `--empty` starts fresh with nothing
+  in them; `--fake` makes the scripted agent each desk's agent.
+- Tests (`pnpm test:e2e`) start a hub and two desks of their own (not the demo) on ports 4501,
+  4512 and 4513 with temporary homes and the scripted agent.
 
 ## 11. Decisions made without the owner
 
@@ -549,3 +604,34 @@ Each can be overruled.
 7. A plugin is trusted code with the whole API and the agents, as asked. There is no sandbox.
 8. Joining a hub takes one invite code for the whole hub. There are no roles, teams or passwords.
 9. The local repository is not pushed anywhere and has no GitHub remote.
+
+## 12. The owner's feedback, 2026-12-03
+
+The owner tried Spot on 2026-12-03 and said (their words, the whole message):
+
+> If no tasks exist, should have a placeholder message saying like 'no tasks exist'. No tasks.
+> Let's have examples in there as well that have completed or have errors so that I don't have to
+> create my own each time. it's fine cuz this is in prototype land rn. And then same for the create
+> a task for someone else page, that could be a little better like maybe a toolbar at the top? a
+> small one and like 'Send a task' or something and then the dashboard should have placeholder
+> outlines maybe as well so it isn't just a random spot on the page? maybe could add a top menu as
+> well to like show diff views of the dashboards kinda like how Windows Explorer you can view
+> things as large w details, thumbnails only. the edit icon should prob have a white bg or
+> something so it doesn't blend into the task option. I think the page space for all just isn't
+> getting utilized well. maybe fit or stretch stuff better cause a lot of empty space can be..eh.
+> weird and barebones seeming. But we don't wanna clutter the UI with useless options at all.
+
+What was done (unit S10; section 8 and 10 say the whole of it):
+
+- "No tasks": the empty inbox says "No tasks" and "Tasks sent to you land here."; every empty lane
+  of the Dashboard and Sent says "No tasks".
+- Examples: `pnpm demo` starts from fresh homes filled with examples, done and failed among them,
+  each time; `--keep` and `--empty` for the other two wishes.
+- A small bar at the top of Inbox, Dashboard, Sent and Settings; on Sent it has "Send a task",
+  which replaces the dashed `+` card, and the new task's box has that heading.
+- Outlines on the dashboard: the lanes, always all shown, give the page its shape when empty.
+- Views like Windows Explorer's: Large, Thumbnails and List on the Dashboard and Sent, each kept.
+- The edit icon sits on a paper tile with an ink outline.
+- The page used: the lanes fill the page area's width and height; the inbox is as wide as the page
+  up to 1100px with fuller cards; Settings stands in two columns on a wide window.
+- Nothing else added: no search, filters, sort control, counts in the rail or new settings.

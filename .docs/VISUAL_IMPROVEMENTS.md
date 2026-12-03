@@ -221,3 +221,47 @@ e: the revised task run with permission "ask": what the agent asks for, with ✓
 f: Tally, added in Settings and opened.
 
 ![](visual/2026-12-03-story-f-tally.png)
+
+Unit S10, after the owner's first feedback. The inbox: the top bar with the number waiting; cards of two lines; the edit icon on a paper tile.
+
+![](visual/2026-12-03-s10-inbox.png)
+
+The inbox with no tasks (`pnpm demo --empty`): it says so.
+
+![](visual/2026-12-03-s10-inbox-empty.png)
+
+The dashboard, Large: three lanes filling the page, each card with what matters, who, the agent, the cost, how long ago.
+
+![](visual/2026-12-03-s10-dashboard-large.png)
+
+The dashboard, Thumbnails.
+
+![](visual/2026-12-03-s10-dashboard-thumbnails.png)
+
+The dashboard, List.
+
+![](visual/2026-12-03-s10-dashboard-list.png)
+
+The dashboard with no runs: the lane outlines, each saying No tasks.
+
+![](visual/2026-12-03-s10-dashboard-empty.png)
+
+Sent, Large: four lanes; the view switch and Send a task on the bar.
+
+![](visual/2026-12-03-s10-sent-large.png)
+
+Sent, Thumbnails.
+
+![](visual/2026-12-03-s10-sent-thumbnails.png)
+
+Sent, List.
+
+![](visual/2026-12-03-s10-sent-list.png)
+
+The task box for a new task, from Send a task, with its heading.
+
+![](visual/2026-12-03-s10-new-task.png)
+
+Settings in two columns under its bar.
+
+![](visual/2026-12-03-s10-settings.png)

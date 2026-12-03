@@ -229,7 +229,7 @@ with the task: `me` (the question), then `agent` (the answer, `open` while it is
 
 `GET /api/agents` lists `claude-code` (Claude Code) and `codex` (Codex), with `ok: false` and a
 `reason` when one is not installed, the scripted agent `fake` when the desk was started with
-`SPOT_FAKE_AGENT=1`, and the agents plugins registered. `models` are the names its model can be
+`SPOT_SCRIPTED_AGENT=1` or `SPOT_FAKE_AGENT=1`, and the agents plugins registered. `models` are the names its model can be
 set to.
 
 ### Plugins

@@ -4,9 +4,12 @@
 
     pnpm demo
 
-It builds the screens and starts a hub and two desks, Ash and Bob, with your real agents (homes in `.spot-dev/`).
-Open **http://127.0.0.1:4510** (Ash) and **http://127.0.0.1:4511** (Bob). In Bob's window press the arrow tile (Sent), then
-the dashed `+` card; write a task for Ash and press ▶. `pnpm demo --fake` uses the scripted agent. Ctrl-C stops all three.
+It builds the screens and starts a hub and two desks, Ash and Bob (homes in `.spot-dev/`), from fresh homes with
+examples each start: tasks waiting, runs in every state (done, failed, running, waiting on you), tasks sent in every status.
+The examples ran with the scripted agent; a task you run uses your real agent. `--keep` keeps the last homes as they are
+and adds nothing; `--empty` starts with none. Open **http://127.0.0.1:4510** (Ash) and **http://127.0.0.1:4511** (Bob).
+To send one yourself, in Bob's window press the arrow tile (Sent), then "Send a task" on the bar; write a task for Ash
+and press ▶. `pnpm demo --fake` makes the scripted agent each desk's agent. Ctrl-C stops all three.
 
 ## What works
 

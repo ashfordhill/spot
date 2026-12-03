@@ -16,42 +16,81 @@ pnpm install
 ## Trying it on one machine: `pnpm demo`
 
 ```sh
-pnpm demo          # with Claude Code (or Codex): the agents you have installed
-pnpm demo --fake   # with the scripted agent: no model, nothing spent
+pnpm demo          # fresh homes with examples; tasks you run use Claude Code (or Codex)
+pnpm demo --fake   # the same, with the scripted agent as each desk's agent: nothing spent
 ```
 
-It builds the screens, then starts one hub and two desks, Ash and Bob, joined to it, and prints
-their addresses:
+It builds the screens, then starts one hub and two desks, Ash and Bob, joined to it, fills them
+with examples, and prints their addresses:
 
 ```
 Ash: http://127.0.0.1:4510
 Bob: http://127.0.0.1:4511
 Hub: http://127.0.0.1:4500  Homes: /home/you/github/spot/.spot-dev
+Fresh homes with examples each start; --keep keeps the last ones, --empty starts with none.
 Ctrl-C stops the hub and both desks.
 ```
 
-Open both addresses (two windows side by side) and send tasks from one to the other: on Sent,
-the dashed `+` card. Ctrl+C stops all three.
+Open both addresses (two windows side by side). Ctrl+C stops all three.
 
-Everything the demo keeps is in `.spot-dev/` at the top of the repository (Git leaves it out):
-`hub/` is the hub's home, `ash/` and `bob/` the desks'. The people, tasks and settings are still
-there the next time; delete the folder to start again. With `--fake` both desks' agent is set to
-the scripted agent; without it, a desk left on the scripted agent goes back to Claude Code.
+**Fresh homes with examples, each start.** The demo keeps its homes in `.spot-dev/` at the top of
+the repository (Git leaves it out): `hub/` is the hub's home, `ash/` and `bob/` the desks'. Each
+start deletes those three folders (nothing else in `.spot-dev/`), starts everything again and
+fills it with examples (`tools/examples.mjs`), so there is something to look at without writing
+tasks first:
+
+- Two more people, Priya and Mo, join the hub (they have no desk).
+- Ash's inbox: three tasks waiting, from Bob, Priya and Mo (one with an attachment).
+- Ash's Dashboard: a run in every state: needs input, needs a permission, waiting for a proof,
+  running, done, done with a file handed back, failed, stopped.
+- Ash's Sent: a task sent back with a reason, two waiting, one running, one done, one failed.
+- Bob's desk: those running, done and failed runs, four tasks on Sent, one waiting in the inbox.
+
+The examples run with the scripted agent in three small projects made in `.spot-dev/work/`
+(`shop-web`, `billing`, `feed-service`); nothing is sent outside this machine. Both desks have the
+scripted agent for that (`SPOT_SCRIPTED_AGENT=1`), but each desk's own agent stays Claude Code: a
+task you run (from the inbox, or one you send) uses your real agent, in a folder you choose.
 
 | Option | Default | What |
 | --- | --- | --- |
-| `--fake` | off | Use the scripted agent (`SPOT_FAKE_AGENT=1`, and each desk's agent setting). |
+| `--keep` | off | Keep the homes of the last run as they are and add nothing (people, tasks and settings are still there). |
+| `--empty` | off | Start from fresh homes with no examples: to see the screens with nothing in them. Not with `--keep`. |
+| `--fake` | off | The scripted agent as each desk's agent (`SPOT_FAKE_AGENT=1`, and each desk's agent setting); pull requests are read from a file (below). |
 | `--ports <hub>,<desk>,<desk>` | `4500,4510,4511` | The three ports. |
-| `--home <folder>` | `.spot-dev` | The folder holding `hub/`, `ash/` and `bob/`. |
+| `--home <folder>` | `.spot-dev` | The folder holding `hub/`, `ash/`, `bob/` and `work/`. |
 
-To see every screen in every state at once, fill a fresh demo with `tools/seed-demo.mjs` (ten more
-people, tasks in every status, runs in every state, long titles and names, many attachments, a
-long log; Bob is left with nothing). A slow scripted agent keeps the running runs running:
+Without `--fake`, a desk left on the scripted agent by an earlier `--fake --keep` goes back to
+Claude Code.
+
+To see every screen in every state at once, with long titles and names, many people and
+attachments and a long log, fill a demo with no examples with `tools/seed-demo.mjs` (Bob is left
+with nothing). A slow scripted agent keeps the running runs running:
 
 ```sh
-SPOT_FAKE_DELAY=1000 pnpm demo --fake --home /tmp/spot-look
+SPOT_FAKE_DELAY=1000 pnpm demo --fake --empty --home /tmp/spot-look
 node tools/seed-demo.mjs --home /tmp/spot-look    # in a second terminal
 ```
+
+### The screens
+
+Each screen begins with a small bar: its name, and its controls at the right.
+
+- **Inbox**: the number waiting next to the name. Each task is a card of two lines: the title and
+  the sender, then The Definition of Done, the proofs it asks for, a paperclip with the number of
+  attachments and how long ago it was sent. Pressing a card opens it. With nothing waiting it
+  says "No tasks".
+- **Dashboard**: your runs in three lanes, always shown: Needs you (the spot beside it when it
+  holds anything), Running, Finished.
+- **Sent**: what you sent, in four lanes: Sent back, Waiting, Running, Finished. "Send a task" on
+  the bar opens the box to write one.
+- **Settings**: You, Hub and Agent beside Folders and Plugins on a wide window; one column on a
+  narrow one.
+
+The Dashboard and Sent each have a view switch on the bar, and each keeps its own choice:
+**Large** (the default: the lanes side by side filling the window, each card saying what matters
+for its state, who, the agent, the cost and how long ago), **Thumbnails** (a square with the state
+and the face for each; the title shows when the pointer rests on it) and **List** (one list, a row
+each, the columns in line). An empty lane says "No tasks".
 
 ### Following a run in the screens
 
@@ -63,12 +102,10 @@ chip in the task box asks your own agent about the task, in the folder chosen; "
 answer under the prompt. On Sent, a task sent back opens to be revised and sent again; any other
 opens to look at it: the prompt as it was run, and the result with its proofs.
 
-With `--fake`, a mark in the prompt decides how the scripted agent's run goes (see "The scripted
-agent" below): `[ask]` asks a question, `[deny]` is refused a command, `[slow]` works for a minute.
-A task asking for a merged pull request waits for it: write `MERGED` to
-`.spot-dev/ash/fake-pr-state` (or `bob/`) and press check again.
-
-The end-to-end tests start it with `--fake --ports 4501,4512,4513` and a temporary home.
+With `--fake`, a mark at the end of the prompt decides how the scripted agent's run goes (see
+"The scripted agent" below): `[ask]` asks a question, `[deny]` is refused a command, `[slow]`
+works for a minute, `[hold]` works until it is stopped. A task asking for a merged pull request
+waits for it: write `MERGED` to `.spot-dev/ash/fake-pr-state` (or `bob/`) and press check again.
 
 ## Running a hub for a team
 
@@ -234,7 +271,8 @@ with Ctrl+C.
 | --- | --- | --- |
 | `SPOT_HOME` | `~/.spot` | The desk's folder: `config.json` (the hub's address, this desk's token there and who you are on it; readable by you only), `desk.db` (settings; runs and their logs; asks), `tasks/<task id>/` (`in/`: the attachments, `out/`: files the agent hands back), `plugins/` (plugins found when the desk starts) and `plugin-data/<id>/` (each plugin's own data). |
 | `SPOT_PORT` | `4510` | The port. |
-| `SPOT_FAKE_AGENT` | unset | `1` adds the scripted agent (below). |
+| `SPOT_SCRIPTED_AGENT` | unset | `1` adds the scripted agent (below), and changes nothing else. |
+| `SPOT_FAKE_AGENT` | unset | `1` adds the scripted agent and reads pull requests from `<SPOT_HOME>/fake-pr-state` instead of asking `gh` (below). |
 | `SPOT_FAKE_DELAY` | `30` | The scripted agent's time between steps, in ms. |
 
 To try a desk without touching `~/.spot`, give it a folder of its own. Two desks on one machine
@@ -320,7 +358,7 @@ turn carries the agent's session on.
 | --- | --- | --- | --- |
 | Claude Code | `claude-code` | `claude` on `PATH`, signed in | Yes, with 2.1.332 (below) |
 | Codex | `codex` | `codex` on `PATH`, signed in | Yes, with codex-cli 0.172.0: one run (below) |
-| The scripted agent | `fake` | `SPOT_FAKE_AGENT=1` | Every test |
+| The scripted agent | `fake` | `SPOT_SCRIPTED_AGENT=1` or `SPOT_FAKE_AGENT=1` | Every test; the demo's examples |
 
 `GET /api/agents` says which are installed (`ok`), their version and the models they can be set
 to: Claude Code's `opus`, `sonnet`, `haiku`, `fable`; Codex's are read from its own list
@@ -368,12 +406,25 @@ it. Codex reports no cost: the run's cost is left empty.
 
 ### The scripted agent
 
-`SPOT_FAKE_AGENT=1 pnpm desk` adds `fake`, which runs no model: it follows marks in the prompt
-(`[ask]`, `[deny]`, `[fail]`, `[crash]`, `[silent]`, `[slow]`, `[noproof]`) and otherwise does
-the task, handing back the proofs The Definition of Done asks for. `SPOT_FAKE_DELAY` is the time
-between its steps (30 ms). With it, a pull request's state is read from
-`<SPOT_HOME>/fake-pr-state` (`OPEN` when there is none): write `MERGED` there to merge it.
-Without it, the desk asks `gh pr view <address> --json state` for GitHub addresses.
+`SPOT_SCRIPTED_AGENT=1 pnpm desk` adds `fake`, which runs no model: it follows marks in the
+prompt and otherwise does the task, handing back the proofs The Definition of Done asks for. A
+mark is read on the run's first turn only; put it at the end of the prompt, on a line of its own:
+
+| Mark | The first turn |
+| --- | --- |
+| `[ask]` | ends asking "Which branch should I use?" (needs input) |
+| `[deny]` | is refused `Bash git push` (needs a permission) |
+| `[fail]` | ends `SPOT: failed` ("The tests cannot pass.") |
+| `[crash]` | ends with an error ("agent crashed") |
+| `[silent]` | ends with no report (needs input) |
+| `[slow]` | says "Working…" for a while (200 steps of ten times the delay), then is done |
+| `[noproof]` | says it is done but hands back no proof (waiting for a proof) |
+| `[hold]` | says its two lines ("Looking at the task.", "Read README.md"), then never ends until the run is stopped; it says "Heard: …" for what it is told |
+
+`SPOT_FAKE_DELAY` is the time between its steps (30 ms). `SPOT_FAKE_AGENT=1` adds it too, and
+then a pull request's state is read from `<SPOT_HOME>/fake-pr-state` (`OPEN` when there is none):
+write `MERGED` there to merge it. Otherwise (`SPOT_SCRIPTED_AGENT=1` too) the desk asks
+`gh pr view <address> --json state` for GitHub addresses.
 
 ### Running a task by hand
 
@@ -430,9 +481,9 @@ pnpm test:e2e                   # the screens in Chromium, by mouse (Playwright)
 pnpm --filter @spot/web build   # the screens, into apps/web/dist
 ```
 
-`pnpm test:e2e` builds the screens and starts a hub (4501) and two desks (4512 Ash, 4513 Bob)
-through `tools/demo.mjs` with the scripted agent, in a temporary folder that is also their `HOME`;
-it stops them and removes the folder at the end. It needs Playwright's Chromium
+`pnpm test:e2e` builds the screens and starts a hub (4501) and two desks (4512 Ash, 4513 Bob) of
+its own (not the demo: no examples, only what the tests make) with the scripted agent, in a
+temporary folder that is also their `HOME`; it stops them and removes the folder at the end. It needs Playwright's Chromium
 (`pnpm exec playwright install chromium` once).
 
 The unit tests need no network and touch neither `~/.spot` nor `~/.spot-hub`: each test gives the

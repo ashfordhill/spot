@@ -90,3 +90,44 @@ Agents write Markdown. The run's log and the ask panel show it as typed: `**bold
 code fences. Either draw a small part of it (code spans and fences in the mono font, bold) in
 `Line` (`run/Run.tsx`) and the ask panel's answers, or leave it: the log is mono already, and the
 design names no Markdown.
+
+## 11. The examples' words: "Did it." and "now" (unit S10)
+
+The scripted agent's summary is always "Did it.", so the done cards of the demo's examples (Ash's
+Dashboard, Bob's, Ash's Sent) say only that on their second line, and every example's time is
+"now" (the hub stamps every move with the time it is made; nothing can be dated back through the
+API). Both are honest but thin. A mark such as `[summary: …]` for the scripted agent, or the
+summary taken from the prompt's first sentence, would let `tools/examples.mjs` give each done
+example words of its own; S11 may judge whether it is worth it.
+
+## 12. The examples' folders are not saved (unit S10)
+
+The examples run in `.spot-dev/work/` (shop-web, billing, feed-service), but those folders are not
+added to either desk's Folders setting, so running one of Ash's waiting tasks means browsing to
+them (or choosing a folder of one's own). `seedExamples` could `PATCH /api/settings` with them; it
+was left out because the brief did not name it.
+
+## 13. Faces of one colour (unit S10)
+
+`defaultAvatar` draws the colour from the name, and Ash, Bob, Priya and Mo all come out yellow. The
+demo now joins Bob with lilac and the examples give Priya pink and Mo aqua. Anyone joining through
+the screens still gets the colour of their name (they can change it in Settings).
+
+## 14. A build changes a running demo (unit S10)
+
+A desk reads `apps/web/dist` on each request, so `pnpm --filter @spot/web build` (the checks, or
+another demo starting) changes what an already running demo shows after a reload, and for a
+moment during the build the page is not there. Harmless while one person works; worth knowing
+when the owner's demo runs beside an agent's.
+
+## 15. Small things about the lanes (unit S10)
+
+- Sent's lanes keep the store's order, newest sent first, so "Finished" is newest sent first, not
+  newest finished. The Dashboard's is by when the run started.
+- A square in Thumbnails names its task only by `title` (shown on hover) and its accessible name;
+  there is no tooltip for the keyboard.
+- The Dashboard reads the agents' names from `GET /api/agents` each time it opens, which runs
+  `claude --version` and `codex --version` on the desk; a run of an agent no longer listed shows its
+  id.
+- Ash's Sent holds two waiting tasks in the examples: "Rewrite the importer in Go" (at Priya) and
+  "Add a dark mode to the docs site", which is the one waiting in Bob's inbox.

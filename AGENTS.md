@@ -68,3 +68,4 @@ temporary folders.
 | Web dev server | 4520 |
 | Demo: second desk | 4511 |
 | Tests: hub, desks | 4501, 4512, 4513 |
+| An agent's own demo | 4530, 4531, 4532 |
