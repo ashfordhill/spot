@@ -8,7 +8,7 @@ import type { AgentAdapter, AgentEvent, AgentSession, Refusal, StartOptions } fr
  * SPOT_FAKE_AGENT=1 (registry.ts).
  *
  * Each turn it gives `session`, `text` "Looking at the task.", `tool` "Read README.md" and
- * `turn-end`, SPOT_FAKE_DELAY ms (30) apart, and costs 0.01. On its first turn a mark in the first
+ * `turn-end`, SPOT_FAKE_DELAY ms (30) apart, and costs 0.01 and 1200 tokens in and 300 out. On its first turn a mark in the first
  * message decides how the turn ends ([ask], [deny], [fail], [crash], [silent], [slow], [noproof]),
  * or that it does not end: [hold] says its two lines and then waits, saying "Heard: …" for what it
  * is told, until it is stopped. The mark may also be given as the model (`model: "hold"`), so the
@@ -19,6 +19,9 @@ import type { AgentAdapter, AgentEvent, AgentSession, Refusal, StartOptions } fr
  */
 
 export const FAKE_MODEL = "fake-1";
+/** The tokens each turn takes, so examples have numbers. */
+export const TOKENS_IN = 1200;
+export const TOKENS_OUT = 300;
 
 export type FakeAgent = AgentAdapter & {
   /** How many of its turns are still going (for tests: none is left after a stop). */
@@ -101,6 +104,8 @@ export function fakeAgent(options: { delayMs?: number } = {}): FakeAgent {
             finalText,
             denied: [],
             costUsd: mem.cost,
+            tokensIn: mem.turns * TOKENS_IN,
+            tokensOut: mem.turns * TOKENS_OUT,
             error: null,
             ...more,
           });

@@ -9,6 +9,7 @@ import {
   type LogKind,
   type LogLine,
   type Need,
+  noUsage,
   type ProofKind,
   parseReport,
   type Run,
@@ -34,6 +35,11 @@ import type { RunMemo, RunRecord, Store } from "./store.ts";
  * The hub is told by `sync`, which compares the run with the task as the hub has it and makes the
  * moves that are missing (start, progress, finish). One that fails is tried again when the link
  * with the hub is back.
+ *
+ * What a run measures (`Run.usage`, design section 7) is counted here, the same way for every
+ * agent: a turn handed to the agent adds one to `turns`, and the time from handing it over until its
+ * `turn-end` arrives (or it is stopped) is added to `workMs`; time spent waiting for the person is
+ * not. The tokens are the agent's own totals, as its last `turn-end` gave them.
  */
 
 /** What the run manager and the asking need from the desk. */
@@ -161,6 +167,12 @@ export function mimeOf(name: string, bytes: Uint8Array): string {
 /** The agent's current turn of a run. */
 type Turn = {
   session: AgentSession;
+  /** When the desk handed it to the agent (ms). */
+  begunAt: number;
+  /** When its `turn-end` arrived (ms), or null. */
+  endAt: number | null;
+  /** Its working time has been added to the run's. */
+  counted: boolean;
   /** Its `turn-end` has come (or it ended without one). */
   ended: boolean;
   /** What was said after the turn ended but before the run had settled: said by resuming. */
@@ -274,6 +286,7 @@ export class Runs {
       summary: null,
       error: null,
       costUsd: null,
+      usage: noUsage(),
       startedAt: new Date().toISOString(),
       endedAt: null,
     };
@@ -326,6 +339,7 @@ export class Runs {
         turn.stopped = true;
         turn.session.stop();
         this.turns.delete(id);
+        this.worked(record, turn);
       }
       this.line(id, "note", "Stopped.");
       const run = this.settle(record, { state: "stopped" });
@@ -389,9 +403,15 @@ export class Runs {
   async close(): Promise<void> {
     this.closing = true;
     clearInterval(this.timer);
-    for (const turn of this.turns.values()) {
+    for (const [id, turn] of this.turns) {
       turn.stopped = true;
       turn.session.stop();
+      // The time it worked is kept with the run, which is found waiting when the desk starts.
+      const record = this.ctx.store.run(id);
+      if (record && !turn.counted) {
+        this.worked(record, turn);
+        this.ctx.store.putRun(record);
+      }
     }
     const pending = [...this.gone.values(), ...this.locks.values(), ...this.hubQueue.values()];
     await Promise.race([
@@ -409,6 +429,7 @@ export class Runs {
     const { run, memo } = record;
     const adapter = this.ctx.agents.get(run.agent);
     let session: AgentSession;
+    const begunAt = Date.now();
     try {
       if (!adapter) throw new Error(`There is no agent called ${run.agent}.`);
       session = adapter.start({
@@ -425,8 +446,20 @@ export class Runs {
       void this.locked(run.id, () => this.turnEnd(run.id, null, failure(text)));
       return;
     }
-    const turn: Turn = { session, ended: false, held: [], stopped: false, gone: Promise.resolve() };
+    const turn: Turn = {
+      session,
+      begunAt,
+      endAt: null,
+      counted: false,
+      ended: false,
+      held: [],
+      stopped: false,
+      gone: Promise.resolve(),
+    };
     this.turns.set(run.id, turn);
+    // One more turn handed to the agent.
+    record.run = { ...run, usage: { ...run.usage, turns: run.usage.turns + 1 } };
+    this.save(record);
     turn.gone = this.follow(run.id, turn);
     this.gone.set(run.id, turn.gone);
     void turn.gone.then(() => {
@@ -441,6 +474,7 @@ export class Runs {
         if (turn.stopped || this.closing) continue;
         if (event.type === "turn-end") {
           turn.ended = true;
+          turn.endAt = Date.now();
           void this.locked(id, () => this.turnEnd(id, turn, event));
         } else {
           this.took(id, event);
@@ -449,12 +483,14 @@ export class Runs {
     } catch (error) {
       if (!turn.ended && !turn.stopped && !this.closing) {
         turn.ended = true;
+        turn.endAt = Date.now();
         const text = error instanceof Error ? error.message : String(error);
         void this.locked(id, () => this.turnEnd(id, turn, failure(text)));
       }
     } finally {
       if (!turn.ended && !turn.stopped && !this.closing) {
         turn.ended = true;
+        turn.endAt = Date.now();
         const why = "The agent ended without finishing its turn.";
         void this.locked(id, () => this.turnEnd(id, turn, failure(why)));
       }
@@ -491,7 +527,17 @@ export class Runs {
     if (turn) this.turns.delete(id);
     const record = this.record(id);
     if (record.run.state !== "running") return;
-    if (end.costUsd !== null) record.run = { ...record.run, costUsd: end.costUsd };
+    if (turn) this.worked(record, turn);
+    const { usage } = record.run;
+    record.run = {
+      ...record.run,
+      costUsd: end.costUsd ?? record.run.costUsd,
+      usage: {
+        ...usage,
+        tokensIn: end.tokensIn ?? usage.tokensIn,
+        tokensOut: end.tokensOut ?? usage.tokensOut,
+      },
+    };
 
     if (turn && turn.held.length > 0 && !end.error) {
       // The person spoke as the turn ended: the agent hears it before anything is settled.
@@ -553,7 +599,7 @@ export class Runs {
     if (this.closing) return run;
     const fresh = this.record(run.id);
     fresh.memo = memo;
-    fresh.run = { ...fresh.run, costUsd: run.costUsd };
+    fresh.run = { ...fresh.run, costUsd: run.costUsd, usage: run.usage };
     const missing = proofs.filter((proof) => !proof.ok).map((proof) => proofNames[proof.kind]);
     if (missing.length === 0) return this.settle(fresh, { state: "done", proofs, summary });
     if (fresh.run.state !== "needs-proof") {
@@ -562,8 +608,8 @@ export class Runs {
     return this.settle(fresh, { state: "needs-proof", proofs, summary });
   }
 
-  /** Hands a file back: uploads it to the hub. Its file id, or null. */
-  private async upload(id: string, path: string): Promise<string | null> {
+  /** Hands a file back: uploads it to the hub. Its file id and name, or null. */
+  private async upload(id: string, path: string): Promise<{ id: string; name: string } | null> {
     const name = basename(path);
     try {
       const bytes = readFileSync(path);
@@ -573,7 +619,7 @@ export class Runs {
       }
       const file = await this.ctx.hub().upload(name, bytes, mimeOf(name, bytes));
       this.line(id, "note", `Handed back: ${name}.`);
-      return file.id;
+      return { id: file.id, name: file.name };
     } catch (error) {
       const text = error instanceof Error ? error.message : String(error);
       this.line(id, "error", `${name} could not be handed back: ${text}`);
@@ -588,6 +634,7 @@ export class Runs {
       previous.stopped = true;
       previous.session.stop();
       this.turns.delete(record.run.id);
+      this.worked(record, previous);
     }
     // The last turn's process has gone before the next begins.
     await this.gone.get(record.run.id);
@@ -689,19 +736,34 @@ export class Runs {
     }
     if (task.status !== "running") return;
     const outcome = run.state as "done" | "failed" | "stopped";
+    // Every ending tells the sender what the run took: the proofs as far as they were checked, the
+    // numbers, the agent's name and the times.
     ctx.took(
       await hub.finish(task.id, {
         outcome,
         summary:
           outcome === "done" ? (run.summary ?? "") : outcome === "failed" ? (run.error ?? "") : "",
-        proofs: outcome === "done" ? run.proofs : [],
+        proofs: run.proofs,
         costUsd: run.costUsd,
         model: run.model,
+        usage: run.usage,
+        agent: ctx.agents.get(run.agent)?.name ?? run.agent,
+        startedAt: run.startedAt,
+        endedAt: run.endedAt,
       }),
     );
   }
 
   // ── keeping ───────────────────────────────────────────────────────────────
+
+  /** Adds a turn's working time to the run, once: from being handed over to its end, or now. */
+  private worked(record: RunRecord, turn: Turn): void {
+    if (turn.counted) return;
+    turn.counted = true;
+    const ms = Math.max(0, Math.round((turn.endAt ?? Date.now()) - turn.begunAt));
+    const { usage } = record.run;
+    record.run = { ...record.run, usage: { ...usage, workMs: usage.workMs + ms } };
+  }
 
   private record(id: string): RunRecord {
     const record = this.ctx.store.run(id);
@@ -759,5 +821,13 @@ export class Runs {
 }
 
 function failure(error: string): AgentEvent & { type: "turn-end" } {
-  return { type: "turn-end", finalText: "", denied: [], costUsd: null, error };
+  return {
+    type: "turn-end",
+    finalText: "",
+    denied: [],
+    costUsd: null,
+    tokensIn: null,
+    tokensOut: null,
+    error,
+  };
 }

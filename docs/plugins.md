@@ -112,7 +112,7 @@ noted; an empty body counts as none. Errors are `{ "error": string }`:
 - 409: `{ "error": "not joined" }` from the me, tasks, files and ask routes before the desk has
   joined a hub; `already joined` from `POST /api/join` after; a name that is taken; a run move
   its state does not allow (below); a question while the last is still being answered; a plugin
-  folder that is listed already.
+  folder that is listed already; a note on a task whose run has not ended.
 - 502: the hub cannot be reached, or did not answer in time.
 - 503: the desk is closing: `execute` and `ask` start no agent then.
 
@@ -131,6 +131,7 @@ Other answers from the hub (401, 413) are passed on as they came.
 | `POST /api/tasks/:id/revise` | `{ title, prompt?, done, fileIds? }` | `Task` |
 | `POST /api/tasks/:id/withdraw` | | `Task` |
 | `POST /api/tasks/:id/reject` | `{ reason }` | `Task` |
+| `PUT /api/tasks/:id/note` | `{ note }` | `Task`: the receiver's one line on the result, once the run has ended |
 | `POST /api/files?name=<name>` | raw bytes (any content type, at most 25 MB) | `FileRef`, from the hub |
 | `GET /api/files/:id` | | the bytes, with the hub's content type |
 | `POST /api/tasks/:id/execute` | `{ prompt, folder, agent?, model?, permission? }` | `Run`: the task runs (below) |
@@ -175,6 +176,14 @@ Notes:
   Each folder must be an absolute path to a folder that exists (400 otherwise); repeats are dropped.
   Each plugin's `path` must be absolute (400 otherwise); the plugins are loaded, switched and
   dropped to match at once, as the plugins routes do.
+- `PUT /api/tasks/:id/note`: the person a task was sent to writes the sender one line (200
+  characters at most, no line break; "" takes it away) once the task is `done`, `failed` or
+  `stopped`. It is kept as the task's `result.note`, and both desks hear the task again. 403 for
+  the sender, 409 in any other status (passed on from the hub).
+- A task's `result` is set when its run ends, whatever the ending: `summary` (the agent's, for
+  `done`; "" otherwise), `proofs` (as far as they were checked; a file handed back has its `name`),
+  `costUsd`, `model`, `usage` (below), `agent` (the agent's name as shown, "Claude Code"),
+  `startedAt`, `endedAt` and `note`.
 - `GET /api/folders`: `under` defaults to the home folder; a relative path is read from the home
   folder. `folders` holds names (not paths) of the folders inside it, sorted by name, without files
   and without names that begin with a dot. `parent` is null at the top. A path that is not a
@@ -204,8 +213,14 @@ show which are missing), `done`, `failed` (its `error` says why) or `stopped`.
   minutes, and when its link with the hub is back (a file that could not be handed back while
   the hub was away is handed back then). `done` declares the run done with the proofs it has
   (409 unless `needs-proof` or `needs-input`).
+- A run's `usage` is what it measured: `workMs`, the time the agent spent working (each turn from
+  the moment the desk handed it over until it ended or was stopped, added up; time waiting for me
+  is not in it), `turns` (the turns handed to the agent), and `tokensIn` and `tokensOut`, the
+  agent's totals for the run (null when it reports none; Codex gives no cost but does give
+  tokens).
 - The hub is told each change: the task's `needs` while the run waits for me, and its outcome,
-  summary, proofs, cost and model when it ends. `say`, `stop`, `permit`, `check` and `done` answer
+  summary, proofs, cost, model, usage, the agent's name and the times when it ends (done, failed
+  or stopped). `say`, `stop`, `permit`, `check` and `done` answer
   once the hub has been told (or could not be: the run's log then has an `error` line, and the
   desk tells it again when its link with the hub is back).
 - Log lines (`LogLine`): `agent` (its words), `tool` (a tool and what it was given, one line),

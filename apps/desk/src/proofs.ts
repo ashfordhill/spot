@@ -83,8 +83,8 @@ export type ProofContext = {
   folder: string;
   /** Folders a handed-back file may be in. */
   roots: string[];
-  /** Uploads the file to the hub; its id, or null when it could not be. */
-  upload(path: string): Promise<string | null>;
+  /** Uploads the file to the hub; its id and name, or null when it could not be. */
+  upload(path: string): Promise<{ id: string; name: string } | null>;
   /** Says something about a proof in the run's log. */
   note(text: string): void;
 };
@@ -135,8 +135,8 @@ export async function checkProofs(
             context.note(`Not handed back: ${path} is not a file in the run's folder or out/.`);
             continue;
           }
-          const id = await context.upload(full);
-          if (id) uploaded.push({ kind, value: id, ok: true });
+          const file = await context.upload(full);
+          if (file) uploaded.push({ kind, value: file.id, ok: true, name: file.name });
         }
         proofs.push(...(uploaded.length > 0 ? uploaded : [{ kind, value: "", ok: false }]));
         break;

@@ -95,7 +95,16 @@ describe("the demo's examples", () => {
       stopped: 1,
     });
     const handedBack = runs.find((run) => run.title === "Write the release notes for 3.1");
-    expect(handedBack?.proofs).toEqual([{ kind: "file", value: expect.any(String), ok: true }]);
+    expect(handedBack?.proofs).toEqual([
+      { kind: "file", value: expect.any(String), ok: true, name: "result.txt" },
+    ]);
+    // Its receipt has Ash's line to Mo, and the numbers the scripted agent gives.
+    const task = await get<Task>(ashUrl, `/api/tasks/${handedBack?.taskId}`);
+    expect(task.result).toMatchObject({
+      note: "Notes are in the file. The upgrade guide still needs a human.",
+      agent: "Scripted agent",
+      usage: { turns: 1, tokensIn: 1200, tokensOut: 300 },
+    });
     expect(runs.find((run) => run.state === "needs-permission")?.permission).toBe("ask");
     // Every run is the scripted agent's.
     expect(new Set(runs.map((run) => run.agent))).toEqual(new Set(["fake"]));

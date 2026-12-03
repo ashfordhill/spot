@@ -3,6 +3,7 @@ import {
   type FinishBody,
   type JoinBody,
   type JoinResult,
+  type NoteBody,
   type PatchMeBody,
   Person,
   type ProgressBody,
@@ -57,6 +58,8 @@ export class HubClient {
   start = (id: string, body: StartBody) => this.move(id, "start", body);
   progress = (id: string, body: ProgressBody) => this.move(id, "progress", body);
   finish = (id: string, body: FinishBody) => this.move(id, "finish", body);
+  note = (id: string, body: NoteBody) =>
+    this.call<Task>("PUT", `/tasks/${encodeURIComponent(id)}/note`, body);
 
   /** `POST /files?name=`: the bytes as they are, with their own content type. */
   async upload(name: string, bytes: Uint8Array, mime: string): Promise<FileRef> {

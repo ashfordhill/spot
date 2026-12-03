@@ -7,6 +7,7 @@ import {
   DeskJoinBody,
   type DeskState,
   ExecuteBody,
+  NoteBody,
   PatchMeBody,
   PermitBody,
   type Person,
@@ -343,6 +344,11 @@ export async function buildDesk(options: DeskOptions): Promise<FastifyInstance> 
 
     joined.post<WithId>("/api/tasks/:id/reject", async (request) =>
       took(await hub().reject(request.params.id, parse(RejectBody, request.body))),
+    );
+
+    // The receiver's one line to the sender once the run has ended: passed on to the hub.
+    joined.put<WithId>("/api/tasks/:id/note", async (request) =>
+      took(await hub().note(request.params.id, parse(NoteBody, request.body))),
     );
 
     joined.post<WithId>("/api/tasks/:id/execute", async (request) =>

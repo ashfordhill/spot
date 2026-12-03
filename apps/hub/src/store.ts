@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import type { Avatar, FileRef, Person, Task } from "@spot/core";
+import { type Avatar, type FileRef, lastStart, type Person, Task } from "@spot/core";
 
 /*
  * The hub's records (design section 5): `hub.db` in the home folder, file bytes at `files/<id>`.
@@ -49,7 +49,30 @@ const toPerson = (row: Row): Person => ({
   joinedAt: String(row.joined_at),
 });
 
-const toTask = (row: Row): Task => JSON.parse(String(row.body)) as Task;
+/**
+ * A task as kept. One kept before unit S12 has no usage, agent or note in its result (the schema's
+ * defaults fill them) and no times: those are its last start and its last change. One that does not
+ * fit the schema at all is given as it was kept.
+ */
+export function readTask(body: string): Task {
+  const kept = JSON.parse(body) as Task;
+  const result = kept.result as Partial<NonNullable<Task["result"]>> | null;
+  const filled =
+    result && (result.startedAt === undefined || result.endedAt === undefined)
+      ? {
+          ...kept,
+          result: {
+            ...result,
+            startedAt: result.startedAt ?? lastStart(kept),
+            endedAt: result.endedAt ?? kept.updatedAt,
+          },
+        }
+      : kept;
+  const parsed = Task.safeParse(filled);
+  return parsed.success ? parsed.data : kept;
+}
+
+const toTask = (row: Row): Task => readTask(String(row.body));
 
 const toFile = (row: Row): FileRef => ({
   id: String(row.id),

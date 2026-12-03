@@ -3,6 +3,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { defaultAvatar, type FileRef, type JoinResult, type Person, type Task } from "@spot/core";
 import type { FastifyInstance } from "fastify";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -22,7 +23,7 @@ afterEach(async () => {
   rmSync(home, { recursive: true, force: true });
 });
 
-type Method = "GET" | "POST" | "PATCH";
+type Method = "GET" | "POST" | "PATCH" | "PUT";
 type Who = { token: string; person: Person };
 
 async function joinHub(name: string): Promise<Who> {
@@ -249,12 +250,17 @@ describe("the life of a task", () => {
       { kind: "pr-open", value: "https://github.com/acme/feed/pull/12", ok: true },
       { kind: "link", value: "https://ci.example.com/9", ok: true },
     ];
+    const usage = { workMs: 72_000, turns: 3, tokensIn: 48_210, tokensOut: 2_115 };
     const finished = await call(lady, "POST", `${url}/finish`, {
       outcome: "done",
       summary: "Added the limiter and its tests.",
       proofs,
       costUsd: 0.84,
       model: "opus-5-5",
+      usage,
+      agent: "Claude Code",
+      startedAt: "2026-12-03T13:51:00.000Z",
+      endedAt: "2026-12-03T14:05:00.000Z",
     });
     expect(finished.statusCode).toBe(200);
 
@@ -269,6 +275,11 @@ describe("the life of a task", () => {
         proofs,
         costUsd: 0.84,
         model: "opus-5-5",
+        usage,
+        agent: "Claude Code",
+        startedAt: "2026-12-03T13:51:00.000Z",
+        endedAt: "2026-12-03T14:05:00.000Z",
+        note: "",
       },
     });
     expect(task.events.map(({ kind, by, text }) => ({ kind, by, text }))).toEqual([
@@ -295,13 +306,40 @@ describe("the life of a task", () => {
     const failed = await call(lady, "POST", `${url}/finish`, {
       outcome: "failed",
       summary: "The tests would not run.",
+      costUsd: 0.03,
+      usage: { workMs: 9_000, turns: 1, tokensIn: 1200, tokensOut: 300 },
+      agent: "Scripted agent",
     });
-    expect(failed.json()).toMatchObject({ status: "failed", result: null });
+    // A failed run has a result too: no summary (the reason is the event's), the numbers.
+    expect(failed.json()).toMatchObject({
+      status: "failed",
+      result: {
+        summary: "",
+        proofs: [],
+        costUsd: 0.03,
+        usage: { workMs: 9_000, turns: 1, tokensIn: 1200, tokensOut: 300 },
+        agent: "Scripted agent",
+        note: "",
+      },
+    });
     await call(lady, "POST", `${url}/start`, { runPrompt: "Try again." });
     const stopped = (
       await call(lady, "POST", `${url}/finish`, { outcome: "stopped" })
     ).json<Task>();
     expect(stopped.status).toBe("stopped");
+    // Left out, the numbers are none and the times are the last start and the finish.
+    const restarted = stopped.events.findLast((e) => e.kind === "started")?.at;
+    expect(stopped.result).toEqual({
+      summary: "",
+      proofs: [],
+      costUsd: null,
+      model: null,
+      usage: { workMs: 0, turns: 0, tokensIn: null, tokensOut: null },
+      agent: "",
+      startedAt: restarted,
+      endedAt: stopped.updatedAt,
+      note: "",
+    });
     expect(stopped.events.map((e) => e.kind)).toEqual([
       "sent",
       "started",
@@ -375,6 +413,130 @@ describe("forbidden moves", () => {
     expectError(await call(lady, "POST", `${url}/start`, {}), 400);
     expectError(await call(bob, "POST", `${url}/revise`, { ...revision, title: "" }), 400);
     expect((await call(bob, "GET", url)).json()).toEqual(task);
+  });
+});
+
+describe("the note", () => {
+  let bob: Who;
+  let lady: Who;
+  let key: Who;
+  let task: Task;
+  let url: string;
+  beforeEach(async () => {
+    bob = await joinHub("BobBobber");
+    lady = await joinHub("Lady Allady");
+    key = await joinHub("Keymaster99");
+    task = await send(bob, lady);
+    url = `/tasks/${task.id}`;
+  });
+  const note = (who: Who, text: string) => call(who, "PUT", `${url}/note`, { note: text });
+
+  it("the receiver writes one line once the run has ended: done, failed or stopped", async () => {
+    for (const outcome of ["done", "failed", "stopped"] as const) {
+      const one = await send(bob, lady);
+      await call(lady, "POST", `/tasks/${one.id}/start`, { runPrompt: "" });
+      await call(lady, "POST", `/tasks/${one.id}/finish`, { outcome, summary: "Why." });
+      const res = await call(lady, "PUT", `/tasks/${one.id}/note`, {
+        note: "  Notes are in the file. The upgrade guide still needs a human.  ",
+      });
+      expect(res.statusCode).toBe(200);
+      const read = (await call(bob, "GET", `/tasks/${one.id}`)).json<Task>();
+      expect(read).toEqual(res.json());
+      expect(read).toMatchObject({
+        status: outcome,
+        result: { note: "Notes are in the file. The upgrade guide still needs a human." },
+      });
+      // No event is added for it; the task has changed.
+      expect(read.events.map((e) => e.kind)).toEqual(["sent", "started", outcome]);
+    }
+  });
+
+  it("is written again, or taken away with an empty line", async () => {
+    await call(lady, "POST", `${url}/start`, { runPrompt: "" });
+    await call(lady, "POST", `${url}/finish`, { outcome: "done", summary: "Did it." });
+    await note(lady, "First.");
+    expect((await note(lady, "Second.")).json<Task>().result?.note).toBe("Second.");
+    expect((await note(lady, "")).json<Task>().result?.note).toBe("");
+  });
+
+  it("is the receiver's alone: 403 for the sender, 404 for anyone else", async () => {
+    await call(lady, "POST", `${url}/start`, { runPrompt: "" });
+    await call(lady, "POST", `${url}/finish`, { outcome: "done", summary: "Did it." });
+    expectError(await note(bob, "From the sender."), 403);
+    expectError(await note(key, "From nobody."), 404);
+    expect((await call(bob, "GET", url)).json<Task>().result?.note).toBe("");
+  });
+
+  it("is refused (409) while the task waits or runs, or is sent back", async () => {
+    expectError(await note(lady, "Too soon."), 409);
+    await call(lady, "POST", `${url}/start`, { runPrompt: "" });
+    expectError(await note(lady, "Still too soon."), 409);
+    await call(lady, "POST", `${url}/finish`, { outcome: "failed", summary: "No." });
+    await call(lady, "POST", `${url}/reject`, { reason: "Not mine after all." });
+    expectError(await note(lady, "Sent back."), 409);
+  });
+
+  it("is one line of 200 characters at most (400)", async () => {
+    await call(lady, "POST", `${url}/start`, { runPrompt: "" });
+    await call(lady, "POST", `${url}/finish`, { outcome: "done", summary: "Did it." });
+    expectError(await note(lady, "x".repeat(201)), 400);
+    expectError(await note(lady, "one\ntwo"), 400);
+    expectError(await call(lady, "PUT", `${url}/note`, {}), 400);
+    expect((await note(lady, "x".repeat(200))).statusCode).toBe(200);
+  });
+});
+
+describe("tasks kept before unit S12", () => {
+  it("an old done task still loads: no usage, agent or note; the times of its events", async () => {
+    const bob = await joinHub("BobBobber");
+    const lady = await joinHub("Lady Allady");
+    const at = (minute: number) => `2026-12-02T10:${String(minute).padStart(2, "0")}:00.000Z`;
+    const old = {
+      id: randomUUID(),
+      from: bob.person.id,
+      to: lady.person.id,
+      title: "Add the health endpoint",
+      prompt: "",
+      done: { text: "GET /health answers 200.", proofs: ["file"] },
+      files: [],
+      status: "done",
+      needs: null,
+      runPrompt: "",
+      result: {
+        summary: "Added it.",
+        proofs: [{ kind: "file", value: randomUUID(), ok: true }],
+        costUsd: 0.06,
+        model: "opus",
+      },
+      costUsd: 0.06,
+      events: [
+        { at: at(0), by: bob.person.id, kind: "sent", text: "" },
+        { at: at(1), by: lady.person.id, kind: "started", text: "" },
+        { at: at(15), by: lady.person.id, kind: "done", text: "" },
+      ],
+      createdAt: at(0),
+      updatedAt: at(15),
+    };
+    // Written into hub.db as the hub of an earlier unit kept it.
+    const db = new DatabaseSync(join(home, "hub.db"));
+    db.prepare(
+      "INSERT INTO tasks (id, from_id, to_id, status, body, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
+    ).run(old.id, old.from, old.to, old.status, JSON.stringify(old), old.updatedAt);
+    db.close();
+
+    const read = (await call(bob, "GET", `/tasks/${old.id}`)).json<Task>();
+    expect(read.result).toEqual({
+      ...old.result,
+      usage: { workMs: 0, turns: 0, tokensIn: null, tokensOut: null },
+      agent: "",
+      startedAt: at(1),
+      endedAt: at(15),
+      note: "",
+    });
+    expect((await call(lady, "GET", "/tasks")).json<Task[]>()[0]?.result?.agent).toBe("");
+    // And a note can be written on it.
+    const noted = await call(lady, "PUT", `/tasks/${old.id}/note`, { note: "Old but done." });
+    expect(noted.json<Task>().result?.note).toBe("Old but done.");
   });
 });
 
@@ -465,9 +627,13 @@ describe("files", () => {
     const done = await call(lady, "POST", `/tasks/${task.id}/finish`, {
       outcome: "done",
       summary: "Wrote it.",
-      proofs: [{ kind: "file", value: out.id, ok: true }],
+      proofs: [{ kind: "file", value: out.id, ok: true, name: "something-else.md" }],
     });
     expect(done.statusCode).toBe(200);
+    // The file's name is the hub's own record of it.
+    expect(done.json<Task>().result?.proofs).toEqual([
+      { kind: "file", value: out.id, ok: true, name: "report.md" },
+    ]);
     expect((await call(bob, "GET", `/files/${out.id}`)).body).toBe("# Report");
     expectError(await call(key, "GET", `/files/${out.id}`), 403);
   });
@@ -563,6 +729,19 @@ describe("the event stream", () => {
     await call(lady, "POST", `/tasks/${task.id}/reject`, { reason: "Not mine." });
     const [moved] = await readUntil(bobStream, (s) => s.event === "task");
     expect(moved?.data).toMatchObject({ id: task.id, status: "rejected" });
+
+    // So is a note, by both people.
+    const other = await send(bob, lady);
+    await call(lady, "POST", `/tasks/${other.id}/start`, { runPrompt: "" });
+    await call(lady, "POST", `/tasks/${other.id}/finish`, { outcome: "done" });
+    await call(lady, "PUT", `/tasks/${other.id}/note`, { note: "All yours." });
+    const noted = (s: Seen) => s.event === "task" && (s.data as Task).result?.note === "All yours.";
+    const [bobHeard, ladyHeard] = await Promise.all([
+      readUntil(bobStream, noted),
+      readUntil(ladyStream, noted),
+    ]);
+    expect(bobHeard.at(-1)?.data).toMatchObject({ id: other.id });
+    expect(ladyHeard.at(-1)?.data).toMatchObject({ id: other.id });
     stop.abort();
   });
 });

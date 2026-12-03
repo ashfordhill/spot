@@ -23,6 +23,11 @@ import type {
  *
  * `--permission-prompts none` makes anything that would ask be refused at once and listed in the
  * result's `permission_denials`, so permissions are settled between turns (design section 11.6).
+ *
+ * Tokens (unit S12, seen with 2.1.332 and haiku): a `result`'s `usage` is that turn's alone, while
+ * its `modelUsage` (one entry a model) and `total_cost_usd` are the session's totals, carried over a
+ * `--resume`. The turn's end gives the session's totals: from `modelUsage`, or, from a Claude Code
+ * that has none, the `usage` of each result added up (in this process only).
  */
 
 /** How long a message sent during a turn may take to show up before the turn counts as ended. */
@@ -143,17 +148,65 @@ export function parseClaudeLine(line: string): AgentEvent[] {
     const denials = Array.isArray(message.permission_denials) ? message.permission_denials : [];
     const isError = message.is_error === true;
     const finalText = text(message.result);
+    // The session's totals; without them, this turn's (the adapter adds those up).
+    const tokens = sessionTokens(message) ?? turnTokens(message);
     return [
       {
         type: "turn-end",
         finalText: isError ? "" : finalText,
         denied: denials.map(refusal).filter((one): one is Refusal => one !== null),
         costUsd: typeof message.total_cost_usd === "number" ? message.total_cost_usd : null,
+        tokensIn: tokens?.tokensIn ?? null,
+        tokensOut: tokens?.tokensOut ?? null,
         error: isError ? finalText || text(message.subtype) || "Claude Code gave an error." : null,
       },
     ];
   }
   return [];
+}
+
+type Tokens = { tokensIn: number; tokensOut: number };
+const num = (value: unknown): number => (typeof value === "number" && value > 0 ? value : 0);
+
+/**
+ * The session's tokens so far from a `result`'s `modelUsage`: in is input + cache written + cache
+ * read, out is output, over every model. Null when it has no `modelUsage`.
+ */
+export function sessionTokens(result: Json): Tokens | null {
+  const models = result.modelUsage;
+  if (!isObject(models)) return null;
+  let tokensIn = 0;
+  let tokensOut = 0;
+  for (const used of Object.values(models)) {
+    if (!isObject(used)) continue;
+    tokensIn +=
+      num(used.inputTokens) + num(used.cacheCreationInputTokens) + num(used.cacheReadInputTokens);
+    tokensOut += num(used.outputTokens);
+  }
+  return { tokensIn, tokensOut };
+}
+
+/** One turn's tokens from a `result`'s `usage`; null when it has none. */
+export function turnTokens(result: Json): Tokens | null {
+  const usage = result.usage;
+  if (!isObject(usage)) return null;
+  return {
+    tokensIn:
+      num(usage.input_tokens) +
+      num(usage.cache_creation_input_tokens) +
+      num(usage.cache_read_input_tokens),
+    tokensOut: num(usage.output_tokens),
+  };
+}
+
+/** Does this `result` line carry the session's totals (`modelUsage`)? */
+export function hasSessionTokens(line: string): boolean {
+  try {
+    const message: unknown = JSON.parse(line);
+    return isObject(message) && isObject(message.modelUsage);
+  } catch {
+    return false;
+  }
 }
 
 /** How many turns are still queued after a `result` line (0 when it does not say). */
@@ -217,6 +270,8 @@ export function claudeCode(command = "claude"): AgentAdapter {
       let last: (AgentEvent & { type: "turn-end" }) | null = null;
       let fallback: NodeJS.Timeout | null = null;
       const denied: Refusal[] = [];
+      /** Each turn's tokens added up, for a Claude Code whose results give no session totals. */
+      const added = { tokensIn: 0, tokensOut: 0 };
 
       const finish = () => {
         if (ended || !last) return;
@@ -249,7 +304,13 @@ export function claudeCode(command = "claude"): AgentAdapter {
           for (const one of event.denied) {
             if (!denied.some((d) => d.tool === one.tool && d.input === one.input)) denied.push(one);
           }
-          last = { ...event, denied: [...denied] };
+          let tokens = { tokensIn: event.tokensIn, tokensOut: event.tokensOut };
+          if (!hasSessionTokens(line) && event.tokensIn !== null && event.tokensOut !== null) {
+            added.tokensIn += event.tokensIn;
+            added.tokensOut += event.tokensOut;
+            tokens = { ...added };
+          }
+          last = { ...event, ...tokens, denied: [...denied] };
           if ((waiting.length === 0 && queuedTurns(line) === 0) || results >= written) finish();
           // A message that never shows up must not hold the turn open for ever.
           else fallback = setTimeout(finish, TAKE_IN_MS);
@@ -263,7 +324,15 @@ export function claudeCode(command = "claude"): AgentAdapter {
             ? `Claude Code could not be started: ${exit.error.message}`
             : `Claude Code ended without finishing (${exit.signal ?? `exit ${exit.code}`}). ${oneLine(proc.stderr()).slice(-500)}`.trim();
           events.push(
-            last ?? { type: "turn-end", finalText: "", denied, costUsd: null, error: why },
+            last ?? {
+              type: "turn-end",
+              finalText: "",
+              denied,
+              costUsd: null,
+              tokensIn: null,
+              tokensOut: null,
+              error: why,
+            },
           );
         }
         events.end();

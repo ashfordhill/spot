@@ -11,9 +11,11 @@ import {
   parseClaudeLine,
   queuedTurns,
   replayedTexts,
+  sessionTokens,
+  turnTokens,
 } from "./claude-code.ts";
 import { codex, codexArgs, parseCodexLines, unwrap } from "./codex.ts";
-import { summaryOf } from "./fake.ts";
+import { fakeAgent, summaryOf } from "./fake.ts";
 import type { AgentEvent, AgentSession, StartOptions } from "./types.ts";
 
 /*
@@ -98,9 +100,40 @@ describe("reading Claude Code", () => {
         finalText: expect.stringContaining("SPOT: done"),
         denied: [],
         costUsd: 0.0032854900000000003,
+        // These lines were recorded with their usage cut out.
+        tokensIn: null,
+        tokensOut: null,
         error: null,
       },
     ]);
+  });
+
+  it("gives the session's tokens so far: from modelUsage, not the turn's own usage", () => {
+    // Three turns of one session (unit S12): the second and third resumed, the third told
+    // something during the turn. Each result's usage is that turn's; modelUsage is the total.
+    const ends = recorded.tokens.map((line) => parseClaudeLine(line).at(-1));
+    expect(
+      ends.map((end) => end && end.type === "turn-end" && [end.tokensIn, end.tokensOut]),
+    ).toEqual([
+      [4 + 13_560 + 34_910, 172],
+      [6 + 14_094 + 60_309, 176],
+      [10 + 16_592 + 112_227, 381],
+    ]);
+    // The turn's own usage alone would have given less than the first turn for the second.
+    const second = JSON.parse(recorded.tokens[1] ?? "{}");
+    expect(turnTokens(second)).toEqual({ tokensIn: 2 + 534 + 25_399, tokensOut: 4 });
+    expect(sessionTokens(second)).toEqual({ tokensIn: 74_409, tokensOut: 176 });
+    // Every model counts.
+    expect(
+      sessionTokens({
+        modelUsage: {
+          "claude-haiku-5-5": { inputTokens: 1, cacheReadInputTokens: 2, outputTokens: 3 },
+          "claude-sonnet-5-5": { inputTokens: 10, cacheCreationInputTokens: 20, outputTokens: 30 },
+        },
+      }),
+    ).toEqual({ tokensIn: 33, tokensOut: 33 });
+    expect(sessionTokens({})).toBeNull();
+    expect(turnTokens({})).toBeNull();
   });
 
   it("lists what was refused", () => {
@@ -149,7 +182,15 @@ describe("reading Claude Code", () => {
         '{"type":"result","subtype":"error_max_turns","is_error":true,"result":"","total_cost_usd":0.2}',
       ),
     ).toEqual([
-      { type: "turn-end", finalText: "", denied: [], costUsd: 0.2, error: "error_max_turns" },
+      {
+        type: "turn-end",
+        finalText: "",
+        denied: [],
+        costUsd: 0.2,
+        tokensIn: null,
+        tokensOut: null,
+        error: "error_max_turns",
+      },
     ]);
   });
 });
@@ -177,9 +218,24 @@ describe("reading Codex", () => {
           "SPOT: done\nSUMMARY: Created `hello.txt` and verified it contains the single word `spot`.",
         denied: [],
         costUsd: null,
+        tokensIn: 52_589,
+        tokensOut: 183,
         error: null,
       },
     ]);
+  });
+
+  it("gives the thread's tokens so far, which a resumed turn carries on (unit S12)", () => {
+    const ends = recorded.codexTokens.map((turn) => parseCodexLines(turn).at(-1));
+    expect(ends).toEqual([
+      expect.objectContaining({ type: "turn-end", tokensIn: 17_067, tokensOut: 5 }),
+      expect.objectContaining({ type: "turn-end", tokensIn: 34_151, tokensOut: 10 }),
+    ]);
+    // A turn with no usage, or with none of the numbers, gives null.
+    expect(parseCodexLines(['{"type":"turn.completed"}']).at(-1)).toMatchObject({
+      tokensIn: null,
+      tokensOut: null,
+    });
   });
 
   it("reads file changes, failures and errors", () => {
@@ -192,7 +248,15 @@ describe("reading Codex", () => {
       ]),
     ).toEqual([
       { type: "tool", text: "Edit /w/a.ts, /w/b.ts" },
-      { type: "turn-end", finalText: "", denied: [], costUsd: null, error: "usage limit reached" },
+      {
+        type: "turn-end",
+        finalText: "",
+        denied: [],
+        costUsd: null,
+        tokensIn: null,
+        tokensOut: null,
+        error: "usage limit reached",
+      },
     ]);
     expect(unwrap(`/bin/bash -lc 'echo '\\''hi'\\'''`)).toBe("echo 'hi'");
     expect(unwrap("git status")).toBe("git status");
@@ -415,9 +479,28 @@ describe("driving Claude Code", () => {
         finalText: "Second.",
         denied: [{ tool: "Bash", input: "git push" }],
         costUsd: 0.02,
+        tokensIn: null,
+        tokensOut: null,
         error: null,
       },
     ]);
+  });
+
+  it("adds up each turn's tokens when its results give no session totals", async () => {
+    const usage = (input: number, output: number) => ({
+      usage: { input_tokens: input, cache_read_input_tokens: 100, output_tokens: output },
+    });
+    plan([
+      { out: init },
+      { read: true, replay: true },
+      { sleep: 150 },
+      { out: result("First.", usage(5, 7)) },
+      { read: true, replay: true },
+      { out: result("Second.", usage(1, 2)) },
+    ]);
+    const session = claudeCode(command).start(here());
+    const events = await collect(session, () => session.send("And then?"));
+    expect(events.at(-1)).toMatchObject({ type: "turn-end", tokensIn: 206, tokensOut: 9 });
   });
 
   it("stops at once: no end of turn, and the process is gone", async () => {
@@ -444,6 +527,8 @@ describe("driving Claude Code", () => {
         finalText: "",
         denied: [],
         costUsd: null,
+        tokensIn: null,
+        tokensOut: null,
         error: expect.stringContaining("Claude Code could not be started"),
       },
     ]);
@@ -470,13 +555,13 @@ describe("driving Codex", () => {
         { out: message("i0", "Working.") },
         { sleep: 150 },
         { out: message("i1", "SPOT: done\nSUMMARY: First.") },
-        { out: { type: "turn.completed", usage: {} } },
+        { out: { type: "turn.completed", usage: { input_tokens: 900, output_tokens: 40 } } },
       ],
       [
         { readAll: true },
         { out: started },
         { out: message("i0", "SPOT: done\nSUMMARY: Heard.") },
-        { out: { type: "turn.completed", usage: {} } },
+        { out: { type: "turn.completed", usage: { input_tokens: 1900, output_tokens: 70 } } },
       ],
     );
     const session = codex(command).start({ ...here(), model: "gpt-6.2-sol" });
@@ -491,6 +576,9 @@ describe("driving Codex", () => {
         finalText: "SPOT: done\nSUMMARY: Heard.",
         denied: [],
         costUsd: null,
+        // The resumed thread's totals.
+        tokensIn: 1900,
+        tokensOut: 70,
         error: null,
       },
     ]);
@@ -523,6 +611,8 @@ describe("driving Codex", () => {
         finalText: "",
         denied: [],
         costUsd: null,
+        tokensIn: null,
+        tokensOut: null,
         error: expect.stringContaining("Not logged in."),
       },
     ]);
@@ -567,6 +657,27 @@ const recorded = {
     '{"type":"assistant","message":{"model":"claude-haiku-5-5","role":"assistant","content":[{"type":"text","text":"`when.txt` now exists and contains:\\n\\n`Wed Dec  2 22:59:01 CST 2026`\\n\\n`README.md` has 1 line. That is the count `wc -l` reports, which counts newline characters. If the file has no trailing newline, it could hold one more line of text.\\n\\nSPOT: done\\nSUMMARY: `when.txt` was created by `sleep 15 && date > when.txt` and contains `Wed Dec  2 22:59:01 CST 2026`. `README.md` has 1 line."}]},"parent_tool_use_id":null,"session_id":"11334a74-2ebb-451e-bff6-7ba42cdaf914"}',
     '{"type":"result","subtype":"success","is_error":false,"result":"`when.txt` now exists and contains:\\n\\n`Wed Dec  2 22:59:01 CST 2026`\\n\\n`README.md` has 1 line. That is the count `wc -l` reports, which counts newline characters. If the file has no trailing newline, it could hold one more line of text.\\n\\nSPOT: done\\nSUMMARY: `when.txt` was created by `sleep 15 && date > when.txt` and contains `Wed Dec  2 22:59:01 CST 2026`. `README.md` has 1 line.","session_id":"11334a74-2ebb-451e-bff6-7ba42cdaf914","total_cost_usd":0.0049512,"permission_denials":[],"num_turns":3,"queued_turn_count":0,"result_index":0}',
   ],
+  /**
+   * Unit S12 (2026-12-03, Claude Code 2.1.332, haiku, permission edits): the result of each of three
+   * turns of one session, the second and third resumed, the third told something during the turn
+   * (taken into it). Cut to the fields Spot reads; the result's words are cut.
+   */
+  tokens: [
+    '{"type":"result","subtype":"success","is_error":false,"result":"apple","session_id":"c14dbbe1-8fc8-4a2e-9740-99cdcda61792","total_cost_usd":0.0031475000000000006,"usage":{"input_tokens":4,"cache_creation_input_tokens":13560,"cache_read_input_tokens":34910,"output_tokens":172},"modelUsage":{"claude-haiku-5-5":{"inputTokens":4,"outputTokens":172,"cacheReadInputTokens":34910,"cacheCreationInputTokens":13560,"costUSD":0.0031475000000000006}},"permission_denials":[],"num_turns":2,"queued_turn_count":0}',
+    '{"type":"result","subtype":"success","is_error":false,"result":"pear","session_id":"c14dbbe1-8fc8-4a2e-9740-99cdcda61792","total_cost_usd":0.0035104900000000007,"usage":{"input_tokens":2,"cache_creation_input_tokens":534,"cache_read_input_tokens":25399,"output_tokens":4},"modelUsage":{"claude-haiku-5-5":{"inputTokens":6,"outputTokens":176,"cacheReadInputTokens":60309,"cacheCreationInputTokens":14094,"costUSD":0.0035104900000000007}},"permission_denials":[],"num_turns":1,"queued_turn_count":0}',
+    '{"type":"result","subtype":"success","is_error":false,"result":"plum\\n\\nfig","session_id":"c14dbbe1-8fc8-4a2e-9740-99cdcda61792","total_cost_usd":0.0046321700000000006,"usage":{"input_tokens":4,"cache_creation_input_tokens":2498,"cache_read_input_tokens":51918,"output_tokens":205},"modelUsage":{"claude-haiku-5-5":{"inputTokens":10,"outputTokens":381,"cacheReadInputTokens":112227,"cacheCreationInputTokens":16592,"costUSD":0.0046321700000000006}},"permission_denials":[],"num_turns":2,"queued_turn_count":0}',
+  ],
+  /** Unit S12 (codex-cli 0.173.0, its default model): two turns of one thread, the second resumed. */
+  codexTokens: [
+    [
+      '{"type":"thread.started","thread_id":"01a23cbf-cb66-77b0-b99b-09ee73e1173f"}',
+      '{"type":"turn.completed","usage":{"input_tokens":17067,"cached_input_tokens":13824,"cache_write_input_tokens":0,"output_tokens":5,"reasoning_output_tokens":0}}',
+    ],
+    [
+      '{"type":"thread.started","thread_id":"01a23cbf-cb66-77b0-b99b-09ee73e1173f"}',
+      '{"type":"turn.completed","usage":{"input_tokens":34151,"cached_input_tokens":30848,"cache_write_input_tokens":0,"output_tokens":10,"reasoning_output_tokens":0}}',
+    ],
+  ],
   /** Codex, trial (a). */
   codex: [
     '{"type":"thread.started","thread_id":"01a23a45-fec7-76f1-acdc-e6c98cc0ce13"}',
@@ -602,5 +713,22 @@ describe("the scripted agent's summary", () => {
 
   it('is "Did it." when the message has none', () => {
     expect(summaryOf("Just do it.")).toBe("Did it.");
+  });
+});
+
+describe("the scripted agent's tokens", () => {
+  it("are 1200 in and 300 out for each turn of a session, so examples have numbers", async () => {
+    const agent = fakeAgent({ delayMs: 0 });
+    const ends = async (session: AgentSession) =>
+      (await collect(session)).filter((event) => event.type === "turn-end");
+    const first = await ends(agent.start({ ...base, prompt: "Do it." }));
+    expect(first).toEqual([expect.objectContaining({ tokensIn: 1200, tokensOut: 300 })]);
+    const session = (await collect(agent.start({ ...base, prompt: "Do it." }))).find(
+      (event) => event.type === "session",
+    );
+    const id = session?.type === "session" ? session.id : "";
+    expect(await ends(agent.start({ ...base, prompt: "Again.", resume: id }))).toEqual([
+      expect.objectContaining({ tokensIn: 2400, tokensOut: 600, costUsd: 0.02 }),
+    ]);
   });
 });

@@ -10,6 +10,7 @@ import {
   type FileRef,
   FinishBody,
   JoinBody,
+  NoteBody,
   PatchMeBody,
   type Person,
   ProgressBody,
@@ -247,15 +248,28 @@ export async function buildHub(options: HubOptions): Promise<FastifyInstance> {
     "/tasks/:id/finish",
     move("finish", (request) => {
       const body = parse(FinishBody, request.body);
-      // A file handed back as proof is one the receiver uploaded.
-      const fileIds = body.proofs.filter((p) => p.kind === "file" && p.value !== "");
-      uploadedBy(
-        request.me.id,
-        fileIds.map((p) => p.value),
-      );
-      return body;
+      // A file handed back as proof is one the receiver uploaded; its name is the hub's record.
+      const proofs = body.proofs.map((proof) => {
+        if (proof.kind !== "file" || proof.value === "") return proof;
+        const [file] = uploadedBy(request.me.id, [proof.value]);
+        return { ...proof, name: file?.name ?? proof.name };
+      });
+      return { ...body, proofs };
     }),
   );
+
+  // The receiver's one line to the sender, once the run has ended (design section 5).
+  app.put<WithId>("/tasks/:id/note", async (request) => {
+    const task = taskOf(request, request.params.id);
+    if (task.to !== request.me.id) {
+      throw new HttpError(403, "Only the person the task was sent to writes its note.");
+    }
+    if (!allowed(task, request.me.id, "note")) {
+      throw new HttpError(409, `A note is written once the run has ended: it is ${task.status}.`);
+    }
+    const { note } = parse(NoteBody, request.body);
+    return save(apply(task, request.me.id, "note", { note }, now()));
+  });
 
   // ── files ─────────────────────────────────────────────────────────────────
 

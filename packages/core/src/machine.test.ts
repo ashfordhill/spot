@@ -24,6 +24,19 @@ const statuses = Statuses.options;
 type Who = "sender" | "receiver";
 const personFor = { sender: SENDER, receiver: RECEIVER } as const;
 
+/** The result an ended task holds. */
+const ENDED: Task["result"] = {
+  summary: "",
+  proofs: [],
+  costUsd: 0.1,
+  model: "opus",
+  usage: { workMs: 1000, turns: 1, tokensIn: 10, tokensOut: 2 },
+  agent: "Claude Code",
+  startedAt: THEN,
+  endedAt: THEN,
+  note: "",
+};
+
 function taskIn(status: TaskStatus, overrides: Partial<Task> = {}): Task {
   return {
     id: "task-1",
@@ -36,7 +49,7 @@ function taskIn(status: TaskStatus, overrides: Partial<Task> = {}): Task {
     status,
     needs: status === "running" ? "input" : null,
     runPrompt: null,
-    result: null,
+    result: status === "done" || status === "failed" || status === "stopped" ? ENDED : null,
     costUsd: null,
     events: [{ at: THEN, by: SENDER, kind: "sent", text: "" }],
     createdAt: THEN,
@@ -70,7 +83,12 @@ const inputs: { [A in Action]: ActionInput[A] } = {
     proofs: [{ kind: "pr-open", value: "https://example.com/pr/1", ok: true }],
     costUsd: 0.84,
     model: "opus",
+    usage: { workMs: 72_000, turns: 3, tokensIn: 48_210, tokensOut: 2_115 },
+    agent: "Claude Code",
+    startedAt: "2026-12-02T11:51:00.000Z",
+    endedAt: "2026-12-02T11:59:30.000Z",
   },
+  note: { note: "  Notes are in the file.  " },
 };
 
 type Row = {
@@ -113,6 +131,7 @@ const table: Row[] = [
   },
   { action: "progress", who: "receiver", from: ["running"], to: "running", event: null },
   { action: "finish", who: "receiver", from: ["running"], to: "done", event: "done" },
+  { action: "note", who: "receiver", from: ["done", "failed", "stopped"], to: "done", event: null },
 ];
 
 const cases = table.flatMap((row) => row.from.map((status) => ({ ...row, status })));
@@ -146,7 +165,8 @@ describe("the task state machine", () => {
     expect(allowed(before, person, row.action)).toBe(true);
     const after = apply(before, person, row.action, inputs[row.action] as never, NOW);
 
-    expect(after.status).toBe(row.to);
+    // A note leaves the status as it was.
+    expect(after.status).toBe(row.action === "note" ? row.status : row.to);
     expect(after.updatedAt).toBe(NOW);
     expect(before.status).toBe(row.status); // the task given is left alone
     expect(before.events).toHaveLength(1);
@@ -182,24 +202,78 @@ describe("the task state machine", () => {
         proofs: inputs.finish.proofs,
         costUsd: 0.84,
         model: "opus",
+        usage: { workMs: 72_000, turns: 3, tokensIn: 48_210, tokensOut: 2_115 },
+        agent: "Claude Code",
+        startedAt: "2026-12-02T11:51:00.000Z",
+        endedAt: "2026-12-02T11:59:30.000Z",
+        note: "",
       },
     });
     expect(done.events.at(-1)?.text).toBe("");
+  });
 
+  it("a failed and a stopped task get a result too: no summary, the proofs, the numbers", () => {
+    const checked = [{ kind: "file" as const, value: "file-9", ok: true, name: "notes.md" }];
     for (const outcome of ["failed", "stopped"] as const) {
       const ended = apply(
         taskIn("running"),
         RECEIVER,
         "finish",
-        { ...inputs.finish, outcome, summary: "The tests would not run." },
+        { ...inputs.finish, outcome, summary: "The tests would not run.", proofs: checked },
         NOW,
       );
-      expect(ended).toMatchObject({ status: outcome, needs: null, result: null });
+      expect(ended).toMatchObject({ status: outcome, needs: null, costUsd: 0.84 });
+      expect(ended.result).toEqual({
+        summary: "",
+        proofs: checked,
+        costUsd: 0.84,
+        model: "opus",
+        usage: inputs.finish.usage,
+        agent: "Claude Code",
+        startedAt: "2026-12-02T11:51:00.000Z",
+        endedAt: "2026-12-02T11:59:30.000Z",
+        note: "",
+      });
+      // The reason stays the event's text.
       expect(ended.events.at(-1)).toMatchObject({
         kind: outcome,
         text: "The tests would not run.",
       });
     }
+  });
+
+  it("times left out of a finish are the task's last start and now", () => {
+    const started = taskIn("running", {
+      events: [
+        { at: THEN, by: SENDER, kind: "sent", text: "" },
+        { at: "2026-12-01T10:00:00.000Z", by: RECEIVER, kind: "started", text: "" },
+        { at: "2026-12-01T11:00:00.000Z", by: RECEIVER, kind: "failed", text: "No." },
+        { at: "2026-12-02T11:00:00.000Z", by: RECEIVER, kind: "started", text: "" },
+      ],
+    });
+    const ended = apply(
+      started,
+      RECEIVER,
+      "finish",
+      { ...inputs.finish, startedAt: null, endedAt: null },
+      NOW,
+    );
+    expect(ended.result).toMatchObject({ startedAt: "2026-12-02T11:00:00.000Z", endedAt: NOW });
+  });
+
+  it("note: the receiver writes one line on the result of an ended task; nothing else changes", () => {
+    const ended = apply(taskIn("running"), RECEIVER, "finish", inputs.finish, THEN);
+    const noted = apply(ended, RECEIVER, "note", inputs.note, NOW);
+    expect(noted.result).toEqual({ ...ended.result, note: "Notes are in the file." });
+    expect(noted).toMatchObject({ status: "done", updatedAt: NOW });
+    expect(noted.events).toEqual(ended.events);
+    // Written again, it is replaced; "" takes it away.
+    expect(apply(noted, RECEIVER, "note", { note: "" }, NOW).result?.note).toBe("");
+    // Not by the sender, and not on a task ended before results were kept.
+    expect(allowed(noted, SENDER, "note")).toBe(false);
+    const old = taskIn("failed", { result: null });
+    expect(allowed(old, RECEIVER, "note")).toBe(false);
+    expect(() => apply(old, RECEIVER, "note", inputs.note, NOW)).toThrow(ForbiddenMove);
   });
 
   describe("every move the table forbids", () => {
@@ -217,8 +291,9 @@ describe("the task state machine", () => {
     }
 
     it("covers every status, action and person outside the table", () => {
-      // 7 actions × 7 statuses × 3 people, less the 12 allowed rows.
-      expect(forbidden).toHaveLength(7 * 7 * 3 - cases.length);
+      // 8 actions × 7 statuses × 3 people, less the 15 allowed rows.
+      expect(cases).toHaveLength(15);
+      expect(forbidden).toHaveLength(8 * 7 * 3 - cases.length);
     });
 
     it.each(forbidden)("$action by the $who on a $status task is refused", (move) => {

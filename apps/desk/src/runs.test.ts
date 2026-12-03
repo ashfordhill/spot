@@ -119,7 +119,12 @@ async function joined(name: string, more: Partial<DeskOptions> = {}): Promise<Wh
   return { desk, me, home };
 }
 
-function call(desk: FastifyInstance, method: "GET" | "POST", url: string, payload?: object) {
+function call(
+  desk: FastifyInstance,
+  method: "GET" | "POST" | "PUT",
+  url: string,
+  payload?: object,
+) {
   return desk.inject({ method, url, ...(payload ? { payload } : {}) });
 }
 
@@ -248,11 +253,22 @@ describe("a run", () => {
     // The hub's task, as the sender sees it.
     const seenBySender = await senderSees(task.id, (t) => expect(t.status).toBe("done"));
     expect(seenBySender.runPrompt).toBe(prompt);
+    expect(done.usage).toEqual({
+      workMs: expect.any(Number),
+      turns: 1,
+      tokensIn: 1200,
+      tokensOut: 300,
+    });
     expect(seenBySender.result).toEqual({
       summary: "Every /feed route answers 429 past 60 calls a minute.",
       proofs: [],
       costUsd: 0.01,
       model: "fake-1",
+      usage: done.usage,
+      agent: "Scripted agent",
+      startedAt: done.startedAt,
+      endedAt: done.endedAt,
+      note: "",
     });
     expect(seenBySender.needs).toBeNull();
 
@@ -547,7 +563,9 @@ describe("proofs", () => {
       `put the files in ${join(bob.home, "tasks", task.id, "out")})`,
     );
     expect(readFileSync(out, "utf8")).toBe("result");
-    expect(done.proofs).toEqual([{ kind: "file", value: expect.any(String), ok: true }]);
+    expect(done.proofs).toEqual([
+      { kind: "file", value: expect.any(String), ok: true, name: "result.txt" },
+    ]);
 
     const seen = await senderSees(task.id, (t) => expect(t.status).toBe("done"));
     const fileId = seen.result?.proofs[0]?.value ?? "";
@@ -768,7 +786,15 @@ function reporting(id: string, finalText: string): AgentAdapter {
     start() {
       async function* events(): AsyncGenerator<AgentEvent> {
         yield { type: "session", id: `${id}-session`, model: null };
-        yield { type: "turn-end", finalText, denied: [], costUsd: null, error: null };
+        yield {
+          type: "turn-end",
+          finalText,
+          denied: [],
+          costUsd: null,
+          tokensIn: null,
+          tokensOut: null,
+          error: null,
+        };
       }
       return { events: events(), send() {}, stop() {} };
     },
@@ -984,7 +1010,9 @@ describe("the hub away as a run ends", () => {
     await reach(run.id, "needs-proof");
     await away.back();
     const done = await reach(run.id, "done");
-    expect(done.proofs).toEqual([{ kind: "file", value: expect.any(String), ok: true }]);
+    expect(done.proofs).toEqual([
+      { kind: "file", value: expect.any(String), ok: true, name: "result.txt" },
+    ]);
     const seen = await senderSees(task.id, (t) => expect(t.status).toBe("done"));
     const down = await call(ash.desk, "GET", `/api/files/${seen.result?.proofs[0]?.value}`);
     expect(down.payload).toBe("result");
@@ -1153,5 +1181,191 @@ describe("the desk closing while a run is being started", () => {
       state: "needs-input",
       question: CLOSED_QUESTION,
     });
+  });
+});
+
+// ── what a run measures, and the note (unit S12) ────────────────────────────
+
+/** An agent whose every turn takes `ms`: its first asks a question, the next is done. */
+function timed(ms: number): AgentAdapter {
+  const turns = new Map<string, number>();
+  return {
+    id: "timed",
+    name: "Timed agent",
+    check: async () => ({ ok: true, version: "1", reason: null }),
+    models: () => [],
+    start(options) {
+      const id = options.resume ?? `timed-${turns.size + 1}`;
+      const turn = (turns.get(id) ?? 0) + 1;
+      turns.set(id, turn);
+      let wake = () => {};
+      async function* events(): AsyncGenerator<AgentEvent> {
+        yield { type: "session", id, model: "timed-1" };
+        await new Promise<void>((resolve) => {
+          const timer = setTimeout(resolve, ms);
+          wake = () => {
+            clearTimeout(timer);
+            resolve();
+          };
+        });
+        yield {
+          type: "turn-end",
+          finalText:
+            turn === 1 ? "SPOT: ask\nQUESTION: Which branch?" : "SPOT: done\nSUMMARY: Done.",
+          denied: [],
+          costUsd: 0.01 * turn,
+          tokensIn: 100 * turn,
+          tokensOut: 10 * turn,
+          error: null,
+        };
+      }
+      return { events: events(), send() {}, stop: () => wake() };
+    },
+  };
+}
+
+const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+describe("what a run measures", () => {
+  it("adds up the time each turn worked; the wait for the person between them is not in it", async () => {
+    const cy = await joined("Cy", { agents: [timed(200)] });
+    const task = await sendTo(cy);
+    const res = await call(cy.desk, "POST", `/api/tasks/${task.id}/execute`, {
+      prompt: "",
+      folder: work,
+      agent: "timed",
+    });
+    const run = res.json<Run>();
+    const asked = await reach(run.id, "needs-input", cy);
+    expect(asked.usage).toMatchObject({ turns: 1, tokensIn: 100, tokensOut: 10 });
+    expect(asked.usage.workMs).toBeGreaterThanOrEqual(190);
+
+    await pause(1000); // the person takes their time
+    const said = await call(cy.desk, "POST", `/api/runs/${run.id}/say`, { text: "Use main." });
+    expect(said.statusCode).toBe(204);
+    const done = await reach(run.id, "done", cy);
+    expect(done.usage).toMatchObject({ turns: 2, tokensIn: 200, tokensOut: 20 });
+    expect(done.usage.workMs).toBeGreaterThanOrEqual(390);
+    expect(done.usage.workMs).toBeLessThan(1000);
+    // From start to end holds the wait.
+    expect(Date.parse(done.endedAt ?? "") - Date.parse(done.startedAt)).toBeGreaterThan(1300);
+
+    // The sender's result has the same numbers, the agent's name and the times.
+    const seen = await senderSees(task.id, (t) => expect(t.status).toBe("done"));
+    expect(seen.result).toMatchObject({
+      summary: "Done.",
+      costUsd: 0.02,
+      model: "timed-1",
+      usage: done.usage,
+      agent: "Timed agent",
+      startedAt: done.startedAt,
+      endedAt: done.endedAt,
+      note: "",
+    });
+  });
+
+  it("a stopped run counts its time until the stop, and the sender gets its numbers", async () => {
+    const task = await send();
+    const run = await execute(task, "", { model: "hold" });
+    await eventually(async () => expect((await logOf(run.id)).length).toBeGreaterThanOrEqual(2));
+    await pause(300);
+    const stopped = (await call(bob.desk, "POST", `/api/runs/${run.id}/stop`)).json<Run>();
+    expect(stopped.state).toBe("stopped");
+    // A turn that never ended reported no tokens or cost.
+    expect(stopped.usage).toMatchObject({ turns: 1, tokensIn: null, tokensOut: null });
+    expect(stopped.usage.workMs).toBeGreaterThanOrEqual(290);
+
+    const seen = await senderSees(task.id, (t) => expect(t.status).toBe("stopped"));
+    expect(seen.result).toEqual({
+      summary: "",
+      proofs: [],
+      costUsd: null,
+      model: "fake-1",
+      usage: stopped.usage,
+      agent: "Scripted agent",
+      startedAt: stopped.startedAt,
+      endedAt: stopped.endedAt,
+      note: "",
+    });
+  });
+
+  it("a failed run gives the sender a result: no summary, the numbers; the reason is the event's", async () => {
+    const task = await send();
+    const run = await execute(task, "", { model: "fail" });
+    const failed = await reach(run.id, "failed");
+    expect(failed.usage).toMatchObject({ turns: 1, tokensIn: 1200, tokensOut: 300 });
+    const seen = await senderSees(task.id, (t) => expect(t.status).toBe("failed"));
+    expect(seen.result).toEqual({
+      summary: "",
+      proofs: [],
+      costUsd: 0.01,
+      model: "fake-1",
+      usage: failed.usage,
+      agent: "Scripted agent",
+      startedAt: failed.startedAt,
+      endedAt: failed.endedAt,
+      note: "",
+    });
+    expect(seen.events.at(-1)).toMatchObject({ kind: "failed", text: "The tests cannot pass." });
+  });
+
+  it("a run stopped while it waits for a proof gives the proofs as far as they were checked", async () => {
+    const task = await send(["file"]);
+    const run = await execute(task, "", { model: "noproof" });
+    await reach(run.id, "needs-proof");
+    await call(bob.desk, "POST", `/api/runs/${run.id}/stop`);
+    const seen = await senderSees(task.id, (t) => expect(t.status).toBe("stopped"));
+    expect(seen.result?.proofs).toEqual([{ kind: "file", value: "", ok: false }]);
+    expect(seen.result?.usage).toMatchObject({ turns: 1, tokensIn: 1200, tokensOut: 300 });
+  });
+
+  it("a run carried on after it failed adds the new turn to the same numbers", async () => {
+    const task = await send();
+    const run = await execute(task, "", { model: "fail" });
+    await reach(run.id, "failed");
+    expect((await say(run.id, "Try once more.")).statusCode).toBe(204);
+    const done = await reach(run.id, "done");
+    expect(done.usage).toMatchObject({ turns: 2, tokensIn: 2400, tokensOut: 600 });
+    const seen = await senderSees(task.id, (t) => expect(t.status).toBe("done"));
+    expect(seen.result?.usage).toEqual(done.usage);
+  });
+});
+
+describe("the note", () => {
+  const note = (who: Who, taskId: string, text: string) =>
+    call(who.desk, "PUT", `/api/tasks/${taskId}/note`, { note: text });
+
+  it("the receiver writes one line once the run has ended; the sender's desk hears it", async () => {
+    const task = await send();
+    expectError(await note(bob, task.id, "Too soon."), 409);
+    const run = await execute(task, "");
+    await reach(run.id, "done");
+    await senderSees(task.id, (t) => expect(t.status).toBe("done"));
+
+    const res = await note(
+      bob,
+      task.id,
+      " Notes are in the file. The upgrade guide still needs a human. ",
+    );
+    expect(res.statusCode).toBe(200);
+    expect(res.json<Task>().result?.note).toBe(
+      "Notes are in the file. The upgrade guide still needs a human.",
+    );
+    await senderSees(task.id, (t) =>
+      expect(t.result?.note).toBe("Notes are in the file. The upgrade guide still needs a human."),
+    );
+    // Bob's desk keeps the hub's answer too.
+    const mine = (await call(bob.desk, "GET", `/api/tasks/${task.id}`)).json<Task>();
+    expect(mine.result?.note).toBe("Notes are in the file. The upgrade guide still needs a human.");
+  });
+
+  it("is refused to the sender (403), and when it is not one line of 200 at most (400)", async () => {
+    const task = await send();
+    const run = await execute(task, "");
+    await reach(run.id, "done");
+    await senderSees(task.id, (t) => expect(t.status).toBe("done"));
+    expectError(await note(ash, task.id, "From the sender."), 403);
+    expectError(await note(bob, task.id, "x".repeat(201)), 400);
+    expectError(await note(bob, task.id, "one\ntwo"), 400);
   });
 });

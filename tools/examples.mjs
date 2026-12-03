@@ -8,8 +8,8 @@
  *   work            a folder holding shop-web, billing and feed-service: the runs' folders.
  *
  * Each desk holds every state. Ash ends with 3 tasks waiting in the inbox; 8 runs (needs input,
- * needs a permission, waiting for a proof, running, done, done with a file handed back, failed,
- * stopped); and on Sent one task sent back, two waiting, one running, one done and one failed. Bob
+ * needs a permission, waiting for a proof, running, done, done with a file handed back and a note
+ * to Mo on its receipt, failed, stopped); and on Sent one task sent back, two waiting, one running, one done and one failed. Bob
  * ends with 1 task waiting in the inbox; 7 runs (needs input, needs a permission, waiting for a
  * proof, running, done, failed, stopped); and on Sent one task sent back, one waiting, two running
  * (one needing Ash), one done, one failed and one stopped. Both desks have the three work folders
@@ -242,6 +242,17 @@ export async function seedExamples({ hubUrl, invite, ash, bob, work }) {
   await reach("Ash", running, "running");
   await reach("Ash", done, "done");
   await reach("Ash", handedBack, "done");
+  // Ash writes Mo a line on the receipt of the one with a file, once the hub has it done.
+  await until(
+    `"${handedBack.title}" to be done on the hub`,
+    () => call(ash, `/api/tasks/${handedBack.taskId}`),
+    (task) => task.status === "done",
+    WAIT,
+  );
+  await call(ash, `/api/tasks/${handedBack.taskId}/note`, {
+    method: "PUT",
+    body: { note: "Notes are in the file. The upgrade guide still needs a human." },
+  });
   await reach("Ash", failed, "failed");
   await working("Ash", stopped);
   await call(ash, `/api/runs/${stopped.id}/stop`, { method: "POST" });

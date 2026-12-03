@@ -1,4 +1,12 @@
-import type { DeskState, Person, PluginInfo, Run, Task } from "@spot/core";
+import {
+  type DeskState,
+  noUsage,
+  type Person,
+  type PluginInfo,
+  type Run,
+  type Task,
+  type TaskResult,
+} from "@spot/core";
 import { vi } from "vitest";
 import { useDesk } from "./store.ts";
 
@@ -68,11 +76,26 @@ export const run = (more: Partial<Run> = {}): Run => {
     summary: null,
     error: null,
     costUsd: null,
+    usage: noUsage(),
     startedAt: at,
     endedAt: null,
     ...more,
   };
 };
+
+/** A task's result: done in 14 minutes, 1 min 12 s of it worked, by Claude Code. */
+export const result = (more: Partial<TaskResult> = {}): TaskResult => ({
+  summary: "Added GET /health.",
+  proofs: [],
+  costUsd: 0.06,
+  model: "haiku",
+  usage: { workMs: 72_000, turns: 3, tokensIn: 48_210, tokensOut: 2_115 },
+  agent: "Claude Code",
+  startedAt: "2026-12-03T13:51:00.000Z",
+  endedAt: "2026-12-03T14:05:00.000Z",
+  note: "",
+  ...more,
+});
 
 /** Puts the store back as a desk that has just answered, as `me`. */
 export function resetDesk(me: Person | null = ash): void {

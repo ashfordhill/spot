@@ -2,7 +2,7 @@ import type { AskLine } from "@spot/core";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useDesk } from "../store.ts";
-import { ash, bob, fakeDesk, lady, resetDesk, task } from "../testing.ts";
+import { ash, bob, fakeDesk, lady, resetDesk, result, task } from "../testing.ts";
 import { TaskBox, toggleProof } from "./TaskBox.tsx";
 
 const settings = { agent: "fake", model: null, permission: "edits", folders: [], plugins: [] };
@@ -546,7 +546,7 @@ describe("the task box: look", () => {
     const done = sent({
       status: "done",
       runPrompt: "Add GET /health.",
-      result: {
+      result: result({
         summary: "Added /health.",
         proofs: [
           { kind: "pr-open", value: "https://github.com/a/b/pull/7", ok: true },
@@ -555,7 +555,7 @@ describe("the task box: look", () => {
         ],
         costUsd: 0.02,
         model: "fake-1",
-      },
+      }),
     });
     render(<TaskBox use="look" task={done} onClose={() => {}} />);
     expect(screen.getByText("Added /health.")).toBeTruthy();

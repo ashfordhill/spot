@@ -56,15 +56,60 @@ export const FileRef = z.object({
 });
 export type FileRef = z.infer<typeof FileRef>;
 
-/** `value` is a URL, or a file id for "file". */
-export const Proof = z.object({ kind: ProofKind, value: z.string(), ok: z.boolean() });
+/**
+ * `value` is a URL, or a file id for "file". `name` is the file's name, for a file handed back
+ * (left out for the other kinds, and on proofs kept before unit S12).
+ */
+export const Proof = z.object({
+  kind: ProofKind,
+  value: z.string(),
+  ok: z.boolean(),
+  name: z.string().optional(),
+});
 export type Proof = z.infer<typeof Proof>;
 
+const count = z.number().int().nonnegative();
+
+/**
+ * What a run measures (design section 7). `workMs`: the time the agent spent working, turn by
+ * turn, from the moment the desk handed it the turn until the turn ended (or the run was stopped);
+ * waiting for a person is not in it. `turns`: the turns handed to the agent. `tokensIn` and
+ * `tokensOut`: the run's totals, or null when the agent reports none.
+ */
+export const Usage = z.object({
+  workMs: count,
+  turns: count,
+  tokensIn: count.nullable(),
+  tokensOut: count.nullable(),
+});
+export type Usage = z.infer<typeof Usage>;
+
+/** The usage of a run or result kept before unit S12, which measured nothing. */
+export const noUsage = (): Usage => ({ workMs: 0, turns: 0, tokensIn: null, tokensOut: null });
+
+/** The line the receiver writes to the sender once the run has ended: one line, 200 at most. */
+export const Note = z
+  .string()
+  .trim()
+  .max(200)
+  .refine((note) => !/[\r\n]/.test(note), "A note is one line.");
+
+/**
+ * A task's result: set when its run ends, done, failed or stopped (the summary is "" but for done).
+ * `agent` is the agent's name as shown ("Claude Code"); `note` is "" until the receiver writes one.
+ * Results kept before unit S12 read with no usage, agent "" and note "" (and the times of the
+ * task's events, filled in by the hub's store).
+ */
 export const TaskResult = z.object({
   summary: z.string(),
   proofs: z.array(Proof),
   costUsd: cost,
   model: z.string().nullable(),
+  usage: Usage.default(noUsage),
+  agent: z.string().default(""),
+  startedAt: time,
+  endedAt: time,
+  note: z.string().max(200).default(""),
 });
 export type TaskResult = z.infer<typeof TaskResult>;
 
@@ -162,14 +207,26 @@ export type ProgressBody = z.infer<typeof ProgressBody>;
 export const Outcome = z.enum(["done", "failed", "stopped"]);
 export type Outcome = z.infer<typeof Outcome>;
 
+/**
+ * `summary` is the done summary, or the reason a run failed (the event's text). `usage`, `agent`
+ * and the times are the run's; times left out are the task's start and the moment of finishing.
+ */
 export const FinishBody = z.object({
   outcome: Outcome,
   summary: z.string().default(""),
   proofs: z.array(Proof).default([]),
   costUsd: cost.default(null),
   model: z.string().nullable().default(null),
+  usage: Usage.default(noUsage),
+  agent: z.string().max(200).default(""),
+  startedAt: time.nullable().default(null),
+  endedAt: time.nullable().default(null),
 });
 export type FinishBody = z.infer<typeof FinishBody>;
+
+/** `PUT /tasks/:id/note` (and the desk's `PUT /api/tasks/:id/note`). */
+export const NoteBody = z.object({ note: Note });
+export type NoteBody = z.infer<typeof NoteBody>;
 
 /** The query of `POST /files`. */
 export const UploadQuery = z.object({ name: FileName });
@@ -217,6 +274,8 @@ export const Run = z.object({
   summary: z.string().nullable(),
   error: z.string().nullable(),
   costUsd: cost,
+  /** Runs kept before unit S12 read with no usage. */
+  usage: Usage.default(noUsage),
   startedAt: time,
   endedAt: time.nullable(),
 });

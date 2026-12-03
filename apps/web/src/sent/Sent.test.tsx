@@ -2,7 +2,7 @@ import type { Task } from "@spot/core";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { useDesk } from "../store.ts";
-import { ash, bob, fakeDesk, resetDesk, task } from "../testing.ts";
+import { ash, bob, fakeDesk, resetDesk, result, task } from "../testing.ts";
 import { Sent, sentLanes, sentLine } from "./Sent.tsx";
 
 const mine = (title: string, more: Parameters<typeof task>[0] = {}) =>
@@ -39,7 +39,7 @@ describe("Sent's lanes", () => {
 describe("a sent card's second line", () => {
   it("says what matters for each status", () => {
     const done = { text: "The thing is done.", proofs: [] };
-    const result = { summary: "Added GET /health.", proofs: [], costUsd: 0.4, model: null };
+    const ended = result({ costUsd: 0.4, model: null });
     const failedEvent = {
       at: "2026-12-02T10:05:00.000Z",
       by: bob.id,
@@ -48,7 +48,7 @@ describe("a sent card's second line", () => {
     };
     const lines: [Task, string][] = [
       [rejected("a", "Which bucket? There are three."), "Which bucket? There are three."],
-      [mine("b", { status: "done", result }), "Added GET /health."],
+      [mine("b", { status: "done", result: ended }), "Added GET /health."],
       [
         mine("c", { status: "failed", events: [failedEvent] }),
         "The base image is not published yet.",

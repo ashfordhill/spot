@@ -16,6 +16,8 @@ import type {
  * `codex exec resume --json <thread id>`. The message goes to its input, which is then closed.
  * Its output is one JSON event a line: `thread.started` (the session), `item.*` (its words,
  * commands and file changes), `turn.completed` or `turn.failed`. Codex gives no cost in dollars.
+ * `turn.completed` has a `usage` (unit S12, seen with 0.173.0): `input_tokens` (the cached ones are
+ * part of it) and `output_tokens`, the thread's totals so far, carried over a resume.
  *
  * It cannot take a message in during a turn: `send` holds it, and when the turn has ended the
  * session is resumed with what was held, before the `turn-end` is given.
@@ -154,13 +156,25 @@ export function codexStep(
         events: [{ type: "tool", text: tool }],
       };
     }
-    case "turn.completed":
+    case "turn.completed": {
+      const usage = isObject(message.usage) ? message.usage : {};
+      const tokens = (value: unknown) =>
+        typeof value === "number" && value >= 0 ? Math.round(value) : null;
       return {
         state: { ...state, shown: [] },
         events: [
-          { type: "turn-end", finalText: state.lastText, denied: [], costUsd: null, error: null },
+          {
+            type: "turn-end",
+            finalText: state.lastText,
+            denied: [],
+            costUsd: null,
+            tokensIn: tokens(usage.input_tokens),
+            tokensOut: tokens(usage.output_tokens),
+            error: null,
+          },
         ],
       };
+    }
     case "turn.failed": {
       const error = isObject(message.error) ? str(message.error.message) : "";
       return {
@@ -171,6 +185,8 @@ export function codexStep(
             finalText: "",
             denied: [],
             costUsd: null,
+            tokensIn: null,
+            tokensOut: null,
             error: error || state.error || "Codex could not finish the turn.",
           },
         ],
@@ -271,7 +287,15 @@ export function codex(command = "codex"): AgentAdapter {
           ? `Codex could not be started: ${exit.error.message}`
           : (state.error ??
             `Codex ended without finishing (${exit.signal ?? `exit ${exit.code}`}). ${oneLine(proc.stderr()).slice(-500)}`.trim());
-        return { type: "turn-end", finalText: "", denied: [], costUsd: null, error: why };
+        return {
+          type: "turn-end",
+          finalText: "",
+          denied: [],
+          costUsd: null,
+          tokensIn: null,
+          tokensOut: null,
+          error: why,
+        };
       };
 
       void (async () => {

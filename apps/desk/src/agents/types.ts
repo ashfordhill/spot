@@ -31,12 +31,17 @@ export type AgentEvent =
   | { type: "text"; text: string }
   /** One line: the tool and what it was given. */
   | { type: "tool"; text: string }
-  /** `costUsd` is the total for the session so far, not for the turn. */
+  /**
+   * `costUsd`, `tokensIn` and `tokensOut` are totals for the session so far, not for the turn;
+   * null when the agent reports none.
+   */
   | {
       type: "turn-end";
       finalText: string;
       denied: Refusal[];
       costUsd: number | null;
+      tokensIn: number | null;
+      tokensOut: number | null;
       error: string | null;
     };
 

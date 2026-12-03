@@ -7,6 +7,7 @@ import type {
   Task,
   TaskEvent,
   TaskStatus,
+  Usage,
 } from "./schemas.ts";
 
 /*
@@ -14,7 +15,15 @@ import type {
  * move; `apply` makes it. The hub is the only place that calls `apply` for real.
  */
 
-export type Action = "send" | "revise" | "withdraw" | "reject" | "start" | "progress" | "finish";
+export type Action =
+  | "send"
+  | "revise"
+  | "withdraw"
+  | "reject"
+  | "start"
+  | "progress"
+  | "finish"
+  | "note";
 export const actions: readonly Action[] = [
   "send",
   "revise",
@@ -23,6 +32,7 @@ export const actions: readonly Action[] = [
   "start",
   "progress",
   "finish",
+  "note",
 ];
 
 export type ActionInput = {
@@ -42,11 +52,20 @@ export type ActionInput = {
   progress: { needs: Need | null; costUsd: number | null };
   finish: {
     outcome: Outcome;
+    /** The done summary, or the reason it failed (the event's text). */
     summary: string;
     proofs: Proof[];
     costUsd: number | null;
     model: string | null;
+    usage: Usage;
+    /** The agent's name as shown. */
+    agent: string;
+    /** null: when the task last started. */
+    startedAt: string | null;
+    /** null: now. */
+    endedAt: string | null;
   };
+  note: { note: string };
 };
 
 type Rule = { who: "sender" | "receiver"; from: readonly TaskStatus[] };
@@ -59,6 +78,7 @@ const rules: Record<Exclude<Action, "send">, Rule> = {
   start: { who: "receiver", from: ["waiting", "failed", "stopped"] },
   progress: { who: "receiver", from: ["running"] },
   finish: { who: "receiver", from: ["running"] },
+  note: { who: "receiver", from: ["done", "failed", "stopped"] },
 };
 
 /** Thrown by `apply` on a move the table forbids. */
@@ -78,6 +98,8 @@ export function allowed(task: Task | null, personId: string, action: Action): bo
   if (task === null) return false;
   const rule = rules[action];
   const person = rule.who === "sender" ? task.from : task.to;
+  // A note is written on the result: a task ended before results were kept has none.
+  if (action === "note" && task.result === null) return false;
   return person === personId && rule.from.includes(task.status);
 }
 
@@ -159,17 +181,31 @@ export function apply<A extends Action>(
       next.status = i.outcome;
       next.needs = null;
       next.costUsd = i.costUsd;
-      if (i.outcome === "done") {
-        next.result = {
-          summary: i.summary,
-          proofs: i.proofs,
-          costUsd: i.costUsd,
-          model: i.model,
-        };
-      }
+      // Every ending has a result, so the sender sees what a failed or stopped run took too.
+      next.result = {
+        summary: i.outcome === "done" ? i.summary : "",
+        proofs: i.proofs,
+        costUsd: i.costUsd,
+        model: i.model,
+        usage: i.usage,
+        agent: i.agent,
+        startedAt: i.startedAt ?? lastStart(task),
+        endedAt: i.endedAt ?? now,
+        note: "",
+      };
       next.events.push(event(i.outcome, i.outcome === "done" ? "" : i.summary));
+      break;
+    }
+    case "note": {
+      const { note } = input as ActionInput["note"];
+      if (next.result) next.result = { ...next.result, note: note.trim() };
       break;
     }
   }
   return next;
+}
+
+/** When the task last started running: its last `started` event, or when it was sent. */
+export function lastStart(task: Task): string {
+  return task.events.findLast((event) => event.kind === "started")?.at ?? task.createdAt;
 }
