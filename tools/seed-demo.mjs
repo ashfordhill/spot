@@ -2,11 +2,11 @@
 /*
  * node tools/seed-demo.mjs [--home <folder>] [--ports <hub>,<desk>,<desk>] [--work <folder>]
  *
- * Fills a running `pnpm demo --fake` with every state the screens can show (design section 8), so
- * each one can be looked at. Start the demo on a fresh home, with a slow scripted agent so the
- * running runs stay running while you look:
+ * Fills a running `pnpm demo --fake --empty` with every state the screens can show (design section
+ * 8), so each one can be looked at. Start the demo with no examples (it starts on fresh homes), with
+ * a slow scripted agent so the running runs stay running while you look:
  *
- *   SPOT_FAKE_DELAY=1000 pnpm demo --fake --home /tmp/spot-look
+ *   SPOT_FAKE_DELAY=1000 pnpm demo --fake --empty --home /tmp/spot-look
  *   node tools/seed-demo.mjs --home /tmp/spot-look
  *
  * It reads the invite from <home>/hub/hub.json and joins ten more people to the hub directly
@@ -23,6 +23,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import { call, until } from "./seed-lib.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const { values } = parseArgs({
@@ -38,34 +39,8 @@ const ashUrl = `http://127.0.0.1:${ashPort}`;
 const home = resolve(root, values.home);
 const { invite } = JSON.parse(readFileSync(join(home, "hub", "hub.json"), "utf8"));
 
-const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
-
-async function call(base, path, { method = "GET", body, token, raw } = {}) {
-  const headers = {};
-  if (token) headers.authorization = `Bearer ${token}`;
-  if (body !== undefined && !raw) headers["content-type"] = "application/json";
-  if (raw) headers["content-type"] = "text/plain";
-  const res = await fetch(`${base}${path}`, {
-    method,
-    headers,
-    body: raw ?? (body === undefined ? undefined : JSON.stringify(body)),
-  });
-  if (!res.ok) throw new Error(`${method} ${base}${path}: ${res.status} ${await res.text()}`);
-  return res.status === 204 ? null : res.json();
-}
 const ash = (path, init) => call(ashUrl, path, init);
 const hub = (person, path, init) => call(hubUrl, path, { ...init, token: person.token });
-
-/** Waits until `read` gives something `ok` likes; up to `ms`. */
-async function until(what, read, ok, ms = 120_000) {
-  const end = Date.now() + ms;
-  for (;;) {
-    const value = await read();
-    if (ok(value)) return value;
-    if (Date.now() > end) throw new Error(`Gave up waiting for ${what}.`);
-    await sleep(250);
-  }
-}
 
 const longTitle =
   "Make every route under /feed answer 429 past sixty calls a minute for one key, and show it in the tests for the gateways"; // 120
@@ -74,8 +49,11 @@ if (longTitle.length !== 120) throw new Error(`The long title is ${longTitle.len
 // ── people ──────────────────────────────────────────────────────────────────
 
 const state = await ash("/api/state");
-if (!state.me) throw new Error("Ash's desk has not joined: start it with pnpm demo --fake.");
-if (state.people.length > 2) throw new Error("This hub is seeded already: use a fresh --home.");
+if (!state.me)
+  throw new Error("Ash's desk has not joined: start it with pnpm demo --fake --empty.");
+if (state.people.length > 2) {
+  throw new Error("This hub is seeded already: start the demo with --empty.");
+}
 const me = state.me;
 
 const names = [

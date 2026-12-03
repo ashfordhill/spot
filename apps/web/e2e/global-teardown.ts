@@ -1,6 +1,6 @@
 import { rmSync } from "node:fs";
 
-/* Stops the demo that global-setup.ts started (it stops its hub and desks), then its folder. */
+/* Stops the hub and desks that global-setup.ts started, then removes their folder. */
 
 const alive = (pid: number): boolean => {
   try {
@@ -12,8 +12,9 @@ const alive = (pid: number): boolean => {
 };
 
 export default async function globalTeardown(): Promise<void> {
-  const pid = Number(process.env.SPOT_E2E_DEMO);
-  if (pid && alive(pid)) {
+  const pids = (process.env.SPOT_E2E_PIDS ?? "").split(",").map(Number).filter(Boolean).reverse();
+  for (const pid of pids) {
+    if (!alive(pid)) continue;
     process.kill(pid, "SIGTERM");
     for (let waited = 0; alive(pid) && waited < 15_000; waited += 100) {
       await new Promise((resolve) => setTimeout(resolve, 100));

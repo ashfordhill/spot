@@ -1,28 +1,45 @@
 #!/usr/bin/env node
 /*
- * pnpm demo [--fake] [--ports <hub>,<desk>,<desk>] [--home <folder>]
+ * pnpm demo [--fake] [--keep | --empty] [--ports <hub>,<desk>,<desk>] [--home <folder>]
  *
  * Builds the web app, then starts one hub and two desks, Ash and Bob, joined to it (design section
- * 10). Their homes are <home>/hub, <home>/ash and <home>/bob (default .spot-dev/, kept between
- * runs); the ports default to 4500, 4510 and 4511. --fake gives both desks the scripted agent.
+ * 10). Their homes are <home>/hub, <home>/ash and <home>/bob (default .spot-dev/); the ports default
+ * to 4500, 4510 and 4511.
+ *
+ * Fresh homes with examples each start: it deletes those three folders (and nothing else in
+ * <home>), starts everything, and fills it with examples (tools/examples.mjs): tasks waiting, runs
+ * in every state, tasks sent in every status, run by the scripted agent in the small projects of
+ * <home>/work. --keep keeps the last homes as they are and adds nothing; --empty starts from fresh
+ * homes with no examples. Both desks always have the scripted agent (SPOT_SCRIPTED_AGENT=1), but
+ * their own agent stays Claude Code: a task you run uses the real agent. --fake makes the scripted
+ * agent each desk's agent (SPOT_FAKE_AGENT=1: pull requests are read from <home>/<desk>/fake-pr-state).
  * It prints the two addresses, and Ctrl-C stops everything it started.
  */
 import { spawn, spawnSync } from "node:child_process";
-import { mkdirSync } from "node:fs";
-import { resolve } from "node:path";
+import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import { seedExamples } from "./examples.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const { values } = parseArgs({
   options: {
     fake: { type: "boolean", default: false },
+    keep: { type: "boolean", default: false },
+    empty: { type: "boolean", default: false },
     ports: { type: "string", default: "4500,4510,4511" },
     home: { type: "string", default: ".spot-dev" },
   },
 });
 
+if (values.keep && values.empty) {
+  console.error(
+    "--keep and --empty cannot be used together: --keep keeps the last homes, --empty starts fresh ones with nothing in them.",
+  );
+  process.exit(1);
+}
 const ports = values.ports.split(",").map(Number);
 if (ports.length !== 3 || !ports.every((port) => Number.isInteger(port) && port > 0)) {
   console.error("--ports is three ports: the hub's, then the two desks'.");
@@ -31,8 +48,13 @@ if (ports.length !== 3 || !ports.every((port) => Number.isInteger(port) && port 
 const [hubPort, ...deskPorts] = ports;
 const home = resolve(root, values.home);
 const hubUrl = `http://127.0.0.1:${hubPort}`;
-const people = ["Ash", "Bob"].map((name, i) => ({
+// Ash keeps the colour drawn from the name (yellow); Bob's is lilac, so the two faces differ.
+const people = [
+  ["Ash", null],
+  ["Bob", "lilac"],
+].map(([name, colour], i) => ({
   name,
+  colour,
   port: deskPorts[i],
   home: resolve(home, name.toLowerCase()),
   url: `http://127.0.0.1:${deskPorts[i]}`,
@@ -106,6 +128,11 @@ try {
   });
   if (build.status !== 0) throw new Error("The web app did not build.");
 
+  // Fresh homes: the hub's and the two desks' folders only, never <home> itself or anything else.
+  if (!values.keep) {
+    for (const name of ["hub", "ash", "bob"])
+      rmSync(join(home, name), { recursive: true, force: true });
+  }
   mkdirSync(home, { recursive: true });
   const [, invite] = await start(
     "hub",
@@ -125,6 +152,7 @@ try {
       {
         SPOT_HOME: person.home,
         SPOT_PORT: String(person.port),
+        SPOT_SCRIPTED_AGENT: "1",
         ...(values.fake ? { SPOT_FAKE_AGENT: "1" } : {}),
       },
       /^Spot desk on /,
@@ -133,7 +161,12 @@ try {
     if (!state.me) {
       await desk(person, "/api/join", {
         method: "POST",
-        body: JSON.stringify({ hubUrl, invite, name: person.name }),
+        body: JSON.stringify({
+          hubUrl,
+          invite,
+          name: person.name,
+          ...(person.colour ? { avatar: { seed: person.name, colour: person.colour } } : {}),
+        }),
       });
     }
     // The scripted agent only with --fake; a desk left on it by an earlier --fake goes back.
@@ -144,9 +177,40 @@ try {
     }
   }
 
+  if (!values.keep && !values.empty) {
+    const work = join(home, "work");
+    for (const project of ["shop-web", "billing", "feed-service"]) {
+      mkdirSync(join(work, project), { recursive: true });
+      const readme = join(work, project, "README.md");
+      if (!existsSync(readme)) {
+        writeFileSync(
+          readme,
+          `# ${project}\n\nA small project for the demo's examples to run in.\n`,
+        );
+      }
+    }
+    console.log("Filling the demo with examples…");
+    try {
+      await seedExamples({
+        hubUrl,
+        invite,
+        ash: people[0].url,
+        bob: people[1].url,
+        work,
+      });
+    } catch (error) {
+      throw new Error(
+        `The examples could not be made: ${error instanceof Error ? error.message : error}`,
+      );
+    }
+  }
+
   console.log("");
   for (const person of people) console.log(`${person.name}: ${person.url}`);
   console.log(`Hub: ${hubUrl}  Homes: ${home}${values.fake ? "  Agent: scripted" : ""}`);
+  console.log(
+    "Fresh homes with examples each start; --keep keeps the last ones, --empty starts with none.",
+  );
   console.log("Ctrl-C stops the hub and both desks.");
 } catch (error) {
   console.error(error instanceof Error ? error.message : error);

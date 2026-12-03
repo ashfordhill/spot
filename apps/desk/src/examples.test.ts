@@ -1,0 +1,145 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import type { Run, Task } from "@spot/core";
+import { buildHub } from "@spot/hub";
+import type { FastifyInstance } from "fastify";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { seedExamples } from "../../../tools/examples.mjs";
+import { fakeAgent } from "./agents/fake.ts";
+import { buildDesk } from "./app.ts";
+
+/*
+ * The demo's examples (tools/examples.mjs), made on a hub and two desks of their own on the test
+ * ports (4501, 4512, 4513), with the scripted agent: no network, no real agent.
+ */
+
+const INVITE = "spot-examples-invite";
+const hubUrl = "http://127.0.0.1:4501";
+const ashUrl = "http://127.0.0.1:4512";
+const bobUrl = "http://127.0.0.1:4513";
+
+let root: string;
+let hub: FastifyInstance;
+const desks: FastifyInstance[] = [];
+
+async function desk(name: string, port: number): Promise<void> {
+  const app = await buildDesk({
+    home: join(root, name.toLowerCase()),
+    webDist: join(root, "no-screens"),
+    hubRetryMs: 100,
+    agents: [fakeAgent({ delayMs: 5 })],
+    // No example asks for a pull request; a checker that would say so if one did.
+    proofs: { checkPullRequest: async () => "CLOSED" },
+  });
+  desks.push(app);
+  await app.listen({ port, host: "127.0.0.1" });
+  const joined = await app.inject({
+    method: "POST",
+    url: "/api/join",
+    payload: { hubUrl, invite: INVITE, name },
+  });
+  expect(joined.statusCode).toBe(200);
+}
+
+const get = async <T>(base: string, path: string): Promise<T> =>
+  (await fetch(`${base}${path}`)).json() as Promise<T>;
+
+const count = (words: string[]) =>
+  words.reduce<Record<string, number>>((all, word) => {
+    all[word] = (all[word] ?? 0) + 1;
+    return all;
+  }, {});
+
+beforeAll(async () => {
+  root = mkdtempSync(join(tmpdir(), "spot-examples-test-"));
+  hub = await buildHub({ home: join(root, "hub"), invite: INVITE });
+  await hub.listen({ port: 4501, host: "127.0.0.1" });
+  await desk("Ash", 4512);
+  await desk("Bob", 4513);
+  const work = join(root, "work");
+  for (const project of ["shop-web", "billing", "feed-service"]) {
+    mkdirSync(join(work, project), { recursive: true });
+    writeFileSync(join(work, project, "README.md"), `# ${project}\n`);
+  }
+  await seedExamples({ hubUrl, invite: INVITE, ash: ashUrl, bob: bobUrl, work });
+}, 120_000);
+
+afterAll(async () => {
+  for (const app of desks) await app.close();
+  await hub?.close();
+  rmSync(root, { recursive: true, force: true });
+});
+
+describe("the demo's examples", () => {
+  it("give Ash three tasks waiting, oldest first", async () => {
+    const inbox = await get<Task[]>(ashUrl, "/api/tasks?box=inbox");
+    expect(inbox.map((task) => task.title)).toEqual([
+      "Fix the flaky checkout test",
+      "Write the migration for orders",
+      "Bump the SDK to 4.2",
+    ]);
+    expect(inbox[0]?.files.map((file) => file.name)).toEqual(["failing-run.log"]);
+    expect(inbox[1]?.prompt).toBe("");
+  });
+
+  it("give Ash a run in each of the seven states, and a second done one with a file handed back", async () => {
+    const runs = await get<Run[]>(ashUrl, "/api/runs");
+    expect(count(runs.map((run) => run.state))).toEqual({
+      "needs-input": 1,
+      "needs-permission": 1,
+      "needs-proof": 1,
+      running: 1,
+      done: 2,
+      failed: 1,
+      stopped: 1,
+    });
+    const handedBack = runs.find((run) => run.title === "Write the release notes for 3.1");
+    expect(handedBack?.proofs).toEqual([{ kind: "file", value: expect.any(String), ok: true }]);
+    expect(runs.find((run) => run.state === "needs-permission")?.permission).toBe("ask");
+    // Every run is the scripted agent's; the mark ends the prompt on a line of its own.
+    expect(new Set(runs.map((run) => run.agent))).toEqual(new Set(["fake"]));
+    const people = await get<{ people: { id: string; name: string }[] }>(ashUrl, "/api/state");
+    const names = new Set(
+      runs.map((run) => people.people.find((person) => person.id === run.from)?.name),
+    );
+    expect(names).toEqual(new Set(["Bob", "Priya", "Mo"]));
+    const tasks = await Promise.all(
+      runs.map((run) => get<Task>(ashUrl, `/api/tasks/${run.taskId}`)),
+    );
+    const marked = tasks.filter((task) => /\[\w+\]/.test(task.prompt));
+    expect(marked).toHaveLength(6);
+    for (const task of marked) expect(task.prompt).toMatch(/\n\n\[(ask|deny|noproof|hold|fail)\]$/);
+  });
+
+  it("give Ash's Sent one task in each of sent back, waiting, running, done and failed", async () => {
+    const sent = await get<Task[]>(ashUrl, "/api/tasks?box=sent");
+    // The second waiting one is the task Ash sent Bob for his inbox.
+    expect(count(sent.map((task) => task.status))).toEqual({
+      rejected: 1,
+      waiting: 2,
+      running: 1,
+      done: 1,
+      failed: 1,
+    });
+    const back = sent.find((task) => task.status === "rejected");
+    expect(back?.events.at(-1)).toMatchObject({
+      kind: "rejected",
+      text: "Which bucket? There are three.",
+    });
+  });
+
+  it("leave Bob one task waiting, three runs and four tasks on Sent", async () => {
+    const inbox = await get<Task[]>(bobUrl, "/api/tasks?box=inbox");
+    expect(inbox.map((task) => task.title)).toEqual(["Add a dark mode to the docs site"]);
+    const runs = await get<Run[]>(bobUrl, "/api/runs");
+    expect(count(runs.map((run) => run.state))).toEqual({ running: 1, done: 1, failed: 1 });
+    const sent = await get<Task[]>(bobUrl, "/api/tasks?box=sent");
+    expect(sent.map((task) => task.title).sort()).toEqual([
+      "Fix the flaky checkout test",
+      "Make the search page twice as fast",
+      "Rename the billing flags",
+      "Speed up the image proxy",
+    ]);
+  });
+});
