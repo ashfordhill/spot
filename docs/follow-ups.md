@@ -100,12 +100,17 @@ API). Both are honest but thin. A mark such as `[summary: …]` for the scripted
 summary taken from the prompt's first sentence, would let `tools/examples.mjs` give each done
 example words of its own; S11 may judge whether it is worth it.
 
+Done in unit S11 for "Did it.": the scripted agent's summary is The Definition of Done's text, as
+met. The times stay "now" on a fresh demo (the hub cannot date a move back).
+
 ## 12. The examples' folders are not saved (unit S10)
 
 The examples run in `.spot-dev/work/` (shop-web, billing, feed-service), but those folders are not
 added to either desk's Folders setting, so running one of Ash's waiting tasks means browsing to
 them (or choosing a folder of one's own). `seedExamples` could `PATCH /api/settings` with them; it
 was left out because the brief did not name it.
+
+Done in unit S11: `seedExamples` saves the three work folders on both desks.
 
 ## 13. Faces of one colour (unit S10)
 
@@ -133,3 +138,25 @@ with examples, since it runs `pnpm demo`.
   id.
 - Ash's Sent holds two waiting tasks in the examples: "Rewrite the importer in Go" (at Priya) and
   "Add a dark mode to the docs site", which is the one waiting in Bob's inbox.
+
+## 16. The List view's page below a few rows (unit S11)
+
+In List, the Dashboard and Sent are one list at the top of the page area: with nothing in them (or
+a few rows) the window below is bare (`/tmp/s11/shots/r1e/1920/ash-dashboard-list.png` in S11's
+review). Large and Thumbnails frame the page with the lanes' outlines; List does not. One way: put
+the list inside one dashed outline that fills the page area (as a lane does), so List keeps the
+page's shape too. Left because a list with its head lines and "No tasks" rows reads clearly as it
+is, and a dashed outline around dashed rows is busy; the owner may want it.
+
+## 17. A stopped run's card has an empty second line (unit S11)
+
+The design gives a stopped run nothing on its second line, so its card in Large has a blank line
+between the title and the facts (`.docs/visual/2026-12-03-s10-dashboard-large.png`, "Move the cron
+jobs to the queue"). A sent task that was stopped shows The Definition of Done there. The run could
+show its folder (as a running one does) or The Definition of Done's text; left as the design has it.
+
+## 18. Two questions about the look (unit S11)
+
+`docs/plan/look-questions.md` 3 ("Send a task" on every bar, or on Sent's alone) and 4 (the scripted
+agent shown among the agents in the demo, or hidden unless chosen). Each is one word; neither is
+built.

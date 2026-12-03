@@ -265,3 +265,35 @@ The task box for a new task, from Send a task, with its heading.
 Settings in two columns under its bar.
 
 ![](visual/2026-12-03-s10-settings.png)
+
+Unit S11, the look after the owner's first feedback. The inbox at 1920×1080: the bar and the panel span the page area.
+
+![](visual/2026-12-03-s11-inbox-1920.png)
+
+The inbox with no tasks at 1920×1080.
+
+![](visual/2026-12-03-s11-inbox-empty-1920.png)
+
+Settings at 1920×1080: three columns.
+
+![](visual/2026-12-03-s11-settings-1920.png)
+
+Sent at 1100×700: each row as tall as its fullest lane.
+
+![](visual/2026-12-03-s11-sent-1100.png)
+
+The Dashboard at 1100×700 with a name of 24 characters: the names give way.
+
+![](visual/2026-12-03-s11-facts-1100.png)
+
+Bob's Dashboard: a run in every state.
+
+![](visual/2026-12-03-s11-bob-dashboard.png)
+
+Bob's Sent: every status.
+
+![](visual/2026-12-03-s11-bob-sent.png)
+
+A run from the examples: its prompt as written.
+
+![](visual/2026-12-03-s11-run-prompt.png)

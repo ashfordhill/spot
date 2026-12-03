@@ -77,7 +77,8 @@ node tools/seed-demo.mjs --home /tmp/spot-look    # in a second terminal
 
 ### The screens
 
-Each screen begins with a small bar: its name, and its controls at the right.
+Each screen begins with a small bar across the page: its name, and its controls at the right.
+What is under the bar fills the window, at any size.
 
 - **Inbox**: the number waiting next to the name. Each task is a card of two lines: the title and
   the sender, then The Definition of Done, the proofs it asks for, a paperclip with the number of
@@ -87,8 +88,8 @@ Each screen begins with a small bar: its name, and its controls at the right.
   holds anything), Running, Finished.
 - **Sent**: what you sent, in four lanes: Sent back, Waiting, Running, Finished. "Send a task" on
   the bar opens the box to write one.
-- **Settings**: You, Hub and Agent beside Folders and Plugins on a wide window; one column on a
-  narrow one.
+- **Settings**: three columns on a wide window (You and Hub; Agent; Folders and Plugins), two on a
+  middling one (You, Hub and Agent; Folders and Plugins), one on a narrow one.
 
 The Dashboard and Sent each have a view switch on the bar, and each keeps its own choice:
 **Large** (the default: the lanes side by side filling the window, each card saying what matters

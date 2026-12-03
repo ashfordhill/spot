@@ -1,5 +1,19 @@
 # Good morning: Spot (built overnight by nine agents, S1 to S9)
 
+## After your first feedback
+
+What changed for each thing you said (units S10 and S11; pictures in `.docs/visual/`, the review in
+`plan/look-review-2.md`):
+
+- "No tasks": every empty place says so in words, and the empty inbox's panel fills the page instead of sitting in its middle. `2026-12-03-s11-inbox-empty-1920.png`
+- Examples: each `pnpm demo` starts with them on both desks: tasks waiting, a run in every state (done, failed, running, waiting on you, stopped), Sent in every status; the prompts read as written, a done one says what was done, and the work folders are saved. `2026-12-03-s11-bob-dashboard.png`
+- "Send a task": a small bar tops the Inbox, Dashboard, Sent and Settings; Sent's has "Send a task", which opens the new task's box (on every bar instead? question 14). `2026-12-03-s10-sent-large.png`
+- Outlines on the dashboard: its lanes are always shown as dashed outlines, each saying "No tasks" when empty. `2026-12-03-s10-dashboard-empty.png`
+- Views like Windows Explorer: Large, Thumbnails and List on the Dashboard and Sent, each screen keeping its own. `2026-12-03-s10-dashboard-thumbnails.png`
+- The edit icon sits on a white tile with the ink outline. `2026-12-03-s10-inbox.png`
+- The page used: the bar spans the page and stays put from screen to screen; the inbox and Settings fill the page (Settings in three columns on a wide window); the lanes fill it, keep their cards whole on a small window, and long names give way. `2026-12-03-s11-settings-1920.png`
+- No clutter: nothing else was added: no search, filters, sort or new settings. The demo's scripted agent shows among your agents (hide it? question 15). `2026-12-03-question-scripted-agent-a.png`
+
 ## Start it
 
     pnpm demo
@@ -46,6 +60,8 @@ and press ▶. `pnpm demo --fake` makes the scripted agent each desk's agent. Ct
 11. What you say to the agent is a lilac slip, not orange as the design's text had it: keep lilac? (yes / no)
 12. Claude Code's "ask" refuses at once and lists what it wanted, instead of waiting at a prompt: keep? (yes / no)
 13. Keep the small additions the design did not name (follow-up 6: `GET /api/tasks` with no box, `spot.face`, `/spot-tokens.css`, `me` in `config.json`)? (yes / no)
+14. "Send a task" on every screen's bar, or on Sent's alone? (every / Sent; `plan/look-questions.md` 3)
+15. In the demo, the scripted agent among your agents in Settings and the task box: shown, or hidden unless chosen? (shown / hidden; `plan/look-questions.md` 4)
 
 ## Decided without you (design section 11)
 

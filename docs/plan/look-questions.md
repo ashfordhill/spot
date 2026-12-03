@@ -27,3 +27,29 @@ the circle in paper with its ink outline.
 | ![](look-questions/sent-icon-orange.png) | ![](look-questions/sent-icon-paper.png) |
 
 The paper way changes `design/icons/sent.svg` (and its copy in `apps/web/src/icons/`).
+
+## 3. "Send a task" on every bar, or on Sent's alone (unit S11)
+
+"Send a task" is on Sent's bar, as you asked ("a small one and like 'Send a task'"). From the Inbox
+or the Dashboard you press the arrow tile (Sent) first. The other way puts the same mint button at
+the right of every screen's bar, so a task can be sent from wherever you are. It is the same
+control in more places, not a new one; the inbox's bar has room for it.
+
+| As it is: on Sent alone | On every bar (here the Inbox) |
+| --- | --- |
+| ![](../../.docs/visual/2026-12-03-question-send-a-task-a.png) | ![](../../.docs/visual/2026-12-03-question-send-a-task-b.png) |
+
+One word: **Sent** or **every**.
+
+## 4. The scripted agent among your agents (unit S11)
+
+`pnpm demo` gives both desks the scripted agent, which runs the examples (and carries on the ones
+waiting on you when you answer them). So Settings shows it as a third agent, and the agent chip in
+the task box cycles through it too. The other way leaves it out of Settings and the chip unless it
+is the agent chosen; the examples would still run and answer as now.
+
+| As it is: shown | Left out unless chosen |
+| --- | --- |
+| ![](../../.docs/visual/2026-12-03-question-scripted-agent-a.png) | ![](../../.docs/visual/2026-12-03-question-scripted-agent-b.png) |
+
+One word: **shown** or **hidden**.
