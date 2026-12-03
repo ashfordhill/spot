@@ -418,7 +418,9 @@ function Folders({ settings, home, patch, onChange }: FoldersProps) {
         <ul className="items">
           {folders.map((folder) => (
             <li key={folder} className="item">
-              <I of={IconFolder} />
+              <span className="picture sticker">
+                <I of={IconFolder} />
+              </span>
               <span className="what" title={folder}>
                 {short(folder, home)}
               </span>
@@ -443,7 +445,9 @@ function Folders({ settings, home, patch, onChange }: FoldersProps) {
         disabled={!settings}
         onClick={() => setPicking(true)}
       >
-        <I of={IconPlus} />
+        <span className="state mini paper">
+          <I of={IconPlus} />
+        </span>
       </button>
       {picking && (
         <FolderPicker

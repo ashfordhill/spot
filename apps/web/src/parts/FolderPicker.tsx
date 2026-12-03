@@ -68,57 +68,59 @@ export function FolderPicker({ onChoose, onClose }: PickerProps) {
 
   return (
     <Box label="Choose a folder" className="picker" onClose={onClose}>
-      {saved.length > 0 && (
-        <Slot caption="Saved">
-          <div className="rows">
-            {saved.map((path) => (
+      <div className="fill">
+        {saved.length > 0 && (
+          <Slot caption="Saved">
+            <div className="rows">
+              {saved.map((path) => (
+                <button
+                  key={path}
+                  type="button"
+                  className="row"
+                  title={path}
+                  onClick={() => void choose(path)}
+                >
+                  <I of={IconFolder} />
+                  <span>{short(path, home)}</span>
+                </button>
+              ))}
+            </div>
+          </Slot>
+        )}
+        <Slot
+          caption={
+            <>
               <button
-                key={path}
+                type="button"
+                className="sq small sticker press"
+                title="Up one folder"
+                aria-label="Up one folder"
+                disabled={!here?.parent}
+                onClick={() => here?.parent && go(here.parent)}
+              >
+                <I of={IconArrowLeft} />
+              </button>
+              <span className="path" title={here?.path}>
+                {here ? short(here.path, home) : ""}
+              </span>
+            </>
+          }
+        >
+          <div className="rows browse">
+            {here?.folders.map((name) => (
+              <button
+                key={name}
                 type="button"
                 className="row"
-                title={path}
-                onClick={() => void choose(path)}
+                onClick={() => go(here.path === "/" ? `/${name}` : `${here.path}/${name}`)}
               >
                 <I of={IconFolder} />
-                <span>{short(path, home)}</span>
+                <span>{name}</span>
               </button>
             ))}
           </div>
         </Slot>
-      )}
-      <Slot
-        caption={
-          <>
-            <button
-              type="button"
-              className="sq small sticker press"
-              title="Up one folder"
-              aria-label="Up one folder"
-              disabled={!here?.parent}
-              onClick={() => here?.parent && go(here.parent)}
-            >
-              <I of={IconArrowLeft} />
-            </button>
-            <span className="path" title={here?.path}>
-              {here ? short(here.path, home) : ""}
-            </span>
-          </>
-        }
-      >
-        <div className="rows browse">
-          {here?.folders.map((name) => (
-            <button
-              key={name}
-              type="button"
-              className="row"
-              onClick={() => go(here.path === "/" ? `/${name}` : `${here.path}/${name}`)}
-            >
-              <I of={IconFolder} />
-              <span>{name}</span>
-            </button>
-          ))}
-        </div>
-      </Slot>
+      </div>
       {error && <Slip>{error}</Slip>}
       <div className="acts">
         <span className="mid" />

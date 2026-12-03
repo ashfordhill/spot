@@ -6,13 +6,17 @@
 main {
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: safe center;
   padding: 30px 30px 30px 10px;
 }
 
+/* Three columns of cards, or as many as the window has room for. */
 .grid {
+  width: 100%;
+  max-width: 1034px;
   display: grid;
-  grid-template-columns: repeat(3, 330px);
+  grid-template-columns: repeat(auto-fill, 330px);
+  justify-content: center;
   gap: 22px;
   align-content: start;
 }

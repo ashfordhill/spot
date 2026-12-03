@@ -102,7 +102,7 @@ test("[deny]: the key tile; ✓ allows it and it is done", async () => {
   await expect(spotOn(ash, "Dashboard")).toHaveCount(0);
 });
 
-test("[slow]: saying something shows the orange slip and Heard; stop gives the stopped tile", async () => {
+test("[slow]: saying something shows the lilac slip and Heard; stop gives the stopped tile", async () => {
   const title = "Profile the search page";
   await compose(bob, { to: "Ash", title, done: "We know what is slow.", prompt: "[slow]" });
   await run(title);

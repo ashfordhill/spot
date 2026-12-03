@@ -30,9 +30,11 @@ a {
   cursor: default;
 }
 
-/* Anything dull does nothing: it neither lifts nor sinks. */
-button:disabled {
-  opacity: 0.45;
+/* Anything dull does nothing: it neither lifts nor sinks, and its fill is the dim card colour (solid,
+   never see-through). */
+button.sticker:disabled,
+button.chip:disabled {
+  background-color: var(--card-dim);
 }
 .press:disabled:hover,
 .press:disabled:active {
@@ -135,7 +137,7 @@ svg.i {
   flex: 1;
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: safe center;
   padding: 30px 30px 30px 10px;
   min-width: 0;
   overflow: auto;
@@ -184,7 +186,7 @@ svg.i {
   stroke-width: 2.2;
 }
 
-/* Nothing waiting: the outline of a card, and the spot, dimmed. */
+/* Nothing waiting: the outline of a card, and the spot dimmed to a solid dot of the outline's colour. */
 .task.empty {
   background: transparent;
   border: var(--edge) dashed var(--line-dim);
@@ -193,7 +195,10 @@ svg.i {
 .task.empty svg {
   width: 30px;
   height: 30px;
-  opacity: 0.35;
+}
+.task.empty svg circle {
+  fill: var(--line-dim);
+  stroke: none;
 }
 
 .who {
@@ -206,8 +211,19 @@ svg.i {
   font: 800 11px var(--font-body);
   color: var(--ink);
 }
+/* A name may take two lines under its face (24 characters fit); a file's name one line. */
 .who .name,
-.pick .name,
+.pick .name {
+  max-width: 100%;
+  line-height: 1.1;
+  text-align: center;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
 .file .name {
   max-width: 100%;
   white-space: nowrap;
@@ -254,14 +270,15 @@ svg.i {
   background: rgba(13, 10, 28, 0.4);
 }
 
+/* Boxes are centred on the main area (right of the rail), so they line up with the panel and grid. */
 .box {
   position: fixed;
-  left: 50%;
+  left: calc(50% + 46px);
   top: 50%;
   transform: translate(-50%, -50%);
   width: 560px;
   max-height: calc(100% - 40px);
-  overflow: auto;
+  overflow: hidden;
   background: var(--card);
   border-radius: var(--r-box);
   padding: 20px 22px 22px;
@@ -271,8 +288,18 @@ svg.i {
   box-sizing: border-box;
 }
 .box .top {
+  flex: none;
   display: flex;
   align-items: center;
+  gap: 12px;
+}
+/* What lies between the top and the buttons scrolls when the box is taller than the window. */
+.box .fill {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
   gap: 12px;
 }
 .box .top h2 {
@@ -285,7 +312,7 @@ svg.i {
 .from {
   flex: none;
   font: 400 22px var(--font-title);
-  color: #6b5fc4;
+  color: var(--hand);
   transform: rotate(-8deg);
 }
 
@@ -333,17 +360,24 @@ svg.i {
   min-height: 46px;
   max-height: 140px;
 }
+/* Long text keeps to a height of its own and scrolls inside its slot. */
+.slot .text {
+  max-height: 320px;
+  overflow-y: auto;
+}
 
+/* The diamonds in even columns; more than two rows scroll. */
 .files {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 26px;
-  padding: 8px 10px 2px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 84px);
+  gap: 14px 8px;
+  padding: 8px 2px 2px;
+  max-height: 184px;
+  overflow-y: auto;
 }
 .file {
   position: relative;
-  min-width: 34px;
-  max-width: 96px;
+  min-width: 0;
   font: 800 11px var(--font-body);
 }
 .file .open {
@@ -353,8 +387,9 @@ svg.i {
   gap: 10px;
   width: 100%;
 }
-.file.pending {
-  opacity: 0.45;
+/* On its way to the hub: the diamond is dull. */
+.file.pending .gem {
+  background: var(--card-dim);
 }
 .gem {
   width: 34px;
@@ -457,8 +492,18 @@ svg.i {
   min-height: 136px;
   max-height: 320px;
 }
+/* Where everything is written (compose, revise), the prompt starts smaller, as in the mock. */
+.compose .prompt,
+.revise .prompt {
+  min-height: 120px;
+}
+.compose .prompt textarea,
+.revise .prompt textarea {
+  min-height: 86px;
+}
 
 .acts {
+  flex: none;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -509,9 +554,11 @@ svg.i {
 .people {
   flex: 1;
   display: flex;
-  gap: 6px;
-  overflow-x: auto;
-  padding: 2px 2px 6px;
+  flex-wrap: wrap;
+  gap: 4px;
+  max-height: 216px;
+  overflow-y: auto;
+  padding: 2px 0 6px;
 }
 .pick {
   flex: none;
@@ -606,9 +653,13 @@ svg.i {
 
 /* ── Sent ──────────────────────────────────────────────────────────────────── */
 
+/* Three columns of cards, or as many as the window has room for. */
 .grid {
+  width: 100%;
+  max-width: 1034px;
   display: grid;
-  grid-template-columns: repeat(3, 330px);
+  grid-template-columns: repeat(auto-fill, 330px);
+  justify-content: center;
   gap: 22px;
   align-content: start;
 }
@@ -648,9 +699,11 @@ svg.i {
   color: var(--line);
   justify-content: center;
 }
-.run.new .i {
-  width: 34px;
-  height: 34px;
+/* Its + is ink on a paper tile, as every icon is. */
+.run.new .state .i {
+  width: 26px;
+  height: 26px;
+  stroke-width: 2.8;
 }
 
 .state {
@@ -802,13 +855,14 @@ svg.i {
 .log .error {
   color: var(--red);
 }
+/* What I said: a lilac slip (orange is the spot's alone). */
 .log .me {
   align-self: flex-start;
   max-width: 85%;
   margin: 6px 0;
   padding: 4px 12px;
   border-radius: 12px;
-  background: var(--spot);
+  background: var(--lilac);
   border: 2px solid var(--ink);
   color: var(--ink);
   font: 800 13px var(--font-body);
@@ -929,7 +983,7 @@ a.proofrow:hover span:last-child {
 
 .pair {
   position: fixed;
-  left: 50%;
+  left: calc(50% + 46px);
   top: 50%;
   transform: translate(-50%, -50%);
   display: flex;
@@ -978,7 +1032,7 @@ a.proofrow:hover span:last-child {
   max-width: 85%;
   padding: 4px 12px;
   border-radius: 12px;
-  background: var(--spot);
+  background: var(--lilac);
   border: 2px solid var(--ink);
   color: var(--ink);
   font: 800 13px / 1.4 var(--font-body);
@@ -1072,7 +1126,7 @@ a.proofrow:hover span:last-child {
 }
 .field input::placeholder,
 .adding input::placeholder {
-  color: var(--line-dim);
+  color: var(--text-dim);
 }
 .join {
   align-self: flex-end;
@@ -1084,7 +1138,7 @@ a.proofrow:hover span:last-child {
 }
 
 /* You: the face, large, with the dice on its edge; the name; the seven colours. */
-.me {
+.settings .me {
   display: flex;
   align-items: center;
   gap: 24px;
@@ -1135,7 +1189,7 @@ a.proofrow:hover span:last-child {
   stroke-width: 3.2;
 }
 .colour.press:hover,
-.agent.press:hover {
+.agents .agent.press:hover {
   box-shadow: 0 3px 0 var(--ink);
 }
 .colour.press:active {
@@ -1171,7 +1225,7 @@ a.proofrow:hover span:last-child {
   grid-template-columns: repeat(3, 1fr);
   gap: 12px;
 }
-.agent {
+.agents .agent {
   min-height: 82px;
   padding: 10px 8px;
   border-radius: var(--r-tile);
@@ -1185,18 +1239,18 @@ a.proofrow:hover span:last-child {
   text-align: center;
   box-sizing: border-box;
 }
-.agent.on {
+.agents .agent.on {
   background: var(--mint);
 }
-.agent .name {
+.agents .agent .name {
   font: 400 16px / 1.15 var(--font-title);
 }
-.agent .note {
+.agents .agent .note {
   font: 800 11px / 1.3 var(--font-body);
   overflow-wrap: anywhere;
 }
-.agent.press:active,
-.agent.press:disabled:hover {
+.agents .agent.press:active,
+.agents .agent.press:disabled:hover {
   box-shadow: var(--drop-small);
 }
 .pair-fields {
@@ -1231,11 +1285,6 @@ a.proofrow:hover span:last-child {
   row-gap: 6px;
   min-height: 32px;
   font: 700 14px var(--font-body);
-}
-.item > .i {
-  width: 20px;
-  height: 20px;
-  color: var(--line);
 }
 .item .what {
   flex: 1;
@@ -1278,9 +1327,9 @@ a.proofrow:hover span:last-child {
   height: 20px;
 }
 
-/* +: a dashed outline, as the new task card on Sent. */
+/* +: a dashed outline, as the new task card on Sent, with the + on a small paper tile. */
 .more.sticker {
-  height: 40px;
+  height: 44px;
   border-radius: 14px;
   background: transparent;
   border-style: dashed;
@@ -1294,6 +1343,9 @@ a.proofrow:hover span:last-child {
 .more.press:hover,
 .more.press:active {
   box-shadow: none;
+}
+button.more:disabled {
+  background-color: transparent;
 }
 
 /* On and off: a track with a knob; on, the track is mint and the knob at the right. */

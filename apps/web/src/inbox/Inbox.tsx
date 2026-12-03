@@ -18,7 +18,9 @@ function InboxCard({ task, onOpen }: { task: Task; onOpen: () => void }) {
   return (
     <Card kind="task" onPress={onOpen}>
       <I of={IconEdit} />
-      <span className="title">{task.title}</span>
+      <span className="title" title={task.title}>
+        {task.title}
+      </span>
       <Who person={sender} />
     </Card>
   );

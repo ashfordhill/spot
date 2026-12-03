@@ -37,7 +37,9 @@ export function Sent() {
   return (
     <div className="grid">
       <Card kind="run" dashed label="New task" onPress={() => setOpen({ use: "compose" })}>
-        <I of={IconPlus} />
+        <span className="state paper">
+          <I of={IconPlus} />
+        </span>
       </Card>
       {sent.map((task) => (
         <SentCard key={task.id} task={task} onOpen={() => setOpen({ use: "task", id: task.id })} />

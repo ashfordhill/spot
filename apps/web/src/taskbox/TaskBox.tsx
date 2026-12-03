@@ -308,29 +308,31 @@ function Receive({ task, onClose }: { task: Task; onClose: () => void }) {
   return (
     <Box label={task.title} className="receive" onClose={onClose} aside={aside}>
       <Top title={task.title} word="from" person={sender} />
-      <Attachments files={task.files} />
-      <Done done={task.done} />
-      {back ? (
-        <Slot caption="Why?" className="prompt why">
-          <textarea
-            aria-label="Why?"
-            value={reason}
-            maxLength={2000}
-            // biome-ignore lint/a11y/noAutofocus: the box opened this slot for writing in.
-            autoFocus
-            onChange={(event) => setReason(event.target.value)}
-          />
-        </Slot>
-      ) : (
-        <Slot caption="Prompt" className="prompt">
-          <textarea
-            aria-label="Prompt"
-            value={prompt}
-            maxLength={20000}
-            onChange={(event) => setPrompt(event.target.value)}
-          />
-        </Slot>
-      )}
+      <div className="fill">
+        <Attachments files={task.files} />
+        <Done done={task.done} />
+        {back ? (
+          <Slot caption="Why?" className="prompt why">
+            <textarea
+              aria-label="Why?"
+              value={reason}
+              maxLength={2000}
+              // biome-ignore lint/a11y/noAutofocus: the box opened this slot for writing in.
+              autoFocus
+              onChange={(event) => setReason(event.target.value)}
+            />
+          </Slot>
+        ) : (
+          <Slot caption="Prompt" className="prompt">
+            <textarea
+              aria-label="Prompt"
+              value={prompt}
+              maxLength={20000}
+              onChange={(event) => setPrompt(event.target.value)}
+            />
+          </Slot>
+        )}
+      </div>
       {error && <Slip>{error}</Slip>}
       <div className="acts">
         <RoundButton
@@ -580,7 +582,9 @@ function Compose({ onClose }: { onClose: () => void }) {
           ))}
         </div>
       </div>
-      <DraftFields tools={tools} />
+      <div className="fill">
+        <DraftFields tools={tools} />
+      </div>
       {error && <Slip>{error}</Slip>}
       <div className="acts">
         <span className="mid" />
@@ -650,7 +654,9 @@ function Revise({ task, onClose }: { task: Task; onClose: () => void }) {
         <p className="slip bad reason">{reasonOf(task)}</p>
         <Who person={receiver} />
       </div>
-      <DraftFields tools={tools} />
+      <div className="fill">
+        <DraftFields tools={tools} />
+      </div>
       {error && <Slip>{error}</Slip>}
       <div className="acts">
         <Withdraw
@@ -711,31 +717,33 @@ function Look({ task, onClose }: { task: Task; onClose: () => void }) {
   return (
     <Box label={task.title} className="look" onClose={onClose}>
       <Top title={task.title} word="to" person={receiver} />
-      <Attachments files={task.files} />
-      <Done done={task.done} />
-      {task.prompt.trim() !== "" && (
-        <Slot caption="Prompt" className="prompt">
-          <p className="text">{task.prompt}</p>
-        </Slot>
-      )}
-      {asRun !== null && (
-        <Slot caption="Prompt as run">
-          <p className="text">{asRun}</p>
-        </Slot>
-      )}
-      {result && (
-        <Slot caption="Summary">
-          {result.summary && <p className="text">{result.summary}</p>}
-          {result.proofs.length > 0 && (
-            <div className="proofs">
-              {result.proofs.map((proof, i) => (
-                // biome-ignore lint/suspicious/noArrayIndexKey: two files handed back are two chips.
-                <ProofLink key={`${proof.kind}-${i}`} proof={proof} />
-              ))}
-            </div>
-          )}
-        </Slot>
-      )}
+      <div className="fill">
+        <Attachments files={task.files} />
+        <Done done={task.done} />
+        {task.prompt.trim() !== "" && (
+          <Slot caption="Prompt" className="prompt">
+            <p className="text">{task.prompt}</p>
+          </Slot>
+        )}
+        {asRun !== null && (
+          <Slot caption="Prompt as run">
+            <p className="text">{asRun}</p>
+          </Slot>
+        )}
+        {result && (
+          <Slot caption="Summary">
+            {result.summary && <p className="text">{result.summary}</p>}
+            {result.proofs.length > 0 && (
+              <div className="proofs">
+                {result.proofs.map((proof, i) => (
+                  // biome-ignore lint/suspicious/noArrayIndexKey: two files handed back are two chips.
+                  <ProofLink key={`${proof.kind}-${i}`} proof={proof} />
+                ))}
+              </div>
+            )}
+          </Slot>
+        )}
+      </div>
       {error && <Slip>{error}</Slip>}
       {task.status === "waiting" && (
         <div className="acts">

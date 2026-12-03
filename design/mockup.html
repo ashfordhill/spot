@@ -26,7 +26,7 @@ svg.i.fill{fill:currentColor}
 @keyframes beat{0%,100%{transform:scale(1)}50%{transform:scale(1.22)}}
 
 /* main */
-.main{flex:1;display:flex;flex-direction:column;align-items:center;padding:30px 30px 30px 10px;min-width:0}
+.main{flex:1;display:flex;flex-direction:column;align-items:safe center;padding:30px 30px 30px 10px;min-width:0}
 .panel{width:680px;background:var(--panel);border:2px solid var(--line-dim);border-radius:var(--r-box);padding:28px;display:flex;flex-direction:column;gap:20px;box-sizing:border-box}
 .task{height:92px;border-radius:var(--r-card);background:var(--card);display:flex;align-items:center;padding:0 20px;gap:16px}
 .task:hover{background:var(--card-up)}
@@ -39,10 +39,10 @@ svg.i.fill{fill:currentColor}
 
 /* the task box */
 .shade{position:absolute;inset:0;background:rgba(13,10,28,.72)}
-.box{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:560px;background:var(--card);border-radius:var(--r-box);padding:20px 22px 22px;display:flex;flex-direction:column;gap:12px;box-sizing:border-box}
+.box{position:absolute;left:calc(50% + 46px);top:50%;transform:translate(-50%,-50%);width:560px;background:var(--card);border-radius:var(--r-box);padding:20px 22px 22px;display:flex;flex-direction:column;gap:12px;box-sizing:border-box}
 .box .top{display:flex;align-items:center;gap:12px}
 .box .top h2{flex:1;margin:0;font:400 26px var(--font-title);line-height:1.1}
-.from{font:400 22px var(--font-title);color:#6b5fc4;transform:rotate(-8deg)}
+.from{font:400 22px var(--font-title);color:var(--hand);transform:rotate(-8deg)}
 .slot{background:var(--paper);border:var(--edge) solid var(--ink);border-radius:20px;padding:10px 16px 12px;color:var(--ink)}
 .cap{font:400 14px var(--font-title);margin-bottom:6px;display:flex;align-items:center;gap:8px}
 .files{display:flex;gap:26px;padding:8px 10px 2px}
@@ -60,11 +60,12 @@ svg.i.fill{fill:currentColor}
 .acts .mid{flex:1;display:flex;justify-content:center;gap:8px;flex-wrap:wrap}
 
 /* dashboard and sent */
-.grid{display:grid;grid-template-columns:repeat(3,330px);gap:22px;align-content:start}
+.grid{width:100%;max-width:1034px;display:grid;grid-template-columns:repeat(auto-fill,330px);justify-content:center;gap:22px;align-content:start}
 .run{height:84px;border-radius:20px;background:var(--card);display:flex;align-items:center;padding:0 14px;gap:12px}
 .run h4{flex:1;margin:0;font:400 19px/1.15 var(--font-title);letter-spacing:.2px}
 .run.over{background:var(--card-dim)}
-.run.new{background:transparent;border-style:dashed;border-color:var(--line);box-shadow:none;color:var(--line);justify-content:center}
+.run.new{background:transparent;border-style:dashed;border-color:var(--line);box-shadow:none;justify-content:center}
+.run.new .state .i{width:26px;height:26px;stroke-width:2.8}
 .state{flex:none;width:42px;height:42px;border-radius:13px;border:var(--edge) solid var(--ink);display:grid;place-items:center;box-sizing:border-box}
 .state.going{background:var(--sky)}.state.you{background:var(--spot)}.state.bad{background:var(--red)}.state.ok{background:var(--mint)}.state.wait{background:var(--yellow)}
 .dots{display:flex;gap:4px}.dots b{width:6px;height:6px;border-radius:50%;background:var(--ink);animation:hop 1s infinite}
@@ -80,7 +81,7 @@ svg.i.fill{fill:currentColor}
 .cols{flex:1;display:flex;gap:16px;min-height:0}
 .log{flex:1;border-radius:20px;padding:16px 18px;font:500 13px/1.7 var(--font-mono),monospace;overflow:hidden;display:flex;flex-direction:column;gap:2px}
 .log .tool{color:var(--text-dim)}.log .tool::before{content:"› ";color:var(--line)}
-.log .me{align-self:flex-start;margin:6px 0;padding:4px 12px;border-radius:12px;background:var(--spot);border:2px solid var(--ink);color:var(--ink);font:800 13px var(--font-body)}
+.log .me{align-self:flex-start;margin:6px 0;padding:4px 12px;border-radius:12px;background:var(--lilac);border:2px solid var(--ink);color:var(--ink);font:800 13px var(--font-body)}
 .log .ask{margin:8px 0;padding:10px 14px;border-radius:14px;background:var(--paper);border:var(--edge) solid var(--ink);color:var(--ink);font:700 14px/1.4 var(--font-body);display:flex;gap:10px;align-items:center}
 .side{flex:none;width:290px;display:flex;flex-direction:column;gap:12px}
 .side .slot{font-size:14px;line-height:1.4}
@@ -91,7 +92,7 @@ svg.i.fill{fill:currentColor}
 
 /* added with the screens (unit S4): compose, sending back, the folder picker, nothing waiting, joining */
 .task.empty{background:transparent;border:var(--edge) dashed var(--line-dim);box-shadow:none;justify-content:center}
-.task.empty .spotmark{width:19px;height:19px;border-radius:50%;background:var(--spot);border:2.5px solid var(--ink);box-sizing:border-box;opacity:.35}
+.task.empty .spotmark{width:19px;height:19px;border-radius:50%;background:var(--line-dim)}
 .people{flex:1;display:flex;gap:6px}
 .pick{width:76px;padding:6px 0 5px;border:var(--edge) solid transparent;border-radius:var(--r-tile);display:flex;flex-direction:column;align-items:center;gap:3px;font:800 11px var(--font-body);box-sizing:border-box}
 .pick.on{background:var(--mint);border-color:var(--ink);box-shadow:var(--drop-small)}
@@ -101,7 +102,6 @@ svg.i.fill{fill:currentColor}
 .file .rm .i{width:12px;height:12px;stroke-width:3.4}
 .gem.add{background:transparent;border-style:dashed;display:grid;place-items:center}
 .gem.add .i{transform:rotate(-45deg);width:20px;height:20px;stroke-width:3}
-.dull{opacity:.45}
 .slip{margin:0;padding:8px 14px;border-radius:14px;background:var(--paper);color:var(--ink);font:700 14px/1.4 var(--font-body)}
 .slip.bad{border:var(--edge) solid var(--red)}
 .box.picker{width:420px}
@@ -127,18 +127,18 @@ svg.i.fill{fill:currentColor}
 .checks{display:flex;gap:8px;margin-top:12px}
 .state{position:relative}.state .dot{top:-6px;right:-6px;width:13px;height:13px;border-width:2px}
 .run.empty{background:transparent;border:var(--edge) dashed var(--line-dim);box-shadow:none}
-.pair{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;align-items:stretch}
+.pair{position:absolute;left:calc(50% + 46px);top:50%;transform:translate(-50%,-50%);display:flex;align-items:stretch}
 .pair>.box{position:relative;left:auto;top:auto;transform:none;z-index:1}
 .asker{flex:none;width:360px;margin:26px 0 26px calc(-1 * var(--edge));padding:14px 14px 16px;background:var(--card);border-radius:0 var(--r-box) var(--r-box) 0;display:flex;flex-direction:column;gap:10px;box-sizing:border-box}
 .talk{flex:1;border-radius:20px;padding:12px 14px;display:flex;flex-direction:column;gap:10px;font:600 14px/1.5 var(--font-body)}
-.talk p{margin:0}.talk .me{align-self:flex-end;max-width:85%;padding:4px 12px;border-radius:12px;background:var(--spot);border:2px solid var(--ink);color:var(--ink);font:800 13px/1.4 var(--font-body)}
+.talk p{margin:0}.talk .me{align-self:flex-end;max-width:85%;padding:4px 12px;border-radius:12px;background:var(--lilac);border:2px solid var(--ink);color:var(--ink);font:800 13px/1.4 var(--font-body)}
 .talk .answer{display:flex;align-items:flex-end;gap:8px}.talk .answer p{flex:1}
 .asker .say .field{height:44px;border-radius:16px;font-size:14px}.asker .say .round{width:44px;height:44px}
 .top .reason{flex:1}
 
 /* added with the screens (unit S6): Settings, joined; a plugin's tile and screen */
 .wells{display:flex;flex-direction:column;gap:18px}
-.me{display:flex;align-items:center;gap:24px}
+.settings .me{display:flex;align-items:center;gap:24px}
 .portrait{position:relative;flex:none;display:grid}
 .face.large{width:96px;height:96px}.face.large svg{width:64px;height:64px}
 .portrait .dice{position:absolute;right:-6px;bottom:-2px}
@@ -149,18 +149,17 @@ svg.i.fill{fill:currentColor}
 .hubline{display:flex;align-items:center;gap:10px}
 .linked{flex:none;width:14px;height:14px;border-radius:50%;background:var(--red);border:2px solid var(--ink);box-sizing:border-box}.linked.on{background:var(--mint)}
 .agents{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
-.agent{min-height:82px;padding:10px 8px;border-radius:var(--r-tile);background:var(--paper);box-shadow:var(--drop-small);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;text-align:center;box-sizing:border-box}
-.agent.on{background:var(--mint)}.agent .name{font:400 16px/1.15 var(--font-title)}.agent .note{font:800 11px/1.3 var(--font-body)}
+.agents .agent{min-height:82px;padding:10px 8px;border-radius:var(--r-tile);background:var(--paper);box-shadow:var(--drop-small);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;text-align:center;box-sizing:border-box}
+.agents .agent.on{background:var(--mint)}.agents .agent .name{font:400 16px/1.15 var(--font-title)}.agents .agent .note{font:800 11px/1.3 var(--font-body)}
 .pair-fields{display:flex;gap:16px}.pair-fields>.field:first-child{flex:1}
 .perms{height:44px;display:flex;align-items:center;gap:8px}
 .items{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:10px}
 .item{display:flex;flex-wrap:wrap;align-items:center;column-gap:10px;row-gap:6px;min-height:32px;font:700 14px var(--font-body)}
-.item>.i{width:20px;height:20px;color:var(--line)}
 .item .what{flex:1;min-width:0}.item .what small{margin-left:4px;font:800 11px var(--font-body);color:var(--text-dim)}
 .item .trouble{flex-basis:100%;margin:0 0 0 46px;color:var(--red);font:700 13px/1.4 var(--font-body)}
 .picture{flex:none;width:36px;height:36px;border-radius:11px;border-width:2px;background:var(--paper);box-shadow:var(--drop-small);display:grid;place-items:center;box-sizing:border-box}
 .picture svg{width:26px;height:26px}.picture .i{width:20px;height:20px}
-.more{height:40px;border-radius:14px;background:transparent;border-style:dashed;border-color:var(--line);box-shadow:none;color:var(--line);display:grid;place-items:center;box-sizing:border-box}
+.more{height:44px;border-radius:14px;background:transparent;border-style:dashed;border-color:var(--line);box-shadow:none;display:grid;place-items:center;box-sizing:border-box}
 .switch{flex:none;position:relative;width:46px;height:26px;border-radius:13px;background:var(--card-dim);border:2px solid var(--ink);box-shadow:var(--drop-small);box-sizing:border-box}
 .switch .knob{position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:var(--paper);border:2px solid var(--ink);box-sizing:border-box}
 .switch.on{background:var(--mint)}.switch.on .knob{left:22px}
@@ -172,6 +171,14 @@ svg.i.fill{fill:currentColor}
 .tally .side{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
 .tally .name{font:400 19px/1.15 var(--font-title);letter-spacing:.2px}
 .counts{display:flex;gap:8px}
+
+/* added with the review of the look (unit S8): what lies between a box's top and its buttons scrolls; even
+   columns of diamonds; faces in rows; names on two lines; dull is a solid fill */
+.box .fill{flex:0 1 auto;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:12px}
+.files{display:grid;grid-template-columns:repeat(auto-fill,84px);gap:14px 8px;padding:8px 2px 2px;max-height:184px;overflow-y:auto}
+.people{flex-wrap:wrap;gap:4px;max-height:216px;overflow-y:auto}
+.who,.pick{text-align:center;line-height:1.1}
+.sticker.dull{background-color:var(--card-dim)}
 </style>
 </head>
 <body>
@@ -334,7 +341,7 @@ svg.i.fill{fill:currentColor}
   </nav>
   <div class="main">
     <div class="grid">
-      <div class="run sticker press new"><svg class="i" style="width:34px;height:34px"><use href="#plus"/></svg></div>
+      <div class="run sticker press new"><span class="state paper"><svg class="i"><use href="#plus"/></svg></span></div>
       <div class="run sticker press"><div class="state bad"><svg class="i"><use href="#back"/></svg></div><h4>Move the cron jobs to the queue</h4><div class="face small" style="background:var(--pink)"><svg><use href="#f3"/></svg></div></div>
       <div class="run sticker press"><div class="state wait"><svg class="i"><use href="#glass"/></svg></div><h4>Audit the S3 bucket rules</h4><div class="face small" style="background:var(--lilac)"><svg><use href="#f1"/></svg></div></div>
       <div class="run sticker press"><div class="state going"><span class="dots"><b></b><b></b><b></b></span></div><h4>Speed up the search page</h4><div class="face small" style="background:var(--yellow)"><svg><use href="#f2"/></svg></div></div>
@@ -352,7 +359,7 @@ svg.i.fill{fill:currentColor}
     <div class="tile sticker on"><svg><use href="#r-sent"/></svg></div>
     <div class="tile sticker quiet"><svg><use href="#r-set"/></svg></div>
   </nav>
-  <div class="main"><div class="grid"><div class="run sticker new"><svg class="i" style="width:34px;height:34px"><use href="#plus"/></svg></div><div class="run sticker"></div><div class="run sticker"></div></div></div>
+  <div class="main"><div class="grid"><div class="run sticker new"><span class="state paper"><svg class="i"><use href="#plus"/></svg></span></div><div class="run sticker"></div><div class="run sticker"></div></div></div>
   <div class="shade"></div>
   <div class="box sticker">
     <div class="top"><span class="from">to</span><div class="people">
@@ -548,7 +555,7 @@ svg.i.fill{fill:currentColor}
     <div class="tile sticker on"><svg><use href="#r-sent"/></svg><span class="dot"></span></div>
     <div class="tile sticker quiet"><svg><use href="#r-set"/></svg></div>
   </nav>
-  <div class="main"><div class="grid"><div class="run sticker new"><svg class="i" style="width:34px;height:34px"><use href="#plus"/></svg></div><div class="run sticker"></div><div class="run sticker"></div></div></div>
+  <div class="main"><div class="grid"><div class="run sticker new"><span class="state paper"><svg class="i"><use href="#plus"/></svg></span></div><div class="run sticker"></div><div class="run sticker"></div></div></div>
   <div class="shade"></div>
   <div class="box sticker">
     <div class="top"><p class="slip bad reason">Which queue? We have two.</p><div class="who"><div class="face" style="background:var(--pink)"><svg><use href="#f3"/></svg></div>Keymaster99</div></div>
@@ -569,7 +576,7 @@ svg.i.fill{fill:currentColor}
     <div class="tile sticker on"><svg><use href="#r-sent"/></svg><span class="dot"></span></div>
     <div class="tile sticker quiet"><svg><use href="#r-set"/></svg></div>
   </nav>
-  <div class="main"><div class="grid"><div class="run sticker new"><svg class="i" style="width:34px;height:34px"><use href="#plus"/></svg></div><div class="run sticker"></div><div class="run sticker"></div></div></div>
+  <div class="main"><div class="grid"><div class="run sticker new"><span class="state paper"><svg class="i"><use href="#plus"/></svg></span></div><div class="run sticker"></div><div class="run sticker"></div></div></div>
   <div class="shade"></div>
   <div class="box sticker">
     <div class="top"><h2>Add the health endpoint</h2><span class="from">to</span><div class="who"><div class="face" style="background:var(--lilac)"><svg><use href="#f1"/></svg></div>BobBobber</div></div>
@@ -622,15 +629,15 @@ svg.i.fill{fill:currentColor}
         <div class="pair-fields"><div class="field">Model<div class="in">default</div></div><div class="field">Permission<div class="perms"><span class="chip press"><svg class="i"><use href="#lock"/></svg></span><span class="chip sky press"><svg class="i"><use href="#pencil"/></svg></span><span class="chip press"><svg class="i"><use href="#bolt"/></svg></span></div></div></div>
       </section>
       <section class="well settings"><h2>Folders</h2>
-        <ul class="items"><li class="item"><svg class="i"><use href="#folder"/></svg><span class="what">~/github/shop-web</span><span class="sq small sticker press"><svg class="i"><use href="#x"/></svg></span></li><li class="item"><svg class="i"><use href="#folder"/></svg><span class="what">~/github/feed-service</span><span class="sq small sticker press"><svg class="i"><use href="#x"/></svg></span></li></ul>
-        <div class="more sticker press"><svg class="i"><use href="#plus"/></svg></div>
+        <ul class="items"><li class="item"><span class="picture sticker"><svg class="i"><use href="#folder"/></svg></span><span class="what">~/github/shop-web</span><span class="sq small sticker press"><svg class="i"><use href="#x"/></svg></span></li><li class="item"><span class="picture sticker"><svg class="i"><use href="#folder"/></svg></span><span class="what">~/github/feed-service</span><span class="sq small sticker press"><svg class="i"><use href="#x"/></svg></span></li></ul>
+        <div class="more sticker press"><span class="state mini paper"><svg class="i"><use href="#plus"/></svg></span></div>
       </section>
       <section class="well settings"><h2>Plugins</h2>
         <ul class="items">
           <li class="item"><span class="picture sticker"><svg><use href="#r-tally"/></svg></span><span class="what">Tally <small>0.1.0</small></span><span class="switch on"><span class="knob"></span></span><span class="sq small sticker press"><svg class="i"><use href="#x"/></svg></span></li>
           <li class="item"><span class="picture sticker"><svg class="i"><use href="#puzzle"/></svg></span><span class="what">Standup <small>0.2.0</small></span><span class="switch on"><span class="knob"></span></span><span class="sq small sticker press"><svg class="i"><use href="#x"/></svg></span><p class="trouble">activate did not finish in 10 s.</p></li>
         </ul>
-        <div class="adding"><div class="in" style="color:var(--line-dim)">/path/to/a/plugin</div><div class="round go sticker press"><svg class="i"><use href="#plus"/></svg></div></div>
+        <div class="adding"><div class="in" style="color:var(--text-dim)">/path/to/a/plugin</div><div class="round go sticker press"><svg class="i"><use href="#plus"/></svg></div></div>
       </section>
     </div>
   </div>

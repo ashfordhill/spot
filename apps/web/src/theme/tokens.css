@@ -6,6 +6,9 @@
  *             Task cards, the task box, rail tiles, buttons, avatars, chips.
  *   wells:    a dark fill with a lilac line and light text. The desk, panels, the log, inputs.
  * Orange (--spot) means "this needs you" and is used for nothing else.
+ * Every coloured surface is one solid colour: no see-through tint, no gradient, no blur, no soft
+ * shadow (the only shadow is the hard ink one).
+ * Icons are ink on a light or pastel tile (the quiet Settings tile is the one exception).
  */
 :root {
   color-scheme: dark;
@@ -21,6 +24,7 @@
   --line-dim: #5d5399;
   --text: #f1edff;
   --text-dim: #aaa3d0;
+  --hand: #463a9c; /* the written words "from" and "to" on the card */
 
   /* stickers */
   --card: #a9b9ee;
@@ -71,11 +75,23 @@ body {
   color: var(--ink);
 }
 
+/* Scroll bars: thin, a solid thumb on no track; the dim line's colour on the dark, ink on a sticker. */
+:root {
+  scrollbar-color: var(--line-dim) transparent;
+}
+* {
+  scrollbar-width: thin;
+}
+.sticker {
+  scrollbar-color: var(--ink) transparent;
+}
+
 /* A well. */
 .well {
   background: var(--well);
   border: 2px solid var(--line-dim);
   color: var(--text);
+  scrollbar-color: var(--line-dim) transparent;
 }
 
 /* Anything that can be pressed moves down onto its shadow. The cursor stays an arrow. */
@@ -92,9 +108,13 @@ body {
   box-shadow: 0 1px 0 var(--ink);
 }
 
+/* The keyboard's place: the lilac line on the dark, ink inside a sticker. Never orange. */
 :focus-visible {
-  outline: 3px solid var(--spot);
+  outline: 3px solid var(--line);
   outline-offset: 2px;
+}
+.sticker :focus-visible {
+  outline-color: var(--ink);
 }
 
 @media (prefers-reduced-motion: reduce) {
