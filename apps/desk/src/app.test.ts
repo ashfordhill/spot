@@ -454,6 +454,100 @@ describe("folders", () => {
   });
 });
 
+describe("passing a task on", () => {
+  it("leaves the one who passed it, lands with the new receiver, and the sender sees who has it", async () => {
+    const ash = await joined("Ash");
+    const bob = await joined("Bob");
+    const cleo = await joined("Cleo");
+    const task = await send(cleo, ash);
+    await eventually(async () => expect(ids(await box(ash, "inbox"))).toEqual([task.id]));
+
+    const res = await call(ash.desk, "POST", `/api/tasks/${task.id}/pass`, { to: bob.me.id });
+    expect(res.statusCode).toBe(200);
+    const passed = res.json<Task>();
+    expect(passed).toMatchObject({
+      id: task.id,
+      from: cleo.me.id,
+      to: bob.me.id,
+      status: "waiting",
+      via: [ash.me.id],
+    });
+    expect(passed.events.at(-1)).toMatchObject({ kind: "passed", by: ash.me.id, text: bob.me.id });
+
+    // Gone from Ash's desk at once: not in the inbox, not among her tasks, not hers to read.
+    expect(await box(ash, "inbox")).toEqual([]);
+    expect((await state(ash)).signals.inbox).toBe(0);
+    expect(ids((await call(ash.desk, "GET", "/api/tasks")).json<Task[]>())).not.toContain(task.id);
+    expectError(await call(ash.desk, "GET", `/api/tasks/${task.id}`), 404);
+    // In Bob's inbox, his spot lit; Cleo's Sent shows it with Bob, in the same place.
+    await eventually(async () => {
+      expect(ids(await box(bob, "inbox"))).toEqual([task.id]);
+      expect((await state(bob)).signals.inbox).toBe(1);
+      const sent = await box(cleo, "sent");
+      expect(sent.map((t) => [t.id, t.to, t.status, t.via])).toEqual([
+        [task.id, bob.me.id, "waiting", [ash.me.id]],
+      ]);
+    });
+    // Bob may pass it back to Ash: a task may go round.
+    const back = await call(bob.desk, "POST", `/api/tasks/${task.id}/pass`, { to: ash.me.id });
+    expect(back.json<Task>().via).toEqual([ash.me.id, bob.me.id]);
+    expect(await box(bob, "inbox")).toEqual([]);
+    await eventually(async () => {
+      const [again] = await box(ash, "inbox");
+      expect(again).toMatchObject({ id: task.id, via: [ash.me.id, bob.me.id] });
+      expect((await state(ash)).signals.inbox).toBe(1);
+    });
+  });
+
+  it("passes on the hub's refusals", async () => {
+    const ash = await joined("Ash");
+    const bob = await joined("Bob");
+    const cleo = await joined("Cleo");
+    const task = await send(cleo, ash);
+    await eventually(async () => expect(ids(await box(ash, "inbox"))).toEqual([task.id]));
+    const pass = (who: Who, to: string | null) =>
+      call(who.desk, "POST", `/api/tasks/${task.id}/pass`, to === null ? {} : { to });
+    expectError(await pass(cleo, bob.me.id), 403);
+    expectError(await pass(ash, ash.me.id), 400);
+    expectError(await pass(ash, cleo.me.id), 400);
+    expectError(await pass(ash, "nobody-here"), 400);
+    expectError(await pass(ash, null), 400);
+    await call(ash.desk, "POST", `/api/tasks/${task.id}/reject`, { reason: "Not now." });
+    expectError(await pass(ash, bob.me.id), 409);
+  });
+
+  it("tells the screens of the one who passed it: the task, then the state", async () => {
+    const ash = await joined("Ash");
+    const bob = await joined("Bob");
+    const cleo = await joined("Cleo");
+    const task = await send(cleo, ash);
+    await eventually(async () => expect((await state(ash)).signals.inbox).toBe(1));
+    await ash.desk.listen({ port: 0, host: "127.0.0.1" });
+    const port = (ash.desk.server.address() as AddressInfo).port;
+    const stop = new AbortController();
+    const res = await fetch(`http://127.0.0.1:${port}/api/events`, { signal: stop.signal });
+    if (!res.body) throw new Error("no body");
+    const seen: { event: string; data: unknown }[] = [];
+    const read = readEvents(
+      res.body,
+      2000,
+      () => stop.abort(),
+      (event, data) => {
+        seen.push({ event, data });
+      },
+    ).catch(() => {});
+    await call(ash.desk, "POST", `/api/tasks/${task.id}/pass`, { to: bob.me.id });
+    await eventually(() => expect(seen.map((s) => s.event)).toEqual(["task", "state"]));
+    // The hub's own word of it comes after the answer and changes nothing more.
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    stop.abort();
+    await read;
+    expect(seen.map((s) => s.event)).toEqual(["task", "state"]);
+    expect(seen[0]?.data).toMatchObject({ id: task.id, to: bob.me.id });
+    expect(seen[1]?.data).toMatchObject({ signals: { inbox: 0 } });
+  });
+});
+
 describe("the desk's event stream", () => {
   it("gives task and state events when a task arrives", async () => {
     const ash = await joined("Ash");

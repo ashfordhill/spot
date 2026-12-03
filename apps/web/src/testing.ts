@@ -49,6 +49,7 @@ export const task = (more: Partial<Task> = {}): Task => {
     result: null,
     costUsd: null,
     events: [],
+    via: [],
     createdAt: at,
     updatedAt: at,
     ...more,

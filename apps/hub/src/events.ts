@@ -2,8 +2,8 @@ import type { ServerResponse } from "node:http";
 import type { Person, Task } from "@spot/core";
 
 /*
- * The event stream fan-out (`GET /events`): `task` goes to the task's two people, `person` to
- * everyone, and a comment line keeps every stream open.
+ * The event stream fan-out (`GET /events`): `task` goes to the task's two people (and, on a pass,
+ * to the one who passed it on), `person` to everyone, and a comment line keeps every stream open.
  */
 
 type Listener = { personId: string; out: ServerResponse };
@@ -31,9 +31,13 @@ export class Events {
     out.on("close", () => this.listeners.delete(listener));
   }
 
-  task(task: Task): void {
+  /** To the task's two people, and to `also` (one who has just passed it on), each once. */
+  task(task: Task, also?: string): void {
     const text = frame("task", task);
-    this.write(({ personId }) => personId === task.from || personId === task.to, text);
+    this.write(
+      ({ personId }) => personId === task.from || personId === task.to || personId === also,
+      text,
+    );
   }
 
   person(person: Person): void {

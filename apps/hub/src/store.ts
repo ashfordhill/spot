@@ -142,13 +142,13 @@ export class Store {
 
   // ── tasks ─────────────────────────────────────────────────────────────────
 
-  /** Adds the task, or replaces the one with its id. */
+  /** Adds the task, or replaces the one with its id (who it is with too: a task may be passed on). */
   saveTask(task: Task): void {
     this.db
       .prepare(
         `INSERT INTO tasks (id, from_id, to_id, status, body, updated_at) VALUES (?, ?, ?, ?, ?, ?)
-         ON CONFLICT (id) DO UPDATE SET status = excluded.status, body = excluded.body,
-           updated_at = excluded.updated_at`,
+         ON CONFLICT (id) DO UPDATE SET to_id = excluded.to_id, status = excluded.status,
+           body = excluded.body, updated_at = excluded.updated_at`,
       )
       .run(task.id, task.from, task.to, task.status, JSON.stringify(task), task.updatedAt);
   }

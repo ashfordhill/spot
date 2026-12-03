@@ -3,7 +3,7 @@ import type { Person, Task } from "@spot/core";
 /*
  * What the desk knows of the hub, kept in memory (design section 6): its people and every task I
  * sent or received. Loaded when the event stream connects, then kept current from its events and
- * from the answers to my own moves.
+ * from the answers to my own moves. A task I passed on is let go: it is no longer mine to read.
  */
 
 const byCreated = (a: Task, b: Task) =>
@@ -66,5 +66,16 @@ export class Mirror {
     }
     this.tasksById.set(task.id, task);
     return true;
+  }
+
+  /** Lets a task go (I passed it on: it is no longer mine). Returns whether it was known. */
+  dropTask(id: string): boolean {
+    return this.tasksById.delete(id);
+  }
+
+  /** Lets go of every task but these (the hub's list when the link connects). */
+  keepTasks(ids: Iterable<string>): void {
+    const keep = new Set(ids);
+    for (const id of [...this.tasksById.keys()]) if (!keep.has(id)) this.tasksById.delete(id);
   }
 }

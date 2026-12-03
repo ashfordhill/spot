@@ -486,6 +486,122 @@ describe("the note", () => {
   });
 });
 
+describe("pass", () => {
+  let bob: Who;
+  let lady: Who;
+  let key: Who;
+  let task: Task;
+  let url: string;
+  beforeEach(async () => {
+    bob = await joinHub("BobBobber");
+    lady = await joinHub("Lady Allady");
+    key = await joinHub("Keymaster99");
+    task = await send(bob, lady);
+    url = `/tasks/${task.id}`;
+  });
+  const pass = (who: Who, to: string | object) =>
+    call(who, "POST", `${url}/pass`, typeof to === "string" ? { to } : to);
+  const ids = (list: Task[]) => list.map((t) => t.id);
+
+  it("the receiver passes a waiting task on: who it is with changes, nothing else", async () => {
+    const res = await pass(lady, key.person.id);
+    expect(res.statusCode).toBe(200);
+    const passed = res.json<Task>();
+    expect(passed).toMatchObject({
+      id: task.id,
+      from: bob.person.id,
+      to: key.person.id,
+      status: "waiting",
+      via: [lady.person.id],
+      title: task.title,
+      prompt: task.prompt,
+    });
+    expect(passed.events.at(-1)).toMatchObject({
+      by: lady.person.id,
+      kind: "passed",
+      text: key.person.id,
+    });
+    // It leaves one list and lands in the other; the sender still has it, with whom it is with.
+    expect(ids((await call(lady, "GET", "/tasks")).json<Task[]>())).not.toContain(task.id);
+    expectError(await call(lady, "GET", url), 404);
+    expect(ids((await call(key, "GET", "/tasks")).json<Task[]>())).toContain(task.id);
+    expect((await call(key, "GET", url)).json<Task>()).toEqual(passed);
+    expect((await call(bob, "GET", url)).json<Task>()).toEqual(passed);
+    // The new receiver may run it.
+    const started = await call(key, "POST", `${url}/start`, { runPrompt: "" });
+    expect(started.json<Task>().status).toBe("running");
+  });
+
+  it("403 for the sender; 404 for anyone else, the one who passed it included", async () => {
+    expectError(await pass(bob, key.person.id), 403);
+    expectError(await pass(key, key.person.id), 404);
+    await pass(lady, key.person.id);
+    expectError(await pass(lady, bob.person.id), 404);
+    expect((await call(bob, "GET", url)).json<Task>().to).toBe(key.person.id);
+  });
+
+  it("409 when the task is not waiting", async () => {
+    await call(lady, "POST", `${url}/start`, { runPrompt: "" });
+    expectError(await pass(lady, key.person.id), 409);
+    await call(lady, "POST", `${url}/finish`, { outcome: "failed", summary: "No." });
+    expectError(await pass(lady, key.person.id), 409);
+    await call(lady, "POST", `${url}/reject`, { reason: "Not mine." });
+    expectError(await pass(lady, key.person.id), 409);
+    expect((await call(bob, "GET", url)).json<Task>()).toMatchObject({
+      to: lady.person.id,
+      via: [],
+    });
+  });
+
+  it("400 for a `to` the rules refuse: yourself, the sender, nobody on the hub, none", async () => {
+    for (const to of [lady.person.id, bob.person.id, randomUUID(), ""]) {
+      expectError(await pass(lady, to), 400);
+    }
+    expectError(await pass(lady, {}), 400);
+    expectError(await call(lady, "POST", `${url}/pass`), 400);
+    const read = (await call(bob, "GET", url)).json<Task>();
+    expect(read).toEqual(task);
+  });
+
+  it("may go round: the same person may get it again later", async () => {
+    await pass(lady, key.person.id);
+    url = `/tasks/${task.id}`;
+    expect((await pass(key, lady.person.id)).statusCode).toBe(200);
+    const again = await pass(lady, key.person.id);
+    expect(again.json<Task>()).toMatchObject({
+      to: key.person.id,
+      via: [lady.person.id, key.person.id, lady.person.id],
+    });
+  });
+
+  it("a revise after a send-back leaves who it is with and who passed it", async () => {
+    await pass(lady, key.person.id);
+    await call(key, "POST", `${url}/reject`, { reason: "Not mine either." });
+    const revised = await call(bob, "POST", `${url}/revise`, taskBody(key, { title: "Again" }));
+    expect(revised.json<Task>()).toMatchObject({
+      status: "waiting",
+      to: key.person.id,
+      via: [lady.person.id],
+    });
+  });
+
+  it("files: the new receiver can read the attachments from then on, the old one no longer", async () => {
+    const bytes = Buffer.from("sixty calls a minute");
+    const file = await upload(bob, "limits.txt", bytes, "text/plain");
+    const withFile = await send(bob, lady, { fileIds: [file.id] });
+    const fileUrl = `/files/${file.id}`;
+    expect((await call(lady, "GET", fileUrl)).statusCode).toBe(200);
+    expectError(await call(key, "GET", fileUrl), 403);
+
+    await call(lady, "POST", `/tasks/${withFile.id}/pass`, { to: key.person.id });
+    const read = await call(key, "GET", fileUrl);
+    expect(read.statusCode).toBe(200);
+    expect(Buffer.compare(read.rawPayload, bytes)).toBe(0);
+    expectError(await call(lady, "GET", fileUrl), 403);
+    expect((await call(bob, "GET", fileUrl)).statusCode).toBe(200);
+  });
+});
+
 describe("tasks kept before unit S12", () => {
   it("an old done task still loads: no usage, agent or note; the times of its events", async () => {
     const bob = await joinHub("BobBobber");
@@ -534,6 +650,8 @@ describe("tasks kept before unit S12", () => {
       note: "",
     });
     expect((await call(lady, "GET", "/tasks")).json<Task[]>()[0]?.result?.agent).toBe("");
+    // Kept before passing existed (unit S13): nobody passed it on.
+    expect(read.via).toEqual([]);
     // And a note can be written on it.
     const noted = await call(lady, "PUT", `/tasks/${old.id}/note`, { note: "Old but done." });
     expect(noted.json<Task>().result?.note).toBe("Old but done.");
@@ -742,6 +860,51 @@ describe("the event stream", () => {
     ]);
     expect(bobHeard.at(-1)?.data).toMatchObject({ id: other.id });
     expect(ladyHeard.at(-1)?.data).toMatchObject({ id: other.id });
+    stop.abort();
+  });
+
+  it("a pass is told to the sender, the one who passed it and the new receiver; nobody else", async () => {
+    await hub.listen({ port: 0, host: "127.0.0.1" });
+    const base = `http://127.0.0.1:${(hub.server.address() as AddressInfo).port}`;
+    const bob = await joinHub("BobBobber");
+    const lady = await joinHub("Lady Allady");
+    const key = await joinHub("Keymaster99");
+    const mo = await joinHub("Mo");
+    const stop = new AbortController();
+    const open = async (who: Who) => {
+      const res = await fetch(`${base}/events`, {
+        headers: { authorization: `Bearer ${who.token}` },
+        signal: stop.signal,
+      });
+      if (!res.body) throw new Error("no body");
+      return res.body;
+    };
+    const [bobStream, ladyStream, keyStream, moStream] = await Promise.all([
+      open(bob),
+      open(lady),
+      open(key),
+      open(mo),
+    ]);
+    const task = await send(bob, lady);
+    await call(lady, "POST", `/tasks/${task.id}/pass`, { to: key.person.id });
+    // Mo changes his name after: everyone hears of it, so each stream has an end to read to.
+    await call(mo, "PATCH", "/me", { name: "Mo Mo" });
+
+    const isPerson = (seen: Seen) => seen.event === "person";
+    const [bobSaw, ladySaw, keySaw, moSaw] = await Promise.all([
+      readUntil(bobStream, isPerson),
+      readUntil(ladyStream, isPerson),
+      readUntil(keyStream, isPerson),
+      readUntil(moStream, isPerson),
+    ]);
+    const passed = { id: task.id, to: key.person.id, via: [lady.person.id] };
+    for (const saw of [bobSaw, ladySaw]) {
+      expect(saw.map((s) => s.event)).toEqual(["task", "task", "person"]);
+      expect(saw[1]?.data).toMatchObject(passed);
+    }
+    expect(keySaw.map((s) => s.event)).toEqual(["task", "person"]);
+    expect(keySaw[0]?.data).toMatchObject(passed);
+    expect(moSaw.map((s) => s.event)).toEqual(["person"]);
     stop.abort();
   });
 });

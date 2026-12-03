@@ -489,6 +489,38 @@ describe("the spot object", () => {
     expect((await get<Settings>(desk, "/api/settings")).permission).toBe("ask");
   });
 
+  it("spot.api passes a task on, as the screens do", async () => {
+    inHome("passer", manifest("passer", { main: "main.js" }), {
+      "main.js": `export function activate(spot) {
+        spot.route("POST", "pass/:id/:to", (request) =>
+          spot.api("POST", "/api/tasks/" + request.params.id + "/pass", { to: request.params.to }));
+      }`,
+    });
+    const { desk: ash, state, hubUrl } = await joinedDesk();
+    const { desk: bob, state: bobState } = await joinHub(
+      await newDesk(join(root, "bob")),
+      hubUrl,
+      "Bob",
+    );
+    const { desk: cleo } = await joinHub(await newDesk(join(root, "cleo")), hubUrl, "Cleo");
+    const me = state.me?.id ?? "";
+    const toBob = bobState.me?.id ?? "";
+    const task = await sendToSelf(cleo, me, "Pass this one");
+    await eventually(async () =>
+      expect((await get<Task[]>(ash, "/api/tasks?box=inbox")).map((t) => t.id)).toEqual([task.id]),
+    );
+    const res = await ash.inject({
+      method: "POST",
+      url: `/plugins/passer/api/pass/${task.id}/${toBob}`,
+    });
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json<Task>()).toMatchObject({ id: task.id, to: toBob, via: [me] });
+    expect(await get<Task[]>(ash, "/api/tasks?box=inbox")).toEqual([]);
+    await eventually(async () =>
+      expect((await get<Task[]>(bob, "/api/tasks?box=inbox")).map((t) => t.id)).toEqual([task.id]),
+    );
+  });
+
   it("spot.on receives a task event; spot.home and spot.log", async () => {
     const said: string[] = [];
     inHome("listener", manifest("listener", { main: "main.js" }), {

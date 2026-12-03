@@ -136,6 +136,7 @@ export const TaskEventKind = z.enum([
   "done",
   "failed",
   "stopped",
+  "passed",
 ]);
 export type TaskEventKind = z.infer<typeof TaskEventKind>;
 
@@ -159,6 +160,11 @@ export const Task = z.object({
   result: TaskResult.nullable(),
   costUsd: cost,
   events: z.array(TaskEvent),
+  /**
+   * The people who have passed the task on, in order, oldest first (unit S13). [] until it is
+   * passed; a task kept before then reads as [].
+   */
+  via: z.array(id).default([]),
   createdAt: time,
   updatedAt: time,
 });
@@ -223,6 +229,10 @@ export const FinishBody = z.object({
   endedAt: time.nullable().default(null),
 });
 export type FinishBody = z.infer<typeof FinishBody>;
+
+/** `POST /tasks/:id/pass` (and the desk's `POST /api/tasks/:id/pass`): who it goes to now. */
+export const PassBody = z.object({ to: id });
+export type PassBody = z.infer<typeof PassBody>;
 
 /** `PUT /tasks/:id/note` (and the desk's `PUT /api/tasks/:id/note`). */
 export const NoteBody = z.object({ note: Note });

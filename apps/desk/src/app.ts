@@ -8,6 +8,7 @@ import {
   type DeskState,
   ExecuteBody,
   NoteBody,
+  PassBody,
   PatchMeBody,
   PermitBody,
   type Person,
@@ -127,9 +128,14 @@ export async function buildDesk(options: DeskOptions): Promise<FastifyInstance> 
     events.emit("state", now);
   };
 
-  /** Keeps a task that came from the hub; the screens hear of it when it changed. */
+  /**
+   * Keeps a task that came from the hub; the screens hear of it when it changed. One I passed on
+   * is no longer mine: it is let go, and the screens hear of it once more, so it leaves the inbox.
+   */
   const took = (task: Task): Task => {
-    if (mirror.putTask(task)) {
+    const me = config?.me.id;
+    const mine = !me || task.from === me || task.to === me;
+    if (mine ? mirror.putTask(task) : mirror.dropTask(task.id)) {
       events.emit("task", task);
       publish();
     }
@@ -196,6 +202,8 @@ export async function buildDesk(options: DeskOptions): Promise<FastifyInstance> 
           for (const person of people) tookPerson(person);
           // Each new or changed task is told; the state once, after them all.
           for (const task of tasks) if (mirror.putTask(task)) events.emit("task", task);
+          // One passed on from me while the link was down is no longer listed: let it go.
+          mirror.keepTasks(tasks.map((task) => task.id));
           publish();
           // Runs the hub missed while the link was down are told now.
           runs.resync();
@@ -344,6 +352,11 @@ export async function buildDesk(options: DeskOptions): Promise<FastifyInstance> 
 
     joined.post<WithId>("/api/tasks/:id/reject", async (request) =>
       took(await hub().reject(request.params.id, parse(RejectBody, request.body))),
+    );
+
+    // The receiver hands a waiting task to someone else: passed on to the hub.
+    joined.post<WithId>("/api/tasks/:id/pass", async (request) =>
+      took(await hub().pass(request.params.id, parse(PassBody, request.body))),
     );
 
     // The receiver's one line to the sender once the run has ended: passed on to the hub.

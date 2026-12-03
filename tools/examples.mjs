@@ -7,7 +7,8 @@
  *                   (SPOT_SCRIPTED_AGENT=1); every example that runs, runs with it.
  *   work            a folder holding shop-web, billing and feed-service: the runs' folders.
  *
- * Each desk holds every state. Ash ends with 3 tasks waiting in the inbox; 8 runs (needs input,
+ * Each desk holds every state. Ash ends with 3 tasks waiting in the inbox (one, "Bump the SDK to
+ * 4.2", Mo sent to Priya and Priya passed on to Ash); 8 runs (needs input,
  * needs a permission, waiting for a proof, running, done, done with a file handed back and a note
  * to Mo on its receipt, failed, stopped); and on Sent one task sent back, two waiting, one running, one done and one failed. Bob
  * ends with 1 task waiting in the inbox; 7 runs (needs input, needs a permission, waiting for a
@@ -127,13 +128,25 @@ export async function seedExamples({ hubUrl, invite, ash, bob, work }) {
     title: "Write the migration for orders",
     done: "The migration runs up and down on a copy of production data.",
   });
-  await send("Mo", "Ash", {
+  // Mo sent this one to Priya, and Priya passed it on to Ash: "via" shows from the start.
+  const sdk = await send("Mo", "Priya", {
     title: "Bump the SDK to 4.2",
     done: "Everything builds and the changelog has a line.",
     proofs: ["pr-merged"],
     prompt:
       "The payments SDK 4.2 is out and fixes the retry bug we keep hitting. Bump it in every package that uses it and fix whatever the new version breaks.",
   });
+  await call(hubUrl, `/tasks/${sdk.id}/pass`, {
+    method: "POST",
+    body: { to: idOf("Ash") },
+    token: direct.Priya.token,
+  });
+  await until(
+    `"${sdk.title}" to reach Ash's inbox`,
+    () => call(ash, "/api/tasks?box=inbox"),
+    (inbox) => inbox.some((t) => t.id === sdk.id),
+    WAIT,
+  );
 
   // ── Ash's runs: sent by each person, run on Ash's desk ──────────────────────
 

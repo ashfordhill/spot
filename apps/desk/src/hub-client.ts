@@ -4,6 +4,7 @@ import {
   type JoinBody,
   type JoinResult,
   type NoteBody,
+  type PassBody,
   type PatchMeBody,
   Person,
   type ProgressBody,
@@ -58,6 +59,7 @@ export class HubClient {
   start = (id: string, body: StartBody) => this.move(id, "start", body);
   progress = (id: string, body: ProgressBody) => this.move(id, "progress", body);
   finish = (id: string, body: FinishBody) => this.move(id, "finish", body);
+  pass = (id: string, body: PassBody) => this.move(id, "pass", body);
   note = (id: string, body: NoteBody) =>
     this.call<Task>("PUT", `/tasks/${encodeURIComponent(id)}/note`, body);
 

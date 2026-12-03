@@ -11,9 +11,11 @@ import {
   FinishBody,
   JoinBody,
   NoteBody,
+  PassBody,
   PatchMeBody,
   type Person,
   ProgressBody,
+  passRefusal,
   RejectBody,
   ReviseBody,
   SendBody,
@@ -188,9 +190,10 @@ export async function buildHub(options: HubOptions): Promise<FastifyInstance> {
       return found.file;
     });
 
-  const save = (task: Task): Task => {
+  /** Keeps the task and tells its two people, and `also` (one who has just passed it on). */
+  const save = (task: Task, also?: string): Task => {
     store.saveTask(task);
-    events.task(task);
+    events.task(task, also);
     return task;
   };
 
@@ -269,6 +272,24 @@ export async function buildHub(options: HubOptions): Promise<FastifyInstance> {
     }
     const { note } = parse(NoteBody, request.body);
     return save(apply(task, request.me.id, "note", { note }, now()));
+  });
+
+  // The receiver hands a waiting task to someone else (design section 5). The one who passed it is
+  // told too, so it leaves their inbox; from then on it is not theirs to read.
+  app.post<WithId>("/tasks/:id/pass", async (request) => {
+    const task = taskOf(request, request.params.id);
+    const me = request.me.id;
+    if (task.to !== me) {
+      throw new HttpError(403, "Only the person the task is with passes it on.");
+    }
+    if (!allowed(task, me, "pass")) {
+      throw new HttpError(409, `A task is passed on while it waits: it is ${task.status}.`);
+    }
+    const { to } = parse(PassBody, request.body);
+    const refused = passRefusal(task, me, to);
+    if (refused) throw new HttpError(400, refused);
+    if (!store.person(to)) throw new HttpError(400, "There is nobody with that id here.");
+    return save(apply(task, me, "pass", { to }, now()), me);
   });
 
   // ── files ─────────────────────────────────────────────────────────────────

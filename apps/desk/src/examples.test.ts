@@ -81,6 +81,14 @@ describe("the demo's examples", () => {
     ]);
     expect(inbox[0]?.files.map((file) => file.name)).toEqual(["failing-run.log"]);
     expect(inbox[1]?.prompt).toBe("");
+    // Mo sent the SDK task to Priya, and Priya passed it on to Ash.
+    const { people } = await get<{ people: { id: string; name: string }[] }>(ashUrl, "/api/state");
+    const named = (id: string | undefined) => people.find((p) => p.id === id)?.name;
+    const sdk = inbox[2];
+    expect(named(sdk?.from)).toBe("Mo");
+    expect(sdk?.via.map(named)).toEqual(["Priya"]);
+    expect(sdk?.events.map((event) => event.kind)).toEqual(["sent", "passed"]);
+    expect(inbox[0]?.via).toEqual([]);
   });
 
   it("give Ash a run in each of the seven states, and a second done one with a file handed back", async () => {

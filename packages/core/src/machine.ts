@@ -23,7 +23,8 @@ export type Action =
   | "start"
   | "progress"
   | "finish"
-  | "note";
+  | "note"
+  | "pass";
 export const actions: readonly Action[] = [
   "send",
   "revise",
@@ -33,6 +34,7 @@ export const actions: readonly Action[] = [
   "progress",
   "finish",
   "note",
+  "pass",
 ];
 
 export type ActionInput = {
@@ -66,6 +68,8 @@ export type ActionInput = {
     endedAt: string | null;
   };
   note: { note: string };
+  /** The person it goes to now: on the hub, not the one passing it, not its sender. */
+  pass: { to: string };
 };
 
 type Rule = { who: "sender" | "receiver"; from: readonly TaskStatus[] };
@@ -79,6 +83,7 @@ const rules: Record<Exclude<Action, "send">, Rule> = {
   progress: { who: "receiver", from: ["running"] },
   finish: { who: "receiver", from: ["running"] },
   note: { who: "receiver", from: ["done", "failed", "stopped"] },
+  pass: { who: "receiver", from: ["waiting"] },
 };
 
 /** Thrown by `apply` on a move the table forbids. */
@@ -87,6 +92,16 @@ export class ForbiddenMove extends Error {
     super(`You cannot ${action} a task that is ${status}.`);
     this.name = "ForbiddenMove";
   }
+}
+
+/**
+ * Why a pass of the task by `personId` to `to` is refused, or null when it may go. Whether `to` is
+ * on the hub is for the hub to say: the machine knows no people.
+ */
+export function passRefusal(task: Task, personId: string, to: string): string | null {
+  if (to === personId) return "A task is passed on to someone else, not to yourself.";
+  if (to === task.from) return "A task is not passed on to the person who sent it.";
+  return null;
 }
 
 /**
@@ -135,6 +150,7 @@ export function apply<A extends Action>(
       result: null,
       costUsd: null,
       events: [event("sent")],
+      via: [],
       createdAt: now,
       updatedAt: now,
     };
@@ -199,6 +215,16 @@ export function apply<A extends Action>(
     case "note": {
       const { note } = input as ActionInput["note"];
       if (next.result) next.result = { ...next.result, note: note.trim() };
+      break;
+    }
+    case "pass": {
+      // Only who it is with changes: the task stays the sender's, and stays waiting.
+      const { to } = input as ActionInput["pass"];
+      const refused = passRefusal(task, personId, to);
+      if (refused) throw new Error(refused);
+      next.to = to;
+      next.via = [...task.via, personId];
+      next.events.push(event("passed", to));
       break;
     }
   }

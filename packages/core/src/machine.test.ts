@@ -6,11 +6,13 @@ import {
   allowed,
   apply,
   ForbiddenMove,
+  passRefusal,
 } from "./machine.ts";
 import {
   TaskStatus as Statuses,
   type Task,
   type TaskEventKind,
+  Task as TaskSchema,
   type TaskStatus,
 } from "./schemas.ts";
 
@@ -52,6 +54,7 @@ function taskIn(status: TaskStatus, overrides: Partial<Task> = {}): Task {
     result: status === "done" || status === "failed" || status === "stopped" ? ENDED : null,
     costUsd: null,
     events: [{ at: THEN, by: SENDER, kind: "sent", text: "" }],
+    via: [],
     createdAt: THEN,
     updatedAt: THEN,
     ...overrides,
@@ -89,6 +92,7 @@ const inputs: { [A in Action]: ActionInput[A] } = {
     endedAt: "2026-12-02T11:59:30.000Z",
   },
   note: { note: "  Notes are in the file.  " },
+  pass: { to: STRANGER },
 };
 
 type Row = {
@@ -132,6 +136,7 @@ const table: Row[] = [
   { action: "progress", who: "receiver", from: ["running"], to: "running", event: null },
   { action: "finish", who: "receiver", from: ["running"], to: "done", event: "done" },
   { action: "note", who: "receiver", from: ["done", "failed", "stopped"], to: "done", event: null },
+  { action: "pass", who: "receiver", from: ["waiting"], to: "waiting", event: "passed" },
 ];
 
 const cases = table.flatMap((row) => row.from.map((status) => ({ ...row, status })));
@@ -154,6 +159,7 @@ describe("the task state machine", () => {
       result: null,
       costUsd: null,
       events: [{ at: NOW, by: SENDER, kind: "sent", text: "" }],
+      via: [],
       createdAt: NOW,
       updatedAt: NOW,
     });
@@ -276,6 +282,82 @@ describe("the task state machine", () => {
     expect(() => apply(old, RECEIVER, "note", inputs.note, NOW)).toThrow(ForbiddenMove);
   });
 
+  describe("pass: the receiver hands a waiting task to someone else", () => {
+    const NEXT = "person-next";
+
+    it("changes who it is with, keeps it waiting, and says who passed it to whom", () => {
+      const before = taskIn("waiting");
+      const after = apply(before, RECEIVER, "pass", { to: NEXT }, NOW);
+      expect(after).toEqual({
+        ...before,
+        to: NEXT,
+        status: "waiting",
+        via: [RECEIVER],
+        events: [...before.events, { at: NOW, by: RECEIVER, kind: "passed", text: NEXT }],
+        updatedAt: NOW,
+      });
+      // The task stays the sender's: the sender may still revise and withdraw it.
+      expect(after.from).toBe(SENDER);
+      expect(allowed(after, SENDER, "withdraw")).toBe(true);
+      // The new receiver has the receiver's moves; the one who passed it has none left.
+      expect(allowed(after, NEXT, "start")).toBe(true);
+      expect(allowed(after, NEXT, "pass")).toBe(true);
+      expect(allowed(after, RECEIVER, "start")).toBe(false);
+      expect(allowed(after, RECEIVER, "pass")).toBe(false);
+    });
+
+    it("not to yourself", () => {
+      const task = taskIn("waiting");
+      expect(passRefusal(task, RECEIVER, RECEIVER)).toMatch(/not to yourself/);
+      expect(() => apply(task, RECEIVER, "pass", { to: RECEIVER }, NOW)).toThrow(/yourself/);
+    });
+
+    it("not to the task's sender", () => {
+      const task = taskIn("waiting");
+      expect(passRefusal(task, RECEIVER, SENDER)).toMatch(/sent it/);
+      expect(() => apply(task, RECEIVER, "pass", { to: SENDER }, NOW)).toThrow(/sent it/);
+      expect(passRefusal(task, RECEIVER, NEXT)).toBeNull();
+    });
+
+    it("only while waiting, and only by the receiver", () => {
+      for (const status of statuses) {
+        const task = taskIn(status);
+        expect(allowed(task, RECEIVER, "pass")).toBe(status === "waiting");
+        expect(allowed(task, SENDER, "pass")).toBe(false);
+        expect(allowed(task, NEXT, "pass")).toBe(false);
+        if (status !== "waiting") {
+          expect(() => apply(task, RECEIVER, "pass", { to: NEXT }, NOW)).toThrow(ForbiddenMove);
+        }
+      }
+    });
+
+    it("may go round: the same person may get it again later", () => {
+      const once = apply(taskIn("waiting"), RECEIVER, "pass", { to: NEXT }, NOW);
+      const back = apply(once, NEXT, "pass", { to: RECEIVER }, NOW);
+      expect(back).toMatchObject({ to: RECEIVER, via: [RECEIVER, NEXT], status: "waiting" });
+      const again = apply(back, RECEIVER, "pass", { to: NEXT }, NOW);
+      expect(again).toMatchObject({ to: NEXT, via: [RECEIVER, NEXT, RECEIVER] });
+      expect(again.events.map((event) => event.kind)).toEqual([
+        "sent",
+        "passed",
+        "passed",
+        "passed",
+      ]);
+    });
+
+    it("a revise after a send-back leaves who it is with and who passed it as they are", () => {
+      const passed = apply(taskIn("waiting"), RECEIVER, "pass", { to: NEXT }, NOW);
+      const back = apply(passed, NEXT, "reject", { reason: "Not mine either." }, NOW);
+      const revised = apply(back, SENDER, "revise", inputs.revise, NOW);
+      expect(revised).toMatchObject({ status: "waiting", to: NEXT, via: [RECEIVER] });
+    });
+
+    it("a task kept before passing existed reads with nobody in via", () => {
+      const { via: _left, ...old } = taskIn("waiting");
+      expect(TaskSchema.parse(old).via).toEqual([]);
+    });
+  });
+
   describe("every move the table forbids", () => {
     const people = { sender: SENDER, receiver: RECEIVER, stranger: STRANGER } as const;
     const forbidden: { action: Action; status: TaskStatus; who: keyof typeof people }[] = [];
@@ -291,9 +373,9 @@ describe("the task state machine", () => {
     }
 
     it("covers every status, action and person outside the table", () => {
-      // 8 actions × 7 statuses × 3 people, less the 15 allowed rows.
-      expect(cases).toHaveLength(15);
-      expect(forbidden).toHaveLength(8 * 7 * 3 - cases.length);
+      // 9 actions × 7 statuses × 3 people, less the 16 allowed rows.
+      expect(cases).toHaveLength(16);
+      expect(forbidden).toHaveLength(9 * 7 * 3 - cases.length);
     });
 
     it.each(forbidden)("$action by the $who on a $status task is refused", (move) => {
