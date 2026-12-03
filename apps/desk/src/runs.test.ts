@@ -380,7 +380,8 @@ describe("a run", () => {
     expect((await call(bob.desk, "GET", "/api/state")).json<DeskState>().signals.dashboard).toBe(1);
 
     expect((await say(run.id, "Try again with the fix.")).statusCode).toBe(204);
-    expect((await getRun(bob, run.id)).state).toBe("running");
+    // say answers once the hub is told; the scripted agent (1 ms a step) may be done by then.
+    expect(["running", "done"]).toContain((await getRun(bob, run.id)).state);
     await reach(run.id, "done");
     await senderSees(task.id, (t) => {
       expect(t.status).toBe("done");
@@ -832,15 +833,42 @@ describe("one agent at a time", () => {
     expect((await call(bob.desk, "GET", "/api/runs")).json<Run[]>()).toHaveLength(1);
   });
 
-  it("starts one turn when two things are said at once to a run that waits", async () => {
-    const run = await execute(await send(), "Do it. [ask]");
-    await reach(run.id, "needs-input");
-    const [one, two] = await Promise.all([say(run.id, "Use main."), say(run.id, "And be quick.")]);
-    expect([one.statusCode, two.statusCode]).toEqual([204, 204]);
-    await reach(run.id, "done");
-    // The first turn, then one more: the second message went to the turn the first started.
-    expect(starts).toHaveLength(2);
-    expect(fake.running()).toBe(0);
+  it("never has two turns going when two things are said at once to a run that waits", async () => {
+    const going: number[] = [];
+    const watching: AgentAdapter = {
+      ...recorded,
+      start(options) {
+        going.push(fake.running());
+        return recorded.start(options);
+      },
+    };
+    const carl = await joined("Carl", { agents: [watching] });
+    const task = await sendTo(carl);
+    const res = await call(carl.desk, "POST", `/api/tasks/${task.id}/execute`, {
+      prompt: "Do it. [ask]",
+      folder: work,
+      agent: "fake",
+    });
+    const run = res.json<Run>();
+    await reach(run.id, "needs-input", carl);
+    const tell = (text: string) => call(carl.desk, "POST", `/api/runs/${run.id}/say`, { text });
+    const said = ["Use main.", "And be quick."];
+    const answers = await Promise.all(said.map(tell));
+    expect(answers.map((answer) => answer.statusCode)).toEqual([204, 204]);
+    await reach(run.id, "done", carl);
+
+    // Each turn began once the last had gone. The second message went into the turn the first
+    // began, or, when that turn had just ended, into one more turn after it.
+    expect(going.every((count) => count === 0)).toBe(true);
+    expect([2, 3]).toContain(starts.length);
+    const log = await logOf(run.id, carl);
+    for (const text of said) {
+      expect(log).toContainEqual(expect.objectContaining({ kind: "me", text }));
+      const heard =
+        log.some((line) => line.text === `Heard: ${text}`) ||
+        starts.slice(1).some((start) => start.prompt.includes(text));
+      expect(heard, text).toBe(true);
+    }
   });
 });
 
