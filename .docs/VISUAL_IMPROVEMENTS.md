@@ -377,3 +377,63 @@ Sent with a passed task: Priya's face and the forward arrow, still in Waiting.
 ![Question: Done badge](visual/2026-12-03-question-stamp-a.png)
 
 ![Question: Done stamp](visual/2026-12-03-question-stamp-b.png)
+
+![Dark: Inbox](visual/2026-12-03-s15-inbox.png)
+
+![Dark: Task box](visual/2026-12-03-s15-task-box.png)
+
+![Dark: Ask my agent](visual/2026-12-03-s15-ask.png)
+
+![Dark: Folder picker](visual/2026-12-03-s15-folder-picker.png)
+
+![Dark: Sending back](visual/2026-12-03-s15-send-back.png)
+
+![Dark: Passing on, by dragging](visual/2026-12-03-s15-pass-drag.png)
+
+![Dark: Passing on, from the box](visual/2026-12-03-s15-pass-button.png)
+
+![Dark: Send a task](visual/2026-12-03-s15-new-task.png)
+
+![Dark: Dashboard, Large](visual/2026-12-03-s15-dashboard-large.png)
+
+![Dark: Dashboard, Thumbnails](visual/2026-12-03-s15-dashboard-thumbnails.png)
+
+![Dark: Dashboard, List](visual/2026-12-03-s15-dashboard-list.png)
+
+![Dark: Sent, Large](visual/2026-12-03-s15-sent-large.png)
+
+![Dark: Sent, Thumbnails](visual/2026-12-03-s15-sent-thumbnails.png)
+
+![Dark: Sent, List](visual/2026-12-03-s15-sent-list.png)
+
+![Dark: Run, running](visual/2026-12-03-s15-run-running.png)
+
+![Dark: Run, needs input](visual/2026-12-03-s15-run-needs-input.png)
+
+![Dark: Run, needs permission](visual/2026-12-03-s15-run-needs-permission.png)
+
+![Dark: Run, needs proof](visual/2026-12-03-s15-run-needs-proof.png)
+
+![Dark: Run, done](visual/2026-12-03-s15-run-done.png)
+
+![Dark: Run, failed](visual/2026-12-03-s15-run-failed.png)
+
+![Dark: Run, stopped](visual/2026-12-03-s15-run-stopped.png)
+
+![Dark: Receipt on the run](visual/2026-12-03-s15-receipt.png)
+
+![Dark: Receipt in the sender's box](visual/2026-12-03-s15-sent-receipt.png)
+
+![Dark: Settings](visual/2026-12-03-s15-settings.png)
+
+![Dark: Tally](visual/2026-12-03-s15-tally.png)
+
+![Dark: Inbox, empty](visual/2026-12-03-s15-empty-inbox.png)
+
+![Dark: Dashboard, empty](visual/2026-12-03-s15-empty-dashboard.png)
+
+![Dark: Sent, empty](visual/2026-12-03-s15-empty-sent.png)
+
+![Light: Inbox](visual/2026-12-03-s15-light-inbox.png)
+
+![Light: Dashboard](visual/2026-12-03-s15-light-dashboard.png)
