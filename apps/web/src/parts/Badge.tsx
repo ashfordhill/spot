@@ -1,4 +1,4 @@
-import type { Person, Run, Task } from "@spot/core";
+import type { BadgeKind, Person } from "@spot/core";
 import { useCallback, useRef } from "react";
 import { SpotBack, SpotForward } from "../icons/index.tsx";
 import { Face } from "./Face.tsx";
@@ -19,7 +19,8 @@ import { Face } from "./Face.tsx";
  * from 0.9 to its size in 150ms).
  */
 
-export type BadgeKind = "done" | "sent-back" | "forwarded" | "in-review";
+// Which badge a card has is @spot/core's (places.ts), so the screens and the examples' test agree.
+export { type BadgeKind, runBadge, taskBadge } from "@spot/core";
 
 const words: Record<BadgeKind, string> = {
   done: "Done",
@@ -27,16 +28,6 @@ const words: Record<BadgeKind, string> = {
   forwarded: "Forwarded to",
   "in-review": "In review",
 };
-
-/** A run's badge: Done when it was done; else none. */
-export function runBadge(run: Pick<Run, "state">): BadgeKind | null {
-  return run.state === "done" ? "done" : null;
-}
-
-/** A sent task's badge: Done when it was done; else none. */
-export function taskBadge(task: Pick<Task, "status">): BadgeKind | null {
-  return task.status === "done" ? "done" : null;
-}
 
 type BadgeProps = {
   kind: BadgeKind;

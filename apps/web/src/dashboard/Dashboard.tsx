@@ -1,23 +1,25 @@
 import {
+  type BadgeKind,
+  type BoardItem,
+  boardBadge,
+  boardTime,
+  dashboardLanes,
   type Handled,
-  latestRuns,
   type Person,
   type Run,
   returnedCount,
   sentBackCount,
   type Task,
-  TODO_GROUPS,
-  type Todo,
   type TodoItem,
 } from "@spot/core";
 import { IconCheck } from "@tabler/icons-react";
 import { useState } from "react";
 import { api } from "../api.ts";
-import { type Landing, runBadge, useLanding } from "../parts/Badge.tsx";
+import { type Landing, useLanding } from "../parts/Badge.tsx";
 import { Bar } from "../parts/Bar.tsx";
 import { you } from "../parts/Face.tsx";
 import { I } from "../parts/Icon.tsx";
-import { type CardTime, type Lane, Lanes, type Shown } from "../parts/Lanes.tsx";
+import { type Lane, Lanes, type Shown } from "../parts/Lanes.tsx";
 import { Slip } from "../parts/Slip.tsx";
 import {
   ForwardedTile,
@@ -53,60 +55,9 @@ import { HandledBox } from "./HandledBox.tsx";
  * (parts/Lanes.tsx).
  */
 
-/** A card on the board: something that needs me, a run, or a task I handled. */
-export type BoardItem = { todo: TodoItem } | { run: Run } | { handled: Handled };
-
-const endOf = (item: { run: Run } | { handled: Handled }): string =>
-  "run" in item ? (item.run.endedAt ?? item.run.startedAt) : item.handled.at;
-
-type BoardInput = {
-  /** My todo set. */
-  set: Todo;
-  runs: Run[];
-  /** The tasks I sent back, passed on or did by hand. */
-  handled?: Handled[];
-  /** The tasks as the desk has them, by id: those in review go to "In review" (unit S22). */
-  tasks?: Record<string, Task>;
-};
-
-/** Does this card's task wait for its sender's review (unit S22)? */
-const inReview = (tasks: Record<string, Task>, taskId: string): boolean =>
-  tasks[taskId]?.status === "in-review";
-
-/** The four lanes. */
-export function dashboardLanes({
-  set,
-  runs,
-  handled = [],
-  tasks = {},
-}: BoardInput): Lane<BoardItem>[] {
-  const groups = TODO_GROUPS.map(({ group, name }) => ({
-    name,
-    items: (set[group] as TodoItem[]).map((item): BoardItem => ({ todo: item })),
-  }));
-  const mine = new Set(handled.map((record) => record.taskId));
-  const latest = latestRuns(runs).filter((run) => !mine.has(run.taskId));
-  const ended = [
-    ...latest.filter((run) => run.state === "done").map((run) => ({ run })),
-    ...handled.map((record) => ({ handled: record })),
-  ].sort((a, b) => (endOf(a) < endOf(b) ? 1 : endOf(a) > endOf(b) ? -1 : 0));
-  const taskOf = (item: (typeof ended)[number]) =>
-    "run" in item ? item.run.taskId : item.handled.taskId;
-  return [
-    { name: "Todo", spot: true, items: groups.flatMap((g) => g.items), groups },
-    {
-      name: "Running",
-      spot: false,
-      items: latest.filter((run) => run.state === "running").map((run) => ({ run })),
-    },
-    {
-      name: "In review",
-      spot: false,
-      items: ended.filter((item) => inReview(tasks, taskOf(item))),
-    },
-    { name: "Done", spot: false, items: ended.filter((item) => !inReview(tasks, taskOf(item))) },
-  ];
-}
+// The lanes, and which card has a badge or a time, are @spot/core's (places.ts): the examples' test
+// reads the same rules (unit S23).
+export { type BoardItem, dashboardLanes, runTime } from "@spot/core";
 
 const basename = (path: string) => path.split("/").filter(Boolean).at(-1) ?? path;
 
@@ -132,19 +83,15 @@ export function runLine(run: Run): string {
   }
 }
 
-/** A run card's time: running, the clock since it started; done, how long the agent worked. */
-export function runTime(run: Run): CardTime {
-  if (run.state === "running") return { running: run.startedAt };
-  if (run.state === "done") return { worked: run.usage.workMs };
-  return null;
-}
-
-/** A card's badge, Done, which comes down when the run turns done. */
-export function badgeOf(run: Run, landing: Landing): Shown["badge"] {
-  const kind = runBadge(run);
+/**
+ * A run card's badge, as @spot/core's `boardBadge` gives it: Done comes down when the run turns
+ * done while the screen is open; "In review" stands still.
+ */
+export function badgeOf(id: string, kind: BadgeKind | null, landing: Landing): Shown["badge"] {
   // Seen with no badge too, so a badge that comes later lands.
-  const lands = landing.lands(run.id, kind);
-  return kind && { kind, lands, onLanded: () => landing.landed(run.id, kind) };
+  const lands = landing.lands(id, kind === "done" ? kind : null);
+  if (kind !== "done") return kind && { kind, lands: false, onLanded: () => {} };
+  return { kind, lands, onLanded: () => landing.landed(id, kind) };
 }
 
 /** The tile of a task I handled: the spot's arrow of what I did, or the check of one by hand. */
@@ -165,39 +112,27 @@ export function HandledTile({ what }: { what: Handled["what"] }) {
 export function handledShown(
   record: Handled,
   person: (id: string | null) => Person | null,
-  task: Task | undefined,
+  tasks: Record<string, Task>,
   open: () => void,
 ): Shown {
+  const item: BoardItem = { handled: record };
+  const task: Task | undefined = tasks[record.taskId];
   const byHand = record.what === "by-hand";
-  if (byHand && task?.status === "in-review") {
-    return {
-      id: `handled-${record.taskId}`,
-      title: record.title,
-      tile: <ReviewTile />,
-      line: record.summary ?? "",
-      person: person(record.from),
-      cost: null,
-      time: null,
-      over: false,
-      badge: { kind: "in-review", lands: false, onLanded: () => {} },
-      sentBack: sentBackCount(task),
-      returned: returnedCount(task),
-      open,
-    };
-  }
+  const kind = boardBadge(item, tasks);
+  const review = kind === "in-review";
   return {
     id: `handled-${record.taskId}`,
     title: record.title,
-    tile: <HandledTile what={record.what} />,
+    tile: review ? <ReviewTile /> : <HandledTile what={record.what} />,
     line: (byHand ? record.summary : record.reason) ?? "",
     person: person(record.from),
     cost: null,
-    // Where a run's card has how long the agent worked, one done by hand says so.
-    time: byHand ? "by-hand" : null,
-    over: byHand,
-    badge: {
-      kind: record.what === "by-hand" ? "done" : record.what,
-      to: person(record.to),
+    // Where a run's card has how long the agent worked, one done by hand says "by hand".
+    time: boardTime(item, tasks),
+    over: byHand && !review,
+    badge: kind && {
+      kind,
+      ...(kind === "forwarded" ? { to: person(record.to) } : {}),
       lands: false,
       onLanded: () => {},
     },
@@ -235,35 +170,22 @@ export function Dashboard() {
   const person = (id: string | null): Person | null =>
     you((id && people?.find((p) => p.id === id)) || null, me);
 
-  const runShown = (run: Run): Shown => {
+  // A run's card: done and waiting for its sender's sign-off (unit S22), the review tile, no time
+  // and the "In review" badge; else its state's tile, and its time and badge as core says.
+  const runShown = (run: Run, item: BoardItem): Shown => {
     const task = tasks[run.taskId];
-    // Done, and waiting for its sender's sign-off (unit S22): no time; the "In review" badge.
-    if (run.state === "done" && task?.status === "in-review") {
-      return {
-        id: run.id,
-        title: run.title,
-        tile: <ReviewTile />,
-        line: runLine(run),
-        person: person(run.from),
-        cost: run.costUsd,
-        time: null,
-        over: false,
-        badge: { kind: "in-review", lands: false, onLanded: () => {} },
-        sentBack: sentBackCount(task),
-        returned: returnedCount(task),
-        open: () => openRun(run.id),
-      };
-    }
+    const kind = boardBadge(item, tasks);
+    const review = kind === "in-review";
     return {
       id: run.id,
       title: run.title,
-      tile: <RunTile run={run} />,
+      tile: review ? <ReviewTile /> : <RunTile run={run} />,
       line: runLine(run),
       person: person(run.from),
       cost: run.costUsd,
-      time: runTime(run),
-      over: run.state === "done",
-      badge: badgeOf(run, landing),
+      time: boardTime(item, tasks),
+      over: run.state === "done" && !review,
+      badge: badgeOf(run.id, kind, landing),
       sentBack: task ? sentBackCount(task) : undefined,
       returned: task ? returnedCount(task) : undefined,
       open: () => openRun(run.id),
@@ -271,7 +193,7 @@ export function Dashboard() {
   };
 
   const todoShown = (item: TodoItem): Shown => {
-    if (item.group === "paused") return runShown(item.run);
+    if (item.group === "paused") return runShown(item.run, { todo: item });
     const task = item.task;
     const base = {
       title: task.title,
@@ -314,9 +236,9 @@ export function Dashboard() {
 
   const shownOf = (item: BoardItem): Shown => {
     if ("todo" in item) return todoShown(item.todo);
-    if ("run" in item) return runShown(item.run);
+    if ("run" in item) return runShown(item.run, item);
     const record = item.handled;
-    return handledShown(record, person, tasks[record.taskId], () =>
+    return handledShown(record, person, tasks, () =>
       setOpened({ use: "handled", id: record.taskId }),
     );
   };

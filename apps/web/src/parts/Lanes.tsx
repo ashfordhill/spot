@@ -1,7 +1,7 @@
-import type { Person } from "@spot/core";
+import type { BadgeKind, CardTime, Lane, Person } from "@spot/core";
 import type { CSSProperties, ReactNode } from "react";
 import { dollars, duration } from "./ago.ts";
-import { Badge, type BadgeKind, badgeWords } from "./Badge.tsx";
+import { Badge, badgeWords } from "./Badge.tsx";
 import { Clock } from "./Clock.tsx";
 import { Face, PersonUnit } from "./Face.tsx";
 import { Passed } from "./Passed.tsx";
@@ -20,21 +20,9 @@ import type { View } from "./ViewSwitch.tsx";
  *   List:       one list; each lane's head, then its rows, the columns in line down the list.
  */
 
-export type Lane<T> = {
-  name: string;
-  /** The orange spot before the name while the lane holds anything: it needs me. */
-  spot: boolean;
-  items: T[];
-  /** The groups of a "Todo" lane, in order: each shows under its head line while it holds any. */
-  groups?: { name: string; items: T[] }[];
-};
-
-/**
- * The one time a card shows: while running, the clock since it started (unit S21: counting each
- * second); once done, how long the agent worked; done by hand, "by hand" in its place (no agent
- * worked on it). Any other card shows none.
- */
-export type CardTime = { running: string } | { worked: number } | "by-hand" | null;
+// A lane, and the one time a card shows, are @spot/core's (places.ts): where each state shows is
+// decided there, for the screens and the examples' test alike.
+export type { CardTime, Lane } from "@spot/core";
 
 /** What a card, square or row shows of a run, a sent task, or a task I handled. */
 export type Shown = {

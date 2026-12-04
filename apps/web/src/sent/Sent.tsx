@@ -1,10 +1,17 @@
-import { lastStart, type Person, returnedCount, sentBackCount, type Task, todo } from "@spot/core";
+import {
+  type Person,
+  returnedCount,
+  sentBackCount,
+  sentLanes,
+  sentTime,
+  type Task,
+} from "@spot/core";
 import { IconPlus } from "@tabler/icons-react";
 import { useState } from "react";
 import { taskBadge, useLanding } from "../parts/Badge.tsx";
 import { Bar } from "../parts/Bar.tsx";
 import { I } from "../parts/Icon.tsx";
-import { type CardTime, type Lane, Lanes, type Shown } from "../parts/Lanes.tsx";
+import { type Lane, Lanes, type Shown } from "../parts/Lanes.tsx";
 import { TaskTile } from "../parts/StateTile.tsx";
 import { useView, ViewSwitch } from "../parts/ViewSwitch.tsx";
 import { useDesk } from "../store.ts";
@@ -26,48 +33,9 @@ import { reasonOf, TaskBox } from "../taskbox/TaskBox.tsx";
  * shows the person it is with now, and the small forward arrow.
  */
 
-const endOf = (task: Task) => task.result?.endedAt ?? task.updatedAt;
-
-/** The four lanes; each keeps the order of `sent` (newest first) but Todo (the set's) and Done. */
-export function sentLanes(sent: Task[], me: string): Lane<Task>[] {
-  const having = (...statuses: Task["status"][]) =>
-    sent.filter((task) => statuses.includes(task.status));
-  const done = having("done").sort((a, b) =>
-    endOf(a) < endOf(b) ? 1 : endOf(a) > endOf(b) ? -1 : 0,
-  );
-  const set = todo({ me, tasks: sent, runs: [] });
-  const review = set.review.map((item) => item.task);
-  const back = set["sent-back"].map((item) => item.task);
-  return [
-    {
-      name: "Todo",
-      spot: true,
-      items: [...review, ...back],
-      groups: [
-        { name: "To review", items: review },
-        { name: "Sent back", items: back },
-      ],
-    },
-    {
-      name: "Waiting",
-      spot: false,
-      items: having("waiting", "failed", "stopped"),
-    },
-    { name: "Running", spot: false, items: having("running") },
-    { name: "Done", spot: false, items: done },
-  ];
-}
-
-/**
- * A sent card's time: running, the clock since its last start; done, how long the agent worked.
- * Done by hand (unit S19), none: no agent worked on it.
- */
-export function sentTime(task: Task): CardTime {
-  if (task.status === "running") return { running: lastStart(task) };
-  if (task.result?.byHand) return null;
-  if (task.status === "done") return { worked: task.result?.usage.workMs ?? 0 };
-  return null;
-}
+// The lanes and a card's time are @spot/core's (places.ts): the examples' test reads the same rules
+// (unit S23).
+export { sentLanes, sentTime } from "@spot/core";
 
 /** A card's second line: what matters about the task in its status. */
 export function sentLine(task: Task): string {
