@@ -251,8 +251,8 @@ describe("In review, for the receiver (unit S22)", () => {
     const box = await screen.findByRole("dialog", { name: "Receipt" });
     expect(await within(box).findByRole("img", { name: "In review" })).toBeTruthy();
     expect(within(box).queryByRole("img", { name: "Done" })).toBeNull();
-    // The run has ended: Ash may write Bob a line while he reviews it.
-    expect(within(box).getByLabelText("A line for Bob")).toBeTruthy();
+    // Nothing else is done to work in review: no note is written on it while it waits.
+    expect(within(box).queryByLabelText("A line for Bob")).toBeNull();
   });
 
   it("done by hand, its small box says In review by the sender", () => {

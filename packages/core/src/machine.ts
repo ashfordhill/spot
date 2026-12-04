@@ -113,8 +113,7 @@ const rules: Record<Exclude<Action, "send">, Rule> = {
   start: { who: "receiver", from: ["waiting", "failed", "stopped"] },
   progress: { who: "receiver", from: ["running"] },
   finish: { who: "receiver", from: ["running"] },
-  // Unit S22: work in review has ended too; its receiver may write the sender a line on it.
-  note: { who: "receiver", from: ["done", "failed", "stopped", "in-review"] },
+  note: { who: "receiver", from: ["done", "failed", "stopped"] },
   pass: { who: "receiver", from: ["waiting"] },
   "done-by-hand": { who: "receiver", from: ["waiting"] },
   // Unit S22: while a task is in review, only its sender moves it, and only these two ways.
