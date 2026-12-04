@@ -1,0 +1,129 @@
+UNIT S15: a dark theme by default
+
+The owner looked at the redesigned workspace (commit c0052d4) on the evening of 2026-12-03 and
+said: "I think the app is looking a little too generic again and we should have a dark theme by
+default."
+
+This unit gives Spot two themes. Dark is the default. Light is the redesign exactly as it is now.
+The dark theme is the first look's skin put on the redesign's layout. The decisions below are
+made; do not reopen them. Where a value is given, start from it, look at the result in a browser,
+and change it only if it looks wrong, saying so in the handoff entry.
+
+What stays as the redesign made it, in both themes: every layout, the labelled rail, the inbox as
+a table, the lanes and three views, every word, every control, all behaviour. This unit changes
+how things are painted, not where they are or what they do.
+
+Your reference for the dark theme is the first look as it stood at commit 4f0139c:
+  git show 4f0139c:design/tokens.css
+  git show 4f0139c:apps/web/src/theme/app.css
+  git show 4f0139c:design/mockup.html      (save it under /tmp and open it in a browser)
+  git show 4f0139c:design/icons/<name>.svg  (inbox, dashboard, sent, settings, spot)
+and the pictures in .docs/visual/ named 2026-12-03-reviewed-*.png and 2026-12-03-s1[0-3]-*.png.
+The owner's own sketch (.docs/visual/2026-12-02-first-sketch.png) is where the rail icons and the
+darkish colours came from: look at it.
+
+The owner's demo runs on ports 4500, 4510 and 4511 from another copy of the repository. Leave it.
+Use your own: pnpm demo --ports 4530,4531,4532 --home /tmp/spot-s15
+README.md is modified and .docs/readme/ is new in the working tree: both are the owner's own
+unfinished work. Do not change, stage or commit either.
+
+--- 1. How a theme is chosen ---
+
+- `<html data-theme="dark">` or `"light"`. The default is dark. A small script in the head of
+  apps/web/index.html sets it from localStorage `spot.theme` before the first paint (no flash of
+  the other theme); anything but "light" means dark.
+- design/tokens.css holds both sets of tokens: `:root { ...dark... }` and
+  `:root[data-theme="light"] { ...the redesign's values, unchanged... }`, each with its own
+  `color-scheme`. apps/web/src/theme/tokens.css stays an exact copy (the test that compares them
+  stays).
+- Settings gets a section "Theme", placed after "You": two choices, "Dark" and "Light", drawn with
+  the control Settings already uses for a choice of a few (the permission choice). Choosing one
+  applies at once, with no reload, and is remembered in localStorage `spot.theme`.
+- Plugin pages follow the theme: the desk's plugin page and /spot-client.js put the same
+  `data-theme` on the plugin's `<html>` and change it when the person changes the theme. Tally
+  reads its colours from the tokens in both themes. docs/plugins.md says so.
+
+--- 2. The dark theme's tokens ---
+
+Take the first look's values for every token it had:
+  --ink #16131f · --desk #1d1933 · --desk-dot #2b2550 · --well #141126 · --panel #2a2352 ·
+  --rail #3b3271 · --line #a998f5 · --line-dim #5d5399 · --text #f1edff · --text-dim #aaa3d0 ·
+  --hand #463a9c · --card #a9b9ee · --card-up #bfcbf7 · --card-dim #7c88bd · --paper #fff6ea ·
+  --mint #b2f2bb · --spot #ff9a1f · --red #fa5252 · --yellow #ffe58a · --sky #a5d8ff ·
+  --lilac #d0bfff · --pink #ffc9c9 · --peach #ffd8a8 · --aqua #99e9f2 ·
+  --edge 2.5px · --r-tile 16px · --r-card 22px · --r-box 28px ·
+  --drop 0 4px 0 var(--ink) · --drop-small 0 2px 0 var(--ink) ·
+  --font-title "Lilita One", "Nunito Variable", system-ui, sans-serif ·
+  --font-body "Nunito Variable", system-ui, sans-serif ·
+  --font-mono "JetBrains Mono Variable", ui-monospace, monospace
+For the tokens the redesign added, start from:
+  --accent #a998f5 · --accent-hover #bfb2ff · --accent-soft #2a2352 · --on-accent #16131f ·
+  --rail-text #f1edff · --rail-muted #c9c2ee · --rail-hover #463c85 · --rail-active #2a2352 ·
+  --success #b2f2bb · --danger #ff8a8a · --warning #ffe58a · --info #a5d8ff
+(these four are used by the redesign as text colours on a tinted fill: in the dark theme check
+every use, and where the fill is a pastel sticker the text is --ink instead).
+Put back the three font packages at the versions of commit 4f0139c (@fontsource/lilita-one,
+@fontsource-variable/nunito, @fontsource-variable/jetbrains-mono, each 5.3.0) and their imports in
+main.tsx. The light theme keeps its system fonts.
+
+--- 3. How the dark theme paints the redesign's parts ---
+
+The first look had two families of surface and nothing else. The dark theme has them again:
+  stickers: one solid pastel fill, the ink outline (--edge), ink text, the hard shadow (--drop).
+  wells:    a dark fill (--well or --panel) with a --line-dim line and light text.
+- The page: the dark dotted desk (--desk with the --desk-dot dots, as the first look drew it).
+- The rail: fill --rail with the ink outline. It keeps the redesign's shape: the product's name at
+  the top, each screen as an icon with its name, Settings at the bottom. The icons are the first
+  look's own (the owner's, from the sketch), each on its light tile as the first look had it,
+  with the name beside it in the title font. The chosen screen's tile is mint. The spot (orange)
+  shows on a screen that needs you, as now. Keep both sets of icon files side by side (for example
+  icons/dark/ and icons/light/, in design/ and in apps/web/src/) and show the set of the chosen
+  theme; the light theme keeps the redesign's icons. The product's mark at the top of the rail in
+  the dark theme is the spot itself (the first look's spot.svg).
+- Wells: the page head of each screen, the inbox's table (rows parted by --line-dim, a row under
+  the mouse filled --rail), the lanes, the run's log, the chat field, Settings' sections, the
+  receipt, the shade behind a box (solid, not see-through).
+- Stickers: the cards on the Dashboard and Sent in all three views (fill --card, --card-up under
+  the mouse, --card-dim for a card whose work is over), state tiles (their pastel by state, as the
+  first look had them), badges and chips, buttons (the main one mint, others paper), the view
+  switch, faces, the task box and the folder picker (fill --card, with paper fields inside, as the
+  first look had them), the slips on a run's screen (paper).
+- Type: screen names, task titles, lane names, box headings and button words in the title font;
+  everything else in the body font; the log, the receipt's lines and code in the mono font.
+- Anything that can be pressed moves down onto its shadow when pressed, as the first look did.
+- Orange (--spot) means "this needs you" and is used for nothing else. No see-through fills, no
+  gradients, no blur, no soft shadows in the dark theme. The keyboard's place is the --line
+  outline on the dark and ink inside a sticker.
+- The cursor is the arrow everywhere, in both themes, never the hand.
+Styles that only one theme needs are written under `[data-theme="dark"]` or `[data-theme="light"]`;
+prefer tokens, so that most rules serve both.
+
+--- 4. The light theme ---
+
+It must look exactly as it does at commit f8dc0cb. Before you change anything, screenshot every
+screen at 1440x900 with your own demo; when you are done, switch to Light and compare each screen
+with its picture. Any difference you did not intend is a fault to fix.
+
+--- 5. The mock, tests and records ---
+
+- design/mockup.html shows the dark theme, with one switch at its top to see the same screens in
+  the light theme. Update it before or together with the app, not after.
+- Unit tests: the theme is dark with nothing stored and with anything but "light" stored; the
+  Settings choice changes `data-theme` at once and is remembered; the rail shows the icon set of
+  the theme; a plugin page gets the theme and follows a change.
+- Mouse tests: one that opens the app (dark), checks the page's background colour, switches to
+  Light in Settings, checks it again, reloads and finds it still Light. All existing tests pass in
+  the default theme; fix any that assumed the light colours.
+- Look at every screen by mouse in the dark theme at 1440x900, 1100x700 and 420x800: inbox, the
+  task box, the ask panel, the folder picker, sending back, passing on (the drag and the button),
+  a new task, the Dashboard and Sent in each view, a run in each state, the receipt, Settings,
+  Tally, the empty screens (--empty). Text must be easy to read on its fill everywhere; nothing
+  light-on-light or dark-on-dark.
+- Record under today's date heading in .docs/VISUAL_IMPROVEMENTS.md, in the form the latest
+  entries use (files .docs/visual/<today>-s15-<name>.png, 1440x900): every screen listed above in
+  the dark theme, and the inbox and the Dashboard in the light theme.
+- docs/plan/design.md: the part on the look says there are two themes, which is the default, what
+  each is made of and how a theme is chosen. AGENTS.md's lines on the look say the same in two
+  lines. docs/guide.md: one line on where to change the theme.
+- docs/follow-ups.md for what you saw and left. Your entry at the end of docs/handoff.md. All
+  checks in AGENTS.md pass.

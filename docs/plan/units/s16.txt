@@ -1,0 +1,121 @@
+UNIT S16: what the boards and the inbox say
+
+The owner, on the evening of 2026-12-03, about the Dashboard, Sent and the inbox (their words):
+
+  "'Finished' should be 'done' so we don't need 'Done' badge. if something is error'd, it should
+  be in the 'needs you' column. The assigner icon should also have the assigner name."
+  "If a task was sent back or forwarded, it should go into the finished column, for the assignee
+  anyway. Maybe instead of the 'done' badge (which should be larger) it should show like 'sent
+  back' or 'forwarded to [badge/name]' when its in the finished column and done is only used when
+  it was actually done. Also not sure why there's minutes/timers on non-running and non-finished
+  tasks...that should not be the case. The badge/assigner and name should be together, not their
+  icon and name at the bottom. Inbox received column should show date and time received (no year,
+  just month, day, hour, minute and AM/PM), not whatever the hell is there right now."
+
+Unit S15 came just before you and gave Spot two themes (dark by default, light): read its handoff
+entry. Everything you make must be right in both themes, with tokens, at 1440x900, 1100x700 and
+420x800. The decisions below are made; do not reopen them.
+
+The owner's demo runs on ports 4500, 4510 and 4511 from another copy of the repository. Leave it.
+Use your own: pnpm demo --ports 4530,4531,4532 --home /tmp/spot-s16
+README.md is modified and .docs/readme/ is new in the working tree: both are the owner's own
+unfinished work. Do not change, stage or commit either.
+
+--- 1. The lanes ---
+
+1.1 The last lane of the Dashboard and of Sent is named "Done" in place of "Finished".
+
+1.2 The Dashboard (my runs, and now also the tasks I handled without running them):
+  - "Needs you": runs in needs-input, needs-permission, needs-proof and failed. A failed run is
+    here because it waits for me: I can say something to start it again, send the task back or
+    pass it on. Its card keeps the red failed tile and shows the error on its second line.
+  - "Running": running runs.
+  - "Done": done runs, stopped runs, and the tasks I sent back or forwarded (1.4), newest first by
+    the time each ended or was handled.
+  The spot on "Needs you" and the Dashboard's spot in the rail already count a failed run; check
+  that they agree with the lane.
+
+1.3 Sent (the tasks I sent): "Sent back" (rejected), "Waiting" (waiting, and failed: a failed task
+  is with its receiver and waits for them; its card has the failed tile and the error on its
+  second line), "Running" (running), "Done" (done and stopped, newest first).
+
+1.4 A task I sent back or forwarded stays on my Dashboard, in "Done". Today it only leaves my
+  inbox. The desk keeps its own record of it (no new right at the hub: after a pass the hub no
+  longer lets me read the task, and that stays so):
+  - When I send a task back or pass it on, my desk stores: the task's id and title, who sent it,
+    what I did ("sent-back" or "forwarded"), for a pass who I passed it to, for a send-back my
+    reason, and when. A new table in the desk's store; old stores read as having none.
+  - The desk's API gives them: GET /api/handled (and in whatever the screens load at the start
+    and are told of through the usual events, so the card appears at once). Plugins can read it
+    through `spot.api` like the rest. Add the route to design section 6 and docs/plugins.md.
+  - A record goes away when its task comes back into my inbox (revised and sent again, or passed
+    back to me): the task is live with me again.
+  - On the Dashboard such a card looks like a run's card with no state tile's run behind it: the
+    tile is the send-back arrow or the forward arrow, the title, the sender, the reason on the
+    second line for a send-back, and its badge (2). Pressing it opens a small box that reads:
+    the title, from whom, what I did and when, to whom, my reason. Nothing can be done in it.
+
+--- 2. The badge ---
+
+The small "Done" and "Not done" badges become one larger outcome badge, the same part in all
+places it shows (Large cards, List rows, the receipt): its words in the title font at 14px (they
+are 11px now), room around them to match. In the dark theme it is a sticker; in the light theme
+the redesign's pill, larger. It is not turned.
+  - "Done": only a task that was actually done (the run's state is done). Mint.
+  - "Not done": a run waiting for a proof (as now). Red.
+  - "Stopped": a stopped run or task. Paper.
+  - "Sent back": a task I sent back (1.4). Pink.
+  - "Forwarded to" followed by the person's small face and name: a task I forwarded (1.4). Sky.
+A failed card has no badge: its tile and its lane say it. Mark question 5 in
+docs/plan/look-questions.md as answered, quoting the owner ("the 'done' badge (which should be
+larger)"), and take the stamp drawn for it out of the mock.
+
+--- 3. The person on a card ---
+
+"The assigner icon should also have the assigner name" and "The badge/assigner and name should be
+together, not their icon and name at the bottom."
+  - On a Large card the person is one unit at the card's top right: the face with the name under
+    it (one line, cut with an ellipsis, the full name as `title`), as the inbox's sender is one
+    unit. The name is no longer a chip on the card's last line.
+  - On a List row the face and the name already stand together: keep that.
+  - On a Thumbnail the face keeps its place and the name is in the `title` with the task's title
+    ("<title> · <name>").
+  - On a run's screen the sender's face at the top right gets the name beside it.
+  - Wherever else a face stands for who a task is from or with and has no name beside it, add
+    the name. The "pass to" and "via" faces already have names.
+  On the Dashboard the person is the sender; on Sent it is the person the task is with now.
+
+--- 4. Times ---
+
+"not sure why there's minutes/timers on non-running and non-finished tasks...that should not be
+the case."
+  - A card or row shows a time only in two cases. Running: how long it has been running, counted
+    from its start and kept current ("12 min"). Done or stopped: how long the agent worked (the
+    run's usage.workMs; for a sent task, its result's), in the receipt's format ("<1 s", "45 s",
+    "4 min").
+  - No time on any other card: none in "Needs you", "Sent back" or "Waiting", none on a failed
+    card, none on a sent-back or forwarded card.
+  - The inbox's "Received" column shows the day and time the task reached me, in my local time, as
+    month, day, hour, minute and AM or PM, with no year: "Dec 3, 2:05 PM". Not "now" or "5 min".
+    For a task passed to me it is when it was passed to me.
+  - The receipt's day and time take the same form with the year: "Dec 3, 2026, 2:05 PM".
+  One function for the form, used in all places, with tests (midnight, noon, single-digit day).
+
+--- 5. Tests and records ---
+
+- Unit tests: each state's lane on both boards (failed in "Needs you" and in "Waiting"); the
+  handled records (made on a send-back and on a pass, gone when the task returns, kept across a
+  desk restart, an old store loads); which badge shows for each case and that failed has none;
+  the person's unit; when a time shows and what it reads; the date form.
+- Mouse tests: change those that name "Finished" or the small badges; add: send a task back and
+  find it in my Dashboard's "Done" with "Sent back"; pass one on and find "Forwarded to" with the
+  name; a run that fails is in "Needs you".
+- tools/examples.mjs: both desks' examples include one task sent back and one forwarded by that
+  desk's person, so the two new cards show from the start.
+- design/mockup.html shows all of this, in both themes.
+- Look at it by mouse in both themes at the three sizes. Record under today's date heading in
+  .docs/VISUAL_IMPROVEMENTS.md (files .docs/visual/<today>-s16-<name>.png, 1440x900, dark): the
+  Dashboard in each view, Sent in Large, the inbox, the box of a sent-back card.
+- docs/plan/design.md and docs/guide.md say what now exists; design section 12 gets the owner's
+  words above and one line for each thing done. docs/follow-ups.md for what you left. Your entry
+  at the end of docs/handoff.md. All checks in AGENTS.md pass.
