@@ -115,6 +115,8 @@ type Acting = {
   plan: Plan;
   /** The words its marks gave (unit S23). */
   script: Script;
+  /** This turn fails for the reason its mark gave: what it is told meanwhile counts no tests. */
+  failing: boolean;
   /** Files it read and changed, as its lines named them; where it is in the work. */
   read: string[];
   changed: string[];
@@ -373,6 +375,7 @@ export function fakeAgent(options: FakeOptions = {}): FakeAgent {
         live += 1;
         const acting = mem.acting as Acting;
         const { plan } = acting;
+        acting.failing = turnMark === "fail" && turnWords !== null;
         /** The lines it has said this turn. */
         let said = 0;
         /**
@@ -583,6 +586,7 @@ function actingOf(start: StartOptions, ending: Ending | null, script: Script): A
     // The file it hands back is named as its mark says (unit S23).
     plan: script.file ? { ...plan, handBack: script.file } : plan,
     script,
+    failing: false,
     read: [],
     changed: [],
     stage: "looking at the task",
@@ -639,7 +643,10 @@ function keep(acting: Acting, line: Step): Step {
 function told(acting: Acting, message: string): Step[] {
   if (asks(message)) return [say(whereIAm(acting.plan, acting))];
   acting.extra += 1;
-  return [say(noted(message)), ...carryOut(acting.plan, message, 1 + acting.extra)];
+  return [
+    say(noted(message)),
+    ...carryOut(acting.plan, message, 1 + acting.extra, !acting.failing),
+  ];
 }
 
 /** The most lines a first turn says. */

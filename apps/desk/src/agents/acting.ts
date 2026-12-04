@@ -162,7 +162,17 @@ const VERBS = new Set(
   ).split(" "),
 );
 /** Words that make a task about documents: its file is Markdown under docs/. */
-const DOC_WORDS = new Set(["docs", "doc", "notes", "readme", "changelog", "copy", "guide", "wiki"]);
+const DOC_WORDS = new Set([
+  "docs",
+  "doc",
+  "notes",
+  "readme",
+  "changelog",
+  "copy",
+  "guide",
+  "wiki",
+  "runbook",
+]);
 
 /** The words of a title that name its thing: no leading verb, no small words, no bare numbers. */
 export function titleWords(title: string): string[] {
@@ -522,12 +532,23 @@ export const using = (answer: string): string =>
 export const asks = (message: string): boolean => message.trim().endsWith("?");
 
 /** Carrying out a message: in the file it named before, then the check. */
-export function carryOut(plan: Plan, message: string, extra: number): Step[] {
+/** A message that tells it what to do ("Use …", "try …"), not one that says what is wrong. */
+const IMPERATIVE =
+  /^(?:please\s+)?(?:add|avoid|be|call|change|check|delete|do|don't|drop|fix|give|go|hide|keep|leave|log|look|make|merge|move|name|put|remove|rename|run|show|skip|split|start|stop|take|try|use|write)\b/i;
+
+/**
+ * What it does with a message: the change, said; then the check, unless `check` is false (a turn
+ * that will fail for its own reason, unit S23, says no count of its own before it). A message that
+ * says what is wrong ("The last page is still empty …") is fixed, not repeated as done.
+ */
+export function carryOut(plan: Plan, message: string, extra: number, check = true): Step[] {
+  const done = IMPERATIVE.test(message.trim())
+    ? `Done in ${plan.file}: ${lowerFirst(unstopped(clip(message, 80)))}.`
+    : `Fixed in ${plan.file}; that case is covered now.`;
   return [
     tool(`Edit ${plan.file}`),
-    say(`Done in ${plan.file}: ${lowerFirst(unstopped(clip(message, 80)))}.`),
-    tool(`Bash ${plan.check}`),
-    out(passed(plan, extra)),
+    say(done),
+    ...(check ? [tool(`Bash ${plan.check}`), out(passed(plan, extra))] : []),
   ];
 }
 

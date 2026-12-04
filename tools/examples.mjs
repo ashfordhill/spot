@@ -227,7 +227,18 @@ async function seedAll({ hubUrl, invite, work, desks, pace, times }) {
   async function sayWhileItWorks(who, text, at, start) {
     await pace(desks[who], WATCHABLE);
     try {
+      const before = (await call(desks[who], "/api/runs")).map((run) => run.id);
       const run = await start();
+      // A few lines in, as a person would.
+      const said = before.includes(run.id)
+        ? (await call(desks[who], `/api/runs/${run.id}/log`)).length
+        : 0;
+      await until(
+        `"${run.title}" to say a few lines`,
+        () => call(desks[who], `/api/runs/${run.id}/log`),
+        (lines) => lines.length >= said + 3,
+        WAIT,
+      );
       const now = await runOf(who, run);
       if (now.state !== "running") throw new Error(`"${run.title}" was ${now.state}, not running.`);
       await say(who, run, text, at);

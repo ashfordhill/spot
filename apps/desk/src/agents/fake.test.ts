@@ -11,6 +11,7 @@ import { ALLOWED_TEXT, REFUSED_TEXT } from "../runs.ts";
 import {
   allowedOutput,
   CHECK_HEAD,
+  carryOut,
   planOf,
   QUESTION_KINDS,
   questionKind,
@@ -439,6 +440,33 @@ describe("marks that give their words (unit S23)", () => {
     const file = /FILE: (.+)$/m.exec(done.end.finalText)?.[1] ?? "";
     expect(file.endsWith("/health.md")).toBe(true);
     expect(existsSync(file)).toBe(true);
+  });
+});
+
+describe("what it is told, said back (unit S23)", () => {
+  it("a message that says what is wrong is fixed, not repeated as done", () => {
+    const plan = planOf(readBrief(messageOf(health), "/work/feed-service"), messageOf(health));
+    expect(carryOut(plan, "Use the staging bucket instead.", 1)[1]?.text).toBe(
+      `Done in ${plan.file}: use the staging bucket instead.`,
+    );
+    const fixed = carryOut(plan, "The last page is still empty when the total is 20.", 1);
+    expect(fixed.map((step) => step.text)).toEqual([
+      `Edit ${plan.file}`,
+      `Fixed in ${plan.file}; that case is covered now.`,
+      `Bash ${plan.check}`,
+      `${plan.base + 1} passed`,
+    ]);
+    expect(carryOut(plan, "try the index", 1, false)).toHaveLength(2);
+  });
+
+  it("a turn that fails in its mark's words counts no tests for what it is told", async () => {
+    const agent = acted({ delayMs: 2 });
+    const session = agent.start(options({ model: "[fail: Could not finish: 2 of 14 fail.]" }));
+    session.send("try the trigram index first");
+    const lines = said(await collect(session));
+    expect(lines).toContain("text: Noted: try the trigram index first.");
+    expect(lines.some((line) => /^out: \d+ passed$/.test(line))).toBe(false);
+    expect(lines.at(-1)).toContain("REASON: Could not finish: 2 of 14 fail.");
   });
 });
 
