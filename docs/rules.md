@@ -18,8 +18,10 @@ it. A task for myself has me as both.
 Only the latest run of a task is on a board. A run whose task has since moved on (sent back,
 passed on, back in my inbox, withdrawn) leaves the board.
 
-**Times on cards.** A running run shows a clock that counts up from its start, every second. A
-done run shows how long the agent worked. A task done by hand shows "by hand" instead. Nothing
+**Times on cards.** A running run shows a clock that counts up from its last start, every second,
+the same for both people: a failed or stopped run told something starts again, and its clock with
+it; an answer, a permission or an artifact does not start it over (S25). A done run shows how long
+the agent worked. A task done by hand shows "by hand" instead. Nothing
 else on a card shows a time. Inbox rows always give their date.
 
 **Badges.** Only in the Done lanes, the In review lane and on receipts: "Done", "Sent back",
@@ -50,7 +52,7 @@ The sender
 
 The receiver
 - Dashboard, Running.
-- Tile: the three hopping dots. The clock counts. No badge.
+- Tile: the three hopping dots. The clock counts from the last start. No badge.
 - Pressing opens the run.
 - Can: say something to the agent (heard while it works), stop it.
 

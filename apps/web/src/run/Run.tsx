@@ -6,6 +6,7 @@ import {
   type Proof,
   type Run,
   type RunState,
+  runClock,
   type Task,
   withoutReport,
 } from "@spot/core";
@@ -458,7 +459,7 @@ export function RunScreen({ id }: { id: string }) {
         {inReview ? <ReviewTile /> : <RunTile run={run} />}
         <h2 title={run.title}>{run.title}</h2>
         <div className="run-meta">
-          {run.state === "running" && <Clock since={run.startedAt} className="chip" />}
+          {run.state === "running" && <Clock since={runClock(run, task)} className="chip" />}
           <Chip label={`Folder: ${run.folder}`}>
             <I of={IconFolder} />
             <span>{basename(run.folder)}</span>

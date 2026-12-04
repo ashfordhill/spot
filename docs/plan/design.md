@@ -844,8 +844,10 @@ selection in `localStorage` (`spot.view.dashboard`, `spot.view.sent`) and starts
 
 **The time on a card** (S16; the clock since S21). A card or row shows a time in two cases only.
 Running: the clock, the minutes and seconds since it started, counting each second, "02:41", and
-"1:02:41" from an hour (for a sent task from its last `started` event); the same clock stands in
-the run screen's head. It goes the moment the run stops running. One ticking source serves the
+"1:02:41" from an hour, from the task's last `started` event (S25: on the receiver's cards and run
+head too, so both people's clocks agree; `runClock` in `places.ts`: while the desk's copy of the
+task has not yet heard that a failed or stopped run went again, from the run's `since`; with no
+task known, from the run's `startedAt`); the same clock stands in the run screen's head. It goes the moment the run stops running. One ticking source serves the
 whole screen (`parts/Clock.tsx`: one interval while any clock shows). Done: how long the agent
 worked (the run's `usage.workMs`; for a sent task its result's), in the receipt's form ("<1 s",
 "45 s", "4 min"). No other card shows a time: none in "Todo", "Waiting" or "In review" (S22), none on a failed or

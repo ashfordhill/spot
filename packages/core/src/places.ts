@@ -106,9 +106,23 @@ export function dashboardLanes({
   ];
 }
 
-/** A run card's time: running, the clock since it started; done, how long the agent worked. */
-export function runTime(run: Run): CardTime {
-  if (run.state === "running") return { running: run.startedAt };
+/**
+ * Where a running run's clock counts from: the task's last start, as the sender's does (unit S25).
+ * A run that failed or was stopped and is told something goes again, and its clock starts over; an
+ * answer, a permission or an artifact does not start it over. While the task kept here has not yet
+ * heard that the run went again (it still reads failed or stopped), from when the run went back to
+ * running. Without the task, from the run's start.
+ */
+export function runClock(run: Run, task: Task | null = null): string {
+  if (!task) return run.startedAt;
+  if (task.status !== "running") return run.since;
+  const last = lastStart(task);
+  return last > run.startedAt ? last : run.startedAt;
+}
+
+/** A run card's time: running, the clock (`runClock`); done, how long the agent worked. */
+export function runTime(run: Run, task: Task | null = null): CardTime {
+  if (run.state === "running") return { running: runClock(run, task) };
   if (run.state === "done") return { worked: run.usage.workMs };
   return null;
 }
@@ -137,7 +151,7 @@ export function boardTime(item: BoardItem, tasks: Record<string, Task> = {}): Ca
   if ("todo" in item) return item.todo.group === "paused" ? runTime(item.todo.run) : null;
   if ("run" in item) {
     if (item.run.state === "done" && inReview(tasks, item.run.taskId)) return null;
-    return runTime(item.run);
+    return runTime(item.run, tasks[item.run.taskId] ?? null);
   }
   const { handled } = item;
   if (handled.what !== "by-hand" || inReview(tasks, handled.taskId)) return null;

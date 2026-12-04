@@ -532,6 +532,31 @@ describe("a card's time (unit S21)", () => {
       expect(runTime(run({ state, usage }))).toBeNull();
   });
 
+  it("counts from the task's last start, as the sender's clock does (unit S25)", () => {
+    const happened = (kind: "started" | "failed", minute: number) => ({
+      at: at(minute),
+      by: ash.id,
+      kind,
+      text: "",
+    });
+    const going = run({ state: "running", startedAt: at(3), since: at(40) });
+    // Failed at 10, told something at 40: the task started again at 40, and the clock with it.
+    const again = task({
+      id: going.taskId,
+      status: "running",
+      events: [happened("started", 3), happened("failed", 10), happened("started", 40)],
+    });
+    expect(runTime(going, again)).toEqual({ running: at(40) });
+    // An answer brings the run back to running (its `since`) but does not start the task again.
+    const answered = { ...again, events: again.events.slice(0, 1) };
+    expect(runTime(going, answered)).toEqual({ running: at(3) });
+    // The task kept here has not yet heard that the run went again: from when it did.
+    const behind = { ...again, status: "failed" as const, events: again.events.slice(0, 2) };
+    expect(runTime(going, behind)).toEqual({ running: at(40) });
+    // A task unknown here: from the run's start.
+    expect(runTime(going)).toEqual({ running: at(3) });
+  });
+
   it("reads on the cards: a counting clock while running, the time worked in words once done", () => {
     const usage = { workMs: 245_000, turns: 2, tokensIn: null, tokensOut: null };
     const started = new Date(Date.now() - 12 * 60_000 - 5_000).toISOString();
