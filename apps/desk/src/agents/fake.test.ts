@@ -242,6 +242,22 @@ describe("the acted way's first turn", () => {
     );
     expect(endOf(events).finalText).toContain("SPOT: ask");
   });
+
+  it("carries out a message once it has said what it will change; answers a question at once", async () => {
+    const agent = acted({ delayMs: 2 });
+    const session = agent.start(options());
+    session.send("use the staging bucket instead");
+    session.send("what have you changed so far?");
+    const lines = said(await collect(session));
+    expect(lines[1]).toMatch(/^text: So far I have read nothing yet, and changed nothing yet\./);
+    const planned = lines.findIndex((line) =>
+      /^text: (The prompt says|From the prompt):/.test(line),
+    );
+    const noted = lines.indexOf("text: Noted: use the staging bucket instead.");
+    expect(planned).toBeGreaterThan(1);
+    expect(noted).toBe(planned + 1);
+    expect(lines[noted + 1]).toBe("tool: Edit src/health-endpoint.ts");
+  });
 });
 
 describe("the acted way's later turns", () => {

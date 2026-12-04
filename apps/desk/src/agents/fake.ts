@@ -299,12 +299,18 @@ export function fakeAgent(options: FakeOptions = {}): FakeAgent {
         const { plan } = acting;
         /** The lines it has said this turn. */
         let said = 0;
+        /**
+         * Whether it knows where the work goes: a first turn does once it has said what it will
+         * change. Until then a message to carry out waits; a question is answered at once.
+         */
+        let settled = turnIndex > 0;
+        const plans = planLine(plan).text;
         try {
-          /** Says one line, then waits; what it was told first is taken in. */
           /** Says one line, then waits. */
           const one = async function* (line: Step): AsyncGenerator<AgentEvent> {
             yield keep(acting, line);
             said += 1;
+            if (line.type === "text" && line.text === plans) settled = true;
             await wait(delay());
           };
           /**
@@ -318,8 +324,15 @@ export function fakeAgent(options: FakeOptions = {}): FakeAgent {
           };
           /** What it was told while it works: a question answered, a message carried out. */
           const takeIn = async function* (): AsyncGenerator<AgentEvent> {
-            while (heard.length > 0 && !stopped) {
-              for (const line of told(acting, heard.shift() ?? "")) {
+            let at = 0;
+            while (at < heard.length && !stopped) {
+              const message = heard[at] ?? "";
+              if (!settled && !asks(message)) {
+                at += 1;
+                continue;
+              }
+              heard.splice(at, 1);
+              for (const line of told(acting, message)) {
                 if (stopped) return;
                 yield* one(line);
               }
@@ -369,6 +382,7 @@ export function fakeAgent(options: FakeOptions = {}): FakeAgent {
           const lead = turnIndex === 0 ? firstLead(acting, mark) : laterLead(acting, start.prompt);
           yield* sayAll(lead);
           if (stopped) return;
+          settled = true;
 
           if (mark === "hold") {
             // It goes on working, one line every holdMs, up to HOLD_LINES; it never ends.
