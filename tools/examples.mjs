@@ -233,12 +233,19 @@ async function seedAll({ hubUrl, invite, work, desks, pace, times }) {
       const said = before.includes(run.id)
         ? (await call(desks[who], `/api/runs/${run.id}/log`)).length
         : 0;
-      await until(
-        `"${run.title}" to say a few lines`,
-        () => call(desks[who], `/api/runs/${run.id}/log`),
-        (lines) => lines.length >= said + 3,
-        WAIT,
-      );
+      // Said just after a line that is not a tool's, so it never stands between a tool and what
+      // the tool gave back (unit S25): looked at often, and said the moment such a line comes.
+      const end = Date.now() + WAIT;
+      let seen = said;
+      for (;;) {
+        const lines = await call(desks[who], `/api/runs/${run.id}/log`);
+        const fresh = lines.length > seen;
+        seen = lines.length;
+        if (fresh && lines.length >= said + 3 && lines.at(-1)?.kind !== "tool") break;
+        if (Date.now() > end)
+          throw new Error(`Gave up waiting for "${run.title}" to say a few lines.`);
+        await new Promise((done) => setTimeout(done, 20));
+      }
       const now = await runOf(who, run);
       if (now.state !== "running") throw new Error(`"${run.title}" was ${now.state}, not running.`);
       await say(who, run, text, at);

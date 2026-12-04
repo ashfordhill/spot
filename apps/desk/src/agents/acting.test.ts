@@ -20,7 +20,9 @@ import {
   NOTHING_MISSING,
   namesAPlace,
   noted,
+  planLine,
   planOf,
+  promptAlso,
   readBrief,
   refusalOf,
   titleWords,
@@ -76,6 +78,19 @@ describe("reading the task back from its message", () => {
       cwd: "/work/shop-web",
       folder: "shop-web",
     });
+  });
+
+  it("quotes a sentence of the prompt whole up to 160 characters, and a longer one as cut (unit S25)", () => {
+    const also =
+      "In shop-web, show it on the cart page under the total, as 'Arrives by' and the date, and show nothing when a quote has no estimate.";
+    const plan = planOf(
+      readBrief(runMessage(`The shipping service returns a date. ${also}`), "/w"),
+    );
+    expect(promptAlso(plan)?.text).toBe(`The prompt also says: ${also} Doing that as well.`);
+    expect(planLine(plan).text).toContain("The shipping service returns a date.");
+    const long = `${"Make it fast ".repeat(20).trim()}.`;
+    const cut = planOf(readBrief(runMessage(long), "/w"));
+    expect(planLine(cut).text).toMatch(/Make it fast…/);
   });
 
   it("leaves the scripted agent's marks out of the prompt it reads (unit S25)", () => {

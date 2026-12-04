@@ -344,7 +344,8 @@ export function planLine(plan: Plan): Step {
       `There is no prompt, so I will work from the title and The Definition of Done, in ${where}.`,
     );
   }
-  const first = clip(sentences(prompt)[0] ?? prompt, 120);
+  // A sentence whole up to 160 characters; a longer one cut, and said so (unit S25).
+  const first = ending(sentences(prompt)[0] ?? prompt, 160);
   const random = seeded(plan, "plan");
   return say(
     pick(random, [
@@ -358,7 +359,7 @@ export function planLine(plan: Plan): Step {
 export function promptAlso(plan: Plan): Step | null {
   const all = sentences(plan.brief.prompt);
   if (all.length < 2) return null;
-  return say(`The prompt also says: ${clip(all.at(-1) ?? "", 110)} Doing that as well.`);
+  return say(`The prompt also says: ${ending(all.at(-1) ?? "", 160)} Doing that as well.`);
 }
 
 /** Changing the file and checking it: straight through, or failing once and then passing. */
