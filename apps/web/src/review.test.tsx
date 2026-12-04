@@ -245,6 +245,8 @@ describe("In review, for the receiver (unit S22)", () => {
     const head = document.querySelector(".run-meta .sender") as HTMLElement;
     expect(head.textContent).toBe("In review byBob");
     expect(head.getAttribute("title")).toBe("In review by Bob");
+    // The bar's tile is the review tile, as on its card.
+    expect(document.querySelector(".bar > .state")?.getAttribute("aria-label")).toBe("in review");
     fireEvent.click(screen.getByRole("button", { name: "Receipt" }));
     const box = await screen.findByRole("dialog", { name: "Receipt" });
     expect(await within(box).findByRole("img", { name: "In review" })).toBeTruthy();

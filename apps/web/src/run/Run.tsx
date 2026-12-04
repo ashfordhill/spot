@@ -35,7 +35,7 @@ import { type Reader, ReceiptBox, ReceiptButton } from "../parts/Receipt.tsx";
 import { RoundButton } from "../parts/RoundButton.tsx";
 import { Slip } from "../parts/Slip.tsx";
 import { Slot } from "../parts/Slot.tsx";
-import { RunTile } from "../parts/StateTile.tsx";
+import { ReviewTile, RunTile } from "../parts/StateTile.tsx";
 import { useBottom } from "../parts/useBottom.ts";
 import { useDesk, usePerson } from "../store.ts";
 import { goodLink } from "../taskbox/TaskBox.tsx";
@@ -52,7 +52,8 @@ import { goodLink } from "../taskbox/TaskBox.tsx";
  * Then the prompt that was run, the summary when done, the error when failed. At the bottom, the
  * field to say something to the agent; it is hidden on a done run. Work its sender returned for
  * changes asks what they want changed, the field holding their words to send on as they are. Done
- * work that waits for its sender's review says "In review by" them at the head.
+ * work that waits for its sender's review says "In review by" them at the head, with the review
+ * tile.
  */
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -454,7 +455,7 @@ export function RunScreen({ id }: { id: string }) {
         <a href="#/dashboard" className="sq sticker press" title="Back" aria-label="Back">
           <I of={IconArrowLeft} />
         </a>
-        <RunTile run={run} />
+        {inReview ? <ReviewTile /> : <RunTile run={run} />}
         <h2 title={run.title}>{run.title}</h2>
         <div className="run-meta">
           {run.state === "running" && <Clock since={run.startedAt} className="chip" />}
