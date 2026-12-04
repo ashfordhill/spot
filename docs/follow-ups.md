@@ -439,3 +439,50 @@ agent does not know.
 starts while the seeding runs at 20 ms. The demo prints its addresses only after the seeding has
 given the pace back, so nobody sees it, but a plugin using the route would pace them all. The pace
 could be given per run instead (an execute option), at the cost of a field in a plugin's API.
+
+## 59. Writing the Definition of Done of a task of my own is a revise (unit S19)
+
+The task box keeps what I write in The Definition of Done of a task of my own with `revise` (I am
+its sender), just before it runs, is passed on or is done by hand. A revise adds a `revised`
+event, so the inbox's Received for that task would read the time it was written if it stayed
+there (it does not: each of those moves takes it out of the inbox). A move of its own (or a
+`done` field on `execute` and `pass`) would keep the history plainer.
+
+## 60. A typed title past 120 characters is cut as a pasted one is (unit S19)
+
+The brief cuts a pasted first line at 120 characters and puts the rest at the top of the prompt.
+The quick line does the same for a typed line (there is no `maxLength` on the field), so nothing
+typed is lost. The field could stop at 120 instead, as the new-task box's title does.
+
+## 61. A file attached as an artifact and then taken off stays on the hub (unit S19)
+
+The paperclip in the done-by-hand row uploads the file as soon as it is chosen, as the new-task
+box's attachments do. Taken off with its ✕, or left when the box closes, it stays on the hub,
+readable only by the one who uploaded it. Nothing cleans up files no task names.
+
+## 62. A link given as an artifact is held without a look (unit S19)
+
+A task done by hand lists its artifact among the result's proofs as held. A link is checked only
+to be a well-formed http or https address; Spot never opens it (the examples' address is made up).
+S22's review before done could have the sender look at it before the task counts as done.
+
+## 63. A task done by hand on the Dashboard lives in the desk's own record (unit S19)
+
+The "by hand" card comes from the desk's `Handled` record, as S16's sent-back and forwarded cards
+do; the hub keeps the task itself, done, with `result.byHand`. A desk that loses `desk.db` loses
+the card, though the task is still on the hub. The desk could rebuild its by-hand records from the
+hub's done tasks whose result says `byHand` and whose last `done` event is mine.
+
+## 64. Sent says "by hand" only in the receipt (unit S19)
+
+On the sender's Sent a task done by hand is a done card with no time (no agent worked on it) and
+no word saying how it was done; its receipt says "Done by hand". The Dashboard's card says "by
+hand" where a run's names its agent. Sent's cards name no agent, so the same word was left out
+there; it could stand in the cost's place.
+
+## 65. Follow-ups count the last run only (unit S19)
+
+`followUps` is the number of inputs of the task's last run (but `stop`); a task run again after a
+failure or a send-back counts only the run that ended last, since a new run clears the result.
+`sentBack` counts every send-back the task ever had. Keeping the inputs of earlier runs would let
+the receipt count them all.

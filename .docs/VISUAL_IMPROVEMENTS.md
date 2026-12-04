@@ -531,3 +531,11 @@ Sent with a passed task: Priya's face and the forward arrow, still in Waiting.
 ![Dark: the full trail's receipt](visual/2026-12-04-s18-receipt.png)
 
 ![Dark: the ask panel answering "what is unclear here?"](visual/2026-12-04-s18-ask.png)
+
+![Dark: the inbox with the quick line and two tasks of my own](visual/2026-12-04-s19-inbox.png)
+
+![Dark: the task box of a task of my own](visual/2026-12-04-s19-own-task.png)
+
+![Dark: the Dashboard with a card done by hand](visual/2026-12-04-s19-dashboard.png)
+
+![Dark: a receipt with Sent back and Follow-ups](visual/2026-12-04-s19-receipt.png)

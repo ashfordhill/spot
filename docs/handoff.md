@@ -1711,3 +1711,108 @@ For the next person
 - A new question kind needs an answer in `answerTo` (`tools/examples.mjs`, follow-up 56). S22 (an
   artifact always) will need the acted way's done report to hand one back.
 - Open: follow-ups 13 to 58 (53 to 58 are mine).
+
+## 2026-12-04 · S19: tasks for myself, finishing by hand, the counts
+
+What changed
+- Core, hub and desk (`4f4f19c`). `machine.ts`: `ownTask` (from = to), `doneMissing`,
+  `doneRefusal` with `DONE_MISSING` and `DONE_REQUIRED`, the action `"done-by-hand"` (receiver,
+  waiting), and `allowed` refuses `reject` on a task of my own. `schemas.ts`: one
+  `DefinitionOfDone` (0 to 2000 characters; the "needed" rule is the machine's), `DoneByHandBody`
+  `{summary, link?, fileId?}` (exactly one of the two), `TaskResult.byHand` (old results read
+  false), `Receipt` gains `byHand`, `sentBack`, `followUps`, and `prompts.run` is null when done by
+  hand. `receipt.ts`: `sentBackCount` (the "rejected" events) and `followUpCount` (the last run's
+  inputs except "stop"). Hub: a send or a revise to someone else with an empty Definition of Done
+  is 400, a start or a pass with one is 409, a send back on my own task 403; `POST
+  /tasks/:id/done-by-hand` writes a "done" event and the result (`agent` "", `byHand: true`, no
+  usage, no cost, the artifact as a held proof); `box=sent` leaves out my own tasks and a task of
+  my own is read by me alone. Desk: `POST /api/tasks/:id/done-by-hand` passes it on and keeps a
+  `Handled` "by-hand" record (summary, artifact); signals and the mirror count my own tasks in the
+  inbox only. `tools/examples.mjs` gives each desk "Reply to Dana about the staging outage",
+  "Re-run the load test after the cache fix" (with a prompt) and "Merge the hotfix branch", done
+  by hand with the pull request's link (never fetched). `docs/plugins.md` has the route, the
+  errors and the receipt's new fields.
+- The screens (`05a27b3`). The inbox's quick line (`QuickLine` and `quickTask` in `Inbox.tsx`):
+  above the list, always there, "A task for myself" with the plus; Enter or the plus adds a task
+  with the title, empties the field and keeps the focus; a paste with a line break adds one at
+  once (first non-empty line the title, cut to 120 without splitting a surrogate pair, the rest of
+  that line on top of the prompt); the new card is last and scrolled to; From says "You" with my
+  face. The task box (`TaskBox.tsx`): a task of my own has The Definition of Done as a field,
+  marked (`aria-invalid`, accent border, "needed to run it or pass it on") while empty, run and
+  pass off until written, and the bin "Remove" in send back's place ("Remove this task?", then
+  "Remove it"); "Done by hand", a quiet round check before ▶ on any waiting task, opens the row:
+  "A link to what you did", the paperclip "Attach a file instead", "What you did (optional)", the
+  arrow "Finish by hand" (off until a good http(s) link or a file), Enter finishes
+  (`api.finishByHand`). Compose puts "You" first and says "optional for yourself" under The
+  Definition of Done. Dashboard: a "Done" card, mint check tile, "by hand", the Done badge; its
+  small box (`HandledBox`) says "I did it by hand" with the summary and the artifact; "sent back
+  ×2" from two on, on Large cards and List rows (Dashboard and Sent). Receipt: "Done by hand" in
+  place of the agent lines, the summary, and "Sent back" and "Follow-ups" always (0 shows 0). CSS
+  in `app.css` (S19 section) and `dark.css` (both copies); the mock has "You" in screen 25 and new
+  screens 45 to 47. Tests: `mine.test.tsx` (new), more in `Dashboard.test.tsx`,
+  `receipt.test.tsx`, `Sent.test.tsx`, `store.test.ts`, `TaskBox.test.tsx`; the e2e spec
+  `mine.spec.ts` (new, six tests).
+- The mouse spec's words (`620964d`): names in place of pronouns.
+- Records (the last commit): design sections 4, 5, 6, 8, 10 and 12 (the owner's three quotes and a
+  line for each thing done), the guide ("A task for yourself", "Done by hand", the counts, the
+  examples, curl for both routes), follow-ups 59 to 65, four dark pictures at 1440x900 under
+  2026-12-04 in `.docs/VISUAL_IMPROVEMENTS.md`.
+
+How it was checked
+- `pnpm check`: 755 tests pass (663 before the unit). `pnpm test:e2e`: 35 pass (29 before).
+  `pnpm --filter @spot/web build`: passes. `pnpm lint`: clean.
+- Every rule in 1.1 has a test: the machine (`machine.test.ts`), the hub's routes and refusals
+  (`app.test.ts`: from = to allowed, not on Sent, nobody else reads it, empty DoD allowed while
+  waiting, start and pass refused, a task to someone else still needs one, no send back, withdraw,
+  passed on with `via` empty, done by hand's 400s, 403s and 409s), the desk (`app.test.ts`,
+  `store.test.ts`, `examples.test.ts`) and the web (`mine.test.tsx`, `store.test.ts`).
+- By mouse (Playwright, clicks and typing) in my own demo (`pnpm demo --ports 4530,4531,4532
+  --home /tmp/spot-s19/demo`), both themes at 1440x900, 1100x700 and 420x800: the inbox with the
+  quick line (typed, pasted, empty Enter), the own task box (field marked, run and pass off, then
+  on), the by-hand row (a bad link, a link, a file by the paperclip and taken off), the remove ask,
+  the Dashboard's by-hand card and its small box, the Dashboard's List, the receipt with the
+  counts, compose with "You" first, the "sent back ×2" chip on a Large card and a List row. One
+  fix came of it: the chip on a List row sat below its line (`.card.strip .two .fact`).
+- The Tally e2e test counted one task from Ash to Bob; `mine.spec.ts` passes Bob a second. It now
+  counts Bob's tasks from Ash through Bob's desk API, so it no longer depends on the other specs.
+
+What I decided
+- Statuses: an empty Definition of Done on a send or a revise to someone else is 400 (a bad body,
+  as before); a start or a pass with it empty is 409 (the task's state); done by hand with it
+  empty on a task for someone else is 409; a send back on a task of my own is 403 (not allowed,
+  like any move by the wrong person).
+- In the task box, the Definition of Done of my own task is kept with a revise just before it is
+  run, passed on or done by hand (follow-up 59); no separate save button.
+- A task of my own passed on keeps no `Handled` record: it was never mine from someone else.
+- Done by hand writes a "done" event with no text; the result's `startedAt` and `endedAt` are the
+  same moment. The receipt's `prompts.run` is null, so its pop-up's caption reads "What was asked".
+  Sent shows no time for it (`sentTime` null).
+- A good link: `Link` from core (http or https with a host); the row's arrow stays off otherwise.
+  A file given by the paperclip is uploaded at once and replaces the link field; its ✕ takes it
+  off (the upload stays on the hub, follow-up 61).
+- The quick line is outside the list's scrolling panel, 12px above it, so it never scrolls away.
+  A typed title is cut at 120 as a pasted one is (follow-up 60). A paste is taken over only when
+  it has a line break; a single line pastes into the field as usual. A failed add puts the text
+  back (if the field is still empty) and shows the slip.
+- The ask panel's prompt says "None is written yet." for an empty Definition of Done.
+- The task box hides "Pass it on" while asking "Remove this task?", and "Done by hand" while
+  sending back or removing: one question at a time.
+- The Dashboard's by-hand card: the mint check tile (the tone of done), "by hand" in the agent's
+  place, the Done badge, the summary as its second line.
+- The "sent back ×2" chip counts the task's "rejected" events from the store; no follow-ups chip,
+  no totals.
+- "Merge the hotfix branch" in the examples is a task of my own, done by hand, so each desk's
+  Dashboard has a by-hand card without anyone else's task.
+- The mock's "You" uses face f4 in sky.
+
+For the next person
+- My scripts are in `/tmp/spot-s19/`: `look.mjs` (every S19 view; `THEMES` and `SIZES` choose),
+  `chip.mjs` and `chip-light.mjs` (the sent back chip), `mock.mjs` (the mock's screens 45 to 47).
+  They drive the demo on 4530 to 4532.
+- A task of my own is `ownTask(task)` in core; the hub, the desk and the web all ask it. The
+  "needed" rule of The Definition of Done is `doneRefusal` alone.
+- The desk's "past 500 inputs" test in `runs.test.ts` failed once under a loaded machine and passed
+  alone and on every run after; worth a look if it fails again.
+- S22 (an artifact always) can build on `DoneByHandBody`: the by-hand artifact is already the held
+  proof of the result.
+- Open: follow-ups 13 to 65 (59 to 65 are mine).

@@ -41,7 +41,9 @@ tasks first:
 
 - Two more people, Priya and Mo, join the hub (they have no desk).
 - Ash's inbox: three tasks waiting, from Bob, Priya and Mo (one with an attachment). Mo's, "Bump
-  the SDK to 4.2", went to Priya first: she passed it on to Ash, so it shows "via Priya".
+  the SDK to 4.2", went to Priya first: Priya passed it on to Ash, so it shows "via Priya". Then two
+  of Ash's own, from "You": "Reply to Dana about the staging outage" (a title alone) and "Re-run
+  the load test after the cache fix" (with a prompt), neither with a Definition of Done yet.
 - Ash's Dashboard: a run in every state: needs input, needs a permission, waiting for a proof,
   running, done, done with a file handed back (its receipt has Ash's line to Mo), failed, stopped.
   Two more are done: one that went straight through, and "Add rate limits to the feed API", whose
@@ -49,14 +51,17 @@ tasks first:
   thing said while it worked and a refused push allowed. The failed run was told one thing first.
 - Ash's Sent: a task sent back with a reason, two waiting, one running, two done (one is Bob's full
   trail, "Retry the failed webhooks"), one failed.
-- Bob's desk, every state too: one task waiting in the inbox; a run in every state on the
+- Bob's desk, every state too: one task waiting in the inbox, and the same two of Bob's own; a run
+  in every state on the
   Dashboard, with a full trail of its own among the two done; on Sent a task sent back, one
   waiting, two running (one needing Ash), two done (one is Ash's full trail), one failed, one
   stopped.
 - On each Dashboard's "Done", a task that desk's person sent back and one they passed on: Ash sent
   Bob's "Clean up the old feature flags" back and passed Mo's "Update the status page copy" to
   Priya; Bob sent Ash's "Audit the S3 bucket rules" back and passed Priya's "Find why the login
-  page is slow" to Mo.
+  page is slow" to Mo. And on each, "Merge the hotfix branch", a task of that person's own done by
+  hand, with the link https://git.example.test/shop-web/pull/482 as its artifact (made up, never
+  opened by Spot).
 
 The examples run with the scripted agent in three small projects made in `.spot-dev/work/`
 (`shop-web`, `billing`, `feed-service`), saved as both desks' folders; nothing is sent outside this
@@ -101,12 +106,13 @@ What is under the bar fills the window, at any size.
   the sender, then The Definition of Done, the proofs it asks for, a paperclip with the number of
   attachments, and under Received the day and time it reached you in your own time ("Dec 3, 2:05
   PM": when it was sent or sent again, or passed to you). Pressing a card opens it. With nothing
-  waiting it says "No tasks". A card can be dragged onto a face to pass the task on (below).
+  waiting it says "No tasks". A card can be dragged onto a face to pass the task on (below). Above
+  the cards, always there, the quick line: a task for yourself (below).
 - **Dashboard**: your runs in three lanes, always shown: Needs you (input, a permission, a proof,
   and a run that failed: you can say something to start it again; the spot beside the lane when
-  it holds anything), Running, Done (done and stopped runs, and the tasks you sent back or passed
-  on, newest first). A run whose task came back to your inbox, or was sent back or withdrawn,
-  leaves the board.
+  it holds anything), Running, Done (done and stopped runs, and the tasks you sent back, passed
+  on or did by hand, newest first). A run whose task came back to your inbox, or was sent back or
+  withdrawn, leaves the board.
 - **Sent**: what you sent, in four lanes: Sent back, Waiting (a task whose run failed is here
   too: it waits for its receiver), Running, Done (done and stopped). "Send a task" on the bar opens
   the box to write one.
@@ -121,13 +127,35 @@ show when the pointer rests on it) and **List** (one list, a row each, the colum
 badge last). An empty lane says "No tasks".
 
 A card shows a time only while running (how long since it started, kept current) and once done or
-stopped (how long the agent worked); a card that waits, needs you or failed shows none.
+stopped (how long the agent worked); a card that waits, needs you or failed shows none, nor does a
+task done by hand. A task sent back twice or more says so in a dim chip, "sent back ×2", on its
+Large card (after the other facts) and its List row (before the second line).
 
 **A task you sent back or passed on** stays on your Dashboard, in Done, with the send-back or the
 forward arrow, the sender, your reason (for a send-back) and its badge. Pressing it opens a small
 box that says what you did and when, to whom, and why; nothing can be done in it. Your desk keeps
 this record itself (the hub no longer lets you read a task you passed on); it goes when the task
 comes back to your inbox.
+
+**A task for yourself.** Type it in the quick line at the top of the inbox ("A task for myself")
+and press Enter or the plus: it is added with that title, from "You", at the bottom of the list,
+which scrolls to it; the line empties and keeps the keyboard, so you can type the next one. Paste
+a message of several lines (from a chat) and it is added at once: the first line that is not
+empty is the title (past 120 characters, the rest of that line starts the prompt), the other lines
+the prompt. You can also choose "You", first among the faces, in "Send a task"; for yourself The
+Definition of Done may be left empty. A task of your own is in your inbox only, never on Sent.
+Opened, its Definition of Done is yours to write: while it is empty it is marked, and ▶ and the
+forward arrow stay off, since a task is run or passed on only with one. There is no send back:
+the bin removes it, after asking once ("Remove this task?"). Passed on, it is an ordinary task
+from you.
+
+**Done by hand.** Some tasks you do yourself: a merge, a reply, a test by hand. In the box of any
+waiting task in your inbox, press the check beside ▶ ("Done by hand"): give a link to what you did
+(or attach a file in its place with the paperclip) and, if you like, a line of what you did, then
+press the arrow or Enter. The link or the file is the task's artifact; one is always needed. The
+task is done: on your Dashboard it is in Done, "by hand", and pressing it shows what you did, when,
+and the artifact. Its sender sees it done on Sent; its receipt says "Done by hand" where an agent's
+numbers would be.
 
 ### Following a run in the screens
 
@@ -145,7 +173,9 @@ the top (folder, agent, cost), and in the box the sender opens from Sent, beside
 opens the receipt over the screen; its close button, Escape or a press on the shade closes it. Both
 people see the same one. On the left, the numbers: which agent and model did it, the time the agent
 worked (time spent waiting for you is not in it), the time from start to end, the turns, the tokens
-in and out, each proof with a check or a cross, each file handed back (press it to open it), the
+in and out, how many times the task was sent back and how many follow-ups the agent needed (what
+it was told after the prompt: messages, answers, permissions, proofs accepted by hand; a stop is
+not one), each proof with a check or a cross, each file handed back (press it to open it), the
 cost and the outcome badge. A "-" is something the agent did not report (Codex gives no cost). A
 time under a second reads "<1 s"; a cost under half a cent (a short run of a small model) reads
 "<$0.01". The person who ran it can write the sender one line at the bottom of the numbers ("A line
@@ -397,7 +427,7 @@ Every route is listed in [plugins.md](plugins.md). With two desks joined (Ash on
 
 ```sh
 ASH=http://127.0.0.1:4510; BOB=http://127.0.0.1:4511
-BOB_ID=<Bob's id, from GET $BOB/api/state>
+ASH_ID=<Ash's id, from GET $ASH/api/state>; BOB_ID=<Bob's id, from GET $BOB/api/state>
 LADY_ID=<a third person's id, from people in the same state>
 
 # Ash attaches a file and sends Bob a task.
@@ -430,8 +460,16 @@ curl -s -X POST $BOB/api/tasks/<task id>/pass -H 'content-type: application/json
 curl -s -X PUT $BOB/api/tasks/<task id>/note -H 'content-type: application/json' \
   -d '{"note":"Notes are in the file. The upgrade guide still needs a human."}'
 
-# The receipt as data, from either desk: the numbers, both prompts and what Bob gave his agent.
+# The receipt as data, from either desk: the numbers, both prompts and what Bob gave the agent,
+# with sentBack and followUps.
 curl -s $ASH/api/tasks/<task id>/receipt
+
+# A task for oneself (to: one's own id; the Definition of Done may be empty while it waits), then
+# done by hand with a link as its artifact (or "fileId" of an uploaded file instead).
+curl -s -X POST $ASH/api/tasks -H 'content-type: application/json' \
+  -d "{\"to\":\"$ASH_ID\",\"title\":\"Merge the hotfix branch\",\"prompt\":\"\",\"done\":{\"text\":\"\",\"proofs\":[]},\"fileIds\":[]}"
+curl -s -X POST $ASH/api/tasks/<task id>/done-by-hand -H 'content-type: application/json' \
+  -d '{"summary":"Merged after the review.","link":"https://git.example.test/shop-web/pull/482"}'
 
 # Settings, and the folders under a folder (for the folder picker).
 curl -s $ASH/api/settings
