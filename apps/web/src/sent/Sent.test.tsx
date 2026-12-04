@@ -20,7 +20,7 @@ const titlesIn = (lane: HTMLElement) =>
 const ended = (minute: number) =>
   result({ endedAt: new Date(Date.UTC(2026, 11, 3, 12, minute)).toISOString() });
 
-describe("Sent's lanes (unit S21: Todo, Waiting, Running, Done)", () => {
+describe("Sent's lanes (units S21, S22: Todo, Waiting, Running, Done)", () => {
   it("put each status in its lane: sent back in Todo; failed and stopped in Waiting; Done holds done alone", () => {
     // Newest first, as the store holds them.
     const sent = [
@@ -42,8 +42,31 @@ describe("Sent's lanes (unit S21: Todo, Waiting, Running, Done)", () => {
     ]);
     expect(lanes.map((lane) => lane.spot)).toEqual([true, false, false, false]);
     expect(lanes[0]?.groups?.map((group) => [group.name, group.items.length])).toEqual([
+      ["To review", 0],
       ["Sent back", 1],
     ]);
+  });
+
+  it("put work done for my review in Todo, under To review, before what was sent back (unit S22)", () => {
+    const at = (minute: number) => new Date(Date.UTC(2026, 11, 3, 12, minute)).toISOString();
+    const done = (title: string, minute: number) =>
+      mine(title, {
+        status: "in-review",
+        review: true,
+        result: ended(minute),
+        events: [{ at: at(minute), by: bob.id, kind: "done", text: "" }],
+      });
+    const lanes = sentLanes(
+      [done("reviewed later", 20), rejected("sent back", "Which?"), done("reviewed first", 10)],
+      ash.id,
+    );
+    expect(lanes[0]?.groups?.map((group) => [group.name, group.items.map((t) => t.title)])).toEqual(
+      [
+        ["To review", ["reviewed first", "reviewed later"]],
+        ["Sent back", ["sent back"]],
+      ],
+    );
+    expect(lanes.slice(1).flatMap((lane) => lane.items)).toEqual([]);
   });
 
   it("put each status in one lane or none", () => {
@@ -53,6 +76,7 @@ describe("Sent's lanes (unit S21: Todo, Waiting, Running, Done)", () => {
       const lane = {
         waiting: "Waiting",
         running: "Running",
+        "in-review": "Todo",
         done: "Done",
         failed: "Waiting",
         stopped: "Waiting",

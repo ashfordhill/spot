@@ -22,6 +22,10 @@ const proofLines: Record<ProofKind, string> = {
   link: "- A link must be given.",
 };
 
+/** The sentence that asks for an artifact whatever the task (unit S22). */
+export const artifactLine = (outFolder: string): string =>
+  `Whatever the task, hand back at least one artifact that shows the work, a link or a file: LINK: <address> (http or https), or FILE: <path> (put the files in ${outFolder}).`;
+
 export const noPrompt = "No prompt was written. Work from the title and The Definition of Done.";
 
 /** A task of my own may wait with no Definition of Done (unit S19); asking about it says so. */
@@ -70,6 +74,8 @@ export function buildRunPrompt(input: RunPromptInput): string {
     lines.push(`FILE: <path> (one line for each file handed back; put the files in ${outFolder})`);
   }
   if (proofs.includes("link")) lines.push("LINK: <address>");
+  // An artifact always (unit S22): whatever the task, something handed back shows the work.
+  lines.push(artifactLine(outFolder));
   lines.push(
     "If you cannot go on without the person, end with:",
     "SPOT: ask",

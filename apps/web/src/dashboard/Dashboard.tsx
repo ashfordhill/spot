@@ -3,6 +3,7 @@ import {
   latestRuns,
   type Person,
   type Run,
+  returnedCount,
   sentBackCount,
   type Task,
   TODO_GROUPS,
@@ -18,22 +19,34 @@ import { you } from "../parts/Face.tsx";
 import { I } from "../parts/Icon.tsx";
 import { type CardTime, type Lane, Lanes, type Shown } from "../parts/Lanes.tsx";
 import { Slip } from "../parts/Slip.tsx";
-import { ForwardedTile, NewTile, RunTile, SentBackTile, StateTile } from "../parts/StateTile.tsx";
+import {
+  ForwardedTile,
+  NewTile,
+  ReviewTile,
+  RunTile,
+  SentBackTile,
+  StateTile,
+} from "../parts/StateTile.tsx";
 import { useView, ViewSwitch } from "../parts/ViewSwitch.tsx";
 import { useDesk, useTodo } from "../store.ts";
 import { reasonOf, TaskBox } from "../taskbox/TaskBox.tsx";
 import { HandledBox } from "./HandledBox.tsx";
 
 /*
- * The dashboard (design section 8): three lanes always shown (unit S21):
- *   "Todo":    the whole todo set (`todo` in @spot/core), its cards under the small head line of
- *              each group that holds something: "New" (tasks that wait with me; a card opens the
- *              task box), "Paused or failed" (my runs that cannot go on without me; a card opens
- *              the run), "Sent back" (tasks I sent that came back; a card opens the box to revise
- *              it). Unit S22 adds "To review".
- *   "Running": my running runs.
- *   "Done":    my done runs, and the tasks I finished by hand, sent back or passed on, newest first
- *              by when each ended or was handled. A stopped run is not here: it is in "Todo".
+ * The dashboard (design section 8): four lanes always shown (units S21, S22):
+ *   "Todo":      the whole todo set (`todo` in @spot/core), its cards under the small head line of
+ *                each group that holds something: "New" (tasks that wait with me; a card opens the
+ *                task box), "Paused or failed" (my runs that cannot go on without me; a card opens
+ *                the run), "To review" (work done on tasks I sent, for my sign-off; a card opens
+ *                the review box), "Sent back" (tasks I sent that came back; a card opens the box
+ *                to revise it).
+ *   "Running":   my running runs.
+ *   "In review": work I did that waits for its sender's sign-off (unit S22): the review tile, the
+ *                summary, the "In review" badge, no time. A run's card opens the run; a task I did
+ *                by hand opens its small box. Signed off, it moves to "Done"; returned, to "Todo".
+ *   "Done":      my done runs, and the tasks I finished by hand, sent back or passed on, newest
+ *                first by when each ended or was handled. A stopped run is not here: it is in
+ *                "Todo".
  * Only the latest run of a task is on the board. A run whose task has moved on since it ended
  * (back in my inbox, withdrawn, sent back or passed on) leaves it: the task is in my inbox again,
  * or here as what I did with it. The bar has the view switch: Large, Thumbnails or List
@@ -52,20 +65,33 @@ type BoardInput = {
   runs: Run[];
   /** The tasks I sent back, passed on or did by hand. */
   handled?: Handled[];
+  /** The tasks as the desk has them, by id: those in review go to "In review" (unit S22). */
+  tasks?: Record<string, Task>;
 };
 
-/** The three lanes. */
-export function dashboardLanes({ set, runs, handled = [] }: BoardInput): Lane<BoardItem>[] {
+/** Does this card's task wait for its sender's review (unit S22)? */
+const inReview = (tasks: Record<string, Task>, taskId: string): boolean =>
+  tasks[taskId]?.status === "in-review";
+
+/** The four lanes. */
+export function dashboardLanes({
+  set,
+  runs,
+  handled = [],
+  tasks = {},
+}: BoardInput): Lane<BoardItem>[] {
   const groups = TODO_GROUPS.map(({ group, name }) => ({
     name,
     items: (set[group] as TodoItem[]).map((item): BoardItem => ({ todo: item })),
   }));
   const mine = new Set(handled.map((record) => record.taskId));
   const latest = latestRuns(runs).filter((run) => !mine.has(run.taskId));
-  const done = [
+  const ended = [
     ...latest.filter((run) => run.state === "done").map((run) => ({ run })),
     ...handled.map((record) => ({ handled: record })),
   ].sort((a, b) => (endOf(a) < endOf(b) ? 1 : endOf(a) > endOf(b) ? -1 : 0));
+  const taskOf = (item: (typeof ended)[number]) =>
+    "run" in item ? item.run.taskId : item.handled.taskId;
   return [
     { name: "Todo", spot: true, items: groups.flatMap((g) => g.items), groups },
     {
@@ -73,7 +99,12 @@ export function dashboardLanes({ set, runs, handled = [] }: BoardInput): Lane<Bo
       spot: false,
       items: latest.filter((run) => run.state === "running").map((run) => ({ run })),
     },
-    { name: "Done", spot: false, items: done },
+    {
+      name: "In review",
+      spot: false,
+      items: ended.filter((item) => inReview(tasks, taskOf(item))),
+    },
+    { name: "Done", spot: false, items: ended.filter((item) => !inReview(tasks, taskOf(item))) },
   ];
 }
 
@@ -127,7 +158,10 @@ export function HandledTile({ what }: { what: Handled["what"] }) {
   return what === "sent-back" ? <SentBackTile /> : <ForwardedTile />;
 }
 
-/** A card of a task I handled (units S16, S19): what I did, its badge, and from whom it came. */
+/**
+ * A card of a task I handled (units S16, S19): what I did, its badge, and from whom it came. One I
+ * did by hand that waits for its sender's review (unit S22) is an "In review" card.
+ */
 export function handledShown(
   record: Handled,
   person: (id: string | null) => Person | null,
@@ -135,6 +169,22 @@ export function handledShown(
   open: () => void,
 ): Shown {
   const byHand = record.what === "by-hand";
+  if (byHand && task?.status === "in-review") {
+    return {
+      id: `handled-${record.taskId}`,
+      title: record.title,
+      tile: <ReviewTile />,
+      line: record.summary ?? "",
+      person: person(record.from),
+      cost: null,
+      time: null,
+      over: false,
+      badge: { kind: "in-review", lands: false, onLanded: () => {} },
+      sentBack: sentBackCount(task),
+      returned: returnedCount(task),
+      open,
+    };
+  }
   return {
     id: `handled-${record.taskId}`,
     title: record.title,
@@ -152,6 +202,7 @@ export function handledShown(
       onLanded: () => {},
     },
     sentBack: task ? sentBackCount(task) : undefined,
+    returned: task ? returnedCount(task) : undefined,
     open,
   };
 }
@@ -164,8 +215,8 @@ const message = (error: unknown) => (error instanceof Error ? error.message : St
 
 const noRecords: Handled[] = [];
 
-/** What is open over the board: a task I handled, a task to take, or one to revise. */
-type Opened = { use: "handled" | "receive" | "revise"; id: string } | null;
+/** What is open over the board: a task I handled, a task to take, one to revise or to review. */
+type Opened = { use: "handled" | "receive" | "revise" | "review"; id: string } | null;
 
 export function Dashboard() {
   const runs = useDesk((desk) => desk.runs);
@@ -186,6 +237,23 @@ export function Dashboard() {
 
   const runShown = (run: Run): Shown => {
     const task = tasks[run.taskId];
+    // Done, and waiting for its sender's sign-off (unit S22): no time; the "In review" badge.
+    if (run.state === "done" && task?.status === "in-review") {
+      return {
+        id: run.id,
+        title: run.title,
+        tile: <ReviewTile />,
+        line: runLine(run),
+        person: person(run.from),
+        cost: run.costUsd,
+        time: null,
+        over: false,
+        badge: { kind: "in-review", lands: false, onLanded: () => {} },
+        sentBack: sentBackCount(task),
+        returned: returnedCount(task),
+        open: () => openRun(run.id),
+      };
+    }
     return {
       id: run.id,
       title: run.title,
@@ -197,6 +265,7 @@ export function Dashboard() {
       over: run.state === "done",
       badge: badgeOf(run, landing),
       sentBack: task ? sentBackCount(task) : undefined,
+      returned: task ? returnedCount(task) : undefined,
       open: () => openRun(run.id),
     };
   };
@@ -211,6 +280,7 @@ export function Dashboard() {
       over: false,
       badge: null,
       sentBack: sentBackCount(task),
+      returned: returnedCount(task),
     };
     if (item.group === "new")
       return {
@@ -221,6 +291,16 @@ export function Dashboard() {
         person: person(task.from),
         via: task.via,
         open: () => setOpened({ use: "receive", id: task.id }),
+      };
+    // Work done on a task I sent, for my sign-off (unit S22): who did it, and what they say.
+    if (item.group === "review")
+      return {
+        ...base,
+        id: `review-${task.id}`,
+        tile: <ReviewTile />,
+        line: task.result?.summary ?? "",
+        person: person(item.by),
+        open: () => setOpened({ use: "review", id: task.id }),
       };
     return {
       ...base,
@@ -248,7 +328,7 @@ export function Dashboard() {
       items: group.items.map(shownOf),
     })),
   });
-  const lanes = dashboardLanes({ set, runs, handled }).map(shown);
+  const lanes = dashboardLanes({ set, runs, handled, tasks }).map(shown);
 
   // What is open closes when it moves on: a record that goes (the task came back to me), a task
   // that leaves my inbox, one revised and sent again.
@@ -260,6 +340,11 @@ export function Dashboard() {
   const revising =
     opened?.use === "revise"
       ? sent.find((task) => task.id === opened.id && task.status === "rejected")
+      : undefined;
+  // The review box closes once the work is signed off or returned.
+  const reviewing =
+    opened?.use === "review"
+      ? sent.find((task) => task.id === opened.id && task.status === "in-review")
       : undefined;
 
   const pass = async (task: Task, to: string) => {
@@ -292,6 +377,7 @@ export function Dashboard() {
         />
       )}
       {revising && <TaskBox key={revising.id} use="revise" task={revising} onClose={close} />}
+      {reviewing && <TaskBox key={reviewing.id} use="review" task={reviewing} onClose={close} />}
     </div>
   );
 }

@@ -73,6 +73,12 @@ describe("the task box: compose", () => {
 
     fireEvent.click(button("pull request open"));
     type("Prompt", "Use the limiter in the gateway.");
+    // Review before done (unit S22): off at first; on, I sign the work off.
+    const review = screen.getByRole("switch", { name: "Review before done" });
+    expect(review.getAttribute("aria-checked")).toBe("false");
+    expect(screen.getByText("You sign off before it counts as done.")).toBeTruthy();
+    fireEvent.click(review);
+    expect(review.getAttribute("aria-checked")).toBe("true");
     fireEvent.click(button("Send"));
 
     await waitFor(() => expect(onClose).toHaveBeenCalled());
@@ -86,6 +92,7 @@ describe("the task box: compose", () => {
           prompt: "Use the limiter in the gateway.",
           done: { text: "Every route answers 429 past 60 calls a minute.", proofs: ["pr-open"] },
           fileIds: [],
+          review: true,
         },
       },
     ]);
@@ -457,6 +464,12 @@ describe("the task box: revise", () => {
     fireEvent.click(button("pull request merged"));
     type("Prompt", "Move every cron job to the jobs queue, not the mail queue.");
     fireEvent.click(button("Take off trace.png"));
+    // The switch keeps what the task had, and may be changed (unit S22).
+    const review = screen.getByRole("switch", { name: "Review before done" });
+    expect(review.getAttribute("aria-checked")).toBe("false");
+    // The words press it too.
+    fireEvent.click(screen.getByText("Review before done"));
+    expect(review.getAttribute("aria-checked")).toBe("true");
     fireEvent.click(button("Send again"));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(calls.at(-1)).toEqual({
@@ -467,6 +480,7 @@ describe("the task box: revise", () => {
         prompt: "Move every cron job to the jobs queue, not the mail queue.",
         done: { text: "Every cron job runs from the jobs queue.", proofs: ["pr-merged"] },
         fileIds: [],
+        review: true,
       },
     });
     expect(useDesk.getState().sent.map((t) => t.status)).toEqual(["waiting"]);

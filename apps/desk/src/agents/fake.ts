@@ -12,10 +12,12 @@ import {
   failReason,
   handBackSteps,
   handBackText,
+  handsBackFile,
   insteadOf,
   LINK_ADDRESS,
   lookAround,
   noted,
+  OUT_FOLDER,
   out,
   type Plan,
   PR_ADDRESS,
@@ -475,13 +477,16 @@ export function summaryOf(message: string): string {
   return text.join(" ") || "Did it.";
 }
 
-/** "SPOT: done", and the proofs the message asks for. */
+/**
+ * "SPOT: done", and the artifacts the message asks for; a link when it asks for none (unit S22:
+ * whatever the task, an artifact shows the work).
+ */
 function doneText(message: string): string {
   const lines = ["SPOT: done", `SUMMARY: ${summaryOf(message)}`];
   if (/pull request must be/.test(message))
     lines.push("PR: https://github.com/example/repo/pull/7");
   if (message.includes("A file must be handed back.")) {
-    const out = /put the files in (.+?)\)\s*$/m.exec(message)?.[1];
+    const out = OUT_FOLDER.exec(message)?.[1];
     if (out) {
       mkdirSync(out, { recursive: true });
       const path = join(out, "result.txt");
@@ -489,7 +494,9 @@ function doneText(message: string): string {
       lines.push(`FILE: ${path}`);
     }
   }
-  if (message.includes("A link must be given.")) lines.push("LINK: https://example.com/result");
+  if (message.includes("A link must be given.") || lines.length === 2) {
+    lines.push("LINK: https://example.com/result");
+  }
   return lines.join("\n");
 }
 
@@ -713,7 +720,7 @@ function endingOf(acting: Acting, mark: string | null, turn: number, first: stri
   if (mark !== "noproof") {
     if (/pull request must be/.test(first)) report.push(`PR: ${PR_ADDRESS}`);
     const outFolder = plan.brief.outFolder;
-    if (first.includes("A file must be handed back.") && outFolder) {
+    if (handsBackFile(plan.brief.proofs) && outFolder) {
       const path = join(outFolder, plan.handBack);
       before = () => {
         mkdirSync(outFolder, { recursive: true });

@@ -70,6 +70,9 @@ async function send(from: Who, to: Who, more: object = {}): Promise<Task> {
   return res.json<Task>();
 }
 
+/** An artifact that holds (unit S22): a finish as done needs one. */
+const LINK = { kind: "link", value: "https://shop.example.test/preview/1", ok: true } as const;
+
 /** Expects `{ error: string }` with the status. */
 function expectError(res: { statusCode: number; json: () => unknown }, status: number) {
   expect(res.statusCode).toBe(status);
@@ -386,7 +389,7 @@ describe("forbidden moves", () => {
     expectError(await call(bob, "POST", `${url}/reject`, { reason: "no" }), 403);
     await call(lady, "POST", `${url}/start`, { runPrompt: "x" });
     expectError(await call(bob, "POST", `${url}/progress`, { needs: null, costUsd: null }), 403);
-    expectError(await call(bob, "POST", `${url}/finish`, { outcome: "done" }), 403);
+    expectError(await call(bob, "POST", `${url}/finish`, { outcome: "done", proofs: [LINK] }), 403);
   });
 
   it("the receiver cannot make the sender's moves", async () => {
@@ -396,13 +399,16 @@ describe("forbidden moves", () => {
 
   it("a move from the wrong status is refused", async () => {
     expectError(await call(lady, "POST", `${url}/progress`, { needs: "input", costUsd: 1 }), 403);
-    expectError(await call(lady, "POST", `${url}/finish`, { outcome: "done" }), 403);
+    expectError(
+      await call(lady, "POST", `${url}/finish`, { outcome: "done", proofs: [LINK] }),
+      403,
+    );
     await call(lady, "POST", `${url}/start`, { runPrompt: "x" });
     expectError(await call(bob, "POST", `${url}/revise`, revision), 403);
     expectError(await call(bob, "POST", `${url}/withdraw`), 403);
     expectError(await call(lady, "POST", `${url}/reject`, { reason: "no" }), 403);
     expectError(await call(lady, "POST", `${url}/start`, { runPrompt: "x" }), 403);
-    await call(lady, "POST", `${url}/finish`, { outcome: "done" });
+    await call(lady, "POST", `${url}/finish`, { outcome: "done", proofs: [LINK] });
     expectError(await call(lady, "POST", `${url}/start`, { runPrompt: "x" }), 403);
     expectError(await call(lady, "POST", `${url}/reject`, { reason: "no" }), 403);
     expect((await call(bob, "GET", url)).json()).toMatchObject({ status: "done" });
@@ -445,7 +451,11 @@ describe("the note", () => {
     for (const outcome of ["done", "failed", "stopped"] as const) {
       const one = await send(bob, lady);
       await call(lady, "POST", `/tasks/${one.id}/start`, { runPrompt: "" });
-      await call(lady, "POST", `/tasks/${one.id}/finish`, { outcome, summary: "Why." });
+      await call(lady, "POST", `/tasks/${one.id}/finish`, {
+        outcome,
+        summary: "Why.",
+        proofs: [LINK],
+      });
       const res = await call(lady, "PUT", `/tasks/${one.id}/note`, {
         note: "  Notes are in the file. The upgrade guide still needs a human.  ",
       });
@@ -463,7 +473,11 @@ describe("the note", () => {
 
   it("is written again, or taken away with an empty line", async () => {
     await call(lady, "POST", `${url}/start`, { runPrompt: "" });
-    await call(lady, "POST", `${url}/finish`, { outcome: "done", summary: "Did it." });
+    await call(lady, "POST", `${url}/finish`, {
+      outcome: "done",
+      summary: "Did it.",
+      proofs: [LINK],
+    });
     await note(lady, "First.");
     expect((await note(lady, "Second.")).json<Task>().result?.note).toBe("Second.");
     expect((await note(lady, "")).json<Task>().result?.note).toBe("");
@@ -471,7 +485,11 @@ describe("the note", () => {
 
   it("is the receiver's alone: 403 for the sender, 404 for anyone else", async () => {
     await call(lady, "POST", `${url}/start`, { runPrompt: "" });
-    await call(lady, "POST", `${url}/finish`, { outcome: "done", summary: "Did it." });
+    await call(lady, "POST", `${url}/finish`, {
+      outcome: "done",
+      summary: "Did it.",
+      proofs: [LINK],
+    });
     expectError(await note(bob, "From the sender."), 403);
     expectError(await note(key, "From nobody."), 404);
     expect((await call(bob, "GET", url)).json<Task>().result?.note).toBe("");
@@ -488,7 +506,11 @@ describe("the note", () => {
 
   it("is one line of 200 characters at most (400)", async () => {
     await call(lady, "POST", `${url}/start`, { runPrompt: "" });
-    await call(lady, "POST", `${url}/finish`, { outcome: "done", summary: "Did it." });
+    await call(lady, "POST", `${url}/finish`, {
+      outcome: "done",
+      summary: "Did it.",
+      proofs: [LINK],
+    });
     expectError(await note(lady, "x".repeat(201)), 400);
     expectError(await note(lady, "one\ntwo"), 400);
     expectError(await call(lady, "PUT", `${url}/note`, {}), 400);
@@ -680,6 +702,7 @@ describe("the inputs and the receipt (unit S17)", () => {
       outcome: "done",
       summary: "Pushed and tagged.",
       inputs: inputs(),
+      proofs: [LINK],
       ...more,
     });
     expect(res.statusCode).toBe(200);
@@ -693,6 +716,7 @@ describe("the inputs and the receipt (unit S17)", () => {
       await call(lady, "POST", `/tasks/${one.id}/finish`, {
         outcome,
         summary: "Why.",
+        proofs: [LINK],
         inputs: inputs(),
         inputsCut: outcome === "stopped",
       });
@@ -766,6 +790,7 @@ describe("the inputs and the receipt (unit S17)", () => {
       note: "Tagged as 2.8.",
       byHand: false,
       sentBack: 0,
+      returned: 0,
       followUps: 2,
     });
     // The receiver reads the same.
@@ -776,7 +801,11 @@ describe("the inputs and the receipt (unit S17)", () => {
     expectError(await call(bob, "GET", `${url}/receipt`), 404);
     await call(lady, "POST", `${url}/start`, { runPrompt: "" });
     expectError(await call(lady, "GET", `${url}/receipt`), 404);
-    await call(lady, "POST", `${url}/finish`, { outcome: "done", inputs: inputs() });
+    await call(lady, "POST", `${url}/finish`, {
+      outcome: "done",
+      inputs: inputs(),
+      proofs: [LINK],
+    });
     expectError(await call(key, "GET", `${url}/receipt`), 403);
     expectError(await call(bob, "GET", `/tasks/${randomUUID()}/receipt`), 404);
     expectError(await call(null, "GET", `${url}/receipt`), 401);
@@ -1016,7 +1045,11 @@ describe("done by hand (unit S19)", () => {
 
   it("an old result read from the store says byHand false", async () => {
     await call(lady, "POST", `${url}/start`, { runPrompt: "" });
-    await call(lady, "POST", `${url}/finish`, { outcome: "done", summary: "Done." });
+    await call(lady, "POST", `${url}/finish`, {
+      outcome: "done",
+      summary: "Done.",
+      proofs: [LINK],
+    });
     await hub.close();
     const db = new DatabaseSync(join(home, "hub.db"));
     const row = db.prepare("SELECT body FROM tasks WHERE id = ?").get(task.id) as { body: string };
@@ -1047,6 +1080,7 @@ describe("the counts (unit S19)", () => {
     await call(lady, "POST", `${url}/finish`, {
       outcome: "done",
       summary: "Done.",
+      proofs: [LINK],
       inputs: [
         { at, by, kind: "answer", text: "main", about: "Which branch?" },
         { at, by, kind: "message", text: "Add a test.", about: null },
@@ -1060,6 +1094,213 @@ describe("the counts (unit S19)", () => {
         followUps: 3,
       });
     }
+  });
+});
+
+describe("an artifact always (unit S22)", () => {
+  let bob: Who;
+  let lady: Who;
+  let key: Who;
+  let url: string;
+
+  beforeEach(async () => {
+    bob = await joinHub("BobBobber");
+    lady = await joinHub("Lady Allady");
+    key = await joinHub("Keymaster99");
+    const task = await send(bob, lady, { done: { text: "It is done.", proofs: [] } });
+    url = `/tasks/${task.id}`;
+    await call(lady, "POST", `${url}/start`, { runPrompt: "" });
+  });
+
+  const finish = (proofs: object[]) =>
+    call(lady, "POST", `${url}/finish`, { outcome: "done", summary: "Did it.", proofs });
+
+  it("refuses a finish as done with no artifact that holds (422), whoever sends it", async () => {
+    expectError(await finish([]), 422);
+    expectError(
+      await finish([{ kind: "link", value: "https://shop.example.test/a", ok: false }]),
+      422,
+    );
+    expectError(await finish([{ kind: "link", value: "not a link", ok: true }]), 422);
+    expectError(await finish([{ kind: "pr-merged", value: "", ok: true }]), 422);
+    expectError(await finish([{ kind: "file", value: "", ok: true }]), 422);
+    // Nothing changed.
+    expect((await call(bob, "GET", url)).json<Task>()).toMatchObject({ status: "running" });
+    // A file must be one at the hub, uploaded by the receiver (400), as before.
+    const theirs = await upload(key, "x.md", Buffer.from("x"));
+    expectError(await finish([{ kind: "file", value: theirs.id, ok: true }]), 400);
+  });
+
+  it("takes a link of the right form, never fetched; a file at the hub; a pull request as checked", async () => {
+    const link = {
+      kind: "link",
+      value: "https://shop-web.example.test/preview/cart-eta",
+      ok: true,
+    };
+    expect((await finish([link])).statusCode).toBe(200);
+
+    const two = await send(bob, lady, { done: { text: "It is done.", proofs: ["pr-merged"] } });
+    await call(lady, "POST", `/tasks/${two.id}/start`, { runPrompt: "" });
+    const notes = await upload(lady, "notes.md", Buffer.from("# Notes"));
+    // A named kind that did not hold, beside another that holds: done (accepted by hand).
+    const done = await call(lady, "POST", `/tasks/${two.id}/finish`, {
+      outcome: "done",
+      proofs: [
+        { kind: "pr-merged", value: "https://github.com/a/b/pull/1", ok: false },
+        { kind: "file", value: notes.id, ok: true },
+      ],
+    });
+    expect(done.statusCode).toBe(200);
+    expect(done.json<Task>().status).toBe("done");
+
+    const three = await send(bob, lady);
+    await call(lady, "POST", `/tasks/${three.id}/start`, { runPrompt: "" });
+    const pr = { kind: "pr-open", value: "https://github.com/a/b/pull/2", ok: true };
+    const ok = await call(lady, "POST", `/tasks/${three.id}/finish`, {
+      outcome: "done",
+      proofs: [pr],
+    });
+    expect(ok.statusCode).toBe(200);
+  });
+
+  it("a failed or stopped run needs none", async () => {
+    const failed = await call(lady, "POST", `${url}/finish`, { outcome: "failed", summary: "No." });
+    expect(failed.statusCode).toBe(200);
+  });
+
+  it("a task already done in an old store stays done", async () => {
+    const task = await send(bob, lady);
+    const store = new DatabaseSync(join(home, "hub.db"));
+    const body = JSON.parse(
+      String(store.prepare("SELECT body FROM tasks WHERE id = ?").get(task.id)?.body),
+    ) as Record<string, unknown>;
+    const { review: _left, ...old } = {
+      ...body,
+      status: "done",
+      result: {
+        summary: "Done long ago.",
+        proofs: [],
+        costUsd: null,
+        model: null,
+        startedAt: "2026-12-01T10:00:00.000Z",
+        endedAt: "2026-12-01T11:00:00.000Z",
+      },
+    } as Record<string, unknown>;
+    store
+      .prepare("UPDATE tasks SET body = ?, status = 'done' WHERE id = ?")
+      .run(JSON.stringify(old), task.id);
+    store.close();
+    const read = (await call(bob, "GET", `/tasks/${task.id}`)).json<Task>();
+    expect(read).toMatchObject({ status: "done", review: false, result: { proofs: [] } });
+  });
+});
+
+describe("review before done (unit S22)", () => {
+  let bob: Who;
+  let lady: Who;
+  let key: Who;
+
+  beforeEach(async () => {
+    bob = await joinHub("BobBobber");
+    lady = await joinHub("Lady Allady");
+    key = await joinHub("Keymaster99");
+  });
+
+  const LINK_DONE = { outcome: "done", summary: "The cart shows the date.", proofs: [LINK] };
+
+  /** Bob sends Lady a task with review before done; Lady runs it to the end. */
+  async function inReview(): Promise<string> {
+    const task = await send(bob, lady, { review: true });
+    expect(task.review).toBe(true);
+    const url = `/tasks/${task.id}`;
+    await call(lady, "POST", `${url}/start`, { runPrompt: "" });
+    const res = await call(lady, "POST", `${url}/finish`, LINK_DONE);
+    expect(res.json<Task>()).toMatchObject({
+      status: "in-review",
+      result: { summary: "The cart shows the date." },
+    });
+    return url;
+  }
+
+  it("is kept from the send (false when left out, and on a task to myself); a revise keeps it or changes it", async () => {
+    expect((await send(bob, lady)).review).toBe(false);
+    expect((await send(bob, bob, { review: true })).review).toBe(false);
+    const task = await send(bob, lady, { review: true });
+    const url = `/tasks/${task.id}`;
+    await call(lady, "POST", `${url}/reject`, { reason: "Which page?" });
+    const kept = await call(bob, "POST", `${url}/revise`, taskBody(lady));
+    expect(kept.json<Task>().review).toBe(true);
+    await call(lady, "POST", `${url}/reject`, { reason: "Still which page?" });
+    const off = await call(bob, "POST", `${url}/revise`, taskBody(lady, { review: false }));
+    expect(off.json<Task>().review).toBe(false);
+  });
+
+  it("sign-off: the sender, only while in review; the task is done", async () => {
+    const url = await inReview();
+    expectError(await call(lady, "POST", `${url}/sign-off`), 403);
+    expectError(await call(key, "POST", `${url}/sign-off`), 404);
+    const done = await call(bob, "POST", `${url}/sign-off`);
+    expect(done.statusCode).toBe(200);
+    expect(done.json<Task>()).toMatchObject({ status: "done" });
+    expect(done.json<Task>().events.at(-1)).toMatchObject({
+      kind: "signed-off",
+      by: bob.person.id,
+    });
+    expectError(await call(bob, "POST", `${url}/sign-off`), 403);
+    // The receipt says so: done, returned 0.
+    expect((await call(lady, "GET", `${url}/receipt`)).json<Receipt>()).toMatchObject({
+      status: "done",
+      returned: 0,
+    });
+  });
+
+  it("return: the sender, with what should change (400 without); a run goes on waiting for its receiver", async () => {
+    const url = await inReview();
+    expectError(await call(lady, "POST", `${url}/return`, { reason: "No." }), 403);
+    expectError(await call(bob, "POST", `${url}/return`, { reason: "  " }), 400);
+    expectError(await call(bob, "POST", `${url}/return`, { reason: "x".repeat(2001) }), 400);
+    const back = await call(bob, "POST", `${url}/return`, {
+      reason: "Hide it when there is none.",
+    });
+    expect(back.json<Task>()).toMatchObject({ status: "running", needs: "input" });
+    expect(back.json<Task>().events.at(-1)).toMatchObject({
+      kind: "returned",
+      by: bob.person.id,
+      text: "Hide it when there is none.",
+    });
+    // The run carries on and ends again with its artifact: in review again, then signed off.
+    const again = await call(lady, "POST", `${url}/finish`, LINK_DONE);
+    expect(again.json<Task>().status).toBe("in-review");
+    await call(bob, "POST", `${url}/return`, { reason: "And the date's format." });
+    await call(lady, "POST", `${url}/finish`, LINK_DONE);
+    await call(bob, "POST", `${url}/sign-off`);
+    const receipt = (await call(bob, "GET", `${url}/receipt`)).json<Receipt>();
+    expect(receipt).toMatchObject({ status: "done", returned: 2 });
+  });
+
+  it("return: work finished by hand waits in its receiver's inbox again", async () => {
+    const task = await send(bob, lady, { review: true });
+    const url = `/tasks/${task.id}`;
+    const byHand = await call(lady, "POST", `${url}/done-by-hand`, {
+      summary: "Merged it.",
+      link: "https://git.example.test/shop-web/pull/482",
+    });
+    expect(byHand.json<Task>().status).toBe("in-review");
+    const back = await call(bob, "POST", `${url}/return`, { reason: "Not merged yet." });
+    expect(back.json<Task>()).toMatchObject({ status: "waiting", needs: null });
+    const inbox = (await call(lady, "GET", "/tasks")).json<Task[]>();
+    expect(inbox.find((t) => t.id === task.id)?.status).toBe("waiting");
+  });
+
+  it("nothing else can be done to a task in review: no pass, no withdraw, no send-back, no note", async () => {
+    const url = await inReview();
+    expectError(await call(lady, "POST", `${url}/pass`, { to: key.person.id }), 409);
+    expectError(await call(bob, "POST", `${url}/withdraw`), 403);
+    expectError(await call(lady, "POST", `${url}/reject`, { reason: "No." }), 403);
+    expectError(await call(lady, "POST", `${url}/start`, { runPrompt: "" }), 403);
+    expectError(await call(lady, "PUT", `${url}/note`, { note: "A line." }), 409);
+    expectError(await call(lady, "POST", `${url}/finish`, LINK_DONE), 403);
+    expect((await call(bob, "GET", url)).json<Task>().status).toBe("in-review");
   });
 });
 
@@ -1321,7 +1562,7 @@ describe("the event stream", () => {
     // So is a note, by both people.
     const other = await send(bob, lady);
     await call(lady, "POST", `/tasks/${other.id}/start`, { runPrompt: "" });
-    await call(lady, "POST", `/tasks/${other.id}/finish`, { outcome: "done" });
+    await call(lady, "POST", `/tasks/${other.id}/finish`, { outcome: "done", proofs: [LINK] });
     await call(lady, "PUT", `/tasks/${other.id}/note`, { note: "All yours." });
     const noted = (s: Seen) => s.event === "task" && (s.data as Task).result?.note === "All yours.";
     const [bobHeard, ladyHeard] = await Promise.all([

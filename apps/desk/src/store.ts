@@ -109,6 +109,11 @@ export type RunMemo = {
   inputsCut: boolean;
   /** The files handed back, as the hub keeps them: for the receipt when the hub is away. */
   handed: FileRef[];
+  /**
+   * When the sender last returned the work for changes, as the hub's `returned` event has it (unit
+   * S22): that return has reopened the run, and does not again. Null before any.
+   */
+  returnedAt: string | null;
 };
 
 export type RunRecord = { run: Run; session: string | null; memo: RunMemo };
@@ -367,6 +372,7 @@ function toRecord(row: Record<string, unknown>): RunRecord {
       synced: memo.synced ?? true,
       inputsCut: memo.inputsCut ?? false,
       handed: memo.handed ?? [],
+      returnedAt: memo.returnedAt ?? null,
     },
   };
 }

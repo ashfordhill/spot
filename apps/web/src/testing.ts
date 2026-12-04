@@ -52,6 +52,7 @@ export const task = (more: Partial<Task> = {}): Task => {
     costUsd: null,
     events: [],
     via: [],
+    review: false,
     createdAt: at,
     updatedAt: at,
     ...more,
@@ -193,6 +194,7 @@ export const receipt = (more: Partial<Receipt> = {}): Receipt => ({
   note: "",
   byHand: false,
   sentBack: 0,
+  returned: 0,
   followUps: 0,
   ...more,
 });

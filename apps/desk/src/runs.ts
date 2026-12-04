@@ -2,8 +2,11 @@ import { randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { basename, extname, isAbsolute, join, resolve } from "node:path";
 import {
+  type AcceptBody,
+  ARTIFACT_MISSING,
   addInput,
   allowed,
+  anyArtifact,
   buildRunPrompt,
   doneRefusal,
   type ExecuteBody,
@@ -16,6 +19,7 @@ import {
   type Need,
   noUsage,
   type Outcome,
+  type Proof,
   type ProofKind,
   parseReport,
   type Receipt,
@@ -24,6 +28,7 @@ import {
   receiptOf,
   type Settings,
   type Task,
+  unheldKinds,
 } from "@spot/core";
 import type { AgentRegistry } from "./agents/registry.ts";
 import type { AgentEvent, AgentSession } from "./agents/types.ts";
@@ -51,7 +56,13 @@ import type { RunMemo, RunRecord, Store } from "./store.ts";
  *
  * What the person gives the agent during a run is kept with it, in order (`Run.inputs`, unit S17):
  * what they say (an answer when the run waited for input, its question with it), a permission
- * allowed or refused, a run done by hand, a stop. The hub gets them with every `finish`.
+ * allowed or refused, a run accepted by hand, a stop. The hub gets them with every `finish`.
+ *
+ * An artifact always (unit S22): a run is done only when the kinds The Definition of Done names
+ * hold and at least one artifact does (`@spot/core`'s artifact.ts); otherwise it waits for an
+ * artifact (needs-proof: the code keeps the older name). The person may accept it by hand, with a
+ * link or a file of their own, once one holds. Work the sender returns for changes reopens the
+ * task's latest run: it waits for the person, asked what the sender wants changed.
  */
 
 /** What the run manager and the asking need from the desk. */
@@ -78,7 +89,7 @@ export const CLOSED_QUESTION = "Spot was closed while this was running. Say some
 export const ALLOWED_TEXT = "You may use it now. Carry on.";
 export const REFUSED_TEXT = "That was refused. Find another way, or say why you cannot.";
 
-/** How often runs waiting for a proof are checked again. */
+/** How often runs waiting for an artifact are checked again. */
 const RECHECK_MS = 2 * 60 * 1000;
 const MAX_FILE_BYTES = 25 * 1024 * 1024;
 
@@ -313,6 +324,8 @@ export class Runs {
         synced: true,
         inputsCut: false,
         handed: [],
+        // A return before this run (its task was returned, then failed) is not this run's.
+        returnedAt: started.events.findLast((event) => event.kind === "returned")?.at ?? null,
       },
     };
     this.save(record);
@@ -387,7 +400,7 @@ export class Runs {
     return this.locked(id, async () => {
       const record = this.record(id);
       if (record.run.state !== "needs-proof") {
-        throw new HttpError(409, "The run is not waiting for a proof.");
+        throw new HttpError(409, "The run is not waiting for an artifact.");
       }
       const run = await this.proofs(record, record.run.summary ?? "");
       await this.told(id);
@@ -395,24 +408,86 @@ export class Runs {
     });
   }
 
-  done(id: string): Promise<Run> {
+  /**
+   * Accepted by hand (unit S22; it was "done by hand"): the person takes the run as done, with a
+   * link or a file of their own when they give one. At least one artifact must hold, counting the
+   * one given (a 422 otherwise); a kind asked for that did not hold may be accepted beside it. The
+   * input kept says what was given (the link, the file's name), else the kinds that did not hold.
+   */
+  done(id: string, body: AcceptBody = {}): Promise<Run> {
     return this.locked(id, async () => {
       const record = this.record(id);
       const { state } = record.run;
       if (state !== "needs-proof" && state !== "needs-input") {
-        throw new HttpError(409, "Only a run waiting for a proof or for you can be done by hand.");
+        throw new HttpError(409, "Only a run waiting for an artifact or for you can be accepted.");
       }
-      // The proofs that had not held: asked for, and not met.
-      const unheld = record.memo.kinds
-        .filter((kind) => !record.run.proofs.some((proof) => proof.kind === kind && proof.ok))
-        .map((kind) => proofNames[kind]);
-      this.given(record, "by-hand", "", unheld.length > 0 ? unheld.join("\n") : null);
-      this.line(id, "note", "Done by hand.");
-      const summary = record.run.summary ?? "Done by hand.";
-      const run = this.settle(record, { state: "done", summary });
+      const given = await this.artifactGiven(body);
+      // What is given takes the place of one of its kind that did not hold.
+      const proofs = given
+        ? [
+            ...record.run.proofs.filter((proof) => proof.ok || proof.kind !== given.proof.kind),
+            given.proof,
+          ]
+        : record.run.proofs;
+      if (!anyArtifact(proofs)) throw new HttpError(422, ARTIFACT_MISSING);
+      const unheld = unheldKinds(record.memo.kinds, proofs).map((kind) => proofNames[kind]);
+      const about = given ? given.about : unheld.length > 0 ? unheld.join("\n") : null;
+      this.given(record, "by-hand", "", about);
+      if (given?.file)
+        record.memo = { ...record.memo, handed: [...record.memo.handed, given.file] };
+      this.line(id, "note", given ? `Accepted by hand, with ${given.about}.` : "Accepted by hand.");
+      const summary = record.run.summary ?? "Accepted by hand.";
+      const run = this.settle(record, { state: "done", proofs, summary });
       await this.told(id);
       return run;
     });
+  }
+
+  /** The link or the file given with an accept, as an artifact; a file must be at the hub. */
+  private async artifactGiven(
+    body: AcceptBody,
+  ): Promise<{ proof: Proof; about: string; file: FileRef | null } | null> {
+    if (body.link !== undefined) {
+      return { proof: { kind: "link", value: body.link, ok: true }, about: body.link, file: null };
+    }
+    if (body.fileId === undefined) return null;
+    let file: FileRef;
+    try {
+      file = await this.ctx.hub().fileRef(body.fileId);
+    } catch (error) {
+      if (error instanceof HttpError && (error.status === 404 || error.status === 403)) {
+        throw new HttpError(422, "That file is not at the hub: hand it back again.");
+      }
+      throw error;
+    }
+    const proof: Proof = { kind: "file", value: file.id, ok: true, name: file.name };
+    return { proof, about: file.name, file };
+  }
+
+  /**
+   * The sender returned the work for changes (unit S22): the task's latest run, done, waits for the
+   * person again, asked what the sender wants changed; when they answer, the same session carries
+   * on, and the run's new ending is checked afresh (what it handed back before is the task's result
+   * on the hub until then). Each return reopens the run once: also one that came while the desk was
+   * closed, found when it connects.
+   */
+  returned(task: Task): void {
+    const back = task.events.at(-1);
+    if (task.status !== "running" || task.needs !== "input" || back?.kind !== "returned") return;
+    const latest = this.latest().find((run) => run.taskId === task.id);
+    if (!latest || task.to !== this.ctx.me()) return;
+    void this.locked(latest.id, async () => {
+      const record = this.record(latest.id);
+      if (record.memo.returnedAt === back.at) return;
+      record.memo = { ...record.memo, returnedAt: back.at, named: null };
+      if (record.run.state !== "done") {
+        this.ctx.store.putRun(record);
+        return;
+      }
+      const question = `${this.ctx.personName(task.from)} wants changes: ${back.text}`;
+      this.line(record.run.id, "ask", question);
+      this.settle(record, { state: "needs-input", question, proofs: [], summary: null });
+    }).catch(() => {});
   }
 
   /** Kept when the hub has been told what the task's latest run is now (or could not be). */
@@ -605,7 +680,7 @@ export class Runs {
         tokensOut: end.tokensOut ?? usage.tokensOut,
       },
     };
-    // What the turn took is kept now: checking the proofs may outlast the desk, which then finds
+    // What the turn took is kept now: checking the artifacts may outlast the desk, which then finds
     // the run waiting for the person when it starts again, with this turn counted.
     this.ctx.store.putRun(record);
 
@@ -654,7 +729,10 @@ export class Runs {
     }
   }
 
-  /** Checks the proofs: done when all are there, needs-proof otherwise. */
+  /**
+   * Checks the artifacts: done when each kind asked for holds and at least one artifact does
+   * (unit S22); waiting for an artifact (needs-proof) otherwise.
+   */
   private async proofs(record: RunRecord, summary: string): Promise<Run> {
     const { run, memo } = record;
     const named: Named = memo.named ?? { prs: [], files: [], links: [] };
@@ -671,10 +749,13 @@ export class Runs {
     const fresh = this.record(run.id);
     fresh.memo = { ...memo, handed: [...memo.handed, ...handed] };
     fresh.run = { ...fresh.run, costUsd: run.costUsd, usage: run.usage };
-    const missing = proofs.filter((proof) => !proof.ok).map((proof) => proofNames[proof.kind]);
-    if (missing.length === 0) return this.settle(fresh, { state: "done", proofs, summary });
+    const missing = unheldKinds(memo.kinds, proofs).map((kind) => proofNames[kind]);
+    if (missing.length === 0 && anyArtifact(proofs)) {
+      return this.settle(fresh, { state: "done", proofs, summary });
+    }
     if (fresh.run.state !== "needs-proof") {
-      this.line(run.id, "note", `Waiting for a proof: ${missing.join(", ")}.`);
+      const what = missing.length > 0 ? `: ${missing.join(", ")}` : "";
+      this.line(run.id, "note", `Waiting for an artifact${what}.`);
     }
     return this.settle(fresh, { state: "needs-proof", proofs, summary });
   }

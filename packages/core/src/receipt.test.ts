@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { followUpCount, outcomeOf, Receipt, receiptOf, sentBackCount } from "./receipt.ts";
+import {
+  followUpCount,
+  outcomeOf,
+  Receipt,
+  receiptOf,
+  returnedCount,
+  sentBackCount,
+} from "./receipt.ts";
 import {
   addInput,
   cutInputText,
@@ -133,6 +140,7 @@ function doneTask(more: Partial<Task> = {}): Task {
       { at: "2026-12-03T14:14:00.000Z", by: RECEIVER, kind: "done", text: "" },
     ],
     via: ["person-priya"],
+    review: false,
     createdAt: "2026-12-03T13:00:00.000Z",
     updatedAt: "2026-12-03T14:14:00.000Z",
     ...more,
@@ -180,6 +188,7 @@ describe("the receipt as data (unit S17)", () => {
       byHand: false,
       // One "rejected" event; one answer.
       sentBack: 1,
+      returned: 0,
       followUps: 1,
     });
   });
@@ -235,8 +244,20 @@ describe("the counts (unit S19)", () => {
     const plain = doneTask({ events: doneTask().events.filter((e) => e.kind !== "rejected") });
     expect(receiptOf(plain, { ...RESULT, inputs: [] }, [])).toMatchObject({
       sentBack: 0,
+      returned: 0,
       followUps: 0,
     });
+  });
+
+  it("counts the times the work was returned for changes (unit S22)", () => {
+    const at = "2026-12-03T15:00:00.000Z";
+    const returned = (text: string) => ({ at, by: SENDER, kind: "returned" as const, text });
+    const task = doneTask({
+      review: true,
+      events: [...doneTask().events, returned("Again."), returned("Once more.")],
+    });
+    expect(returnedCount(task)).toBe(2);
+    expect(receiptOf(task, RESULT, [])).toMatchObject({ returned: 2, sentBack: 1 });
   });
 
   it("a task done by hand: no prompt as run, no follow-ups, byHand", () => {

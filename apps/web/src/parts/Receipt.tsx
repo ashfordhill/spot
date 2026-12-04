@@ -10,7 +10,7 @@ import {
 } from "@tabler/icons-react";
 import { Fragment, useEffect, useId, useState } from "react";
 import { api } from "../api.ts";
-import { usePerson } from "../store.ts";
+import { useDesk, usePerson } from "../store.ts";
 import { duration, money, thousands, when } from "./ago.ts";
 import { Badge, type BadgeKind } from "./Badge.tsx";
 import { Box } from "./Box.tsx";
@@ -22,8 +22,9 @@ import { Slip } from "./Slip.tsx";
 /*
  * The receipt (units S12 and S17): both people see it once a run has ended, as a pop-up a button
  * opens ("Receipt", on a run's screen and in the box opened from Sent). It is the receipt as data
- * (`GET /api/tasks/:id/receipt`), drawn in two parts: the numbers (what the run took, the proofs,
- * the files handed back, the cost, the outcome badge and the receiver's note) and what the agent
+ * (`GET /api/tasks/:id/receipt`), drawn in two parts: the numbers (what the run took, the
+ * artifacts, the files handed back, the cost, the outcome badge and the receiver's note; "In
+ * review" while the work waits for its sender's sign-off, unit S22) and what the agent
  * was given (the prompt as sent and as run, then every input the receiver gave it, in order). Its
  * head copies the whole of it as JSON.
  */
@@ -47,6 +48,8 @@ export type Bill = {
   summary?: string;
   /** The counts (unit S19): how often the task was sent back, and its run's follow-ups. */
   sentBack?: number;
+  /** How often its sender returned the work for changes (unit S22). */
+  returned?: number;
   followUps?: number;
 };
 
@@ -64,11 +67,15 @@ export function receiptLines(bill: Bill): ReceiptLine[] {
   return [...runLines(bill), ...counts];
 }
 
-/** The counts (unit S19): "Sent back" and "Follow-ups", each a number; none when not given. */
+/**
+ * The counts (unit S19): "Sent back", "Returned" (unit S22: for changes, after review) and
+ * "Follow-ups", each a number; none when not given.
+ */
 export function countLines(bill: Bill): ReceiptLine[] {
   if (bill.sentBack === undefined || bill.followUps === undefined) return [];
   return [
     { label: "Sent back", value: thousands(bill.sentBack) },
+    { label: "Returned", value: thousands(bill.returned ?? 0) },
     { label: "Follow-ups", value: thousands(bill.followUps) },
   ];
 }
@@ -91,7 +98,7 @@ function runLines(bill: Bill): ReceiptLine[] {
   return lines;
 }
 
-/** One line for each kind of proof given, in the chips' order: held when any of that kind held. */
+/** One line for each kind of artifact given, in the chips' order: held when any of it held. */
 export function proofLines(proofs: Proof[]): { kind: Proof["kind"]; ok: boolean }[] {
   return proofChips
     .filter((chip) => proofs.some((proof) => proof.kind === chip.kind))
@@ -225,7 +232,7 @@ function Write({ to, note, onSave }: Extract<NoteSide, { side: "receiver" }>) {
   );
 }
 
-/** The numbers: what the run took, the proofs, the files handed back, the cost and the note. */
+/** The numbers: what the run took, the artifacts, the files handed back, the cost and the note. */
 export function Numbers({ bill, badge = null, note = null }: NumbersProps) {
   const proofs = proofLines(bill.proofs);
   const files = handedBack(bill.proofs);
@@ -317,6 +324,7 @@ export const billOf = (receipt: Receipt): Bill => ({
   byHand: receipt.byHand,
   summary: receipt.summary,
   sentBack: receipt.sentBack,
+  returned: receipt.returned,
   followUps: receipt.followUps,
 });
 
@@ -517,8 +525,11 @@ export function ReceiptBox({ taskId, reader, onClose }: ReceiptBoxProps) {
           }
         : { side: "sender", from: reader.from, note: receipt.note }
       : null;
-  // Done alone has a badge (unit S21): a stopped or failed run's receipt says how it ended.
-  const badge: BadgeKind | null = receipt?.status === "done" ? "done" : null;
+  // Done alone has a badge (unit S21): a stopped or failed run's receipt says how it ended. Done
+  // work that waits for its sender's sign-off is "In review" (unit S22).
+  const inReview = useDesk((desk) => desk.tasks[taskId]?.status === "in-review");
+  const badge: BadgeKind | null =
+    receipt?.status === "done" ? (inReview ? "in-review" : "done") : null;
 
   return (
     <Box label="Receipt" className="receipt-box" onClose={onClose}>

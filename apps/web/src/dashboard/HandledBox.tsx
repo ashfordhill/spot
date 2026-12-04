@@ -11,7 +11,9 @@ import { useDesk, usePerson } from "../store.ts";
  * The small box of a task I sent back or passed on (unit S16), or did by hand (unit S19), from its
  * card on my Dashboard. It reads the title, from whom, what I did and when, to whom, and my reason;
  * done by hand, what I did and its artifact. Nothing can be done in it: the task is no longer
- * mine, or is done. Pressing the shade or Escape closes it.
+ * mine, or is done. One done by hand that waits for its sender's review (unit S22) says so at its
+ * head, "In review by" its sender, with the "In review" badge. Pressing the shade or Escape closes
+ * it.
  */
 
 const captions: Record<Handled["what"], string> = {
@@ -25,18 +27,22 @@ export function HandledBox({ record, onClose }: { record: Handled; onClose: () =
   const sender = you(usePerson(record.from), me);
   const to = usePerson(record.to ?? "");
   const byHand = record.what === "by-hand";
+  const inReview = useDesk((desk) => desk.tasks[record.taskId]?.status === "in-review");
   return (
     <Box label={record.title} onClose={onClose} className="handled">
       <div className="top">
         <h2>{record.title}</h2>
         <div className="whom">
-          <span className="from">from</span>
+          <span className="from">{byHand && inReview ? "In review by" : "from"}</span>
           <Who person={sender} />
         </div>
       </div>
       <Slot caption={captions[record.what]}>
         <div className="did">
-          <Badge kind={record.what === "by-hand" ? "done" : record.what} to={to} />
+          <Badge
+            kind={record.what === "by-hand" ? (inReview ? "in-review" : "done") : record.what}
+            to={to}
+          />
           <time dateTime={record.at}>{when(record.at, true)}</time>
         </div>
       </Slot>

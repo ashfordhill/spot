@@ -4,6 +4,7 @@ import {
   type DefinitionOfDone,
   type FileRef,
   Link,
+  lastReturn,
   type Permission,
   type Person,
   type ProofKind,
@@ -46,17 +47,23 @@ import { useBottom } from "../parts/useBottom.ts";
 import { useDesk, usePerson } from "../store.ts";
 
 /*
- * The task box (design section 8): one box, four uses.
+ * The task box (design section 8): one box, five uses.
  *   receive: from an inbox card. The prompt can be edited; run it, send it back with a reason, or
  *            pass it on to someone else. The ask panel, attached to its right edge, asks my own
  *            agent about the task.
+ *            Work its sender returned for changes after I did it by hand (unit S22) says so above
+ *            The Definition of Done: "<sender> wants changes: <reason>".
  *   compose: from "Send a task" on Sent's bar, with that heading. Everything can be written; ▶
- *            sends it.
- *   revise:  from a sent-back card on Sent. The reason at the top; everything can be edited; the
- *            bin withdraws it, ▶ sends it again.
+ *            sends it. Under The Definition of Done, the switch "Review before done" (unit S22),
+ *            off; not for a task to myself.
+ *   revise:  from a sent-back card on Sent. The reason at the top; everything can be edited, the
+ *            switch too; the bin withdraws it, ▶ sends it again.
  *   look:    from any other card on Sent. Read-only: the prompt as run; once its run has ended
  *            (done, failed or stopped) the summary, with the button that opens the receipt beside
  *            its heading (unit S17); the bin withdraws it while it waits.
+ *   review:  from a card to review (unit S22). As look draws a done task, with every artifact
+ *            (each opens); then "Sign off", and "Send back", which opens "What should change?"
+ *            and sends once it has words.
  * Every use but compose shows, after the person, who passed the task on ("via" and their faces).
  */
 
@@ -118,6 +125,37 @@ function Done({ done }: { done: DefinitionOfDone }) {
     </Slot>
   );
 }
+
+/**
+ * Review before done (unit S22): the switch under The Definition of Done, off at first. On, the
+ * work waits for my sign-off before it counts as done. The words press it too.
+ */
+function ReviewSwitch({ on, onChange }: { on: boolean; onChange: (on: boolean) => void }) {
+  return (
+    <div className="review-switch">
+      <button
+        type="button"
+        role="switch"
+        aria-checked={on}
+        className={on ? "switch on" : "switch"}
+        title={on ? "Review before done: on" : "Review before done: off"}
+        aria-label="Review before done"
+        onClick={() => onChange(!on)}
+      >
+        <span className="knob" />
+      </button>
+      {/* biome-ignore lint/a11y/useKeyWithClickEvents lint/a11y/noStaticElementInteractions: the switch beside is the control; its words take the mouse too. */}
+      <span className="words" onClick={() => onChange(!on)}>
+        <span className="name">Review before done</span>
+        <span className="hint">You sign off before it counts as done.</span>
+      </span>
+    </div>
+  );
+}
+
+/** Work returned for changes (unit S22): "<sender> wants changes: <reason>". */
+export const wantsChanges = (name: string, reason: string): string =>
+  `${name} wants changes: ${reason}`;
 
 // ── the ask panel ───────────────────────────────────────────────────────────
 
@@ -456,6 +494,8 @@ function Receive({ task, onClose, onPass }: ReceiveProps) {
   const sender = you(usePerson(task.from), me);
   const people = usePeople();
   const targets = onPass ? passTargets(task, me, people) : [];
+  // Returned for changes after I did it by hand (unit S22): what the sender wants changed.
+  const returned = lastReturn(task);
   const [prompt, setPrompt] = useState(task.prompt);
   const [doneText, setDoneText] = useState(task.done.text);
   const [proofs, setProofs] = useState<ProofKind[]>(task.done.proofs);
@@ -601,6 +641,11 @@ function Receive({ task, onClose, onPass }: ReceiveProps) {
       <Top title={task.title} word="from" person={sender} via={task.via} />
       <div className="middle">
         <Attachments files={task.files} />
+        {returned && (
+          <p className="slip bad reason wants">
+            {wantsChanges(sender?.name ?? "The sender", returned.text)}
+          </p>
+        )}
         {own ? (
           <DoneField
             text={doneText}
@@ -771,6 +816,8 @@ type Draft = {
   proofs: ProofKind[];
   prompt: string;
   files: Attached[];
+  /** Review before done (unit S22). */
+  review: boolean;
 };
 
 /**
@@ -784,6 +831,7 @@ function useDraft(start: Task | null, onError: (text: string) => void, own = fal
     proofs: start?.done.proofs ?? [],
     prompt: start?.prompt ?? "",
     files: (start?.files ?? []).map(attach),
+    review: start?.review ?? false,
   }));
   const change = (patch: Partial<Draft>) => setDraft((now) => ({ ...now, ...patch }));
   const setFiles = (fn: (files: Attached[]) => Attached[]) =>
@@ -815,6 +863,8 @@ function useDraft(start: Task | null, onError: (text: string) => void, own = fal
     prompt: draft.prompt,
     done: { text: draft.doneText.trim(), proofs: draft.proofs },
     fileIds: draft.files.flatMap((f) => (f.ref ? [f.ref.id] : [])),
+    // A task for myself is not reviewed: I would sign off my own work.
+    review: own ? false : draft.review,
   });
 
   return { draft, change, setFiles, add, ready, body };
@@ -822,7 +872,10 @@ function useDraft(start: Task | null, onError: (text: string) => void, own = fal
 
 type DraftTools = ReturnType<typeof useDraft>;
 
-/** `optional`: The Definition of Done may be left empty (a task for myself, unit S19). */
+/**
+ * `optional`: The Definition of Done may be left empty (a task for myself, unit S19); nor is such
+ * a task reviewed, so it has no switch "Review before done" (unit S22).
+ */
 function DraftFields({ tools, optional = false }: { tools: DraftTools; optional?: boolean }) {
   const { draft, change, setFiles, add } = tools;
   return (
@@ -880,6 +933,7 @@ function DraftFields({ tools, optional = false }: { tools: DraftTools; optional?
             );
           })}
         </div>
+        {!optional && <ReviewSwitch on={draft.review} onChange={(review) => change({ review })} />}
       </Slot>
       <Slot caption="Prompt" className="prompt">
         <textarea
@@ -1130,12 +1184,143 @@ function Look({ task, onClose }: { task: Task; onClose: () => void }) {
   );
 }
 
+// ── review ──────────────────────────────────────────────────────────────────
+
+/**
+ * The work done on a task I sent, for my sign-off (unit S22): the box of a done task as look draws
+ * it, every artifact with it (each opens: the pull request, the link, the file through my desk),
+ * then "Sign off" and "Send back". Sending back opens "What should change?" in place of the
+ * buttons' meaning: the arrow sends it once it has words. Either closes the box.
+ */
+function Review({ task, onClose }: { task: Task; onClose: () => void }) {
+  const receiver = usePerson(task.to);
+  const [back, setBack] = useState(false);
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [receipt, setReceipt] = useState(false);
+  const asRun = task.runPrompt !== null && task.runPrompt !== task.prompt ? task.runPrompt : null;
+  const result = task.result;
+  const artifacts = (result?.proofs ?? []).filter((proof) => proof.ok && proof.value !== "");
+  const summary = result?.summary ?? "";
+
+  const act = async (move: () => Promise<Task>) => {
+    setBusy(true);
+    setError(null);
+    try {
+      useDesk.getState().putTask(await move());
+      onClose();
+    } catch (e) {
+      setError(message(e));
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Box label={task.title} className="look review" onClose={onClose}>
+      <Top title={task.title} word="to" person={receiver} via={task.via} />
+      <div className="middle">
+        <Attachments files={task.files} />
+        <Done done={task.done} />
+        {task.prompt.trim() !== "" && (
+          <Slot caption="Prompt" className="prompt">
+            <p className="text">{task.prompt}</p>
+          </Slot>
+        )}
+        {asRun !== null && (
+          <Slot caption="Prompt as run">
+            <p className="text">{asRun}</p>
+          </Slot>
+        )}
+        <Slot
+          caption={
+            <>
+              <span>Summary</span>
+              <ReceiptButton onPress={() => setReceipt(true)} />
+            </>
+          }
+          className="summary"
+        >
+          {summary !== "" ? (
+            <p className="text">{summary}</p>
+          ) : (
+            <p className="text none">No summary</p>
+          )}
+          {artifacts.length > 0 && (
+            <ul className="artifacts">
+              {artifacts.map((proof, i) => (
+                // biome-ignore lint/suspicious/noArrayIndexKey: two files handed back are two rows.
+                <li key={`${proof.kind}-${i}`}>
+                  <ProofLink proof={proof} />
+                  <span className="dim" title={proof.name ?? proof.value}>
+                    {proof.name ?? proof.value}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Slot>
+        {back && (
+          <Slot caption="What should change?" className="prompt why">
+            <textarea
+              aria-label="What should change?"
+              value={reason}
+              maxLength={2000}
+              // biome-ignore lint/a11y/noAutofocus: the box opened this slot for writing in.
+              autoFocus
+              onChange={(event) => setReason(event.target.value)}
+            />
+          </Slot>
+        )}
+      </div>
+      {receipt && (
+        <ReceiptBox
+          taskId={task.id}
+          reader={{ side: "sender", from: receiver?.name ?? "the receiver" }}
+          onClose={() => setReceipt(false)}
+        />
+      )}
+      {error && <Slip>{error}</Slip>}
+      <div className="acts">
+        <RoundButton
+          tone="no"
+          label={back ? "Keep it" : "Send back"}
+          pressed={back}
+          onPress={() => setBack(!back)}
+        >
+          <I of={IconX} />
+        </RoundButton>
+        <span className="mid" />
+        {back ? (
+          <RoundButton
+            tone="no"
+            label="Send it back"
+            disabled={!reason.trim() || busy}
+            onPress={() => void act(() => api.returnWork(task.id, reason.trim()))}
+          >
+            <SpotBack className="i" />
+          </RoundButton>
+        ) : (
+          <RoundButton
+            tone="go"
+            label="Sign off"
+            disabled={busy}
+            onPress={() => void act(() => api.signOff(task.id))}
+          >
+            <I of={IconCheck} />
+          </RoundButton>
+        )}
+      </div>
+    </Box>
+  );
+}
+
 // ── the box ─────────────────────────────────────────────────────────────────
 
 export type TaskBoxProps =
   | { use: "compose"; onClose: () => void }
   | { use: "receive"; task: Task; onClose: () => void; onPass?: (to: string) => void }
-  | { use: "revise" | "look"; task: Task; onClose: () => void };
+  | { use: "revise" | "look" | "review"; task: Task; onClose: () => void };
 
 export function TaskBox(props: TaskBoxProps) {
   if (props.use === "compose") return <Compose onClose={props.onClose} />;
@@ -1143,5 +1328,6 @@ export function TaskBox(props: TaskBoxProps) {
     return <Receive task={props.task} onClose={props.onClose} onPass={props.onPass} />;
   }
   if (props.use === "revise") return <Revise task={props.task} onClose={props.onClose} />;
+  if (props.use === "review") return <Review task={props.task} onClose={props.onClose} />;
   return <Look task={props.task} onClose={props.onClose} />;
 }

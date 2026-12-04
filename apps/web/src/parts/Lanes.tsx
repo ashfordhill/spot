@@ -11,7 +11,7 @@ import type { View } from "./ViewSwitch.tsx";
  * The lanes of the Dashboard and Sent, always all shown, in each of the three views. A lane is a
  * labeled group showing its count and cards, or "No tasks". A "Todo" lane (unit S21) holds the
  * todo set: its cards under the small head line of each of its groups that holds something
- * ("New", "Paused or failed", "Sent back"), in the set's order.
+ * ("New", "Paused or failed", "To review", "Sent back"), in the set's order.
  *   Large:      the lanes side by side filling the page (in rows when too narrow); a card of three
  *               lines: the state tile, the title and the person (face, name under it) at the top
  *               right; what matters for its state; the facts, and at their right end the outcome
@@ -53,6 +53,8 @@ export type Shown = {
   over: boolean;
   /** How many times the task was sent back (unit S19): a chip says so from 2. */
   sentBack?: number;
+  /** How many times its sender returned the work for changes (unit S22): a chip from 2. */
+  returned?: number;
   /** The outcome badge, and whether it comes down now. */
   badge?: { kind: BadgeKind; to?: Person | null; lands: boolean; onLanded: () => void } | null;
   open: () => void;
@@ -77,13 +79,20 @@ function TimeText({ time }: { time: CardTime }) {
 export const sentBackChip = (count: number | undefined): string | null =>
   count !== undefined && count >= 2 ? `sent back ×${count}` : null;
 
+/** The chip of work returned for changes twice or more (unit S22), or null: none for 0 or 1. */
+export const returnedChip = (count: number | undefined): string | null =>
+  count !== undefined && count >= 2 ? `returned ×${count}` : null;
+
 type Fact = {
-  kind: "cost" | "time" | "sent-back";
+  kind: "cost" | "time" | "sent-back" | "returned";
   text: string | null;
   node: ReactNode;
 };
 
-/** The facts under a Large card, in order: the cost, the time, how often it was sent back. */
+/**
+ * The facts under a Large card, in order: the cost, the time, how often it was sent back, how
+ * often it was returned for changes.
+ */
 function factsOf(item: Shown): Fact[] {
   const fact = (kind: Fact["kind"], text: string | null): Fact | null =>
     text ? { kind, text, node: text } : null;
@@ -99,13 +108,14 @@ function factsOf(item: Shown): Fact[] {
     fact("cost", dollars(item.cost)),
     clock ?? fact("time", timeOf(item.time)),
     fact("sent-back", sentBackChip(item.sentBack)),
+    fact("returned", returnedChip(item.returned)),
   ];
   return all.filter((one): one is Fact => one !== null);
 }
 
 function Head({ lane }: { lane: Lane<unknown> }) {
   const count = lane.items.length;
-  const tone = lane.spot ? "attention" : lane.name.toLowerCase();
+  const tone = lane.spot ? "attention" : lane.name.toLowerCase().replaceAll(" ", "-");
   return (
     <h2 className={`head ${tone}`}>
       {lane.spot && count > 0 && <span className="mark" aria-hidden="true" />}
@@ -188,6 +198,7 @@ function Square({ item }: { item: Shown }) {
 function Row({ item }: { item: Shown }) {
   const cost = dollars(item.cost);
   const back = sentBackChip(item.sentBack);
+  const returned = returnedChip(item.returned);
   return (
     <button
       type="button"
@@ -200,6 +211,7 @@ function Row({ item }: { item: Shown }) {
       </span>
       <span className="two" title={item.line || undefined}>
         {back && <span className="fact">{back}</span>}
+        {returned && <span className="fact">{returned}</span>}
         {item.line}
       </span>
       <span className="person">

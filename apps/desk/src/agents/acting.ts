@@ -25,7 +25,7 @@ export type Brief = {
   proofs: ProofKind[];
   /** The attachments' paths on this machine. */
   attachments: string[];
-  /** Where files handed back go, when a file is asked for. */
+  /** Where files handed back go (every run's message says, since unit S22). */
   outFolder: string | null;
   /** When asking (the ask panel): the person's first question. */
   question: string | null;
@@ -41,6 +41,9 @@ const proofOfLine: Record<string, ProofKind> = {
   "- A link must be given.": "link",
 };
 
+/** Where the files go, as a run's first message says: in the file line, or the artifact line. */
+export const OUT_FOLDER = /put the files in (.+?)\)\.?\s*$/m;
+
 /** Reads the task back out of a run's first message (buildRunPrompt) or an ask's (buildAskPrompt). */
 export function readBrief(message: string, cwd: string): Brief {
   const lines = message.split("\n");
@@ -51,7 +54,7 @@ export function readBrief(message: string, cwd: string): Brief {
     done: "",
     proofs: [],
     attachments: [],
-    outFolder: /put the files in (.+?)\)\s*$/m.exec(message)?.[1] ?? null,
+    outFolder: OUT_FOLDER.exec(message)?.[1] ?? null,
     question: null,
     cwd,
     folder: basename(cwd) || cwd,
@@ -354,10 +357,17 @@ export function work(plan: Plan, options: { failOnce: boolean }): Step[] {
   ];
 }
 
-/** Handing back the file, when a file is asked for. */
+/**
+ * It hands back a file when a file is asked for, and when no kind is (unit S22: whatever the task,
+ * an artifact shows the work).
+ */
+export const handsBackFile = (proofs: readonly ProofKind[]): boolean =>
+  proofs.includes("file") || proofs.length === 0;
+
+/** Handing back the file, when it hands one back. */
 export function handBackSteps(plan: Plan): Step[] {
   const { outFolder, proofs } = plan.brief;
-  if (!outFolder || !proofs.includes("file")) return [];
+  if (!outFolder || !handsBackFile(proofs)) return [];
   return [tool(`Write ${join(outFolder, plan.handBack)}`)];
 }
 
@@ -705,7 +715,7 @@ export function stepsOf(plan: Plan): string[] {
   ];
   const { proofs } = plan.brief;
   if (proofs.includes("pr-open") || proofs.includes("pr-merged")) steps.push("open a pull request");
-  if (proofs.includes("file")) steps.push(`hand back ${plan.handBack}`);
+  if (handsBackFile(proofs)) steps.push(`hand back ${plan.handBack}`);
   if (proofs.includes("link")) steps.push("give the link");
   return steps;
 }

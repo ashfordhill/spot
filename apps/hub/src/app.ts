@@ -4,7 +4,9 @@ import { join } from "node:path";
 import {
   type Action,
   type ActionInput,
+  ARTIFACT_MISSING,
   allowed,
+  anyArtifact,
   apply,
   DoneByHandBody,
   defaultAvatar,
@@ -22,6 +24,7 @@ import {
   type Proof,
   passRefusal,
   RejectBody,
+  ReturnBody,
   ReviseBody,
   receiptOf,
   SendBody,
@@ -277,8 +280,24 @@ export async function buildHub(options: HubOptions): Promise<FastifyInstance> {
         const [file] = uploadedBy(request.me.id, [proof.value]);
         return { ...proof, name: file?.name ?? proof.name };
       });
+      // An artifact always (unit S22): nothing is done, or goes to review, without one that holds:
+      // a link of the right form, a file at the hub (above), or a pull request the desk checked.
+      if (body.outcome === "done" && !anyArtifact(proofs)) {
+        throw new HttpError(422, ARTIFACT_MISSING);
+      }
       return { ...body, proofs };
     }),
+  );
+
+  // Review before done (unit S22): the sender signs the work off, or returns it with what should
+  // change; only while it is in review.
+  app.post<WithId>(
+    "/tasks/:id/sign-off",
+    move("sign-off", () => ({})),
+  );
+  app.post<WithId>(
+    "/tasks/:id/return",
+    move("return", (request) => parse(ReturnBody, request.body)),
   );
 
   // The receipt as data (unit S17): for the sender and the person the task is with, as the task's

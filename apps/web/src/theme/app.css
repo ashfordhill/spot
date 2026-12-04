@@ -3145,3 +3145,96 @@ main.plugin .view {
   line-height: inherit;
   vertical-align: baseline;
 }
+
+/* ── review before done, and an artifact always (unit S22) ─────────────────── */
+
+/* Work that waits for its sender's review: the sky tile with the eye and check; its badge. */
+.state.review {
+  background: var(--sky);
+  color: var(--info);
+}
+.badge.in-review {
+  background: var(--sky);
+  color: var(--info);
+}
+.lane .head.in-review::before {
+  background: var(--info);
+}
+
+/* Review before done: the switch under The Definition of Done, its name and a dim line. */
+.review-switch {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+  min-width: 0;
+}
+.review-switch .words {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+.review-switch .name {
+  font: 600 13px var(--font-body);
+  color: var(--text);
+}
+.review-switch .hint {
+  font: 500 12px var(--font-body);
+  color: var(--text-dim);
+}
+
+/* What the sender wants changed, above The Definition of Done of work done by hand. */
+.middle .slip.wants {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* The review box: every artifact handed back, its chip and where it is. */
+.artifacts {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.artifacts li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.artifacts .dim {
+  min-width: 0;
+  font: 500 13px var(--font-body);
+  color: var(--text-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* A run waiting for an artifact: a link (or a file in its place), the paperclip, check again and
+   Accept, on one row under The Definition of Done. */
+.side .artifact-row {
+  gap: 6px;
+}
+.side .artifact-row .in {
+  height: 34px;
+}
+.side .artifact-row .sq.small {
+  width: 34px;
+  height: 34px;
+}
+.side .artifact-row .accept:not(:disabled) {
+  background: var(--mint);
+  border-color: var(--mint);
+  color: var(--success);
+}
+
+/* A run in review: "In review by" before the sender's face. */
+.run-meta .sender .by {
+  color: var(--text-dim);
+  font-weight: 550;
+  white-space: nowrap;
+}

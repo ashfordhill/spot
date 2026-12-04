@@ -3,6 +3,7 @@ import { homedir } from "node:os";
 import { isAbsolute, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  AcceptBody,
   AskBody,
   DelayBody,
   DeskJoinBody,
@@ -17,6 +18,7 @@ import {
   PluginAddBody,
   PluginPatchBody,
   RejectBody,
+  ReturnBody,
   ReviseBody,
   SayBody,
   SendBody,
@@ -115,7 +117,10 @@ export async function buildDesk(options: DeskOptions): Promise<FastifyInstance> 
 
   // ── what the screens are told ─────────────────────────────────────────────
 
-  /** The todo set (unit S21) counted: the whole of it for the rail's spot, and two of its groups. */
+  /**
+   * The todo set (unit S21) counted: the whole of it for the rail's spot, its "Paused or failed"
+   * group, and the tasks I sent that came back to me (To review and Sent back, unit S22).
+   */
   const signalsOf = (me: string): Signals => {
     if (!config) return { inbox: 0, dashboard: 0, sent: 0 };
     const set = todo({
@@ -125,7 +130,11 @@ export async function buildDesk(options: DeskOptions): Promise<FastifyInstance> 
       handled: store.handled().map((record) => record.taskId),
       complete: mirror.connected,
     });
-    return { inbox: todoCount(set), dashboard: set.paused.length, sent: set["sent-back"].length };
+    return {
+      inbox: todoCount(set),
+      dashboard: set.paused.length,
+      sent: set.review.length + set["sent-back"].length,
+    };
   };
 
   const state = (): DeskState => {
@@ -159,6 +168,8 @@ export async function buildDesk(options: DeskOptions): Promise<FastifyInstance> 
     const changed = mine ? mirror.putTask(task) : mirror.dropTask(task.id);
     // One I sent back or passed on that is back in my inbox is live with me again: its record goes.
     const back = me !== undefined && backWithMe(task, me) && store.dropHandled(task.id);
+    // Work returned to me for changes reopens my run of it (unit S22).
+    if (me !== undefined && task.to === me) runs.returned(task);
     if (changed) events.emit("task", task);
     if (changed || back) publish();
     return task;
@@ -241,6 +252,8 @@ export async function buildDesk(options: DeskOptions): Promise<FastifyInstance> 
           // One I sent back or passed on that came back to me meanwhile is live with me again.
           const me = config?.me.id;
           for (const task of tasks) if (me && backWithMe(task, me)) store.dropHandled(task.id);
+          // Work returned to me for changes while the desk was closed reopens my run of it now.
+          for (const task of tasks) if (me && task.to === me) runs.returned(task);
           publish();
           // Runs the hub missed while the link was down are told now.
           runs.resync();
@@ -407,6 +420,16 @@ export async function buildDesk(options: DeskOptions): Promise<FastifyInstance> 
       handledNow(await hub().doneByHand(request.params.id, parse(DoneByHandBody, request.body))),
     );
 
+    // Review before done (unit S22): the sender signs the work off, or returns it with what should
+    // change; passed on to the hub.
+    joined.post<WithId>("/api/tasks/:id/sign-off", async (request) =>
+      took(await hub().signOff(request.params.id)),
+    );
+
+    joined.post<WithId>("/api/tasks/:id/return", async (request) =>
+      took(await hub().returnWork(request.params.id, parse(ReturnBody, request.body))),
+    );
+
     // The receiver's one line to the sender once the run has ended: passed on to the hub.
     joined.put<WithId>("/api/tasks/:id/note", async (request) =>
       took(await hub().note(request.params.id, parse(NoteBody, request.body))),
@@ -500,7 +523,10 @@ export async function buildDesk(options: DeskOptions): Promise<FastifyInstance> 
 
   app.post<WithId>("/api/runs/:id/check", async (request) => runs.check(request.params.id));
 
-  app.post<WithId>("/api/runs/:id/done", async (request) => runs.done(request.params.id));
+  // Accepted by hand (unit S22), with a link or a file of the person's own when one is given.
+  app.post<WithId>("/api/runs/:id/done", async (request) =>
+    runs.done(request.params.id, parse(AcceptBody, request.body ?? {})),
+  );
 
   app.get("/api/agents", async () => agents.info());
 

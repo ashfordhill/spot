@@ -63,6 +63,8 @@ export const Receipt = z.object({
   byHand: z.boolean(),
   /** How many times the task was sent back (unit S19). */
   sentBack: z.number().int().nonnegative(),
+  /** How many times its sender returned the work for changes (unit S22). */
+  returned: z.number().int().nonnegative(),
   /** How many inputs its last run needed after the prompt; a stop is not one (unit S19). */
   followUps: z.number().int().nonnegative(),
 });
@@ -80,6 +82,19 @@ export function outcomeOf(task: Task): Outcome {
 /** How many times the task was sent back: its "rejected" events (unit S19). */
 export const sentBackCount = (task: Pick<Task, "events">): number =>
   task.events.filter((event) => event.kind === "rejected").length;
+
+/** How many times the sender returned the work for changes: its "returned" events (unit S22). */
+export const returnedCount = (task: Pick<Task, "events">): number =>
+  task.events.filter((event) => event.kind === "returned").length;
+
+/**
+ * The sender's return for changes (unit S22) while it is the task's latest move: its text is what
+ * they want changed. Null when the task has moved on since, or was never returned.
+ */
+export const lastReturn = (task: Pick<Task, "events">): TaskEvent | null => {
+  const last = task.events.at(-1);
+  return last?.kind === "returned" ? last : null;
+};
 
 /**
  * How many inputs the run needed after the prompt (unit S19): what was said and answered, the
@@ -114,7 +129,7 @@ function startedEvent(task: Task, result: TaskResult): TaskEvent | undefined {
  * `status` how the run ended (by default the task's last ending). `prompts.sent` is the task's
  * prompt at its last "sent" or "revised" event; `prompts.run` the prompt the receiver ran, at the
  * "started" event of the result's run, or null for a task done by hand. `sentBack` and `followUps`
- * are the task's counts (unit S19).
+ * are the task's counts (unit S19), and `returned` (unit S22).
  */
 export function receiptOf(
   task: Task,
@@ -158,6 +173,7 @@ export function receiptOf(
     note: result.note,
     byHand: result.byHand,
     sentBack: sentBackCount(task),
+    returned: returnedCount(task),
     followUps: followUpCount(result),
   };
 }

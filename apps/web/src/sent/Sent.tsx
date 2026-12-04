@@ -1,4 +1,4 @@
-import { lastStart, type Person, sentBackCount, type Task, todo } from "@spot/core";
+import { lastStart, type Person, returnedCount, sentBackCount, type Task, todo } from "@spot/core";
 import { IconPlus } from "@tabler/icons-react";
 import { useState } from "react";
 import { taskBadge, useLanding } from "../parts/Badge.tsx";
@@ -12,16 +12,18 @@ import { reasonOf, TaskBox } from "../taskbox/TaskBox.tsx";
 
 /*
  * Sent (design section 8): my sent tasks in four lanes always shown (unit S21):
- *   "Todo":    the tasks I sent that were sent back to me, under the "Sent back" head line, as the
- *              todo set has them (unit S22 adds those that wait for my review).
+ *   "Todo":    the tasks I sent that came back to me, as the todo set has them: under "To review"
+ *              the work done that waits for my sign-off (unit S22), under "Sent back" those sent
+ *              back.
  *   "Waiting": tasks that wait with their receiver, and those whose run failed or was stopped over
  *              there: they are with the receiver, who must act (the failed or stopped tile; for a
  *              failure, the error).
  *   "Running": running, with the clock since its last start.
  *   "Done":    done only, newest first by when each ended, with the Done badge.
  * The bar has the view switch and "Send a task", which opens the task box to write a new one. A
- * sent-back card opens the box to revise it; any other opens it to look. A task passed on shows
- * the person it is with now, and the small forward arrow.
+ * sent-back card opens the box to revise it; a card to review, the review box (unit S22: sign it
+ * off, or send it back with what should change); any other opens it to look. A task passed on
+ * shows the person it is with now, and the small forward arrow.
  */
 
 const endOf = (task: Task) => task.result?.endedAt ?? task.updatedAt;
@@ -33,13 +35,18 @@ export function sentLanes(sent: Task[], me: string): Lane<Task>[] {
   const done = having("done").sort((a, b) =>
     endOf(a) < endOf(b) ? 1 : endOf(a) > endOf(b) ? -1 : 0,
   );
-  const back = todo({ me, tasks: sent, runs: [] })["sent-back"].map((item) => item.task);
+  const set = todo({ me, tasks: sent, runs: [] });
+  const review = set.review.map((item) => item.task);
+  const back = set["sent-back"].map((item) => item.task);
   return [
     {
       name: "Todo",
       spot: true,
-      items: back,
-      groups: [{ name: "Sent back", items: back }],
+      items: [...review, ...back],
+      groups: [
+        { name: "To review", items: review },
+        { name: "Sent back", items: back },
+      ],
     },
     {
       name: "Waiting",
@@ -68,6 +75,7 @@ export function sentLine(task: Task): string {
     case "rejected":
       return reasonOf(task);
     case "done":
+    case "in-review":
       return task.result?.summary ?? "";
     case "failed":
       return task.events.findLast((event) => event.kind === "failed")?.text ?? "";
@@ -109,6 +117,7 @@ export function Sent() {
     over: task.status === "done",
     badge: badgeOf(task),
     sentBack: sentBackCount(task),
+    returned: returnedCount(task),
     open: () => setOpen({ use: "task", id: task.id }),
   });
   const lanes = sentLanes(sent, me).map(
@@ -141,8 +150,14 @@ export function Sent() {
       {open?.use === "compose" && <TaskBox use="compose" onClose={close} />}
       {opened && (
         <TaskBox
-          key={opened.id}
-          use={opened.status === "rejected" ? "revise" : "look"}
+          key={`${opened.id}-${opened.status}`}
+          use={
+            opened.status === "rejected"
+              ? "revise"
+              : opened.status === "in-review"
+                ? "review"
+                : "look"
+          }
           task={opened}
           onClose={close}
         />

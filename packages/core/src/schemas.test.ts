@@ -145,6 +145,7 @@ describe("unit S19: a task of my own and done by hand", () => {
       prompt: "",
       done: { text: "", proofs: [] },
       fileIds: [],
+      review: false,
     });
   });
 

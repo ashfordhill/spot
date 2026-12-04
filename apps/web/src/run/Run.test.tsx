@@ -143,22 +143,15 @@ describe("a run", () => {
     expect(screen.queryByRole("img", { name: /^Cost/ })).toBeNull();
   });
 
-  it("has a row for each proof: yellow while missing, mint when met, a met one opening", async () => {
-    const { calls } = show(
-      {
-        state: "needs-proof",
-        summary: "Did it.",
-        proofs: [
-          { kind: "pr-merged", value: "https://github.com/a/b/pull/7", ok: false },
-          { kind: "link", value: "https://example.com/result", ok: true },
-        ],
-      },
-      [],
-      {
-        "POST /api/runs/r1/check": after("needs-proof"),
-        "POST /api/runs/r1/done": after("done"),
-      },
-    );
+  it("has a row for each artifact asked for: yellow while missing, mint when met, a met one opening", async () => {
+    const proofs = [
+      { kind: "pr-merged", value: "https://github.com/a/b/pull/7", ok: false },
+      { kind: "link", value: "https://example.com/result", ok: true },
+    ] as const;
+    const { calls } = show({ state: "needs-proof", summary: "Did it.", proofs: [...proofs] }, [], {
+      "POST /api/runs/r1/check": { ...after("needs-proof"), proofs },
+      "POST /api/runs/r1/done": after("done"),
+    });
     const rows = [...document.querySelectorAll(".side .proofrow")];
     // The words of the task box's chips: "merged"; the link's icon stands alone.
     expect(rows.map((row) => row.textContent)).toEqual(["merged", ""]);
@@ -176,9 +169,11 @@ describe("a run", () => {
 
     fireEvent.click(button("Check again"));
     await waitFor(() => expect(calls.at(-1)?.path).toBe("/api/runs/r1/check"));
-    await waitFor(() => expect(button("Done by hand").disabled).toBe(false));
-    fireEvent.click(button("Done by hand"));
+    // The link holds: the merged pull request may be accepted by hand without (unit S22).
+    await waitFor(() => expect(button("Accept").disabled).toBe(false));
+    fireEvent.click(button("Accept"));
     await waitFor(() => expect(calls.at(-1)?.path).toBe("/api/runs/r1/done"));
+    expect(calls.at(-1)?.body).toEqual({});
     // Done: no more checking, and no field.
     await waitFor(() => expect(screen.queryByRole("button", { name: "Check again" })).toBeNull());
     expect(screen.queryByLabelText("Say something to the agent")).toBeNull();
@@ -377,13 +372,13 @@ describe("a run's receipt (unit S17: a button and a pop-up) and badges", () => {
       expect(document.querySelector(".badge")).toBeNull();
       expect(document.body.textContent).not.toContain("Not done");
     }
-    // Waiting for an artifact: check again and done by hand, and nothing else.
+    // Waiting for an artifact: the paperclip, check again and Accept, and nothing else.
     const checks = document.querySelector(".side .checks") as HTMLElement;
     expect([...checks.querySelectorAll("button")].map((b) => b.getAttribute("aria-label"))).toEqual(
-      ["Check again", "Done by hand"],
+      ["Hand back a file instead", "Check again", "Accept"],
     );
 
-    // Done by hand while the screen is open: the button comes.
+    // Accepted by hand while the screen is open: the button comes.
     act(() =>
       useDesk.getState().putRun(run({ ...measured, id: "r1", taskId: "t-run", state: "done" })),
     );

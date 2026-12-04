@@ -63,8 +63,12 @@ export type SendInput = {
   prompt: string;
   done: DefinitionOfDone;
   fileIds: string[];
+  /** Review before done (unit S22): the sender signs the work off before it counts as done. */
+  review?: boolean;
 };
 export type ReviseInput = Omit<SendInput, "to">;
+/** Accepting a run by hand (unit S22): with a link or a file of my own, or with neither. */
+export type AcceptInput = { link?: string; fileId?: string };
 /** What I did by hand, and the artifact that shows it: a link or a file I uploaded (unit S19). */
 export type ByHandInput = { summary: string } & ({ link: string } | { fileId: string });
 export type AskInput = { text: string; folder: string; agent?: string; model?: string | null };
@@ -97,6 +101,11 @@ export const api = {
   /** The receiver finishes a waiting task by hand, with a link or a file (unit S19). */
   finishByHand: (taskId: string, body: ByHandInput) =>
     call<Task>("POST", `/api/tasks/${id(taskId)}/done-by-hand`, body),
+  /** The sender signs off work done for their review (unit S22). */
+  signOff: (taskId: string) => call<Task>("POST", `/api/tasks/${id(taskId)}/sign-off`),
+  /** The sender returns work in review, with what should change (unit S22). */
+  returnWork: (taskId: string, reason: string) =>
+    call<Task>("POST", `/api/tasks/${id(taskId)}/return`, { reason }),
   /** The receiver's one line to the sender, once the run has ended ("" takes it away). */
   note: (taskId: string, note: string) =>
     call<Task>("PUT", `/api/tasks/${id(taskId)}/note`, { note }),
@@ -113,7 +122,9 @@ export const api = {
   permit: (runId: string, allow: boolean) =>
     call<Run>("POST", `/api/runs/${id(runId)}/permit`, { allow }),
   check: (runId: string) => call<Run>("POST", `/api/runs/${id(runId)}/check`),
-  doneByHand: (runId: string) => call<Run>("POST", `/api/runs/${id(runId)}/done`),
+  /** Accepted by hand (unit S22), with a link or a file when one is given. */
+  accept: (runId: string, body: AcceptInput = {}) =>
+    call<Run>("POST", `/api/runs/${id(runId)}/done`, body),
   askLines: (taskId: string) => call<AskLine[]>("GET", `/api/tasks/${id(taskId)}/ask`),
   ask: (taskId: string, body: AskInput) => call<void>("POST", `/api/tasks/${id(taskId)}/ask`, body),
   /** Sends the file's bytes as they are; the desk passes them on to the hub. */

@@ -1,3 +1,4 @@
+export * from "./artifact.ts";
 export * from "./avatar.ts";
 export * from "./machine.ts";
 export * from "./receipt.ts";

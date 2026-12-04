@@ -157,17 +157,20 @@ describe("the receipt's numbers", () => {
 });
 
 describe("the receipt's counts and a task done by hand (unit S19)", () => {
-  it("ends the numbers with Sent back and Follow-ups, 0 as 0", () => {
+  it("ends the numbers with Sent back, Returned and Follow-ups, 0 as 0", () => {
     const lines = receiptLines({ ...full, sentBack: 0, followUps: 3 });
-    expect(lines.slice(-2)).toEqual([
+    expect(lines.slice(-3)).toEqual([
       { label: "Sent back", value: "0" },
+      { label: "Returned", value: "0" },
       { label: "Follow-ups", value: "3" },
     ]);
-    render(<Numbers bill={{ ...full, sentBack: 2, followUps: 0 }} />);
+    render(<Numbers bill={{ ...full, sentBack: 2, returned: 3, followUps: 0 }} />);
     const receipt = screen.getByRole("region", { name: "The numbers" });
-    expect(read(receipt).slice(6, 9)).toEqual([
+    expect(read(receipt).slice(6, 10)).toEqual([
       ["Tokens out", "2,115"],
       ["Sent back", "2"],
+      // How often the work was returned for changes, under Sent back (unit S22).
+      ["Returned", "3"],
       ["Follow-ups", "0"],
     ]);
   });
@@ -188,6 +191,7 @@ describe("the receipt's counts and a task done by hand (unit S19)", () => {
     expect(receiptLines(hand)).toEqual([
       { label: "Done by hand", value: "" },
       { label: "Sent back", value: "1" },
+      { label: "Returned", value: "0" },
       { label: "Follow-ups", value: "0" },
     ]);
     render(<Numbers bill={hand} />);
@@ -195,6 +199,7 @@ describe("the receipt's counts and a task done by hand (unit S19)", () => {
     expect(read(receipt)).toEqual([
       ["Done by hand"],
       ["Sent back", "1"],
+      ["Returned", "0"],
       ["Follow-ups", "0"],
       ["link", ""],
       ["Cost", "-"],

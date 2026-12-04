@@ -12,18 +12,20 @@ import { Face } from "./Face.tsx";
  *   Sent back     a task I sent back: the spot-back icon, the words    pink
  *   Forwarded to  a task I passed on: the spot-forward icon, the words, then the person's small
  *                 face and name                                         sky
+ *   In review     work I did that waits for its sender's sign-off (unit S22)    sky
  * Since unit S21 there is no "Not done" (a run waiting for an artifact is in "Todo"; its tile and
  * its words say it) and no "Stopped" (a stopped run is in "Todo"; its tile says it). A failed card
  * has none either. When it comes while the screen is open, it lands once (in the dark it grows
  * from 0.9 to its size in 150ms).
  */
 
-export type BadgeKind = "done" | "sent-back" | "forwarded";
+export type BadgeKind = "done" | "sent-back" | "forwarded" | "in-review";
 
 const words: Record<BadgeKind, string> = {
   done: "Done",
   "sent-back": "Sent back",
   forwarded: "Forwarded to",
+  "in-review": "In review",
 };
 
 /** A run's badge: Done when it was done; else none. */

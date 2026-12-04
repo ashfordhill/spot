@@ -8,18 +8,18 @@ import type { Run, RunState, Task } from "./schemas.ts";
  *   Paused or failed  my runs that cannot go on without me: needs-input, needs-permission,
  *                     needs-proof, failed, stopped. The latest run of a task only, and only while
  *                     the task is still with me.
- *   (To review        unit S22 adds this group here.)
+ *   To review         tasks I sent that wait for me to sign them off (unit S22: status in-review).
  *   Sent back         tasks I sent that were sent back to me (status rejected).
  * Anything else is in no group. Within a group, the one that has needed me longest comes first.
  */
 
-export type TodoGroup = "new" | "paused" | "sent-back";
+export type TodoGroup = "new" | "paused" | "review" | "sent-back";
 
 /** The groups in their order, with the names the screens give them. */
 export const TODO_GROUPS: readonly { group: TodoGroup; name: string }[] = [
   { group: "new", name: "New" },
   { group: "paused", name: "Paused or failed" },
-  // Unit S22 adds { group: "review", name: "To review" } here.
+  { group: "review", name: "To review" },
   { group: "sent-back", name: "Sent back" },
 ];
 
@@ -29,12 +29,15 @@ export type TodoItem =
   | { group: "new"; task: Task; since: string }
   /** `since` is when the run came to its state; `task` is null while the task is not known. */
   | { group: "paused"; run: Run; task: Task | null; since: string }
+  /** `by` did the work, which came to me for review at `since` (unit S22). */
+  | { group: "review"; task: Task; by: string; since: string }
   /** `by` sent it back to me, at `since`. */
   | { group: "sent-back"; task: Task; by: string; since: string };
 
 export type Todo = {
   new: Extract<TodoItem, { group: "new" }>[];
   paused: Extract<TodoItem, { group: "paused" }>[];
+  review: Extract<TodoItem, { group: "review" }>[];
   "sent-back": Extract<TodoItem, { group: "sent-back" }>[];
 };
 
@@ -51,14 +54,15 @@ export const PAUSED: readonly RunState[] = [
 const WITH_ME: readonly Task["status"][] = ["running", "failed", "stopped"];
 
 /**
- * When the task reached me: when it was sent or sent again (revised), or when it was passed to me;
- * the latest of those.
+ * When the task reached me: when it was sent or sent again (revised), when it was passed to me, or
+ * when its sender returned work of mine for changes (unit S22); the latest of those.
  */
 export function receivedAt(task: Task, me: string): string {
   const reached = task.events.findLast(
     (event) =>
       event.kind === "sent" ||
       event.kind === "revised" ||
+      event.kind === "returned" ||
       (event.kind === "passed" && event.text === me),
   );
   return reached?.at ?? task.createdAt;
@@ -135,6 +139,16 @@ export function todo({ me, tasks, runs, handled = [], complete = false }: TodoIn
       since: run.since,
     }));
 
+  const review = all
+    // A task of my own is never in review (unit S22).
+    .filter((task) => task.from === me && task.to !== me && task.status === "in-review")
+    .map((task) => ({
+      group: "review" as const,
+      task,
+      by: task.to,
+      since: cameForReview(task),
+    }));
+
   const back = all
     // A task of my own is never sent back (unit S19).
     .filter((task) => task.from === me && task.to !== me && task.status === "rejected")
@@ -151,8 +165,17 @@ export function todo({ me, tasks, runs, handled = [], complete = false }: TodoIn
   return {
     new: oldestFirst(waiting),
     paused: oldestFirst(paused),
+    review: oldestFirst(review),
     "sent-back": oldestFirst(back),
   };
+}
+
+/**
+ * When the work came for review (unit S22): its last "done" event, when its run ended or it was
+ * finished by hand.
+ */
+export function cameForReview(task: Task): string {
+  return task.events.findLast((event) => event.kind === "done")?.at ?? task.updatedAt;
 }
 
 /** How many things need me: the size of the set (the rail's spot shows on Inbox above 0). */

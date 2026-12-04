@@ -17,6 +17,7 @@ const task = (id: string, to: string, updatedAt = "2026-12-03T10:00:00.000Z"): T
   costUsd: null,
   events: [],
   via: [],
+  review: false,
   createdAt: updatedAt,
   updatedAt,
 });

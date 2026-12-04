@@ -26,7 +26,7 @@ import { I } from "../parts/Icon.tsx";
 import { Passed, passTargets, usePeople } from "../parts/Passed.tsx";
 import { ProofInside, proofChips } from "../parts/Proofs.tsx";
 import { Slip } from "../parts/Slip.tsx";
-import { NewTile, RunTile, SentBackTile } from "../parts/StateTile.tsx";
+import { NewTile, ReviewTile, RunTile, SentBackTile } from "../parts/StateTile.tsx";
 import { useDesk, usePerson, useTodo } from "../store.ts";
 import { reasonOf, TaskBox } from "../taskbox/TaskBox.tsx";
 
@@ -43,9 +43,12 @@ import { reasonOf, TaskBox } from "../taskbox/TaskBox.tsx";
  *                     matters (the question, what was refused, "Waiting for an artifact", the
  *                     error, "Stopped"); the task's sender; "Since", when the run came to that
  *                     state. Pressing it opens the run.
+ *   To review         work done on a task I sent, for my sign-off (unit S22): the review tile, the
+ *                     title, the summary; who did it; "Received", when it came for review.
+ *                     Pressing it opens the review box: sign it off, or send it back.
  *   Sent back         a task I sent that came back: the spot-back tile, the title, the reason; the
  *                     person who sent it back; when. Pressing it opens the box to revise it.
- * (Unit S22 adds "To review" before "Sent back".) With nothing at all: "No tasks".
+ * With nothing at all: "No tasks".
  *
  * Passing it on (unit S13): a New card can be picked up with the mouse. While it is dragged the
  * bar says "pass to" and shows the faces of everyone who may get it; dropping it on one passes it
@@ -303,6 +306,18 @@ function BackRow({ task, by, since, onOpen }: BackRowProps) {
   );
 }
 
+/** A To review row (unit S22): work done on a task I sent. Pressing it opens the review box. */
+function ReviewRow({ task, by, since, onOpen }: BackRowProps) {
+  const person = usePerson(by);
+  return (
+    <button type="button" className="task card sticker press" data-task={task.id} onClick={onOpen}>
+      <ReviewTile />
+      <Lines title={task.title} line={task.result?.summary ?? ""} />
+      <Tail person={person} at={since} />
+    </button>
+  );
+}
+
 /** A group's head line: its name and count, then the names of the columns. */
 function GroupHead({ name, count, at }: { name: string; count: number; at: string }) {
   return (
@@ -392,6 +407,7 @@ function PassTo({ people, over, onOver, onPass }: PassToProps) {
 const columnOf: Record<TodoItem["group"], string> = {
   new: "Received",
   paused: "Since",
+  review: "Received",
   "sent-back": "Received",
 };
 
@@ -401,6 +417,7 @@ export function Inbox() {
   const people = usePeople();
   const [openId, setOpenId] = useState<string | null>(null);
   const [reviseId, setReviseId] = useState<string | null>(null);
+  const [reviewId, setReviewId] = useState<string | null>(null);
   const [dragged, setDragged] = useState<Task | null>(null);
   const [over, setOver] = useState<string | null>(null);
   // Cards on their way to someone else: gone from here at once, back if the hub says no.
@@ -421,6 +438,8 @@ export function Inbox() {
   // back to me closes its box once it is sent again or withdrawn.
   const open = fresh.find((item) => item.task.id === openId)?.task ?? null;
   const revising = set["sent-back"].find((item) => item.task.id === reviseId)?.task ?? null;
+  // The review box closes once the work is signed off or returned.
+  const reviewing = set.review.find((item) => item.task.id === reviewId)?.task ?? null;
   // A card that leaves while it is dragged (withdrawn) never hears its drag end: its faces go.
   const still = dragged ? fresh.find((item) => item.task.id === dragged.id)?.task : undefined;
   const targets = still ? passTargets(still, me, people) : [];
@@ -472,6 +491,19 @@ export function Inbox() {
   const row = (item: TodoItem) => {
     if (item.group === "paused")
       return <RunRow key={item.run.id} run={item.run} since={item.since} />;
+    if (item.group === "review")
+      return (
+        <ReviewRow
+          key={item.task.id}
+          task={item.task}
+          by={item.by}
+          since={item.since}
+          onOpen={() => {
+            setRefused(null);
+            setReviewId(item.task.id);
+          }}
+        />
+      );
     if (item.group === "sent-back")
       return (
         <BackRow
@@ -575,6 +607,14 @@ export function Inbox() {
       )}
       {revising && (
         <TaskBox key={revising.id} use="revise" task={revising} onClose={() => setReviseId(null)} />
+      )}
+      {reviewing && (
+        <TaskBox
+          key={reviewing.id}
+          use="review"
+          task={reviewing}
+          onClose={() => setReviewId(null)}
+        />
       )}
     </div>
   );

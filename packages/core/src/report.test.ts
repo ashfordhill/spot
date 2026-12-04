@@ -38,6 +38,7 @@ describe("buildRunPrompt", () => {
         "SUMMARY: <one or two sentences>",
         "PR: <the pull request's address>",
         "FILE: <path> (one line for each file handed back; put the files in /home/b/.spot/tasks/t1/out)",
+        "Whatever the task, hand back at least one artifact that shows the work, a link or a file: LINK: <address> (http or https), or FILE: <path> (put the files in /home/b/.spot/tasks/t1/out).",
         "If you cannot go on without the person, end with:",
         "SPOT: ask",
         "QUESTION: <what you need from them>",
@@ -61,8 +62,22 @@ describe("buildRunPrompt", () => {
       "The page is up.\n- A link must be given.\n- A pull request must be merged.\n\n## How to finish",
     );
     expect(text).not.toContain("## Attachments");
-    expect(text).not.toContain("FILE:");
+    expect(text).not.toContain("\nFILE:");
     expect(text).toContain("PR: <the pull request's address>\nLINK: <address>\n");
+  });
+
+  it("asks for an artifact whatever the task, in one sentence, with nothing named (unit S22)", () => {
+    const text = buildRunPrompt({
+      task: { title: "Reply to Dana", done: { text: "Dana has an answer.", proofs: [] } },
+      senderName: "Bob",
+      prompt: "",
+      attachmentPaths: [],
+      outFolder: "/out",
+    });
+    expect(text).toContain(
+      "SUMMARY: <one or two sentences>\nWhatever the task, hand back at least one artifact that shows the work, a link or a file: LINK: <address> (http or https), or FILE: <path> (put the files in /out).\nIf you cannot go on",
+    );
+    expect(text.match(/artifact/g)).toHaveLength(1);
   });
 });
 

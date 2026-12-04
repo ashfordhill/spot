@@ -84,7 +84,7 @@ const lanesOf = (
 const namesOf = (lanes: ReturnType<typeof dashboardLanes>) =>
   lanes.map((lane) => [lane.name, lane.items.map(titleOf)]);
 
-describe("the dashboard's lanes (unit S21: Todo, Running, Done)", () => {
+describe("the dashboard's lanes (units S21, S22: Todo, Running, In review, Done)", () => {
   beforeEach(() => {
     resetDesk(ash);
     localStorage.clear();
@@ -95,8 +95,8 @@ describe("the dashboard's lanes (unit S21: Todo, Running, Done)", () => {
       mine({ state, title: state, startedAt: at(i), endedAt: at(20 + i) }),
     );
     const lanes = lanesOf(pairs);
-    expect(lanes.map((lane) => lane.name)).toEqual(["Todo", "Running", "Done"]);
-    expect(lanes.map((lane) => lane.spot)).toEqual([true, false, false]);
+    expect(lanes.map((lane) => lane.name)).toEqual(["Todo", "Running", "In review", "Done"]);
+    expect(lanes.map((lane) => lane.spot)).toEqual([true, false, false, false]);
     for (const state of RunState.options) {
       const holding = lanes.filter((lane) => lane.items.some((item) => titleOf(item) === state));
       const lane = state === "running" ? "Running" : state === "done" ? "Done" : "Todo";
@@ -106,11 +106,12 @@ describe("the dashboard's lanes (unit S21: Todo, Running, Done)", () => {
     expect(lanes[0]?.groups?.map((group) => [group.name, group.items.map(titleOf)])).toEqual([
       ["New", []],
       ["Paused or failed", ["needs-input", "needs-permission", "needs-proof", "failed", "stopped"]],
+      ["To review", []],
       ["Sent back", []],
     ]);
   });
 
-  it("hold the whole todo set in Todo, group by group: New, Paused or failed, Sent back", () => {
+  it("hold the whole todo set in Todo, group by group: New, Paused or failed, To review, Sent back", () => {
     const waiting = task({ title: "a task for me" });
     const own = task({ title: "a task of my own", from: ash.id });
     const back = task({
@@ -120,20 +121,39 @@ describe("the dashboard's lanes (unit S21: Todo, Running, Done)", () => {
       status: "rejected",
       events: [{ at: at(3), by: bob.id, kind: "rejected", text: "Which one?" }],
     });
+    // Work Bob did on a task I sent, for my review (unit S22).
+    const review = task({
+      title: "a task to review",
+      from: ash.id,
+      to: bob.id,
+      status: "in-review",
+      events: [{ at: at(4), by: bob.id, kind: "done", text: "" }],
+    });
     // Tasks that need nobody here: neither in Todo nor anywhere else.
     const others = TaskStatus.options
-      .filter((status) => status !== "rejected")
+      .filter((status) => status !== "rejected" && status !== "in-review")
       .map((status) => task({ title: `sent, ${status}`, from: ash.id, to: bob.id, status }));
     const asks = mine({ state: "needs-input", title: "a run that asks" });
-    const lanes = lanesOf([asks], [waiting, own, back, ...others]);
+    const lanes = lanesOf([asks], [waiting, own, back, review, ...others]);
     expect(lanes[0]?.groups?.map((group) => [group.name, group.items.map(titleOf)])).toEqual([
       ["New", ["a task for me", "a task of my own"]],
       ["Paused or failed", ["a run that asks"]],
+      ["To review", ["a task to review"]],
       ["Sent back", ["a task sent back"]],
     ]);
     expect(namesOf(lanes)).toEqual([
-      ["Todo", ["a task for me", "a task of my own", "a run that asks", "a task sent back"]],
+      [
+        "Todo",
+        [
+          "a task for me",
+          "a task of my own",
+          "a run that asks",
+          "a task to review",
+          "a task sent back",
+        ],
+      ],
       ["Running", []],
+      ["In review", []],
       ["Done", []],
     ]);
   });
@@ -141,7 +161,12 @@ describe("the dashboard's lanes (unit S21: Todo, Running, Done)", () => {
   it("hold the latest run of each task only", () => {
     const again = mine({ taskId: "t1", title: "again", state: "running", startedAt: at(5) });
     const first = { ...again, run: run({ taskId: "t1", title: "first", state: "failed" }) };
-    expect(namesOf(lanesOf([again, first])).map(([, items]) => items)).toEqual([[], ["again"], []]);
+    expect(namesOf(lanesOf([again, first])).map(([, items]) => items)).toEqual([
+      [],
+      ["again"],
+      [],
+      [],
+    ]);
   });
 
   it("put done runs and the tasks I did by hand, sent back or passed on in Done, newest first", () => {
@@ -173,6 +198,7 @@ describe("the dashboard's lanes (unit S21: Todo, Running, Done)", () => {
     expect(namesOf(lanes)).toEqual([
       ["Todo", []],
       ["Running", []],
+      ["In review", []],
       [
         "Done",
         ["Clean up the old feature flags", "done, newest", "passed on", "by hand", "done, oldest"],
@@ -358,7 +384,7 @@ describe("the dashboard", () => {
       ["running", "going", "running"],
       ["needs-input", "you", "needs input"],
       ["needs-permission", "you", "needs permission"],
-      ["needs-proof", "you", "needs proof"],
+      ["needs-proof", "you", "needs an artifact"],
       ["failed", "bad", "failed"],
       ["stopped", "paper", "stopped"],
       ["done", "ok", "done"],
@@ -379,7 +405,7 @@ describe("the dashboard", () => {
     expect(screen.getByRole("img", { name: "stopped" }).querySelector("svg")).not.toBeNull();
   });
 
-  it("draws the icon of the proof that is missing on a needs-proof tile", () => {
+  it("draws the icon of the artifact that is missing on a needs-proof tile; else the paperclip", () => {
     put([
       mine({
         state: "needs-proof",
@@ -389,9 +415,15 @@ describe("the dashboard", () => {
         ],
       }),
     ]);
-    render(<Dashboard />);
-    const tile = screen.getByRole("img", { name: "needs proof" });
+    const { unmount } = render(<Dashboard />);
+    const tile = screen.getByRole("img", { name: "needs an artifact" });
     expect(tile.querySelector("svg")?.getAttribute("class")).toContain("tabler-icon-link");
+    unmount();
+    // None was named, none holds (unit S22): any artifact will do.
+    put([mine({ state: "needs-proof", proofs: [] })]);
+    render(<Dashboard />);
+    const any = screen.getByRole("img", { name: "needs an artifact" });
+    expect(any.querySelector("svg")?.getAttribute("class")).toContain("tabler-icon-paperclip");
   });
 
   it("shows on a Large card the person at its top right, the second line and the cost; no agent's name", async () => {
@@ -468,12 +500,13 @@ describe("the dashboard", () => {
     expect(window.location.hash).toBe("#/run/r-7");
   });
 
-  it("with no runs, shows the three lanes, each saying No tasks", () => {
+  it("with no runs, shows the four lanes, each saying No tasks", () => {
     render(<Dashboard />);
     const lanes = screen.getAllByRole("region");
     expect(lanes.map((lane) => lane.getAttribute("aria-label"))).toEqual([
       "Todo",
       "Running",
+      "In review",
       "Done",
     ]);
     for (const lane of lanes) {

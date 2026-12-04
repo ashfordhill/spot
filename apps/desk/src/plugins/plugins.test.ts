@@ -570,7 +570,7 @@ describe("the spot object", () => {
               yield { type: "text", text: "Said back." };
               yield {
                 type: "turn-end",
-                finalText: "Said back.\\nSPOT: done\\nSUMMARY: Echoed it.",
+                finalText: "Said back.\\nSPOT: done\\nSUMMARY: Echoed it.\\nLINK: https://example.com/echo",
                 denied: [],
                 costUsd: 0.25,
                 error: null,

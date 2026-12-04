@@ -1,3 +1,4 @@
+import { ARTIFACT_MISSING, anyArtifact } from "./artifact.ts";
 import type {
   DefinitionOfDone,
   FileRef,
@@ -27,7 +28,9 @@ export type Action =
   | "finish"
   | "note"
   | "pass"
-  | "done-by-hand";
+  | "done-by-hand"
+  | "sign-off"
+  | "return";
 export const actions: readonly Action[] = [
   "send",
   "revise",
@@ -39,6 +42,8 @@ export const actions: readonly Action[] = [
   "note",
   "pass",
   "done-by-hand",
+  "sign-off",
+  "return",
 ];
 
 export type ActionInput = {
@@ -50,8 +55,17 @@ export type ActionInput = {
     prompt: string;
     done: DefinitionOfDone;
     files: FileRef[];
+    /** Review before done (unit S22); never kept on a task to myself. */
+    review?: boolean;
   };
-  revise: { title: string; prompt: string; done: DefinitionOfDone; files: FileRef[] };
+  /** `review` left out keeps the task's own (unit S22). */
+  revise: {
+    title: string;
+    prompt: string;
+    done: DefinitionOfDone;
+    files: FileRef[];
+    review?: boolean;
+  };
   withdraw: Record<string, never>;
   reject: { reason: string };
   start: { runPrompt: string };
@@ -83,6 +97,10 @@ export type ActionInput = {
    * artifact that shows it, a link or a file, as held.
    */
   "done-by-hand": { summary: string; artifact: Proof };
+  /** The sender signs the work off (unit S22): the task is done. */
+  "sign-off": Record<string, never>;
+  /** The sender sends the work back for changes (unit S22): what should change, 1..2000. */
+  return: { reason: string };
 };
 
 type Rule = { who: "sender" | "receiver"; from: readonly TaskStatus[] };
@@ -98,6 +116,9 @@ const rules: Record<Exclude<Action, "send">, Rule> = {
   note: { who: "receiver", from: ["done", "failed", "stopped"] },
   pass: { who: "receiver", from: ["waiting"] },
   "done-by-hand": { who: "receiver", from: ["waiting"] },
+  // Unit S22: while a task is in review, only its sender moves it, and only these two ways.
+  "sign-off": { who: "sender", from: ["in-review"] },
+  return: { who: "sender", from: ["in-review"] },
 };
 
 /** Thrown by `apply` on a move the table forbids. */
@@ -201,6 +222,8 @@ export function apply<A extends Action>(
       costUsd: null,
       events: [event("sent")],
       via: [],
+      // I do not review my own work (unit S22).
+      review: (i.review ?? false) && i.to !== personId,
       createdAt: now,
       updatedAt: now,
     };
@@ -222,6 +245,7 @@ export function apply<A extends Action>(
       next.done = i.done;
       next.files = i.files;
       next.status = "waiting";
+      next.review = (i.review ?? task.review) && !ownTask(task);
       next.events.push(event("revised"));
       break;
     }
@@ -251,7 +275,10 @@ export function apply<A extends Action>(
     }
     case "finish": {
       const i = input as ActionInput["finish"];
-      next.status = i.outcome;
+      // An artifact always (unit S22): nothing is done, or goes to review, without one that holds.
+      if (i.outcome === "done" && !anyArtifact(i.proofs)) throw new Error(ARTIFACT_MISSING);
+      // With review before done, the work waits for its sender to sign it off (unit S22).
+      next.status = i.outcome === "done" && task.review ? "in-review" : i.outcome;
       next.needs = null;
       next.costUsd = i.costUsd;
       // Every ending has a result, so the sender sees what a failed or stopped run took too.
@@ -298,7 +325,8 @@ export function apply<A extends Action>(
     case "done-by-hand": {
       // No run: no usage, no cost, no agent; the artifact given is the result's one proof.
       const i = input as ActionInput["done-by-hand"];
-      next.status = "done";
+      if (!anyArtifact([i.artifact])) throw new Error(ARTIFACT_MISSING);
+      next.status = task.review ? "in-review" : "done";
       next.needs = null;
       next.costUsd = null;
       next.result = {
@@ -316,6 +344,26 @@ export function apply<A extends Action>(
         byHand: true,
       };
       next.events.push(event("done"));
+      break;
+    }
+    case "sign-off":
+      next.status = "done";
+      next.needs = null;
+      next.events.push(event("signed-off"));
+      break;
+    case "return": {
+      // Unit S22: back to the person who did it. A run carries on, waiting for them (their desk
+      // asks them with what should change); work finished by hand waits in their inbox again.
+      const reason = (input as ActionInput["return"]).reason.trim();
+      if (reason === "") throw new Error("Work is sent back with what should change.");
+      if (task.result?.byHand) {
+        next.status = "waiting";
+        next.needs = null;
+      } else {
+        next.status = "running";
+        next.needs = "input";
+      }
+      next.events.push(event("returned", reason));
       break;
     }
   }

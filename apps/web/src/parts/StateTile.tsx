@@ -3,10 +3,11 @@ import {
   IconAlertTriangle,
   IconCheck,
   IconEdit,
-  IconGitPullRequest,
+  IconEyeCheck,
   IconHourglassEmpty,
   IconKey,
   IconMessageQuestion,
+  IconPaperclip,
   IconPlayerStopFilled,
 } from "@tabler/icons-react";
 import type { ReactNode } from "react";
@@ -19,7 +20,7 @@ import { proofChip } from "./Proofs.tsx";
  * the tables of Dashboard and Sent).
  */
 
-export type Tone = "going" | "you" | "bad" | "ok" | "wait" | "paper";
+export type Tone = "going" | "you" | "bad" | "ok" | "wait" | "paper" | "review";
 
 export function StateTile({
   tone,
@@ -75,6 +76,25 @@ export function ForwardedTile() {
   );
 }
 
+/**
+ * Work that waits for its sender's review (unit S22): the eye with the check on the sky tile, on
+ * the receiver's "In review" card and the sender's "To review" one.
+ */
+export function ReviewTile() {
+  return (
+    <StateTile tone="review" label="in review">
+      <I of={IconEyeCheck} />
+    </StateTile>
+  );
+}
+
+/** What a running task needs, in words: the code's "proof" is an artifact on the screens. */
+const needWords: Record<Need, string> = {
+  input: "input",
+  permission: "permission",
+  proof: "an artifact",
+};
+
 /** A sent task's tile, by its status. A running task that needs its receiver has a small spot. */
 export function TaskTile({ status, needs = null }: { status: TaskStatus; needs?: Need | null }) {
   switch (status) {
@@ -88,11 +108,13 @@ export function TaskTile({ status, needs = null }: { status: TaskStatus; needs?:
       return <SentBackTile />;
     case "running":
       return (
-        <StateTile tone="going" label={needs ? `running: needs ${needs}` : "running"}>
+        <StateTile tone="going" label={needs ? `running: needs ${needWords[needs]}` : "running"}>
           <Dots />
           {needs && <span className="dot" />}
         </StateTile>
       );
+    case "in-review":
+      return <ReviewTile />;
     case "done":
       return (
         <StateTile tone="ok" label="done">
@@ -139,11 +161,11 @@ export function RunTile({ run }: { run: Pick<Run, "state" | "proofs"> }) {
         </StateTile>
       );
     case "needs-proof": {
-      // The icon of the proof that is missing.
+      // The icon of the artifact that is missing; the paperclip when none was named (unit S22).
       const missing = run.proofs.find((proof) => !proof.ok);
       return (
-        <StateTile tone="you" label="needs proof">
-          <I of={missing ? proofChip(missing.kind).icon : IconGitPullRequest} />
+        <StateTile tone="you" label="needs an artifact">
+          <I of={missing ? proofChip(missing.kind).icon : IconPaperclip} />
         </StateTile>
       );
     }

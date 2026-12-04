@@ -11,6 +11,7 @@ import {
   type ProgressBody,
   type Receipt,
   type RejectBody,
+  type ReturnBody,
   type ReviseBody,
   type SendBody,
   type StartBody,
@@ -63,6 +64,8 @@ export class HubClient {
   finish = (id: string, body: FinishBody) => this.move(id, "finish", body);
   pass = (id: string, body: PassBody) => this.move(id, "pass", body);
   doneByHand = (id: string, body: DoneByHandBody) => this.move(id, "done-by-hand", body);
+  signOff = (id: string) => this.move(id, "sign-off", {});
+  returnWork = (id: string, body: ReturnBody) => this.move(id, "return", body);
   note = (id: string, body: NoteBody) =>
     this.call<Task>("PUT", `/tasks/${encodeURIComponent(id)}/note`, body);
   receipt = (id: string) => this.call<Receipt>("GET", `/tasks/${encodeURIComponent(id)}/receipt`);
@@ -84,6 +87,23 @@ export class HubClient {
     });
     if (!res.ok) await answer(this.url, res);
     return res;
+  }
+
+  /**
+   * The file as the hub keeps it, from `GET /files/:id`'s headers (its bytes are not read): a file
+   * is at the hub when this answers. Refusals are thrown (404: there is no such file).
+   */
+  async fileRef(id: string): Promise<FileRef> {
+    const res = await this.download(id);
+    await res.body?.cancel();
+    const disposition = res.headers.get("content-disposition") ?? "";
+    const encoded = /filename\*=UTF-8''([^;]+)/i.exec(disposition)?.[1];
+    return {
+      id,
+      name: encoded ? decodeURIComponent(encoded) : id,
+      size: Number(res.headers.get("content-length") ?? 0),
+      mime: res.headers.get("content-type") ?? "application/octet-stream",
+    };
   }
 
   /** `GET /events`: the open stream, its body not yet read. */

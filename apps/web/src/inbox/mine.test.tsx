@@ -462,6 +462,9 @@ describe("a task for myself in the new-task box (unit S19)", () => {
       prompt: "",
       done: { text: "", proofs: [] },
       fileIds: [],
+      // A task for myself is not reviewed (unit S22): there is no switch to say so.
+      review: false,
     });
+    expect(screen.queryByRole("switch", { name: "Review before done" })).toBeNull();
   });
 });

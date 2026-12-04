@@ -191,6 +191,13 @@
   background: var(--well);
 }
 
+/* Accept (unit S22): like the other buttons, the icon in --success once it may be pressed. */
+[data-theme="dark"] .side .artifact-row .accept:not(:disabled) {
+  background: var(--paper);
+  border-color: var(--line-dim);
+  color: var(--success);
+}
+
 /* On and off: a light knob on the track. */
 [data-theme="dark"] .switch .knob {
   background: var(--text);
@@ -240,7 +247,7 @@
 [data-theme="dark"] :is(.state, .state.mini, .card.strip .state) {
   border-radius: var(--r-tile);
 }
-[data-theme="dark"] :is(.state.going, .state.bad, .state.ok, .state.wait) {
+[data-theme="dark"] :is(.state.going, .state.bad, .state.ok, .state.wait, .state.review) {
   color: var(--ink);
 }
 [data-theme="dark"] .state.you {

@@ -101,8 +101,9 @@ describe("the plain way", () => {
   it("is as it was, and the default", async () => {
     const events = await collect(fakeAgent({ delayMs: 0 }).start(options({ model: "fake-1" })));
     expect(said(events)).toEqual(["text: Looking at the task.", "tool: Read README.md"]);
+    // Asked for no kind of artifact, it gives a link (unit S22).
     expect(endOf(events).finalText).toBe(
-      "SPOT: done\nSUMMARY: GET /health answers 200 with the version.",
+      "SPOT: done\nSUMMARY: GET /health answers 200 with the version.\nLINK: https://example.com/result",
     );
   });
 
@@ -138,9 +139,10 @@ describe("the acted way's first turn", () => {
     expect(lines).toContain("tool: Edit src/health-endpoint.ts");
     expect(lines).toContain("tool: Bash pnpm test");
     expect(lines).toContainEqual(expect.stringMatching(/^out: \d+ passed$/));
-    // It closes saying what it did, then the report.
+    // It closes saying what it did, then the report; asked for no kind of artifact, it hands back
+    // its notes (unit S22).
     expect(end.finalText).toMatch(
-      /^Done\. I changed src\/health-endpoint\.ts.*, and the tests pass\.\nSPOT: done\nSUMMARY: GET \/health answers 200 with the version\.$/,
+      /^Done\. I changed src\/health-endpoint\.ts.*, and the tests pass\. [\w-]+\.md is handed back\.\nSPOT: done\nSUMMARY: GET \/health answers 200 with the version\.\nFILE: \S+\.md$/,
     );
     expect(lines.at(-1)).toBe(`text: ${end.finalText}`);
     expect(end).toMatchObject({ denied: [], error: null, costUsd: 0.01, tokensIn: 1200 });

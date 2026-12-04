@@ -180,7 +180,7 @@ describe("the inbox's groups (unit S21: everything that needs me)", () => {
         "needs permission",
         "Bash git push",
       ],
-      ["needs-proof", {}, "needs proof", "Waiting for an artifact"],
+      ["needs-proof", {}, "needs an artifact", "Waiting for an artifact"],
       ["failed", { error: "The tests cannot pass." }, "failed", "The tests cannot pass."],
       ["stopped", {}, "stopped", "Stopped"],
     ];

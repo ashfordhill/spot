@@ -185,11 +185,16 @@ export const TaskResult = z.object({
 });
 export type TaskResult = z.infer<typeof TaskResult>;
 
+/**
+ * "in-review" (unit S22): the receiver's work is finished, with its artifacts, and waits for the
+ * sender to sign it off (a task sent with `review`).
+ */
 export const TaskStatus = z.enum([
   "waiting",
   "rejected",
   "withdrawn",
   "running",
+  "in-review",
   "done",
   "failed",
   "stopped",
@@ -209,6 +214,10 @@ export const TaskEventKind = z.enum([
   "failed",
   "stopped",
   "passed",
+  /** The sender signed the work off (unit S22): the task is done. */
+  "signed-off",
+  /** The sender sent the work back for changes (unit S22); `text` is what should change. */
+  "returned",
 ]);
 export type TaskEventKind = z.infer<typeof TaskEventKind>;
 
@@ -237,6 +246,11 @@ export const Task = z.object({
    * passed; a task kept before then reads as [].
    */
   via: z.array(id).default([]),
+  /**
+   * Review before done (unit S22): the sender signs the work off before it counts as done. Never
+   * on a task of my own; a task kept before then reads as false.
+   */
+  review: z.boolean().default(false),
   createdAt: time,
   updatedAt: time,
 });
@@ -287,7 +301,8 @@ const noDone = (): DefinitionOfDone => ({ text: "", proofs: [] });
 
 /**
  * `done` may be left out, or its text empty, only for a task to myself (unit S19): the hub
- * refuses that for anyone else.
+ * refuses that for anyone else. `review` (unit S22): the sender signs the work off before it
+ * counts as done; it is never kept on a task to myself.
  */
 export const SendBody = z.object({
   to: id,
@@ -295,19 +310,26 @@ export const SendBody = z.object({
   prompt: Prompt.default(""),
   done: DefinitionOfDone.default(noDone),
   fileIds,
+  review: z.boolean().default(false),
 });
 export type SendBody = z.infer<typeof SendBody>;
 
+/** `review` left out keeps the task's own (unit S22). */
 export const ReviseBody = z.object({
   title: Title,
   prompt: Prompt.default(""),
   done: DefinitionOfDone.default(noDone),
   fileIds,
+  review: z.boolean().optional(),
 });
 export type ReviseBody = z.infer<typeof ReviseBody>;
 
 export const RejectBody = z.object({ reason: z.string().trim().min(1).max(2000) });
 export type RejectBody = z.infer<typeof RejectBody>;
+
+/** `POST /tasks/:id/return` (unit S22): what should change, 1..2000 characters. */
+export const ReturnBody = z.object({ reason: z.string().trim().min(1).max(2000) });
+export type ReturnBody = z.infer<typeof ReturnBody>;
 
 export const StartBody = z.object({ runPrompt: Prompt });
 export type StartBody = z.infer<typeof StartBody>;
@@ -370,6 +392,18 @@ export const DoneByHandBody = z
     "Give one artifact: a link or a file, not both.",
   );
 export type DoneByHandBody = z.infer<typeof DoneByHandBody>;
+
+/**
+ * `POST /api/runs/:id/done` (unit S22: "Accept"): the run is done as it stands, with what the
+ * person gives: a link, or a file they uploaded, or neither when an artifact already holds.
+ */
+export const AcceptBody = z
+  .object({ link: Link.optional(), fileId: id.optional() })
+  .refine(
+    (body) => body.link === undefined || body.fileId === undefined,
+    "Give one artifact: a link or a file, not both.",
+  );
+export type AcceptBody = z.infer<typeof AcceptBody>;
 
 /** `PUT /tasks/:id/note` (and the desk's `PUT /api/tasks/:id/note`). */
 export const NoteBody = z.object({ note: Note });
@@ -539,7 +573,10 @@ export const Signals = z.object({
   inbox: z.number().int().nonnegative(),
   /** Its "Paused or failed" group: my runs that cannot go on without me. */
   dashboard: z.number().int().nonnegative(),
-  /** Its "Sent back" group: tasks I sent that were sent back to me. */
+  /**
+   * Its "To review" and "Sent back" groups: tasks I sent that came back to me, done for my review
+   * (unit S22) or sent back.
+   */
   sent: z.number().int().nonnegative(),
 });
 export type Signals = z.infer<typeof Signals>;

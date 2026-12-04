@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { ARTIFACT_MISSING, anyArtifact, artifactHolds, unheldKinds } from "./artifact.ts";
 import {
   type Action,
   type ActionInput,
@@ -13,6 +14,7 @@ import {
   passRefusal,
 } from "./machine.ts";
 import {
+  type Proof,
   TaskStatus as Statuses,
   type Task,
   type TaskEventKind,
@@ -58,10 +60,11 @@ function taskIn(status: TaskStatus, overrides: Partial<Task> = {}): Task {
     status,
     needs: status === "running" ? "input" : null,
     runPrompt: null,
-    result: status === "done" || status === "failed" || status === "stopped" ? ENDED : null,
+    result: ["done", "failed", "stopped", "in-review"].includes(status) ? ENDED : null,
     costUsd: null,
     events: [{ at: THEN, by: SENDER, kind: "sent", text: "" }],
     via: [],
+    review: false,
     createdAt: THEN,
     updatedAt: THEN,
     ...overrides,
@@ -114,6 +117,8 @@ const inputs: { [A in Action]: ActionInput[A] } = {
     summary: "  Merged it.  ",
     artifact: { kind: "link", value: "https://git.example.test/pull/1", ok: true },
   },
+  "sign-off": {},
+  return: { reason: "  The last page is still empty.  " },
 };
 
 type Row = {
@@ -159,6 +164,9 @@ const table: Row[] = [
   { action: "note", who: "receiver", from: ["done", "failed", "stopped"], to: "done", event: null },
   { action: "pass", who: "receiver", from: ["waiting"], to: "waiting", event: "passed" },
   { action: "done-by-hand", who: "receiver", from: ["waiting"], to: "done", event: "done" },
+  // Unit S22: the sender's two moves on work in review.
+  { action: "sign-off", who: "sender", from: ["in-review"], to: "done", event: "signed-off" },
+  { action: "return", who: "sender", from: ["in-review"], to: "running", event: "returned" },
 ];
 
 const cases = table.flatMap((row) => row.from.map((status) => ({ ...row, status })));
@@ -182,6 +190,7 @@ describe("the task state machine", () => {
       costUsd: null,
       events: [{ at: NOW, by: SENDER, kind: "sent", text: "" }],
       via: [],
+      review: false,
       createdAt: NOW,
       updatedAt: NOW,
     });
@@ -431,9 +440,9 @@ describe("the task state machine", () => {
     }
 
     it("covers every status, action and person outside the table", () => {
-      // 10 actions × 7 statuses × 3 people, less the 17 allowed rows.
-      expect(cases).toHaveLength(17);
-      expect(forbidden).toHaveLength(10 * 7 * 3 - cases.length);
+      // 12 actions × 8 statuses × 3 people, less the 19 allowed rows.
+      expect(cases).toHaveLength(19);
+      expect(forbidden).toHaveLength(12 * 8 * 3 - cases.length);
     });
 
     it.each(forbidden)("$action by the $who on a $status task is refused", (move) => {
@@ -591,5 +600,144 @@ describe("a task of my own (unit S19)", () => {
       if (action === "send") continue;
       expect(allowed(task, STRANGER, action)).toBe(false);
     }
+  });
+});
+
+describe("an artifact always (unit S22)", () => {
+  const finish = (proofs: Proof[]) => ({ ...inputs.finish, proofs });
+
+  it("a finish as done needs at least one artifact that holds", () => {
+    const running = taskIn("running");
+    expect(() => apply(running, RECEIVER, "finish", finish([]), NOW)).toThrow(ARTIFACT_MISSING);
+    const unheld = [{ kind: "pr-merged" as const, value: "https://example.com/pr/1", ok: false }];
+    expect(() => apply(running, RECEIVER, "finish", finish(unheld), NOW)).toThrow(ARTIFACT_MISSING);
+    // A named kind that did not hold, beside another that holds: done (accepted by hand).
+    const link = { kind: "link" as const, value: "https://shop.example.test/preview", ok: true };
+    expect(apply(running, RECEIVER, "finish", finish([...unheld, link]), NOW).status).toBe("done");
+  });
+
+  it("a failed or stopped run needs none", () => {
+    for (const outcome of ["failed", "stopped"] as const) {
+      const ended = apply(taskIn("running"), RECEIVER, "finish", { ...finish([]), outcome }, NOW);
+      expect(ended.status).toBe(outcome);
+    }
+  });
+
+  it("a link holds by its form alone; a file by its id; a pull request as checked", () => {
+    const holds = (kind: Proof["kind"], value: string, ok = true) =>
+      artifactHolds({ kind, value, ok });
+    expect(holds("link", "https://shop.example.test/a")).toBe(true);
+    expect(holds("link", "http://localhost:4530/x")).toBe(true);
+    expect(holds("link", "ftp://example.test/a")).toBe(false);
+    expect(holds("link", "not a link")).toBe(false);
+    expect(holds("link", "https://shop.example.test/a", false)).toBe(false);
+    expect(holds("file", "file-1")).toBe(true);
+    expect(holds("file", "")).toBe(false);
+    expect(holds("pr-open", "https://github.com/a/b/pull/1")).toBe(true);
+    expect(holds("pr-open", "")).toBe(false);
+    expect(holds("pr-merged", "https://github.com/a/b/pull/1", false)).toBe(false);
+    expect(anyArtifact([])).toBe(false);
+    expect(unheldKinds(["pr-merged", "file"], [{ kind: "file", value: "f", ok: true }])).toEqual([
+      "pr-merged",
+    ]);
+  });
+});
+
+describe("review before done (unit S22)", () => {
+  const review = (status: TaskStatus, more: Partial<Task> = {}) =>
+    taskIn(status, { review: true, ...more });
+
+  it("is kept from the send, never on a task of my own; a revise keeps it or changes it", () => {
+    const sent = apply(null, SENDER, "send", { ...inputs.send, review: true }, NOW);
+    expect(sent.review).toBe(true);
+    expect(apply(null, SENDER, "send", inputs.send, NOW).review).toBe(false);
+    const mine = apply(null, SENDER, "send", { ...inputs.send, to: SENDER, review: true }, NOW);
+    expect(mine.review).toBe(false);
+    const kept = apply(review("rejected"), SENDER, "revise", inputs.revise, NOW);
+    expect(kept.review).toBe(true);
+    const off = apply(
+      review("rejected"),
+      SENDER,
+      "revise",
+      { ...inputs.revise, review: false },
+      NOW,
+    );
+    expect(off.review).toBe(false);
+    const on = apply(taskIn("waiting"), SENDER, "revise", { ...inputs.revise, review: true }, NOW);
+    expect(on.review).toBe(true);
+  });
+
+  it("a run that ends with its artifacts holding is in review, with its result, not done", () => {
+    const after = apply(review("running"), RECEIVER, "finish", inputs.finish, NOW);
+    expect(after).toMatchObject({ status: "in-review", needs: null });
+    expect(after.result?.summary).toBe("Added the limiter.");
+    expect(after.events.at(-1)).toMatchObject({ kind: "done", by: RECEIVER });
+    // Failed and stopped are as ever.
+    const failed = apply(
+      review("running"),
+      RECEIVER,
+      "finish",
+      { ...inputs.finish, outcome: "failed" },
+      NOW,
+    );
+    expect(failed.status).toBe("failed");
+  });
+
+  it("finished by hand, it is in review too", () => {
+    const after = apply(review("waiting"), RECEIVER, "done-by-hand", inputs["done-by-hand"], NOW);
+    expect(after.status).toBe("in-review");
+    expect(after.result?.byHand).toBe(true);
+  });
+
+  it("sign-off: the sender alone, only in review; the task is done", () => {
+    const task = review("in-review");
+    expect(allowed(task, RECEIVER, "sign-off")).toBe(false);
+    expect(allowed(task, STRANGER, "sign-off")).toBe(false);
+    for (const status of statuses) {
+      expect(allowed(review(status), SENDER, "sign-off")).toBe(status === "in-review");
+    }
+    const done = apply(task, SENDER, "sign-off", {}, NOW);
+    expect(done).toMatchObject({ status: "done", needs: null, result: ENDED });
+    expect(done.events.at(-1)).toEqual({ at: NOW, by: SENDER, kind: "signed-off", text: "" });
+  });
+
+  it("return: the sender alone, with what should change; a run goes on waiting for its receiver", () => {
+    const task = review("in-review");
+    expect(allowed(task, RECEIVER, "return")).toBe(false);
+    expect(() => apply(task, SENDER, "return", { reason: "  " }, NOW)).toThrow();
+    const back = apply(task, SENDER, "return", inputs.return, NOW);
+    expect(back).toMatchObject({ status: "running", needs: "input", result: ENDED });
+    expect(back.events.at(-1)).toEqual({
+      at: NOW,
+      by: SENDER,
+      kind: "returned",
+      text: "The last page is still empty.",
+    });
+    // The receiver's run carries on; when it ends with its artifacts holding, it is in review again.
+    const again = apply(back, RECEIVER, "finish", inputs.finish, NOW);
+    expect(again.status).toBe("in-review");
+    expect(apply(again, SENDER, "sign-off", {}, NOW).status).toBe("done");
+  });
+
+  it("return: work finished by hand waits in its receiver's inbox again", () => {
+    const byHand = apply(review("waiting"), RECEIVER, "done-by-hand", inputs["done-by-hand"], NOW);
+    const back = apply(byHand, SENDER, "return", inputs.return, NOW);
+    expect(back).toMatchObject({ status: "waiting", needs: null });
+    expect(allowed(back, RECEIVER, "done-by-hand")).toBe(true);
+    expect(allowed(back, RECEIVER, "start")).toBe(true);
+  });
+
+  it("nothing else may be done to a task in review", () => {
+    const task = review("in-review");
+    for (const action of actions) {
+      if (action === "sign-off" || action === "return") continue;
+      expect(allowed(task, SENDER, action)).toBe(false);
+      expect(allowed(task, RECEIVER, action)).toBe(false);
+    }
+  });
+
+  it("a task kept before reads review false", () => {
+    const { review: _left, ...old } = taskIn("done");
+    expect(TaskSchema.parse(old).review).toBe(false);
   });
 });
