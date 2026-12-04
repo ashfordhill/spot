@@ -1,18 +1,8 @@
 import { useEffect, useState } from "react";
 
-/* How long ago something happened, and what it cost, as the cards say them. */
+/* Times and costs, as the cards, the inbox and the receipt say them. */
 
-/** "now" under a minute (or for a time ahead), then "5 min", "2 h", "3 d". */
-export function ago(at: string, now: number = Date.now()): string {
-  const minutes = Math.floor((now - Date.parse(at)) / 60_000);
-  if (!(minutes >= 1)) return "now";
-  if (minutes < 60) return `${minutes} min`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours} h`;
-  return `${Math.floor(hours / 24)} d`;
-}
-
-/** The time now, again every `ms`, so what `ago` says moves on by itself. */
+/** The time now, again every `ms`, so how long a run has been going moves on by itself. */
 export function useNow(ms = 30_000): number {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -55,10 +45,27 @@ export const thousands = (n: number): string =>
 
 const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-/** The day and time in the viewer's own time zone: "3 Dec 2026, 14:05". */
-export function dayAndTime(at: string): string {
+/**
+ * The day and time in the viewer's own time zone (unit S16), the one form everywhere: "Dec 3,
+ * 2:05 PM"; with the year (the receipt), "Dec 3, 2026, 2:05 PM". "" for a time that is not one.
+ */
+export function when(at: string, year = false): string {
   const d = new Date(at);
   if (Number.isNaN(d.getTime())) return "";
-  const two = (n: number) => String(n).padStart(2, "0");
-  return `${d.getDate()} ${months[d.getMonth()]} ${d.getFullYear()}, ${two(d.getHours())}:${two(d.getMinutes())}`;
+  const hours = d.getHours();
+  const clock = `${hours % 12 === 0 ? 12 : hours % 12}:${String(d.getMinutes()).padStart(2, "0")} ${hours < 12 ? "AM" : "PM"}`;
+  const day = `${months[d.getMonth()]} ${d.getDate()}`;
+  return year ? `${day}, ${d.getFullYear()}, ${clock}` : `${day}, ${clock}`;
+}
+
+/**
+ * How long a run has been going, from its start until `now`, kept current by the minute: "<1 min",
+ * "12 min", "1 h 5 min", "3 h".
+ */
+export function runningFor(since: string, now: number = Date.now()): string {
+  const minutes = Math.floor((now - Date.parse(since)) / 60_000);
+  if (!(minutes >= 1)) return "<1 min";
+  if (minutes < 60) return `${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  return minutes % 60 === 0 ? `${hours} h` : `${hours} h ${minutes % 60} min`;
 }

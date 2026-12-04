@@ -113,7 +113,11 @@ describe("a run", () => {
     );
     expect(screen.getByRole("img", { name: "Model: opus-5-5" }).textContent).toBe("opus-5-5");
     expect(screen.getByRole("img", { name: "Cost: $0.84" }).textContent).toBe("$0.84");
-    expect(document.querySelector(".bar .face.small")).not.toBeNull();
+    // The sender's face, with the name beside it.
+    const sender = document.querySelector(".bar .sender") as HTMLElement;
+    expect(sender.querySelector(".face.small")).not.toBeNull();
+    expect(sender.querySelector(".name")?.textContent).toBe(bob.name);
+    expect(sender.getAttribute("title")).toBe(bob.name);
 
     fireEvent.click(button("Stop"));
     await waitFor(() => expect(screen.getByRole("img", { name: "stopped" })).toBeTruthy());
@@ -353,7 +357,7 @@ describe("a run's receipt and stamps", () => {
     expect(lineOf("Tokens in")).toBe("48,210");
     expect(lineOf("Tokens out")).toBe("2,115");
     expect(lineOf("Cost")).toBe("$0.06");
-    expect(slip.querySelector(".when")?.textContent).toBe("3 Dec 2026, 14:05");
+    expect(slip.querySelector(".when")?.textContent).toBe("Dec 3, 2026, 2:05 PM");
     const stamp = within(slip).getByRole("img", { name: "Done" });
     // It was done when the screen opened: it does not move.
     expect(stamp.classList.contains("lands")).toBe(false);
@@ -383,15 +387,18 @@ describe("a run's receipt and stamps", () => {
     expect(receipt()).toBeNull();
   });
 
-  it("failed and stopped runs have the receipt too, with no stamp", () => {
+  it("failed and stopped runs have the receipt too: failed with no badge, stopped with Stopped", () => {
     show({ ...measured, state: "failed", error: "The tests cannot pass." });
     expect(receipt()).not.toBeNull();
     expect(screen.queryByRole("img", { name: "Done" })).toBeNull();
+    expect(receipt()?.querySelector(".badge")).toBeNull();
     act(() =>
       useDesk.getState().putRun(run({ ...measured, id: "r1", taskId: "t-run", state: "stopped" })),
     );
     expect(receipt()).not.toBeNull();
     expect(screen.queryByRole("img", { name: /done/i })).toBeNull();
+    const stopped = within(receipt() as HTMLElement).getByRole("img", { name: "Stopped" });
+    expect(stopped.closest(".total")).not.toBeNull();
   });
 
   it("DONE lands when the run turns done while the screen is open", () => {

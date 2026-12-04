@@ -159,15 +159,21 @@ export const useDesk = create<Desk>((set, get) => ({
       });
       return;
     }
-    const [inbox, sent, runs] = await Promise.all([api.inbox(), api.sent(), api.runs()]);
+    // Every task of mine too: the Dashboard reads where an ended run's task stands now.
+    const [inbox, sent, runs, all] = await Promise.all([
+      api.inbox(),
+      api.sent(),
+      api.runs(),
+      api.tasks().catch(() => [] as Task[]),
+    ]);
     set((desk) => ({
       state,
       plugins,
       inbox,
       sent,
       runs: newestRuns(runs),
-      tasks: { ...desk.tasks, ...byId([inbox, sent]) },
-      seen: { ...desk.seen, ...seenIn([inbox, sent]) },
+      tasks: { ...desk.tasks, ...byId([all, inbox, sent]) },
+      seen: { ...desk.seen, ...seenIn([all, inbox, sent]) },
     }));
     // Whatever was missed while the stream was away.
     const { logs, asks } = get();

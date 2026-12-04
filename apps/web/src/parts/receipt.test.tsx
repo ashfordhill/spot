@@ -2,11 +2,12 @@ import { noUsage } from "@spot/core";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
-import { dayAndTime, duration, thousands } from "./ago.ts";
+import { bob as bobPerson } from "../testing.ts";
+import { duration, thousands, when } from "./ago.ts";
+import { Badge, type BadgeKind, runBadge, taskBadge, useLanding } from "./Badge.tsx";
 import { type Bill, costOf, Receipt, receiptLines } from "./Receipt.tsx";
-import { runStamp, Stamp, type StampKind, taskStamp, useLanding } from "./Stamp.tsx";
 
-/* The receipt (its lines, formats and note) and the stamp (when it shows, when it lands). */
+/* The receipt (its lines, formats and note) and the outcome badge (when it shows, when it lands). */
 
 /** A time of the viewer's own day, so the test reads the same in every time zone. */
 const local = (hours: number, minutes: number, seconds = 0) =>
@@ -58,10 +59,10 @@ describe("the receipt's formats", () => {
     expect(thousands(1_234_567)).toBe("1,234,567");
   });
 
-  it("says the day and time in the viewer's own time", () => {
-    expect(dayAndTime(local(14, 5))).toBe("3 Dec 2026, 14:05");
-    expect(dayAndTime(new Date(2027, 0, 9, 7, 3).toISOString())).toBe("9 Jan 2027, 07:03");
-    expect(dayAndTime("not a time")).toBe("");
+  it("says the day and time in the viewer's own time, with the year", () => {
+    expect(when(local(14, 5), true)).toBe("Dec 3, 2026, 2:05 PM");
+    expect(when(new Date(2027, 0, 9, 7, 3).toISOString(), true)).toBe("Jan 9, 2027, 7:03 AM");
+    expect(when("not a time", true)).toBe("");
   });
 
   it("says the cost to the cent, or - when the agent gives none", () => {
@@ -79,7 +80,7 @@ describe("the receipt", () => {
     // The title as plain words: the screen it stands in has it as its heading already.
     expect(within(receipt).queryByRole("heading")).toBeNull();
     expect(receipt.querySelector(".what")?.textContent).toBe("Write the release notes for 3.1");
-    expect(receipt.querySelector(".when")?.textContent).toBe("3 Dec 2026, 14:05");
+    expect(receipt.querySelector(".when")?.textContent).toBe("Dec 3, 2026, 2:05 PM");
     expect(read(receipt)).toEqual([
       ["Agent", "Claude Code"],
       ["Model", "haiku"],
@@ -103,7 +104,7 @@ describe("the receipt", () => {
     expect(file.getAttribute("href")).toBe("/api/files/file-1");
     expect(file.getAttribute("target")).toBe("_blank");
     expect(receipt.querySelectorAll(".rule")).toHaveLength(3);
-    // No stamp unless one is given.
+    // No badge unless one is given.
     expect(within(receipt).queryByRole("img", { name: "Done" })).toBeNull();
   });
 
@@ -147,11 +148,13 @@ describe("the receipt", () => {
     );
   });
 
-  it("has the DONE stamp beside the cost when it is given one", () => {
-    render(<Receipt bill={full} stamp={{ lands: false }} />);
-    const stamp = screen.getByRole("img", { name: "Done" });
-    expect(stamp.closest(".total")).not.toBeNull();
-    expect(stamp.className).toBe("stamp large");
+  it("has the outcome badge beside the cost when it is given one: Done, or Stopped", () => {
+    const { rerender } = render(<Receipt bill={full} badge={{ kind: "done", lands: false }} />);
+    const badge = screen.getByRole("img", { name: "Done" });
+    expect(badge.closest(".total")).not.toBeNull();
+    expect(badge.className).toBe("badge done");
+    rerender(<Receipt bill={full} badge={{ kind: "stopped", lands: false }} />);
+    expect(screen.getByRole("img", { name: "Stopped" }).className).toBe("badge stopped");
   });
 });
 
@@ -229,8 +232,8 @@ describe("the receipt's note", () => {
   });
 });
 
-describe("the stamp", () => {
-  it("shows DONE on a done run or task, NOT DONE while a run waits for a proof, else nothing", () => {
+describe("the outcome badge", () => {
+  it("is Done on a done run or task, Not done while a run waits for a proof, Stopped when stopped; failed has none", () => {
     const states = [
       "running",
       "needs-input",
@@ -240,40 +243,55 @@ describe("the stamp", () => {
       "failed",
       "stopped",
     ] as const;
-    expect(states.map((state) => runStamp({ state }))).toEqual([
+    expect(states.map((state) => runBadge({ state }))).toEqual([
       null,
       null,
       null,
       "not-done",
       "done",
       null,
-      null,
+      "stopped",
     ]);
-    expect(taskStamp({ status: "done", needs: null })).toBe("done");
-    expect(taskStamp({ status: "running", needs: "proof" })).toBe("not-done");
+    expect(taskBadge({ status: "done", needs: null })).toBe("done");
+    expect(taskBadge({ status: "running", needs: "proof" })).toBe("not-done");
+    expect(taskBadge({ status: "stopped", needs: null })).toBe("stopped");
     for (const needs of [null, "input", "permission"] as const) {
-      expect(taskStamp({ status: "running", needs })).toBeNull();
+      expect(taskBadge({ status: "running", needs })).toBeNull();
     }
-    for (const status of ["waiting", "rejected", "withdrawn", "failed", "stopped"] as const) {
-      expect(taskStamp({ status, needs: null })).toBeNull();
+    for (const status of ["waiting", "rejected", "withdrawn", "failed"] as const) {
+      expect(taskBadge({ status, needs: null })).toBeNull();
     }
   });
 
-  it("is DONE in mint or NOT DONE in red, large or small", () => {
-    const { rerender } = render(<Stamp kind="done" />);
-    expect(screen.getByRole("img", { name: "Done" }).className).toBe("stamp large");
-    rerender(<Stamp kind="not-done" size="small" />);
-    const stamp = screen.getByRole("img", { name: "Not done" });
-    expect(stamp.className).toBe("stamp small not");
-    expect(stamp.textContent).toBe("Not done");
+  it("is one part: its words, and for a pass the person's face and name", () => {
+    const { rerender } = render(<Badge kind="done" />);
+    expect(screen.getByRole("img", { name: "Done" }).className).toBe("badge done");
+    const all: [BadgeKind, string][] = [
+      ["not-done", "Not done"],
+      ["stopped", "Stopped"],
+      ["sent-back", "Sent back"],
+    ];
+    for (const [kind, words] of all) {
+      rerender(<Badge kind={kind} />);
+      const badge = screen.getByRole("img", { name: words });
+      expect(badge.className).toBe(`badge ${kind}`);
+      expect(badge.textContent).toBe(words);
+      expect(badge.getAttribute("title")).toBe(words);
+    }
+    rerender(<Badge kind="forwarded" to={bobPerson} />);
+    const passed = screen.getByRole("img", { name: "Forwarded to Bob" });
+    expect(passed.className).toBe("badge forwarded");
+    expect(passed.querySelector(".words")?.textContent).toBe("Forwarded to");
+    expect(passed.querySelector(".to .face")).not.toBeNull();
+    expect(passed.querySelector(".to .name")?.textContent).toBe("Bob");
   });
 
-  /** A screen that shows one task's stamp, as its state changes. */
-  function Screen({ kind }: { kind: StampKind | null }) {
+  /** A screen that shows one task's badge, as its state changes. */
+  function Screen({ kind }: { kind: BadgeKind | null }) {
     const landing = useLanding();
     const lands = landing.lands("t-1", kind);
     return kind ? (
-      <Stamp kind={kind} lands={lands} onLanded={() => landing.landed("t-1", kind)} />
+      <Badge kind={kind} lands={lands} onLanded={() => landing.landed("t-1", kind)} />
     ) : null;
   }
 

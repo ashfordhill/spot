@@ -24,6 +24,7 @@ import { memo, type ReactNode, useEffect, useState } from "react";
 import { api } from "../api.ts";
 import { useAgentNames } from "../parts/agents.ts";
 import { money } from "../parts/ago.ts";
+import { Badge, type Landing, runBadge, useLanding } from "../parts/Badge.tsx";
 import { Chip } from "../parts/Chip.tsx";
 import { Face } from "../parts/Face.tsx";
 import { I } from "../parts/Icon.tsx";
@@ -32,7 +33,6 @@ import { type NoteSide, Receipt } from "../parts/Receipt.tsx";
 import { RoundButton } from "../parts/RoundButton.tsx";
 import { Slip } from "../parts/Slip.tsx";
 import { Slot } from "../parts/Slot.tsx";
-import { type Landing, runStamp, Stamp, useLanding } from "../parts/Stamp.tsx";
 import { RunTile } from "../parts/StateTile.tsx";
 import { useBottom } from "../parts/useBottom.ts";
 import { useDesk, usePerson } from "../store.ts";
@@ -171,10 +171,10 @@ function Side({ run, task, moves, agent, landing, note }: SideProps) {
   const kinds = task?.done.proofs ?? [...new Set(run.proofs.map((proof) => proof.kind))];
   const rows = proofRows(kinds, run.proofs);
   const prompt = task ? (task.runPrompt ?? task.prompt) : "";
-  const stamp = runStamp(run);
-  const lands = landing.lands(run.id, stamp);
+  const badge = runBadge(run);
+  const lands = landing.lands(run.id, badge);
   const landed = () => {
-    if (stamp) landing.landed(run.id, stamp);
+    if (badge) landing.landed(run.id, badge);
   };
   return (
     <aside className="side">
@@ -206,7 +206,7 @@ function Side({ run, task, moves, agent, landing, note }: SideProps) {
             >
               <I of={IconCheck} />
             </button>
-            {stamp === "not-done" && <Stamp kind="not-done" lands={lands} onLanded={landed} />}
+            {badge === "not-done" && <Badge kind="not-done" lands={lands} onLanded={landed} />}
           </div>
         )}
       </Slot>
@@ -227,7 +227,11 @@ function Side({ run, task, moves, agent, landing, note }: SideProps) {
             proofs: run.proofs,
             costUsd: run.costUsd,
           }}
-          stamp={stamp === "done" ? { lands, onLanded: landed } : null}
+          badge={
+            badge === "done" || badge === "stopped"
+              ? { kind: badge, lands, onLanded: landed }
+              : null
+          }
           note={note}
         />
       )}
@@ -383,7 +387,12 @@ export function RunScreen({ id }: { id: string }) {
               <span>{money(run.costUsd)}</span>
             </Chip>
           )}
-          {sender && <Face avatar={sender.avatar} small />}
+          {sender && (
+            <span className="sender" title={sender.name}>
+              <Face avatar={sender.avatar} small />
+              <span className="name">{sender.name}</span>
+            </span>
+          )}
         </div>
         {!over(run.state) && (
           <button

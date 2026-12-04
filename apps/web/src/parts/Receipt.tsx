@@ -2,10 +2,10 @@ import type { Proof, Usage } from "@spot/core";
 import { IconArrowUp, IconCheck, IconEdit, IconPaperclip, IconX } from "@tabler/icons-react";
 import { useState } from "react";
 import { api } from "../api.ts";
-import { dayAndTime, duration, money, thousands } from "./ago.ts";
+import { duration, money, thousands, when } from "./ago.ts";
+import { Badge, type BadgeKind } from "./Badge.tsx";
 import { I } from "./Icon.tsx";
 import { proofChip, proofChips } from "./Proofs.tsx";
-import { Stamp } from "./Stamp.tsx";
 
 /*
  * Both people see the run's receipt after it ends. The receipt shows usage, proofs, returned
@@ -82,8 +82,8 @@ export type NoteSide =
 
 type ReceiptProps = {
   bill: Bill;
-  /** The DONE stamp beside the cost, and whether it comes down now. */
-  stamp?: { lands: boolean; onLanded?: () => void } | null;
+  /** The outcome badge beside the cost (Done, Stopped), and whether it comes down now. */
+  badge?: { kind: BadgeKind; lands: boolean; onLanded?: () => void } | null;
   note?: NoteSide | null;
 };
 
@@ -181,7 +181,7 @@ function Write({ to, note, onSave }: Extract<NoteSide, { side: "receiver" }>) {
   );
 }
 
-export function Receipt({ bill, stamp = null, note = null }: ReceiptProps) {
+export function Receipt({ bill, badge = null, note = null }: ReceiptProps) {
   const proofs = proofLines(bill.proofs);
   const files = handedBack(bill.proofs);
   return (
@@ -190,7 +190,7 @@ export function Receipt({ bill, stamp = null, note = null }: ReceiptProps) {
         <p className="what" title={bill.title}>
           {bill.title}
         </p>
-        {bill.endedAt && <div className="when">{dayAndTime(bill.endedAt)}</div>}
+        {bill.endedAt && <div className="when">{when(bill.endedAt, true)}</div>}
         <div className="rule" />
         {receiptLines(bill).map((line) => (
           <Fact key={line.label} {...line} />
@@ -234,7 +234,7 @@ export function Receipt({ bill, stamp = null, note = null }: ReceiptProps) {
         <div className="rule" />
         <div className="total">
           <Fact label="Cost" value={costOf(bill.costUsd)} />
-          {stamp && <Stamp kind="done" lands={stamp.lands} onLanded={stamp.onLanded} />}
+          {badge && <Badge kind={badge.kind} lands={badge.lands} onLanded={badge.onLanded} />}
         </div>
         {note?.side === "receiver" && <Write {...note} />}
         {note?.side === "sender" && note.note !== "" && (

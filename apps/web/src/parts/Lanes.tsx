@@ -1,17 +1,18 @@
 import type { Person } from "@spot/core";
 import type { CSSProperties, ReactNode } from "react";
-import { ago, dollars } from "./ago.ts";
-import { Face } from "./Face.tsx";
+import { dollars, duration, runningFor } from "./ago.ts";
+import { Badge, type BadgeKind, badgeWords } from "./Badge.tsx";
+import { Face, PersonUnit } from "./Face.tsx";
 import { Passed } from "./Passed.tsx";
-import { Stamp, type StampKind } from "./Stamp.tsx";
 import type { View } from "./ViewSwitch.tsx";
 
 /*
- * The lanes of the Dashboard and Sent, always all shown, in each of the three views. A lane is an
+ * The lanes of the Dashboard and Sent, always all shown, in each of the three views. A lane is a
  * labeled group showing its count and cards, or "No tasks".
  *   Large:      the lanes side by side filling the page (in rows when too narrow); a card of three
- *               lines: the state tile, title and face; what matters for its state; the facts, and
- *               at their right end the small stamp (DONE, NOT DONE) when it has one.
+ *               lines: the state tile, the title and the person (face, name under it) at the top
+ *               right; what matters for its state; the facts, and at their right end the outcome
+ *               badge when it has one.
  *   Thumbnails: the same lanes; a square holding the state tile with the face over its corner.
  *   List:       one list; each lane's head, then its rows, the columns in line down the list.
  */
@@ -23,7 +24,13 @@ export type Lane<T> = {
   items: T[];
 };
 
-/** What a card, square or row shows of a run or a sent task. */
+/**
+ * The one time a card shows (unit S16): while running, how long since it started (kept current);
+ * once done or stopped, how long the agent worked. Any other card shows none.
+ */
+export type CardTime = { running: string } | { worked: number } | null;
+
+/** What a card, square or row shows of a run, a sent task, or a task I handled. */
 export type Shown = {
   id: string;
   title: string;
@@ -37,29 +44,33 @@ export type Shown = {
   /** The agent's name: runs only. */
   agent: string | null;
   cost: number | null;
-  /** A run's start, a task's last change: how long ago is counted from it. */
-  at: string;
+  time: CardTime;
   /** Done: the card is dimmed. */
   over: boolean;
-  /** The small stamp on a Large card, and whether it comes down now. */
-  stamp?: { kind: StampKind; lands: boolean; onLanded: () => void } | null;
+  /** The outcome badge, and whether it comes down now. */
+  badge?: { kind: BadgeKind; to?: Person | null; lands: boolean; onLanded: () => void } | null;
   open: () => void;
 };
 
 const classes = (...names: (string | false | null | undefined)[]) =>
   names.filter(Boolean).join(" ");
 
-/** The facts under a card, in order: the person, the agent, the cost, how long ago. */
+/** What the card's time says, or null when it shows none. */
+export function timeOf(time: CardTime, now: number): string | null {
+  if (!time) return null;
+  return "running" in time ? runningFor(time.running, now) : duration(time.worked);
+}
+
+/** The facts under a Large card, in order: the agent, the cost, the time. */
 export function facts(item: Shown, now: number): string[] {
   return factsOf(item, now).map(([, text]) => text);
 }
 
 function factsOf(item: Shown, now: number): [string, string][] {
   const all: [string, string | null | undefined][] = [
-    ["person", item.person?.name],
     ["agent", item.agent],
     ["cost", dollars(item.cost)],
-    ["ago", ago(item.at, now)],
+    ["time", timeOf(item.time, now)],
   ];
   return all.filter((fact): fact is [string, string] => Boolean(fact[1]));
 }
@@ -76,7 +87,20 @@ function Head({ lane }: { lane: Lane<unknown> }) {
   );
 }
 
+function BadgeOf({ item }: { item: Shown }) {
+  if (!item.badge) return null;
+  return (
+    <Badge
+      kind={item.badge.kind}
+      to={item.badge.to}
+      lands={item.badge.lands}
+      onLanded={item.badge.onLanded}
+    />
+  );
+}
+
 function LargeCard({ item, now }: { item: Shown; now: number }) {
+  const all = factsOf(item, now);
   return (
     <button
       type="button"
@@ -88,44 +112,41 @@ function LargeCard({ item, now }: { item: Shown; now: number }) {
         <span className="title" title={item.title}>
           {item.title}
         </span>
-        {item.person && <Face avatar={item.person.avatar} small />}
         <Passed via={item.via ?? []} />
+        {item.person && <PersonUnit person={item.person} />}
       </span>
       <span className="two" title={item.line || undefined}>
         {item.line}
       </span>
-      <span className="tail">
-        <span className="facts">
-          {factsOf(item, now).map(([kind, text]) => (
-            <span
-              key={kind}
-              className={kind === "person" || kind === "agent" ? "fact name" : "fact"}
-              title={text}
-            >
-              {text}
-            </span>
-          ))}
+      {(all.length > 0 || item.badge) && (
+        <span className="tail">
+          <span className="facts">
+            {all.map(([kind, text]) => (
+              <span key={kind} className={kind === "agent" ? "fact name" : "fact"} title={text}>
+                {text}
+              </span>
+            ))}
+          </span>
+          <BadgeOf item={item} />
         </span>
-        {item.stamp && (
-          <Stamp
-            kind={item.stamp.kind}
-            size="small"
-            lands={item.stamp.lands}
-            onLanded={item.stamp.onLanded}
-          />
-        )}
-      </span>
+      )}
     </button>
   );
 }
 
+/** A square's `title`: "<title> · <name>". */
+export const squareTitle = (item: Pick<Shown, "title" | "person">): string =>
+  item.person ? `${item.title} · ${item.person.name}` : item.title;
+
 function Square({ item }: { item: Shown }) {
+  const said = squareTitle(item);
+  const badge = item.badge ? ` · ${badgeWords(item.badge.kind, item.badge.to)}` : "";
   return (
     <button
       type="button"
       className={classes("card thumb sticker press", item.over && "over")}
-      title={item.title}
-      aria-label={item.title}
+      title={said}
+      aria-label={`${said}${badge}`}
       onClick={item.open}
     >
       <span className="pic">
@@ -162,9 +183,10 @@ function Row({ item, runs, now }: { item: Shown; runs: boolean; now: number }) {
         </span>
       )}
       <span className="dim cost">{cost}</span>
-      <time className="dim age" dateTime={item.at}>
-        {ago(item.at, now)}
-      </time>
+      <span className="dim age">{timeOf(item.time, now)}</span>
+      <span className="outcome">
+        <BadgeOf item={item} />
+      </span>
     </button>
   );
 }

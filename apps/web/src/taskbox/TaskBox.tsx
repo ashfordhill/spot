@@ -28,6 +28,7 @@ import {
 } from "@tabler/icons-react";
 import { useEffect, useRef, useState } from "react";
 import { api, type ReviseInput } from "../api.ts";
+import { taskBadge, useLanding } from "../parts/Badge.tsx";
 import { Box } from "../parts/Box.tsx";
 import { Chip } from "../parts/Chip.tsx";
 import { AddDiamond, Diamond } from "../parts/Diamond.tsx";
@@ -40,7 +41,6 @@ import { Receipt } from "../parts/Receipt.tsx";
 import { RoundButton } from "../parts/RoundButton.tsx";
 import { Slip } from "../parts/Slip.tsx";
 import { Slot } from "../parts/Slot.tsx";
-import { taskStamp, useLanding } from "../parts/Stamp.tsx";
 import { Dots } from "../parts/StateTile.tsx";
 import { useBottom } from "../parts/useBottom.ts";
 import { useDesk, usePerson } from "../store.ts";
@@ -804,8 +804,8 @@ function Look({ task, onClose }: { task: Task; onClose: () => void }) {
   // The files handed back are the receipt's lines; the pull request and link open from here.
   const opened = (result?.proofs ?? []).filter((proof) => proof.kind !== "file");
   const summary = task.status === "done" && result && (result.summary !== "" || opened.length > 0);
-  const stamp = taskStamp(task);
-  const lands = landing.lands(task.id, stamp);
+  const badge = taskBadge(task);
+  const lands = landing.lands(task.id, badge);
   return (
     <Box label={task.title} className="look" onClose={onClose}>
       <Top title={task.title} word="to" person={receiver} via={task.via} />
@@ -837,8 +837,10 @@ function Look({ task, onClose }: { task: Task; onClose: () => void }) {
         {result && (
           <Receipt
             bill={{ title: task.title, ...result }}
-            stamp={
-              stamp === "done" ? { lands, onLanded: () => landing.landed(task.id, "done") } : null
+            badge={
+              badge === "done" || badge === "stopped"
+                ? { kind: badge, lands, onLanded: () => landing.landed(task.id, badge) }
+                : null
             }
             note={{ side: "sender", from: receiver?.name ?? "the receiver", note: result.note }}
           />

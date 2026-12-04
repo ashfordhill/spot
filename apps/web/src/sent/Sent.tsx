@@ -1,39 +1,48 @@
-import type { Person, Task } from "@spot/core";
+import { lastStart, type Person, type Task } from "@spot/core";
 import { IconPlus } from "@tabler/icons-react";
 import { useState } from "react";
 import { useNow } from "../parts/ago.ts";
+import { taskBadge, useLanding } from "../parts/Badge.tsx";
 import { Bar } from "../parts/Bar.tsx";
 import { I } from "../parts/Icon.tsx";
-import { type Lane, Lanes, type Shown } from "../parts/Lanes.tsx";
-import { taskStamp, useLanding } from "../parts/Stamp.tsx";
+import { type CardTime, type Lane, Lanes, type Shown } from "../parts/Lanes.tsx";
 import { TaskTile } from "../parts/StateTile.tsx";
 import { useView, ViewSwitch } from "../parts/ViewSwitch.tsx";
 import { useDesk } from "../store.ts";
 import { reasonOf, TaskBox } from "../taskbox/TaskBox.tsx";
 
 /*
- * Sent (design section 8): my sent tasks, newest first, in four lanes always shown: "Sent back",
- * "Waiting", "Running", "Finished" (failed and stopped, then done, dimmed). The bar has the view
- * switch and "Send a task", which opens the task box to write a new one. A sent-back card opens
- * the box to revise it; any other opens it to look. A Large card has the small stamp: DONE on a
- * done task, NOT DONE on one whose run waits for a proof. A task passed on shows the person it is
- * with now, and the small forward arrow (after the face; in List, before the name).
+ * Sent (design section 8): my sent tasks in four lanes always shown: "Sent back", "Waiting" (and
+ * failed: a failed task is with its receiver and waits for them), "Running", "Done" (done and
+ * stopped, newest first by when each ended). The bar has the view switch and "Send a task", which
+ * opens the task box to write a new one. A sent-back card opens the box to revise it; any other
+ * opens it to look. A card has the outcome badge: Done, Not done while its run waits for a proof,
+ * Stopped. A task passed on shows the person it is with now, and the small forward arrow.
  */
 
-/** The four lanes; each keeps the order of `sent` (newest first). */
+const endOf = (task: Task) => task.result?.endedAt ?? task.updatedAt;
+
+/** The four lanes; each keeps the order of `sent` (newest first), Done by when each ended. */
 export function sentLanes(sent: Task[]): Lane<Task>[] {
   const having = (...statuses: Task["status"][]) =>
     sent.filter((task) => statuses.includes(task.status));
+  const done = having("done", "stopped").sort((a, b) =>
+    endOf(a) < endOf(b) ? 1 : endOf(a) > endOf(b) ? -1 : 0,
+  );
   return [
     { name: "Sent back", spot: true, items: having("rejected") },
-    { name: "Waiting", spot: false, items: having("waiting") },
+    { name: "Waiting", spot: false, items: having("waiting", "failed") },
     { name: "Running", spot: false, items: having("running") },
-    {
-      name: "Finished",
-      spot: false,
-      items: [...having("failed", "stopped"), ...having("done")],
-    },
+    { name: "Done", spot: false, items: done },
   ];
+}
+
+/** A sent card's time: running, since its last start; done or stopped, how long the agent worked. */
+export function sentTime(task: Task): CardTime {
+  if (task.status === "running") return { running: lastStart(task) };
+  if (task.status === "done" || task.status === "stopped")
+    return { worked: task.result?.usage.workMs ?? 0 };
+  return null;
 }
 
 /** A card's second line: what matters about the task in its status. */
@@ -57,15 +66,15 @@ export function Sent() {
   const people = useDesk((desk) => desk.state?.people);
   const [view, setView] = useView("sent");
   const [open, setOpen] = useState<Open>(null);
-  const now = useNow();
+  const now = useNow(10_000);
   const landing = useLanding();
   const close = () => setOpen(null);
   // A task withdrawn leaves Sent and closes its box.
   const opened = open?.use === "task" ? (sent.find((t) => t.id === open.id) ?? null) : null;
   const person = (id: string): Person | null => people?.find((p) => p.id === id) ?? null;
 
-  const stampOf = (task: Task): Shown["stamp"] => {
-    const kind = taskStamp(task);
+  const badgeOf = (task: Task): Shown["badge"] => {
+    const kind = taskBadge(task);
     const lands = landing.lands(task.id, kind);
     return kind && { kind, lands, onLanded: () => landing.landed(task.id, kind) };
   };
@@ -81,9 +90,9 @@ export function Sent() {
         via: task.via,
         agent: null,
         cost: task.costUsd,
-        at: task.updatedAt,
+        time: sentTime(task),
         over: task.status === "done",
-        stamp: stampOf(task),
+        badge: badgeOf(task),
         open: () => setOpen({ use: "task", id: task.id }),
       }),
     ),

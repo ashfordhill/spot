@@ -2,7 +2,7 @@ import type { Person, Task } from "@spot/core";
 import { IconChevronRight, IconEdit, IconPaperclip } from "@tabler/icons-react";
 import { type DragEvent, useState } from "react";
 import { api } from "../api.ts";
-import { ago, useNow } from "../parts/ago.ts";
+import { when } from "../parts/ago.ts";
 import { Bar } from "../parts/Bar.tsx";
 import { Chip } from "../parts/Chip.tsx";
 import { Face, Who } from "../parts/Face.tsx";
@@ -16,7 +16,8 @@ import { TaskBox } from "../taskbox/TaskBox.tsx";
 /*
  * The inbox (design section 8): the bar with the number waiting, then one card for each waiting
  * task, oldest first. A row shows the title, Definition of Done, proofs and attachments, followed
- * by the sender (with the forward arrow when someone passed it on) and how long ago it was sent.
+ * by the sender (with the forward arrow when someone passed it on) and the day and time it reached
+ * me ("Dec 3, 2:05 PM", unit S16).
  *
  * Passing it on (unit S13): a card can be picked up with the mouse. While it is dragged the bar
  * says "pass to" and shows the faces of everyone who may get it; dropping it on one passes it
@@ -27,6 +28,20 @@ import { TaskBox } from "../taskbox/TaskBox.tsx";
 const DRAGGED = "application/x-spot-task";
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
+
+/**
+ * When the task reached me: when it was sent or sent again (revised), or when it was passed to me;
+ * the latest of those.
+ */
+export function receivedAt(task: Task, me: string | null | undefined): string {
+  const reached = task.events.findLast(
+    (event) =>
+      event.kind === "sent" ||
+      event.kind === "revised" ||
+      (event.kind === "passed" && event.text === me),
+  );
+  return reached?.at ?? task.createdAt;
+}
 
 function InboxDetails({ task }: { task: Task }) {
   const asked = proofChips.filter((chip) => task.done.proofs.includes(chip.kind));
@@ -62,7 +77,8 @@ function InboxDetails({ task }: { task: Task }) {
 
 type CardProps = {
   task: Task;
-  now: number;
+  /** When it reached me. */
+  received: string;
   onOpen: () => void;
   /** Set when there is someone to pass it to: the card can then be picked up. */
   onLift?: () => void;
@@ -70,7 +86,7 @@ type CardProps = {
   lifted: boolean;
 };
 
-function InboxCard({ task, now, onOpen, onLift, onDrop, lifted }: CardProps) {
+function InboxCard({ task, received, onOpen, onLift, onDrop, lifted }: CardProps) {
   const sender = usePerson(task.from);
   const lift = (event: DragEvent) => {
     // Firefox starts a drag only with something to carry.
@@ -99,8 +115,8 @@ function InboxCard({ task, now, onOpen, onLift, onDrop, lifted }: CardProps) {
       <Who person={sender}>
         <Passed via={task.via} />
       </Who>
-      <time className="ago" dateTime={task.updatedAt}>
-        {ago(task.updatedAt, now)}
+      <time className="ago" dateTime={received}>
+        {when(received)}
       </time>
       <I of={IconChevronRight} className="row-arrow" />
     </button>
@@ -185,7 +201,6 @@ export function Inbox() {
   // Cards on their way to someone else: gone from here at once, back if the hub says no.
   const [leaving, setLeaving] = useState<string[]>([]);
   const [refused, setRefused] = useState<string | null>(null);
-  const now = useNow();
   const shown = inbox.filter((task) => !leaving.includes(task.id));
   // A task that leaves the inbox (run, sent back, passed on, withdrawn) closes its box.
   const open = shown.find((task) => task.id === openId) ?? null;
@@ -259,7 +274,7 @@ export function Inbox() {
                 <InboxCard
                   key={task.id}
                   task={task}
-                  now={now}
+                  received={receivedAt(task, me)}
                   lifted={dragged?.id === task.id}
                   onOpen={() => {
                     setRefused(null);

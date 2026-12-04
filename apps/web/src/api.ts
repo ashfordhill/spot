@@ -80,6 +80,8 @@ export const api = {
   join: (body: JoinInput) => call<DeskState>("POST", "/api/join", body),
   inbox: () => call<Task[]>("GET", "/api/tasks?box=inbox"),
   sent: () => call<Task[]>("GET", "/api/tasks?box=sent"),
+  /** Every task I sent or received, newest first. */
+  tasks: () => call<Task[]>("GET", "/api/tasks"),
   task: (taskId: string) => call<Task>("GET", `/api/tasks/${id(taskId)}`),
   send: (body: SendInput) => call<Task>("POST", "/api/tasks", body),
   revise: (taskId: string, body: ReviseInput) =>

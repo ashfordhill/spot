@@ -120,25 +120,25 @@ test("[slow]: saying something shows the lilac slip and Heard; stop gives the st
   await expect(card(bob, title).getByRole("img", { name: "running" })).toBeVisible();
 
   await bar().getByRole("button", { name: "Stop" }).click();
-  await expect(bar().getByRole("img", { name: "stopped" })).toBeVisible();
+  await expect(bar().getByRole("img", { name: "stopped", exact: true })).toBeVisible();
   await expect(bar().getByRole("button", { name: "Stop" })).toHaveCount(0);
   await ash.getByRole("link", { name: "Back" }).click();
-  await expect(card(ash, title).getByRole("img", { name: "stopped" })).toBeVisible();
-  await expect(card(bob, title).getByRole("img", { name: "stopped" })).toBeVisible();
+  await expect(card(ash, title).getByRole("img", { name: "stopped", exact: true })).toBeVisible();
+  await expect(card(bob, title).getByRole("img", { name: "stopped", exact: true })).toBeVisible();
 });
 
 test("the Dashboard in its three views: a run opens from a card, a square and a row; the choice is kept", async () => {
-  const title = "Profile the search page"; // stopped, so in Finished
+  const title = "Profile the search page"; // stopped, so in Done
   await ash.getByRole("link", { name: "Dashboard" }).click();
   const views = ash.getByRole("group", { name: "View" });
   await expect(views.getByRole("button", { name: "Large" })).toHaveAttribute(
     "aria-pressed",
     "true",
   );
-  for (const lane of ["Needs you", "Running", "Finished"]) {
+  for (const lane of ["Needs you", "Running", "Done"]) {
     await expect(ash.getByRole("region", { name: lane })).toBeVisible();
   }
-  const finished = ash.getByRole("region", { name: "Finished" });
+  const finished = ash.getByRole("region", { name: "Done" });
   const opened = ash.getByRole("main").getByRole("heading", { name: title });
   const back = async () => {
     await expect(opened).toBeVisible();
@@ -146,18 +146,21 @@ test("the Dashboard in its three views: a run opens from a card, a square and a 
     await expect(views).toBeVisible();
   };
 
-  // Large: a card of three lines.
+  // Large: a card of three lines; the sender at its top right, the face with the name under it;
+  // the Stopped badge.
   const large = finished.getByRole("button", { name: new RegExp(title) });
   await expect(large).toHaveClass(/\blarge\b/);
-  await expect(large.locator(".fact").first()).toHaveText("Bob");
+  await expect(large.locator(".one .person-unit .name")).toHaveText("Bob");
+  await expect(large.getByRole("img", { name: "Stopped", exact: true })).toBeVisible();
   await large.click();
   await back();
 
-  // Thumbnails: a square, named by the title alone.
+  // Thumbnails: a square, its title the task's and the sender's name.
   await views.getByRole("button", { name: "Thumbnails" }).click();
-  const square = finished.getByRole("button", { name: title, exact: true });
+  const square = finished.getByRole("button", { name: `${title} · Bob · Stopped`, exact: true });
+  await expect(square).toHaveAttribute("title", `${title} · Bob`);
   await expect(square).toHaveClass(/\bthumb\b/);
-  await expect(square.getByRole("img", { name: "stopped" })).toBeVisible();
+  await expect(square.getByRole("img", { name: "stopped", exact: true })).toBeVisible();
   await square.click();
   await back();
   await expect(views.getByRole("button", { name: "Thumbnails" })).toHaveAttribute(

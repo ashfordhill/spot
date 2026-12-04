@@ -123,13 +123,13 @@ test("the sender's Sent card shows the person it is with now, and who passed it"
   const title = "Rewrite the importer in Go";
   await compose(ash, { to: "Cleo", title, done: "It reads every file the old one read." });
   const sent = card(ash, title);
-  await expect(sent.locator(".fact.name")).toHaveText("Cleo");
+  await expect(sent.locator(".person-unit .name")).toHaveText("Cleo");
   const [task] = (await asCleo<Task[]>("GET", "/tasks")).filter((t) => t.to === cleo().id);
   if (!task) throw new Error("Cleo has no task from Ash");
   await asCleo("POST", `/tasks/${task.id}/pass`, { to: ids.bob });
 
   // Without a reload: Bob now, the arrow naming Cleo, in the same lane.
-  await expect(sent.locator(".fact.name")).toHaveText("Bob");
+  await expect(sent.locator(".person-unit .name")).toHaveText("Bob");
   const waiting = ash.getByRole("region", { name: "Waiting" });
   await expect(waiting.getByRole("button", { name: new RegExp(title) })).toBeVisible();
   await expect(sent.getByRole("img", { name: "Passed on by Cleo" })).toBeVisible();

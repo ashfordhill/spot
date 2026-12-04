@@ -1,8 +1,8 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { useDesk } from "../store.ts";
-import { ash, fakeDesk, lady, resetDesk, task } from "../testing.ts";
-import { Inbox } from "./Inbox.tsx";
+import { ash, bob, fakeDesk, lady, resetDesk, task } from "../testing.ts";
+import { Inbox, receivedAt } from "./Inbox.tsx";
 
 /* The inbox: its bar, its task rows, and the words when nothing waits. */
 
@@ -33,8 +33,8 @@ describe("the inbox", () => {
     expect(pill?.getAttribute("title")).toBe("2 waiting");
   });
 
-  it("shows the Definition of Done, proofs, attachments, sender, and how long ago", () => {
-    const sent = new Date(Date.now() - 12 * 60_000).toISOString();
+  it("shows the Definition of Done, proofs, attachments, sender, and the day and time it came", () => {
+    const sent = new Date(2026, 11, 3, 14, 5).toISOString();
     const waiting = task({
       title: "Fix the flaky checkout test",
       from: lady.id,
@@ -43,6 +43,7 @@ describe("the inbox", () => {
         proofs: ["pr-open", "file"],
       },
       files: [file("failing-run.log"), file("trace.txt")],
+      events: [{ at: sent, by: lady.id, kind: "sent", text: "" }],
       createdAt: sent,
       updatedAt: sent,
     });
@@ -60,7 +61,10 @@ describe("the inbox", () => {
     expect(within(line).getByRole("img", { name: "pull request open" }).className).toBe("chip sky");
     expect(within(line).getByRole("img", { name: "file" })).toBeTruthy();
     expect(within(line).getByRole("img", { name: "2 attachments" }).textContent).toBe("2");
-    expect(card.querySelector(".ago")?.textContent).toBe("12 min");
+    // In my own time: month, day, hour, minute and AM or PM; no year.
+    const received = card.querySelector("time.ago") as HTMLElement;
+    expect(received.textContent).toBe("Dec 3, 2:05 PM");
+    expect(received.getAttribute("dateTime")).toBe(sent);
     expect([...line.children].map((child) => child.className)).toEqual(["two", "evidence"]);
   });
 
@@ -80,5 +84,51 @@ describe("the inbox", () => {
     expect(box.querySelector(".box.receive")).not.toBeNull();
     // The box for a received task has no heading of its own.
     expect(within(screen.getByRole("dialog")).queryByText("Send a task")).toBeNull();
+  });
+});
+
+describe("when a task reached me", () => {
+  const at = (hour: number) => new Date(Date.UTC(2026, 11, 3, hour)).toISOString();
+
+  it("is when it was sent, or sent again after I sent it back", () => {
+    const sent = { at: at(9), by: bob.id, kind: "sent" as const, text: "" };
+    expect(receivedAt(task({ to: ash.id, events: [sent] }), ash.id)).toBe(at(9));
+    const again = task({
+      to: ash.id,
+      events: [
+        sent,
+        { at: at(10), by: ash.id, kind: "rejected", text: "Which one?" },
+        { at: at(11), by: bob.id, kind: "revised", text: "" },
+      ],
+    });
+    expect(receivedAt(again, ash.id)).toBe(at(11));
+  });
+
+  it("is when it was passed to me, not when it was first sent", () => {
+    const passed = task({
+      to: ash.id,
+      via: [lady.id],
+      events: [
+        { at: at(9), by: bob.id, kind: "sent", text: "" },
+        { at: at(13), by: lady.id, kind: "passed", text: ash.id },
+      ],
+    });
+    expect(receivedAt(passed, ash.id)).toBe(at(13));
+    // Passed on by me and back to me again: the last time it came.
+    const round = task({
+      to: ash.id,
+      via: [ash.id, lady.id],
+      events: [
+        { at: at(9), by: bob.id, kind: "sent", text: "" },
+        { at: at(10), by: ash.id, kind: "passed", text: lady.id },
+        { at: at(12), by: lady.id, kind: "passed", text: ash.id },
+      ],
+    });
+    expect(receivedAt(round, ash.id)).toBe(at(12));
+  });
+
+  it("is when it was made, for a task with no such event", () => {
+    const old = task({ events: [], createdAt: at(8) });
+    expect(receivedAt(old, ash.id)).toBe(at(8));
   });
 });

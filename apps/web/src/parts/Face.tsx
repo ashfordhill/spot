@@ -1,18 +1,31 @@
 import { type Avatar, avatarSvg, type Person } from "@spot/core";
 import { type ReactNode, useMemo } from "react";
 
-/* A person's face (design section 8, "Faces"): their drawing in a circle of their colour. */
+/* A person's face (design section 8, "Faces"): their portrait in a circle of their colour. */
 
-/** `mini` is 32px (the faces to pass a task to, and "via"); `small` 38px; `large` 96px. */
-type FaceProps = { avatar: Avatar; mini?: boolean; small?: boolean; large?: boolean };
+/**
+ * `tiny` is 20px (in the Forwarded badge), `mini` 32px (the faces to pass a task to, and "via"),
+ * `small` 38px, `large` 96px.
+ */
+type FaceProps = {
+  avatar: Avatar;
+  tiny?: boolean;
+  mini?: boolean;
+  small?: boolean;
+  large?: boolean;
+};
 
-export function Face({ avatar, mini = false, small = false, large = false }: FaceProps) {
+export function Face({
+  avatar,
+  tiny = false,
+  mini = false,
+  small = false,
+  large = false,
+}: FaceProps) {
   const inside = useMemo(() => ({ __html: avatarSvg(avatar) }), [avatar]);
+  const size = tiny ? " tiny" : mini ? " mini" : small ? " small" : large ? " large" : "";
   return (
-    <span
-      className={mini ? "face mini" : small ? "face small" : large ? "face large" : "face"}
-      style={{ background: `var(--${avatar.colour})` }}
-    >
+    <span className={`face${size}`} style={{ background: `var(--${avatar.colour})` }}>
       {/* biome-ignore lint/security/noDangerouslySetInnerHtml: avatarSvg draws it from the seed. */}
       <svg viewBox="0 0 40 40" aria-hidden="true" dangerouslySetInnerHTML={inside} />
     </span>
@@ -29,6 +42,19 @@ export function Who({ person, children }: { person: Person | null; children?: Re
     <span className="who">
       <Face avatar={person.avatar} />
       {children}
+      <span className="name">{person.name}</span>
+    </span>
+  );
+}
+
+/**
+ * The person on a Large card (unit S16): one unit at its top right, the face with the name under
+ * it on one line, cut with "…" (the whole name as its `title`).
+ */
+export function PersonUnit({ person }: { person: Person }) {
+  return (
+    <span className="person-unit" title={person.name}>
+      <Face avatar={person.avatar} small />
       <span className="name">{person.name}</span>
     </span>
   );

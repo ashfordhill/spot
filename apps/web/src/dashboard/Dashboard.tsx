@@ -1,37 +1,47 @@
-import type { Person, Run, RunState } from "@spot/core";
+import type { Handled, Person, Run, RunState, Task } from "@spot/core";
+import { IconArrowBackUp, IconArrowForwardUp } from "@tabler/icons-react";
+import { useState } from "react";
 import { useAgentNames } from "../parts/agents.ts";
 import { useNow } from "../parts/ago.ts";
+import { type Landing, runBadge, useLanding } from "../parts/Badge.tsx";
 import { Bar } from "../parts/Bar.tsx";
-import { type Lane, Lanes, type Shown } from "../parts/Lanes.tsx";
-import { type Landing, runStamp, useLanding } from "../parts/Stamp.tsx";
-import { RunTile } from "../parts/StateTile.tsx";
+import { I } from "../parts/Icon.tsx";
+import { type CardTime, type Lane, Lanes, type Shown } from "../parts/Lanes.tsx";
+import { RunTile, StateTile } from "../parts/StateTile.tsx";
 import { useView, ViewSwitch } from "../parts/ViewSwitch.tsx";
 import { useDesk } from "../store.ts";
+import { HandledBox } from "./HandledBox.tsx";
 
 /*
- * The dashboard (design section 8): my runs, the latest of each task, in three lanes always shown:
- * "Needs you" (input, permission, proof), "Running", "Finished" (failed and stopped, then done,
- * dimmed). The bar has the view switch: Large, Thumbnails or List (parts/Lanes.tsx). A Large card
- * has the small stamp: DONE on a done run, NOT DONE on one waiting for a proof.
+ * The dashboard (design section 8): my runs, the latest of each task, and the tasks I sent back or
+ * passed on (unit S16), in three lanes always shown:
+ *   "Needs you": runs needing input, a permission or a proof, and failed runs (a failed run waits
+ *                for me: I can say something to start it again, send it back or pass it on).
+ *   "Running":   running runs.
+ *   "Done":      done and stopped runs, and the tasks I sent back or passed on, newest first by
+ *                when each ended or was handled.
+ * A run whose task has moved on since (back in my inbox, withdrawn, sent back or passed on) leaves
+ * the board: the task is in my inbox again, or here as what I did with it. The bar has the view
+ * switch: Large, Thumbnails or List (parts/Lanes.tsx).
  */
 
 const rank: Record<RunState, number> = {
   "needs-input": 0,
   "needs-permission": 0,
   "needs-proof": 0,
+  failed: 0,
   running: 1,
-  failed: 2,
   stopped: 2,
-  done: 3,
+  done: 2,
 };
+
+const newestStart = (a: Run, b: Run) =>
+  a.startedAt < b.startedAt ? 1 : a.startedAt > b.startedAt ? -1 : 0;
 
 /** The latest run of each task, in the dashboard's order; newest first within each part. */
 export function dashboardOrder(runs: Run[]): Run[] {
-  const newest = [...runs].sort((a, b) =>
-    a.startedAt < b.startedAt ? 1 : a.startedAt > b.startedAt ? -1 : 0,
-  );
   const seen = new Set<string>();
-  const latest = newest.filter((run) => {
+  const latest = [...runs].sort(newestStart).filter((run) => {
     if (seen.has(run.taskId)) return false;
     seen.add(run.taskId);
     return true;
@@ -39,14 +49,43 @@ export function dashboardOrder(runs: Run[]): Run[] {
   return latest.sort((a, b) => rank[a.state] - rank[b.state]);
 }
 
-/** The three lanes, from the dashboard's order (so each keeps its order inside). */
-export function runLanes(runs: Run[]): Lane<Run>[] {
-  const shown = dashboardOrder(runs);
-  const of = (lane: number) => shown.filter((run) => Math.min(rank[run.state], 2) === lane);
+/**
+ * Is an ended run's task still where the run left it? A failed run counts while its task stands
+ * failed (or running again) with me, as the Dashboard's spot counts it; a stopped one likewise. A
+ * task the screens have not heard of stands.
+ */
+export function stands(run: Run, task: Task | undefined): boolean {
+  if (!task) return true;
+  if (run.state === "failed") return task.status === "failed" || task.status === "running";
+  if (run.state === "stopped") return task.status === "stopped" || task.status === "running";
+  return true;
+}
+
+/** A card on the board: a run, or a task I sent back or passed on. */
+export type BoardItem = { run: Run } | { handled: Handled };
+
+const endOf = (item: BoardItem): string =>
+  "run" in item ? (item.run.endedAt ?? item.run.startedAt) : item.handled.at;
+
+/** The three lanes. */
+export function runLanes(
+  runs: Run[],
+  handled: Handled[] = [],
+  tasks: Record<string, Task> = {},
+): Lane<BoardItem>[] {
+  const mine = new Set(handled.map((record) => record.taskId));
+  const shown = dashboardOrder(runs).filter(
+    (run) => !mine.has(run.taskId) && stands(run, tasks[run.taskId]),
+  );
+  const of = (lane: number) => shown.filter((run) => rank[run.state] === lane);
+  const done: BoardItem[] = [
+    ...of(2).map((run) => ({ run })),
+    ...handled.map((record) => ({ handled: record })),
+  ].sort((a, b) => (endOf(a) < endOf(b) ? 1 : endOf(a) > endOf(b) ? -1 : 0));
   return [
-    { name: "Needs you", spot: true, items: of(0) },
-    { name: "Running", spot: false, items: of(1) },
-    { name: "Finished", spot: false, items: of(2) },
+    { name: "Needs you", spot: true, items: of(0).map((run) => ({ run })) },
+    { name: "Running", spot: false, items: of(1).map((run) => ({ run })) },
+    { name: "Done", spot: false, items: done },
   ];
 }
 
@@ -74,45 +113,92 @@ export function runLine(run: Run): string {
   }
 }
 
-/** A card's stamp, which comes down when the run turns done or to waiting for a proof. */
-export function stampOf(run: Run, landing: Landing): Shown["stamp"] {
-  const kind = runStamp(run);
-  // Seen with no stamp too, so a stamp that comes later lands.
+/** A run card's time: running, since it started; done or stopped, how long the agent worked. */
+export function runTime(run: Run): CardTime {
+  if (run.state === "running") return { running: run.startedAt };
+  if (run.state === "done" || run.state === "stopped") return { worked: run.usage.workMs };
+  return null;
+}
+
+/** A card's badge, which comes down when the run turns done, stopped or to waiting for a proof. */
+export function badgeOf(run: Run, landing: Landing): Shown["badge"] {
+  const kind = runBadge(run);
+  // Seen with no badge too, so a badge that comes later lands.
   const lands = landing.lands(run.id, kind);
   return kind && { kind, lands, onLanded: () => landing.landed(run.id, kind) };
+}
+
+/** The tile of a task I sent back or passed on: the arrow of what I did. */
+export function HandledTile({ what }: { what: Handled["what"] }) {
+  return what === "sent-back" ? (
+    <StateTile tone="paper" label="sent back">
+      <I of={IconArrowBackUp} />
+    </StateTile>
+  ) : (
+    <StateTile tone="paper" label="forwarded">
+      <I of={IconArrowForwardUp} />
+    </StateTile>
+  );
 }
 
 export const openRun = (id: string) => {
   window.location.hash = `#/run/${encodeURIComponent(id)}`;
 };
 
+const noRecords: Handled[] = [];
+
 export function Dashboard() {
   const runs = useDesk((desk) => desk.runs);
+  const tasks = useDesk((desk) => desk.tasks);
+  const handled = useDesk((desk) => desk.state?.handled ?? noRecords);
   const people = useDesk((desk) => desk.state?.people);
   const [view, setView] = useView("dashboard");
+  const [opened, setOpened] = useState<string | null>(null);
   const agentName = useAgentNames();
-  const now = useNow();
+  const now = useNow(10_000);
   const landing = useLanding();
-  const person = (id: string): Person | null => people?.find((p) => p.id === id) ?? null;
+  const person = (id: string | null): Person | null =>
+    (id && people?.find((p) => p.id === id)) || null;
 
-  const lanes = runLanes(runs).map((lane) => ({
+  const shownOf = (item: BoardItem): Shown => {
+    if ("handled" in item) {
+      const record = item.handled;
+      const to = person(record.to);
+      return {
+        id: `handled-${record.taskId}`,
+        title: record.title,
+        tile: <HandledTile what={record.what} />,
+        line: record.reason ?? "",
+        person: person(record.from),
+        agent: null,
+        cost: null,
+        time: null,
+        over: false,
+        badge: { kind: record.what, to, lands: false, onLanded: () => {} },
+        open: () => setOpened(record.taskId),
+      };
+    }
+    const run = item.run;
+    return {
+      id: run.id,
+      title: run.title,
+      tile: <RunTile run={run} />,
+      line: runLine(run),
+      person: person(run.from),
+      agent: agentName(run.agent),
+      cost: run.costUsd,
+      time: runTime(run),
+      over: run.state === "done",
+      badge: badgeOf(run, landing),
+      open: () => openRun(run.id),
+    };
+  };
+  const lanes = runLanes(runs, handled, tasks).map((lane) => ({
     ...lane,
-    items: lane.items.map(
-      (run): Shown => ({
-        id: run.id,
-        title: run.title,
-        tile: <RunTile run={run} />,
-        line: runLine(run),
-        person: person(run.from),
-        agent: agentName(run.agent),
-        cost: run.costUsd,
-        at: run.startedAt,
-        over: run.state === "done",
-        stamp: stampOf(run, landing),
-        open: () => openRun(run.id),
-      }),
-    ),
+    items: lane.items.map(shownOf),
   }));
+  // A record that goes (the task came back to me) closes its box.
+  const record = opened ? handled.find((h) => h.taskId === opened) : undefined;
 
   return (
     <div className="page board">
@@ -120,6 +206,7 @@ export function Dashboard() {
         <ViewSwitch view={view} onChange={setView} />
       </Bar>
       <Lanes lanes={lanes} view={view} runs now={now} />
+      {record && <HandledBox record={record} onClose={() => setOpened(null)} />}
     </div>
   );
 }

@@ -128,8 +128,21 @@ for (const size of SIZES) {
       );
       expect(cut, name).toEqual([]);
     }
-    // The long name is on the Dashboard's cards (Bob's runs on Ash's desk).
+    // The long name is on the Dashboard's cards (Bob's runs on Ash's desk), under the face, cut
+    // with "…" inside the card, the whole name its title.
     await ash.getByRole("navigation").getByRole("link", { name: "Dashboard" }).click();
-    await expect(ash.locator(".fact", { hasText: /^Bartholomew/ }).first()).toBeVisible();
+    const unit = ash.locator(".card.large .person-unit", { hasText: /^Bartholomew/ }).first();
+    await expect(unit).toBeVisible();
+    await expect(unit).toHaveAttribute("title", /^Bartholomew/);
+    const inside = () =>
+      unit.evaluate((node) => {
+        const card = node.closest(".card") as HTMLElement;
+        const name = node.querySelector(".name") as HTMLElement;
+        return [
+          name.getBoundingClientRect().right <= card.getBoundingClientRect().right,
+          name.scrollWidth > name.clientWidth,
+        ];
+      });
+    await expect.poll(inside).toEqual([true, true]);
   });
 }
