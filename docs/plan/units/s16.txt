@@ -85,6 +85,31 @@ together, not their icon and name at the bottom."
     the name. The "pass to" and "via" faces already have names.
   On the Dashboard the person is the sender; on Sent it is the person the task is with now.
 
+--- 3b. Proper faces ---
+
+The owner, a little later the same evening: "give the people proper fake icons, not that scribble,
+that's just leftover from my Excalidraw sketch".
+  The faces are drawn by `avatarSvg` in @spot/core from a person's seed and colour, as a scribble.
+  Replace the drawing, and only the drawing: the Avatar type, the seed, the colour, the dice button
+  in Settings that gives a new face, and every place a face is shown stay as they are.
+  - A face is now a small flat portrait, head and shoulders, the kind a product shows for a person
+    with no photo: a round background in the person's colour; shoulders in a shirt colour; a neck
+    and a head in one of six skin tones; hair in one of at least eight shapes (among them short,
+    long, curly, a bun, a fringe, shaved, bald) and one of six hair colours; two eyes, brows and
+    one of four mouths; and, for about one face in four each, glasses, a beard, earrings.
+    Everything is chosen from the seed (`mulberry32(fnv1a(seed))`, as now), so a person's face is
+    the same everywhere and a new seed gives a visibly different person.
+  - Clean closed shapes with solid fills, no scribbled lines, no gradients, no text, no pictures
+    from outside. It must read as a person at 28px and look finished at 96px (Settings).
+  - It suits both themes: in the dark theme the face keeps its ink outline as a sticker; in the
+    light theme the thin line the redesign gives a face.
+  - Unit tests: the same seed gives the same SVG; twenty different seeds give at least fifteen
+    different faces; every part's choice is reachable; the SVG has no script, no outside link and
+    stays under 4 KB.
+  - Make a sheet of 24 faces (the demo's four people first, by name) at 96px and at 28px, look at
+    it, and fix what looks wrong (hair that misses the head, features that vanish at 28px).
+    Record it: .docs/visual/<today>-s16-faces.png. Update design/mockup.html's faces to match.
+
 --- 4. Times ---
 
 "not sure why there's minutes/timers on non-running and non-finished tasks...that should not be
