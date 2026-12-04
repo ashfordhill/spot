@@ -380,6 +380,30 @@ svg.i.fill{fill:currentColor}
 .box.handled{width:min(480px,calc(100% - 32px))}
 .box.handled .did{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
 .box.handled .did time{font:550 13px var(--font-body);color:var(--text-dim)}
+/* added with the receipt as a pop-up (unit S17): the button that opens it (among a run's chips; beside the summary's
+   heading in the box from Sent), and the box: the numbers beside what the agent was given, one under the other when narrow */
+.chip.receipt-button{min-height:30px;padding:0 10px;gap:6px}
+.cap .receipt-button{margin:-6px 0 -6px auto}
+.slot .none{color:var(--text-dim)}
+.box.receipt-box{width:min(760px,calc(100% - 32px));max-height:calc(100% - 48px);container:receipt/inline-size}
+.receipt-box .top h2{flex:1 1 auto}
+.receipt-box .top .sq.small{width:30px;height:30px;border:1px solid var(--line-dim);border-radius:8px;background:var(--paper);display:grid;place-items:center;box-shadow:none}
+.receipt-box .top .sq.small .i{width:18px;height:18px}
+.receipt-box .parts{flex:0 1 auto;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:20px}
+.receipt-box .receipt{max-width:none;align-self:stretch}
+@container receipt (width >= 596px){.receipt-box .parts{display:grid;grid-template-columns:300px minmax(0,1fr);align-items:start}}
+.given{min-width:0;display:flex;flex-direction:column;gap:10px}
+.given .cap{margin:0}
+.given .entries{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:14px}
+.given .entry{min-width:0;display:flex;flex-direction:column;gap:6px}
+.given .head{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;font:600 13px var(--font-body);color:var(--text)}
+.given .head .by{display:inline-flex;align-items:center;gap:6px;font-weight:500;color:var(--text-dim)}
+.given .head time{margin-left:auto;font:500 12px var(--font-body);color:var(--text-dim);white-space:nowrap}
+.given .words{margin:0;padding:9px 12px;border-radius:8px;font:400 13px/1.5 var(--font-mono);max-height:calc(12 * 1.5em + 18px);overflow-y:auto;box-sizing:border-box}
+.given .words p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.given .words .asked{margin-bottom:6px;color:var(--text-dim)}
+.given .words .none,.given .cut{color:var(--text-dim)}
+@container screen (width < 700px){.box.receipt-box{inset:0;transform:none;width:auto;max-height:none;border-radius:0}}
 @container screen (width < 960px) {
   .runview{overflow:auto;padding:20px}
   .runview .bar{flex-wrap:wrap}
@@ -507,6 +531,8 @@ svg.i.fill{fill:currentColor}
   <symbol id="moon" viewBox="0 0 24 24"><path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454l0 .008"/></symbol>
   <symbol id="sun" viewBox="0 0 24 24"><path d="M8 12a4 4 0 1 0 8 0a4 4 0 1 0 -8 0"/><path d="M3 12h1m8 -9v1m8 8h1m-9 8v1m-6.4 -15.4l.7 .7m12.1 -.7l-.7 .7m0 11.4l.7 .7m-12.1 -.7l-.7 .7"/></symbol>
   <symbol id="chevron" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+  <symbol id="receipt" viewBox="0 0 24 24"><path d="M5 21v-16a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v16l-3 -2l-2 2l-2 -2l-2 2l-2 -2l-3 2m4 -14h6m-6 4h6m-2 4h2"/></symbol>
+  <symbol id="copy" viewBox="0 0 24 24"><path d="M7 9.667a2.667 2.667 0 0 1 2.667 -2.667h8.666a2.667 2.667 0 0 1 2.667 2.667v8.666a2.667 2.667 0 0 1 -2.667 2.667h-8.666a2.667 2.667 0 0 1 -2.667 -2.667l0 -8.666"/><path d="M4.012 16.737a2.005 2.005 0 0 1 -1.012 -1.737v-10c0 -1.1 .9 -2 2 -2h10c.75 0 1.158 .385 1.5 1"/></symbol>
   <symbol id="r-tally" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><title>Tally</title><path d="M5 20V11m5 9V5m5 15V9m5 11V3"/></symbol>
 
   <!-- the dark theme's mark: the spot (design/icons/spot.svg) -->
@@ -988,7 +1014,7 @@ svg.i.fill{fill:currentColor}
 </div>
 
 <!-- ───────────── 14. Look: a done task ───────────── -->
-<div class="label">14 · Look, from a done card on Sent: the prompt as run when it differs, the summary and each proof as a chip that opens it</div>
+<div class="label">14 · Look, from a done card on Sent: the prompt as run when it differs, the summary and each proof as a chip that opens it; the Receipt button beside the summary's heading (unit S17)</div>
 <div class="screen" style="width:1360px">
   <nav class="rail" aria-label="Screens">
     <div class="rail-brand"><svg class="lt" aria-hidden="true"><use href="#r-spot"/></svg><svg class="dk" aria-hidden="true"><use href="#d-spot"/></svg>Spot</div>
@@ -1004,7 +1030,7 @@ svg.i.fill{fill:currentColor}
     <div class="slot"><div class="cap">The Definition of Done</div>GET /health answers 200 with the version.<div class="proofs"><span class="chip sky"><svg class="i"><use href="#pr"/></svg>open</span></div></div>
     <div class="slot prompt"><div class="cap">Prompt</div>Add GET /health to the API.</div>
     <div class="slot"><div class="cap">Prompt as run</div>Add GET /health to the API. Put it next to /ready and use the same handler style.</div>
-    <div class="slot"><div class="cap">Summary</div>Added GET /health next to /ready; it answers 200 with the version from package.json.<div class="proofs"><span class="chip mint press"><svg class="i"><use href="#pr"/></svg>open</span></div></div>
+    <div class="slot"><div class="cap">Summary<span class="chip press receipt-button"><svg class="i"><use href="#receipt"/></svg>Receipt</span></div>Added GET /health next to /ready; it answers 200 with the version from package.json.<div class="proofs"><span class="chip mint press"><svg class="i"><use href="#pr"/></svg>open</span></div></div>
   </div>
 </div>
 
@@ -1033,7 +1059,7 @@ svg.i.fill{fill:currentColor}
 
 
 <!-- ───────────── 29 · A done run: the receipt ───────────── -->
-<div class="label">29 · Completed run · Receipt, Done badge, and note to the sender</div>
+<div class="label">29 · Completed run · The Receipt button with the chips; the receipt opens over the screen (screen 41), not on it (unit S17)</div>
 <div class="screen">
   <nav class="rail" aria-label="Screens">
     <div class="rail-brand"><svg class="lt" aria-hidden="true"><use href="#r-spot"/></svg><svg class="dk" aria-hidden="true"><use href="#d-spot"/></svg>Spot</div>
@@ -1050,6 +1076,7 @@ svg.i.fill{fill:currentColor}
       <span class="chip"><svg class="i"><use href="#folder"/></svg>shop-web</span>
       <span class="chip"><svg class="i"><use href="#bot"/></svg>haiku</span>
       <span class="chip mint"><svg class="i"><use href="#coin"/></svg>$0.06</span>
+      <span class="chip press receipt-button"><svg class="i"><use href="#receipt"/></svg>Receipt</span>
       <span class="sender"><div class="face small" style="background:var(--pink)"><svg><use href="#f3"/></svg></div><span class="name">Mo</span></span>
     </div>
     <div class="cols">
@@ -1065,31 +1092,14 @@ svg.i.fill{fill:currentColor}
           <div class="proofrow"><span class="state mini ok"><svg class="i"><use href="#clip"/></svg></span></div>
         </div>
         <div class="slot"><div class="cap">Prompt</div>Write the release notes for 3.1 from the pull requests merged since 3.0.</div>
-        <div class="receipt"><div class="paper">
-          <p class="what">Write the release notes for 3.1</p>
-          <div class="when">Dec 3, 2026, 2:05 PM</div>
-          <div class="rule"></div>
-          <div class="line"><span class="k">Agent</span><span class="lead"></span><span class="v">Claude Code</span></div>
-          <div class="line"><span class="k">Model</span><span class="lead"></span><span class="v">haiku</span></div>
-          <div class="line"><span class="k">Worked</span><span class="lead"></span><span class="v">1 min 12 s</span></div>
-          <div class="line"><span class="k">Start to end</span><span class="lead"></span><span class="v">14 min</span></div>
-          <div class="line"><span class="k">Turns</span><span class="lead"></span><span class="v">3</span></div>
-          <div class="line"><span class="k">Tokens in</span><span class="lead"></span><span class="v">48,210</span></div>
-          <div class="line"><span class="k">Tokens out</span><span class="lead"></span><span class="v">2,115</span></div>
-          <div class="rule"></div>
-          <div class="line"><span class="k"><svg class="i"><use href="#clip"/></svg>file</span><span class="lead"></span><span class="v held"><svg class="i"><use href="#check"/></svg></span></div>
-          <div class="line handed"><span class="k"><svg class="i"><use href="#clip"/></svg><span>release-notes.md</span></span></div>
-          <div class="rule"></div>
-          <div class="total"><div class="line"><span class="k">Cost</span><span class="lead"></span><span class="v">$0.06</span></div><span class="badge done"><span class="words">Done</span></span></div>
-          <div class="write"><span class="in">A line for Mo</span><span class="round tiny dull" title="Save the note" aria-label="Save the note"><svg class="i"><use href="#up"/></svg></span></div>
-        </div></div>
+        <div class="slot"><div class="cap">Summary</div>The release notes for 3.1 are handed back as a file.</div>
       </div>
     </div>
   </div>
 </div>
 
 <!-- ───────────── 30 · Sent: a failed task's box, with its receipt ───────────── -->
-<div class="label">30 · Failed task · Receipt and note from the receiver</div>
+<div class="label">30 · Failed task · The box from Sent: the reason it failed as the summary, the Receipt button beside its heading (unit S17)</div>
 <div class="screen" style="width:1360px;height:880px">
   <nav class="rail" aria-label="Screens">
     <div class="rail-brand"><svg class="lt" aria-hidden="true"><use href="#r-spot"/></svg><svg class="dk" aria-hidden="true"><use href="#d-spot"/></svg>Spot</div>
@@ -1105,24 +1115,7 @@ svg.i.fill{fill:currentColor}
     <div class="middle">
       <div class="slot"><div class="cap">The Definition of Done</div>The search page loads in under a second, even with a cold index.<div class="proofs"><span class="chip sky"><svg class="i"><use href="#pr"/></svg>open</span></div></div>
       <div class="slot"><div class="cap">Prompt</div>The search page is slow when the index is cold. Make it load in under a second.</div>
-      <div class="receipt"><div class="paper">
-          <p class="what">Speed up the search page</p>
-          <div class="when">Dec 3, 2026, 11:42 AM</div>
-          <div class="rule"></div>
-          <div class="line"><span class="k">Agent</span><span class="lead"></span><span class="v">Claude Code</span></div>
-          <div class="line"><span class="k">Model</span><span class="lead"></span><span class="v">haiku</span></div>
-          <div class="line"><span class="k">Worked</span><span class="lead"></span><span class="v">3 min 40 s</span></div>
-          <div class="line"><span class="k">Start to end</span><span class="lead"></span><span class="v">22 min</span></div>
-          <div class="line"><span class="k">Turns</span><span class="lead"></span><span class="v">4</span></div>
-          <div class="line"><span class="k">Tokens in</span><span class="lead"></span><span class="v">112,804</span></div>
-          <div class="line"><span class="k">Tokens out</span><span class="lead"></span><span class="v">6,920</span></div>
-          <div class="rule"></div>
-          <div class="line"><span class="k"><svg class="i"><use href="#pr"/></svg>pull request open</span><span class="lead"></span><span class="v unheld"><svg class="i"><use href="#x"/></svg></span></div>
-          <div class="rule"></div>
-          <div class="total"><div class="line"><span class="k">Cost</span><span class="lead"></span><span class="v">$0.40</span></div></div>
-          <span class="by">from Bob</span>
-          <div class="said"><p>The index has to be rebuilt first; I can pair on it on Friday.</p></div>
-        </div></div>
+      <div class="slot"><div class="cap">Summary<span class="chip press receipt-button"><svg class="i"><use href="#receipt"/></svg>Receipt</span></div>The tests cannot pass: the index is rebuilt on every request.</div>
     </div>
   </div>
 </div>
@@ -1290,6 +1283,121 @@ svg.i.fill{fill:currentColor}
   <div class="box sticker handled"><div class="top"><h2>Update the status page copy</h2><div class="whom"><span class="from">from</span><div class="who"><div class="face" style="background:var(--pink)"><svg><use href="#f3"/></svg></div>Mo</div></div></div><div class="slot"><div class="cap">I passed it on</div><div class="did"><span class="badge forwarded"><span class="words">Forwarded to</span><span class="to"><span class="face tiny" style="background:var(--mint)"><svg><use href="#f4"/></svg></span><span class="name">Cleo</span></span></span><time>Dec 3, 2026, 1:40 PM</time></div></div></div>
 </div>
 
+<!-- ───────────── 41 and 42 · The receipt as a pop-up (unit S17) ───────────── -->
+<div class="label">41 · The receipt, opened from a run's screen: the numbers beside what the agent was given (the prompt as sent, a different prompt as run, an answer with its question, a message, a permission allowed); copy as JSON; the receiver's line</div>
+<div class="screen">
+  <nav class="rail" aria-label="Screens">
+    <div class="rail-brand"><svg class="lt" aria-hidden="true"><use href="#r-spot"/></svg><svg class="dk" aria-hidden="true"><use href="#d-spot"/></svg>Spot</div>
+    <div class="tile sticker press inbox" title="Inbox" aria-label="Inbox"><svg><use href="#r-inbox"/></svg><span>Inbox</span></div>
+    <div class="tile sticker press on" title="Dashboard" aria-label="Dashboard"><svg><use href="#r-dash"/></svg><span>Dashboard</span><span class="dot"></span></div>
+    <div class="tile sticker press" title="Sent" aria-label="Sent"><svg><use href="#r-sent"/></svg><span>Sent</span></div>
+    <div class="tile sticker press quiet" title="Settings" aria-label="Settings"><svg><use href="#r-set"/></svg><span>Settings</span></div>
+  </nav>
+  <div class="runview">
+    <div class="bar">
+      <div class="sq sticker press" title="Back" aria-label="Back"><svg class="i"><use href="#left"/></svg></div>
+      <div class="state ok"><svg class="i"><use href="#check"/></svg></div>
+      <h2>Write the release notes for 3.1</h2>
+      <span class="chip"><svg class="i"><use href="#folder"/></svg>shop-web</span>
+      <span class="chip"><svg class="i"><use href="#bot"/></svg>haiku</span>
+      <span class="chip mint"><svg class="i"><use href="#coin"/></svg>$0.06</span>
+      <span class="chip press receipt-button"><svg class="i"><use href="#receipt"/></svg>Receipt</span>
+      <span class="sender"><div class="face small" style="background:var(--pink)"><svg><use href="#f3"/></svg></div><span class="name">Mo</span></span>
+    </div>
+    <div class="cols">
+      <div class="log well">
+        <div>I'll read the pull requests merged since 3.0 and group them.</div>
+        <div class="tool">Bash  gh pr list --state merged --search "merged:>2026-10-01"</div>
+        <div class="tool">Write  release-notes.md</div>
+        <div>The notes are written: 9 features and 14 fixes. The upgrade guide is not mine to write.</div>
+        <div class="note">Handed back: release-notes.md.</div>
+      </div>
+      <div class="side">
+        <div class="slot"><div class="cap">The Definition of Done</div>The release notes for 3.1 are handed back as a file.
+          <div class="proofrow"><span class="state mini ok"><svg class="i"><use href="#clip"/></svg></span></div>
+        </div>
+        <div class="slot"><div class="cap">Prompt</div>Write the release notes for 3.1 from the pull requests merged since 3.0.</div>
+        <div class="slot"><div class="cap">Summary</div>The release notes for 3.1 are handed back as a file.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="shade"></div>
+  <div class="box sticker receipt-box" role="dialog" aria-label="Receipt">
+    <div class="top"><h2>Receipt</h2><span class="sq small sticker press" title="Copy as JSON" aria-label="Copy as JSON"><svg class="i"><use href="#copy"/></svg></span><span class="sq small sticker press" title="Close" aria-label="Close"><svg class="i"><use href="#x"/></svg></span></div>
+    <div class="middle parts">
+        <section class="receipt" aria-label="The numbers"><div class="paper">
+          <p class="what">Write the release notes for 3.1</p>
+          <div class="when">Dec 3, 2026, 2:05 PM</div>
+          <div class="rule"></div>
+          <div class="line"><span class="k">Agent</span><span class="lead"></span><span class="v">Claude Code</span></div>
+          <div class="line"><span class="k">Model</span><span class="lead"></span><span class="v">haiku</span></div>
+          <div class="line"><span class="k">Worked</span><span class="lead"></span><span class="v">1 min 12 s</span></div>
+          <div class="line"><span class="k">Start to end</span><span class="lead"></span><span class="v">14 min</span></div>
+          <div class="line"><span class="k">Turns</span><span class="lead"></span><span class="v">3</span></div>
+          <div class="line"><span class="k">Tokens in</span><span class="lead"></span><span class="v">48,210</span></div>
+          <div class="line"><span class="k">Tokens out</span><span class="lead"></span><span class="v">2,115</span></div>
+          <div class="rule"></div>
+          <div class="line"><span class="k"><svg class="i"><use href="#clip"/></svg>file</span><span class="lead"></span><span class="v held"><svg class="i"><use href="#check"/></svg></span></div>
+          <div class="line handed"><span class="k"><svg class="i"><use href="#clip"/></svg><span>release-notes.md</span></span></div>
+          <div class="rule"></div>
+          <div class="total"><div class="line"><span class="k">Cost</span><span class="lead"></span><span class="v">$0.06</span></div><span class="badge done"><span class="words">Done</span></span></div>
+          <div class="write"><span class="in">A line for Mo</span><span class="round tiny dull" title="Save the note" aria-label="Save the note"><svg class="i"><use href="#up"/></svg></span></div>
+        </div></section>
+        <section class="given" aria-label="What the agent was given">
+          <h3 class="cap">What the agent was given</h3>
+          <ol class="entries">
+            <li class="entry"><div class="head"><span class="kind">Prompt as sent</span><span class="by"><span class="face tiny" style="background:var(--pink)"><svg><use href="#f3"/></svg></span>Mo</span><time>Dec 3, 2026, 1:40 PM</time></div><div class="words well"><p>Write the release notes for 3.1 from the pull requests merged since 3.0.</p></div></li>
+            <li class="entry"><div class="head"><span class="kind">Prompt as run</span><span class="by"><span class="face tiny" style="background:var(--lilac)"><svg><use href="#f1"/></svg></span>Bob</span><time>Dec 3, 2026, 1:51 PM</time></div><div class="words well"><p>Write the release notes for 3.1 from the pull requests merged since 3.0.
+Group them into features and fixes; leave the upgrade guide out.</p></div></li>
+            <li class="entry"><div class="head"><span class="kind">Answered</span><span class="by"><span class="face tiny" style="background:var(--lilac)"><svg><use href="#f1"/></svg></span>Bob</span><time>Dec 3, 2026, 1:55 PM</time></div><div class="words well"><p class="asked">Two of the pull requests were reverted. Should the notes name them?</p><p>No: leave out anything that was reverted.</p></div></li>
+            <li class="entry"><div class="head"><span class="kind">Said</span><span class="by"><span class="face tiny" style="background:var(--lilac)"><svg><use href="#f1"/></svg></span>Bob</span><time>Dec 3, 2026, 1:58 PM</time></div><div class="words well"><p>Put the breaking changes first.</p></div></li>
+            <li class="entry"><div class="head"><span class="kind">Allowed</span><span class="by"><span class="face tiny" style="background:var(--lilac)"><svg><use href="#f1"/></svg></span>Bob</span><time>Dec 3, 2026, 2:01 PM</time></div><div class="words well"><p>Bash gh pr list --state merged --search "merged:&gt;2026-10-01"</p></div></li>
+          </ol>
+        </section>
+    </div>
+  </div>
+</div>
+
+<div class="label">42 · The same receipt from the sender's side, on a window 420px wide: it fills the window, the numbers above what the agent was given; the receiver's line under "from"</div>
+<div class="screen" style="width:420px;height:800px">
+  <div class="main wide"></div>
+  <div class="box sticker receipt-box" role="dialog" aria-label="Receipt">
+    <div class="top"><h2>Receipt</h2><span class="sq small sticker press" title="Copy as JSON" aria-label="Copy as JSON"><svg class="i"><use href="#copy"/></svg></span><span class="sq small sticker press" title="Close" aria-label="Close"><svg class="i"><use href="#x"/></svg></span></div>
+    <div class="middle parts">
+        <section class="receipt" aria-label="The numbers"><div class="paper">
+          <p class="what">Write the release notes for 3.1</p>
+          <div class="when">Dec 3, 2026, 2:05 PM</div>
+          <div class="rule"></div>
+          <div class="line"><span class="k">Agent</span><span class="lead"></span><span class="v">Claude Code</span></div>
+          <div class="line"><span class="k">Model</span><span class="lead"></span><span class="v">haiku</span></div>
+          <div class="line"><span class="k">Worked</span><span class="lead"></span><span class="v">1 min 12 s</span></div>
+          <div class="line"><span class="k">Start to end</span><span class="lead"></span><span class="v">14 min</span></div>
+          <div class="line"><span class="k">Turns</span><span class="lead"></span><span class="v">3</span></div>
+          <div class="line"><span class="k">Tokens in</span><span class="lead"></span><span class="v">48,210</span></div>
+          <div class="line"><span class="k">Tokens out</span><span class="lead"></span><span class="v">2,115</span></div>
+          <div class="rule"></div>
+          <div class="line"><span class="k"><svg class="i"><use href="#clip"/></svg>file</span><span class="lead"></span><span class="v held"><svg class="i"><use href="#check"/></svg></span></div>
+          <div class="line handed"><span class="k"><svg class="i"><use href="#clip"/></svg><span>release-notes.md</span></span></div>
+          <div class="rule"></div>
+          <div class="total"><div class="line"><span class="k">Cost</span><span class="lead"></span><span class="v">$0.06</span></div><span class="badge done"><span class="words">Done</span></span></div>
+          <span class="by">from Bob</span>
+          <div class="said"><p>The notes are in the file; the upgrade guide still needs a person.</p></div>
+        </div></section>
+        <section class="given" aria-label="What the agent was given">
+          <h3 class="cap">What the agent was given</h3>
+          <ol class="entries">
+            <li class="entry"><div class="head"><span class="kind">Prompt as sent</span><span class="by"><span class="face tiny" style="background:var(--pink)"><svg><use href="#f3"/></svg></span>Mo</span><time>Dec 3, 2026, 1:40 PM</time></div><div class="words well"><p>Write the release notes for 3.1 from the pull requests merged since 3.0.</p></div></li>
+            <li class="entry"><div class="head"><span class="kind">Prompt as run</span><span class="by"><span class="face tiny" style="background:var(--lilac)"><svg><use href="#f1"/></svg></span>Bob</span><time>Dec 3, 2026, 1:51 PM</time></div><div class="words well"><p>Write the release notes for 3.1 from the pull requests merged since 3.0.
+Group them into features and fixes; leave the upgrade guide out.</p></div></li>
+            <li class="entry"><div class="head"><span class="kind">Answered</span><span class="by"><span class="face tiny" style="background:var(--lilac)"><svg><use href="#f1"/></svg></span>Bob</span><time>Dec 3, 2026, 1:55 PM</time></div><div class="words well"><p class="asked">Two of the pull requests were reverted. Should the notes name them?</p><p>No: leave out anything that was reverted.</p></div></li>
+            <li class="entry"><div class="head"><span class="kind">Said</span><span class="by"><span class="face tiny" style="background:var(--lilac)"><svg><use href="#f1"/></svg></span>Bob</span><time>Dec 3, 2026, 1:58 PM</time></div><div class="words well"><p>Put the breaking changes first.</p></div></li>
+            <li class="entry"><div class="head"><span class="kind">Allowed</span><span class="by"><span class="face tiny" style="background:var(--lilac)"><svg><use href="#f1"/></svg></span>Bob</span><time>Dec 3, 2026, 2:01 PM</time></div><div class="words well"><p>Bash gh pr list --state merged --search "merged:&gt;2026-10-01"</p></div></li>
+          </ol>
+        </section>
+    </div>
+  </div>
+</div>
 
 </body>
 </html>
