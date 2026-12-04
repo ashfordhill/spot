@@ -4,6 +4,7 @@ import { DatabaseSync } from "node:sqlite";
 import {
   type AskLine,
   defaultSettings,
+  Handled,
   type LogKind,
   type LogLine,
   type ProofKind,
@@ -22,6 +23,8 @@ import type { Named } from "./proofs.ts";
  * - `asks`: the "ask my agent" transcript of a task, numbered by `seq`; `session`, `agent` and
  *   `folder` are kept on the lines the agent wrote, so the next question carries the session on.
  * - `settings`: one row a key of `Settings`, the value as JSON.
+ * - `handled` (unit S16): the tasks I sent back or passed on, one row a task (`Handled`). A
+ *   `desk.db` made before has none: the table is made empty when it opens.
  */
 
 const schema = `
@@ -58,6 +61,15 @@ const schema = `
   CREATE TABLE IF NOT EXISTS settings (
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS handled (
+    task_id TEXT PRIMARY KEY,
+    title TEXT NOT NULL,
+    from_id TEXT NOT NULL,
+    what TEXT NOT NULL,
+    to_id TEXT,
+    reason TEXT,
+    at TEXT NOT NULL
   );
 `;
 
@@ -258,6 +270,51 @@ export class Store {
       .get(taskId);
     if (!row) return null;
     return { session: String(row.session), agent: String(row.agent), folder: String(row.folder) };
+  }
+
+  // ── handled: the tasks I sent back or passed on ──────────────────────────
+
+  /** Keeps what I did with a task, in place of what I did with it before. */
+  putHandled(record: Handled): void {
+    this.db
+      .prepare(
+        `INSERT INTO handled (task_id, title, from_id, what, to_id, reason, at) VALUES (?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT (task_id) DO UPDATE SET title = excluded.title, from_id = excluded.from_id,
+           what = excluded.what, to_id = excluded.to_id, reason = excluded.reason, at = excluded.at`,
+      )
+      .run(
+        record.taskId,
+        record.title,
+        record.from,
+        record.what,
+        record.to,
+        record.reason,
+        record.at,
+      );
+  }
+
+  /** Every task I sent back or passed on, newest first. A row that no longer reads is left out. */
+  handled(): Handled[] {
+    return this.db
+      .prepare("SELECT * FROM handled ORDER BY at DESC, rowid DESC")
+      .all()
+      .flatMap((row) => {
+        const record = Handled.safeParse({
+          taskId: row.task_id,
+          title: row.title,
+          from: row.from_id,
+          what: row.what,
+          to: row.to_id ?? null,
+          reason: row.reason ?? null,
+          at: row.at,
+        });
+        return record.success ? [record.data] : [];
+      });
+  }
+
+  /** Lets the record of a task go (it is live with me again). Returns whether there was one. */
+  dropHandled(taskId: string): boolean {
+    return this.db.prepare("DELETE FROM handled WHERE task_id = ?").run(taskId).changes > 0;
   }
 
   /** Lines left open when the desk last stopped are closed: nobody is writing them now. */

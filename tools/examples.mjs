@@ -13,8 +13,12 @@
  * to Mo on its receipt, failed, stopped); and on Sent one task sent back, two waiting, one running, one done and one failed. Bob
  * ends with 1 task waiting in the inbox; 7 runs (needs input, needs a permission, waiting for a
  * proof, running, done, failed, stopped); and on Sent one task sent back, one waiting, two running
- * (one needing Ash), one done, one failed and one stopped. Both desks have the three work folders
- * saved, so a task can be run there with the real agent in two presses.
+ * (one needing Ash), one done, one failed and one stopped. Each desk's person has sent one task
+ * back and passed one on (Ash "Clean up the old feature flags" and "Update the status page copy",
+ * to Priya; Bob "Audit the S3 bucket rules" and "Find why the login page is slow", to Mo), so the
+ * Dashboard's Done holds a "Sent back" and a "Forwarded to" card from the start (unit S16). Both
+ * desks have the three work folders saved, so a task can be run there with the real agent in two
+ * presses.
  *
  * Nothing goes outside 127.0.0.1: no example that runs asks for a pull request or a link. The mark
  * that tells the scripted agent how a run goes is given as the run's model, so every prompt reads
@@ -344,6 +348,23 @@ export async function seedExamples({ hubUrl, invite, ash, bob, work }) {
     done: "Every page of the docs reads well in the dark.",
   });
 
+  /** `who` passes a task sent to them on to `to` through the desk, so the desk keeps it (S16). */
+  async function forward(who, task, to) {
+    await call(desks[who], `/api/tasks/${task.id}/pass`, {
+      method: "POST",
+      body: { to: idOf(to) },
+    });
+  }
+
+  // Mo sent Ash this one; it is Priya's work, so Ash passed it on: on Ash's Dashboard, in Done.
+  const copy = await send("Mo", "Ash", {
+    title: "Update the status page copy",
+    done: "The status page says what each state means in one plain sentence.",
+    prompt:
+      "The status page still says 'degraded' and 'partial outage' with no word on what they mean. Write one plain sentence for each.",
+  });
+  await forward("Ash", copy, "Priya");
+
   // ── Bob's desk holds every state too ────────────────────────────────────────
 
   // Sent back to Bob by Ash, for Bob's Sent (and its spot).
@@ -363,6 +384,15 @@ export async function seedExamples({ hubUrl, invite, ash, bob, work }) {
     (sent) => sent.some((t) => t.id === flags.id && t.status === "rejected"),
     WAIT,
   );
+
+  // Priya sent Bob this one; Mo knows the login code, so Bob passed it on: on Bob's Dashboard.
+  const login = await send("Priya", "Bob", {
+    title: "Find why the login page is slow",
+    done: "The reason the login page takes four seconds is written down, with a fix to try.",
+    prompt:
+      "The login page takes about four seconds to show since last week. Find out why and say what would fix it.",
+  });
+  await forward("Bob", login, "Mo");
 
   // Runs on Bob's desk that need him, and one he stopped: from Priya and Mo, through the hub.
   async function runOnBobFrom(from, task, where, mark, permission) {

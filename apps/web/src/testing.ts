@@ -28,6 +28,7 @@ export const deskState = (me: Person | null, more: Partial<DeskState> = {}): Des
   hub: { url: me ? "http://127.0.0.1:4500" : null, connected: Boolean(me) },
   people: me ? [bob, ash, lady] : [],
   signals: { inbox: 0, dashboard: 0, sent: 0 },
+  handled: [],
   ...more,
 });
 

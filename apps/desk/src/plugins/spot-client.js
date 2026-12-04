@@ -89,8 +89,6 @@ function on(event, fn) {
 
 // ── faces: the same drawing as avatarSvg in @spot/core (a test keeps the two the same) ──────
 
-const inks = ["#16131f", "#1971c2", "#f08c00", "#6741d9"];
-
 function fnv1a(text) {
   let hash = 0x811c9dc5;
   for (let i = 0; i < text.length; i++) {
@@ -110,69 +108,134 @@ function mulberry32(seed) {
   };
 }
 
-const n = (value) => {
-  const rounded = Math.round(value * 100) / 100;
-  return String(rounded === 0 ? 0 : rounded);
-};
+/** Skin tones, lightest first: the skin, the shade under the chin, the mouth. */
+const skins = [
+  ["#f7dbc8", "#e9c1a8", "#b9545a"],
+  ["#efc69e", "#ddac80", "#b04d50"],
+  ["#d9a068", "#c68a52", "#9c3c3c"],
+  ["#b87a4b", "#a1653a", "#6e2a24"],
+  ["#8b5633", "#744528", "#3d1c15"],
+  ["#6a442b", "#573722", "#2a1410"],
+];
 
-function catmullRom(points) {
-  const at = (i) => points[Math.max(0, Math.min(points.length - 1, i))];
-  const first = at(0);
-  let d = `M${n(first.x)} ${n(first.y)}`;
-  for (let i = 0; i < points.length - 1; i++) {
-    const [p0, p1, p2, p3] = [at(i - 1), at(i), at(i + 1), at(i + 2)];
-    const c1 = { x: p1.x + (p2.x - p0.x) / 6, y: p1.y + (p2.y - p0.y) / 6 };
-    const c2 = { x: p2.x - (p3.x - p1.x) / 6, y: p2.y - (p3.y - p1.y) / 6 };
-    d += `C${n(c1.x)} ${n(c1.y)} ${n(c2.x)} ${n(c2.y)} ${n(p2.x)} ${n(p2.y)}`;
-  }
-  return d;
+/** Hair colours: the hair, and the brows (a little darker, so they show on any skin). */
+const hairColours = [
+  ["#26201e", "#26201e"],
+  ["#4d3122", "#3b2418"],
+  ["#7c512c", "#5a3a1f"],
+  ["#a5462c", "#7a3221"],
+  ["#e3bc5f", "#9c7832"],
+  ["#bdb8b2", "#7e7973"],
+];
+
+const shirts = ["#3b5bdb", "#0b7285", "#862e9c", "#c2255c", "#343a40", "#2b8a3e"];
+
+const hairs = ["bald", "shaved", "short", "fringe", "side", "long", "curly", "bun", "afro"];
+
+const mouths = ["smile", "grin", "small", "flat"];
+
+const pick = (list, random) => list[Math.floor(random() * list.length)] ?? list[0];
+const index = (length, random) => Math.floor(random() * length);
+
+/** Each part of the face, chosen from the seed (`mulberry32(fnv1a(seed))`), in this order. */
+function faceParts(seed) {
+  const random = mulberry32(fnv1a(seed));
+  return {
+    skin: index(skins.length, random),
+    hair: pick(hairs, random),
+    hairColour: index(hairColours.length, random),
+    shirt: index(shirts.length, random),
+    mouth: pick(mouths, random),
+    glasses: random() < 0.25,
+    beard: random() < 0.25,
+    earrings: random() < 0.25,
+  };
 }
 
+const EYE = "#231b22";
+const GOLD = "#f2c14e";
+
+const path = (d, fill) => `<path d="${d}" fill="${fill}"/>`;
+const circle = (cx, cy, r, fill) => `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${fill}"/>`;
+
+/** Hair that falls behind the head and shoulders. */
+const hairBehind = {
+  long: "M10.2 31.5C9.4 22 9.2 6.8 20 6.8S30.6 22 29.8 31.5Z",
+  bun: "M20 2.4a3.8 3.8 0 1 0 0.01 0Z",
+  afro: "M20 3.2a11.4 11.4 0 1 0 0.01 0Z",
+};
+
+/** Hair on top of the head, over the forehead. */
+const hairFront = {
+  bald: [],
+  shaved: [
+    "M12.6 17C12.5 11.5 15.7 8.5 20 8.5S27.5 11.5 27.4 17C26.6 13.7 24.2 11.8 20 11.8S13.4 13.7 12.6 17Z",
+  ],
+  short: [
+    "M12.2 19C11.4 10.2 15.2 6.8 20 6.8S28.6 10.2 27.8 19H27.2C27 15.4 26.1 13.4 24.7 12.3C22 13.6 17.5 13.4 15 12.1C13.7 13.4 13 15.5 12.8 19Z",
+  ],
+  fringe: [
+    "M12 20.5C11.2 10 15 6.6 20 6.6S28.8 10 28 20.5H27.2C27.2 17.4 26.8 15.2 26 13.9H14C13.2 15.2 12.8 17.4 12.8 20.5Z",
+  ],
+  side: [
+    "M12.3 18.8C11.4 9.8 15.6 6.2 21 6.4C26.4 6.6 28.9 10.6 27.7 18.8C27.2 15.2 26.4 13.2 25 12.3C21.4 12.6 17 11.6 14.6 10.2C13.4 12.2 12.7 15 12.3 18.8Z",
+  ],
+  long: [
+    "M12.4 21C11.8 10.6 15.2 7 20 7S28.2 10.6 27.6 21C27 15.2 24.4 11.8 20 10.9C15.6 11.8 13 15.2 12.4 21Z",
+  ],
+  curly: [
+    "M12.4 17C12.2 11 15.4 8.4 20 8.4S27.8 11 27.6 17C26.4 13.6 24 12.4 20 12.6S13.6 13.6 12.4 17Z",
+    "M12.6 13.4a3 3 0 1 0 0.01 0ZM13.1 9a3.1 3.1 0 1 0 0.01 0ZM15.6 5.7a3.2 3.2 0 1 0 0.01 0ZM19.8 4.2a3.3 3.3 0 1 0 0.01 0ZM24 5.2a3.2 3.2 0 1 0 0.01 0ZM26.8 8.5a3.1 3.1 0 1 0 0.01 0ZM27.4 12.9a3 3 0 1 0 0.01 0Z",
+  ],
+  bun: [
+    "M12.5 17.4C12.2 11 15.6 7.8 20 7.8S27.8 11 27.5 17.4C26.6 13.6 24 11.8 20 11.8S13.4 13.6 12.5 17.4Z",
+  ],
+  afro: [
+    "M12.6 17.2C12.8 12.4 15.6 10.2 20 10.2S27.2 12.4 27.4 17.2C26.2 14.6 23.8 13.2 20 13.2S13.8 14.6 12.6 17.2Z",
+  ],
+};
+
+const mouthOf = {
+  smile: "M17.3 21.9H22.7C22.5 24.4 21.4 25.3 20 25.3S17.5 24.4 17.3 21.9Z",
+  grin: "M17.6 22.3C19.2 23.5 20.8 23.5 22.4 22.3C22.2 23.9 21.2 24.6 20 24.6S17.8 23.9 17.6 22.3Z",
+  small: "M20 21.9a1.3 1.1 0 1 0 0.01 0Z",
+  flat: "M18.1 22.6H21.9a0.6 0.6 0 0 1 0 1.2H18.1a0.6 0.6 0 0 1 0-1.2Z",
+};
+
+const BEARD =
+  "M12.7 18.4C12.8 25.8 16 29 20 29S27.2 25.8 27.3 18.4C26.5 21.4 25.3 23.3 23.6 24C22.2 22.6 21.1 22.3 20 22.3S17.8 22.6 16.4 24C14.7 23.3 13.5 21.4 12.7 18.4Z";
+const GLASSES =
+  "M14.15 18.2a2.75 2.75 0 1 0 5.5 0a2.75 2.75 0 1 0-5.5 0ZM14.95 18.2a1.95 1.95 0 1 0 3.9 0a1.95 1.95 0 1 0-3.9 0ZM20.35 18.2a2.75 2.75 0 1 0 5.5 0a2.75 2.75 0 1 0-5.5 0ZM21.15 18.2a1.95 1.95 0 1 0 3.9 0a1.95 1.95 0 1 0-3.9 0ZM19.5 17.7H20.5V18.6H19.5Z";
+
+/** The inside of a 40×40 SVG: the portrait, to sit in a circle of the person's colour. */
 function face(avatar) {
-  const random = mulberry32(fnv1a(avatar.seed));
-  const between = (low, high) => low + random() * (high - low);
-  const ink = inks[Math.floor(random() * inks.length)] ?? inks[0];
-  const dot = (x, y, r) =>
-    `<circle cx="${n(x)}" cy="${n(y)}" r="${n(r)}" fill="${ink}" stroke="none"/>`;
+  const face = faceParts(avatar.seed);
+  const [skin, shade, lips] = skins[face.skin] ?? skins[0];
+  const [hair, brow] = hairColours[face.hairColour] ?? hairColours[0];
   const parts = [];
-
-  if (random() < 0.3) {
-    const start = { x: between(11, 13), y: between(22, 24) };
-    const end = { x: between(27, 29), y: between(21, 23) };
-    const bow = between(4, 8);
-    const control = { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 + 2 * bow };
-    parts.push(
-      `<path d="M${n(start.x)} ${n(start.y)}Q${n(control.x)} ${n(control.y)} ${n(end.x)} ${n(end.y)}"/>`,
-    );
-    const eyes = [
-      { x: between(14, 16), y: between(14, 16) },
-      { x: between(24, 26), y: between(13, 15) },
-    ];
-    const wink = random() < 0.35 ? (random() < 0.5 ? 0 : 1) : -1;
-    eyes.forEach((eye, i) => {
-      parts.push(
-        i === wink
-          ? `<path d="M${n(eye.x - 1.5)} ${n(eye.y - 1)}L${n(eye.x + 1.5)} ${n(eye.y + 1)}"/>`
-          : dot(eye.x, eye.y, 1.8),
-      );
-    });
-  } else {
-    const count = 6 + Math.floor(random() * 3);
-    const points = [];
-    for (let i = 0; i < count; i++) {
-      const angle = (i / count) * Math.PI * 2 * 1.6 + random() * 0.8;
-      const distance = 5 + random() * 10;
-      points.push({ x: 20 + Math.cos(angle) * distance, y: 21 + Math.sin(angle) * distance });
-    }
-    parts.push(`<path d="${catmullRom(points)}"/>`);
-    if (random() < 0.45) {
-      const angle = Math.PI + random() * Math.PI;
-      const distance = between(11, 14);
-      parts.push(dot(20 + Math.cos(angle) * distance, 20 + Math.sin(angle) * distance, 2.6));
-    }
-  }
-
-  return `<g fill="none" stroke="${ink}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${parts.join("")}</g>`;
+  const behind = hairBehind[face.hair];
+  if (behind) parts.push(path(behind, hair));
+  // Neck, shoulders in a shirt, the neck's opening.
+  parts.push(path("M16.7 22H23.3V30H16.7Z", shade));
+  parts.push(
+    path("M3.6 41C4 32.6 10.4 28.6 20 28.6S36 32.6 36.4 41Z", shirts[face.shirt] ?? "#343a40"),
+  );
+  parts.push(path("M16.7 28.6L20 32.4L23.3 28.6Z", shade));
+  // Ears, earrings, the head.
+  parts.push(circle(12.8, 18.4, 2, skin), circle(27.2, 18.4, 2, skin));
+  if (face.earrings) parts.push(circle(12.6, 21.3, 1, GOLD), circle(27.4, 21.3, 1, GOLD));
+  parts.push(`<ellipse cx="20" cy="17.6" rx="7.4" ry="8.6" fill="${skin}"/>`);
+  if (face.beard) parts.push(path(BEARD, hair));
+  for (const d of hairFront[face.hair]) parts.push(path(d, hair));
+  // Brows, eyes, glasses, the mouth.
+  parts.push(
+    `<path d="M15 15.2a0.6 0.6 0 0 1 0.6-0.6H18.2a0.6 0.6 0 0 1 0 1.2H15.6a0.6 0.6 0 0 1-0.6-0.6ZM21.2 15.2a0.6 0.6 0 0 1 0.6-0.6H24.4a0.6 0.6 0 0 1 0 1.2H21.8a0.6 0.6 0 0 1-0.6-0.6Z" fill="${brow}"/>`,
+  );
+  parts.push(circle(16.9, 18.2, 1.25, EYE), circle(23.1, 18.2, 1.25, EYE));
+  if (face.glasses) parts.push(`<path d="${GLASSES}" fill="${EYE}" fill-rule="evenodd"/>`);
+  parts.push(path(mouthOf[face.mouth], lips));
+  // A little larger than drawn, so the face reads at 28px; the circle it sits in cuts the rest.
+  return `<g stroke="none" transform="matrix(1.1 0 0 1.1 -2 -2.3)">${parts.join("")}</g>`;
 }
 
 export const spot = {

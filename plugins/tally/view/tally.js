@@ -43,7 +43,7 @@ function icon(name) {
   return svg;
 }
 
-/** A person's face: their drawing in a circle of their colour. */
+/** A person's face: their portrait in a circle of their colour. */
 function face(avatar) {
   const circle = el("span", "face");
   circle.style.background = `var(--${avatar.colour})`;

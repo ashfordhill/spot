@@ -143,6 +143,7 @@ describe("joining", () => {
       hub: { url: hubUrl, connected: true },
       people: [ash.me],
       signals: { inbox: 0, dashboard: 0, sent: 0 },
+      handled: [],
     });
     const config = JSON.parse(readFileSync(join(root, "desk-1", "config.json"), "utf8"));
     expect(config).toEqual({ hubUrl, token: expect.stringMatching(/^[0-9a-f]{64}$/), me: ash.me });
@@ -197,6 +198,7 @@ describe("before joining", () => {
       hub: { url: null, connected: false },
       people: [],
       signals: { inbox: 0, dashboard: 0, sent: 0 },
+      handled: [],
     });
     const routes: [Method, string, object?][] = [
       ["PATCH", "/api/me", { name: "Ash" }],
@@ -537,14 +539,131 @@ describe("passing a task on", () => {
       },
     ).catch(() => {});
     await call(ash.desk, "POST", `/api/tasks/${task.id}/pass`, { to: bob.me.id });
-    await eventually(() => expect(seen.map((s) => s.event)).toEqual(["task", "state"]));
-    // The hub's own word of it comes after the answer and changes nothing more.
+    const told = (s: { data: unknown }) =>
+      (s.data as DeskState).handled?.some((h) => h.taskId === task.id) ?? false;
+    await eventually(() => expect(seen.some(told)).toBe(true));
+    // Whichever comes first, the hub's own word of it or its answer, nothing more is told after.
     await new Promise((resolve) => setTimeout(resolve, 200));
     stop.abort();
     await read;
-    expect(seen.map((s) => s.event)).toEqual(["task", "state"]);
+    // The task first; then the state, once or (when the hub's word came before its answer) twice,
+    // the last with the record of the pass (unit S16).
+    const names = seen.map((s) => s.event);
+    expect(names[0]).toBe("task");
+    expect(names.slice(1).every((name) => name === "state")).toBe(true);
+    expect(names.length === 2 || names.length === 3).toBe(true);
     expect(seen[0]?.data).toMatchObject({ id: task.id, to: bob.me.id });
-    expect(seen[1]?.data).toMatchObject({ signals: { inbox: 0 } });
+    expect(seen.at(-1)?.data).toMatchObject({
+      signals: { inbox: 0 },
+      handled: [{ taskId: task.id, what: "forwarded", to: bob.me.id }],
+    });
+  });
+});
+
+describe("handled: the tasks I sent back or passed on (unit S16)", () => {
+  const handled = async (who: Who) =>
+    (await call(who.desk, "GET", "/api/handled")).json<DeskState["handled"]>();
+
+  it("keeps a send-back, with my reason, until the task is revised and back with me", async () => {
+    const ash = await joined("Ash");
+    const bob = await joined("Bob");
+    const task = await send(bob, ash);
+    await eventually(async () => expect(ids(await box(ash, "inbox"))).toEqual([task.id]));
+    expect(await handled(ash)).toEqual([]);
+
+    const res = await call(ash.desk, "POST", `/api/tasks/${task.id}/reject`, {
+      reason: "Which routes? Name them.",
+    });
+    expect(res.statusCode).toBe(200);
+    const at = res.json<Task>().events.at(-1)?.at;
+    const record = {
+      taskId: task.id,
+      title: task.title,
+      from: bob.me.id,
+      what: "sent-back",
+      to: null,
+      reason: "Which routes? Name them.",
+      at,
+    };
+    expect(await handled(ash)).toEqual([record]);
+    expect((await state(ash)).handled).toEqual([record]);
+    // Bob's desk keeps nothing: he did not handle it.
+    expect(await handled(bob)).toEqual([]);
+
+    // Revised and sent again: back in Ash's inbox, so live with her again.
+    const revised = await call(bob.desk, "POST", `/api/tasks/${task.id}/revise`, {
+      ...taskBody(ash, { title: "Rate limits on /feed and /feed/new" }),
+    });
+    expect(revised.statusCode).toBe(200);
+    await eventually(async () => {
+      expect(ids(await box(ash, "inbox"))).toEqual([task.id]);
+      expect(await handled(ash)).toEqual([]);
+      expect((await state(ash)).handled).toEqual([]);
+    });
+  });
+
+  it("keeps a pass, with who it went to, until the task is passed back to me", async () => {
+    const ash = await joined("Ash");
+    const bob = await joined("Bob");
+    const cleo = await joined("Cleo");
+    const task = await send(cleo, ash);
+    await eventually(async () => expect(ids(await box(ash, "inbox"))).toEqual([task.id]));
+
+    const res = await call(ash.desk, "POST", `/api/tasks/${task.id}/pass`, { to: bob.me.id });
+    const at = res.json<Task>().events.at(-1)?.at;
+    expect(await handled(ash)).toEqual([
+      {
+        taskId: task.id,
+        title: task.title,
+        from: cleo.me.id,
+        what: "forwarded",
+        to: bob.me.id,
+        reason: null,
+        at,
+      },
+    ]);
+    // The hub no longer lets Ash read it; her desk's record is all she has.
+    expectError(await call(ash.desk, "GET", `/api/tasks/${task.id}`), 404);
+
+    // Bob passes it back: live with Ash again.
+    await eventually(async () => expect(ids(await box(bob, "inbox"))).toEqual([task.id]));
+    await call(bob.desk, "POST", `/api/tasks/${task.id}/pass`, { to: ash.me.id });
+    expect((await handled(bob)).map((h) => [h.what, h.to])).toEqual([["forwarded", ash.me.id]]);
+    await eventually(async () => {
+      expect(ids(await box(ash, "inbox"))).toEqual([task.id]);
+      expect(await handled(ash)).toEqual([]);
+    });
+  });
+
+  it("are kept across a restart of the desk, newest first", async () => {
+    const ash = await joined("Ash");
+    const bob = await joined("Bob");
+    const cleo = await joined("Cleo");
+    const first = await send(cleo, ash, { title: "First" });
+    const second = await send(cleo, ash, { title: "Second" });
+    await eventually(async () => expect((await box(ash, "inbox")).length).toBe(2));
+    await call(ash.desk, "POST", `/api/tasks/${first.id}/reject`, { reason: "Not mine." });
+    await call(ash.desk, "POST", `/api/tasks/${second.id}/pass`, { to: bob.me.id });
+    const before = await handled(ash);
+    expect(before.map((h) => h.title)).toEqual(["Second", "First"]);
+
+    const home = join(root, "desk-1");
+    await ash.desk.close();
+    desks.splice(desks.indexOf(ash.desk), 1);
+    const again = await buildDesk({ home, webDist: join(root, "no-screens"), hubRetryMs: 100 });
+    desks.push(again);
+    expect((await call(again, "GET", "/api/handled")).json()).toEqual(before);
+    await eventually(async () => {
+      const now = (await call(again, "GET", "/api/state")).json<DeskState>();
+      expect(now.hub.connected).toBe(true);
+      expect(now.handled).toEqual(before);
+    });
+  });
+
+  it("are none before joining", async () => {
+    const desk = await newDesk();
+    expect((await call(desk, "GET", "/api/handled")).json()).toEqual([]);
+    expect((await call(desk, "GET", "/api/state")).json<DeskState>().handled).toEqual([]);
   });
 });
 

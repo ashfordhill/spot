@@ -171,6 +171,28 @@ export const Task = z.object({
 });
 export type Task = z.infer<typeof Task>;
 
+// ── what I did with a task that is no longer mine (unit S16) ─────────────────
+
+export const HandledWhat = z.enum(["sent-back", "forwarded"]);
+export type HandledWhat = z.infer<typeof HandledWhat>;
+
+/**
+ * The desk's own record of a task I sent back or passed on (unit S16), so it stays on my
+ * Dashboard: the hub no longer lets me read a task I passed on. `to`: who I passed it to (null for
+ * a send-back); `reason`: why I sent it back (null for a pass); `at`: when I did it. It goes when
+ * the task comes back into my inbox.
+ */
+export const Handled = z.object({
+  taskId: id,
+  title: Title,
+  from: id,
+  what: HandledWhat,
+  to: id.nullable(),
+  reason: z.string().nullable(),
+  at: time,
+});
+export type Handled = z.infer<typeof Handled>;
+
 // ── the hub's request bodies (design section 5) ─────────────────────────────
 
 /** `avatar` may be left out: the hub then draws the default face for the name. */
@@ -392,6 +414,8 @@ export const DeskState = z.object({
   hub: z.object({ url: z.string().nullable(), connected: z.boolean() }),
   people: z.array(Person),
   signals: Signals,
+  /** The tasks I sent back or passed on (unit S16), newest first: `GET /api/handled`. */
+  handled: z.array(Handled).default([]),
 });
 export type DeskState = z.infer<typeof DeskState>;
 

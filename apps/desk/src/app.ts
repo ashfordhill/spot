@@ -30,6 +30,7 @@ import { type Config, readConfig, writeConfig } from "./config.ts";
 import { HttpError, parse } from "./errors.ts";
 import { Events } from "./events.ts";
 import { checkFolders, listFolders } from "./folders.ts";
+import { backWithMe, handledOf } from "./handled.ts";
 import { HubClient, HubLink } from "./hub-client.ts";
 import { Mirror } from "./mirror.ts";
 import { Plugins } from "./plugins/loader.ts";
@@ -115,6 +116,7 @@ export async function buildDesk(options: DeskOptions): Promise<FastifyInstance> 
         dashboard: runs.signal(),
         sent: config ? mirror.sent(me).filter((task) => task.status === "rejected").length : 0,
       },
+      handled: config ? store.handled() : [],
     };
   };
 
@@ -135,10 +137,23 @@ export async function buildDesk(options: DeskOptions): Promise<FastifyInstance> 
   const took = (task: Task): Task => {
     const me = config?.me.id;
     const mine = !me || task.from === me || task.to === me;
-    if (mine ? mirror.putTask(task) : mirror.dropTask(task.id)) {
-      events.emit("task", task);
-      publish();
-    }
+    const changed = mine ? mirror.putTask(task) : mirror.dropTask(task.id);
+    // One I sent back or passed on that is back in my inbox is live with me again: its record goes.
+    const back = me !== undefined && backWithMe(task, me) && store.dropHandled(task.id);
+    if (changed) events.emit("task", task);
+    if (changed || back) publish();
+    return task;
+  };
+
+  /**
+   * Keeps the record of my send-back or pass (unit S16) from the hub's answer, then the task: the
+   * screens hear of the task leaving my inbox and of its card on my Dashboard together.
+   */
+  const handledNow = (task: Task): Task => {
+    const record = config ? handledOf(task, config.me.id) : null;
+    if (record) store.putHandled(record);
+    took(task);
+    publish();
     return task;
   };
 
@@ -205,6 +220,9 @@ export async function buildDesk(options: DeskOptions): Promise<FastifyInstance> 
           for (const task of tasks) if (mirror.putTask(task)) events.emit("task", task);
           // One passed on from me while the link was down is no longer listed: let it go.
           mirror.keepTasks(tasks.map((task) => task.id));
+          // One I sent back or passed on that came back to me meanwhile is live with me again.
+          const me = config?.me.id;
+          for (const task of tasks) if (me && backWithMe(task, me)) store.dropHandled(task.id);
           publish();
           // Runs the hub missed while the link was down are told now.
           runs.resync();
@@ -293,6 +311,9 @@ export async function buildDesk(options: DeskOptions): Promise<FastifyInstance> 
 
   app.get("/api/state", async () => state());
 
+  // The tasks I sent back or passed on, newest first (unit S16); also in the state.
+  app.get("/api/handled", async () => (config ? store.handled() : []));
+
   app.post("/api/join", async (request) => {
     if (config || joining) throw new HttpError(409, "already joined");
     const { hubUrl, ...body } = parse(DeskJoinBody, request.body);
@@ -351,13 +372,15 @@ export async function buildDesk(options: DeskOptions): Promise<FastifyInstance> 
       took(await hub().withdraw(request.params.id)),
     );
 
+    // Sent back: the desk keeps its own record of it (unit S16), for my Dashboard.
     joined.post<WithId>("/api/tasks/:id/reject", async (request) =>
-      took(await hub().reject(request.params.id, parse(RejectBody, request.body))),
+      handledNow(await hub().reject(request.params.id, parse(RejectBody, request.body))),
     );
 
-    // The receiver hands a waiting task to someone else: passed on to the hub.
+    // The receiver hands a waiting task to someone else: passed on to the hub. The desk keeps its
+    // own record of it (unit S16): the hub no longer lets me read it.
     joined.post<WithId>("/api/tasks/:id/pass", async (request) =>
-      took(await hub().pass(request.params.id, parse(PassBody, request.body))),
+      handledNow(await hub().pass(request.params.id, parse(PassBody, request.body))),
     );
 
     // The receiver's one line to the sender once the run has ended: passed on to the hub.

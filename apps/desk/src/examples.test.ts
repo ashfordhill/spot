@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Run, Task } from "@spot/core";
+import type { Handled, Run, Task } from "@spot/core";
 import { buildHub } from "@spot/hub";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -201,5 +201,22 @@ describe("the demo's examples", () => {
     );
     const state = await get<{ signals: Record<string, number> }>(bobUrl, "/api/state");
     expect(state.signals).toEqual({ inbox: 1, dashboard: 4, sent: 1 });
+  });
+
+  it("give each desk one task its person sent back and one they passed on (unit S16)", async () => {
+    const people = await get<{ people: { id: string; name: string }[] }>(ashUrl, "/api/state");
+    const named = (id: string | null) => people.people.find((p) => p.id === id)?.name ?? id;
+    for (const [url, back, passed, to] of [
+      [ashUrl, "Clean up the old feature flags", "Update the status page copy", "Priya"],
+      [bobUrl, "Audit the S3 bucket rules", "Find why the login page is slow", "Mo"],
+    ] as const) {
+      const handled = await get<Handled[]>(url, "/api/handled");
+      const byWhat = [...handled].sort((a, b) => a.what.localeCompare(b.what));
+      expect(byWhat.map((h) => [h.title, h.what, named(h.to)])).toEqual([
+        [passed, "forwarded", to],
+        [back, "sent-back", null],
+      ]);
+      expect(byWhat[1]?.reason).toBeTruthy();
+    }
   });
 });

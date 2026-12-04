@@ -50,3 +50,65 @@ describe("a run kept before unit S12", () => {
     });
   });
 });
+
+describe("handled: the tasks I sent back or passed on (unit S16)", () => {
+  it("a desk.db made before has none, and keeps them once it has", () => {
+    // The tables as they were before unit S16: no `handled`.
+    const db = new DatabaseSync(join(home, "desk.db"));
+    db.exec(`
+      CREATE TABLE runs (id TEXT PRIMARY KEY, task_id TEXT NOT NULL, state TEXT NOT NULL,
+        session TEXT, body TEXT NOT NULL, memo TEXT NOT NULL DEFAULT '{}', started_at TEXT NOT NULL);
+      CREATE TABLE run_log (run_id TEXT NOT NULL, seq INTEGER NOT NULL, at TEXT NOT NULL,
+        kind TEXT NOT NULL, text TEXT NOT NULL, PRIMARY KEY (run_id, seq));
+      CREATE TABLE asks (task_id TEXT NOT NULL, seq INTEGER NOT NULL, at TEXT NOT NULL,
+        who TEXT NOT NULL, text TEXT NOT NULL, open INTEGER NOT NULL, session TEXT, agent TEXT,
+        folder TEXT, PRIMARY KEY (task_id, seq));
+      CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+    `);
+    db.close();
+
+    const store = new Store(home);
+    expect(store.handled()).toEqual([]);
+    const back = {
+      taskId: "t-1",
+      title: "Clean up the old feature flags",
+      from: "bob",
+      what: "sent-back" as const,
+      to: null,
+      reason: "Which flags? Name them.",
+      at: "2026-12-03T14:05:00.000Z",
+    };
+    const passed = {
+      taskId: "t-2",
+      title: "Bump the SDK to 4.2",
+      from: "mo",
+      what: "forwarded" as const,
+      to: "priya",
+      reason: null,
+      at: "2026-12-03T15:00:00.000Z",
+    };
+    store.putHandled(back);
+    store.putHandled(passed);
+    store.close();
+
+    // Kept: newest first.
+    const again = new Store(home);
+    expect(again.handled()).toEqual([passed, back]);
+    // Done again: the later record takes the place of the first.
+    again.putHandled({
+      ...back,
+      what: "forwarded",
+      to: "mo",
+      reason: null,
+      at: "2026-12-03T16:00:00.000Z",
+    });
+    expect(again.handled().map((h) => [h.taskId, h.what])).toEqual([
+      ["t-1", "forwarded"],
+      ["t-2", "forwarded"],
+    ]);
+    expect(again.dropHandled("t-1")).toBe(true);
+    expect(again.dropHandled("t-1")).toBe(false);
+    expect(again.handled()).toEqual([passed]);
+    again.close();
+  });
+});
