@@ -286,3 +286,6 @@
   border-radius: var(--r-box);
   font-family: var(--font-mono);
 }
+[data-theme="dark"] .receipt .total .line {
+  font-family: var(--font-mono);
+}

@@ -1374,3 +1374,124 @@ For the next person
 - The mock's board screens were written by `/tmp/s16/drive/mock.py`; to change them again, edit the
   HTML or write the cards the same way (the app's markup).
 - Open: follow-ups 13 to 44 (39 to 44 are mine), question 1 to 4.
+
+## 2026-12-03 · S16b: the dark theme, calm and professional, with character
+
+Judged against the owner's two complaints (`.docs/visual/2026-12-03-s16b-beside.png`: the light
+redesign, this dark theme, S15's, side by side on the Dashboard at 1440×900):
+- Between them? Yes. It keeps the light redesign's structure and calm (thin lines, plain panels,
+  flat cards, quiet type) and keeps from S15 only what gave it character, in small doses: the
+  aubergine of the dark, the orange spot on what needs you, the pastels on the state tiles, badges
+  and faces. Nothing is outlined in ink, nothing has a hard shadow, nothing sinks or is turned.
+- Would a team lead show it to their team without apology? Yes: it reads as a work tool, as Linear
+  or GitHub's dark themes do; no part of it is a toy.
+- Could they tell it apart from any other dark dashboard? Yes, by the few things that are Spot's own:
+  the purple-black (not grey) dark, the orange spot as the product's mark and on every "needs you",
+  the pastel state tiles with ink icons, Space Grotesk's headings and the portraits. No token value
+  was changed after looking; both answers were yes on the first full look, so nothing was changed
+  for the judgement itself.
+
+What changed
+- `design/tokens.css` (and the copy): the dark set as the brief gives it, `--float` new (the light
+  set gets `0 2px 6px #1921390a`, the shadow its boxes had); the dark's shared rules rewritten: the
+  dot grid (1px, 24px apart), a 1px `--line-dim` line and light words on a `.sticker`, colours that
+  change over 100ms, the 2px `--line` focus ring 2px away. S15's heavier body weight and its press
+  movement are gone. The light block is untouched.
+- `design/dark.css` (and the copy) rewritten from an empty file: 291 lines, only what the dark
+  paints differently: heading weights, the rail's line and 2px accent bar, the 22px page name in the
+  light theme's line, the inbox's table body inset, the 70% shade, inset box sections and fields,
+  chips (paper, a pastel only on the icon), the chosen of a few, quiet and danger buttons at 8px,
+  faces' line, the spot on "Needs you", cards in all three views, facts parted by "·", state tiles
+  (orange for needs-you), the flat badge growing from 0.9 in 150ms, the log, Settings' wells, the
+  receipt in the mono font.
+- `apps/web/src/theme/app.css`: the words of 14 rules on a surface take `--text` where they took
+  `--ink` (one colour, #202637, in the light theme; `--ink` is now the words on a pastel), and `.box`
+  takes `--float`. Nothing else.
+- One set of rail icons again (`design/icons/`, `apps/web/src/icons/`): the four line icons, and
+  the theme's mark: `spot.svg` (the spot, new: an orange dot, no outline) in the dark, `mark.svg`
+  (the redesign's, the old light `spot.svg`) in the light. `icons/index.tsx` exports `icons` and
+  `marks`; `Rail.tsx` has no `mark` tiles and the inbox tile no `inbox` class (with its test).
+- Fonts: `@fontsource-variable/space-grotesk` and `@fontsource/ibm-plex-sans` 5.3.0 (released
+  2026-07-19), pinned, in the web app (`main.tsx`: Space Grotesk, Plex 400, 500, 600, JetBrains
+  Mono) and the desk (`/spot-tokens.css` carries Space Grotesk and Plex 400/500/600 as data); Lilita
+  One and Nunito removed with their imports; `design/fonts/` likewise for the mock.
+- Tally: its dark rules rewritten (the 22px name, the thin line on cards and faces).
+- `design/mockup.html`: the fonts, the tiles' one icon set, the spot as the dark mark (the second
+  set's symbols gone), its words in `--text`, boxes with `--float`, a short dark block for its own
+  markup (its own 2px lines are 1px in the dark). Its light theme is pixel for pixel as it was.
+- Tests (581 → 587): the icons' one folder and both marks; the dark tokens (thin, no hard shadow,
+  the new fonts); dark.css short, see-through only in its shade, its badge growing from 0.9 in
+  150ms; the sticker look gone from the dark tokens, the dark shared rules, dark.css and Tally's dark
+  rules (no Lilita or Nunito, no line of 2px or more, no `0 Npx 0` shadow, nothing turned or moved,
+  no `:active`; each of these fails on S15's files); the rail in both themes; the plugin page's
+  fonts; the e2e theme spec (the new desk colour, line icons and the spot mark, the title font).
+- Docs: design sections 3, 8, 9 and a new part of 12 (the owner's words, one line on what changed);
+  AGENTS.md's lines on the look; `docs/plugins.md` (the fonts, Tally); follow-ups 34 and 36 taken
+  out (no longer apply), 45 to 47 added; 32 pictures under 2026-12-03 (`2026-12-03-s16b-*.png`).
+
+How it was checked
+- `pnpm check`: Biome clean, type checks, 587 unit tests. `pnpm test:e2e`: 28 passed (after the
+  main commit and again at the end). `pnpm --filter @spot/web build`: built.
+- Light, before anything changed: every screen at 1440×900, 1100×700 and 420×800 on my demo
+  (`pnpm demo --ports 4530,4531,4532 --home /tmp/spot-s16b`), and the build kept. At the end, on one
+  running demo, each screen shot with the build from before and the new one and compared pixel by
+  pixel at the three sizes, plus the empty screens (`--empty`) and Settings before joining (a lone
+  desk): the only differences are the running card's clock ("<1 min" against "1 min") and the ask
+  panel's transcript (my walk asks once more each time). Tally, served by the desk, compared with the
+  very first shot: identical. The mock in Light: only the hopping dots' phase differs.
+- Dark, by mouse in Chromium at 1440×900, 1100×700 and 420×800, every picture looked at: the inbox,
+  the task box, the ask panel (the scripted agent answering), the folder picker, sending back,
+  passing on by the button and by dragging (the head does not grow; the face lights), a new task,
+  revise, both handled boxes, the Dashboard and Sent in each view, a run in each state, the receipt
+  on a run and in the sender's box, Settings, Tally, the empty inbox, Dashboard and Sent, Settings
+  before joining. Under the mouse: a card takes `--card-up` and the `--line` line, buttons and chips
+  lighten, nothing moves; the keyboard's ring is the 2px line 2px away; the badge grows in 150ms
+  and not at all with reduced motion; no console error.
+- Searched (section 4 of the brief), in the browser over every element of every screen above and of
+  the mock in the dark: a line of 2px or more, a shadow with no blur, a transform that turns or
+  moves, Lilita or Nunito, a hand cursor. Found only the mock's dashed rule over screen 35's List
+  (2px, now 1px in the dark); the faces' own 1.1 scale, the soft `--float` and the hopping dots are
+  what remains. In the files: `Lilita|Nunito` (only the tests that say they are gone, and old
+  records), `0 4px 0`-style shadows, `rotate(`, `translate` and `:active` in the dark sheets (the unit
+  test above), pastel fills on cards, boxes, buttons and rail tiles (none: chips, buttons and boxes
+  are `--paper`/`--panel`), the solid shade (now 70% of the page's colour).
+- Contrast, computed (WCAG): `--text` 14.4:1 on `--panel`, 16.0 on `--well`, 13.2 on `--paper`;
+  `--text-dim` 6.2:1 on `--panel`, 6.9 on `--well`, 5.7 on `--paper` and `--card-up`, 5.4 on
+  `--rail-active`; `--ink` on every pastel 7.6 or more (on the spot 8.6); `--danger` 7.1 on `--panel`; `--on-accent` on `--accent` 6.5.
+
+Decided here (the brief said nothing)
+- The two marks are files in the one folder: `spot.svg` is the spot (the word table's name for the
+  orange dot), `mark.svg` the redesign's tile mark.
+- The page name is 22px in a 34.5px line (the light's 30px × 1.15), so every screen starts where it
+  does in the light theme and the "pass to" faces (60px) fit beside it without the head growing.
+- Plex is loaded at 400, 500 and 600, so app.css's 450, 550 and 650 draw at 500, 600 and 600: dark.css
+  puts running text (second lines, the prompt, fields, the ask transcript, the note) back at 400 and
+  the rail's names at 500 (600 for the screen you are on). Follow-up 45.
+- Inset (`--well`): the lanes (so `--card` cards stand on them), the box's sections, fields, the log,
+  the inbox's table body (with `--panel` for its head). On `--panel`: boxes, Settings' wells, the
+  receipt (with `--r-box`, as the brief's pop-up; no shadow while it is not floating).
+- Chips are `--paper` with `--text` words, the pastel only on the icon (cost mint, proofs sky, ask
+  yellow); a chosen one is `--accent-soft` with light words; an unchosen choice dim. Settings' Theme
+  and permission stay separate chips, as the light lays them out (follow-up 47).
+- The second shade, behind the folder picker over the box, is the page's colour at 40%.
+- "Needs you" (and Sent's "Sent back") marks its lane with the spot; Running the accent, Done the
+  mint, as the light's dots.
+- Under the mouse a quiet button is `--paper` mixed 8% with `--text`, its line a little lighter; a
+  view of the switch gets a light icon and no fill, so the chosen one stays the one filled.
+- The receipt's title is a task title, so it is in the title font; its lines and its total in mono;
+  the note stays in the body font (a person's words).
+- The running tile's dots still hop (the design names them; follow-up 46).
+
+For the next person
+- S17 (the receipt as a pop-up): a box in the dark is `--panel`, the line, `--r-box` and `--float`
+  through app.css's `.box` already; keep the receipt's lines in the mono font.
+- Change the dark skin in `design/dark.css`, format it with Biome outside the repository (design/ is
+  not linted) and copy it to `apps/web/src/theme/`; `/tmp/s16b/drive/fmt.sh` does both.
+- My scripts are in `/tmp/s16b/drive/` (`shoot.mjs` every screen without changing the demo's data,
+  `compare.sh` the light theme with the old build and the new against one demo, `diff.mjs`, `scan.mjs`
+  the sticker-look sweep, `hover.mjs`, `empty.mjs`, `join.mjs`, `badge.mjs`, `beside.mjs`), not in
+  the repository; the build from before S16b is in `/tmp/s16b/before-dist`.
+- Starting the demo with `HOME` set to a folder of your own keeps your real folders out of the
+  folder picker's pictures. A `pgrep -f` pattern written into your own command line matches your own
+  shell (keep it in a script file).
+- Open: follow-ups 13 to 47 (45 to 47 are mine).

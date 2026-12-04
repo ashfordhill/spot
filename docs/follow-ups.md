@@ -279,26 +279,11 @@ In the sender's box the receipt keeps its 360px and stands in the middle, under 
 the box (514px). Wide, its labels and numbers would be far apart; as it is, it reads as a slip of
 its own. Left as the redesign drew it.
 
-## 34. Ink outlines on the dark (unit S15)
-
-In the dark theme a sticker that stands on a well, not on the desk or a card, loses its ink outline
-against the dark: what I asked in the ask panel (lilac), the "use" and note squares, the receipt's
-save button when dull, the Join button while dull. The fills keep them readable, and the first look
-had the same; a `--line-dim` outline for stickers inside wells would show the edge if wanted.
-
 ## 35. The theme before joining (unit S15)
 
 Before the desk has joined, Settings shows the Hub well alone (design section 8), so the Theme well
 comes only once joined. Someone who wants Light from the first screen can join first, or the Theme
 well could stand under the Hub well there too.
-
-## 36. The receipt as a well in the sender's box (unit S15)
-
-S15 makes the receipt a well (dark fill, the dim line, light words, the mono font). On a run's
-screen it stands on the desk like the log; in the sender's box it is a dark slip inside the --card
-box, the one dark thing there. It reads well; if it looks heavy, a paper slip (as the first look's
-receipt was) is one rule in `design/dark.css` (`.receipt .paper`). S17 turns the receipt into a
-pop-up, which may settle it.
 
 ## 37. A plugin page on its own that does not import /spot-client.js (unit S15)
 
@@ -353,3 +338,24 @@ Each part of a face comes from the seed alone, so any mix can come (long hair, e
 beard together); the dice in Settings is the only way to change it. The mock's faces are four
 symbols (`f1` to `f4`) copied from `avatarSvg` for BobBobber, Priya, Mo and Cleo: they change only
 by hand if the drawing does.
+
+## 45. The in-between weights in the dark (unit S16b)
+
+app.css asks for weights the system font draws (450, 550, 650). IBM Plex Sans is loaded at 400, 500
+and 600, so the browser takes the nearest: 450 draws at 500, 550 and 650 at 600. `design/dark.css`
+sets running text (second lines, the prompt, fields, the ask transcript) back to 400 and the rail's
+names to 500; names and labels at 550 (the person on a row, a plugin's name, the facts) stay
+semibold. If they read heavy, a weight token for labels in app.css would settle it in both themes.
+
+## 46. The hopping dots in the dark (unit S16b)
+
+The brief says nothing bounces, lifts or drops; the running tile's three dots still hop (design
+section 8 names them), as a "working" sign does in most products. A fade instead of the hop is one
+rule in `design/dark.css` if the owner wants the dark theme stiller.
+
+## 47. A choice of a few as one bordered group (unit S16b)
+
+The view switch is one bordered group. Settings' Theme and the permission are separate chips in both
+themes (the light theme's layout, which S16b keeps): in the dark the chosen one is `--accent-soft`
+with light words and the others dim, as the brief has it, but they are not joined into one group.
+Joining them would change the layout in both themes.

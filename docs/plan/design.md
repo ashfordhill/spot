@@ -55,8 +55,9 @@ typescript 7.0.2, @biomejs/biome 2.5.15, vitest 5.0.0, @playwright/test 1.63.0, 
 tsx 4.23.15, fastify 5.12.7, zod 4.5.4, react 19.2.8, react-dom 19.2.8, @types/react 19.2.18,
 @types/react-dom 19.2.7, vite 8.2.2, @vitejs/plugin-react 6.1.1, @testing-library/react 16.3.3,
 jsdom 29.1.1, zustand 5.0.15, and @tabler/icons-react 3.46.0. The dark theme's type (section 8)
-comes from @fontsource/lilita-one, @fontsource-variable/nunito and @fontsource-variable/jetbrains-mono,
-each 5.3.0; the light theme uses the system sans and monospace font stacks. The database is
+comes from @fontsource-variable/space-grotesk, @fontsource/ibm-plex-sans (weights 400, 500 and 600)
+and @fontsource-variable/jetbrains-mono, each 5.3.0 (S16b); the light theme uses the system sans and
+monospace font stacks. The database is
 Node's built-in `node:sqlite` (`DatabaseSync`): no database package, no Docker.
 
 Tooling is copied in shape from `/home/ash/github/munkee` (read-only reference):
@@ -445,32 +446,43 @@ not joined a hub.
 **Two themes** (unit S15). Spot has two looks on one layout; every screen, word and control is the
 same in both, only the paint differs. `<html data-theme="dark">` or `"light"`:
 
-- *Dark*, the default: the first look's skin (the owner's sketch) on this layout. Two families of
-  surface and nothing else: *stickers* (one solid pastel fill, the ink outline, ink words, the hard
-  ink shadow: cards, the task box and the folder picker with paper slots inside, state tiles,
-  chips, badges, buttons, the view switch, faces, the slips on a run's screen) and *wells* (a dark
-  fill with the dim line and light words: the dotted desk, each screen's head, the inbox's table,
-  the lanes, the log, the say field, Settings' sections, the receipt, the shade behind a box, solid).
-  The rail is a `--rail` sticker standing in the same 216px place, 14px from the window's edges;
-  each screen's icon (the owner's, `design/icons/dark/`) sits on its own light tile, mint for the
-  screen you are on, with its name beside it; the mark at the top is the spot itself; the spot
-  sits on a tile's corner (the inbox's in the gap of its icon). Type: Lilita One for screen names,
-  task titles, lane names, box headings and button words; Nunito for the rest; JetBrains Mono for
-  the log and the receipt's lines. Anything pressed moves down onto its shadow; orange is the spot
-  alone; nothing is see-through, no gradient but the desk's dots, no blur, no soft shadow; the
-  keyboard's place is the lilac line on the dark, ink inside a sticker.
+- *Dark*, the default (unit S16b): a dark workspace a team would use at work: quiet surfaces, thin
+  lines, plain shapes, careful type. Its character comes from a few things only, each used with
+  restraint: the colour of the dark itself, a deep aubergine (`--desk` #15131f); the spot, orange,
+  for "this needs you" and nothing else; small pastel accents for state (the state tiles, the
+  outcome badges, the faces' backgrounds); a heading typeface with some personality, Space Grotesk,
+  for headings only (screen names, task titles, lane names, box headings, at weight 600); a faint
+  dot grid on the page (1px dots, 24px apart). Everything else is plain: IBM Plex Sans for the rest,
+  buttons included, JetBrains Mono for the log, the receipt's lines and code; panels and cards on
+  `--panel`/`--card` and inset areas (the log, fields, the box's sections, the inbox's table body,
+  the lanes) on `--well`, each with one 1px `--line-dim` line; no outline thicker than 1px, no hard
+  shadow, no pastel fill on a card, box, button or rail tile. The rail is the redesign's (below) in
+  its colours, with one line on its right; the screen you are on has `--rail-active` and a 2px
+  `--accent` bar on its left edge. Page heads have no box: the name at 22px in the light theme's
+  line. Cards: `--card`, under the mouse `--card-up` and the `--line` line, work that is over
+  `--card-dim` with its title dim; the facts on a card's last line have no fill, dim words parted by
+  a middle dot. State tiles are the state's pastel with an `--ink` icon, orange for the states that
+  need you. Buttons: the main one `--accent` with `--on-accent` words, the others `--paper` with the
+  line, the one that throws something away with its icon in `--danger`; radius 8px; a little
+  lighter under the mouse; nothing moves when pressed. A choice of a few: the chosen one
+  `--accent-soft` with light words, the others dim. A box or pop-up: `--panel`, the line, `--r-box`,
+  the one soft shadow (`--float`), on a shade that is the page's colour at 70%, so the screen behind
+  still shows. The keyboard's place: a 2px `--line` outline, 2px away. Colours change over 100ms;
+  nothing bounces, lifts or drops.
 - *Light*: the redesigned workspace of 2026-12-03 as it was: a cool light workspace, white task
-  surfaces, slate text, an indigo accent, the navy sidebar described below, the system's type and
-  the line icons of `design/icons/light/`.
+  surfaces, slate text, an indigo accent, the navy sidebar described below and the system's type.
 
 `design/tokens.css` holds both sets of tokens (`:root` dark, `:root[data-theme="light"]` light) and
-the shared rules; `design/dark.css` paints the dark theme (every rule under `[data-theme="dark"]`);
+the shared rules; `design/dark.css` paints what the dark theme draws differently (every rule under
+`[data-theme="dark"]`; most of the dark comes from the tokens through app.css, as the light's does);
 the web app keeps exact copies of both. A script in the head of `index.html` sets the theme from
 localStorage `spot.theme` before the first paint (anything but "light" is dark). Settings' Theme
 well changes it at once and remembers it in that browser; other windows of the desk, plugin pages
 included, follow.
 
-**Sidebar** (as the light theme draws it; the dark one is above). The navy sidebar is 216px wide with the Spot mark and name. Inbox, Dashboard and
+**Sidebar** (both themes; the dark one in its own colours, above). The sidebar is 216px wide, the
+full height of the window, with the Spot mark and name; the mark is the theme's own (the spot in
+the dark, the redesign's in the light). Inbox, Dashboard and
 Sent come first, followed by labeled plugins with views. Settings sits at the bottom. The
 selected screen has an indigo-tinted background. A small signal dot appears at the right of
 Inbox, Dashboard and Sent when its signal is above zero. A dot beats for the first 10 seconds
@@ -632,9 +644,11 @@ sender. The sender sees that note under the receiver's name.
 
 **The outcome badge** (S16; question 5 answered: the badge, larger). One part wherever it shows:
 Large cards, List rows (a column of its own), the receipt (beside the cost), the run's Definition
-of Done (beside "check again" and "done by hand"). Its words are in the title font at 14px, with
-room around them to match; in the dark theme a sticker (ink outline, small drop), in the light the
-redesign's pill; never turned. It comes down once when it comes while the screen is open.
+of Done (beside "check again" and "done by hand"). Its words are at 14px, with room around them to
+match; in the dark theme a flat pill, the state's pastel with `--ink` words in the body font at
+weight 600, no outline (S16b), in the light the redesign's pill in the title font; never turned.
+When it comes while the screen is open it lands once: in the dark it grows from 0.9 to its size in
+150ms, in the light it comes down; with reduced motion, not at all.
 
 | Badge | When | Colour |
 | --- | --- | --- |
@@ -700,13 +714,14 @@ the colour, the dice in Settings and every place a face is shown are as they wer
   at 28px.
 
 The face sits in a circle filled with the avatar's colour token, which cuts the shoulders; in the
-dark theme the circle keeps its ink outline as a sticker, in the light the redesign's thin line.
+dark theme the circle has the `--line-dim` line (S16b), in the light the redesign's thin line.
 A new person's seed is their name; their colour is picked from the seven by the same hash.
 `/spot-client.js`'s `spot.face(avatar)` is a plain-JS copy, kept the same by a test.
 
-**Icons.** The Spot mark and the rail's icons are in `design/icons/dark/*.svg` (the owner's, drawn
-on their tiles in the dark theme; the mark is the spot) and `design/icons/light/*.svg` (the light
-theme's line icons). Every other icon comes from `@tabler/icons-react` at `stroke={2.4}`:
+**Icons.** The rail's icons are one set of line icons for both themes, drawn in the text's colour:
+`design/icons/inbox.svg`, `dashboard.svg`, `sent.svg`, `settings.svg` (S16b; S15's second set is
+gone). The mark at the top of the rail is the theme's own: `spot.svg` (the spot) in the dark,
+`mark.svg` (the redesign's) in the light. Every other icon comes from `@tabler/icons-react` at `stroke={2.4}`:
 
 | Use | Icon |
 | --- | --- |
@@ -758,7 +773,7 @@ A plugin is a folder with `spot-plugin.json`:
   `spot.tokens` (the address of the tokens stylesheet, so a plugin can look like Spot). A plugin's
   page follows the theme: the plugin screen puts the same `data-theme` on the page's `<html>` when
   it loads and when the person changes it, and importing `/spot-client.js` does the same from inside
-  the page; `/spot-tokens.css` carries both themes and the dark theme's two fonts.
+  the page; `/spot-tokens.css` carries both themes and the dark theme's title and body fonts.
 - `main`: an ES module the desk imports when it starts and when the plugin is switched on. It
   exports `activate(spot)` and may export `deactivate()`. Here `spot` is:
   - `spot.api(method, path, body)`: the desk API, called in-process, same routes and results.
@@ -987,3 +1002,18 @@ What was done (sections 6 and 8 say the whole of it):
 - Faces are flat portraits, head and shoulders, drawn from the seed as before.
 - The examples: each desk's person has sent one task back and passed one on.
 
+
+### The dark theme made calm and professional, 2026-12-03 (unit S16b)
+
+The owner saw S15's dark theme (the first look's sticker skin on the redesign's layout) and said:
+
+> "oh god the styling is too unprofessional now. so it was too professional and after your edits
+> it's too unprofessional. needs a balance, it can't look like a video game, though I do appreciate
+> it on a personal level lol"
+
+What was done (sections 3 and 8 say the whole of it): the dark theme is remade between the two looks
+the owner turned down: a calm aubergine dark with thin lines, plain shapes and careful type (Space
+Grotesk for headings, IBM Plex Sans for the rest), its character kept to the spot, small pastels for
+state and the faint dots; the sticker look (Lilita One and Nunito, ink outlines, hard shadows, pastel
+cards, the sketch icons on tiles, buttons that sink, turned stamps, the solid shade) is gone and is
+not to come back. The light theme, the layout, the words and the behaviour are as they were.

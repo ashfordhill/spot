@@ -20,8 +20,9 @@ done is in [docs/handoff.md](docs/handoff.md). How to run it is in [docs/guide.m
 - **The look is decided in `design/`.** Colours, shapes and type come from `design/tokens.css`;
   screens follow `design/mockup.html` and the owner's sketch. If a screen needs something the
   design does not have, add it in the same style and update the mock in the same commit.
-  Two themes on one layout, `<html data-theme>`: dark, the default (the first look's stickers and
-  wells, `design/dark.css`), and light (the redesign); chosen in Settings, kept in `spot.theme`.
+  Two themes on one layout, `<html data-theme>`: dark, the default (a calm aubergine dark: thin
+  lines, Space Grotesk headings, the spot and small pastels for state; `design/dark.css`), and light
+  (the redesign); chosen in Settings, kept in `spot.theme`. The sticker look does not come back.
 - **No extras.** Build what the design names. An icon replaces a word wherever the icon is clear
   alone; every icon-only control has a `title` and an `aria-label`. No onboarding tours, no
   notifications centre, no themes beyond the two, no analytics.

@@ -451,3 +451,67 @@ Sent with a passed task: Priya's face and the forward arrow, still in Waiting.
 ![Dark: the box of a sent-back card](visual/2026-12-03-s16-sent-back-box.png)
 
 ![Faces](visual/2026-12-03-s16-faces.png)
+
+![Dark (S16b): the Dashboard between the light redesign and S15](visual/2026-12-03-s16b-beside.png)
+
+![Dark: Inbox](visual/2026-12-03-s16b-inbox.png)
+
+![Dark: the task box](visual/2026-12-03-s16b-task-box.png)
+
+![Dark: the ask panel](visual/2026-12-03-s16b-ask.png)
+
+![Dark: the folder picker](visual/2026-12-03-s16b-folder-picker.png)
+
+![Dark: sending back](visual/2026-12-03-s16b-send-back.png)
+
+![Dark: passing on, by the button](visual/2026-12-03-s16b-pass-button.png)
+
+![Dark: passing on, by dragging](visual/2026-12-03-s16b-pass-drag.png)
+
+![Dark: a new task](visual/2026-12-03-s16b-new-task.png)
+
+![Dark: revise](visual/2026-12-03-s16b-revise.png)
+
+![Dark: the box of a task I sent back](visual/2026-12-03-s16b-sent-back-box.png)
+
+![Dark: the box of a task I passed on](visual/2026-12-03-s16b-forwarded-box.png)
+
+![Dark: Dashboard, Large](visual/2026-12-03-s16b-dashboard-large.png)
+
+![Dark: Dashboard, Thumbnails](visual/2026-12-03-s16b-dashboard-thumbnails.png)
+
+![Dark: Dashboard, List](visual/2026-12-03-s16b-dashboard-list.png)
+
+![Dark: Sent, Large](visual/2026-12-03-s16b-sent-large.png)
+
+![Dark: Sent, Thumbnails](visual/2026-12-03-s16b-sent-thumbnails.png)
+
+![Dark: Sent, List](visual/2026-12-03-s16b-sent-list.png)
+
+![Dark: Run, running](visual/2026-12-03-s16b-run-running.png)
+
+![Dark: Run, needs input](visual/2026-12-03-s16b-run-needs-input.png)
+
+![Dark: Run, needs permission](visual/2026-12-03-s16b-run-needs-permission.png)
+
+![Dark: Run, needs proof](visual/2026-12-03-s16b-run-needs-proof.png)
+
+![Dark: Run, done](visual/2026-12-03-s16b-run-done.png)
+
+![Dark: Run, failed](visual/2026-12-03-s16b-run-failed.png)
+
+![Dark: Run, stopped](visual/2026-12-03-s16b-run-stopped.png)
+
+![Dark: the receipt on the run](visual/2026-12-03-s16b-receipt.png)
+
+![Dark: the receipt in the sender's box](visual/2026-12-03-s16b-sent-receipt.png)
+
+![Dark: Settings](visual/2026-12-03-s16b-settings.png)
+
+![Dark: Tally](visual/2026-12-03-s16b-tally.png)
+
+![Dark: Inbox, empty](visual/2026-12-03-s16b-empty-inbox.png)
+
+![Dark: Dashboard, empty](visual/2026-12-03-s16b-empty-dashboard.png)
+
+![Dark: Sent, empty](visual/2026-12-03-s16b-empty-sent.png)
