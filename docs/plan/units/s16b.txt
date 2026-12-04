@@ -1,0 +1,151 @@
+UNIT S16b: the dark theme, calm and professional, with character
+
+The owner saw unit S15's dark theme (the first look's sticker skin on the redesign's layout) and
+said: "oh god the styling is too unprofessional now. so it was too professional and after your
+edits it's too unprofessional. needs a balance, it can't look like a video game, though I do
+appreciate it on a personal level lol".
+
+Before that they had called the light redesign "a little too generic". So there are two looks the
+owner has turned down, and this unit makes the one between them:
+  - too generic: the light redesign (white panels, system type, an indigo accent, thin grey lines).
+  - too much like a video game: S15's dark theme (a chunky display font, thick ink outlines with
+    hard shadows, big pastel cards, sketch icons on tiles, buttons that bounce, turned stamps).
+
+This unit rewrites the dark theme and only the dark theme. It stays the default. The light theme
+stays exactly as it is. The layout, the words, the controls and all behaviour stay as they are in
+both. Unit S16 came just before you (lanes, the larger badge, faces as portraits, times): read
+its handoff entry and restyle what it added along with the rest. The decisions below are made; do
+not reopen them. Where a value is given, start from it, look at the result in a browser, and
+change it only if it looks wrong, saying so in the handoff entry.
+
+The owner's demo runs on ports 4500, 4510 and 4511 from another copy of the repository. Leave it.
+Use your own: pnpm demo --ports 4530,4531,4532 --home /tmp/spot-s16b
+README.md is modified and .docs/readme/ is new in the working tree: both are the owner's own
+unfinished work. Do not change, stage or commit either.
+
+--- 1. What the dark theme is now ---
+
+A dark workspace a team would use at work: quiet surfaces, thin lines, plain shapes, careful
+type. Its character comes from a few things only, each used with restraint:
+  a. the colour of the dark itself: a deep aubergine, not neutral grey or black;
+  b. the spot: orange, for "this needs you" and nothing else;
+  c. small pastel accents for state: the state tiles, the outcome badges, the faces' backgrounds;
+  d. a heading typeface with some personality, used for headings only;
+  e. a faint dot grid on the page.
+Everything else is plain.
+
+--- 2. Tokens (the dark set in design/tokens.css; the light set is not touched) ---
+
+  --ink #15131f            text on a pastel fill
+  --desk #15131f           the page
+  --desk-dot #1e1b2c       the page's dot grid: barely there
+  --well #110f1a           inset areas: the log, fields, the inbox's table body
+  --panel #1c192b          panels, cards, boxes, the page heads
+  --card #1c192b · --card-up #242037 (under the mouse) · --card-dim #181524 (work that is over)
+  --paper #242037          the fill that tiles and quiet buttons use
+  --rail #191626 · --rail-text #eceaf6 · --rail-muted #9d98b8 · --rail-hover #211e33 ·
+  --rail-active #282441
+  --line-dim #2f2a47       every ordinary line
+  --line #9a8cf0           the accent line (focus, a chosen thing)
+  --text #eceaf6 · --text-dim #9d98b8 · --hand #9d98b8
+  --accent #9a8cf0 · --accent-hover #b0a4f7 · --accent-soft #262240 · --on-accent #15131f
+  --spot #ff9a1f
+  the pastels, for small things only, a little quieter than the first look's:
+  --mint #a8e6b4 · --red #f08a8f · --yellow #f1d98c · --sky #9ccdf5 · --lilac #c9bbf7 ·
+  --pink #f1b8c4 · --peach #f3cda3 · --aqua #93dde4
+  --success #a8e6b4 · --danger #f08a8f · --warning #f1d98c · --info #9ccdf5
+  --edge 1px · --r-tile 8px · --r-card 10px · --r-box 14px
+  --drop none · --drop-small none · a new token --float 0 16px 48px #00000073 (the one soft
+  shadow, for things that float over the page: a box, a pop-up, a menu; the light set gets a
+  value that keeps what it has today)
+  --font-title "Space Grotesk Variable", "IBM Plex Sans", system-ui, sans-serif
+  --font-body "IBM Plex Sans", system-ui, sans-serif
+  --font-mono "JetBrains Mono Variable", ui-monospace, monospace
+Fonts: add @fontsource-variable/space-grotesk and @fontsource/ibm-plex-sans (weights 400, 500 and
+600), pinned exactly, at a release at least two weeks old (`npm view <package> time`); import them
+where the others are imported (the web app, and the desk for plugin pages). Remove
+@fontsource/lilita-one and @fontsource-variable/nunito everywhere, with their imports. JetBrains
+Mono stays.
+
+--- 3. How it paints ---
+
+Rewrite design/dark.css (the app keeps its exact copy) from an empty file. Most of what the
+screens need should now come from the tokens through app.css, as the light theme's does; dark.css
+holds only what the dark theme must paint differently. If it ends up longer than about 300 lines,
+something that belongs in tokens is being done by hand.
+  - The page: --desk with the dot grid (dots 1px, 24px apart, --desk-dot).
+  - The rail: the redesign's own rail, as the light theme has it: the full height of the window,
+    flush with its left edge, fill --rail, one --line-dim line on its right. The product's name
+    with the orange spot as its mark. Each screen is a line icon and its name. The icons are the
+    redesign's line icons (the set the light theme uses), drawn in the text colour: there is one
+    icon set again, so remove the second set S15 added (icons/dark and icons/light go back to one
+    folder in design/ and in apps/web/src/). The chosen screen: fill --rail-active, the icon and
+    name in --text, a 2px --accent bar on its left edge. Others in --rail-muted, --rail-hover
+    under the mouse. The spot shows on a screen that needs you.
+  - Page heads: no box around them. The screen's name in the title font, 22px, weight 600; the
+    line under it in --text-dim; their controls at the right, as the light theme lays them out.
+  - Panels (the inbox's table, the lanes, Settings' sections, a run's log and slips): fill
+    --panel or --well as listed in 2, one --line-dim line, the radii of 2. No outline thicker
+    than 1px anywhere. No hard shadow anywhere.
+  - Cards on the boards, in all three views: fill --card, a --line-dim line, radius --r-card,
+    light text. Under the mouse: fill --card-up and the line --line. A card whose work is over:
+    fill --card-dim and its title in --text-dim. No pastel fill on a card.
+  - State tiles: a rounded square (radius 8px) filled with the state's pastel, its icon in --ink.
+    This is where a card's colour comes from. Orange only for the states that need you.
+  - The outcome badge (as S16 sized it): a flat pill, the state's pastel fill, --ink words in the
+    body font at weight 600, no outline, not turned. When it first appears while you watch, it
+    may grow from 0.9 to its size in 150ms; nothing more. With reduced motion, not at all.
+  - Chips on a card's last line: no fill; --text-dim words; parted by a middle dot.
+  - Buttons: the main one of a screen or a box (run, send, save) is filled --accent with
+    --on-accent words; others are filled --paper with a --line-dim line and --text words; the one
+    that throws something away (send back, remove, stop) is like the others with its icon in
+    --danger. Radius 8px. Under the mouse a little lighter. Nothing moves when pressed.
+  - The view switch and any choice of a few: one bordered group; the chosen one filled
+    --accent-soft with --text; the others --text-dim.
+  - Fields: fill --well, a --line-dim line, --text; with the keyboard in it the line is --line.
+  - A box or pop-up (the task box, the folder picker, the receipt): fill --panel, a --line-dim
+    line, radius --r-box, the --float shadow, on a shade that is the page's colour at 70% so the
+    screen behind still shows. (A see-through shade is right here; S15's solid one hid the screen.)
+  - Faces: round, with a --line-dim line; no ink outline.
+  - Words: headings (screen names, task titles, lane names, box headings) in the title font at
+    weight 600; everything else, buttons included, in the body font; the log, the receipt's
+    lines and code in the mono font. Sizes as the light theme has them.
+  - The keyboard's place: a 2px --line outline, 2px away.
+  - The cursor is the arrow everywhere, never the hand (as now, both themes).
+  - Motion: colours change over 100ms. Nothing bounces, lifts or drops.
+
+--- 4. What must be gone ---
+
+Search the app, the mock, the desk's plugin page and Tally, and make sure none of these remains in
+the dark theme: Lilita One or Nunito; an outline of 2px or more; a hard shadow (`0 4px 0` and the
+like); a pastel-filled card, box, button or rail tile; the sketch icons; a turned badge; anything
+that moves down when pressed; the solid shade. Say in the handoff entry what you searched for.
+
+--- 5. The light theme, the mock, tests and records ---
+
+- The light theme must look exactly as it does now. Before you change anything, screenshot every
+  screen in Light at 1440x900 with your own demo; at the end compare each. Any difference you did
+  not intend is a fault to fix.
+- design/mockup.html shows the new dark theme (its switch to Light stays). Update the mock
+  together with the app.
+- Tests: those of S15 that named the sticker look's values (a background colour, an icon set, a
+  font) are changed to the new ones; the theme's mechanism (the default, the switch, plugins
+  following) is untouched and its tests stay. All checks in AGENTS.md pass.
+- Look at every screen by mouse in the dark theme at 1440x900, 1100x700 and 420x800: inbox, the
+  task box, the ask panel, the folder picker, sending back, passing on, a new task, the Dashboard
+  and Sent in each view, a run in each state, the receipt, Settings, Tally, the empty screens
+  (--empty). Text must be easy to read everywhere (aim for a contrast of 4.5 to 1 for body text
+  and check the dim text on --panel and on --well with a tool or by computing it).
+- Then judge it against the owner's two complaints and write the answer at the top of your
+  handoff entry: put a picture of the Dashboard in this theme beside the light one
+  (2026-12-03-workspace-dashboard.png) and S15's (2026-12-03-s15-dashboard*.png). Does this one
+  sit between them? Would a team lead show it to their team without apology, and could they tell
+  it apart from any other dark dashboard? If either answer is no, change it within the rules above
+  until both are yes.
+- Record under today's date heading in .docs/VISUAL_IMPROVEMENTS.md (files
+  .docs/visual/<today>-s16b-<name>.png, 1440x900): every screen listed above in the dark theme.
+  The pictures of S15's dark theme stay in the record as they are (it is a record).
+- docs/plan/design.md: the part on the look describes this dark theme; design section 12 gets the
+  owner's words above and one line on what changed. AGENTS.md's lines on the look and
+  docs/plugins.md's on the theme likewise. docs/follow-ups.md: take out S15's items that no longer
+  apply, add what you left. Your entry at the end of docs/handoff.md.

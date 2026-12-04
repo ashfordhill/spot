@@ -25,6 +25,7 @@
 | S14 | Review of S12 and S13 by use, after the owner's redesign of the look (commit c0052d4) |
 | S15 | A dark theme by default; the redesign stays as the light theme (the owner's feedback, evening of 2026-12-03) |
 | S16 | What the boards and the inbox say: "Done", failed in "Needs you", sent back and forwarded, the larger badge, names with faces, times |
+| S16b | The dark theme remade: calm and professional, with character (the owner: "it can't look like a video game") |
 | S17 | The receipt as a pop-up, with the prompts and every input given to the agent; the receipt as JSON |
 | S18 | The demo's scripted agent made semi-functional: its words, its outputs, the chat |
 | S19 | Tasks for myself (a quick line in the inbox), finishing a task by hand, counts of send-backs and follow-ups |
