@@ -2121,3 +2121,34 @@ For the next person
 - When a race between two tabs is lost, the box usually closes before its refusal arrives
   (follow-up 92).
 - Open: follow-ups 13 to 93 (86 to 93 are mine); 84 is answered for the database and the image.
+
+## 2026-12-04 · The owner's feedback of the afternoon, planned as S26 to S29
+
+What changed
+- No code. The owner looked at the inbox after S25 and asked for a clearer one, then for an
+  extension system with GitHub as its first extension. Their words are quoted at the top of each
+  brief: `docs/plan/units/s26.txt` (one place for each task, the inbox in two columns, one icon
+  for each state, the menu icons, artifacts with a label, email), `s27.txt` (extensions,
+  installed by choice; one registry; the pull request kinds leave Spot), `s28.txt` (the GitHub
+  extension: connecting, repositories, the feed) and `s29.txt` (reply, resolve, mention; review
+  by use). `common.txt` names them.
+- A mock was made for S26 and the owner chose from it. Its sources are in
+  `design/mock-2026-12-04/` for S26 to read; `design/mockup.html` is still as S25 left it and
+  S26 brings it up to date.
+- `AGENTS.md`: "no notifications centre" is gone from "No extras". The owner: "I never said 'no
+  notifications' [...] maybe take that part out?"
+- The owner's marked-up picture is in the visual record.
+
+How it was checked
+- `pnpm lint`. The GitHub calls the briefs name (the reply and resolve mutations, the people who
+  can be mentioned, the fields of a review thread and of a comment, `gh auth token`) were asked
+  of GitHub's own schema with `gh api graphql`.
+
+For the next person
+- Decided by the owner and not to be reopened: the word is "artifact"; Sent's dot is orange; the
+  Dashboard's icon has one orange square; no "message" kind, only email; no attachment mark on a
+  row; a count on the Inbox's menu item; GitHub does not touch the Inbox's count; an extension
+  is installed by choice.
+- Not decided yet: checking an email by copying Spot in (the owner's idea; it needs a hub that
+  can receive mail), and "make it a task" from a GitHub comment (offered, not answered). Neither
+  is in a brief.

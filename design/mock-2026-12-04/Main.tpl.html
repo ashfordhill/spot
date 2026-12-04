@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Spot: Inbox, Dashboard and Sent</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&amp;family=JetBrains+Mono:wght@500&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+@@HELMET@@
+</style>
+</helmet>
+<div class="sp" data-theme="{{theme}}" style="min-height: 100vh; display: flex; flex-direction: column; background-color: var(--desk); background-image: var(--grid); background-size: 24px 24px; color: var(--text); font: 400 14px/1.45 var(--body)">
+<svg aria-hidden="true" style="position: absolute; width: 0; height: 0; overflow: hidden">
+@@SYMBOLS@@
+@@FACES@@
+</svg>
+<div style="display: flex; flex-direction: column; gap: 8px; padding: 10px 16px; background: #0c0b12; color: #d8d4ea; border-bottom: 1px solid #2f2a47; font: 500 12px/1.4 system-ui, sans-serif">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px">
+<strong style="font-weight: 700; color: #ffffff">Mock controls</strong>
+<span style="display: inline-flex; align-items: center; gap: 6px">Theme
+<button type="button" class="{{c.dark}}" aria-pressed="{{p.dark}}" onClick="{{ setDark }}">Dark</button>
+<button type="button" class="{{c.light}}" aria-pressed="{{p.light}}" onClick="{{ setLight }}">Light</button>
+</span>
+<button type="button" class="seg" onClick="{{ reset }}"><u style="font-weight: normal">Start over</u></button>
+</div>
+<div role="status" style="color: #ffd9a8">{{note}}</div>
+</div>
+<div style="flex: 1; display: flex; flex-wrap: wrap; align-items: stretch">
+<nav aria-label="Screens" style="flex: 1 0 200px; display: flex; flex-direction: column; gap: 4px; padding: 22px 14px 16px; background: var(--rail); border-right: 1px solid var(--line-dim); box-sizing: border-box">
+<div style="display: flex; align-items: center; gap: 10px; margin: 0 7px 22px; color: var(--rail-text); font: 700 23px/1 var(--title); letter-spacing: -0.04em"><svg viewBox="0 0 16 16" aria-hidden="true" style="width: 16px; height: 16px"><circle cx="8" cy="8" r="6" class="dot"></circle></svg>Spot</div>
+<button type="button" class="{{nav.inbox}}" aria-current="{{cur.inbox}}" onClick="{{ goInbox }}"><svg class="i b" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="2.5" class="{{inboxDot}}"></circle><path d="M12 10v6.5M8.5 13L12 16.5 15.5 13"></path><path d="M4.5 16v3a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1v-3"></path></svg><span>Inbox</span><sc-if value="{{ hasInbox }}" hint-placeholder-val="{{ true }}"><span class="count" title="{{inboxTitle}}">{{inboxCount}}</span></sc-if></button>
+<button type="button" class="{{nav.dash}}" aria-current="{{cur.dash}}" onClick="{{ goDash }}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1" style="fill: var(--spot); stroke: var(--spot)"></rect><rect x="14" y="3.5" width="6.5" height="6.5" rx="1"></rect><rect x="3.5" y="14" width="6.5" height="6.5" rx="1"></rect><rect x="14" y="14" width="6.5" height="6.5" rx="1"></rect></svg><span>Dashboard</span></button>
+<button type="button" class="{{nav.sent}}" aria-current="{{cur.sent}}" onClick="{{ goSent }}"><svg class="i b" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 10.5V4M8.5 7.5L12 4l3.5 3.5"></path><circle cx="12" cy="15.5" r="2.5" class="dot"></circle><path d="M4.5 16v3a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1v-3"></path></svg>Sent</button>
+<button type="button" class="nav" onClick="{{ goSettings }}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-set"></use></svg>Settings</button>
+</nav>
+<main style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 18px; padding: 24px 28px 40px; box-sizing: border-box">
+<sc-if value="{{ isInbox }}" hint-placeholder-val="{{ true }}">
+<header style="display: flex; flex-direction: column; gap: 2px">
+<div style="display: flex; align-items: center; gap: 10px"><h1 style="margin: 0; font: 600 22px/34px var(--title); letter-spacing: -0.01em">Inbox</h1><span style="padding: 2px 9px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font: 600 12px var(--body)">{{inboxCount}}</span></div>
+<p style="margin: 0; color: var(--text-dim)">Everything that needs you.</p>
+</header>
+<div style="display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 16px; background: var(--well); border: 1px solid var(--line-dim); border-radius: 12px">
+<label for="quick" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)">A task for myself</label>
+<input id="quick" type="text" placeholder="A task for myself" value="{{quick}}" onChange="{{ onQuick }}" onKeyDown="{{ onQuickKey }}" style="flex: 1; min-width: 0; height: 36px; border: 0; background: transparent; color: var(--text); font: 400 15px var(--body)">
+<button type="button" title="Add it" aria-label="Add it" onClick="{{ addQuick }}" style="flex: none; width: 36px; height: 36px; border-radius: 8px; background: var(--accent); color: var(--on-accent); display: grid; place-items: center"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-plus"></use></svg></button>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: flex-start; gap: 16px">
+<sc-for list="{{ columns }}" as="col" hint-placeholder-count="2">
+<section aria-label="{{col.title}}" style="flex: 1 1 440px; min-width: 0; overflow: hidden; background: var(--queue); border: 1px solid var(--line-dim); border-radius: 12px">
+<h2 style="margin: 0; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; background: var(--qhead); font: 600 15px var(--title); letter-spacing: -0.01em">{{col.title}}<span style="color: var(--text-dim); font: 500 13px var(--body)">{{col.count}}</span></h2>
+<sc-for list="{{ col.groups }}" as="g" hint-placeholder-count="2">
+<h3 style="margin: 0; display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 14px; border-top: 1px solid var(--line-dim); color: var(--text-dim); font: 600 11px var(--body); letter-spacing: 0.06em; text-transform: uppercase">{{g.name}}<span>{{g.count}}</span></h3>
+<sc-for list="{{ g.items }}" as="t" hint-placeholder-count="2">
+<button type="button" class="row" title="{{t.hint}}" onClick="{{ t.act }}" style="display: flex; align-items: flex-start; gap: 12px; width: 100%; padding: 13px 14px; border-top: 1px solid var(--line-dim); box-sizing: border-box">
+<span class="tl" role="img" aria-label="{{t.stateName}}" style="background: {{t.tileBg}}; color: {{t.tileFg}}; border-color: {{t.tileLine}}"><svg class="{{t.iconCls}}" viewBox="0 0 24 24" aria-hidden="true"><use href="{{t.icon}}"></use></svg></span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px">
+<span style="font: 600 15px/1.35 var(--title); letter-spacing: -0.01em">{{t.title}}</span>
+<sc-if value="{{ t.hasTwo }}" hint-placeholder-val="{{ true }}"><span style="font-size: 13px; line-height: 18px; color: var(--text-dim)">{{t.two}}</span></sc-if>
+<sc-if value="{{ t.hasWants }}" hint-placeholder-val="{{ true }}">
+<span style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 4px">
+<span style="font: 600 12px var(--body); color: var(--text-dim)">{{t.wantsLabel}}</span>
+<sc-for list="{{ t.wants }}" as="w" hint-placeholder-count="1"><span class="chip"><svg class="i s" viewBox="0 0 24 24" aria-hidden="true"><use href="{{w.icon}}"></use></svg>{{w.label}}</span></sc-for>
+</span>
+</sc-if>
+</span>
+<span style="flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; min-width: 92px">
+<span style="display: inline-flex; align-items: center; gap: 7px; font: 600 13px var(--body)"><svg class="face" viewBox="0 0 40 40" aria-hidden="true" style="background: {{t.faceBg}}"><use href="{{t.face}}"></use></svg>{{t.who}}</span>
+<sc-if value="{{ t.hasVia }}" hint-placeholder-val="{{ false }}"><span style="font-size: 12px; color: var(--text-dim)">{{t.via}}</span></sc-if>
+<span style="font-size: 12px; color: var(--text-dim)">{{t.date}}</span>
+</span>
+<svg class="i s" viewBox="0 0 24 24" aria-hidden="true" style="margin-top: 9px; color: var(--text-dim)"><use href="#i-chev"></use></svg>
+</button>
+</sc-for>
+</sc-for>
+<sc-if value="{{ col.isEmpty }}" hint-placeholder-val="{{ false }}"><p style="margin: 0; padding: 28px 14px; border-top: 1px solid var(--line-dim); text-align: center; color: var(--text-dim)">{{col.none}}</p></sc-if>
+</section>
+</sc-for>
+</div>
+</sc-if>
+<sc-if value="{{ isBoard }}" hint-placeholder-val="{{ false }}">
+<header style="display: flex; flex-direction: column; gap: 2px">
+<h1 style="margin: 0; font: 600 22px/34px var(--title); letter-spacing: -0.01em">{{board.title}}</h1>
+<p style="margin: 0; color: var(--text-dim)">{{board.sub}}</p>
+</header>
+<div style="display: flex; flex-wrap: wrap; align-items: flex-start; gap: 14px">
+<sc-for list="{{ board.lanes }}" as="lane" hint-placeholder-count="3">
+<section aria-label="{{lane.name}}" style="flex: 1 1 280px; min-width: 0; display: flex; flex-direction: column; gap: 10px">
+<h2 style="margin: 0; display: flex; align-items: center; gap: 8px; font: 600 13px/22px var(--title)">{{lane.name}}<span style="color: var(--text-dim); font-weight: 500">{{lane.count}}</span></h2>
+<div style="display: flex; flex-direction: column; gap: 10px; min-height: 140px; padding: 10px; border: 1px dashed var(--line-dim); border-radius: 12px">
+<sc-for list="{{ lane.items }}" as="t" hint-placeholder-count="2">
+<button type="button" class="card" title="{{t.hint}}" onClick="{{ t.act }}" style="display: flex; flex-direction: column; gap: 10px; width: 100%; padding: 12px; border: 1px solid var(--line-dim); border-radius: 10px; box-sizing: border-box">
+<span style="display: flex; align-items: flex-start; gap: 10px">
+<span class="tl" role="img" aria-label="{{t.stateName}}" style="background: {{t.tileBg}}; color: {{t.tileFg}}; border-color: {{t.tileLine}}"><sc-if value="{{ t.isRunning }}" hint-placeholder-val="{{ false }}"><span class="dots" aria-hidden="true"><b></b><b></b><b></b></span></sc-if><sc-if value="{{ t.notRunning }}" hint-placeholder-val="{{ true }}"><svg class="{{t.iconCls}}" viewBox="0 0 24 24" aria-hidden="true"><use href="{{t.icon}}"></use></svg></sc-if></span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+<span style="font: 600 15px/1.35 var(--title); letter-spacing: -0.01em">{{t.title}}</span>
+<sc-if value="{{ t.hasTwo }}" hint-placeholder-val="{{ true }}"><span style="font-size: 13px; line-height: 18px; color: var(--text-dim)">{{t.two}}</span></sc-if>
+</span>
+</span>
+<span style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px">
+<span style="display: inline-flex; align-items: center; gap: 7px; font: 600 13px var(--body)"><svg class="face" viewBox="0 0 40 40" aria-hidden="true" style="background: {{t.faceBg}}"><use href="{{t.face}}"></use></svg>{{t.who}}</span>
+<span style="flex: 1"></span>
+<sc-if value="{{ t.hasClock }}" hint-placeholder-val="{{ false }}"><span style="font: 500 13px var(--mono)">{{t.clock}}</span></sc-if>
+<sc-if value="{{ t.hasBadge }}" hint-placeholder-val="{{ true }}"><span style="padding: 3px 11px; border-radius: 999px; border: 1px solid {{t.badgeLine}}; background: {{t.badgeBg}}; color: {{t.badgeFg}}; font: 600 13px var(--title)">{{t.badge}}</span></sc-if>
+</span>
+</button>
+</sc-for>
+<sc-if value="{{ lane.isEmpty }}" hint-placeholder-val="{{ false }}"><p style="margin: auto; color: var(--text-dim); font-size: 13px">No tasks</p></sc-if>
+</div>
+</section>
+</sc-for>
+</div>
+</sc-if>
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"$preview":{"width":1440,"height":1220}}'>
+class Component extends DCLogic {
+  state = {
+    screen: 'inbox', theme: null,
+    moved: {}, extra: [], quick: '', now: Date.now(), t0: Date.now(),
+    note: 'Press any task to act on it. The mock does its main action for you (run, sign off, send again, carry on, stop), so you can watch it change place.'
+  };
+
+  componentDidMount() {
+    this.timer = setInterval(() => this.setState({ now: Date.now() }), 1000);
+  }
+
+  componentWillUnmount() {
+    clearInterval(this.timer);
+  }
+
+  theme() {
+    return this.state.theme ?? this.props.theme ?? 'dark';
+  }
+
+  base() {
+    const t0 = this.state.t0;
+    return [
+      { id: 'a1', place: 'in-l', st: 'new', title: 'Add a retry to the image upload', dod: 'A failed upload is retried up to three times with a growing wait, and the upload tests pass.', from: 'bob', to: 'you', at: 'Dec 4, 8:31 AM', wants: ['pr-open'] },
+      { id: 'a2', place: 'in-l', st: 'new', title: 'Find out why checkout p95 doubled on Tuesday', dod: 'A short write-up names the cause and includes the query or graph that shows it.', from: 'priya', to: 'you', at: 'Dec 4, 8:40 AM', wants: ['file'] },
+      { id: 'a3', place: 'in-l', st: 'new', title: 'Bump the payments SDK to 4.2 in billing', dod: 'billing builds on 4.2, its tests pass and the changelog has a line.', from: 'mo', to: 'you', via: 'via Priya', at: 'Dec 4, 8:50 AM', wants: ['pr-merged'] },
+      { id: 'a4', place: 'in-l', st: 'new', title: 'Reply to Dana about the staging outage', dod: '', from: 'you', to: 'you', at: 'Dec 4, 9:00 AM', wants: ['email'] },
+      { id: 'a5', place: 'in-l', st: 'new', title: 'Re-run the load test after the cache fix', dod: 'Today’s load test report is attached.', from: 'you', to: 'you', at: 'Dec 4, 9:10 AM', wants: ['file'] },
+      { id: 'a6', place: 'in-l', st: 'review', title: 'Show the delivery estimate on the cart page', dod: 'The cart page shows the delivery estimate under the total when the shipping service gives one, and nothing when it does not.', from: 'you', to: 'bob', at: 'Dec 4, 9:25 AM', handed: ['link'] },
+      { id: 'a7', place: 'in-l', st: 'back', title: 'Audit the S3 bucket policies', dod: 'Every bucket policy is listed with who can read and who can write.', two: 'Bob sent it back: “Which account? There are three (prod, staging, sandbox).”', from: 'you', to: 'bob', at: 'Dec 4, 9:32 AM' },
+      { id: 'b1', place: 'in-r', st: 'stopped', title: 'Write the runbook for rotating the API keys', dod: 'The runbook lists every step to rotate the payment provider’s API keys without downtime.', two: 'Needs an artifact: a file.', from: 'mo', to: 'you', at: 'Dec 3, 3:43 PM' },
+      { id: 'b2', place: 'in-r', st: 'stopped', title: 'Rename the billing feature flags to the new scheme', dod: 'Every billing flag follows the new scheme, and billing’s tests pass.', two: 'Has a question: two of the flags are also read by shop-web. Rename them there too, or keep the old names?', from: 'bob', to: 'you', at: 'Dec 3, 4:31 PM' },
+      { id: 'b3', place: 'in-r', st: 'stopped', title: 'Backfill the currency column on orders', dod: 'Every order on staging has its currency set from its shop’s currency.', two: 'Needs a permission before it can go on.', from: 'priya', to: 'you', at: 'Dec 3, 4:47 PM' },
+      { id: 'b4', place: 'in-r', st: 'stopped', title: 'Move the nightly report job onto the queue', dod: 'The nightly revenue report runs from the jobs queue at 02:00.', two: 'Stopped by you.', from: 'priya', to: 'you', at: 'Dec 3, 5:04 PM' },
+      { id: 'b5', place: 'in-r', st: 'failed', title: 'Make the product search endpoint twice as fast', dod: 'GET /search in feed-service is at least twice as fast at p95.', two: 'Could not finish: 2 of 14 search tests fail after the index change (search.sort.test.ts).', from: 'bob', to: 'you', at: 'Dec 3, 11:05 AM' },
+      { id: 'c1', place: 'd-run', st: 'running', title: 'Cut the image proxy’s cold start', dod: 'After a deploy, the image proxy in feed-service answers its first request in under 300 ms.', from: 'bob', to: 'you', started: t0 - 252000 },
+      { id: 'c2', place: 'd-rev', st: 'awaiting', title: 'Add a health endpoint to feed-service', two: 'GET /health answers 200 with the version and the queue’s state; health.md explains both fields.', from: 'bob', to: 'you', badge: 'In review' },
+      { id: 'c3', place: 'd-done', st: 'done', title: 'Fix the empty last page in the product list', two: 'GET /products never offers a last page that comes back empty, whatever the total, and a test covers it.', from: 'bob', to: 'you', badge: 'Done' },
+      { id: 'c4', place: 'd-done', st: 'done', title: 'Add an index on orders.created_at', two: 'The migration builds the index concurrently and drops it on the way down.', from: 'priya', to: 'you', badge: 'Done' },
+      { id: 'c5', place: 'd-done', st: 'done', title: 'Write the release notes for 3.1', two: 'The notes list the 14 labelled pull requests under Features and Fixes, with the two breaking changes first.', from: 'mo', to: 'you', badge: 'Done' },
+      { id: 'c6', place: 'd-done', st: 'done', title: 'Merge the hotfix for the login redirect', two: 'Done by hand.', from: 'you', to: 'you', badge: 'Done' },
+      { id: 'c7', place: 'd-done', st: 'back', title: 'Clean up the old feature flags', two: 'You sent it back: “Which ones? There’s no list of the flags that are dead.”', from: 'bob', to: 'you', badge: 'Sent back' },
+      { id: 'c8', place: 'd-done', st: 'forwarded', title: 'Update the status page copy for Sunday’s maintenance', two: 'You passed it on.', from: 'mo', to: 'you', badge: 'Forwarded to Priya' },
+      { id: 'd1', place: 's-wait', st: 'awaiting', title: 'Add a dark mode to the docs site', two: 'Every page of the docs site follows the reader’s dark setting, and code blocks stay readable in it.', from: 'you', to: 'bob' },
+      { id: 'd2', place: 's-wait', st: 'awaiting', title: 'Rewrite the CSV importer to read rows as a stream', two: 'The importer in billing reads a 2 GB CSV in under 200 MB of memory, with the same output.', from: 'you', to: 'priya' },
+      { id: 'd3', place: 's-wait', st: 'failed', title: 'Move shop-web to React 19', two: 'Bob’s run failed: the build fails in three class components.', from: 'you', to: 'bob' },
+      { id: 'd4', place: 's-run', st: 'running', title: 'Make every /feed route answer within 200 ms', dod: 'Every /feed route the shop-web home page calls answers within 200 ms at p95 on staging.', from: 'you', to: 'bob', started: t0 - 95000 },
+      { id: 'd5', place: 's-done', st: 'done', title: 'Bump the Node image to 24 in shop-web', two: 'shop-web’s Docker image is on node:24-slim, the build is green, and the build log is handed back.', from: 'you', to: 'bob', badge: 'Done' }
+    ];
+  }
+
+  all() {
+    const moved = this.state.moved;
+    return this.base().concat(this.state.extra).map((t) => Object.assign({}, t, moved[t.id] || {}));
+  }
+
+  act(id) {
+    const t = this.all().find((x) => x.id === id);
+    if (!t) return;
+    const q = '“' + t.title + '”';
+    let to = null;
+    let note = 'In the app, pressing this opens it. There is nothing to act on here in the mock.';
+    if (t.place === 'in-l' && t.st === 'new') {
+      to = { place: 'd-run', st: 'running', started: Date.now(), two: t.dod };
+      note = 'Ran ' + q + '. It left the Inbox and is now on the Dashboard, under Running.';
+    } else if (t.place === 'in-l' && t.st === 'review') {
+      to = { place: 's-done', st: 'done', badge: 'Done', two: t.dod };
+      note = 'Signed off ' + q + '. It is done: on Sent, under Done.';
+    } else if (t.place === 'in-l' && t.st === 'back') {
+      to = { place: 's-wait', st: 'awaiting', two: t.dod };
+      note = 'Sent ' + q + ' again. It is with Bob: on Sent, under Waiting.';
+    } else if (t.place === 'in-r') {
+      to = { place: 'd-run', st: 'running', started: Date.now(), two: t.dod };
+      note = q + ' is running again: on the Dashboard, under Running.';
+    } else if (t.place === 'd-run') {
+      to = { place: 'in-r', st: 'stopped', two: 'Stopped by you.', at: 'Just now' };
+      note = 'Stopped ' + q + '. It is back in the Inbox, under Stopped or failed.';
+    }
+    const moved = Object.assign({}, this.state.moved);
+    if (to) moved[id] = Object.assign({}, moved[id] || {}, to);
+    this.setState({ note: note, moved: moved });
+  }
+
+  addQuick() {
+    const title = this.state.quick.trim();
+    if (!title) return;
+    const id = 'q' + (this.state.extra.length + 1);
+    const task = { id: id, place: 'in-l', st: 'new', title: title, dod: '', from: 'you', to: 'you', at: 'Just now' };
+    this.setState({ quick: '', extra: this.state.extra.concat([task]), note: 'Added “' + title + '” as a task for yourself. It is in the Inbox, under New.' });
+  }
+
+  view(t) {
+    const people = {
+      bob: { name: 'Bob', face: '#f4', bg: 'var(--lilac)' },
+      priya: { name: 'Priya', face: '#f2', bg: 'var(--pink)' },
+      mo: { name: 'Mo', face: '#f3', bg: 'var(--aqua)' },
+      you: { name: 'You', face: '#f1', bg: 'var(--yellow)' }
+    };
+    const paper = { bg: 'var(--paper)', fg: 'var(--text)', line: 'var(--line-dim)', cls: 'i b' };
+    const tint = (colour) => ({ bg: colour, fg: 'var(--ink)', line: 'transparent', cls: 'i' });
+    const tiles = {
+      new: Object.assign({ icon: '#i-in', name: 'New' }, paper),
+      review: Object.assign({ icon: '#i-review', name: 'Review' }, tint('var(--sky)')),
+      back: Object.assign({ icon: '#i-back', name: 'Sent back' }, paper),
+      forwarded: Object.assign({ icon: '#i-fwd', name: 'Forwarded' }, paper),
+      stopped: Object.assign({ icon: '#i-stop', name: 'Stopped' }, tint('var(--yellow)')),
+      failed: Object.assign({ icon: '#i-fail', name: 'Failed' }, tint('var(--red)')),
+      awaiting: Object.assign({ icon: '#i-wait', name: 'Awaiting' }, tint('var(--lilac)')),
+      running: Object.assign({ icon: '#i-run', name: 'Running' }, tint('var(--aqua)')),
+      done: Object.assign({ icon: '#i-done', name: 'Done' }, tint('var(--mint)'))
+    };
+    const kinds = {
+      'pr-open': { icon: '#i-gh', label: 'Pull request · open' },
+      'pr-merged': { icon: '#i-gh', label: 'Pull request · merged' },
+      file: { icon: '#i-clip', label: 'File' },
+      link: { icon: '#i-link', label: 'Link' },
+      email: { icon: '#i-mail', label: 'Email' }
+    };
+    const hints = { new: 'In the mock: run it', review: 'In the mock: sign it off', back: 'In the mock: send it again', stopped: 'In the mock: carry on', failed: 'In the mock: try again', running: 'In the mock: stop it' };
+    const tile = tiles[t.st];
+    const onSent = t.place.charAt(0) === 's';
+    const other = onSent || (t.place === 'in-l' && (t.st === 'review' || t.st === 'back'));
+    const who = people[other ? t.to : t.from];
+    const inbox = t.place.charAt(0) === 'i';
+    const asked = inbox && t.st === 'new' ? t.wants || [] : [];
+    const handed = inbox && t.st === 'review' ? t.handed || [] : [];
+    const chips = asked.concat(handed).map((k) => kinds[k]);
+    const two = t.two || t.dod || '';
+    const tinted = t.badge === 'Done' || t.badge === 'In review';
+    const canAct = inbox || t.place === 'd-run';
+    return {
+      title: t.title, two: two, hasTwo: two !== '',
+      icon: tile.icon, iconCls: tile.cls, stateName: tile.name, isRunning: t.st === 'running', notRunning: t.st !== 'running', tileBg: tile.bg, tileFg: tile.fg, tileLine: tile.line,
+      who: who.name, face: who.face, faceBg: who.bg,
+      via: t.via || '', hasVia: !!t.via && inbox, date: t.at || '',
+      wants: chips, hasWants: chips.length > 0,
+      wantsLabel: handed.length ? 'Handed back:' : 'Requested artifact:',
+      hasClock: t.st === 'running', clock: t.st === 'running' ? this.clock(this.state.now - t.started) : '',
+      badge: t.badge || '', hasBadge: !!t.badge && !inbox,
+      badgeBg: t.badge === 'Done' ? 'var(--mint)' : t.badge === 'In review' ? 'var(--sky)' : 'var(--paper)',
+      badgeFg: tinted ? 'var(--ink)' : 'var(--text)',
+      badgeLine: tinted ? 'transparent' : 'var(--line-dim)',
+      hint: canAct ? hints[t.st] || 'Opens it' : 'Opens it',
+      act: () => this.act(t.id)
+    };
+  }
+
+  clock(ms) {
+    const s = Math.max(0, Math.floor(ms / 1000));
+    const two = (n) => (n < 10 ? '0' + n : '' + n);
+    return two(Math.floor(s / 60)) + ':' + two(s % 60);
+  }
+
+  renderVals() {
+    const s = this.state;
+    const theme = this.theme();
+    const all = this.all();
+    const at = (place, st) => all.filter((t) => t.place === place && (!st || t.st === st)).map((t) => this.view(t));
+    const group = (name, items) => ({ name: name, count: items.length, items: items });
+    const column = (title, none, groups) => {
+      const kept = groups.filter((g) => g.count > 0);
+      const count = kept.reduce((n, g) => n + g.count, 0);
+      return { title: title, none: none, groups: kept, count: count, isEmpty: count === 0 };
+    };
+    const columns = [
+      column('Requests', 'Nothing new, nothing to review, nothing sent back.', [group('New', at('in-l', 'new')), group('Review', at('in-l', 'review')), group('Sent back', at('in-l', 'back'))]),
+      column('Stopped or failed', 'None of your runs is stopped or failed.', [group('Stopped', at('in-r', 'stopped')), group('Failed', at('in-r', 'failed'))])
+    ];
+    const inboxCount = columns[0].count + columns[1].count;
+    const lane = (name, place) => {
+      const items = at(place);
+      return { name: name, count: items.length, items: items, isEmpty: items.length === 0 };
+    };
+    const boards = {
+      dash: { title: 'Dashboard', sub: 'The work you are doing.', lanes: [lane('Running', 'd-run'), lane('In review', 'd-rev'), lane('Done', 'd-done')] },
+      sent: { title: 'Sent', sub: 'What you asked of others.', lanes: [lane('Waiting', 's-wait'), lane('Running', 's-run'), lane('Done', 's-done')] }
+    };
+    const seg = (on) => (on ? 'seg on' : 'seg');
+    const navc = (name) => (s.screen === name ? 'nav on' : 'nav');
+    const set = (key, value) => () => this.setState({ [key]: value });
+    const go = (screen) => () => this.setState({ screen: screen });
+    return {
+      theme: theme, note: s.note, quick: s.quick,
+      isInbox: s.screen === 'inbox', isBoard: s.screen !== 'inbox',
+      board: boards[s.screen] || boards.dash,
+      columns: columns, inboxCount: inboxCount,
+      inboxDot: inboxCount > 0 ? 'dot' : 'ring', hasInbox: inboxCount > 0, inboxTitle: inboxCount + ' in the Inbox',
+      nav: { inbox: navc('inbox'), dash: navc('dash'), sent: navc('sent') },
+      cur: { inbox: s.screen === 'inbox' ? 'page' : 'false', dash: s.screen === 'dash' ? 'page' : 'false', sent: s.screen === 'sent' ? 'page' : 'false' },
+      c: { dark: seg(theme === 'dark'), light: seg(theme === 'light') },
+      p: { dark: theme === 'dark', light: theme === 'light' },
+      setDark: set('theme', 'dark'), setLight: set('theme', 'light'),
+      goInbox: go('inbox'), goDash: go('dash'), goSent: go('sent'),
+      goSettings: () => this.setState({ note: 'Settings is not part of this mock.' }),
+      reset: () => this.setState({ moved: {}, extra: [], quick: '', t0: Date.now(), note: 'Back to the start.' }),
+      onQuick: (event) => this.setState({ quick: event.target.value }),
+      onQuickKey: (event) => { if (event.key === 'Enter') this.addQuick(); },
+      addQuick: () => this.addQuick()
+    };
+  }
+}
+</script>
+</body>
+</html>

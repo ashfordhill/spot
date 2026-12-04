@@ -1,0 +1,199 @@
+UNIT S28: the GitHub extension: connecting an account, choosing repositories, and the feed of
+comments, read inside Spot
+
+The owner, on 2026-12-04 (their words):
+
+  "the extension itself will have an icon on the dashboard, maybe with a divider separating the
+  core icons from extension install icons. And then on the GitHub page you could have umm
+  configuration options like which repos to see. Obviously the user needs some sort of utility to
+  'setup' and connect their GitHub accounts and desired repos, etc. to it. Then a sleek list of
+  stuff..but I'm not sure what yet. My intent is to basically have maybe a live feed of incoming
+  relevant GitHub comments; sometimes people reply or ping on comments but the GitHub
+  notification inbox basically sucks ass and setting up email alerts just leads to spam. Seeing
+  comment replies on owned PRs or from self-comments. Like if the PR gets merged and no one pings
+  each other on Teams, I think comment replies get overlooked, then you miss information
+  potentially. Within the extension there should be a user-friendly way to view the comments
+  themselves (no linking to the comments) tied to the PR title and repo (keep it minimalist) and
+  then an option to reply/resolve in-line as well as @/ping options to pingable users. [...] the
+  comments should render inside the GitHub extension so the person doesn't have to open their
+  browser just to read/review comments."
+
+Asked what goes in the feed, and how to sign in:
+
+  "Replies on PRs opened. Replies to comments I left and @mentions of me. We can make these 3
+  categories collapsible so that it stays a bit organized. We can also add Review requests as its
+  own column since that's not related to comments. Umm and yeah I guess @mentions for Issues as
+  well and comments to existing issues. for each item it can include the original link somewhere
+  (short link it tho so it's not hideous)"
+  "signin yeah sure. for our demo purposes can set up whatever. I'm guessing we'd need to use
+  GitHub's sign in API to connect real users to their GitHub accounts though"
+  "no the GitHub extensions doesn't interact with the Inbox light."
+
+Unit S27 came just before you: it made extensions (docs/extensions.md) and `extensions/github`
+with the two pull request kinds. Read its handoff entry. This unit gives the extension its page
+and everything on it that reads. Replying, resolving and mentioning are the next unit's (S29):
+build nothing that writes to GitHub, and leave the foot of an open conversation free for its
+reply field. Everything visible must be right in both themes at 1440x900, 1100x700 and 420x800,
+and must look like Spot (the tokens; the Inbox's two columns of S26 are the model).
+
+The owner's demo runs on ports 4500, 4510 and 4511 from another copy of the repository. Leave it.
+Use your own: pnpm demo --ports 4530,4531,4532 --home /tmp/spot-s28
+README.md is modified and .docs/readme/ is new in the working tree: both are the owner's own
+unfinished work. Do not change, stage or commit either.
+
+--- 0. Ground rules for this extension ---
+
+- It is an extension like any other: it lives in `extensions/github`, its files are served as
+  they are (no build step), and it uses only what docs/extensions.md gives every extension. If
+  it needs something Spot does not give, add that to Spot for every extension, with a test and
+  a section in the handbook; never a special case for GitHub.
+- Nothing in apps/ or packages/ may name GitHub (S27's source test stays green).
+- Every call to GitHub is made by the extension's `main`, in the desk. The page talks to the
+  extension's own routes and never to GitHub.
+- github.com only. One module holds every call to GitHub and takes the `fetch` it uses as a
+  value, so tests run with no network.
+- You cannot use the web. GitHub's API can be asked about itself: `gh api graphql -f query=...`
+  answers schema questions (a query may use `fields` on `__type` twice at most). You may also
+  read real data with the `gh` sign-in of this machine to see real shapes. Reads only: never
+  post, edit, resolve, react or change anything on GitHub. And nothing read from a real account
+  goes into the repository or your reply: no real name, title, comment, repository or address in
+  a test, a fixture, a picture, a doc or the handoff.
+- The fields named below were checked against GitHub's schema on 2026-12-04.
+
+--- 1. Connecting an account ---
+
+The page of an extension that is not connected shows "Connect GitHub" and the ways there are:
+- "Use the GitHub CLI's sign-in": offered when `gh auth token` gives a token on this machine.
+  It names the account found (`viewer { login }`). One press connects. The token is asked from
+  `gh` when needed and is not stored.
+- "Sign in with GitHub": GitHub's device sign-in. Offered when a client ID is set: the desk's
+  environment `SPOT_GITHUB_CLIENT_ID`, or the field "Client ID" under "Advanced" on this page.
+  The page shows the code to type, a button that copies it, and a link that opens
+  https://github.com/login/device ; it waits and connects by itself when the person has agreed.
+    POST https://github.com/login/device/code  (client_id, scope "repo read:org"; Accept:
+    application/json) answers device_code, user_code, verification_uri, expires_in, interval.
+    Then POST https://github.com/login/oauth/access_token (client_id, device_code,
+    grant_type "urn:ietf:params:oauth:grant-type:device_code") every `interval` seconds:
+    "authorization_pending" means wait; "slow_down" means wait 5 seconds longer each time;
+    "expired_token" and "access_denied" end it with words that say so.
+- "Paste a token": a field for a personal access token (classic, with the `repo` scope) and
+  Save. Wrong tokens are refused with GitHub's reason.
+- A stored token is kept in the extension's data folder in a file only the person can read
+  (mode 0600). It is never in the repository, never sent to the hub, never in a log line, and
+  never in a route's answer: the page learns only `{ connected, login, how }`.
+- Connected, the page's head shows the account's picture and login and a quiet "Disconnect",
+  which forgets the token and the feed.
+- In the demo (the desk runs with SPOT_SEED=1) the extension reads a made-up GitHub instead
+  (section 5) and its head says "Made-up GitHub, for the demo" with the button "Connect a real
+  account", which leads to the ways above and switches that desk to the real one.
+
+--- 2. Which repositories ---
+
+- A settings part of the page (a gear in its head opens it): "Repositories": "All I can see"
+  (the start) or "Only these", with a list of the account's repositories to tick, newest pushed
+  first, with a field that narrows it by name. Every choice by mouse. Kept in the data folder.
+- "Show comments by bots", off at the start. A comment whose author is a bot is left out unless
+  it is on.
+- The feed holds only what is in the chosen repositories.
+
+--- 3. The feed ---
+
+Two columns, as the Inbox has (S26).
+
+Left, "Comments", in three groups that fold (a chevron on each group's head; what is folded is
+remembered), in this order:
+  "On what I opened"         comments by others on pull requests and issues I opened
+  "Replies to my comments"   comments by others in a review thread I wrote in, or after a
+                             comment of mine on a pull request or an issue I did not open
+  "Mentions of me"           comments that name me with @, wherever they are
+A conversation is in one group only: a mention first, then a reply to my comment, then what I
+opened. My own comments never make an item. Each group's head shows how many it holds.
+
+Right, "Review requests": open pull requests that ask for my review, each with its title, its
+repository, who opened it and when.
+
+An item is one conversation: one review thread, or the new comments on one pull request or
+issue. It shows, kept small:
+- a head: the pull request's or issue's title, the repository's short name, its state (open,
+  merged, closed) as a small mark with a title, how long ago, and the short link, written
+  `repo#123` (never the long address), which opens that comment on GitHub in the browser;
+- its comments, read right here: for each, the author's picture and login, when, and the
+  comment as GitHub draws it (`bodyHTML`). A review thread first shows what it is about: the
+  file, the line and the last few lines of its `diffHunk`, in the mono type. Earlier comments of
+  the thread, mine among them, are there for context, dimmer; "resolved" and "outdated" are said
+  in a word when true.
+- New items are marked (a small accent dot, not the spot colour) until opened or pressed. A
+  quiet "Done" (a check, with a title that says it is put away here and nothing changes on
+  GitHub) takes an item out of the feed; it comes back if someone writes in it again. A thread
+  resolved on GitHub leaves by itself. Newest first inside each group.
+- The count on the extension's menu item (S27) is the number of new items. Nothing here touches
+  the Inbox's count or its dot.
+- Empty and trouble, in one dim line each: nothing yet ("No comments for you in the last two
+  weeks."); GitHub not answering ("GitHub did not answer. Trying again in a minute."); a token
+  GitHub no longer takes (back to "Connect GitHub" with the reason).
+
+Comments are other people's content on a page that can use the whole desk API. `bodyHTML` is
+never put into the page as it comes. Show it so that nothing in it can run or reach the desk: a
+frame with `sandbox` and no script allowed, or an allow-list that keeps harmless tags and
+attributes and drops the rest. Links open in the browser in a new tab. Tests give it a
+`<script>`, an `onerror`, a `javascript:` link, a form and a frame, and none acts.
+
+--- 4. Where the feed comes from ---
+
+- GraphQL at https://api.github.com/graphql, with `search(type: ISSUE, query: ...)`:
+    "author:@me updated:>=<day>"                what I opened
+    "commenter:@me updated:>=<day>"             where I wrote
+    "mentions:@me updated:>=<day>"              where I am named
+    "is:open is:pr review-requested:@me"        review requests
+  Each covers pull requests and issues (`... on PullRequest`, `... on Issue`). Of a pull
+  request: id, number, title, url, state, merged, author, repository { nameWithOwner },
+  comments, reviews { author, state, bodyHTML, submittedAt, url } and reviewThreads { id,
+  isResolved, isOutdated, path, line, viewerCanReply, viewerCanResolve, comments { author {
+  login, avatarUrl, __typename }, bodyHTML, createdAt, url, replyTo { id }, diffHunk } }. Of an
+  issue: the same head and comments. `viewer { login }` says who I am.
+- The first time it looks back 14 days; after that, from its last look. It keeps the feed in the
+  data folder, so the page fills at once when it opens.
+- It asks again every 60 seconds while the extension is on, at once when the page opens, and
+  when "Refresh" (an icon in the head) is pressed. When GitHub says the limit is reached it
+  waits until the time GitHub gives. A change reaches the open page by the extension's own
+  event (S27's `spot.emit`), so the feed moves without a reload.
+- Keep each look small: page through results, and hold at most 50 conversations a group and the
+  last 30 comments of one; say these limits in the docs.
+
+--- 5. The made-up GitHub ---
+
+A second source inside the extension that answers the same questions as the real one from a
+file of made-up content: used by the demo and by every test. It holds the demo's people (Bob,
+Priya, Mo and the demo's own person) and repositories (shop-web, billing, feed-service), with at
+least: three conversations in each of the three groups; a review thread on a file with its
+lines; a resolved thread; an issue that names me; a comment by a bot; two review requests; and
+the owner's own case: a pull request that is merged, with a reply that came after the merge.
+Every picture is taken from it.
+
+--- 6. Tests and records ---
+
+- Unit tests: each way to connect, with the device sign-in's four answers; the token's file
+  mode, and that no route, log line or event carries a token; the repositories' choice; bots in
+  and out; which group a conversation lands in, for each rule and for the order between them;
+  new, opened, done, coming back, and leaving when resolved; the count; the limit's wait; the
+  page filling from the kept feed; the content safety tests of section 3; the made-up source
+  answering every question the real one is asked.
+- Mouse tests, on the made-up GitHub: the page of a desk not connected; in the demo, the feed
+  with its two columns; folding a group and finding it folded after a reload; opening a review
+  thread and reading its lines and comments; "Done" on an item, and the menu item's count going
+  down; the settings' "Only these" with one repository ticked, and the feed following.
+- A real look, once, with this machine's `gh` sign-in: connect by the CLI's sign-in on a desk of
+  your own and see that every question is answered without an error and the feed fills. Say in
+  your handoff entry only that it worked or what failed; record nothing from it.
+- design/mockup.html: the extension's page (connect; the feed; an open review thread; its
+  settings), both themes.
+- Look at it by mouse in both themes at the three sizes. Record under today's date heading in
+  .docs/VISUAL_IMPROVEMENTS.md (files .docs/visual/<today>-s28-<name>.png, 1440x900, dark unless
+  said): "Connect GitHub"; the feed; the feed in the light theme; an open review thread; the
+  settings; the feed at 420x800.
+- docs/extensions.md gains what you added to Spot, if anything. `extensions/github` gets a short
+  page of its own on connecting, with how to get "Sign in with GitHub" working (an OAuth app
+  made on GitHub with the device flow switched on, and where its client ID goes). docs/guide.md
+  and docs/plan/design.md say what now exists; design section 12 gets the owner's words above
+  and one line for each thing done. docs/follow-ups.md for what you left. Your entry at the end
+  of docs/handoff.md. All checks in AGENTS.md pass.

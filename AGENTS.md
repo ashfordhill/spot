@@ -24,8 +24,8 @@ done is in [docs/handoff.md](docs/handoff.md). How to run it is in [docs/guide.m
   lines, Space Grotesk headings, the spot and small pastels for state; `design/dark.css`), and light
   (the redesign); chosen in Settings, kept in `spot.theme`. The sticker look does not come back.
 - **No extras.** Build what the design names. An icon replaces a word wherever the icon is clear
-  alone; every icon-only control has a `title` and an `aria-label`. No onboarding tours, no
-  notifications centre, no themes beyond the two, no analytics.
+  alone; every icon-only control has a `title` and an `aria-label`. No onboarding tours, no themes
+  beyond the two, no analytics.
 - **The root README belongs to the owner.** Agents never edit it.
 - **Node 24 on PATH:** `export PATH=/home/ash/.nvm/versions/node/v24.21.0/bin:$PATH`, then use
   pnpm (12.16.1) for everything.

@@ -1,0 +1,208 @@
+UNIT S26: one place for each task, the inbox in two columns, one icon for each state, the menu
+icons, artifacts with a label
+
+The owner, on 2026-12-04, with a marked-up picture of the inbox
+(.docs/visual/2026-12-04-owner-inbox-icons-artifacts.png: look at it; the circles are on the
+pencil tile of a row, on the "merged" chip, and on the orange paperclip tile). Their words:
+
+  "First, it's not clear what the artifact icons are for for like attachment, merged. It should be
+  Requested Result: or something labelled like that so it's clear to a new user. If it's something
+  like 'reply to Dana' like in the example, we need a messaging artifact or an email artifact,
+  depending on what the request is. So we can add a new Artifact name. if it's open/merged for PR
+  we should also include a GitHub icon as well just so that's a bit clear. Maybe put them in an
+  array if the request has multiple things, idk that seems a bit more organized in some way. The
+  icons next to the tasks aren't helpful. Let's just have icons that represent: New (not worked on
+  yet, fresh task. It should show an incoming dot similar to the forward/backward icons we use
+  with the orange dot except the dot is coming in from a downward direction just like a download
+  icon kinda, if that makes sense). Paused, Stopped, Failed, Awaiting (for awaiting action from
+  someone else), Sent Back (the icon we have for this is great already), Review. In the LEFT SIDE
+  MENU, for Sent, we should have a upload icon that's like th eopposite of the new download icon
+  where the orange dot is 'leaving'. For dashboard, make the icon a little more fun with maybe
+  some colors int he boxes [...] (only adjust the colors, the stencil is great). The dashboard
+  should not show todo items, it should just show the running, in review and done columns. [...]
+  Inbox could have 2 columns instead of 1. And one column can be for the "incoming request, more
+  info request, anything to do with someone else" and the other column can be for pointing out
+  running tasks that have not entered a proper review or done state (as in, stopped, failed. Let's
+  disregard pause since its the same as stopped so ignore the pausing comments I used earlier.
+  stopped covers a lot like stopped bc needs perms, stopped bc the agent has questions, stopped
+  because manually stopped etc.) we value simplicity and self-explanatory options here. The sent
+  page should not have a todo; anything that was sent goes to 'waiting' and then when the person
+  is executing or done, we show it. We don't want redudancy between Inbox/Dashboard/Sent
+  responsibilities because that can create confusion and disorganiztion for the human. Humans
+  like simplicity and self-explanatory tools."
+
+A mock was then made and the owner chose from it (their words):
+
+  "do Artifact, sent dot orange adn the dashboard icon I'm still not happy with the other 2 colors
+  picked. maybe just leave the top left square orange [...] and just revert the blue/green boxes
+  to be transparent again. [...] I did like when the running icon has the animation [...] we
+  should def keep that though. [...] let's just kil lMessage and only support Email. the Email
+  would be like 'sent the email' for completion"
+  "we also don't need 'attached file'. When the person opens the request they'll see the
+  attachment so that's just unnecessary clutter."
+  "I think we could benefit from like a counter chip or something on right alignment of the menu
+  options so that you can see like 'oh there's 3 items in todo'. for the inbox, anyway."
+
+The mock's sources are in design/mock-2026-12-04/ (it was a page on another service; you cannot
+open it, read its sources): symbols.html holds every icon's drawing, to be used as drawn;
+helmet.css its styles on Spot's tokens; Main.tpl.html the three screens and the menu, with the
+demo's tasks placed where they now belong (its `base()` list and `view()` say which tile, line and
+chips each state gets); Icons.tpl.html the sheet of icons and chips. `@@NAME@@` marks where a
+file was put in; `{{name}}` are values from the script at the foot. The strip called "Mock
+controls" is not part of Spot. Where the mock and this brief differ, the brief wins.
+
+Unit S25 came just before you: read its handoff entry and docs/rules.md, which this unit rewrites
+in part. Everything must be right in both themes, with tokens, at 1440x900, 1100x700 and 420x800.
+The decisions below are made; do not reopen them.
+
+The owner's demo runs on ports 4500, 4510 and 4511 from another copy of the repository. Leave it.
+Use your own: pnpm demo --ports 4530,4531,4532 --home /tmp/spot-s26
+README.md is modified and .docs/readme/ is new in the working tree: both are the owner's own
+unfinished work. Do not change, stage or commit either.
+
+--- 1. One place for each task ---
+
+A task is on exactly one of the three screens at a time. The Inbox holds what needs me. The
+Dashboard holds my work that does not need me now. Sent holds what I asked of others that does
+not need me now. The "Todo" lanes of the Dashboard and of Sent go; the todo set (S21) shows in
+the Inbox alone.
+
+  As the one doing the work (a task sent to me, or my own):
+  - not started                                   Inbox, left column, "New"
+  - an agent is working                           Dashboard, "Running"
+  - my run waits or was stopped (a question, a    Inbox, right column, "Stopped"
+    permission, an artifact, stopped by me,
+    returned for changes by its sender)
+  - my run failed                                 Inbox, right column, "Failed"
+  - waits for its sender's sign-off               Dashboard, "In review"
+  - done; sent back by me; passed on by me        Dashboard, "Done" (badges as now)
+  As the sender:
+  - the other person has it and no agent is       Sent, "Waiting"
+    working: not started, or their run is
+    stopped or failed
+  - their agent is working                        Sent, "Running"
+  - done (and what Sent's "Done" holds today)     Sent, "Done"
+  - came for my review                            Inbox, left column, "Review" (not on Sent)
+  - was sent back to me                           Inbox, left column, "Sent back" (not on Sent)
+
+- The Dashboard's lanes are Running, In review, Done. Sent's lanes are Waiting, Running, Done.
+- A sent task whose run on the other side is stopped or failed moves from Sent's "Running" to
+  "Waiting", and its second line says why in the other person's name ("Bob's run has a question",
+  "Bob's run failed: ..."). This answers follow-up 93.
+- Where docs/rules.md has a rule this table does not name (a task finished by hand that is
+  returned, a withdrawn task, a task for myself on Sent), keep the rule, as long as the task is
+  on one screen only; say in your handoff entry where each went.
+- Every place a count or a list was built from "todo" (the lanes in @spot/core's places.ts, the
+  todo set in todo.ts, the signals, the boards) follows the table. The group "Paused or failed"
+  becomes two, "Stopped" and "Failed". The word "Paused" leaves the screens.
+
+--- 2. The Inbox in two columns ---
+
+- Left, "Requests": the groups New, Review, Sent back, in that order. Right, "Stopped or
+  failed": the groups Stopped, Failed. Each column has a head with its name and its count; a
+  group with nothing in it is not shown; a column with nothing says so in one dim line ("Nothing
+  new, nothing to review, nothing sent back." and "None of your runs is stopped or failed.").
+- Side by side at 1440 and 1100, each row keeping what it shows today (title, second line,
+  person, "via", date). At 420 they stack, Requests first.
+- What the Inbox has above its list stays. The page's count is everything in both columns.
+- A stopped row's second line says which kind of stop it is, in words: "Has a question: ...",
+  "Needs a permission before it can go on.", "Needs an artifact: a file.", "Stopped by you.",
+  "<Name> wants changes: ...". Pressing a row does what it does today.
+
+--- 3. One icon for each state ---
+
+The tile at the left of every row and card shows the task's state and nothing else. The pencil,
+the question mark, the key, the paperclip and every other tile of today go.
+
+  New         the spot coming in: an arrow down into a tray, the orange dot above it (`i-in`)
+  Review      the eye with a check, as now (sky)
+  Sent back   the icon Spot has (design/icons/spot-back.svg), unchanged
+  Stopped     a filled square with round corners (yellow): one icon for every kind of stop
+  Failed      the warning triangle (red)
+  Awaiting    the hourglass (lilac): someone else has to act. On Sent's "Waiting" cards and on my
+              "In review" cards. On Sent's "Waiting" a task whose run failed shows Failed instead.
+  Running     the three dots, hopping as they do today (aqua). Keep the animation.
+  Done        the check (mint)
+  Forwarded   the icon Spot has (design/icons/spot-forward.svg), unchanged
+
+- The colours and sizes are in the mock (helmet.css, and `tiles` in Main.tpl.html): the three
+  icons with the dot sit on the paper colour with a thin line, the others on their pastel.
+- Add design/icons/spot-in.svg and design/icons/spot-out.svg, drawn as `i-in` and `i-out` in
+  symbols.html, in the form of spot-back.svg (2px lines, the dot in the spot colour).
+- A tile has a `title` and an `aria-label` with the state's name. With hopping off for a person
+  who asks for less motion.
+
+--- 4. The menu ---
+
+- Inbox: the spot-in icon. Its dot is orange while the Inbox holds anything and a hollow ring
+  when it is empty. At the right edge of the item, a count: how many things the Inbox holds (the
+  page's count), as a small round chip in the spot colour with a dark number; nothing at zero.
+  The beat that today marks a rising count stays, on the chip. Where the menu is narrow and shows
+  icons alone, the chip sits on the icon's corner.
+- Dashboard: the stencil it has, unchanged, with its top-left square filled in the spot colour.
+  The other three squares stay empty outlines.
+- Sent: the spot-out icon: an arrow up out of a tray, the orange dot below it. The dot is always
+  orange.
+- Only the Inbox has a count. docs/rules.md, "What lights the spot", is rewritten: the orange in
+  the menu's icons is part of their drawing; what tells me something needs me is the Inbox's
+  count, and its dot going hollow at zero. Nothing else changes them.
+
+--- 5. Artifacts with a label ---
+
+- The word on the screens is "artifact" (S22). Where a row or a box lists the kinds a task asks
+  for, the list is labelled "Requested artifact:" and the kinds follow as chips in one row
+  (wrapping when there are many), each an icon and its words:
+    Pull request · open      the GitHub mark (Tabler's brand icon)
+    Pull request · merged    the GitHub mark
+    File                     the paperclip
+    Link                     the link
+    Email                    the envelope
+  On a row under "Review", the label is "Handed back:" and the chips are what came back.
+- The same chips, words and icons everywhere a kind is shown or chosen: the inbox rows, the task
+  box, the new-task box (its picker is labelled "Requested artifact"), the run's screen, the
+  receipt, the review box.
+- The attachment mark (the paperclip with a number) leaves the rows and the cards: a task's
+  attachments show when it is opened, as now.
+
+--- 6. Email, a new kind of artifact ---
+
+- ProofKind gains "email". It can be asked for like the others. There is no "message" kind.
+- It is handed back as a statement that the email was sent: who it went to (required, one line
+  of 1 to 200 characters) and its subject (may be left out). By an agent: one more report line,
+  in the form the others have (see @spot/core's report.ts), and one sentence in the run prompt
+  for a task that asks for an email. By hand: on a run that waits for an artifact and in "finish
+  by hand", a field "Sent to" beside the link field and the paperclip.
+- It holds when the statement is there. Spot does not check it: where an artifact's state is
+  shown, an email says "not checked" in dim words, and its chip reads "Email · sent to <who>".
+- The hub takes it as it takes the others; old stores read as before.
+- A check (Spot copied in on the email) may come in a later unit. Build nothing for receiving
+  mail here; only do not close the door on a stored email gaining a checked state later.
+
+--- 7. Tests and records ---
+
+- Unit tests: the table of section 1 from both sides, one test for each line, and that no task is
+  on two screens; the two columns, their groups, counts and empty lines; each state's tile; the
+  menu's count, the hollow dot at zero, and that nothing but the Inbox changes them; the chips
+  and both labels; no attachment mark on a row; email asked for, handed back by an agent and by
+  hand, refused with no "sent to", and at the hub; no "Paused" and no "Todo" lane left on a
+  screen.
+- Mouse tests: Bob sends Ash a task that asks for an open pull request and an email: Ash's Inbox
+  shows it under New with "Requested artifact:" and two chips; Ash runs it and it leaves the
+  Inbox for the Dashboard's Running; the run asks a question and it is in the Inbox's right
+  column under Stopped while Bob's Sent shows it under Waiting; Ash answers and it runs again; it
+  ends and both see Done. A task sent with "Review before done" is in the sender's Inbox under
+  Review and not on Sent. The stacked columns at 420.
+- tools/examples.mjs: "Reply to Dana about the staging outage" asks for an email; one done
+  example has an email handed back; every example sits where section 1 puts it.
+- design/mockup.html: the Inbox in two columns, the tiles, the menu with its three icons and the
+  count, the boards without "Todo", the labelled chips; both themes. design/icons gets the two
+  new files; the web app's copies follow.
+- Look at it by mouse in both themes at the three sizes. Record under today's date heading in
+  .docs/VISUAL_IMPROVEMENTS.md (files .docs/visual/<today>-s26-<name>.png, 1440x900, dark unless
+  said): the Inbox; the Inbox in the light theme; the Dashboard; Sent; the Inbox at 420x800; a
+  task box with its requested artifacts.
+- docs/rules.md is rewritten where this unit changes it ("The three screens", "Each state, from
+  both sides", "What lights the spot", "Artifacts"). docs/plan/design.md and docs/guide.md say
+  what now exists; design section 12 gets the owner's words above and one line for each thing
+  done. docs/plugins.md where the API's answers changed. docs/follow-ups.md for what you left;
+  mark 93 answered. Your entry at the end of docs/handoff.md. All checks in AGENTS.md pass.

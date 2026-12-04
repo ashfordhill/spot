@@ -1,0 +1,168 @@
+UNIT S27: extensions: installed by choice, one registry that Spot's own parts use too, and the
+pull request kinds moved out of Spot into a GitHub extension
+
+The owner, on 2026-12-04 (their words):
+
+  "We need to make sure Spot offers a detailed, flexible API or plugin system of some sort so
+  people can develo and add their own extensions. Then as a first extension I would like to add a
+  GitHub extension. In fact, for the merged/PR tags, that can be a 'GitHub plugin' option, if
+  that makes sense. Basically, the core of the app wouldn't know about GitHub type stuff at all,
+  but with this extension 'installed' (I suppose it'd be like VS Code extensions kinda) then
+  you'd have those options for like Requested Artifact. Again, keep this stuff decoupled, the
+  spot core app should support extensions and its own built-in features for extendable elements
+  should utilize this extension system (internally), where possible so that we aren'th aving like
+  2 different ways of doing shit. [...] the extension itself will have an icon on the dashboard,
+  maybe with a divider separating the core icons from extension install icons."
+
+Asked what happens when a task that asks for a GitHub artifact reaches someone without the
+extension, the owner said:
+
+  "let's have a 'install this extension' option so that people can opt-in to these features.
+  that way, teams that don't code (like admin work for example) don't need to be bogged down by
+  features they'll never use."
+
+Spot has plugins already (S6; docs/plugins.md; plugins/tally): a folder with a manifest, a tile
+with a page, code that runs in the desk with the whole API, routes, events, agents, a data
+folder. This unit makes that the extension system the owner describes. The GitHub extension's
+page (sign-in, the feed of comments) is the next two units' work, S28 and S29: here it gets its
+folder and the two pull request kinds, nothing more. Unit S26 came just before you (the inbox in
+two columns, the labelled chips, the email kind): read its handoff entry. Everything visible must
+be right in both themes at 1440x900, 1100x700 and 420x800. The decisions below are made.
+
+The owner's demo runs on ports 4500, 4510 and 4511 from another copy of the repository. Leave it.
+Use your own: pnpm demo --ports 4530,4531,4532 --home /tmp/spot-s27
+README.md is modified and .docs/readme/ is new in the working tree: both are the owner's own
+unfinished work. Do not change, stage or commit either.
+
+--- 1. The word is "extension" ---
+
+One word for the thing, everywhere: on the screens, in the docs, in the code and in what is
+stored. "Plugin" goes.
+- `spot-plugin.json` becomes `spot-extension.json`; `/plugins/<id>/` becomes `/extensions/<id>/`;
+  `/api/plugins` becomes `/api/extensions`; the screen `#/plugin/<id>` becomes `#/extension/<id>`;
+  `<SPOT_HOME>/plugins/` and `plugin-data/` become `extensions/` and `extension-data/`;
+  `Settings.plugins` becomes `Settings.extensions`; `plugins/tally` becomes `extensions/tally`;
+  docs/plugins.md becomes docs/extensions.md (AGENTS.md and every other page that names it
+  follow). Types, files and tests are renamed with them.
+- A desk that starts on an old home carries it over once (the settings' list, the two folders),
+  so nothing a person had is lost; test it.
+
+--- 2. Installed by choice ---
+
+- Spot ships its extensions in the repository's `extensions/` folder: Tally (the example) and
+  GitHub. A shipped extension is available, not installed: a new desk has none.
+- The manifest gains `description`: one line saying what the extension does.
+- Settings, "Extensions", two lists. "Installed": each with its name, version, description, what
+  it adds in a few dim words made from what it registered ("a page · 2 artifact kinds"), a switch
+  for on and off, and Remove. "Available": each shipped extension that is not installed, with its
+  name, description and "Install". Below them, "Add from a folder" as now, for a person's own,
+  with the warning it has today. Installing loads it at once; removing a shipped one puts it
+  back under "Available" and keeps its data folder.
+- GET /api/extensions lists both, each with `installed`; POST /api/extensions takes
+  `{ id }` for a shipped one or `{ path }` for a folder. The rest as now.
+- The demo: the first desk has Tally and GitHub installed, the second desk has none, so that the
+  "Install" of section 4.2 can be seen there.
+
+--- 3. The menu ---
+
+- A thin line divides Spot's own items (Inbox, Dashboard, Sent) from the extensions' items. It
+  shows only when an extension has an item.
+- An extension's item can carry a count: `spot.badge(n)` from its `main` (0 takes it away). It is
+  drawn as the Inbox's count is (S26) but in the quiet colours, not the spot colour: an extension
+  never changes the Inbox's count or its dot.
+
+--- 4. One registry for what can be extended ---
+
+The rule: everything an extension can add, Spot's own parts add the same way, through the same
+call, and the rest of Spot reads the registry and knows no kind or agent by name. Agents work
+this way already (the built-in adapters and `spot.agents.register`): keep it, and say so in the
+docs. This unit does the same for artifact kinds.
+
+4.1 Artifact kinds.
+- `spot.artifacts.register(kind)` in an extension's `main`, with:
+    `id`      the kind's name inside the extension; the desk makes it `<extension id>:<id>`
+    `label`   the chip's words ("Pull request · merged")
+    `icon`    a file of the extension (an SVG), served like its other files
+    `ask`     what is handed back: "link", "file" or "text", with `hint`, the field's dim words
+    `report`  one sentence for the run prompt, saying how an agent hands this kind back
+    `check`   may be left out. `async (given, context) => ({ holds, note? })`, run in the desk
+              when the kind is handed back and on "check again"; `note` is a few words shown
+              beside the chip ("still open"). Without it the kind holds when it is given and is
+              shown as "not checked".
+  It returns a function that takes the kind away; the desk does that itself when the extension is
+  switched off or removed.
+- Spot's own kinds, File, Link and Email, are registered through the same registry by a part of
+  the desk that is written as an extension's `main` would be (ids `file`, `link`, `email`, with
+  no prefix). Nothing else in the desk, the hub, @spot/core or the web app names a kind.
+- The pull request kinds leave Spot: `extensions/github` (new: a manifest, an icon, a `main`, no
+  page yet) registers `github:pr-open` and `github:pr-merged` with the labels and the GitHub mark
+  of S26, and the check that apps/desk/src/proofs.ts does today with `gh pr view` moves into it,
+  with its tests. Stored tasks and runs that say `pr-open` or `pr-merged` read as the new ids.
+- ProofKind in @spot/core stops being a fixed list: it is a string of the form `name` or
+  `extension:name` (lowercase letters, digits, dashes). A task carries, for each kind it asks
+  for, the id and the label, so that a desk and a hub that do not have the kind can still say it
+  in words. A handed-back artifact carries what the check said (`holds`, `note`, or not checked).
+- The hub knows no kind. Its rule stays: no finish as done without an artifact that holds; for
+  that it reads what the desk's check said, as it must for a pull request today.
+- GET /api/artifact-kinds: the kinds this desk has, each `{ id, label, icon, ask, hint, from }`
+  (`from` is the extension's id, or "spot"). The web app draws every chip, the new-task box's
+  picker and the hand-back fields from this list alone.
+- A test reads the sources and fails if "github", "pull request", "pr-open", "pr-merged" or
+  "gh pr" appears in apps/ or packages/ outside tests, the one table that reads old stores, and
+  the demo's examples.
+
+4.2 A kind this desk does not have. A task can arrive asking for a kind of an extension the
+  person has not installed.
+- Its chip shows the label the task carries, dim, with the title "From an extension this desk
+  does not have".
+- When the id's first part names a shipped extension, the row of chips ends with a quiet button
+  "Install <name>" (in the task box, and on the run's screen where artifacts are handed back).
+  One press installs it; the chips then draw as the extension's own. Nothing is installed without
+  that press.
+- Without it the person can still read the task, run it and hand back other artifacts. A kind no
+  one on this desk can check is "not checked" and does not hold; the rules on what must hold and
+  on accepting by hand stay as docs/rules.md has them.
+- The new-task box offers only the kinds of the sender's own desk.
+
+4.3 What an extension has, in one place. Besides artifact kinds and the count: a page and a
+  menu item, routes, the desk API in-process, events, agents, a data folder, a log line (all as
+  today), and one new thing the next unit needs: `spot.emit(name, data)` from `main`, heard in
+  the extension's own page with `spot.on("<id>:<name>", fn)` from /spot-client.js and by no one
+  else.
+
+--- 5. The handbook ---
+
+docs/extensions.md is written again as the page a person can build an extension from, with no
+other help: what an extension is and that it is trusted code; installing, switching off,
+removing; the manifest; when `activate` and `deactivate` run; then each thing an extension can
+add, each with a short example that is real code from Tally or GitHub in this repository (a page
+and its item, the count, an artifact kind with and without a check, a route, an event of its
+own, an agent, its data folder); the client module; then the desk API as it is listed today,
+brought up to date. Tally gains the count (its tally as its item's count) so the example is
+real. A test runs the handbook's examples or reads them from the files they quote, so the page
+cannot drift from the code.
+
+--- 6. Tests and records ---
+
+- Unit tests: the carry-over of an old home; available and installed, install, switch off,
+  remove, for a shipped extension and a folder; the registry: register, take away, the prefix,
+  the same id twice, a kind's check that holds, fails, throws and takes too long (10 s: not
+  checked, with a note); File, Link and Email through the registry; the moved pull request check;
+  old stores read; a task carrying a kind the desk lacks, at the desk, at the hub and in the box;
+  the hub's rule with an extension's kind; the count and the divider; `emit` reaching the
+  extension's own page only; the source test of 4.1.
+- Mouse tests: on a new desk Settings shows GitHub under "Available"; the new-task box offers
+  File, Link and Email only; after "Install" it offers the two pull request kinds too. A task
+  asking for a merged pull request, sent from the first demo desk to the second: its chip is
+  dim with "Install GitHub"; one press, and it draws as the first desk's. Tally's item shows its
+  count under the divider.
+- design/mockup.html: Settings' two lists; the menu's divider and an extension's item with a
+  count; a dim chip with its "Install"; both themes.
+- Look at it by mouse in both themes at the three sizes. Record under today's date heading in
+  .docs/VISUAL_IMPROVEMENTS.md (files .docs/visual/<today>-s27-<name>.png, 1440x900, dark):
+  Settings' "Extensions"; the menu with the divider; the task box with the dim chip and
+  "Install"; the new-task box's picker with GitHub installed.
+- docs/plan/design.md and docs/guide.md say what now exists; design section 12 gets the owner's
+  words above and one line for each thing done. docs/rules.md where artifacts changed.
+  docs/follow-ups.md for what you left. Your entry at the end of docs/handoff.md. All checks in
+  AGENTS.md pass.

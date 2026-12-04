@@ -621,3 +621,5 @@ Sent with a passed task: Priya's face and the forward arrow, still in Waiting.
 ![The clock question, A: from the run's start](visual/2026-12-04-s25-question-clock-a.png)
 
 ![The clock question, B: from the answer](visual/2026-12-04-s25-question-clock-b.png)
+
+![](visual/2026-12-04-owner-inbox-icons-artifacts.png)

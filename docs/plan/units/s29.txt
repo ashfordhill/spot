@@ -1,0 +1,111 @@
+UNIT S29: the GitHub extension: reply, resolve and mention in place; then a review by use of
+S26 to S28
+
+The owner, on 2026-12-04 (their words):
+
+  "Within the extension there should be a user-friendly way to view the comments themselves (no
+  linking to the comments) tied to the PR title and repo (keep it minimalist) and then an option
+  to reply/resolve in-line as well as @/ping options to pingable users. Hopefully the GitHub API
+  allows for all this but if it doesn't then idk."
+
+GitHub's API allows it, with two limits that the screens must say plainly: only a review thread
+(comments on lines of code) can be resolved, and a pull request's or an issue's own comments have
+no threads, so a reply there is a new comment.
+
+Unit S28 came just before you and made the extension's page: connecting, the repositories, the
+feed, read only. Read its handoff entry and S27's (docs/extensions.md). Section 0 of S28's brief
+(docs/plan/units/s28.txt) holds for you too, with one change: this unit writes to GitHub, and
+only ever when a person presses a button on their own desk. You never write to the real GitHub
+yourself: not in a test, not by hand, not to try it. Every test and every look of yours uses the
+made-up GitHub, which now records what is sent to it. Everything visible must be right in both
+themes at 1440x900, 1100x700 and 420x800.
+
+The owner's demo runs on ports 4500, 4510 and 4511 from another copy of the repository. Leave it.
+Use your own: pnpm demo --ports 4530,4531,4532 --home /tmp/spot-s29
+README.md is modified and .docs/readme/ is new in the working tree: both are the owner's own
+unfinished work. Do not change, stage or commit either.
+
+--- 1. Reply in place ---
+
+- An open conversation has a field at its foot and "Send". What is typed is sent as it is
+  (GitHub's own markup; no preview).
+- In a review thread the hint is "Reply in this thread" and it is sent with
+  `addPullRequestReviewThreadReply(input: { pullRequestReviewThreadId, body })`.
+- On a pull request's or an issue's own comments the hint is "Comment on this pull request" (or
+  "issue") and it is sent with `addComment(input: { subjectId, body })`.
+- The sent comment shows at once, as the mutation's answer gives it, and the item counts as
+  seen. While it is being sent the field and the button are off; a failure keeps the words in
+  the field and says GitHub's reason in one line.
+- Where GitHub says I cannot reply (`viewerCanReply` false, a locked conversation), the field is
+  off and one dim line says why.
+
+--- 2. Resolve ---
+
+- A review thread I may resolve (`viewerCanResolve`) has "Resolve": it sends
+  `resolveReviewThread(input: { threadId })`, and the thread leaves the feed. Its title says
+  "Resolves the thread on GitHub".
+- Everything else keeps S28's "Done", which puts it away here alone. The two must not be
+  mistaken for each other: different words, different titles, and "Resolve" only where GitHub
+  can do it.
+
+--- 3. Mention ---
+
+- Typing `@` in the field opens a small list under the caret of the people who can be named in
+  that repository, narrowed as more is typed:
+  `repository(owner, name) { mentionableUsers(query: "<typed>", first: 8) { nodes { login, name,
+  avatarUrl } } }`. Picking one, by mouse or by the arrow keys and Enter, writes `@login`.
+  Escape closes it.
+- A small "@" button beside the field opens the same list, so it can be done by mouse alone.
+- The list waits a moment after the last key before it asks, and shows nothing rather than an
+  error when GitHub does not answer.
+
+--- 4. The made-up GitHub writes ---
+
+The made-up source takes the three writes above, changes its content as GitHub would (the new
+comment is there on the next look; a resolved thread is resolved) and keeps a list of what it
+was sent, which the tests read. It offers the demo's people to mention. It refuses one
+conversation (locked), so the off state can be seen.
+
+--- 5. Review by use of S26, S27 and S28 ---
+
+Then go through everything the three units before you made, as a person would, by mouse, on a
+demo of your own, in both themes at the three sizes. Fix what is wrong, with a test for each
+fix. At least:
+- S26: every line of its table of places, with real moves between two desks: is any task on two
+  screens, or on none? The two columns at each size. Every state's tile, the hopping dots, the
+  menu's three icons and the Inbox's count through a rise, a fall and zero. The labelled chips
+  in every place a kind shows. Email asked for and handed back, by the agent and by hand.
+  docs/rules.md against what the screens do.
+- S27: a new desk with nothing installed; install, switch off, remove and install again, for
+  GitHub and for Tally; a folder of your own added by its path; a task asking for a merged pull
+  request reaching the desk without the extension, the dim chip, "Install", and the task
+  finished after it. Then write a third, throwaway extension in /tmp from docs/extensions.md
+  alone, using each thing the handbook lists; where the handbook was wrong or silent, fix the
+  handbook (and Spot, if the fault is Spot's). Do not commit the throwaway.
+- S28 and your own: connect, choose repositories, read each kind of item, fold, Done, reply,
+  resolve, mention, the off field; the count; what the page says when GitHub does not answer
+  (make the made-up source fail). Read every sentence on the page as someone who has never seen
+  it: is it clear what each control does, and what happens on GitHub and what only here?
+- Look for what is left of the old words on any screen or doc: "plugin", "Paused", "Todo" as a
+  lane, "proof", "result" where "artifact" is meant.
+
+--- 6. Tests and records ---
+
+- Unit tests: each write with what is sent and what the page shows after; a failure; the off
+  field; "Resolve" only where allowed, and "Done" never writing; the mention list, by keys and
+  by mouse, its wait, its silence on trouble; the made-up source's record. A test that the real
+  source's `fetch` is never reached from any test.
+- Mouse tests, on the made-up GitHub: reply in a review thread and see the comment; comment on
+  an issue; resolve a thread and see it go and the count fall; mention Priya by mouse alone; the
+  locked conversation.
+- design/mockup.html: an open conversation with the reply field, the mention list, "Resolve" and
+  "Done"; both themes.
+- Record under today's date heading in .docs/VISUAL_IMPROVEMENTS.md (files
+  .docs/visual/<today>-s29-<name>.png, 1440x900, dark unless said): a review thread with a reply
+  being typed and the mention list open; the same in the light theme; the thread after the
+  reply; the feed after a resolve; one picture for each thing the review fixed that can be seen.
+- `extensions/github`'s own page says what each button does on GitHub. docs/extensions.md,
+  docs/guide.md and docs/plan/design.md say what now exists; design section 12 gets the owner's
+  words above and one line for each thing done. docs/follow-ups.md: what the review found and
+  did not fix, each with why. Your entry at the end of docs/handoff.md lists what the review
+  found and fixed. All checks in AGENTS.md pass.
