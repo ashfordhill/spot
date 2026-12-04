@@ -31,6 +31,8 @@ export type AgentEvent =
   | { type: "text"; text: string }
   /** One line: the tool and what it was given. */
   | { type: "tool"; text: string }
+  /** What the tool just used gave back, a line or a few (unit S18; the scripted agent's acted way). */
+  | { type: "out"; text: string }
   /**
    * `costUsd`, `tokensIn` and `tokensOut` are totals for the session so far, not for the turn;
    * null when the agent reports none.

@@ -590,6 +590,8 @@ export class Runs {
       this.line(id, "agent", event.text);
     } else if (event.type === "tool") {
       this.line(id, "tool", event.text);
+    } else if (event.type === "out") {
+      this.line(id, "out", event.text);
     }
   }
 

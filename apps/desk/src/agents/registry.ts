@@ -12,6 +12,7 @@ import type { AgentAdapter } from "./types.ts";
  *
  * SPOT_SCRIPTED_AGENT=1 only adds the scripted agent (the demo's examples run with it while real
  * agents do the rest); SPOT_FAKE_AGENT=1 also reads pull requests from a file (app.ts).
+ * SPOT_SCRIPTED_ACTING=1 gives it its acted way (unit S18: the demo sets it; no test does).
  */
 
 /** True when the scripted agent is one of the desk's own agents. */
@@ -19,7 +20,8 @@ const scriptedAgentWanted = (env: NodeJS.ProcessEnv = process.env): boolean =>
   env.SPOT_SCRIPTED_AGENT === "1" || env.SPOT_FAKE_AGENT === "1";
 
 export function builtInAgents(env: NodeJS.ProcessEnv = process.env): AgentAdapter[] {
-  return [claudeCode(), codex(), ...(scriptedAgentWanted(env) ? [fakeAgent()] : [])];
+  const scripted = fakeAgent({ acted: env.SPOT_SCRIPTED_ACTING === "1" });
+  return [claudeCode(), codex(), ...(scriptedAgentWanted(env) ? [scripted] : [])];
 }
 
 export class AgentRegistry {

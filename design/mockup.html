@@ -92,6 +92,7 @@ svg.i.fill{fill:currentColor}
 .cols{flex:1;display:flex;gap:16px;min-height:0}
 .log{flex:1;min-width:0;border-radius:12px;padding:18px 20px;background:var(--paper);font:500 13px/1.7 var(--font-mono);overflow:auto;display:flex;flex-direction:column;gap:2px}
 .log .tool{color:var(--text-dim)}.log .tool::before{content:"› ";color:var(--line)}
+.log .out{padding-left:calc(2ch * 13 / 12);color:var(--text-dim);font-size:12px}
 .log .me{align-self:flex-end;margin:6px 0;padding:6px 12px;border-radius:8px;background:var(--well);color:var(--text);font:550 13px var(--font-body)}
 .log .ask{margin:8px 0;padding:10px 12px;border-radius:8px;background:var(--yellow);color:var(--text);font:550 14px/1.4 var(--font-body);display:flex;gap:10px;align-items:center}
 .side{flex:none;width:clamp(290px,25cqi,360px);display:flex;flex-direction:column;gap:12px}
@@ -599,7 +600,7 @@ svg.i.fill{fill:currentColor}
 </div>
 
 <!-- ───────────── 4. A run ───────────── -->
-<div class="label">4 · A run, opened from the dashboard</div>
+<div class="label">4 · A run, opened from the dashboard · what a tool gave back sits under its line, dim (unit S18)</div>
 <div class="screen">
   <nav class="rail" aria-label="Screens">
     <div class="rail-brand"><svg class="lt" aria-hidden="true"><use href="#r-spot"/></svg><svg class="dk" aria-hidden="true"><use href="#d-spot"/></svg>Spot</div>
@@ -623,7 +624,9 @@ svg.i.fill{fill:currentColor}
       <div class="log well">
         <div>I'll start by running the checkout test a few times to see how it fails.</div>
         <div class="tool">Bash  pnpm test checkout --repeat 20</div>
+        <div class="out">3 failed, 17 passed</div>
         <div class="tool">Read  src/checkout/cart.test.ts</div>
+        <div class="out">import { readTotal } from "./cart.ts";</div>
         <div>It fails 3 runs in 20. The test reads the cart total before the price request has settled.</div>
         <div class="tool">Edit  src/checkout/cart.test.ts</div>
         <div class="me">also check the coupon test, it flakes the same way</div>

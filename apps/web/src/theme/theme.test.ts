@@ -165,10 +165,10 @@ describe("app.css", () => {
     .map((selector) => selector.trim())
     .filter((selector) => selector.startsWith(".") || selector.startsWith("#"));
 
-  // A log line's class is its kind (agent, tool, me, note, ask, error); a rule for another screen
+  // A log line's class is its kind (agent, tool, out, me, note, ask, error); a rule for another screen
   // that names one of these classes on its own would style every such line too.
   it("styles a log line's kind only inside something", () => {
-    const kinds = ["agent", "tool", "me", "note", "ask", "error"];
+    const kinds = ["agent", "tool", "out", "me", "note", "ask", "error"];
     const bare = selectors.filter((selector) => {
       const first = selector.split(/[\s>+~]+/)[0] ?? "";
       return kinds.some((kind) => new RegExp(`\\.${kind}(?![\\w-])`).test(first));

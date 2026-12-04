@@ -383,7 +383,12 @@ export const Run = z.object({
 });
 export type Run = z.infer<typeof Run>;
 
-export const LogKind = z.enum(["agent", "tool", "me", "note", "ask", "error"]);
+/**
+ * A log line's kind: the agent's words (`agent`), a tool it used (`tool`), what a tool gave back
+ * (`out`, under its tool line; unit S18), what the person said (`me`), what Spot did (`note`), the
+ * agent's question (`ask`), an error (`error`).
+ */
+export const LogKind = z.enum(["agent", "tool", "out", "me", "note", "ask", "error"]);
 export type LogKind = z.infer<typeof LogKind>;
 
 export const LogLine = z.object({
@@ -543,6 +548,13 @@ export type SayBody = z.infer<typeof SayBody>;
 /** `POST /api/runs/:id/permit`. */
 export const PermitBody = z.object({ allow: z.boolean() });
 export type PermitBody = z.infer<typeof PermitBody>;
+
+/**
+ * `PUT /api/agents/fake/delay` (unit S18): the scripted agent's time between its lines, in ms; null
+ * puts back its own (SPOT_FAKE_DELAY, else 350 acted or 30 plain). Used by the demo's seeding.
+ */
+export const DelayBody = z.object({ ms: z.number().int().min(0).max(60_000).nullable() });
+export type DelayBody = z.infer<typeof DelayBody>;
 
 /** `POST /api/tasks/:id/ask`. `agent` and `model` may be left out: the settings' are used. */
 export const AskBody = z.object({

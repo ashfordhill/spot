@@ -76,6 +76,19 @@ describe("a run", () => {
     expect(ask.querySelector("svg")).not.toBeNull();
   });
 
+  it("shows what a tool gave back under its line, as a line of its own kind (unit S18)", async () => {
+    show({ state: "running" }, [
+      line(1, "tool", "Bash pnpm test"),
+      line(2, "out", "1 failed: GET /health answers 200\n12 passed"),
+      line(3, "tool", "Read README.md"),
+    ]);
+    const log = screen.getByRole("log", { name: "Log" });
+    await waitFor(() => expect(log.children).toHaveLength(3));
+    const out = log.children[1] as HTMLElement;
+    expect(out.className).toBe("out");
+    expect(out.textContent).toBe("1 failed: GET /health answers 200\n12 passed");
+  });
+
   it("shows the agent's words without its report, which the screen shows in other places", async () => {
     // Found by use (unit S9): "SPOT: failed" stood in the log of a run that was only waiting for a
     // permission, and every done run ended in SPOT:, SUMMARY: and FILE: lines.

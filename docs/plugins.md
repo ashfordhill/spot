@@ -161,6 +161,7 @@ Other answers from the hub (401, 413) are passed on as they came.
 | `GET /api/tasks/:id/ask` | | `AskLine[]`, in order |
 | `POST /api/tasks/:id/ask` | `{ text, folder, agent?, model? }` | 204; the answer arrives as `ask` events |
 | `GET /api/agents` | | `{ id, name, ok, version, reason, models }[]` |
+| `PUT /api/agents/fake/delay` | `{ ms }` (0 to 60,000, or null) | 204: the scripted agent's time between its lines from now on; null puts back its own (unit S18: the demo's seeding runs its examples quickly with it, then gives the desk back its pace). 404 when the desk has no scripted agent |
 | `GET /api/settings` | | `Settings` |
 | `PATCH /api/settings` | part of `Settings` | `Settings` |
 | `GET /api/folders?under=<path>` | | `{ path, parent, folders }` |
@@ -315,8 +316,9 @@ show which are missing), `done`, `failed` (its `error` says why) or `stopped`.
   there (they stay in the log), nor is the first prompt (it is the task's `runPrompt`). The hub
   gets them with the result whenever the run ends. Runs kept before read as [].
 - Log lines (`LogLine`): `agent` (its words), `tool` (a tool and what it was given, one line),
-  `me` (what I said), `note` (what Spot did: allowed, refused, handed back, stopped), `ask` (the
-  agent's question), `error`.
+  `out` (what that tool gave back, under it: a line or a few; unit S18, so far only the scripted
+  agent's acted way gives them), `me` (what I said), `note` (what Spot did: allowed, refused,
+  handed back, stopped), `ask` (the agent's question), `error`.
 - When the desk starts and finds a run marked `running`, its agent is gone: the run becomes
   `needs-input` with the question "Spot was closed while this was running. Say something to
   carry on."

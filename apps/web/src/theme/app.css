@@ -1530,6 +1530,13 @@ a.sq:hover {
   content: "› ";
   color: var(--line);
 }
+/* What a tool gave back, under its tool line's words (unit S18): dim, a size smaller. The indent is
+   the tool line's "› " at its size. */
+.log .out {
+  padding-left: calc(2ch * 13 / 12);
+  color: var(--text-dim);
+  font-size: 12px;
+}
 .log .note {
   color: var(--text-dim);
   font-style: italic;

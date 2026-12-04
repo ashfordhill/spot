@@ -1,0 +1,286 @@
+import { buildAskPrompt, buildRunPrompt, type ProofKind } from "@spot/core";
+import { describe, expect, it } from "vitest";
+import {
+  askAnswer,
+  askFirstLine,
+  askKind,
+  type Brief,
+  CHECK_HEAD,
+  checkNoFolder,
+  checkNoPrompt,
+  checkProofsUnmentioned,
+  checksText,
+  checkUncheckableDone,
+  checkVagueWords,
+  clip,
+  holdsACheck,
+  missing,
+  NOTHING_MISSING,
+  namesAPlace,
+  noted,
+  planOf,
+  readBrief,
+  refusalOf,
+  titleWords,
+  using,
+} from "./acting.ts";
+
+/*
+ * The acted way's words (unit S18): what the scripted agent reads back from its message, the names
+ * it makes from the title, and the checks it lists before running.
+ */
+
+const brief = (more: Partial<Brief> = {}): Brief => ({
+  title: "Add the health endpoint",
+  sender: "Bob",
+  prompt: "Add GET /health next to /ready. It answers 200 with the version from package.json.",
+  done: "GET /health answers 200 with the version.",
+  proofs: [],
+  attachments: [],
+  outFolder: null,
+  question: null,
+  cwd: "/work/feed-service",
+  folder: "feed-service",
+  ...more,
+});
+
+const runMessage = (prompt: string, proofs: ProofKind[] = [], attachments: string[] = []) =>
+  buildRunPrompt({
+    task: {
+      title: "Write the release notes for 3.1",
+      done: { text: "The notes are written.", proofs },
+    },
+    senderName: "Mo",
+    prompt,
+    attachmentPaths: attachments,
+    outFolder: "/home/a/.spot/tasks/t/out",
+  });
+
+describe("reading the task back from its message", () => {
+  it("finds the title, sender, prompt, Definition of Done, proofs, attachments and out folder", () => {
+    const read = readBrief(
+      runMessage("Group them.\n\nFeatures first.", ["file", "link"], ["/in/a.log"]),
+      "/work/shop-web",
+    );
+    expect(read).toEqual({
+      title: "Write the release notes for 3.1",
+      sender: "Mo",
+      prompt: "Group them.\n\nFeatures first.",
+      done: "The notes are written.",
+      proofs: ["file", "link"],
+      attachments: ["/in/a.log"],
+      outFolder: "/home/a/.spot/tasks/t/out",
+      question: null,
+      cwd: "/work/shop-web",
+      folder: "shop-web",
+    });
+  });
+
+  it("reads no prompt as none, and an ask's question", () => {
+    expect(readBrief(runMessage(""), "/w").prompt).toBe("");
+    const asked = buildAskPrompt({
+      task: { title: "Tidy", prompt: "", done: { text: "Tidy.", proofs: ["pr-open"] } },
+      senderName: "Mo",
+      attachmentPaths: [],
+      question: "what is unclear here?",
+    });
+    expect(readBrief(asked, "/w")).toMatchObject({
+      title: "Tidy",
+      done: "Tidy.",
+      proofs: ["pr-open"],
+      question: "what is unclear here?",
+    });
+  });
+
+  it("knows a message that is not a task", () => {
+    expect(readBrief("Go on.", "/w")).toMatchObject({ title: "", prompt: "", done: "" });
+  });
+});
+
+describe("names made from the title", () => {
+  it("leave out the verb, small words and bare numbers", () => {
+    expect(titleWords("Fix the flaky checkout test")).toEqual(["checkout", "test"]);
+    expect(titleWords("Bump the SDK to 4.2")).toEqual(["sdk"]);
+    expect(titleWords("Audit the S3 bucket rules")).toEqual(["s3", "bucket", "rules"]);
+    expect(titleWords("Write the on-call notes")).toEqual(["on-call", "notes"]);
+  });
+
+  it("make a file of code with its test, or of Markdown for documents", () => {
+    expect(planOf(brief({ title: "Rename the billing flags" }))).toMatchObject({
+      word: "billing",
+      name: "billing-flags",
+      file: "src/billing-flags.ts",
+      test: "src/billing-flags.test.ts",
+      check: "pnpm test",
+    });
+    expect(planOf(brief({ title: "Write the release notes for 3.1" }))).toMatchObject({
+      name: "release-notes",
+      doc: true,
+      file: "docs/release-notes.md",
+      test: null,
+      handBack: "release-notes.md",
+    });
+    expect(planOf(brief({ title: "Bump the SDK to 4.2" })).word).toBe("SDK");
+  });
+
+  it("name the test after The Definition of Done's first clause", () => {
+    expect(planOf(brief()).testName).toBe("GET /health answers 200 with the version");
+    expect(
+      planOf(brief({ done: "No billing flag has its old name, and the docs page lists them." }))
+        .testName,
+    ).toBe("no billing flag has its old name");
+  });
+
+  it("are the same for the same title, whatever else is given", () => {
+    expect(planOf(brief({ prompt: "" }))).toMatchObject({
+      base: planOf(brief()).base,
+      file: planOf(brief()).file,
+    });
+  });
+});
+
+describe("the tool a [deny] is refused", () => {
+  it("fits the task's last step", () => {
+    expect(refusalOf(planOf(brief({ title: "Push the orders migration branch" })))).toEqual({
+      tool: "Bash",
+      input: "git push origin orders-migration",
+    });
+    expect(refusalOf(planOf(brief({ title: "Tag the 2.8 release" })))).toEqual({
+      tool: "Bash",
+      input: "git push origin v2.8.0",
+    });
+    expect(refusalOf(planOf(brief({ title: "Bump the SDK to 4.2" })))).toEqual({
+      tool: "Bash",
+      input: "pnpm publish",
+    });
+    // Otherwise a push or a write outside the folder, by the seed.
+    const other = refusalOf(planOf(brief()));
+    expect([`git push origin health-endpoint`, "/work/shared/health-endpoint.json"]).toContain(
+      other.input,
+    );
+  });
+});
+
+describe("what it says of what it was told", () => {
+  it("takes in a message and an answer, up to 80 characters", () => {
+    expect(noted("use the staging bucket instead")).toBe("Noted: use the staging bucket instead.");
+    expect(using("Main.")).toBe("Using main.");
+    expect(using("GET first")).toBe("Using GET first.");
+    const long = "a ".repeat(60);
+    expect(noted(long).length).toBeLessThanOrEqual("Noted: .".length + 80);
+    expect(clip("one two three four", 10)).toBe("one two…");
+  });
+});
+
+describe("before running I would check", () => {
+  it("says when there is no prompt", () => {
+    expect(checkNoPrompt(brief({ prompt: "  " }))).toMatch(/^There is no prompt/);
+    expect(checkNoPrompt(brief())).toBeNull();
+  });
+
+  it("says when the prompt names no folder or file", () => {
+    expect(namesAPlace("Rewrite tools/import in Go.")).toBe(true);
+    expect(namesAPlace("The version is in package.json.")).toBe(true);
+    expect(namesAPlace("Look in src/ first.")).toBe(true);
+    expect(namesAPlace("Every route under /feed, see https://example.com/a/b.")).toBe(false);
+    expect(checkNoFolder(brief({ prompt: "Make it faster." }), "health")).toBe(
+      'The prompt names no folder or file, so I would have to find where "health" lives in feed-service myself.',
+    );
+    expect(checkNoFolder(brief(), "health")).toBeNull();
+    // With no prompt at all, that is said once, by the first check.
+    expect(checkNoFolder(brief({ prompt: "" }), "health")).toBeNull();
+  });
+
+  it("says which proof asked for the prompt does not mention", () => {
+    expect(checkProofsUnmentioned(brief({ proofs: ["pr-merged", "file", "link"] }))).toEqual([
+      "The Definition of Done asks for a merged pull request, and the prompt does not mention it.",
+      "The Definition of Done asks for a file handed back, and the prompt does not mention it.",
+      "The Definition of Done asks for a link, and the prompt does not mention it.",
+    ]);
+    const said = "Open a pull request, hand the notes back and give me the link.";
+    expect(
+      checkProofsUnmentioned(brief({ prompt: said, proofs: ["pr-open", "file", "link"] })),
+    ).toEqual([]);
+    expect(checkProofsUnmentioned(brief({ prompt: "", proofs: ["file"] }))).toEqual([]);
+  });
+
+  it("says when The Definition of Done has no number or name to check it by", () => {
+    expect(holdsACheck("GET /health answers 200.")).toBe(true);
+    expect(holdsACheck("The importer reads every file the old one read, in Go.")).toBe(true);
+    expect(holdsACheck("It loads in under a second.")).toBe(true);
+    expect(holdsACheck("Every page of the docs reads well in the dark.")).toBe(false);
+    expect(checkUncheckableDone(brief({ done: "Every page of the docs reads well." }))).toBe(
+      'The Definition of Done has no number or name to check it by: "Every page of the docs reads well."',
+    );
+    expect(checkUncheckableDone(brief())).toBeNull();
+  });
+
+  it('says when words such as "fast", "better" or "clean" have no measure', () => {
+    expect(
+      checkVagueWords(
+        brief({ title: "Make the search faster", prompt: "Clean it up.", done: "It is better." }),
+      ),
+    ).toEqual([
+      '"faster" has no measure: how much faster?',
+      '"clean" has no measure: what counts as clean?',
+      '"better" has no measure: better by what?',
+    ]);
+    // A measure in The Definition of Done, or in the word's own sentence, is enough.
+    expect(checkVagueWords(brief({ title: "Make it fast", done: "It loads in 200 ms." }))).toEqual(
+      [],
+    );
+    expect(
+      checkVagueWords(brief({ title: "Make it twice as fast", done: "It is quick." })),
+    ).toEqual(['"quick" has no measure: how quick is quick enough?']);
+  });
+
+  it('lists them under its head, or says "Nothing is missing that I can see."', () => {
+    const vague = planOf(brief({ prompt: "", done: "Every page reads well.", title: "Tidy it" }));
+    expect(missing(vague)).toHaveLength(3);
+    expect(checksText(vague).split("\n")[0]).toBe(CHECK_HEAD);
+    expect(checksText(vague).split("\n").slice(1)).toEqual(
+      missing(vague).map((line) => `- ${line}`),
+    );
+    expect(checksText(planOf(brief()))).toBe(`${CHECK_HEAD}\n${NOTHING_MISSING}`);
+  });
+});
+
+describe("answering a question about a task (the ask panel)", () => {
+  const plan = planOf(brief({ proofs: ["pr-open"] }));
+
+  it("knows the kind of question", () => {
+    expect(askKind("what is unclear here?")).toBe("unclear");
+    expect(askKind("Is anything missing?")).toBe("unclear");
+    expect(askKind("How long will this take?")).toBe("effort");
+    expect(askKind("how hard is it")).toBe("effort");
+    expect(askKind("What does this task want?")).toBe("want");
+    expect(askKind("Can you explain it?")).toBe("want");
+    expect(askKind("Is it safe to run on Friday?")).toBe("other");
+  });
+
+  it("answers each kind from the task", () => {
+    expect(askFirstLine(plan, "what is unclear here?")).toBe(
+      'Some things in "Add the health endpoint" are not said; the list is below.',
+    );
+    expect(askFirstLine(planOf(brief()), "what is unclear here?")).toBe(
+      '"Add the health endpoint" reads clearly to me.',
+    );
+    expect(askFirstLine(plan, "what does it want?")).toBe(
+      "It asks me to add the health endpoint, and it is done when GET /health answers 200 with the version.",
+    );
+    expect(askFirstLine(plan, "how long?")).toBe(
+      'About 6 steps: read the README, find where "health" is used, change src/health-endpoint.ts, add a test in src/health-endpoint.test.ts, run pnpm test and open a pull request. Most of the time would go on pnpm test.',
+    );
+    expect(askFirstLine(plan, "Is it safe on Friday?")).toBe(
+      'You asked: Is it safe on Friday? If I ran it now, I would read the README, find where "health" is used, change src/health-endpoint.ts, add a test in src/health-endpoint.test.ts, run pnpm test and open a pull request.',
+    );
+  });
+
+  it("always ends with what it would check", () => {
+    for (const question of ["what is unclear here?", "how long?", "what does it want?", "why?"]) {
+      expect(askAnswer(plan, question).checks).toBe(
+        `${CHECK_HEAD}\n- The Definition of Done asks for an open pull request, and the prompt does not mention it.`,
+      );
+    }
+  });
+});

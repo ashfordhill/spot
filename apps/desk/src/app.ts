@@ -4,6 +4,7 @@ import { isAbsolute, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   AskBody,
+  DelayBody,
   DeskJoinBody,
   type DeskState,
   ExecuteBody,
@@ -23,6 +24,7 @@ import {
   UploadQuery,
 } from "@spot/core";
 import Fastify, { type FastifyError, type FastifyInstance } from "fastify";
+import type { FakeAgent } from "./agents/fake.ts";
 import { AgentRegistry, builtInAgents } from "./agents/registry.ts";
 import type { AgentAdapter } from "./agents/types.ts";
 import { Asks } from "./ask.ts";
@@ -50,6 +52,10 @@ import { Store } from "./store.ts";
 export const MAX_FILE_BYTES = 25 * 1024 * 1024;
 
 /** `apps/web/dist`, beside this package. */
+/** The scripted agent's own (a plugin's agent may have taken its id). */
+const isPaced = (adapter: AgentAdapter): adapter is FakeAgent =>
+  typeof (adapter as Partial<FakeAgent>).pace === "function";
+
 export const defaultWebDist = fileURLToPath(new URL("../../web/dist", import.meta.url));
 
 export type DeskOptions = {
@@ -479,6 +485,18 @@ export async function buildDesk(options: DeskOptions): Promise<FastifyInstance> 
   app.post<WithId>("/api/runs/:id/done", async (request) => runs.done(request.params.id));
 
   app.get("/api/agents", async () => agents.info());
+
+  // The scripted agent's time between its lines (unit S18): the demo's seeding runs its examples
+  // quickly, then gives the desk back its pace. 404 when the desk has no scripted agent.
+  app.put("/api/agents/fake/delay", async (request, reply) => {
+    const { ms } = parse(DelayBody, request.body);
+    const scripted = agents.get("fake");
+    if (!scripted || !isPaced(scripted)) {
+      throw new HttpError(404, "This desk has no scripted agent.");
+    }
+    scripted.pace(ms);
+    return reply.code(204).send();
+  });
 
   // ── settings and folders ──────────────────────────────────────────────────
 

@@ -1,0 +1,734 @@
+import { readFileSync } from "node:fs";
+import { basename, dirname, join } from "node:path";
+import { askLead, fnv1a, mulberry32, noPrompt, type ProofKind } from "@spot/core";
+import type { Refusal } from "./types.ts";
+
+/*
+ * The scripted agent's acted way (unit S18): the words it says, made from what it was given (the
+ * task's title, the prompt, The Definition of Done, the proofs asked for, the folder's name, what
+ * the person typed) and from a seed taken from the task's title, so the same task always gives the
+ * same lines. Everything here is pure, but `firstLineOf` (an attachment's first line, read from the
+ * file it was given). How the lines are paced, and how a turn ends, is fake.ts's.
+ */
+
+// ── what it was given ───────────────────────────────────────────────────────
+
+/** The task, as the scripted agent reads it back from its first message. */
+export type Brief = {
+  /** "" when the message is not a task (a session it never saw, after the desk started again). */
+  title: string;
+  sender: string;
+  /** "" when no prompt was written. */
+  prompt: string;
+  /** The Definition of Done's text, on one line. */
+  done: string;
+  proofs: ProofKind[];
+  /** The attachments' paths on this machine. */
+  attachments: string[];
+  /** Where files handed back go, when a file is asked for. */
+  outFolder: string | null;
+  /** When asking (the ask panel): the person's first question. */
+  question: string | null;
+  /** The folder it works in, and that folder's name. */
+  cwd: string;
+  folder: string;
+};
+
+const proofOfLine: Record<string, ProofKind> = {
+  "- A pull request must be open.": "pr-open",
+  "- A pull request must be merged.": "pr-merged",
+  "- A file must be handed back.": "file",
+  "- A link must be given.": "link",
+};
+
+/** Reads the task back out of a run's first message (buildRunPrompt) or an ask's (buildAskPrompt). */
+export function readBrief(message: string, cwd: string): Brief {
+  const lines = message.split("\n");
+  const brief: Brief = {
+    title: /^# Task: (.*)$/.exec(lines[0] ?? "")?.[1]?.trim() ?? "",
+    sender: /^From (.*), sent through Spot\.$/.exec(lines[1] ?? "")?.[1]?.trim() ?? "",
+    prompt: "",
+    done: "",
+    proofs: [],
+    attachments: [],
+    outFolder: /put the files in (.+?)\)\s*$/m.exec(message)?.[1] ?? null,
+    question: null,
+    cwd,
+    folder: basename(cwd) || cwd,
+  };
+  const lead = lines.lastIndexOf(askLead);
+  const head = lines.lastIndexOf("## The Definition of Done", lead >= 0 ? lead : lines.length);
+  if (!brief.title || head < 0) return brief;
+
+  const prompt = lines.slice(3, head).join("\n").trim();
+  brief.prompt = prompt === noPrompt ? "" : prompt;
+  let i = head + 1;
+  const text: string[] = [];
+  for (; i < lines.length; i++) {
+    const line = lines[i] ?? "";
+    if (line.trim() === "" || proofOfLine[line]) break;
+    text.push(line.trim());
+  }
+  for (; i < lines.length && proofOfLine[lines[i] ?? ""]; i++) {
+    brief.proofs.push(proofOfLine[lines[i] ?? ""] as ProofKind);
+  }
+  brief.done = text.join(" ");
+  const attached = lines.indexOf("## Attachments", i);
+  if (attached >= 0) {
+    for (let j = attached + 1; (lines[j] ?? "").startsWith("- "); j++) {
+      brief.attachments.push((lines[j] ?? "").slice(2));
+    }
+  }
+  if (lead >= 0)
+    brief.question =
+      lines
+        .slice(lead + 1)
+        .join("\n")
+        .trim() || null;
+  return brief;
+}
+
+// ── small words ─────────────────────────────────────────────────────────────
+
+/** One line, its spaces closed up. */
+export const oneLine = (text: string): string => text.replace(/\s+/g, " ").trim();
+
+/** At most `max` characters, cut at a word, with "…" when cut. */
+export function clip(text: string, max: number): string {
+  const line = oneLine(text);
+  if (line.length <= max) return line;
+  const cut = line.slice(0, max - 1);
+  const space = cut.lastIndexOf(" ");
+  return `${(space > max / 2 ? cut.slice(0, space) : cut).replace(/[\s,;:.]+$/, "")}…`;
+}
+
+/** Without the stop at its end. */
+export const unstopped = (text: string): string => text.trim().replace(/[.!?…]+$/, "");
+
+/** The first letter small, unless the first word is a name in capitals ("GET", "SDK"). */
+export function lowerFirst(text: string): string {
+  const first = text.split(/\s/)[0] ?? "";
+  if (/^[A-Z0-9]{2,}/.test(first) || first.includes("/")) return text;
+  return text.charAt(0).toLowerCase() + text.slice(1);
+}
+
+/** The first letter big. */
+export const upperFirst = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
+
+/** The sentences of a text. */
+export function sentences(text: string): string[] {
+  return oneLine(text)
+    .split(/(?<=[.!?])\s+(?=[A-Z0-9"'`(])/)
+    .map((sentence) => sentence.trim())
+    .filter(Boolean);
+}
+
+/** "a", "a and b", "a, b and c". */
+export function listed(items: string[]): string {
+  if (items.length <= 1) return items[0] ?? "";
+  return `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
+}
+
+/** The first line of a file it was given, or null when it cannot be read. */
+export function firstLineOf(path: string): string | null {
+  try {
+    const line = readFileSync(path, "utf8").split("\n")[0]?.trim() ?? "";
+    return line ? clip(line, 100) : null;
+  } catch {
+    return null;
+  }
+}
+
+// ── the plan: names made from the title ─────────────────────────────────────
+
+const STOP = new Set(
+  (
+    "a an the to of in on for and or but with by from up down out into onto over under about as at " +
+    "it its is are be been being so that this these those than then when why what how which who " +
+    "every all each any some no not one two once again now only just also more less most very " +
+    "new old fast faster slow slower flaky twice half sure our their your my we us you me i " +
+    "there here where way ways thing things it's"
+  ).split(" "),
+);
+const VERBS = new Set(
+  (
+    "fix add make write rename push merge speed move bump tag tidy rebuild clean find audit rewrite " +
+    "update cut remove delete drop change refactor improve check build create set use port upgrade " +
+    "migrate document review split replace support handle show hide let stop start run get put send " +
+    "read keep give cache log list sort test"
+  ).split(" "),
+);
+/** Words that make a task about documents: its file is Markdown under docs/. */
+const DOC_WORDS = new Set(["docs", "doc", "notes", "readme", "changelog", "copy", "guide", "wiki"]);
+
+/** The words of a title that name its thing: no leading verb, no small words, no bare numbers. */
+export function titleWords(title: string): string[] {
+  const words = title
+    .toLowerCase()
+    .split(/[^a-z0-9-]+/)
+    .map((word) => word.replace(/^-+|-+$/g, ""))
+    .filter(Boolean);
+  if (words.length > 1 && VERBS.has(words[0] ?? "")) words.shift();
+  return words.filter(
+    (word) => !STOP.has(word) && /[a-z]/.test(word) && (word.length >= 3 || /\d/.test(word)),
+  );
+}
+
+/** What the scripted agent works with, made once for a task. */
+export type Plan = {
+  brief: Brief;
+  /** The seed's text: the title (or the message's first line). */
+  key: string;
+  /** A word of the title, as written there: what it looks for. */
+  word: string;
+  /** The thing's name, in dashes ("billing-flags"). */
+  name: string;
+  /** A task about documents (Markdown under docs/), not code. */
+  doc: boolean;
+  /** The file it changes; another file of the same name; its test, for code. */
+  file: string;
+  other: string;
+  test: string | null;
+  /** The test that checks The Definition of Done (code), or the check's name (documents). */
+  testName: string;
+  /** The command that checks the work. */
+  check: string;
+  /** How many tests pass before its own. */
+  base: number;
+  /** The branch it would work on. */
+  branch: string;
+  /** The file it hands back, when a file is asked for. */
+  handBack: string;
+};
+
+/** A seeded generator for one use (`salt`) of the task: the same task, the same numbers. */
+export function seeded(plan: Pick<Plan, "key">, salt: string): () => number {
+  return mulberry32(fnv1a(`${plan.key}\n${salt}`));
+}
+
+export function pick<T>(random: () => number, items: readonly T[]): T {
+  return items[Math.floor(random() * items.length) % items.length] as T;
+}
+
+export function planOf(brief: Brief, message = ""): Plan {
+  const key = brief.title || oneLine(message.split("\n")[0] ?? "") || "the task";
+  const words = titleWords(key);
+  const doc = words.some((word) => DOC_WORDS.has(word));
+  const named = words.filter((word) => !["docs", "doc", "test", "tests"].includes(word));
+  const name = named.slice(0, 2).join("-") || "main";
+  const lead = named[0] ?? "TODO";
+  const word = key.split(/[^A-Za-z0-9-]+/).find((w) => w.toLowerCase() === lead) ?? lead;
+  const random = mulberry32(fnv1a(`${key}\nplan`));
+  const base = 8 + Math.floor(random() * 20);
+  const firstClause = sentences(brief.done)[0]?.split(/[,;:]/)[0] ?? "";
+  const testName = firstClause
+    ? lowerFirst(unstopped(clip(firstClause, 60)).replace(/…$/, ""))
+    : `${name.replace(/-/g, " ")} works`;
+  return {
+    brief,
+    key,
+    word,
+    name,
+    doc,
+    file: doc ? `docs/${name}.md` : `src/${name}.ts`,
+    other: doc ? `docs/old/${name}.md` : `src/legacy/${name}.ts`,
+    test: doc ? null : `src/${name}.test.ts`,
+    testName,
+    check: doc ? "pnpm docs:check" : "pnpm test",
+    base,
+    branch: name,
+    handBack: doc ? `${name}.md` : `${name}-notes.md`,
+  };
+}
+
+/** What the check says when it passes, with `extra` more tests than before. */
+export function passed(plan: Plan, extra: number): string {
+  return plan.doc ? "0 broken links" : `${plan.base + extra} passed`;
+}
+
+/** What the check says when one thing fails. */
+export function failedLine(plan: Plan): string {
+  return plan.doc ? `1 broken link: ${plan.file} → ${plan.other}` : `1 failed: ${plan.testName}`;
+}
+
+// ── a step of a turn ────────────────────────────────────────────────────────
+
+/** One line of the agent's: its words, a tool it uses, or what the tool gave back. */
+export type Step = { type: "text" | "tool" | "out"; text: string };
+
+export const say = (text: string): Step => ({ type: "text", text });
+export const tool = (text: string): Step => ({ type: "tool", text });
+export const out = (text: string): Step => ({ type: "out", text });
+
+/** The first sentence: what it was asked to do, from the title and The Definition of Done. */
+export function restate(plan: Plan): Step {
+  const { title, done, sender } = plan.brief;
+  if (!title) return say("Carrying on with the task.");
+  const what = lowerFirst(unstopped(title));
+  const until = done ? lowerFirst(unstopped(clip(done, 160))) : "it works";
+  const random = seeded(plan, "restate");
+  const forms = [
+    `The task: ${what}. It is done when ${until}.`,
+    `So the job is to ${what}, and it counts as done when ${until}.`,
+    ...(sender ? [`${sender} wants me to ${what}; done means ${until}.`] : []),
+  ];
+  return say(pick(random, forms));
+}
+
+/** Looking around: the README, where the title's word is, and the file it will change. */
+export function lookAround(plan: Plan, options: { namesBoth?: boolean } = {}): Step[] {
+  const random = seeded(plan, "look");
+  const places = options.namesBoth ? 2 : 2 + Math.floor(random() * 3);
+  const matches = places + 1 + Math.floor(random() * 6);
+  const steps: Step[] = [
+    tool("Read README.md"),
+    out(`# ${plan.brief.folder}`),
+    tool(`Grep "${plan.word}"`),
+    out(
+      options.namesBoth
+        ? `${matches} matches in 2 files: ${plan.file}, ${plan.other}`
+        : `${matches} matches in ${places} files`,
+    ),
+  ];
+  const attachment = plan.brief.attachments[0];
+  if (attachment) {
+    steps.push(tool(`Read ${attachment}`));
+    const first = firstLineOf(attachment);
+    if (first) steps.push(out(first));
+  } else {
+    steps.push(tool(`Read ${plan.file}`), out(firstLineOfFile(plan)));
+  }
+  return steps;
+}
+
+/** The first line of the file it reads: made up, from the name. */
+function firstLineOfFile(plan: Plan): string {
+  if (plan.doc) return `# ${upperFirst(plan.name.replace(/-/g, " "))}`;
+  const camel = plan.name.replace(/-([a-z0-9])/g, (_, letter: string) => letter.toUpperCase());
+  return `export function ${camel}(options) {`;
+}
+
+/** What it will change, in one sentence. */
+export function planLine(plan: Plan): Step {
+  const { prompt } = plan.brief;
+  const where = plan.test ? `${plan.file}, with a test beside it` : plan.file;
+  if (!prompt) {
+    return say(
+      `There is no prompt, so I will work from the title and The Definition of Done, in ${where}.`,
+    );
+  }
+  const first = clip(sentences(prompt)[0] ?? prompt, 120);
+  const random = seeded(plan, "plan");
+  return say(
+    pick(random, [
+      `From the prompt: ${first} The change goes in ${where}.`,
+      `The prompt says: ${first} So I will change ${where}.`,
+    ]),
+  );
+}
+
+/** When the prompt says more than one thing, it says it keeps to the last one too. */
+export function promptAlso(plan: Plan): Step | null {
+  const all = sentences(plan.brief.prompt);
+  if (all.length < 2) return null;
+  return say(`The prompt also says: ${clip(all.at(-1) ?? "", 110)} Doing that as well.`);
+}
+
+/** Changing the file and checking it: straight through, or failing once and then passing. */
+export function work(plan: Plan, options: { failOnce: boolean }): Step[] {
+  if (options.failOnce) {
+    return [
+      tool(`Edit ${plan.file}`),
+      tool(`Bash ${plan.check}`),
+      out(failedLine(plan)),
+      tool(`Edit ${plan.file}`),
+      tool(`Bash ${plan.check}`),
+      out(passed(plan, 1)),
+    ];
+  }
+  return [
+    tool(`Edit ${plan.file}`),
+    ...(plan.test ? [tool(`Write ${plan.test}`)] : []),
+    tool(`Bash ${plan.check}`),
+    out(passed(plan, 1)),
+  ];
+}
+
+/** Handing back the file, when a file is asked for. */
+export function handBackSteps(plan: Plan): Step[] {
+  const { outFolder, proofs } = plan.brief;
+  if (!outFolder || !proofs.includes("file")) return [];
+  return [tool(`Write ${join(outFolder, plan.handBack)}`)];
+}
+
+/** The pull request, when one is asked for: it opens one (the plain way's address). */
+export const PR_ADDRESS = "https://github.com/example/repo/pull/7";
+export const LINK_ADDRESS = "https://example.com/result";
+
+export function pullRequestSteps(plan: Plan): Step[] {
+  const { proofs } = plan.brief;
+  if (!proofs.includes("pr-open") && !proofs.includes("pr-merged")) return [];
+  return [tool("Bash gh pr create --fill"), out(PR_ADDRESS)];
+}
+
+/** What it says when it is done: what it changed, and that the check passes. */
+export function closing(
+  plan: Plan,
+  changed: string[],
+  leftOut: string | null,
+  handedBack: string | null,
+): string {
+  const files = changed.length > 0 ? `I changed ${listed(changed)}` : "Nothing needed changing";
+  const checked = plan.doc ? "the docs check is clean" : "the tests pass";
+  const handed = handedBack ? ` ${handedBack} is handed back.` : "";
+  const left = leftOut ? ` I left out ${leftOut}, as it was refused.` : "";
+  return `Done. ${files}, and ${checked}.${handed}${left}`;
+}
+
+/** The text of the file it hands back. */
+export function handBackText(plan: Plan, changed: string[]): string {
+  const { title, done, prompt } = plan.brief;
+  const lines = [`# ${title || plan.name}`, "", done || "The task is done.", ""];
+  if (prompt) lines.push(`Asked: ${clip(prompt, 300)}`, "");
+  lines.push("What was done:");
+  for (const file of changed) lines.push(`- ${file} changed`);
+  lines.push(`- ${plan.check}: ${passed(plan, 1)}`, "");
+  return lines.join("\n");
+}
+
+// ── how a turn may end ──────────────────────────────────────────────────────
+
+export type QuestionKind = "branch" | "flag" | "files" | "test";
+export const QUESTION_KINDS: QuestionKind[] = ["branch", "flag", "files", "test"];
+
+/** The question an [ask] asks: one of a small set, chosen by the seed (and the turn). */
+export function questionKind(plan: Plan, turn: number): QuestionKind {
+  return pick(seeded(plan, `question ${turn}`), QUESTION_KINDS);
+}
+
+export function questionOf(plan: Plan, kind: QuestionKind): string {
+  switch (kind) {
+    case "branch":
+      return `Should I work on main, or on a new branch called ${plan.branch}?`;
+    case "flag":
+      return `Should I keep the old behaviour of ${plan.file} behind a flag, or replace it outright?`;
+    case "files":
+      return `"${plan.word}" is in ${plan.file} and in ${plan.other}. Which of the two is the right one to change?`;
+    case "test":
+      return plan.doc
+        ? `${plan.other} is linked from ${plan.file} and no longer there. May I take the link out?`
+        : `"${plan.testName}" fails, and it checks the old behaviour. May I change the test?`;
+  }
+}
+
+/** The tool a [deny] is refused: one that fits its last step. */
+export function refusalOf(plan: Plan): Refusal {
+  const title = plan.brief.title.toLowerCase();
+  if (/\b(publish|sdk|package|library|bump)\b/.test(title)) {
+    return { tool: "Bash", input: "pnpm publish" };
+  }
+  const version = /\b(\d+\.\d+(?:\.\d+)?)\b/.exec(plan.brief.title)?.[1];
+  if (/\btag\b/.test(title) && version) {
+    const full = version.split(".").length === 2 ? `${version}.0` : version;
+    return { tool: "Bash", input: `git push origin v${full}` };
+  }
+  const push = { tool: "Bash", input: `git push origin ${plan.branch}` };
+  if (/\b(push|branch|release|merge|review|deploy|tag)\b/.test(title)) return push;
+  const outside = {
+    tool: "Write",
+    input: join(dirname(plan.brief.cwd), "shared", `${plan.name}.json`),
+  };
+  return pick(seeded(plan, "deny"), [push, outside]);
+}
+
+/** What it says as it takes the step it is refused. */
+export function refusalLead(plan: Plan, refused: Refusal): string {
+  if (refused.input === "pnpm publish") return "The build is green; publishing the package.";
+  if (refused.input.startsWith("git push origin v")) return "Everything is in; pushing the tag.";
+  if (refused.input.startsWith("git push")) {
+    return `The change is ready on ${plan.branch}; pushing it so it can be reviewed.`;
+  }
+  return `${plan.name} also needs an entry in the shared settings, one folder up; writing it there.`;
+}
+
+/** What the refused tool gives back once it is allowed. */
+export function allowedOutput(plan: Plan, refused: Refusal): string {
+  if (refused.input === "pnpm publish") {
+    const version = /\b(\d+\.\d+(?:\.\d+)?)\b/.exec(plan.brief.title)?.[1] ?? "1.0.1";
+    return `+ @example/${plan.brief.folder}@${version.split(".").length === 2 ? `${version}.0` : version}`;
+  }
+  const pushed = /^git push origin (.+)$/.exec(refused.input)?.[1];
+  if (pushed) {
+    return pushed.startsWith("v")
+      ? `* [new tag] ${pushed} -> ${pushed}`
+      : `* [new branch] ${pushed} -> ${pushed}`;
+  }
+  return `Wrote ${refused.input}`;
+}
+
+/** What it does instead when the tool is refused. */
+export function insteadOf(plan: Plan, refused: Refusal): Step[] {
+  if (refused.input === "pnpm publish") {
+    return [
+      say("Then I will leave publishing to you; the package is built and packed."),
+      tool("Bash pnpm pack"),
+      out(`example-${plan.brief.folder}.tgz`),
+    ];
+  }
+  if (refused.input.startsWith("git push")) {
+    return [
+      say("Then I will leave it on this machine for you to push."),
+      tool("Bash git status --short --branch"),
+      out(`## ${plan.branch}...origin/${plan.branch} [ahead 1]`),
+    ];
+  }
+  return [say("Then I will leave the shared settings alone and say what they need.")];
+}
+
+/** Why the tests cannot pass, for a [fail]. */
+export function failReason(plan: Plan): string {
+  if (plan.doc) {
+    return `The docs check cannot pass: ${plan.file} has to link to ${plan.other}, which is not in ${plan.brief.folder}.`;
+  }
+  const test = `"${plan.testName}"`;
+  return pick(seeded(plan, "fail"), [
+    `The tests cannot pass: ${test} expects data that is not in ${plan.brief.folder}.`,
+    `The tests cannot pass: ${test} expects ${plan.word} to be set up before the first request, and nothing in ${plan.brief.folder} does that.`,
+    `The tests cannot pass: ${test} expects a service that does not run on this machine.`,
+    `The tests cannot pass: ${test} expects the old ${plan.word} API, which ${plan.file} no longer has.`,
+  ]);
+}
+
+// ── what the person said ────────────────────────────────────────────────────
+
+/** "Noted: …": a message taken in, up to 80 characters. */
+export const noted = (message: string): string => `Noted: ${unstopped(clip(message, 80))}.`;
+
+/** "Using …": an answer taken, up to 80 characters. */
+export const using = (answer: string): string =>
+  `Using ${lowerFirst(unstopped(clip(answer, 80)))}.`;
+
+/** Whether a message asks it something. */
+export const asks = (message: string): boolean => message.trim().endsWith("?");
+
+/** Carrying out a message: in the file it named before, then the check. */
+export function carryOut(plan: Plan, message: string, extra: number): Step[] {
+  return [
+    tool(`Edit ${plan.file}`),
+    say(`Done in ${plan.file}: ${lowerFirst(unstopped(clip(message, 80)))}.`),
+    tool(`Bash ${plan.check}`),
+    out(passed(plan, extra)),
+  ];
+}
+
+/** Where it is in the work, as far as its lines have gone. */
+export type Progress = { read: string[]; changed: string[]; stage: string };
+
+/** An answer to a question said while it works: where it is, what it touched, what is left. */
+export function whereIAm(plan: Plan, progress: Progress): string {
+  const read =
+    progress.read.length > 0 ? `I have read ${listed(progress.read)}` : "I have read nothing yet";
+  const changed =
+    progress.changed.length > 0
+      ? `and changed ${listed(progress.changed)}`
+      : "and changed nothing yet";
+  const left = plan.brief.done
+    ? `What is left: making sure ${lowerFirst(unstopped(clip(plan.brief.done, 120)))}.`
+    : "What is left: the check, then the report.";
+  return `So far ${read}, ${changed}. I am ${progress.stage} now. ${left}`;
+}
+
+// ── asking my agent about a task (the ask panel) ────────────────────────────
+
+const proofWords: Record<ProofKind, string> = {
+  "pr-open": "an open pull request",
+  "pr-merged": "a merged pull request",
+  file: "a file handed back",
+  link: "a link",
+};
+const proofMentioned: Record<ProofKind, RegExp> = {
+  "pr-open": /pull request|\bPR\b|\bmerge/i,
+  "pr-merged": /pull request|\bPR\b|\bmerge/i,
+  file: /\bfiles?\b|\bhand\b[^.]{0,30}\bback\b|\battach/i,
+  link: /\blinks?\b|\burl\b|\baddress\b|https?:\/\//i,
+};
+
+/** No prompt was written. */
+export function checkNoPrompt(brief: Brief): string | null {
+  return brief.prompt.trim() === ""
+    ? "There is no prompt: only the title and The Definition of Done say what to do."
+    : null;
+}
+
+/** Whether a text names a folder or a file ("tools/import", "src/", "package.json"). */
+export function namesAPlace(text: string): boolean {
+  const bare = text.replace(/https?:\/\/\S+/g, " ");
+  return (
+    /\w\/\w|\w\/(\s|$|[.,;:)])/.test(bare) ||
+    /\b[\w-]+\.(ts|tsx|js|jsx|mjs|cjs|json|md|py|go|rs|java|rb|ya?ml|toml|sql|sh|css|html|txt|log|env)\b/.test(
+      bare,
+    )
+  );
+}
+
+/** A prompt that names no folder or file to work in. */
+export function checkNoFolder(brief: Brief, word: string): string | null {
+  if (brief.prompt.trim() === "" || namesAPlace(brief.prompt)) return null;
+  return `The prompt names no folder or file, so I would have to find where "${word}" lives in ${brief.folder} myself.`;
+}
+
+/** Each proof asked for that the prompt does not mention. */
+export function checkProofsUnmentioned(brief: Brief): string[] {
+  if (brief.prompt.trim() === "") return [];
+  return [...new Set(brief.proofs)]
+    .filter((kind) => !proofMentioned[kind].test(brief.prompt))
+    .map(
+      (kind) =>
+        `The Definition of Done asks for ${proofWords[kind]}, and the prompt does not mention it.`,
+    );
+}
+
+const NUMBER_WORDS =
+  /\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|thirty|fifty|hundred|thousand|million|half|twice|double|triple|percent|second|seconds|minute|minutes|hour|hours|ms)\b/i;
+
+/** Whether a text holds something to measure or check by: a number, or a name. */
+export function holdsACheck(text: string): boolean {
+  if (/\d|%/.test(text) || NUMBER_WORDS.test(text)) return true;
+  // A name: capitals ("GET", "API"), a path or address, a dotted name, something quoted.
+  if (/\b[A-Z]{2,}\b|\w\/\w|(^|\s)\/\w|\w\.\w|[`"]/.test(text)) return true;
+  // A word with a capital that does not begin a sentence ("Redis", "Go").
+  return /[^.!?\s]\s+[A-Z][a-z]/.test(text.trim());
+}
+
+/** A Definition of Done with no number or name in it that could be checked. */
+export function checkUncheckableDone(brief: Brief): string | null {
+  if (!brief.done || holdsACheck(brief.done)) return null;
+  return `The Definition of Done has no number or name to check it by: "${clip(brief.done, 100)}"`;
+}
+
+const VAGUE: Record<string, string> = {
+  fast: "how fast is fast enough?",
+  faster: "how much faster?",
+  quick: "how quick is quick enough?",
+  quickly: "how quickly?",
+  slow: "how slow is it now, and what would be fast enough?",
+  speed: "how fast is fast enough?",
+  better: "better by what?",
+  improve: "improved by how much?",
+  clean: "what counts as clean?",
+  cleaner: "what counts as clean?",
+  tidy: "what counts as tidy?",
+  nice: "nice by what?",
+  nicer: "nicer by what?",
+  simple: "simple by what?",
+  simpler: "simpler by what?",
+  easy: "easy for whom?",
+  easier: "easier for whom?",
+  good: "good by what?",
+  properly: "what counts as proper?",
+  robust: "robust against what?",
+  efficient: "efficient by what measure?",
+  modern: "modern by what?",
+  readable: "readable by what?",
+};
+
+/** Words such as "fast", "better", "clean" with no measure in their sentence or in the Done. */
+export function checkVagueWords(brief: Brief): string[] {
+  const doneMeasured = /\d|%/.test(brief.done) || NUMBER_WORDS.test(brief.done);
+  if (doneMeasured) return [];
+  const found: string[] = [];
+  for (const sentence of [brief.title, ...sentences(brief.prompt), ...sentences(brief.done)]) {
+    if (/\d|%/.test(sentence) || NUMBER_WORDS.test(sentence)) continue;
+    for (const word of sentence.toLowerCase().split(/[^a-z]+/)) {
+      if (VAGUE[word] && !found.includes(word)) found.push(word);
+    }
+  }
+  return found.map((word) => `"${word}" has no measure: ${VAGUE[word]}`);
+}
+
+/** What is really missing from the task, one line each. */
+export function missing(plan: Plan): string[] {
+  const { brief } = plan;
+  return [
+    checkNoPrompt(brief),
+    checkNoFolder(brief, plan.word),
+    ...checkProofsUnmentioned(brief),
+    checkUncheckableDone(brief),
+    ...checkVagueWords(brief),
+  ].filter((line): line is string => line !== null);
+}
+
+export const CHECK_HEAD = "Before running I would check:";
+export const NOTHING_MISSING = "Nothing is missing that I can see.";
+
+/** The list that ends every answer in the ask panel. */
+export function checksText(plan: Plan): string {
+  const lines = missing(plan);
+  return [
+    CHECK_HEAD,
+    ...(lines.length > 0 ? lines.map((line) => `- ${line}`) : [NOTHING_MISSING]),
+  ].join("\n");
+}
+
+export type AskKind = "unclear" | "effort" | "want" | "other";
+
+/** What kind of question the person asks about a task. */
+export function askKind(question: string): AskKind {
+  const q = question.toLowerCase();
+  if (
+    /unclear|missing|\bclear\b|vague|ambig|unsure|unknown|assum|\bgaps?\b|confus|underspec/.test(q)
+  )
+    return "unclear";
+  if (
+    /how long|how hard|how much|how big|\btime\b|\bhard\b|difficult|effort|estimate|complex|\bwork is\b/.test(
+      q,
+    )
+  )
+    return "effort";
+  if (
+    /\bwants?\b|\bask(s|ing)? (for|me)\b|\bgoal\b|\bpurpose\b|\bmean\b|what is (this|it) about|what does (it|this)|summar|explain/.test(
+      q,
+    )
+  )
+    return "want";
+  return "other";
+}
+
+/** The steps it would take, from the first turn's shape. */
+export function stepsOf(plan: Plan): string[] {
+  const steps = [
+    "read the README",
+    `find where "${plan.word}" is used`,
+    `change ${plan.file}`,
+    ...(plan.test ? [`add a test in ${plan.test}`] : []),
+    `run ${plan.check}`,
+  ];
+  const { proofs } = plan.brief;
+  if (proofs.includes("pr-open") || proofs.includes("pr-merged")) steps.push("open a pull request");
+  if (proofs.includes("file")) steps.push(`hand back ${plan.handBack}`);
+  if (proofs.includes("link")) steps.push("give the link");
+  return steps;
+}
+
+/** The first line of an answer in the ask panel: it answers the kind of question. */
+export function askFirstLine(plan: Plan, question: string): string {
+  const { title, done } = plan.brief;
+  const steps = stepsOf(plan);
+  switch (askKind(question)) {
+    case "unclear":
+      return missing(plan).length > 0
+        ? `Some things in "${title}" are not said; the list is below.`
+        : `"${title}" reads clearly to me.`;
+    case "want":
+      return `It asks me to ${lowerFirst(unstopped(title))}, and it is done when ${lowerFirst(unstopped(clip(done, 200)))}.`;
+    case "effort":
+      return `About ${steps.length} steps: ${listed(steps)}. Most of the time would go on ${plan.check}.`;
+    case "other":
+      return `You asked: ${clip(question, 120)} If I ran it now, I would ${listed(steps)}.`;
+  }
+}
+
+/** The whole answer in the ask panel: the first line, then what it would check. */
+export function askAnswer(plan: Plan, question: string): { first: string; checks: string } {
+  return { first: askFirstLine(plan, question), checks: checksText(plan) };
+}

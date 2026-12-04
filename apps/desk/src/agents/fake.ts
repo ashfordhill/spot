@@ -1,14 +1,53 @@
 import { randomUUID } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { basename, isAbsolute, join } from "node:path";
+import { ALLOWED_TEXT, REFUSED_TEXT } from "../runs.ts";
+import {
+  allowedOutput,
+  askAnswer,
+  asks,
+  carryOut,
+  closing,
+  failedLine,
+  failReason,
+  handBackSteps,
+  handBackText,
+  insteadOf,
+  LINK_ADDRESS,
+  lookAround,
+  noted,
+  out,
+  type Plan,
+  PR_ADDRESS,
+  passed,
+  planLine,
+  planOf,
+  promptAlso,
+  pullRequestSteps,
+  type QuestionKind,
+  questionKind,
+  questionOf,
+  readBrief,
+  refusalLead,
+  refusalOf,
+  restate,
+  type Step,
+  say,
+  seeded,
+  tool,
+  using,
+  whereIAm,
+  work,
+} from "./acting.ts";
 import type { AgentAdapter, AgentEvent, AgentSession, Refusal, StartOptions } from "./types.ts";
 
 /*
  * The scripted agent (`fake`): what every test uses, registered only when SPOT_SCRIPTED_AGENT=1 or
- * SPOT_FAKE_AGENT=1 (registry.ts).
+ * SPOT_FAKE_AGENT=1 (registry.ts). It runs no model and nothing leaves the machine. It has two ways.
  *
- * Each turn it gives `session`, `text` "Looking at the task.", `tool` "Read README.md" and
- * `turn-end`, SPOT_FAKE_DELAY ms (30) apart, and costs 0.01 and 1200 tokens in and 300 out. On its first turn a mark in the first
+ * The plain way (the default; every test keeps it): each turn it gives `session`, `text` "Looking at
+ * the task.", `tool` "Read README.md" and `turn-end`, SPOT_FAKE_DELAY ms (30) apart, and costs 0.01
+ * and 1200 tokens in and 300 out. On its first turn a mark in the first
  * message decides how the turn ends ([ask], [deny], [fail], [crash], [silent], [slow], [noproof]),
  * or that it does not end: [hold] says its two lines and then waits, saying "Heard: …" for what it
  * is told, until it is stopped. The mark may also be given as the model (`model: "hold"`), so the
@@ -17,6 +56,17 @@ import type { AgentAdapter, AgentEvent, AgentSession, Refusal, StartOptions } fr
  * done); a model may name several too, parted by commas ("ask,deny"). Every turn past its marks, and a first turn with none, is done, with the proofs the
  * message asks for; its summary is The Definition of Done's text, as met. With permission "read"
  * (asking) it answers "You asked: <the last line of the message>".
+ *
+ * The acted way (unit S18; `acted: true`, which SPOT_SCRIPTED_ACTING=1 gives the desk's own; the demo sets it) acts
+ * like an agent at work, so a run's log, its chat and its receipt are worth reading: its lines come
+ * 350 ms apart (SPOT_FAKE_DELAY still overrides) and are made from the task and a seed taken from
+ * its title (acting.ts), so the same task always gives the same lines. A first turn restates the
+ * job, looks around (tools and what they give back, `out`), says what it will change, works, and
+ * ends as its mark says, in words that fit the task. A later turn answers what it was given (an
+ * answer, a message, a permission allowed or refused, being started again) and works on. A held run
+ * adds a work line every 20 s (`holdMs`), up to 150 lines, and takes in what it is told. Asking, it
+ * answers the kind of question from the task, then lists what it would check before running. The
+ * marks keep their meaning; the costs and tokens are the plain way's.
  */
 
 export const FAKE_MODEL = "fake-1";
@@ -24,13 +74,55 @@ export const FAKE_MODEL = "fake-1";
 export const TOKENS_IN = 1200;
 export const TOKENS_OUT = 300;
 
+/** The acted way's time between lines, and the plain way's (ms). */
+export const ACTED_DELAY = 350;
+export const PLAIN_DELAY = 30;
+/** A held run's time between its slow lines (ms), and the most lines it says before it only waits. */
+export const HOLD_MS = 20_000;
+export const HOLD_LINES = 150;
+
 export type FakeAgent = AgentAdapter & {
   /** How many of its turns are still going (for tests: none is left after a stop). */
   running(): number;
+  /**
+   * Sets the time between its lines from now on, in ms; null puts back its own (unit S18: the
+   * demo's seeding runs its examples quickly, then gives the desks back their pace).
+   */
+  pace(ms: number | null): void;
+};
+
+export type FakeOptions = {
+  /** The time between its lines (ms); else SPOT_FAKE_DELAY; else 350 acted, 30 plain. */
+  delayMs?: number;
+  /** The acted way (unit S18); false by default. The registry turns it on for SPOT_SCRIPTED_ACTING=1. */
+  acted?: boolean;
+  /** A held run's time between its slow lines in the acted way (20 s). */
+  holdMs?: number;
+};
+
+/** How a turn of the acted way ended: what the next turn answers. */
+type Ending = "done" | "ask" | "deny" | "fail" | "crash" | "silent" | "stopped" | "lost";
+
+/** What the acted way remembers of a session. */
+type Acting = {
+  plan: Plan;
+  /** Files it read and changed, as its lines named them; where it is in the work. */
+  read: string[];
+  changed: string[];
+  stage: string;
+  ending: Ending | null;
+  /** The tool refused at its last [deny], and the question of its last [ask]. */
+  refused: Refusal | null;
+  asked: QuestionKind | null;
+  /** Tests added so far (the check's count goes up by them). */
+  extra: number;
+  /** What it left out because it was refused, for its summary. */
+  leftOut: string | null;
+  handedBack: boolean;
 };
 
 /** `marks`: the mark of each turn, in order. */
-type Memory = { first: string; marks: string[]; turns: number; cost: number };
+type Memory = { first: string; marks: string[]; turns: number; cost: number; acting?: Acting };
 
 const MARKS = ["hold", "ask", "deny", "fail", "crash", "silent", "noproof", "slow"];
 
@@ -50,9 +142,16 @@ export function marksOf(message: string, model: string | null): string[] {
 const ASK = "I need to know one thing.\nSPOT: ask\nQUESTION: Which branch should I use?";
 const DENIED: Refusal[] = [{ tool: "Bash", input: "git push" }];
 
-export function fakeAgent(options: { delayMs?: number } = {}): FakeAgent {
+export function fakeAgent(options: FakeOptions = {}): FakeAgent {
+  const acted = options.acted ?? false;
   const fromEnv = Number(process.env.SPOT_FAKE_DELAY);
-  const delay = options.delayMs ?? (process.env.SPOT_FAKE_DELAY && fromEnv >= 0 ? fromEnv : 30);
+  const own =
+    options.delayMs ??
+    (process.env.SPOT_FAKE_DELAY && fromEnv >= 0 ? fromEnv : acted ? ACTED_DELAY : PLAIN_DELAY);
+  let paced: number | null = null;
+  /** The time between its lines now. */
+  const delay = () => paced ?? own;
+  const holdMs = options.holdMs ?? HOLD_MS;
   const sessions = new Map<string, Memory>();
   let live = 0;
 
@@ -62,6 +161,9 @@ export function fakeAgent(options: { delayMs?: number } = {}): FakeAgent {
     check: async () => ({ ok: true, version: "1.0.0", reason: null }),
     models: () => [FAKE_MODEL],
     running: () => live,
+    pace(ms) {
+      paced = ms;
+    },
 
     start(start: StartOptions): AgentSession {
       let id = start.resume;
@@ -71,16 +173,20 @@ export function fakeAgent(options: { delayMs?: number } = {}): FakeAgent {
         id ??= `fake-${randomUUID()}`;
         const marks = start.resume ? [] : marksOf(start.prompt, start.model);
         memory = { first: start.prompt, marks, turns: start.resume ? 1 : 0, cost: 0 };
+        if (acted) memory.acting = actingOf(start, start.resume ? "lost" : null);
         sessions.set(id, memory);
       }
       const sessionId = id;
       const mem = memory;
-      /** This turn's mark, if it has one. */
+      /** This turn's mark, if it has one, and which turn it is (0 for the first). */
       const turnMark = mem.marks[mem.turns] ?? null;
+      const turnIndex = mem.turns;
       mem.turns += 1;
       mem.cost = Math.round((mem.cost + 0.01) * 100) / 100;
 
       let stopped = false;
+      /** This turn has given its end (or begun to hold, in the acted way). */
+      let over = false;
       let timer: NodeJS.Timeout | null = null;
       let wake: (() => void) | null = null;
       /** While a [hold] turn waits: what wakes it (being told something, or stopped). */
@@ -105,7 +211,7 @@ export function fakeAgent(options: { delayMs?: number } = {}): FakeAgent {
           const step = async function* (event: AgentEvent): AsyncGenerator<AgentEvent> {
             for (const text of heard.splice(0)) yield { type: "text", text: `Heard: ${text}` };
             yield event;
-            await wait(delay);
+            await wait(delay());
           };
           const read = start.permission === "read";
           const answer = `You asked: ${lastLine(start.prompt)}`;
@@ -155,7 +261,7 @@ export function fakeAgent(options: { delayMs?: number } = {}): FakeAgent {
           else {
             if (mark("slow")) {
               for (let i = 0; i < 200; i++) {
-                await wait(10 * delay);
+                await wait(10 * delay());
                 if (stopped) return;
                 for (const text of heard.splice(0)) yield { type: "text", text: `Heard: ${text}` };
                 yield { type: "text", text: "Working…" };
@@ -171,13 +277,149 @@ export function fakeAgent(options: { delayMs?: number } = {}): FakeAgent {
         }
       }
 
+      /** Waits `ms` (forever when null), or less when told something or stopped. */
+      const pause = (ms: number | null) =>
+        new Promise<void>((resolve) => {
+          if (stopped || heard.length > 0) return resolve();
+          const wakeUp = () => {
+            if (timer) clearTimeout(timer);
+            timer = null;
+            rouse = null;
+            resolve();
+          };
+          rouse = wakeUp;
+          if (ms !== null) timer = setTimeout(wakeUp, ms);
+        });
+
+      /** The acted way's turn (unit S18). */
+      async function* actedTurn(): AsyncGenerator<AgentEvent> {
+        live += 1;
+        const acting = mem.acting as Acting;
+        const { plan } = acting;
+        /** The lines it has said this turn. */
+        let said = 0;
+        try {
+          /** Says one line, then waits; what it was told first is taken in. */
+          const emit = async function* (line: Step): AsyncGenerator<AgentEvent> {
+            yield* takeIn();
+            if (stopped) return;
+            yield line;
+            keep(acting, line);
+            said += 1;
+            await wait(delay());
+          };
+          /** What it was told while it works: a question answered, a message carried out. */
+          const takeIn = async function* (): AsyncGenerator<AgentEvent> {
+            while (heard.length > 0 && !stopped) {
+              const message = heard.shift() ?? "";
+              const lines = told(acting, message);
+              for (const line of lines) {
+                if (stopped) return;
+                yield line;
+                keep(acting, line);
+                said += 1;
+                await wait(delay());
+              }
+            }
+          };
+          const sayAll = async function* (lines: Step[]): AsyncGenerator<AgentEvent> {
+            for (const line of lines) {
+              if (stopped) return;
+              yield* emit(line);
+            }
+          };
+
+          yield { type: "session", id: sessionId, model: FAKE_MODEL };
+          await wait(delay());
+          if (stopped) return;
+
+          type End = AgentEvent & { type: "turn-end" };
+          const end = (finalText: string, more: Partial<End> = {}): End => ({
+            type: "turn-end",
+            finalText,
+            denied: [],
+            costUsd: mem.cost,
+            tokensIn: mem.turns * TOKENS_IN,
+            tokensOut: mem.turns * TOKENS_OUT,
+            error: null,
+            ...more,
+          });
+
+          if (start.permission === "read") {
+            // Asking: the answer to the kind of question, then what it would check first.
+            const question =
+              turnIndex === 0 ? (plan.brief.question ?? lastLine(start.prompt)) : start.prompt;
+            const answer = plan.brief.title
+              ? askAnswer(plan, question)
+              : { first: `You asked: ${lastLine(question)}`, checks: "" };
+            yield* sayAll([say(answer.first), ...(answer.checks ? [say(answer.checks)] : [])]);
+            const text = [answer.first, answer.checks].filter(Boolean).join("\n\n");
+            over = true;
+            if (!stopped) yield end(text);
+            return;
+          }
+
+          // How it begins: the first turn looks around; a later one answers what it was given.
+          // A [deny] whose tool has been allowed since is done.
+          const refusal = refusalOf(plan);
+          const mark = turnMark === "deny" && start.allow.includes(refusal.tool) ? null : turnMark;
+          const lead = turnIndex === 0 ? firstLead(acting, mark) : laterLead(acting, start.prompt);
+          yield* sayAll(lead);
+          if (stopped) return;
+
+          if (mark === "hold") {
+            // It goes on working, one line every holdMs, up to HOLD_LINES; it never ends.
+            acting.ending = null;
+            let beat = 0;
+            while (!stopped) {
+              const room = said < HOLD_LINES;
+              await pause(room ? holdMs : null);
+              if (stopped) return;
+              if (heard.length > 0) {
+                yield* takeIn();
+                continue;
+              }
+              if (!room) continue;
+              const lines = pulse(acting, beat++);
+              if (said + lines.length > HOLD_LINES) {
+                said = HOLD_LINES;
+                continue;
+              }
+              yield* sayAll(lines);
+            }
+            return;
+          }
+
+          if (mark === "slow") {
+            for (let i = 0; i < 200 && !stopped; i++) {
+              await wait(10 * delay());
+              if (stopped) return;
+              yield* sayAll(pulse(acting, i));
+            }
+          }
+
+          const ending = endingOf(acting, mark, turnIndex, mem.first);
+          yield* sayAll(ending.lines);
+          yield* takeIn();
+          if (stopped) return;
+          ending.before?.();
+          acting.ending = ending.ending;
+          over = true;
+          yield end(ending.finalText, ending.more);
+        } finally {
+          if (timer) clearTimeout(timer);
+          live -= 1;
+        }
+      }
+
       return {
-        events: turn(),
+        events: acted ? actedTurn() : turn(),
         send(text) {
           heard.push(text);
           rouse?.();
         },
         stop() {
+          if (acted && !over && mem.acting) mem.acting.ending = "stopped";
           stopped = true;
           if (timer) clearTimeout(timer);
           timer = null;
@@ -231,4 +473,230 @@ function doneText(message: string): string {
   }
   if (message.includes("A link must be given.")) lines.push("LINK: https://example.com/result");
   return lines.join("\n");
+}
+
+// ── the acted way's turns (unit S18) ────────────────────────────────────────
+
+function actingOf(start: StartOptions, ending: Ending | null): Acting {
+  const brief = readBrief(start.prompt, start.cwd);
+  return {
+    plan: planOf(brief, start.prompt),
+    read: [],
+    changed: [],
+    stage: "looking at the task",
+    ending,
+    refused: null,
+    asked: null,
+    extra: 0,
+    leftOut: null,
+    handedBack: false,
+  };
+}
+
+/** Keeps what a line says it did: files read and changed, and where it is in the work. */
+function keep(acting: Acting, line: Step): void {
+  if (line.type !== "tool") return;
+  const [name = "", ...rest] = line.text.split(" ");
+  const what = rest.join(" ");
+  const shown = isAbsolute(what) ? basename(what) : what;
+  const add = (list: string[]) => {
+    if (!list.includes(shown)) list.push(shown);
+  };
+  const outFolder = acting.plan.brief.outFolder;
+  if (name === "Read") {
+    add(acting.read);
+    acting.stage = `reading ${shown}`;
+  } else if (name === "Edit" || name === "Write") {
+    if (outFolder && what.startsWith(outFolder)) {
+      acting.handedBack = true;
+      acting.stage = `handing back ${shown}`;
+    } else {
+      add(acting.changed);
+      acting.stage = `changing ${shown}`;
+    }
+  } else if (name === "Bash") {
+    acting.stage = `running ${what}`;
+  } else if (name === "Grep") {
+    acting.stage = `looking for ${what}`;
+  }
+}
+
+/** What it says when told something: an answer to a question, or the message carried out. */
+function told(acting: Acting, message: string): Step[] {
+  if (asks(message)) return [say(whereIAm(acting.plan, acting))];
+  acting.extra += 1;
+  return [say(noted(message)), ...carryOut(acting.plan, message, 1 + acting.extra)];
+}
+
+/** The most lines a first turn says. */
+const MOST_LINES = 14;
+
+/** A first turn's lines before its end: the job, looking around, the plan, the work. */
+function firstLead(acting: Acting, mark: string | null): Step[] {
+  const { plan } = acting;
+  const asked = mark === "ask" ? questionKind(plan, 0) : null;
+  acting.asked = asked;
+  let look = lookAround(plan, { namesBoth: asked === "files" });
+  const head = () => [restate(plan), ...look, planLine(plan)];
+  const failing = [tool(`Edit ${plan.file}`), tool(`Bash ${plan.check}`), out(failedLine(plan))];
+  switch (mark) {
+    case "ask":
+      return asked === "test" ? [...head(), ...failing] : head();
+    case "hold":
+      return [...head(), tool(`Edit ${plan.file}`)];
+    case "crash":
+      return [...head(), tool(`Edit ${plan.file}`), tool(`Bash ${plan.check}`)];
+    case "fail": {
+      // Two tries at the check, then the end's one line.
+      if (head().length + 2 * failing.length + 1 > MOST_LINES) look = look.slice(0, 4);
+      return [...head(), ...failing, ...failing];
+    }
+  }
+  // Done, or nearly: the work, then the end's lines.
+  let failOnce = seeded(plan, "work")() < 0.5;
+  let also = promptAlso(plan);
+  const endLines =
+    mark === "deny"
+      ? 3
+      : mark === "silent" || mark === "noproof"
+        ? 1
+        : pullRequestSteps(plan).length + handBackSteps(plan).length + 1;
+  const count = () => head().length + work(plan, { failOnce }).length + (also ? 1 : 0) + endLines;
+  if (count() > MOST_LINES) look = look.slice(0, 4);
+  if (count() > MOST_LINES) also = null;
+  if (count() > MOST_LINES) failOnce = false;
+  const [first, ...rest] = work(plan, { failOnce });
+  return [...head(), ...(first ? [first] : []), ...(also ? [also] : []), ...rest];
+}
+
+/** A later turn's first lines: what it was given, answered. */
+function laterLead(acting: Acting, prompt: string): Step[] {
+  const { plan, refused } = acting;
+  const before = acting.ending;
+  if (before === "deny" && refused && prompt === ALLOWED_TEXT) {
+    return [
+      say("Thank you. Running it now."),
+      tool(`${refused.tool} ${refused.input}`),
+      out(allowedOutput(plan, refused)),
+    ];
+  }
+  if (before === "deny" && refused && prompt === REFUSED_TEXT) {
+    acting.leftOut = `${refused.tool} ${refused.input}`;
+    return insteadOf(plan, refused);
+  }
+  if (before === "ask" || before === "silent") {
+    const onTest = acting.asked === "test" && plan.test;
+    return [
+      say(using(prompt)),
+      tool(`Edit ${onTest ? plan.test : plan.file}`),
+      tool(`Bash ${plan.check}`),
+      out(passed(plan, 1 + acting.extra)),
+    ];
+  }
+  const again =
+    before === "lost"
+      ? [say("Picking up where I was.")]
+      : before === "fail" || before === "crash" || before === "stopped"
+        ? [say(`Picking up where I stopped: ${acting.stage}.`)]
+        : [];
+  return [...again, ...told(acting, prompt)];
+}
+
+/** One of a held run's slow lines: a Read, an Edit, a test run with its output, turn about. */
+function pulse(acting: Acting, beat: number): Step[] {
+  const { plan } = acting;
+  const second = plan.test ?? plan.other;
+  const check = [tool(`Bash ${plan.check}`), out(passed(plan, 1 + acting.extra))];
+  switch (beat % 6) {
+    case 0:
+      return [tool(`Read ${plan.other}`)];
+    case 1:
+      return [tool(`Edit ${plan.file}`)];
+    case 3:
+      return [tool(`Read ${second}`)];
+    case 4:
+      // Changing the test adds one.
+      if (plan.test) acting.extra += 1;
+      return [tool(`Edit ${second}`)];
+    default:
+      return check;
+  }
+}
+
+type TurnEnd = {
+  /** Its last lines. */
+  lines: Step[];
+  finalText: string;
+  more?: { denied?: Refusal[]; error?: string };
+  ending: Ending;
+  /** Done just before the end is given: the file handed back is written. */
+  before?: () => void;
+};
+
+/** How a turn ends, as its mark says (none: done). */
+function endingOf(acting: Acting, mark: string | null, turn: number, first: string): TurnEnd {
+  const { plan } = acting;
+  switch (mark) {
+    case "ask": {
+      const kind = acting.asked ?? questionKind(plan, turn);
+      acting.asked = kind;
+      const text = `Before I go on I need one thing from you.\nSPOT: ask\nQUESTION: ${questionOf(plan, kind)}`;
+      return { lines: [say(text)], finalText: text, ending: "ask" };
+    }
+    case "deny": {
+      const refused = refusalOf(plan);
+      acting.refused = refused;
+      const text = "That step needs your permission.";
+      return {
+        lines: [
+          say(refusalLead(plan, refused)),
+          tool(`${refused.tool} ${refused.input}`),
+          say(text),
+        ],
+        finalText: text,
+        more: { denied: [refused] },
+        ending: "deny",
+      };
+    }
+    case "fail": {
+      const text = `I have to stop here.\nSPOT: failed\nREASON: ${failReason(plan)}`;
+      return { lines: [say(text)], finalText: text, ending: "fail" };
+    }
+    case "crash":
+      return {
+        lines: [],
+        finalText: "",
+        more: { error: `agent crashed while running ${plan.check}` },
+        ending: "crash",
+      };
+    case "silent": {
+      const text = "I think that is everything.";
+      return { lines: [say(text)], finalText: text, ending: "silent" };
+    }
+  }
+  // Done; [noproof] says so but hands back no proof.
+  const proofs = mark === "noproof" ? [] : [...pullRequestSteps(plan), ...handBackSteps(plan)];
+  const handing = proofs.some((line) => line.type === "tool" && line.text.startsWith("Write "));
+  const report = ["SPOT: done", `SUMMARY: ${summaryOf(first)}`];
+  if (acting.leftOut) report[1] += ` Left out: ${acting.leftOut}, which was refused.`;
+  let before: (() => void) | undefined;
+  if (mark !== "noproof") {
+    if (/pull request must be/.test(first)) report.push(`PR: ${PR_ADDRESS}`);
+    const outFolder = plan.brief.outFolder;
+    if (first.includes("A file must be handed back.") && outFolder) {
+      const path = join(outFolder, plan.handBack);
+      before = () => {
+        mkdirSync(outFolder, { recursive: true });
+        writeFileSync(path, handBackText(plan, acting.changed));
+      };
+      report.push(`FILE: ${path}`);
+    }
+    if (first.includes("A link must be given.")) report.push(`LINK: ${LINK_ADDRESS}`);
+  }
+  // Its closing names what it changed by then (a message taken in meanwhile changes the file it
+  // named already).
+  const changed = [...acting.changed];
+  const close = closing(plan, changed, acting.leftOut, handing ? plan.handBack : null);
+  const text = [close, ...report].join("\n");
+  return { lines: [...proofs, say(text)], finalText: text, ending: "done", before };
 }
