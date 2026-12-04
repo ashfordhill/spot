@@ -2514,16 +2514,17 @@ main.plugin .view {
   background: var(--pink);
   color: var(--danger);
 }
+/* Its spacing is tight so that a short name is whole on a Large card in four lanes at 1440. */
 .badge.forwarded {
-  gap: 6px;
-  padding: 3px 8px 3px 10px;
+  gap: 4px;
+  padding: 3px 8px;
   background: var(--sky);
   color: var(--info);
 }
 .badge .to {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   min-width: 0;
 }
 .badge .to .name {
