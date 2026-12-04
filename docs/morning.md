@@ -1,5 +1,48 @@
 # Good morning: Spot (built overnight by nine agents, S1 to S9)
 
+## After your evening feedback
+
+Units S15 to S23, reviewed by use in unit S25 (`plan/look-review-4.md`; pictures in
+`.docs/visual/`, dark at 1440×900):
+
+- Dark by default: a calm aubergine dark, thin lines, the spot and small pastels; light is one choice away in Settings. `2026-12-04-s25-ash-dashboard.png`
+- "Finished" is "Done", in both boards' last lane. `2026-12-04-s25-ash-dashboard.png`
+- A failed run is in "Todo" (once "Needs you"), group "Paused or failed", with what went wrong under its title. `2026-12-04-s25-ash-inbox.png`
+- Every card and row has the sender's face with their name beside it, together; your own tasks say "You". `2026-12-04-s25-ash-dashboard.png`
+- The receipt is a button ("Receipt") on the run's bar and in Sent's box, opening over the screen. `2026-12-04-s25-receipt.png`
+- The receipt lists the prompt as sent and as run, then every answer, message, allow, refusal, stop and return with who and when; "Copy as JSON" gives the same as `GET /api/tasks/:id/receipt`. `2026-12-04-s25-real-receipt-bob.png`
+- Tasks you sent back or passed on go to your "Done" at once. `2026-12-04-s25-ash-dashboard.png`
+- Their badges: "Sent back", "Forwarded to" with the face and name, "Done" only for done work, larger. `2026-12-04-s25-icons.png`
+- No time on anything that is not running or done; a done card has how long it worked. `2026-12-04-s25-bob-sent.png`
+- Received reads "Dec 4, 8:31 AM". `2026-12-04-s25-ash-inbox.png`
+- The demo's agent answers what you say and ask, in the run and in the ask panel, and keeps doing so after a restart. `2026-12-04-s25-running.png`
+- The people have drawn faces; they read as people at 28px. `2026-12-04-s25-faces.png`
+- Tasks for yourself: the line at the top of the inbox; run them, finish them by hand, pass them on or remove them. `2026-12-04-s25-quick-line.png`
+- The receipt counts how often a task was sent back, returned, and followed up. `2026-12-04-s25-receipt.png`
+- Not a video game, not generic: the dark Dashboard beside the light one and S15's. `2026-12-04-s25-beside.png`
+- "Todo" in place of "Needs you", grouped: New, Paused or failed, To review, Sent back. `2026-12-04-s25-ash-inbox.png`
+- The rail's spot is lit for the inbox only. `2026-12-04-s25-ash-dashboard.png`
+- No agent named on any card. `2026-12-04-s25-ash-dashboard.png`
+- Stopped and paused work is in "Todo" (and in "Waiting" on its sender's Sent). `2026-12-04-s25-bob-sent.png`
+- The spot-back and spot-forward icons. `2026-12-04-s25-icons.png`
+- A running run's clock counts every second, the same on both desks (from the answer instead? question 16). `2026-12-04-s25-clocks.png`
+- Review before done: a switch when sending; "In review" for the one who did it, "To review" for you; sign off or send back. `2026-12-04-s25-review-box.png`
+- An artifact always: a run that ends without one waits for a link or a file. `2026-12-04-s25-artifact.png`
+- No "Not done" on a todo item, and demo tasks that follow the rules. `2026-12-04-s25-running.png`
+
+To try the demo's agent:
+
+- `pnpm demo`; in Ash's window (http://127.0.0.1:4510) open the running "Cut the image proxy's cold start" from the Dashboard and type "use the staging bucket instead", then "what have you changed so far?".
+- In Ash's inbox answer "Rename the billing feature flags" and allow "Backfill the currency column on orders"; each ends done; press "Receipt" on its bar.
+- Send Ash a task from Bob's window (http://127.0.0.1:4511); in Ash's inbox open it, choose a folder, press the agent chip until "Demo agent", ask "what is unclear here?" with the yellow chip, then ▶ and say something while it runs.
+
+Tried with a real agent (S25, by mouse): Claude Code 2.1.337 with haiku, permission "ask", in a
+folder under /tmp: Bob sent "Add a goodbye to the greetings"; Ash ran it and said something while it
+worked; two edits were refused and allowed, then a Bash command; done in 31 s, $0.0094, the file
+handed back. Both receipts list the prompt, Said, Allowed, Allowed in order, and are the same bytes;
+"Copy as JSON" equals the route. Not tried: answering a real agent's question (it asked none), Codex,
+a real run that fails or is stopped, review before done with a real agent.
+
 ## After your first feedback
 
 What changed for each thing you said (units S10 and S11; pictures in `.docs/visual/`, the review in
@@ -77,6 +120,7 @@ and press ▶. `pnpm demo --fake` makes the scripted agent each desk's agent. Ct
 13. Keep the small additions the design did not name (follow-up 6: `GET /api/tasks` with no box, `spot.face`, `/spot-tokens.css`, `me` in `config.json`)? (yes / no)
 14. "Send a task" on every screen's bar, or on Sent's alone? (every / Sent; `plan/look-questions.md` 3)
 15. In the demo, the scripted agent among your agents in Settings and the task box: shown, or hidden unless chosen? (shown / hidden; `plan/look-questions.md` 4)
+16. A running run's clock after you answer it: from the run's start, the wait included, or from the answer? (start / answer; `plan/look-questions.md` 6)
 
 ## Decided without you (design section 11)
 

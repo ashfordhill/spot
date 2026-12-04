@@ -76,3 +76,18 @@ of Done): its words in the title font at 14px, a sticker in the dark theme and t
 in the light, never turned; "Done", "Not done", "Stopped", "Sent back", "Forwarded to" and the
 person's face and name. The stamp drawn for this question (the mock's screens 37 and 38) is out of
 the mock; the two pictures above stay as the record of the question.
+
+## 6. The clock after an answer (unit S25)
+
+You asked for a clock on running tasks that counts up. A run that stops to ask you something, or
+to be allowed a tool, has no clock while it waits (it is not running). Once you answer, it runs
+again, and its clock goes on from the run's start: the time it waited for you is in it. Here a run
+asked, waited 1 min 49 s for its answer, then worked on: A reads 03:27, B would read 01:39 (B is
+drawn: the page with that card's clock set to the time since the answer). A run told something
+after it failed or was stopped already starts over (that is a new start).
+
+| As it is: from the run's start | From the answer |
+| --- | --- |
+| ![](../../.docs/visual/2026-12-04-s25-question-clock-a.png) | ![](../../.docs/visual/2026-12-04-s25-question-clock-b.png) |
+
+One word: **start** or **answer**.

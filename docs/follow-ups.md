@@ -624,3 +624,59 @@ but not always its kind of work; a few more kinds (an image, a migration, a quer
 The brief lists 21 and 22 in Ash's "Waiting"; it also asks for a task from Ash waiting in Bob's
 "New" ("Add a dark mode to the docs site"), which is then waiting on Ash's Sent too. The examples'
 test counts three there.
+
+## 86. A long paste is cut without a word (unit S25)
+
+The prompt field of the new-task box, the receive box's prompt, the run's field and the ask panel
+stop at 20,000 characters (`maxLength`): a longer paste (a whole log, say) is cut
+where it reaches the limit, and nothing says so. A line under the field when it is full, or the
+hub's own refusal, would.
+
+## 87. "No number or name to check it by" for a check that is a test run (unit S25)
+
+The demo agent's answer to "what is unclear here?" flags a Definition of Done with no number,
+capital or path in it (`checkUncheckableDone` in `acting.ts`). "Each failure is logged and the log
+tests pass" is flagged, though passing tests are the check. "tests pass", "builds", "is green"
+could count as a check.
+
+## 88. A failed example's last test run has nothing under it (unit S25)
+
+A seeded run that fails (example "Make the product search endpoint twice as fast") ends with
+`Bash pnpm test` and then the failure in the agent's words; the run's log has no "2 failed" line
+under the command, as the other test runs have. S23 chose the words; a line under it would read
+better.
+
+## 89. A title breaks at its hyphen (unit S25)
+
+A title in a box wraps where the browser may, so "Add a health endpoint to feed-service" reads
+"feed-" / "service" over two lines. A name with a hyphen could be kept whole (a non-breaking
+hyphen when drawn, or `white-space: nowrap` on such words).
+
+## 90. Follow-ups count the inputs kept (unit S25)
+
+Past 500 inputs a run keeps the first 500 and says "More than 500 inputs: the rest were not
+kept."; its Follow-ups then reads 500 (a run told 520 things). The true count could be kept beside
+the cut.
+
+## 91. A pull request address with no host (unit S25)
+
+A pull request artifact holds at an http or https address (`36a8385`); `http:///foo` is one, with
+no host. `new URL` takes it. Checking for a host would refuse it.
+
+## 92. The losing move of a two-tab race says nothing (unit S25)
+
+Two tabs on one task, one sending it back with a reason, the other passing it on, pressed at once:
+when the pass wins, the send-back tab's box closes as the task leaves the inbox, and the reason
+typed is lost without a word. When the send-back wins the other slip says why ("You cannot pass
+this task on now: it has been sent back."), but only when its answer comes before the box closes.
+
+## 93. A sender's running card that waits shows no sign of it (unit S25)
+
+A sent task whose run waits for its receiver (a question, a permission, an artifact) stays in
+Sent's "Running" with the running dots and no clock (the rules, S23); only the tile's label says
+what it needs. The sender cannot tell at a glance it is not working. Its own tile (the receiver's
+question, key or paperclip) would show it.
+
+Follow-up 84 is answered for the database (an index, a column, a backfill, a migration: a file
+under `migrations/`) and the container image (the `Dockerfile`), by `a489bee`; other kinds of work
+still get `src/<name>.ts`.

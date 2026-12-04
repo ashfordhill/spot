@@ -569,3 +569,55 @@ Sent with a passed task: Priya's face and the forward arrow, still in Waiting.
 ![Dark: its receipt, the full trail](visual/2026-12-04-s23-release-notes-receipt.png)
 
 ![Dark: Bob's inbox](visual/2026-12-04-s23-bob-inbox.png)
+
+![Dark: Ash's inbox, after the review of S15 to S23 (unit S25)](visual/2026-12-04-s25-ash-inbox.png)
+
+![Dark: Ash's Dashboard](visual/2026-12-04-s25-ash-dashboard.png)
+
+![Dark: Ash's Sent](visual/2026-12-04-s25-ash-sent.png)
+
+![Dark: Bob's Sent](visual/2026-12-04-s25-bob-sent.png)
+
+![Light: Ash's Dashboard, "Forwarded to Priya" whole](visual/2026-12-04-s25-light-dashboard.png)
+
+![The Dashboard dark, light, and S15's, side by side](visual/2026-12-04-s25-beside.png)
+
+![Dark: the clock of the same run on Ash's Dashboard and Bob's Sent](visual/2026-12-04-s25-clocks.png)
+
+![Dark: the task box's chips on one line, a folder and an agent chosen](visual/2026-12-04-s25-chips.png)
+
+![Dark: the ask panel answering "what is unclear here?"](visual/2026-12-04-s25-ask.png)
+
+![Dark: the running example after two things said to it](visual/2026-12-04-s25-running.png)
+
+![Dark: the full trail's receipt](visual/2026-12-04-s25-receipt.png)
+
+![Dark: a run waiting for an artifact](visual/2026-12-04-s25-artifact.png)
+
+![Dark: the review box](visual/2026-12-04-s25-review-box.png)
+
+![Dark: the quick line with a task for myself written](visual/2026-12-04-s25-quick-line.png)
+
+![Dark: the box of a task of my own](visual/2026-12-04-s25-own-task.png)
+
+![The faces at 28px, dark and light](visual/2026-12-04-s25-faces.png)
+
+![The rail and the two spot icons, three times larger, dark and light](visual/2026-12-04-s25-icons.png)
+
+![Settings dark and light, Tally light and dark](visual/2026-12-04-s25-theme.png)
+
+![Dark: fourteen people in the new-task box, the pass row and the drag bar](visual/2026-12-04-s25-people.png)
+
+![Dark: a receipt of more than 500 inputs, its start and its end](visual/2026-12-04-s25-inputs-500.png)
+
+![Dark: Claude Code (haiku, permission ask): two edits refused](visual/2026-12-04-s25-real-refused.png)
+
+![Dark: the same run, done](visual/2026-12-04-s25-real-run.png)
+
+![Dark: its receipt for Ash](visual/2026-12-04-s25-real-receipt-ash.png)
+
+![Dark: its receipt for Bob](visual/2026-12-04-s25-real-receipt-bob.png)
+
+![The clock question, A: from the run's start](visual/2026-12-04-s25-question-clock-a.png)
+
+![The clock question, B: from the answer](visual/2026-12-04-s25-question-clock-b.png)
