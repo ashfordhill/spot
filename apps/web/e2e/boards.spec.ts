@@ -6,7 +6,8 @@ import { card, chooseFolder, compose, open, spotOn } from "./helpers.ts";
  * What the boards say (unit S16), by mouse. Ash sends a task of Bob's back and finds it in her
  * Dashboard's Done with "Sent back"; Bob sends it again, so it leaves her Done and is in her inbox;
  * she passes it on to Cleo and finds "Forwarded to" with Cleo's name. A run that fails is in
- * "Needs you". Each test leaves both inboxes empty and nothing sent back.
+ * "Todo" (unit S21), under "Paused or failed". Each test leaves both inboxes empty and nothing sent
+ * back.
  */
 
 test.describe.configure({ mode: "serial" });
@@ -42,7 +43,7 @@ test("a task I send back is in my Dashboard's Done with Sent back, until it come
   await box.getByRole("button", { name: "Send it back" }).click();
   await expect(box).toBeHidden();
 
-  // On Ash's Dashboard, in Done: the send-back arrow, Bob, the reason, "Sent back".
+  // On Ash's Dashboard, in Done: the spot-back tile, Bob, the reason, "Sent back".
   await ash.getByRole("link", { name: "Dashboard" }).click();
   const back = lane(ash, "Done").getByRole("button", { name: new RegExp(title) });
   await expect(back.getByRole("img", { name: "sent back", exact: true })).toBeVisible();
@@ -64,8 +65,10 @@ test("a task I send back is in my Dashboard's Done with Sent back, until it come
   await ash.keyboard.press("Escape");
   await expect(what).toBeHidden();
 
-  // Bob sends it again: it is live with Ash, so it leaves her Done, at once.
-  await expect(spotOn(bob, "Sent")).toHaveCount(1);
+  // Bob sends it again: it is live with Ash, so it leaves her Done, at once. Bob's spot is on his
+  // Inbox, where the task he got back waits under "Sent back" (unit S21).
+  await expect(spotOn(bob, "Inbox")).toHaveCount(1);
+  await expect(spotOn(bob, "Sent")).toHaveCount(0);
   await card(bob, title).click();
   const revise = bob.getByRole("dialog", { name: title });
   await revise.getByLabel("Prompt").fill("Only the keys of the feed service.");
@@ -104,7 +107,7 @@ test("a task I send back is in my Dashboard's Done with Sent back, until it come
   await expect(card(bob, title)).toHaveCount(0);
 });
 
-test("a run that fails is in Needs you, with its error and no time; saying something starts it again", async () => {
+test("a run that fails is in Todo, with its error and no time; saying something starts it again", async () => {
   const title = "Fix the flaky login test";
   await compose(bob, {
     to: "Ash",
@@ -120,13 +123,15 @@ test("a run that fails is in Needs you, with its error and no time; saying somet
   await expect(box).toBeHidden();
 
   await ash.getByRole("link", { name: "Dashboard" }).click();
-  const failed = lane(ash, "Needs you").getByRole("button", { name: new RegExp(title) });
+  const failed = lane(ash, "Paused or failed").getByRole("button", { name: new RegExp(title) });
+  await expect(lane(ash, "Todo").getByRole("button", { name: new RegExp(title) })).toBeVisible();
   await expect(failed.getByRole("img", { name: "failed", exact: true })).toBeVisible();
   await expect(failed.locator(".two")).toHaveText("The tests cannot pass.");
   await expect(failed.locator(".badge")).toHaveCount(0);
   await expect(failed.locator(".fact", { hasText: /min|\d s$/ })).toHaveCount(0);
-  // The lane and the rail's spot agree.
-  await expect(spotOn(ash, "Dashboard")).toHaveCount(1);
+  // The rail's spot is on Inbox alone, where it is too (unit S21).
+  await expect(spotOn(ash, "Inbox")).toHaveCount(1);
+  await expect(spotOn(ash, "Dashboard")).toHaveCount(0);
   // Bob's Sent has it waiting for Ash, with the failed tile.
   await bob.getByRole("link", { name: "Sent" }).click();
   await expect(
@@ -144,8 +149,6 @@ test("a run that fails is in Needs you, with its error and no time; saying somet
   await ash.getByRole("link", { name: "Back" }).click();
   const done = lane(ash, "Done").getByRole("button", { name: new RegExp(title) });
   await expect(done.getByRole("img", { name: "Done", exact: true })).toBeVisible();
-  await expect(lane(ash, "Needs you").getByRole("button", { name: new RegExp(title) })).toHaveCount(
-    0,
-  );
-  await expect(spotOn(ash, "Dashboard")).toHaveCount(0);
+  await expect(lane(ash, "Todo").getByRole("button", { name: new RegExp(title) })).toHaveCount(0);
+  await expect(spotOn(ash, "Inbox")).toHaveCount(0);
 });

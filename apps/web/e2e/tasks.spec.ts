@@ -79,9 +79,9 @@ test("Ash reads it, edits the prompt, picks a folder and runs it; Bob sees it do
   await expect(card.getByRole("img", { name: "waiting" })).toHaveCount(0);
 });
 
-test("Ash sends a task back with a reason; Bob sees it red, with the spot on Sent", async () => {
+test("Ash sends a task back with a reason; Bob sees it with the spot-back tile, and the spot on his Inbox", async () => {
   const title = "Move the cron jobs to the queue";
-  await expect(spotOn(bob, "Sent")).toHaveCount(0);
+  await expect(spotOn(bob, "Inbox")).toHaveCount(0);
   await compose(bob, { to: "Ash", title, done: "Every cron job runs from the queue." });
 
   await ash.getByRole("button", { name: new RegExp(title) }).click();
@@ -98,5 +98,7 @@ test("Ash sends a task back with a reason; Bob sees it red, with the spot on Sen
 
   const card = bob.getByRole("button", { name: new RegExp(title) });
   await expect(card.getByRole("img", { name: "sent back" })).toBeVisible();
-  await expect(spotOn(bob, "Sent")).toHaveCount(1);
+  // It needs Bob (unit S21): the spot is on his Inbox, never on Sent.
+  await expect(spotOn(bob, "Inbox")).toHaveCount(1);
+  await expect(spotOn(bob, "Sent")).toHaveCount(0);
 });
