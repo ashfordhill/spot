@@ -1,14 +1,17 @@
 import type { Person } from "@spot/core";
 import type { CSSProperties, ReactNode } from "react";
-import { dollars, duration, runningFor } from "./ago.ts";
+import { dollars, duration } from "./ago.ts";
 import { Badge, type BadgeKind, badgeWords } from "./Badge.tsx";
+import { Clock } from "./Clock.tsx";
 import { Face, PersonUnit } from "./Face.tsx";
 import { Passed } from "./Passed.tsx";
 import type { View } from "./ViewSwitch.tsx";
 
 /*
  * The lanes of the Dashboard and Sent, always all shown, in each of the three views. A lane is a
- * labeled group showing its count and cards, or "No tasks".
+ * labeled group showing its count and cards, or "No tasks". A "Todo" lane (unit S21) holds the
+ * todo set: its cards under the small head line of each of its groups that holds something
+ * ("New", "Paused or failed", "Sent back"), in the set's order.
  *   Large:      the lanes side by side filling the page (in rows when too narrow); a card of three
  *               lines: the state tile, the title and the person (face, name under it) at the top
  *               right; what matters for its state; the facts, and at their right end the outcome
@@ -22,13 +25,16 @@ export type Lane<T> = {
   /** The orange spot before the name while the lane holds anything: it needs me. */
   spot: boolean;
   items: T[];
+  /** The groups of a "Todo" lane, in order: each shows under its head line while it holds any. */
+  groups?: { name: string; items: T[] }[];
 };
 
 /**
- * The one time a card shows (unit S16): while running, how long since it started (kept current);
- * once done or stopped, how long the agent worked. Any other card shows none.
+ * The one time a card shows: while running, the clock since it started (unit S21: counting each
+ * second); once done, how long the agent worked; done by hand, "by hand" in its place (no agent
+ * worked on it). Any other card shows none.
  */
-export type CardTime = { running: string } | { worked: number } | null;
+export type CardTime = { running: string } | { worked: number } | "by-hand" | null;
 
 /** What a card, square or row shows of a run, a sent task, or a task I handled. */
 export type Shown = {
@@ -41,8 +47,6 @@ export type Shown = {
   person: Person | null;
   /** A sent task's: those who passed it on, in order; the small forward arrow says so. */
   via?: string[];
-  /** The agent's name: runs only. */
-  agent: string | null;
   cost: number | null;
   time: CardTime;
   /** Done: the card is dimmed. */
@@ -57,29 +61,46 @@ export type Shown = {
 const classes = (...names: (string | false | null | undefined)[]) =>
   names.filter(Boolean).join(" ");
 
-/** What the card's time says, or null when it shows none. */
-export function timeOf(time: CardTime, now: number): string | null {
-  if (!time) return null;
-  return "running" in time ? runningFor(time.running, now) : duration(time.worked);
+/** What the card's time says once it has stopped moving, or null for a clock or for none. */
+export function timeOf(time: CardTime): string | null {
+  if (!time || time === "by-hand") return time === "by-hand" ? "by hand" : null;
+  return "worked" in time ? duration(time.worked) : null;
+}
+
+/** The card's time as drawn: the running clock, or the words. */
+function TimeText({ time }: { time: CardTime }) {
+  if (time && time !== "by-hand" && "running" in time) return <Clock since={time.running} />;
+  return <>{timeOf(time)}</>;
 }
 
 /** The chip of a task sent back twice or more (unit S19), or null: none for 0 or 1. */
 export const sentBackChip = (count: number | undefined): string | null =>
   count !== undefined && count >= 2 ? `sent back ×${count}` : null;
 
-/** The facts under a Large card, in order: the agent, the cost, the time, how often sent back. */
-export function facts(item: Shown, now: number): string[] {
-  return factsOf(item, now).map(([, text]) => text);
-}
+type Fact = {
+  kind: "cost" | "time" | "sent-back";
+  text: string | null;
+  node: ReactNode;
+};
 
-function factsOf(item: Shown, now: number): [string, string][] {
-  const all: [string, string | null | undefined][] = [
-    ["agent", item.agent],
-    ["cost", dollars(item.cost)],
-    ["time", timeOf(item.time, now)],
-    ["sent-back", sentBackChip(item.sentBack)],
+/** The facts under a Large card, in order: the cost, the time, how often it was sent back. */
+function factsOf(item: Shown): Fact[] {
+  const fact = (kind: Fact["kind"], text: string | null): Fact | null =>
+    text ? { kind, text, node: text } : null;
+  const clock =
+    item.time && item.time !== "by-hand" && "running" in item.time
+      ? {
+          kind: "time" as const,
+          text: null,
+          node: <TimeText time={item.time} />,
+        }
+      : null;
+  const all = [
+    fact("cost", dollars(item.cost)),
+    clock ?? fact("time", timeOf(item.time)),
+    fact("sent-back", sentBackChip(item.sentBack)),
   ];
-  return all.filter((fact): fact is [string, string] => Boolean(fact[1]));
+  return all.filter((one): one is Fact => one !== null);
 }
 
 function Head({ lane }: { lane: Lane<unknown> }) {
@@ -106,8 +127,8 @@ function BadgeOf({ item }: { item: Shown }) {
   );
 }
 
-function LargeCard({ item, now }: { item: Shown; now: number }) {
-  const all = factsOf(item, now);
+function LargeCard({ item }: { item: Shown }) {
+  const all = factsOf(item);
   return (
     <button
       type="button"
@@ -128,9 +149,9 @@ function LargeCard({ item, now }: { item: Shown; now: number }) {
       {(all.length > 0 || item.badge) && (
         <span className="tail">
           <span className="facts">
-            {all.map(([kind, text]) => (
-              <span key={kind} className={kind === "agent" ? "fact name" : "fact"} title={text}>
-                {text}
+            {all.map((fact) => (
+              <span key={fact.kind} className="fact" title={fact.text ?? undefined}>
+                {fact.node}
               </span>
             ))}
           </span>
@@ -164,13 +185,13 @@ function Square({ item }: { item: Shown }) {
   );
 }
 
-function Row({ item, runs, now }: { item: Shown; runs: boolean; now: number }) {
+function Row({ item }: { item: Shown }) {
   const cost = dollars(item.cost);
   const back = sentBackChip(item.sentBack);
   return (
     <button
       type="button"
-      className={classes("card strip sticker press", !runs && "sent", item.over && "over")}
+      className={classes("card strip sticker press", item.over && "over")}
       onClick={item.open}
     >
       {item.tile}
@@ -186,13 +207,10 @@ function Row({ item, runs, now }: { item: Shown; runs: boolean; now: number }) {
         <Passed via={item.via ?? []} />
         <span title={item.person?.name}>{item.person?.name}</span>
       </span>
-      {runs && (
-        <span className="dim runner" title={item.agent ?? undefined}>
-          {item.agent}
-        </span>
-      )}
       <span className="dim cost">{cost}</span>
-      <span className="dim age">{timeOf(item.time, now)}</span>
+      <span className="dim age">
+        <TimeText time={item.time} />
+      </span>
       <span className="outcome">
         <BadgeOf item={item} />
       </span>
@@ -200,28 +218,64 @@ function Row({ item, runs, now }: { item: Shown; runs: boolean; now: number }) {
   );
 }
 
+/** A group's small head line inside a "Todo" lane: its name and how many it holds. */
+function GroupHead({ name, count }: { name: string; count: number }) {
+  return (
+    <h3 className="group-head">
+      <span>{name}</span>
+      <span className="count">{count}</span>
+    </h3>
+  );
+}
+
+/** A lane's cards, under the head line of each group when it has groups. */
+function Grouped<T>({
+  lane,
+  draw,
+  className,
+}: {
+  lane: Lane<T>;
+  draw: (item: T) => ReactNode;
+  className: string;
+}) {
+  if (!lane.groups) return <div className={className}>{lane.items.map(draw)}</div>;
+  return (
+    <div className={`${className} grouped`}>
+      {lane.groups
+        .filter((group) => group.items.length > 0)
+        .map((group) => (
+          <section key={group.name} className="group" aria-label={group.name}>
+            <GroupHead name={group.name} count={group.items.length} />
+            <div className="group-items">{group.items.map(draw)}</div>
+          </section>
+        ))}
+    </div>
+  );
+}
+
 type LanesProps = {
   lanes: Lane<Shown>[];
   view: View;
-  /** Runs have an agent column in the list. */
-  runs: boolean;
-  now: number;
 };
 
-export function Lanes({ lanes, view, runs, now }: LanesProps) {
+export function Lanes({ lanes, view }: LanesProps) {
   if (view === "list") {
     return (
       <div className="lanes list">
         {lanes.map((lane) => (
           <section key={lane.name} className="lane" aria-label={lane.name}>
             <Head lane={lane} />
-            <div className="cards">
-              {lane.items.length === 0 ? (
+            {lane.items.length === 0 ? (
+              <div className="cards">
                 <p className="none strip">No tasks</p>
-              ) : (
-                lane.items.map((item) => <Row key={item.id} item={item} runs={runs} now={now} />)
-              )}
-            </div>
+              </div>
+            ) : (
+              <Grouped
+                lane={lane}
+                className="cards"
+                draw={(item) => <Row key={item.id} item={item} />}
+              />
+            )}
           </section>
         ))}
       </div>
@@ -238,15 +292,17 @@ export function Lanes({ lanes, view, runs, now }: LanesProps) {
           {lane.items.length === 0 ? (
             <p className="none">No tasks</p>
           ) : (
-            <div className={view === "thumbnails" ? "cards squares" : "cards"}>
-              {lane.items.map((item) =>
+            <Grouped
+              lane={lane}
+              className={view === "thumbnails" ? "cards squares" : "cards"}
+              draw={(item) =>
                 view === "thumbnails" ? (
                   <Square key={item.id} item={item} />
                 ) : (
-                  <LargeCard key={item.id} item={item} now={now} />
-                ),
-              )}
-            </div>
+                  <LargeCard key={item.id} item={item} />
+                )
+              }
+            />
           )}
         </section>
       ))}

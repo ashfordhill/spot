@@ -23,8 +23,8 @@ import {
 import { memo, type ReactNode, useEffect, useState } from "react";
 import { api } from "../api.ts";
 import { money } from "../parts/ago.ts";
-import { Badge, type Landing, runBadge, useLanding } from "../parts/Badge.tsx";
 import { Chip } from "../parts/Chip.tsx";
+import { Clock } from "../parts/Clock.tsx";
 import { Face } from "../parts/Face.tsx";
 import { I } from "../parts/Icon.tsx";
 import { proofChip, proofHref, proofRows } from "../parts/Proofs.tsx";
@@ -38,10 +38,11 @@ import { useDesk, usePerson } from "../store.ts";
 
 /*
  * A run (design section 8, "A run"; the mock's screen 4). The bar: back, the state tile, the
- * title, the folder, model and cost chips, the button that opens the receipt once the run has
- * ended (unit S17), the sender's face and stop. The log well, which loads the lines there are and
- * then follows the event stream, keeping to the bottom unless the person has scrolled up. On the
- * right: The Definition of Done with a row for each proof (and the Not done badge while a proof is
+ * title, the clock while it runs (unit S21: minutes and seconds since it started, counting), the
+ * folder, model and cost chips, the button that opens the receipt once the run has ended (unit
+ * S17), the sender's face and stop. The log well, which loads the lines there are and then follows
+ * the event stream, keeping to the bottom unless the person has scrolled up. On the right: The
+ * Definition of Done with a row for each proof ("check again" and "done by hand" while one is
  * awaited), the prompt that was run, the summary when done, the error when failed. At the bottom,
  * the field to say something to the agent; it is hidden on a done run.
  */
@@ -159,18 +160,12 @@ type SideProps = {
   run: Run;
   task: Task | null;
   moves: Moves;
-  landing: Landing;
 };
 
-function Side({ run, task, moves, landing }: SideProps) {
+function Side({ run, task, moves }: SideProps) {
   const kinds = task?.done.proofs ?? [...new Set(run.proofs.map((proof) => proof.kind))];
   const rows = proofRows(kinds, run.proofs);
   const prompt = task ? (task.runPrompt ?? task.prompt) : "";
-  const badge = runBadge(run);
-  const lands = landing.lands(run.id, badge);
-  const landed = () => {
-    if (badge) landing.landed(run.id, badge);
-  };
   return (
     <aside className="side">
       <Slot caption="The Definition of Done">
@@ -201,7 +196,6 @@ function Side({ run, task, moves, landing }: SideProps) {
             >
               <I of={IconCheck} />
             </button>
-            {badge === "not-done" && <Badge kind="not-done" lands={lands} onLanded={landed} />}
           </div>
         )}
       </Slot>
@@ -268,7 +262,6 @@ export function RunScreen({ id }: { id: string }) {
     run ? desk.runs.find((r) => r.taskId === run.taskId)?.id === run.id : false,
   );
   const myName = useDesk((desk) => desk.state?.me?.name ?? "me");
-  const landing = useLanding();
   const [receipt, setReceipt] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -350,6 +343,7 @@ export function RunScreen({ id }: { id: string }) {
         <RunTile run={run} />
         <h2 title={run.title}>{run.title}</h2>
         <div className="run-meta">
+          {run.state === "running" && <Clock since={run.startedAt} className="chip" />}
           <Chip label={`Folder: ${run.folder}`}>
             <I of={IconFolder} />
             <span>{basename(run.folder)}</span>
@@ -400,7 +394,7 @@ export function RunScreen({ id }: { id: string }) {
             ) : null
           }
         />
-        <Side run={run} task={task} moves={moves} landing={landing} />
+        <Side run={run} task={task} moves={moves} />
       </div>
       {error && <Slip>{error}</Slip>}
       {receipt && (

@@ -1,14 +1,23 @@
-import { doneMissing, type Person, type Task } from "@spot/core";
-import { IconChevronRight, IconEdit, IconPaperclip, IconPlus } from "@tabler/icons-react";
+import {
+  doneMissing,
+  type Person,
+  type Run,
+  type Task,
+  TODO_GROUPS,
+  type TodoItem,
+} from "@spot/core";
+import { IconChevronRight, IconPaperclip, IconPlus } from "@tabler/icons-react";
 import {
   type ClipboardEvent,
   type DragEvent,
   type KeyboardEvent,
+  type ReactNode,
   useEffect,
   useRef,
   useState,
 } from "react";
 import { api } from "../api.ts";
+import { openRun, runLine } from "../dashboard/Dashboard.tsx";
 import { when } from "../parts/ago.ts";
 import { Bar } from "../parts/Bar.tsx";
 import { Chip } from "../parts/Chip.tsx";
@@ -17,23 +26,35 @@ import { I } from "../parts/Icon.tsx";
 import { Passed, passTargets, usePeople } from "../parts/Passed.tsx";
 import { ProofInside, proofChips } from "../parts/Proofs.tsx";
 import { Slip } from "../parts/Slip.tsx";
-import { useDesk, usePerson } from "../store.ts";
-import { TaskBox } from "../taskbox/TaskBox.tsx";
+import { NewTile, RunTile, SentBackTile } from "../parts/StateTile.tsx";
+import { useDesk, usePerson, useTodo } from "../store.ts";
+import { reasonOf, TaskBox } from "../taskbox/TaskBox.tsx";
 
 /*
- * The inbox (design section 8): the bar with the number waiting, then one card for each waiting
- * task, oldest first. A row shows the title, Definition of Done, proofs and attachments, followed
- * by the sender (with the forward arrow when someone passed it on) and the day and time it reached
- * me ("Dec 3, 2:05 PM", unit S16).
+ * The inbox (design section 8): everything that needs me (unit S21: the todo set, `todo` in
+ * @spot/core). The bar with the number of things in it; then one table, the set's groups one under
+ * another, each with a small head line (its name, its count, the columns' names), shown only when
+ * it holds something:
+ *   New               a task that waits with me: the title, Definition of Done, proofs and
+ *                     attachments; the sender (with the forward arrow when someone passed it on);
+ *                     "Received", the day and time it reached me ("Dec 3, 2:05 PM", unit S16).
+ *                     Pressing it opens the task box.
+ *   Paused or failed  a run of mine that cannot go on without me: its state tile, the title, what
+ *                     matters (the question, what was refused, "Waiting for an artifact", the
+ *                     error, "Stopped"); the task's sender; "Since", when the run came to that
+ *                     state. Pressing it opens the run.
+ *   Sent back         a task I sent that came back: the spot-back tile, the title, the reason; the
+ *                     person who sent it back; when. Pressing it opens the box to revise it.
+ * (Unit S22 adds "To review" before "Sent back".) With nothing at all: "No tasks".
  *
- * Passing it on (unit S13): a card can be picked up with the mouse. While it is dragged the bar
- * says "pass to" and shows the faces of everyone who may get it; dropping it on one passes it
+ * Passing it on (unit S13): a New card can be picked up with the mouse. While it is dragged the
+ * bar says "pass to" and shows the faces of everyone who may get it; dropping it on one passes it
  * there. The card leaves at once; a pass the hub refuses puts it back and says why. A task of my
  * own with no Definition of Done yet cannot be picked up: it is passed on only with one.
  *
  * The quick line (unit S19), above the list and always there: a task for myself in a line. Enter
  * or the plus adds it with that title alone; several lines pasted add it at once, the first line
- * its title and the rest its prompt. It lands at the bottom of the list, which scrolls to show it;
+ * its title and the rest its prompt. It lands at the bottom of "New", which scrolls to show it;
  * its From says "You".
  */
 
@@ -41,21 +62,6 @@ import { TaskBox } from "../taskbox/TaskBox.tsx";
 const DRAGGED = "application/x-spot-task";
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
-
-/**
- * When the task reached me: when it was sent or sent again (revised), or when it was passed to me;
- * the latest of those.
- */
-export function receivedAt(task: Task, me: string | null | undefined): string {
-  const reached = task.events.findLast(
-    (event) =>
-      event.kind === "sent" ||
-      event.kind === "revised" ||
-      (event.kind === "passed" && event.text === me),
-  );
-  return reached?.at ?? task.createdAt;
-}
-
 /** The longest title a task has (the hub's `Title`). */
 const TITLE_MAX = 120;
 
@@ -189,6 +195,28 @@ type CardProps = {
   lifted: boolean;
 };
 
+/** A row's last three columns: the person, the day and time, the chevron. */
+function Tail({
+  person,
+  at,
+  children,
+}: {
+  person: Person | null;
+  at: string;
+  children?: ReactNode;
+}) {
+  return (
+    <>
+      <Who person={person}>{children}</Who>
+      <time className="ago" dateTime={at}>
+        {when(at)}
+      </time>
+      <I of={IconChevronRight} className="row-arrow" />
+    </>
+  );
+}
+
+/** A New row: a task that waits with me. */
 function InboxCard({ task, received, onOpen, onLift, onDrop, lifted }: CardProps) {
   const me = useDesk((desk) => desk.state?.me?.id);
   const sender = you(usePerson(task.from), me);
@@ -208,26 +236,90 @@ function InboxCard({ task, received, onOpen, onLift, onDrop, lifted }: CardProps
       onDragStart={onLift ? lift : undefined}
       onDragEnd={onDrop}
     >
-      <span className="state paper">
-        <I of={IconEdit} />
-      </span>
+      <NewTile />
       <span className="lines">
         <span className="title" title={task.title}>
           {task.title}
         </span>
         <InboxDetails task={task} />
       </span>
-      <Who person={sender}>
+      <Tail person={sender} at={received}>
         <Passed via={task.via} />
-      </Who>
-      <time className="ago" dateTime={received}>
-        {when(received)}
-      </time>
-      <I of={IconChevronRight} className="row-arrow" />
+      </Tail>
     </button>
   );
 }
 
+/** A row's title and, under it, one line of what matters. */
+function Lines({ title, line }: { title: string; line: string }) {
+  return (
+    <span className="lines">
+      <span className="title" title={title}>
+        {title}
+      </span>
+      <span className="sub">
+        <span className="two" title={line || undefined}>
+          {line}
+        </span>
+      </span>
+    </span>
+  );
+}
+
+/** A Paused or failed row: a run of mine that waits for me. Pressing it opens the run. */
+function RunRow({ run, since }: { run: Run; since: string }) {
+  const me = useDesk((desk) => desk.state?.me?.id);
+  const sender = you(usePerson(run.from), me);
+  return (
+    <button
+      type="button"
+      className="task card sticker press"
+      data-run={run.id}
+      onClick={() => openRun(run.id)}
+    >
+      <RunTile run={run} />
+      <Lines title={run.title} line={runLine(run)} />
+      <Tail person={sender} at={since} />
+    </button>
+  );
+}
+
+type BackRowProps = {
+  task: Task;
+  by: string;
+  since: string;
+  onOpen: () => void;
+};
+
+/** A Sent back row: a task I sent that came back. Pressing it opens the box to revise it. */
+function BackRow({ task, by, since, onOpen }: BackRowProps) {
+  const person = usePerson(by);
+  return (
+    <button type="button" className="task card sticker press" data-task={task.id} onClick={onOpen}>
+      <SentBackTile />
+      <Lines title={task.title} line={reasonOf(task)} />
+      <Tail person={person} at={since} />
+    </button>
+  );
+}
+
+/** A group's head line: its name and count, then the names of the columns. */
+function GroupHead({ name, count, at }: { name: string; count: number; at: string }) {
+  return (
+    <div className="queue-head">
+      <h2 className="group-name">
+        <span>{name}</span>
+        <span className="count">{count}</span>
+      </h2>
+      <span className="column" aria-hidden="true">
+        From
+      </span>
+      <span className="column" aria-hidden="true">
+        {at}
+      </span>
+    </div>
+  );
+}
 type PassToProps = {
   people: Person[];
   /** The one under the dragged card, or null. */
@@ -296,11 +388,19 @@ function PassTo({ people, over, onOver, onPass }: PassToProps) {
   );
 }
 
+/** The third column's name in each group. */
+const columnOf: Record<TodoItem["group"], string> = {
+  new: "Received",
+  paused: "Since",
+  "sent-back": "Received",
+};
+
 export function Inbox() {
-  const inbox = useDesk((desk) => desk.inbox);
+  const set = useTodo();
   const me = useDesk((desk) => desk.state?.me?.id);
   const people = usePeople();
   const [openId, setOpenId] = useState<string | null>(null);
+  const [reviseId, setReviseId] = useState<string | null>(null);
   const [dragged, setDragged] = useState<Task | null>(null);
   const [over, setOver] = useState<string | null>(null);
   // Cards on their way to someone else: gone from here at once, back if the hub says no.
@@ -310,12 +410,19 @@ export function Inbox() {
   // The task for myself just added: the list scrolls to it once it is there.
   const [added, setAdded] = useState<string | null>(null);
   const panel = useRef<HTMLDivElement>(null);
-  const shown = inbox.filter((task) => !leaving.includes(task.id));
-  // A task that leaves the inbox (run, sent back, passed on, withdrawn) closes its box.
-  const open = shown.find((task) => task.id === openId) ?? null;
-  const waiting = shown.length;
+  const fresh = set.new.filter((item) => !leaving.includes(item.task.id));
+  const groups = TODO_GROUPS.map(({ group, name }) => ({
+    group,
+    name,
+    items: group === "new" ? fresh : (set[group] as TodoItem[]),
+  })).filter((group) => group.items.length > 0);
+  const count = groups.reduce((sum, group) => sum + group.items.length, 0);
+  // A task that leaves the inbox (run, sent back, passed on, withdrawn) closes its box; one sent
+  // back to me closes its box once it is sent again or withdrawn.
+  const open = fresh.find((item) => item.task.id === openId)?.task ?? null;
+  const revising = set["sent-back"].find((item) => item.task.id === reviseId)?.task ?? null;
   // A card that leaves while it is dragged (withdrawn) never hears its drag end: its faces go.
-  const still = dragged ? shown.find((task) => task.id === dragged.id) : undefined;
+  const still = dragged ? fresh.find((item) => item.task.id === dragged.id)?.task : undefined;
   const targets = still ? passTargets(still, me, people) : [];
 
   const pass = async (task: Task, to: string) => {
@@ -354,23 +461,65 @@ export function Inbox() {
     }
   };
 
-  // The newest task is the last in the list: it is scrolled to once it shows.
+  // The newest task is the last of "New": it is scrolled to once it shows.
   useEffect(() => {
-    if (!added || !shown.some((task) => task.id === added)) return;
+    if (!added || !fresh.some((item) => item.task.id === added)) return;
     const card = panel.current?.querySelector<HTMLElement>(`[data-task="${added}"]`);
     card?.scrollIntoView?.({ block: "nearest" });
     setAdded(null);
-  }, [added, shown]);
+  }, [added, fresh]);
+
+  const row = (item: TodoItem) => {
+    if (item.group === "paused")
+      return <RunRow key={item.run.id} run={item.run} since={item.since} />;
+    if (item.group === "sent-back")
+      return (
+        <BackRow
+          key={item.task.id}
+          task={item.task}
+          by={item.by}
+          since={item.since}
+          onOpen={() => {
+            setRefused(null);
+            setReviseId(item.task.id);
+          }}
+        />
+      );
+    const task = item.task;
+    // A task of my own is passed on only with a Definition of Done.
+    const anyone = passTargets(task, me, people).length > 0 && !doneMissing(task);
+    return (
+      <InboxCard
+        key={task.id}
+        task={task}
+        received={item.since}
+        lifted={dragged?.id === task.id}
+        onOpen={() => {
+          setRefused(null);
+          setOpenId(task.id);
+        }}
+        onLift={
+          anyone
+            ? () => {
+                setRefused(null);
+                setDragged(task);
+              }
+            : undefined
+        }
+        onDrop={putDown}
+      />
+    );
+  };
 
   return (
     <div className="page inbox">
       <Bar
         name="Inbox"
-        description="Review tasks sent to your agent."
+        description="Everything that needs you."
         badge={
-          waiting > 0 && (
-            <span className="pill" title={`${waiting} waiting`}>
-              {waiting}
+          count > 0 && (
+            <span className="pill" title={`${count} to do`}>
+              {count}
             </span>
           )
         }
@@ -393,43 +542,23 @@ export function Inbox() {
       <QuickLine onAdd={addMine} />
       <div className="panel" ref={panel}>
         {refused && <Slip>{refused}</Slip>}
-        {waiting === 0 ? (
+        {count === 0 ? (
           <div className="task empty">
             <span className="none">No tasks</span>
             <span className="hint">Tasks sent to you land here.</span>
           </div>
         ) : (
           <div className="task-queue">
-            <div className="queue-head" aria-hidden="true">
-              <span>Task</span>
-              <span>From</span>
-              <span>Received</span>
-            </div>
-            {shown.map((task) => {
-              // A task of my own is passed on only with a Definition of Done.
-              const anyone = passTargets(task, me, people).length > 0 && !doneMissing(task);
-              return (
-                <InboxCard
-                  key={task.id}
-                  task={task}
-                  received={receivedAt(task, me)}
-                  lifted={dragged?.id === task.id}
-                  onOpen={() => {
-                    setRefused(null);
-                    setOpenId(task.id);
-                  }}
-                  onLift={
-                    anyone
-                      ? () => {
-                          setRefused(null);
-                          setDragged(task);
-                        }
-                      : undefined
-                  }
-                  onDrop={putDown}
+            {groups.map((group) => (
+              <section key={group.group} className="queue-group" aria-label={group.name}>
+                <GroupHead
+                  name={group.name}
+                  count={group.items.length}
+                  at={columnOf[group.group]}
                 />
-              );
-            })}
+                {group.items.map(row)}
+              </section>
+            ))}
           </div>
         )}
       </div>
@@ -443,6 +572,9 @@ export function Inbox() {
             void pass(open, to);
           }}
         />
+      )}
+      {revising && (
+        <TaskBox key={revising.id} use="revise" task={revising} onClose={() => setReviseId(null)} />
       )}
     </div>
   );

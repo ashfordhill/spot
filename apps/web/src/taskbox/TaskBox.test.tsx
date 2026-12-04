@@ -232,6 +232,8 @@ describe("the task box: receive", () => {
     fireEvent.click(button("Send back"));
     expect(screen.queryByLabelText("Prompt")).toBeNull();
     expect(button("Send it back").disabled).toBe(true);
+    // The spot-back icon on the button that sends it (unit S21).
+    expect(button("Send it back").querySelector("svg.spot-back")).not.toBeNull();
     type("Why?", "  ");
     expect(button("Send it back").disabled).toBe(true);
 

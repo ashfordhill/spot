@@ -1,8 +1,8 @@
 import type { Need, Run, TaskStatus } from "@spot/core";
 import {
   IconAlertTriangle,
-  IconArrowBackUp,
   IconCheck,
+  IconEdit,
   IconGitPullRequest,
   IconHourglassEmpty,
   IconKey,
@@ -10,6 +10,7 @@ import {
   IconPlayerStopFilled,
 } from "@tabler/icons-react";
 import type { ReactNode } from "react";
+import { SpotBack, SpotForward } from "../icons/index.tsx";
 import { I } from "./Icon.tsx";
 import { proofChip } from "./Proofs.tsx";
 
@@ -47,6 +48,33 @@ export function Dots() {
   );
 }
 
+/** A task that waits with me (the inbox's "New"): the edit icon on the paper tile. */
+export function NewTile() {
+  return (
+    <StateTile tone="paper" label="new">
+      <I of={IconEdit} />
+    </StateTile>
+  );
+}
+
+/** A task sent back (unit S21): the spot-back icon on the paper tile. */
+export function SentBackTile() {
+  return (
+    <StateTile tone="paper" label="sent back">
+      <SpotBack className="i" />
+    </StateTile>
+  );
+}
+
+/** A task passed on (unit S21): the spot-forward icon on the paper tile. */
+export function ForwardedTile() {
+  return (
+    <StateTile tone="paper" label="forwarded">
+      <SpotForward className="i" />
+    </StateTile>
+  );
+}
+
 /** A sent task's tile, by its status. A running task that needs its receiver has a small spot. */
 export function TaskTile({ status, needs = null }: { status: TaskStatus; needs?: Need | null }) {
   switch (status) {
@@ -57,11 +85,7 @@ export function TaskTile({ status, needs = null }: { status: TaskStatus; needs?:
         </StateTile>
       );
     case "rejected":
-      return (
-        <StateTile tone="bad" label="sent back">
-          <I of={IconArrowBackUp} />
-        </StateTile>
-      );
+      return <SentBackTile />;
     case "running":
       return (
         <StateTile tone="going" label={needs ? `running: needs ${needs}` : "running"}>

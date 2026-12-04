@@ -224,7 +224,7 @@ describe("passing a task on", () => {
     // Right after the face, before the name, as on Sent's List: a long name cannot push it away.
     expect(arrow.previousElementSibling?.className).toBe("face");
     expect(arrow.nextElementSibling?.className).toBe("name");
-    expect(arrow.querySelector("svg.tabler-icon-arrow-forward-up")).not.toBeNull();
+    expect(arrow.querySelector("svg.spot-forward")).not.toBeNull();
     expect(card("Fix the test").querySelector(".passed")).toBeNull();
   });
 });
@@ -261,7 +261,7 @@ describe("passing a task on from the box", () => {
     expect(passOn.getAttribute("title")).toBe("Pass it on");
     expect(passOn.className).toBe("round paper sticker press");
     expect(passOn.getAttribute("aria-pressed")).toBe("false");
-    expect(passOn.querySelector("svg.tabler-icon-arrow-forward-up")).not.toBeNull();
+    expect(passOn.querySelector("svg.spot-forward")).not.toBeNull();
     // Beside send back, before the chips.
     expect(passOn.previousElementSibling?.getAttribute("aria-label")).toBe("Send back");
     expect(passOn.nextElementSibling?.className).toBe("mid");
@@ -342,6 +342,8 @@ describe("passing a task on from the box", () => {
     const via = top.querySelector(".via") as HTMLElement;
     expect(via.previousElementSibling?.className).toBe("who");
     expect(via.querySelector(".from")?.textContent).toBe("via");
+    // The spot-forward icon before the word (unit S21).
+    expect(via.firstElementChild?.getAttribute("class")).toBe("i spot-forward");
     const ones = [...via.querySelectorAll(".one")];
     expect(ones.map((one) => one.getAttribute("title"))).toEqual(["Lady Allady", "Bob"]);
     expect(ones.every((one) => one.querySelector(".face.mini"))).toBe(true);

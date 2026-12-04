@@ -8,8 +8,9 @@ import { useTheme } from "../theme/theme.ts";
 /*
  * The rail (design section 8): Inbox, Dashboard and Sent at the top; below them a tile for each
  * plugin that is on and has a view (its icon, or the puzzle piece); Settings at the bottom as the
- * bottom link. The spot shows on a link whose signal is
- * above zero, and beats for the first 10 seconds after its number goes up.
+ * bottom link. The spot shows on Inbox alone (unit S21), while anything needs me (the todo set,
+ * `signals.inbox`), and beats for the first 10 seconds after that number goes up. Dashboard and
+ * Sent never show one.
  *
  * One set of line icons (design/icons) in both themes; the mark at the top is the theme's own (the
  * spot in the dark, the redesign's mark in the light).
@@ -98,9 +99,8 @@ export function Rail({ screen, signals, plugins = [], plugin = null }: RailProps
         label="Dashboard"
         icon={<Dashboard />}
         on={screen === "dashboard" || screen === "run"}
-        spot={signals.dashboard}
       />
-      <Tile href="#/sent" label="Sent" icon={<Sent />} on={screen === "sent"} spot={signals.sent} />
+      <Tile href="#/sent" label="Sent" icon={<Sent />} on={screen === "sent"} />
       {plugins.map((one) => (
         <Tile
           key={one.id}

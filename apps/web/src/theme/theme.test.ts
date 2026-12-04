@@ -16,7 +16,7 @@ describe("the copies of design/", () => {
     }
   });
 
-  it("has the rail's one set of icons and the two marks as they are in design/icons", () => {
+  it("has the rail's one set of icons, the two marks and the two spot icons as they are in design/icons", () => {
     const folder = new URL("icons/", design);
     const icons = readdirSync(folder).filter((name) => name.endsWith(".svg"));
     expect(icons.sort()).toEqual([
@@ -25,6 +25,8 @@ describe("the copies of design/", () => {
       "mark.svg",
       "sent.svg",
       "settings.svg",
+      "spot-back.svg",
+      "spot-forward.svg",
       "spot.svg",
     ]);
     for (const name of icons) {

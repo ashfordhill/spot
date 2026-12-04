@@ -83,6 +83,7 @@ export const run = (more: Partial<Run> = {}): Run => {
     inputs: [],
     startedAt: at,
     endedAt: null,
+    since: more.endedAt ?? more.startedAt ?? at,
     ...more,
   };
 };

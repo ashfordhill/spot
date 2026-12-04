@@ -1,4 +1,4 @@
-import { noUsage, type Task } from "@spot/core";
+import { noUsage, type Task, TaskStatus } from "@spot/core";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { useDesk } from "../store.ts";
@@ -14,11 +14,14 @@ const rejected = (title: string, reason: string) =>
     events: [{ at: "2026-12-02T10:05:00.000Z", by: bob.id, kind: "rejected", text: reason }],
   });
 
+const titlesIn = (lane: HTMLElement) =>
+  [...lane.querySelectorAll(".card .title")].map((title) => title.textContent);
+
 const ended = (minute: number) =>
   result({ endedAt: new Date(Date.UTC(2026, 11, 3, 12, minute)).toISOString() });
 
-describe("Sent's lanes", () => {
-  it("put each status in its lane: failed in Waiting; Done holds done and stopped, newest ended first", () => {
+describe("Sent's lanes (unit S21: Todo, Waiting, Running, Done)", () => {
+  it("put each status in its lane: sent back in Todo; failed and stopped in Waiting; Done holds done alone", () => {
     // Newest first, as the store holds them.
     const sent = [
       mine("done, newest", { status: "done", result: ended(10) }),
@@ -27,19 +30,41 @@ describe("Sent's lanes", () => {
       rejected("sent back", "Which bucket?"),
       mine("running", { status: "running" }),
       mine("failed", { status: "failed" }),
+      mine("withdrawn", { status: "withdrawn" }),
       mine("done, oldest", { status: "done", result: ended(5) }),
     ];
-    expect(sentLanes(sent).map((lane) => [lane.name, lane.items.map((t) => t.title)])).toEqual([
-      ["Sent back", ["sent back"]],
-      ["Waiting", ["waiting", "failed"]],
+    const lanes = sentLanes(sent, ash.id);
+    expect(lanes.map((lane) => [lane.name, lane.items.map((t) => t.title)])).toEqual([
+      ["Todo", ["sent back"]],
+      ["Waiting", ["waiting", "stopped", "failed"]],
       ["Running", ["running"]],
-      ["Done", ["stopped", "done, newest", "done, oldest"]],
+      ["Done", ["done, newest", "done, oldest"]],
     ]);
-    expect(sentLanes(sent).map((lane) => lane.spot)).toEqual([true, false, false, false]);
+    expect(lanes.map((lane) => lane.spot)).toEqual([true, false, false, false]);
+    expect(lanes[0]?.groups?.map((group) => [group.name, group.items.length])).toEqual([
+      ["Sent back", 1],
+    ]);
+  });
+
+  it("put each status in one lane or none", () => {
+    for (const status of TaskStatus.options) {
+      const one = status === "rejected" ? rejected("it", "Why?") : mine("it", { status });
+      const holding = sentLanes([one], ash.id).filter((lane) => lane.items.length > 0);
+      const lane = {
+        waiting: "Waiting",
+        running: "Running",
+        done: "Done",
+        failed: "Waiting",
+        stopped: "Waiting",
+        rejected: "Todo",
+        withdrawn: null,
+      }[status];
+      expect([status, holding.map((one) => one.name)]).toEqual([status, lane ? [lane] : []]);
+    }
   });
 });
 
-describe("a sent card's time", () => {
+describe("a sent card's time (unit S21)", () => {
   const usage = { workMs: 45_000, turns: 1, tokensIn: null, tokensOut: null };
   const started = {
     at: "2026-12-03T12:00:00.000Z",
@@ -48,17 +73,14 @@ describe("a sent card's time", () => {
     text: "",
   };
 
-  it("running: since its last start; done or stopped: how long the agent worked; else none", () => {
+  it("running: the clock since its last start; done: how long the agent worked; else none", () => {
     expect(sentTime(mine("a", { status: "running", events: [started] }))).toEqual({
       running: started.at,
     });
     expect(sentTime(mine("b", { status: "done", result: result({ usage }) }))).toEqual({
       worked: 45_000,
     });
-    expect(sentTime(mine("c", { status: "stopped", result: result({ usage }) }))).toEqual({
-      worked: 45_000,
-    });
-    for (const status of ["waiting", "rejected", "failed"] as const)
+    for (const status of ["waiting", "rejected", "failed", "stopped"] as const)
       expect(sentTime(mine(status, { status, result: result({ usage }) }))).toBeNull();
   });
 
@@ -77,19 +99,20 @@ describe("a sent card's time", () => {
           mine("Going", { status: "running", events: [{ ...started, at: now }] }),
           mine("Shipped", { status: "done", result: result({ usage }) }),
           mine("Broken", { status: "failed", result: result({ usage }) }),
+          mine("Halted", { status: "stopped", result: result({ usage }) }),
           mine("Waits", { status: "waiting" }),
           rejected("Back", "Which one?"),
         ],
       }),
     );
     render(<Sent />);
+    const card = (title: string) => screen.getByRole("button", { name: new RegExp(title) });
     const factsOf = (title: string) =>
-      [...screen.getByRole("button", { name: new RegExp(title) }).querySelectorAll(".fact")].map(
-        (fact) => fact.textContent,
-      );
-    expect(factsOf("Going")).toEqual(["3 min"]);
+      [...card(title).querySelectorAll(".fact")].map((fact) => fact.textContent);
+    expect(factsOf("Going")).toHaveLength(1);
+    expect(card("Going").querySelector(".fact .clock")?.textContent).toMatch(/^03:0[1-5]$/);
     expect(factsOf("Shipped")).toContain("45 s");
-    for (const title of ["Broken", "Waits", "Back"]) expect(factsOf(title)).toEqual([]);
+    for (const title of ["Broken", "Halted", "Waits", "Back"]) expect(factsOf(title)).toEqual([]);
   });
 });
 
@@ -112,7 +135,7 @@ describe("a sent card's second line", () => {
       ],
       [mine("d", { status: "waiting", done }), "The thing is done."],
       [mine("e", { status: "running", done }), "The thing is done."],
-      [mine("f", { status: "stopped", done }), "The thing is done."],
+      [mine("f", { status: "stopped", done }), "Stopped"],
     ];
     for (const [sent, line] of lines) expect(sentLine(sent)).toBe(line);
   });
@@ -131,7 +154,7 @@ describe("Sent", () => {
     expect(screen.queryByRole("button", { name: "New task" })).toBeNull();
     expect(document.querySelector(".new")).toBeNull();
     expect(screen.getAllByRole("region").map((lane) => lane.getAttribute("aria-label"))).toEqual([
-      "Sent back",
+      "Todo",
       "Waiting",
       "Running",
       "Done",
@@ -159,7 +182,15 @@ describe("Sent", () => {
     const waiting = mine("Audit the bucket rules");
     act(() => useDesk.setState({ sent: [back, waiting] }));
     render(<Sent />);
-    expect(screen.getByRole("region", { name: "Sent back" }).querySelector(".mark")).not.toBeNull();
+    const lane = screen.getByRole("region", { name: "Todo" });
+    expect(lane.querySelector(".head .mark")).not.toBeNull();
+    // Under the "Sent back" head line, with the spot-back tile and the reason.
+    const group = within(lane).getByRole("region", { name: "Sent back" });
+    expect(group.querySelector(".group-head")?.textContent).toBe("Sent back1");
+    const card = within(group).getByRole("button", { name: /Move the cron jobs/ });
+    expect(card.querySelector(".state")?.getAttribute("aria-label")).toBe("sent back");
+    expect(card.querySelector(".state .spot-back")).not.toBeNull();
+    expect(card.querySelector(".two")?.textContent).toBe("Which queue?");
 
     fireEvent.click(screen.getByRole("button", { name: /Move the cron jobs/ }));
     const revise = screen.getByRole("dialog", { name: "Move the cron jobs" });
@@ -191,8 +222,8 @@ describe("Sent", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "List" }));
     const row = screen.getByRole("button", { name: /Audit the bucket rules/ });
-    expect(row.className).toBe("card strip sticker press sent");
-    // No agent column on Sent: the cost and the time.
+    expect(row.className).toBe("card strip sticker press");
+    // No agent column (unit S21): the cost and the time.
     expect(row.querySelectorAll(".dim")).toHaveLength(2);
     fireEvent.click(row);
     expect(screen.getByRole("dialog", { name: "Audit the bucket rules" })).toBeTruthy();
@@ -345,38 +376,67 @@ describe("Sent's badges", () => {
       .getByRole("button", { name: new RegExp(title) })
       .querySelector(".tail .badge, .outcome .badge") as HTMLElement | null;
 
-  it("Done when done, Not done while its run waits for a proof (it lands when it comes), Stopped; failed none", () => {
-    const waitsForProof = mine("Unproven", { status: "running", needs: "input" });
+  it("Done when done (it lands when it comes), in Done alone; no Not done and no Stopped", () => {
+    const going = mine("Going", { status: "running", needs: "proof" });
     act(() =>
       useDesk.setState({
         sent: [
           mine("Shipped", { status: "done", result: result() }),
-          waitsForProof,
+          going,
           mine("Halted", { status: "stopped", result: result() }),
           mine("Broken", { status: "failed", result: result() }),
+          rejected("Back", "Which one?"),
         ],
       }),
     );
     render(<Sent />);
     expect(badgeOn("Shipped")?.getAttribute("aria-label")).toBe("Done");
     expect(badgeOn("Shipped")?.classList.contains("lands")).toBe(false);
-    expect(badgeOn("Halted")?.getAttribute("aria-label")).toBe("Stopped");
-    expect(badgeOn("Broken")).toBeNull();
-    expect(badgeOn("Unproven")).toBeNull();
+    for (const title of ["Going", "Halted", "Broken", "Back"]) expect(badgeOn(title)).toBeNull();
+    expect(document.querySelector(".badge.not-done, .badge.stopped")).toBeNull();
 
     act(() =>
       useDesk.getState().putTask({
-        ...waitsForProof,
-        needs: "proof",
+        ...going,
+        status: "done",
+        needs: null,
+        result: result(),
         updatedAt: "2026-12-02T13:00:00.000Z",
       }),
     );
-    expect(badgeOn("Unproven")?.getAttribute("aria-label")).toBe("Not done");
-    expect(badgeOn("Unproven")?.classList.contains("lands")).toBe(true);
-    // The same badges on List's rows.
+    expect(badgeOn("Going")?.getAttribute("aria-label")).toBe("Done");
+    expect(badgeOn("Going")?.classList.contains("lands")).toBe(true);
+    // The same on List's rows.
     fireEvent.click(screen.getByRole("button", { name: "List" }));
     expect(badgeOn("Shipped")?.className).toBe("badge done");
-    expect(badgeOn("Halted")?.className).toBe("badge stopped");
-    expect(badgeOn("Broken")).toBeNull();
+    for (const title of ["Halted", "Broken", "Back"]) expect(badgeOn(title)).toBeNull();
+  });
+});
+
+describe("a run failed or stopped over there, on Sent (unit S21)", () => {
+  beforeEach(() => {
+    resetDesk(ash);
+    localStorage.clear();
+  });
+
+  it("waits with its receiver: the failed tile and the error, or the stopped tile", () => {
+    const failed = mine("Broken", {
+      status: "failed",
+      events: [
+        { at: "2026-12-02T10:05:00.000Z", by: bob.id, kind: "failed", text: "No such bucket." },
+      ],
+    });
+    act(() =>
+      useDesk.setState({ sent: [failed, mine("Halted", { status: "stopped" }), mine("Waits")] }),
+    );
+    render(<Sent />);
+    const lane = screen.getByRole("region", { name: "Waiting" });
+    expect(titlesIn(lane)).toEqual(["Broken", "Halted", "Waits"]);
+    const broken = within(lane).getByRole("button", { name: /Broken/ });
+    expect(broken.querySelector(".state")?.getAttribute("aria-label")).toBe("failed");
+    expect(broken.querySelector(".two")?.textContent).toBe("No such bucket.");
+    const halted = within(lane).getByRole("button", { name: /Halted/ });
+    expect(halted.querySelector(".state")?.getAttribute("aria-label")).toBe("stopped");
+    expect(halted.querySelector(".two")?.textContent).toBe("Stopped");
   });
 });

@@ -71,21 +71,23 @@ describe("the rail", () => {
     expect(screen.getByRole("link", { name: "Settings" }).className).toContain("quiet");
   });
 
-  it("shows the spot on each tile whose signal is above zero", () => {
+  it("shows the spot on Inbox alone, while anything needs me; never on Dashboard or Sent (unit S21)", () => {
     const { rerender } = render(<Rail screen="inbox" signals={signals(0, 0, 0)} />);
     expect(spotOn("Inbox")).toBeNull();
     expect(spotOn("Dashboard")).toBeNull();
     expect(spotOn("Sent")).toBeNull();
 
-    rerender(<Rail screen="inbox" signals={signals(2, 0, 1)} />);
+    // The todo set holds three: one New, one paused or failed, one sent back.
+    rerender(<Rail screen="inbox" signals={signals(3, 1, 1)} />);
     expect(spotOn("Inbox")).not.toBeNull();
     expect(spotOn("Dashboard")).toBeNull();
-    expect(spotOn("Sent")).not.toBeNull();
-
-    rerender(<Rail screen="inbox" signals={signals(0, 3, 0)} />);
-    expect(spotOn("Inbox")).toBeNull();
-    expect(spotOn("Dashboard")).not.toBeNull();
     expect(spotOn("Sent")).toBeNull();
+
+    for (const on of ["dashboard", "sent", "run", "settings"] as const) {
+      rerender(<Rail screen={on} signals={signals(3, 1, 1)} />);
+      expect(document.querySelectorAll(".rail .dot")).toHaveLength(1);
+      expect(spotOn("Inbox")).not.toBeNull();
+    }
   });
 
   it("beats for ten seconds after its number goes up, and not for the number it starts with", () => {

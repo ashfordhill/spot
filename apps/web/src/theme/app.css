@@ -338,6 +338,31 @@ svg.i {
 .queue-head > :first-child {
   grid-column: span 2;
 }
+/* The todo set's groups (unit S21), one under another in the one table: each starts with its head
+   line, its name and count where the table's first column's name was, then the columns' names. */
+.queue-group + .queue-group > .queue-head {
+  border-top: 1px solid var(--line-dim);
+}
+.queue-head .group-name {
+  min-width: 0;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: inherit;
+  color: var(--text);
+}
+.queue-head .group-name .count {
+  min-width: 18px;
+  padding-inline: 4px;
+  border-radius: 9px;
+  background: var(--paper);
+  color: var(--text-dim);
+  font: 650 11px / 18px var(--font-body);
+  letter-spacing: 0;
+  text-align: center;
+  box-sizing: border-box;
+}
 .task.card {
   width: 100%;
   min-height: 96px;
@@ -461,7 +486,16 @@ svg.i {
   .task-queue {
     --queue-cols: 32px minmax(0, 1fr) auto;
   }
+  /* Narrow: the head line keeps the group's name and count; the columns' names go. */
   .queue-head {
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 32px;
+    padding-inline: 10px;
+  }
+  .queue-head > :first-child {
+    grid-column: auto;
+  }
+  .queue-head .column {
     display: none;
   }
   .task.card {
@@ -1109,6 +1143,43 @@ a.sq:hover {
   padding: 2px 2px 6px;
   margin: -2px -2px 0;
 }
+/* A "Todo" lane's groups (unit S21): each under a small head line, its name and count. */
+.lane .cards.grouped {
+  gap: 14px;
+}
+.lane .group {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.lane .group-head {
+  margin: 0;
+  padding-left: 2px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font: 650 11px var(--font-body);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-dim);
+}
+.lane .group-head .count {
+  min-width: 16px;
+  padding-inline: 4px;
+  border-radius: 8px;
+  background: var(--paper);
+  font: 650 10px / 16px var(--font-body);
+  letter-spacing: 0;
+  text-align: center;
+  box-sizing: border-box;
+}
+.lane .group-items {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
 .lane .none {
   flex: 1;
   margin: 0;
@@ -1196,11 +1267,17 @@ a.sq:hover {
 }
 
 /* Thumbnails: a square with the state tile, and the face over its lower right corner. */
-.lane .cards.squares {
+.lane .cards.squares,
+.lane .cards.squares .group-items {
   flex-direction: row;
   flex-wrap: wrap;
   align-content: flex-start;
   gap: 14px 12px;
+}
+.lane .cards.squares.grouped {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  gap: 14px;
 }
 .card.thumb {
   flex: none;
@@ -1249,6 +1326,12 @@ a.sq:hover {
   padding: 0 2px 4px;
   margin: 0;
 }
+.lanes.list .group-items {
+  gap: 8px;
+}
+.lanes.list .group-head {
+  padding-left: 6px;
+}
 .card.strip {
   flex: none;
   width: 100%;
@@ -1256,12 +1339,9 @@ a.sq:hover {
   padding: 0 14px 0 9px;
   border-radius: 8px;
   display: grid;
-  grid-template-columns: 30px minmax(0, 3fr) minmax(0, 2fr) 130px 110px 56px 48px;
+  grid-template-columns: 30px minmax(0, 3fr) minmax(0, 2fr) 130px 56px 66px;
   gap: 14px;
   align-items: center;
-}
-.card.strip.sent {
-  grid-template-columns: 30px minmax(0, 3fr) minmax(0, 2fr) 130px 56px 48px;
 }
 .card.strip .state {
   width: 30px;
@@ -1403,8 +1483,7 @@ a.sq:hover {
 }
 
 @container board (width < 720px) {
-  .card.strip,
-  .card.strip.sent {
+  .card.strip {
     height: auto;
     padding-block: 9px;
     grid-template-columns: 30px minmax(0, 1fr) minmax(58px, 24%) 43px;
@@ -1412,7 +1491,7 @@ a.sq:hover {
     grid-template-areas:
       "state title title age"
       ". summary summary summary"
-      ". person runner cost";
+      ". person person cost";
   }
   .card.strip .state {
     grid-area: state;
@@ -1425,15 +1504,11 @@ a.sq:hover {
   }
   .card.strip .two:empty,
   .card.strip .person:has(> span:only-child:empty),
-  .card.strip .runner:empty,
   .card.strip .cost:empty {
     display: none;
   }
   .card.strip .person {
     grid-area: person;
-  }
-  .card.strip .runner {
-    grid-area: runner;
   }
   .card.strip .cost {
     grid-area: cost;
@@ -1474,6 +1549,14 @@ a.sq:hover {
   align-items: center;
   gap: 8px;
   min-width: 0;
+}
+/* A running run's clock (unit S21): its figures keep their width as they count, so nothing moves. */
+.clock {
+  font-variant-numeric: tabular-nums;
+}
+.run-meta .clock.chip {
+  min-width: 64px;
+  justify-content: center;
 }
 .bar {
   flex: none;
@@ -2402,8 +2485,9 @@ main.plugin .view {
   color: var(--text-dim);
 }
 
-/* The outcome badge (unit S16): one part on Large cards, List rows, the receipt and the run's
-   Definition of Done; its words in the title font at 14px; the redesign's pill, larger. */
+/* The outcome badge (unit S16): one part on the Large cards and List rows of the Done lanes and in
+   the receipt; its words in the title font at 14px; the redesign's pill, larger. Sent back and
+   Forwarded have the spot icon before their words (unit S21). */
 .badge {
   flex: none;
   display: inline-flex;
@@ -2420,14 +2504,10 @@ main.plugin .view {
   font: 650 14px / 1.2 var(--font-title);
   white-space: nowrap;
 }
-.badge.not-done {
-  background: var(--red);
-  color: var(--danger);
-}
-.badge.stopped {
-  background: var(--paper);
-  color: var(--text);
-  box-shadow: inset 0 0 0 1px var(--line-dim);
+.badge > .i {
+  flex: none;
+  width: 18px;
+  height: 18px;
 }
 .badge.sent-back {
   background: var(--pink);
@@ -2467,9 +2547,6 @@ main.plugin .view {
 }
 .checks {
   align-items: center;
-}
-.checks .badge {
-  margin-left: auto;
 }
 /* A Large card's third line: the facts, then the badge at its right end. When the card is too
    narrow for both, the badge goes down to a line of its own, at the right, so no fact is cut. */
@@ -2607,6 +2684,13 @@ main.plugin .view {
   gap: 8px;
   min-width: 0;
 }
+.top .via > .i {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-right: -2px;
+  color: var(--text-dim);
+}
 .via .ones {
   display: flex;
   flex-wrap: wrap;
@@ -2662,11 +2746,9 @@ main.plugin .view {
   text-overflow: ellipsis;
 }
 
-/* List: the outcome badge in a column of its own, last; a forwarded one's name gives way. */
+/* List: the outcome badge in a column of its own, last; a forwarded one's name gives way. No
+   agent's column (unit S21): the run's screen and the receipt name the agent. */
 .card.strip {
-  grid-template-columns: 30px minmax(0, 3fr) minmax(0, 2fr) 130px 110px 56px 66px 198px;
-}
-.card.strip.sent {
   grid-template-columns: 30px minmax(0, 3fr) minmax(0, 2fr) 130px 56px 66px 198px;
 }
 .card.strip .outcome {
@@ -2674,19 +2756,14 @@ main.plugin .view {
   display: flex;
   justify-content: flex-end;
 }
-/* Narrower: the agent's column goes (the cards in Large still say it), so the titles keep room. */
+/* Narrower: the person's column gives way, so the titles keep room. */
 @container board (width < 1100px) {
-  .card.strip,
-  .card.strip.sent {
+  .card.strip {
     grid-template-columns: 30px minmax(0, 3fr) minmax(0, 2fr) 100px 56px 66px 198px;
-  }
-  .card.strip .runner {
-    display: none;
   }
 }
 @container board (width < 720px) {
-  .card.strip,
-  .card.strip.sent {
+  .card.strip {
     grid-template-columns: 30px minmax(0, 1fr) auto 70px;
     grid-template-areas:
       "state title title age"
@@ -2695,9 +2772,6 @@ main.plugin .view {
   }
   .card.strip .age {
     text-align: right;
-  }
-  .card.strip .runner {
-    display: none;
   }
   .card.strip .outcome {
     grid-area: outcome;

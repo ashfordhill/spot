@@ -1,4 +1,4 @@
-import { noUsage } from "@spot/core";
+import { noUsage, RunState, TaskStatus } from "@spot/core";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -148,13 +148,11 @@ describe("the receipt's numbers", () => {
     );
   });
 
-  it("has the outcome badge beside the cost when it is given one: Done, or Stopped", () => {
-    const { rerender } = render(<Numbers bill={full} badge={{ kind: "done", lands: false }} />);
+  it("has the outcome badge beside the cost when it is given one: Done", () => {
+    render(<Numbers bill={full} badge={{ kind: "done", lands: false }} />);
     const badge = screen.getByRole("img", { name: "Done" });
     expect(badge.closest(".total")).not.toBeNull();
     expect(badge.className).toBe("badge done");
-    rerender(<Numbers bill={full} badge={{ kind: "stopped", lands: false }} />);
-    expect(screen.getByRole("img", { name: "Stopped" }).className).toBe("badge stopped");
   });
 });
 
@@ -282,54 +280,30 @@ describe("the receipt's note", () => {
 });
 
 describe("the outcome badge", () => {
-  it("is Done on a done run or task, Not done while a run waits for a proof, Stopped when stopped; failed has none", () => {
-    const states = [
-      "running",
-      "needs-input",
-      "needs-permission",
-      "needs-proof",
-      "done",
-      "failed",
-      "stopped",
-    ] as const;
-    expect(states.map((state) => runBadge({ state }))).toEqual([
-      null,
-      null,
-      null,
-      "not-done",
-      "done",
-      null,
-      "stopped",
-    ]);
-    expect(taskBadge({ status: "done", needs: null })).toBe("done");
-    expect(taskBadge({ status: "running", needs: "proof" })).toBe("not-done");
-    expect(taskBadge({ status: "stopped", needs: null })).toBe("stopped");
-    for (const needs of [null, "input", "permission"] as const) {
-      expect(taskBadge({ status: "running", needs })).toBeNull();
-    }
-    for (const status of ["waiting", "rejected", "withdrawn", "failed"] as const) {
-      expect(taskBadge({ status, needs: null })).toBeNull();
-    }
+  it("is Done on a done run or task and nothing else (unit S21: no Not done, no Stopped)", () => {
+    expect(RunState.options.map((state) => [state, runBadge({ state })])).toEqual(
+      RunState.options.map((state) => [state, state === "done" ? "done" : null]),
+    );
+    expect(TaskStatus.options.map((status) => [status, taskBadge({ status })])).toEqual(
+      TaskStatus.options.map((status) => [status, status === "done" ? "done" : null]),
+    );
   });
 
-  it("is one part: its words, and for a pass the person's face and name", () => {
+  it("is one part: its words, the spot icons before Sent back and Forwarded, and for a pass the person", () => {
     const { rerender } = render(<Badge kind="done" />);
-    expect(screen.getByRole("img", { name: "Done" }).className).toBe("badge done");
-    const all: [BadgeKind, string][] = [
-      ["not-done", "Not done"],
-      ["stopped", "Stopped"],
-      ["sent-back", "Sent back"],
-    ];
-    for (const [kind, words] of all) {
-      rerender(<Badge kind={kind} />);
-      const badge = screen.getByRole("img", { name: words });
-      expect(badge.className).toBe(`badge ${kind}`);
-      expect(badge.textContent).toBe(words);
-      expect(badge.getAttribute("title")).toBe(words);
-    }
+    const done = screen.getByRole("img", { name: "Done" });
+    expect(done.className).toBe("badge done");
+    expect(done.querySelector("svg")).toBeNull();
+    rerender(<Badge kind="sent-back" />);
+    const back = screen.getByRole("img", { name: "Sent back" });
+    expect(back.className).toBe("badge sent-back");
+    expect(back.textContent).toBe("Sent back");
+    expect(back.getAttribute("title")).toBe("Sent back");
+    expect(back.firstElementChild?.getAttribute("class")).toBe("i spot-back");
     rerender(<Badge kind="forwarded" to={bob} />);
     const passed = screen.getByRole("img", { name: "Forwarded to Bob" });
     expect(passed.className).toBe("badge forwarded");
+    expect(passed.firstElementChild?.getAttribute("class")).toBe("i spot-forward");
     expect(passed.querySelector(".words")?.textContent).toBe("Forwarded to");
     expect(passed.querySelector(".to .face")).not.toBeNull();
     expect(passed.querySelector(".to .name")?.textContent).toBe("Bob");
@@ -350,8 +324,6 @@ describe("the outcome badge", () => {
     opened.unmount();
 
     const { rerender } = render(<Screen kind={null} />);
-    rerender(<Screen kind="not-done" />);
-    expect(screen.getByRole("img", { name: "Not done" }).classList.contains("lands")).toBe(true);
     rerender(<Screen kind="done" />);
     const done = screen.getByRole("img", { name: "Done" });
     expect(done.classList.contains("lands")).toBe(true);

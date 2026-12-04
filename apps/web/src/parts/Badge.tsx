@@ -1,44 +1,39 @@
 import type { Person, Run, Task } from "@spot/core";
 import { useCallback, useRef } from "react";
+import { SpotBack, SpotForward } from "../icons/index.tsx";
 import { Face } from "./Face.tsx";
 
 /*
- * The outcome badge (unit S16): one part wherever it shows (Large cards, List rows, the receipt,
- * the run's Definition of Done): a pill at 14px; in the dark theme flat, the state's pastel with
- * ink words in the body font, in the light the redesign's pill in the title font; never turned.
+ * The outcome badge (unit S16): one part wherever it shows: the "Done" lanes of the Dashboard and
+ * Sent (Large cards, List rows) and the receipt. A pill at 14px; in the dark theme flat, the
+ * state's pastel with ink words in the body font, in the light the redesign's pill in the title
+ * font; never turned.
  *   Done          a run or task that was actually done                 mint
- *   Not done      a run waiting for a proof                             red
- *   Stopped       a stopped run or task                                 paper
- *   Sent back     a task I sent back                                    pink
- *   Forwarded to  a task I passed on, then the person's small face and name   sky
- * A failed card has none: its tile and its lane say it. When it comes while the screen is open, it
- * lands once (in the dark it grows from 0.9 to its size in 150ms).
+ *   Sent back     a task I sent back: the spot-back icon, the words    pink
+ *   Forwarded to  a task I passed on: the spot-forward icon, the words, then the person's small
+ *                 face and name                                         sky
+ * Since unit S21 there is no "Not done" (a run waiting for an artifact is in "Todo"; its tile and
+ * its words say it) and no "Stopped" (a stopped run is in "Todo"; its tile says it). A failed card
+ * has none either. When it comes while the screen is open, it lands once (in the dark it grows
+ * from 0.9 to its size in 150ms).
  */
 
-export type BadgeKind = "done" | "not-done" | "stopped" | "sent-back" | "forwarded";
+export type BadgeKind = "done" | "sent-back" | "forwarded";
 
 const words: Record<BadgeKind, string> = {
   done: "Done",
-  "not-done": "Not done",
-  stopped: "Stopped",
   "sent-back": "Sent back",
   forwarded: "Forwarded to",
 };
 
-/** A run's badge: Done, Not done while it waits for a proof, Stopped; else none. */
+/** A run's badge: Done when it was done; else none. */
 export function runBadge(run: Pick<Run, "state">): BadgeKind | null {
-  if (run.state === "done") return "done";
-  if (run.state === "needs-proof") return "not-done";
-  if (run.state === "stopped") return "stopped";
-  return null;
+  return run.state === "done" ? "done" : null;
 }
 
-/** A sent task's badge: Done, Not done while its run waits for a proof, Stopped; else none. */
-export function taskBadge(task: Pick<Task, "status" | "needs">): BadgeKind | null {
-  if (task.status === "done") return "done";
-  if (task.status === "running" && task.needs === "proof") return "not-done";
-  if (task.status === "stopped") return "stopped";
-  return null;
+/** A sent task's badge: Done when it was done; else none. */
+export function taskBadge(task: Pick<Task, "status">): BadgeKind | null {
+  return task.status === "done" ? "done" : null;
 }
 
 type BadgeProps = {
@@ -65,6 +60,8 @@ export function Badge({ kind, to = null, lands = false, onLanded }: BadgeProps) 
       title={said}
       onAnimationEnd={onLanded}
     >
+      {kind === "sent-back" && <SpotBack className="i" />}
+      {kind === "forwarded" && <SpotForward className="i" />}
       <span className="words">{words[kind]}</span>
       {kind === "forwarded" && to && (
         <span className="to">

@@ -126,7 +126,7 @@ export type NoteSide =
 
 type NumbersProps = {
   bill: Bill;
-  /** The outcome badge beside the cost (Done, Stopped), and whether it comes down now. */
+  /** The outcome badge beside the cost (Done), and whether it comes down now. */
   badge?: { kind: BadgeKind; lands: boolean; onLanded?: () => void } | null;
   note?: NoteSide | null;
 };
@@ -517,8 +517,8 @@ export function ReceiptBox({ taskId, reader, onClose }: ReceiptBoxProps) {
           }
         : { side: "sender", from: reader.from, note: receipt.note }
       : null;
-  const badge: BadgeKind | null =
-    receipt?.status === "done" ? "done" : receipt?.status === "stopped" ? "stopped" : null;
+  // Done alone has a badge (unit S21): a stopped or failed run's receipt says how it ended.
+  const badge: BadgeKind | null = receipt?.status === "done" ? "done" : null;
 
   return (
     <Box label="Receipt" className="receipt-box" onClose={onClose}>

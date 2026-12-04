@@ -1,8 +1,7 @@
 import type { Person, Task } from "@spot/core";
-import { IconArrowForwardUp } from "@tabler/icons-react";
+import { SpotForward } from "../icons/index.tsx";
 import { useDesk } from "../store.ts";
 import { Face } from "./Face.tsx";
-import { I } from "./Icon.tsx";
 
 /*
  * Passing a task on (unit S13): who may get it, and who it went through. The receiver of a waiting
@@ -27,24 +26,31 @@ export function passedBy(via: string[], people: Person[]): string {
   return `Passed on by ${via.map(name).join(", ")}`;
 }
 
-/** The small forward arrow on a card, saying who passed the task on; nothing when nobody did. */
+/**
+ * The small forward arrow on a card (the spot-forward icon, unit S21), saying who passed the task
+ * on; nothing when nobody did.
+ */
 export function Passed({ via }: { via: string[] }) {
   const people = usePeople();
   if (via.length === 0) return null;
   const words = passedBy(via, people);
   return (
     <span className="passed" role="img" title={words} aria-label={words}>
-      <I of={IconArrowForwardUp} />
+      <SpotForward className="i" />
     </span>
   );
 }
 
-/** In the box, after the person: "via" and the small faces of those it went through, in order. */
+/**
+ * In the box, after the person: the spot-forward icon, "via" and the small faces of those it went
+ * through, in order.
+ */
 export function Via({ via }: { via: string[] }) {
   const people = usePeople();
   if (via.length === 0) return null;
   return (
     <span className="via">
+      <SpotForward className="i" />
       <span className="from">via</span>
       <span className="ones">
         {via.map((id, at) => {

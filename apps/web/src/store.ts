@@ -1,13 +1,16 @@
-import type {
-  AskLine,
-  DeskEventName,
-  DeskState,
-  LogLine,
-  Person,
-  PluginInfo,
-  Run,
-  Task,
+import {
+  type AskLine,
+  type DeskEventName,
+  type DeskState,
+  type LogLine,
+  type Person,
+  type PluginInfo,
+  type Run,
+  type Task,
+  type Todo,
+  todo,
 } from "@spot/core";
+import { useMemo } from "react";
 import { create } from "zustand";
 import { api, listen } from "./api.ts";
 
@@ -272,4 +275,32 @@ export function follow(): () => void {
 /** A person by id, from the people the desk knows. */
 export function usePerson(id: string): Person | null {
   return useDesk((desk) => desk.state?.people.find((person) => person.id === id) ?? null);
+}
+
+/**
+ * My todo set (unit S21) from what the screens know: every task heard of, my runs, the tasks I
+ * handled, and whether the desk has the hub's whole list. The desk counts the same set, by the
+ * same rule (`todo` in @spot/core), for the rail's spot.
+ */
+export function todoOf(desk: Pick<Desk, "state" | "tasks" | "inbox" | "sent" | "runs">): Todo {
+  return todo({
+    me: desk.state?.me?.id ?? "",
+    tasks: [...Object.values(desk.tasks), ...desk.sent, ...desk.inbox],
+    runs: desk.runs,
+    handled: (desk.state?.handled ?? []).map((record) => record.taskId),
+    complete: desk.state?.hub.connected ?? false,
+  });
+}
+
+/** My todo set, kept current. */
+export function useTodo(): Todo {
+  const state = useDesk((desk) => desk.state);
+  const tasks = useDesk((desk) => desk.tasks);
+  const inbox = useDesk((desk) => desk.inbox);
+  const sent = useDesk((desk) => desk.sent);
+  const runs = useDesk((desk) => desk.runs);
+  return useMemo(
+    () => todoOf({ state, tasks, inbox, sent, runs }),
+    [state, tasks, inbox, sent, runs],
+  );
 }

@@ -254,9 +254,6 @@
   font-family: var(--font-body);
   font-weight: 600;
 }
-[data-theme="dark"] .badge.stopped {
-  color: var(--text);
-}
 @keyframes grow {
   from {
     transform: scale(0.9);

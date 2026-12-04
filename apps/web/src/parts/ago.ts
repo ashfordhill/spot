@@ -1,16 +1,7 @@
-import { useEffect, useState } from "react";
-
-/* Times and costs, as the cards, the inbox and the receipt say them. */
-
-/** The time now, again every `ms`, so how long a run has been going moves on by itself. */
-export function useNow(ms = 30_000): number {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), ms);
-    return () => clearInterval(timer);
-  }, [ms]);
-  return now;
-}
+/*
+ * Times and costs, as the cards, the inbox and the receipt say them. A running run's counting clock
+ * is parts/Clock.tsx (unit S21).
+ */
 
 /**
  * A cost to two places, "$0.42"; one above zero that two places would show as "$0.00" (a short
@@ -56,16 +47,4 @@ export function when(at: string, year = false): string {
   const clock = `${hours % 12 === 0 ? 12 : hours % 12}:${String(d.getMinutes()).padStart(2, "0")} ${hours < 12 ? "AM" : "PM"}`;
   const day = `${months[d.getMonth()]} ${d.getDate()}`;
   return year ? `${day}, ${d.getFullYear()}, ${clock}` : `${day}, ${clock}`;
-}
-
-/**
- * How long a run has been going, from its start until `now`, kept current by the minute: "<1 min",
- * "12 min", "1 h 5 min", "3 h".
- */
-export function runningFor(since: string, now: number = Date.now()): string {
-  const minutes = Math.floor((now - Date.parse(since)) / 60_000);
-  if (!(minutes >= 1)) return "<1 min";
-  if (minutes < 60) return `${minutes} min`;
-  const hours = Math.floor(minutes / 60);
-  return minutes % 60 === 0 ? `${hours} h` : `${hours} h ${minutes % 60} min`;
 }

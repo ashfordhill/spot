@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
-import { dollars, runningFor, when } from "./ago.ts";
+import { dollars, when } from "./ago.ts";
 import { keptView, useView, type ViewScreen, ViewSwitch } from "./ViewSwitch.tsx";
 
 /* The day and time, how long a run has been going, the cost, and the view switch. */
@@ -34,28 +34,6 @@ describe("the day and time (unit S16)", () => {
   it("is empty for a time that cannot be read", () => {
     expect(when("not a time")).toBe("");
     expect(when("not a time", true)).toBe("");
-  });
-});
-
-describe("how long a run has been going", () => {
-  const now = Date.parse("2026-12-03T12:00:00.000Z");
-  const before = (ms: number) => new Date(now - ms).toISOString();
-  const minute = 60_000;
-
-  it("is under a minute for the first minute, and for a time ahead or one that cannot be read", () => {
-    expect(runningFor(before(0), now)).toBe("<1 min");
-    expect(runningFor(before(59_999), now)).toBe("<1 min");
-    expect(runningFor(before(-5 * minute), now)).toBe("<1 min");
-    expect(runningFor("not a time", now)).toBe("<1 min");
-  });
-
-  it("counts whole minutes, then hours and minutes", () => {
-    expect(runningFor(before(minute), now)).toBe("1 min");
-    expect(runningFor(before(12 * minute + 30_000), now)).toBe("12 min");
-    expect(runningFor(before(59 * minute), now)).toBe("59 min");
-    expect(runningFor(before(60 * minute), now)).toBe("1 h");
-    expect(runningFor(before(125 * minute), now)).toBe("2 h 5 min");
-    expect(runningFor(before(26 * 60 * minute), now)).toBe("26 h");
   });
 });
 

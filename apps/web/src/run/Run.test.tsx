@@ -367,37 +367,30 @@ describe("a run's receipt (unit S17: a button and a pop-up) and badges", () => {
     expect(within(box).getByRole("region", { name: "What the agent was given" })).toBeTruthy();
   });
 
-  it("while it runs or waits for me there is no button; waiting for a proof, Not done on The Definition of Done", () => {
+  it("while it runs or waits for me there is no button, and no Not done badge anywhere (unit S21)", () => {
     show({ ...measured, state: "running", endedAt: null });
     expect(opener()).toBeNull();
-    expect(screen.queryByRole("img", { name: "Not done" })).toBeNull();
 
-    for (const state of ["needs-input", "needs-permission"] as const) {
+    for (const state of ["needs-input", "needs-permission", "needs-proof"] as const) {
       act(() => useDesk.getState().putRun(run({ id: "r1", taskId: "t-run", state })));
       expect(opener()).toBeNull();
-      expect(screen.queryByRole("img", { name: "Not done" })).toBeNull();
+      expect(document.querySelector(".badge")).toBeNull();
+      expect(document.body.textContent).not.toContain("Not done");
     }
-
-    act(() => useDesk.getState().putRun(run({ id: "r1", taskId: "t-run", state: "needs-proof" })));
-    const badge = screen.getByRole("img", { name: "Not done" });
-    // Beside check again and done by hand.
-    expect(badge.closest(".checks")).not.toBeNull();
-    expect(badge.closest(".slot")?.querySelector(".cap")?.textContent).toBe(
-      "The Definition of Done",
+    // Waiting for an artifact: check again and done by hand, and nothing else.
+    const checks = document.querySelector(".side .checks") as HTMLElement;
+    expect([...checks.querySelectorAll("button")].map((b) => b.getAttribute("aria-label"))).toEqual(
+      ["Check again", "Done by hand"],
     );
-    // It came while the screen was open: it lands.
-    expect(badge.classList.contains("lands")).toBe(true);
-    expect(opener()).toBeNull();
 
-    // Done by hand while the screen is open: Not done goes, the button comes.
+    // Done by hand while the screen is open: the button comes.
     act(() =>
       useDesk.getState().putRun(run({ ...measured, id: "r1", taskId: "t-run", state: "done" })),
     );
-    expect(screen.queryByRole("img", { name: "Not done" })).toBeNull();
     expect(opener()).not.toBeNull();
   });
 
-  it("failed and stopped runs have the button too: failed with no badge, stopped with Stopped", async () => {
+  it("failed and stopped runs have the button too, with no badge in their receipt", async () => {
     show({ ...measured, state: "failed", error: "The tests cannot pass." }, [], {
       "GET /api/tasks/t-run/receipt": receipt({ status: "failed", summary: "" }),
     });
@@ -412,8 +405,24 @@ describe("a run's receipt (unit S17: a button and a pop-up) and badges", () => {
       useDesk.getState().putRun(run({ ...measured, id: "r1", taskId: "t-run", state: "stopped" })),
     );
     fireEvent.click(opener() as HTMLElement);
-    const stopped = await screen.findByRole("img", { name: "Stopped" });
-    expect(stopped.closest(".total")).not.toBeNull();
+    const stopped = await screen.findByRole("region", { name: "The numbers" });
+    await waitFor(() => expect(lineOf(dialog() as HTMLElement, "Agent")).toBe("Claude Code"));
+    expect(stopped.querySelector(".badge")).toBeNull();
+    expect(screen.queryByRole("img", { name: "Stopped" })).toBeNull();
+  });
+
+  it("shows a counting clock in its head while it runs, and none once it stops (unit S21)", () => {
+    const started = new Date(Date.now() - 2 * 60_000 - 41_000).toISOString();
+    show({ state: "running", startedAt: started });
+    const clock = document.querySelector(".run-meta .clock") as HTMLElement;
+    expect(clock.textContent).toMatch(/^02:4[1-5]$/);
+    expect(clock.getAttribute("dateTime")).toBe(started);
+    act(() =>
+      useDesk
+        .getState()
+        .putRun(run({ id: "r1", taskId: "t-run", state: "needs-input", startedAt: started })),
+    );
+    expect(document.querySelector(".clock")).toBeNull();
   });
 
   it("an older run of the task has no button: the receipt is the task's latest run's", () => {

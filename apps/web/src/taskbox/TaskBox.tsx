@@ -11,9 +11,7 @@ import {
   type Task,
 } from "@spot/core";
 import {
-  IconArrowBackUp,
   IconArrowBarToLeft,
-  IconArrowForwardUp,
   IconArrowUp,
   IconBolt,
   IconCheck,
@@ -30,6 +28,7 @@ import {
 } from "@tabler/icons-react";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { api, type ByHandInput, type ReviseInput } from "../api.ts";
+import { SpotBack, SpotForward } from "../icons/index.tsx";
 import { Box } from "../parts/Box.tsx";
 import { Chip } from "../parts/Chip.tsx";
 import { AddDiamond, Diamond } from "../parts/Diamond.tsx";
@@ -673,7 +672,7 @@ function Receive({ task, onClose, onPass }: ReceiveProps) {
             disabled={!written}
             onPress={() => toggle("pass")}
           >
-            <I of={IconArrowForwardUp} />
+            <SpotForward className="i" />
           </RoundButton>
         )}
         <div className="mid">
@@ -727,7 +726,7 @@ function Receive({ task, onClose, onPass }: ReceiveProps) {
             disabled={!reason.trim() || busy}
             onPress={() => void sendBack()}
           >
-            <I of={IconArrowBackUp} />
+            <SpotBack className="i" />
           </RoundButton>
         ) : removing ? (
           <RoundButton tone="no" label="Remove it" disabled={busy} onPress={() => void remove()}>
