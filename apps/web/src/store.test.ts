@@ -49,11 +49,16 @@ describe("the store", () => {
     expect(useDesk.getState().sent.map((t) => t.title)).toEqual(["Older"]);
   });
 
-  it("puts a task I sent myself in both boxes", () => {
+  it("puts a task of my own in my inbox, not on Sent (unit S19)", () => {
     const mine = task({ from: ash.id, to: ash.id });
     useDesk.getState().take("task", mine);
     expect(useDesk.getState().inbox).toEqual([mine]);
-    expect(useDesk.getState().sent).toEqual([mine]);
+    expect(useDesk.getState().sent).toEqual([]);
+    // Passed on, it is an ordinary task from me: on Sent, out of my inbox.
+    const passed = { ...mine, to: bob.id, updatedAt: "2026-12-02T11:00:00.000Z" };
+    useDesk.getState().take("task", passed);
+    expect(useDesk.getState().inbox).toEqual([]);
+    expect(useDesk.getState().sent).toEqual([passed]);
   });
 
   it("ignores an older copy of a task that arrives late", () => {

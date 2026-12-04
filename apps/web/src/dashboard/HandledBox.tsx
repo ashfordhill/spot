@@ -2,19 +2,29 @@ import type { Handled } from "@spot/core";
 import { when } from "../parts/ago.ts";
 import { Badge } from "../parts/Badge.tsx";
 import { Box } from "../parts/Box.tsx";
-import { Who } from "../parts/Face.tsx";
+import { Who, you } from "../parts/Face.tsx";
+import { ProofLink } from "../parts/Proofs.tsx";
 import { Slot } from "../parts/Slot.tsx";
-import { usePerson } from "../store.ts";
+import { useDesk, usePerson } from "../store.ts";
 
 /*
- * The small box of a task I sent back or passed on (unit S16), from its card on my Dashboard. It
- * reads the title, from whom, what I did and when, to whom, and my reason. Nothing can be done in
- * it: the task is no longer mine. Pressing the shade or Escape closes it.
+ * The small box of a task I sent back or passed on (unit S16), or did by hand (unit S19), from its
+ * card on my Dashboard. It reads the title, from whom, what I did and when, to whom, and my reason;
+ * done by hand, what I did and its artifact. Nothing can be done in it: the task is no longer
+ * mine, or is done. Pressing the shade or Escape closes it.
  */
 
+const captions: Record<Handled["what"], string> = {
+  "sent-back": "I sent it back",
+  forwarded: "I passed it on",
+  "by-hand": "I did it by hand",
+};
+
 export function HandledBox({ record, onClose }: { record: Handled; onClose: () => void }) {
-  const sender = usePerson(record.from);
+  const me = useDesk((desk) => desk.state?.me?.id);
+  const sender = you(usePerson(record.from), me);
   const to = usePerson(record.to ?? "");
+  const byHand = record.what === "by-hand";
   return (
     <Box label={record.title} onClose={onClose} className="handled">
       <div className="top">
@@ -24,15 +34,26 @@ export function HandledBox({ record, onClose }: { record: Handled; onClose: () =
           <Who person={sender} />
         </div>
       </div>
-      <Slot caption={record.what === "sent-back" ? "I sent it back" : "I passed it on"}>
+      <Slot caption={captions[record.what]}>
         <div className="did">
-          <Badge kind={record.what} to={to} />
+          <Badge kind={record.what === "by-hand" ? "done" : record.what} to={to} />
           <time dateTime={record.at}>{when(record.at, true)}</time>
         </div>
       </Slot>
       {record.reason !== null && (
         <Slot caption="Why?">
           <p className="text">{record.reason}</p>
+        </Slot>
+      )}
+      {byHand && (
+        <Slot caption="What I did">
+          {record.summary && <p className="text">{record.summary}</p>}
+          {record.artifact && (
+            <div className="proofs artifact">
+              <ProofLink proof={record.artifact} />
+              <span className="dim">{record.artifact.name ?? record.artifact.value}</span>
+            </div>
+          )}
         </Slot>
       )}
     </Box>

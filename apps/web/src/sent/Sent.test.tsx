@@ -1,4 +1,4 @@
-import type { Task } from "@spot/core";
+import { noUsage, type Task } from "@spot/core";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { useDesk } from "../store.ts";
@@ -60,6 +60,11 @@ describe("a sent card's time", () => {
     });
     for (const status of ["waiting", "rejected", "failed"] as const)
       expect(sentTime(mine(status, { status, result: result({ usage }) }))).toBeNull();
+  });
+
+  it("done by hand (unit S19): none, as no agent worked on it", () => {
+    const hand = result({ byHand: true, agent: "", model: null, usage: noUsage(), costUsd: null });
+    expect(sentTime(mine("d", { status: "done", result: hand }))).toBeNull();
   });
 
   it("shows on the cards only for those", () => {

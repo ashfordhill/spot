@@ -158,6 +158,55 @@ describe("the receipt's numbers", () => {
   });
 });
 
+describe("the receipt's counts and a task done by hand (unit S19)", () => {
+  it("ends the numbers with Sent back and Follow-ups, 0 as 0", () => {
+    const lines = receiptLines({ ...full, sentBack: 0, followUps: 3 });
+    expect(lines.slice(-2)).toEqual([
+      { label: "Sent back", value: "0" },
+      { label: "Follow-ups", value: "3" },
+    ]);
+    render(<Numbers bill={{ ...full, sentBack: 2, followUps: 0 }} />);
+    const receipt = screen.getByRole("region", { name: "The numbers" });
+    expect(read(receipt).slice(6, 9)).toEqual([
+      ["Tokens out", "2,115"],
+      ["Sent back", "2"],
+      ["Follow-ups", "0"],
+    ]);
+  });
+
+  it("done by hand: 'Done by hand' and what was done in the place of the agent's lines", () => {
+    const hand: Bill = {
+      ...full,
+      byHand: true,
+      summary: "Merged it after the review.",
+      agent: "",
+      model: null,
+      usage: noUsage(),
+      costUsd: null,
+      proofs: [{ kind: "link", value: "https://git.example.test/shop-web/pull/482", ok: true }],
+      sentBack: 1,
+      followUps: 0,
+    };
+    expect(receiptLines(hand)).toEqual([
+      { label: "Done by hand", value: "" },
+      { label: "Sent back", value: "1" },
+      { label: "Follow-ups", value: "0" },
+    ]);
+    render(<Numbers bill={hand} />);
+    const receipt = screen.getByRole("region", { name: "The numbers" });
+    expect(read(receipt)).toEqual([
+      ["Done by hand"],
+      ["Sent back", "1"],
+      ["Follow-ups", "0"],
+      ["link", ""],
+      ["Cost", "-"],
+    ]);
+    expect(receipt.querySelector(".what-done")?.textContent).toBe("Merged it after the review.");
+    // The artifact, held.
+    expect(within(receipt).getByRole("img", { name: "link: held" })).toBeTruthy();
+  });
+});
+
 describe("the receipt's note", () => {
   it("the receiver, with no note: a field for the sender, saved with Enter", async () => {
     const onSave = vi.fn(async () => {});
@@ -374,7 +423,7 @@ describe("the receipt's pop-up (unit S17)", () => {
       {
         head: "Prompt as run",
         by: "Ash",
-        at: when(given.prompts.run.at, true),
+        at: when(given.prompts.run?.at ?? "", true),
         asked: null,
         words: "It fails one run in ten. Look at the clock.",
       },
@@ -459,6 +508,30 @@ describe("the receipt's pop-up (unit S17)", () => {
     expect(empty).toMatchObject({ head: "Prompt, run as sent", words: "No prompt" });
     const none = screen.getByText("No prompt");
     expect(none.className).toBe("none");
+  });
+
+  it("done by hand (unit S19): what was asked, the prompt as sent alone; the counts in the numbers", async () => {
+    open(
+      receipt({
+        byHand: true,
+        agent: "",
+        model: null,
+        usage: noUsage(),
+        costUsd: null,
+        summary: "Merged it after the review.",
+        prompts: { sent: given.prompts.sent, run: null },
+        sentBack: 2,
+        followUps: 0,
+      }),
+    );
+    const part = await screen.findByRole("region", { name: "What was asked" });
+    expect([...part.querySelectorAll(".entry .kind")].map((kind) => kind.textContent)).toEqual([
+      "Prompt as sent",
+    ]);
+    const numbers = screen.getByRole("region", { name: "The numbers" });
+    expect(within(numbers).getByText("Done by hand")).toBeTruthy();
+    expect(within(numbers).queryByText("Agent")).toBeNull();
+    expect(within(numbers).getByText("Sent back")).toBeTruthy();
   });
 
   it("past 500 inputs, a last dim line says the rest were not kept", async () => {

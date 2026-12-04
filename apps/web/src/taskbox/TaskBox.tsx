@@ -1,14 +1,14 @@
-import type {
-  AgentInfo,
-  AskLine,
-  DefinitionOfDone,
-  FileRef,
-  Permission,
-  Person,
-  Proof,
-  ProofKind,
-  Settings,
-  Task,
+import {
+  type AgentInfo,
+  type AskLine,
+  type DefinitionOfDone,
+  type FileRef,
+  Link,
+  type Permission,
+  type Person,
+  type ProofKind,
+  type Settings,
+  type Task,
 } from "@spot/core";
 import {
   IconArrowBackUp,
@@ -16,9 +16,11 @@ import {
   IconArrowForwardUp,
   IconArrowUp,
   IconBolt,
+  IconCheck,
   IconFolder,
   IconLock,
   IconMessageQuestion,
+  IconPaperclip,
   IconPencil,
   IconPlayerPlayFilled,
   IconRobot,
@@ -26,16 +28,16 @@ import {
   IconX,
   type TablerIcon,
 } from "@tabler/icons-react";
-import { useEffect, useRef, useState } from "react";
-import { api, type ReviseInput } from "../api.ts";
+import { type KeyboardEvent, useEffect, useRef, useState } from "react";
+import { api, type ByHandInput, type ReviseInput } from "../api.ts";
 import { Box } from "../parts/Box.tsx";
 import { Chip } from "../parts/Chip.tsx";
 import { AddDiamond, Diamond } from "../parts/Diamond.tsx";
-import { Face, Who } from "../parts/Face.tsx";
+import { Face, Who, you } from "../parts/Face.tsx";
 import { FolderPicker } from "../parts/FolderPicker.tsx";
 import { I } from "../parts/Icon.tsx";
 import { passTargets, usePeople, Via } from "../parts/Passed.tsx";
-import { ProofInside, proofChip, proofChips, proofHref } from "../parts/Proofs.tsx";
+import { ProofInside, ProofLink, proofChips } from "../parts/Proofs.tsx";
 import { ReceiptBox, ReceiptButton } from "../parts/Receipt.tsx";
 import { RoundButton } from "../parts/RoundButton.tsx";
 import { Slip } from "../parts/Slip.tsx";
@@ -269,6 +271,174 @@ function PassRow({ people, onPass, height }: PassRowProps) {
   );
 }
 
+/** Is this a link the hub takes: an http or https address, well formed (unit S19)? */
+export const goodLink = (text: string): boolean => Link.safeParse(text).success;
+
+type ByHandProps = {
+  /** The height of the slot it took the place of, so the box and its buttons stay put. */
+  height: number | null;
+  busy: boolean;
+  onFinish: (input: ByHandInput) => void;
+  onError: (text: string) => void;
+};
+
+/**
+ * Done by hand (unit S19): a link to what was done, or a file in its place (the paperclip), what
+ * was done in a line (optional), and the arrow. The arrow is off until there is a good link or a
+ * file; Enter in either field finishes too.
+ */
+function ByHandRow({ height, busy, onFinish, onError }: ByHandProps) {
+  const [link, setLink] = useState("");
+  const [file, setFile] = useState<{ name: string; ref: FileRef | null } | null>(null);
+  const [summary, setSummary] = useState("");
+  const picker = useRef<HTMLInputElement>(null);
+  const ready = !busy && (file ? file.ref !== null : goodLink(link));
+
+  const attach = (chosen: File) => {
+    setFile({ name: chosen.name, ref: null });
+    api.upload(chosen).then(
+      (ref) => setFile((now) => (now && now.ref === null ? { ...now, ref } : now)),
+      (e) => {
+        setFile(null);
+        onError(message(e));
+      },
+    );
+  };
+  const finish = () => {
+    if (!ready) return;
+    const said = summary.trim();
+    if (file?.ref) onFinish({ summary: said, fileId: file.ref.id });
+    else onFinish({ summary: said, link: link.trim() });
+  };
+  const enter = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+      event.preventDefault();
+      finish();
+    }
+  };
+
+  return (
+    <Slot caption="Done by hand" className="prompt by-hand" height={height}>
+      <div className="hand-row">
+        {file ? (
+          <span className={file.ref ? "in attached" : "in attached pending"} title={file.name}>
+            <I of={IconPaperclip} />
+            <span className="name">{file.name}</span>
+            <button
+              type="button"
+              className="rm press"
+              title={`Take off ${file.name}`}
+              aria-label={`Take off ${file.name}`}
+              onClick={() => setFile(null)}
+            >
+              <I of={IconX} />
+            </button>
+          </span>
+        ) : (
+          <input
+            className="in"
+            type="url"
+            placeholder="A link to what you did"
+            aria-label="A link to what you did"
+            value={link}
+            // biome-ignore lint/a11y/noAutofocus: the box opened this row for writing in.
+            autoFocus
+            onChange={(event) => setLink(event.target.value)}
+            onKeyDown={enter}
+          />
+        )}
+        <button
+          type="button"
+          className="sq small sticker press"
+          title="Attach a file instead"
+          aria-label="Attach a file instead"
+          onClick={() => picker.current?.click()}
+        >
+          <I of={IconPaperclip} />
+        </button>
+        <input
+          ref={picker}
+          type="file"
+          hidden
+          aria-label="A file that shows what you did"
+          onChange={(event) => {
+            const [chosen] = [...(event.target.files ?? [])];
+            event.target.value = "";
+            if (chosen) attach(chosen);
+          }}
+        />
+      </div>
+      <div className="hand-row">
+        <input
+          className="in"
+          type="text"
+          placeholder="What you did (optional)"
+          aria-label="What you did (optional)"
+          value={summary}
+          maxLength={2000}
+          onChange={(event) => setSummary(event.target.value)}
+          onKeyDown={enter}
+        />
+        <RoundButton tone="go" label="Finish by hand" disabled={!ready} onPress={finish}>
+          <I of={IconArrowUp} />
+        </RoundButton>
+      </div>
+    </Slot>
+  );
+}
+
+type DoneFieldProps = {
+  text: string;
+  proofs: ProofKind[];
+  onText: (text: string) => void;
+  onProofs: (proofs: ProofKind[]) => void;
+  /** Marked: it must be written before the task is run or passed on. */
+  needed: boolean;
+};
+
+/**
+ * The Definition of Done of a task of my own (unit S19): I am its sender, so I may write it here.
+ * Empty, it is marked: the task is run or passed on only once it is written.
+ */
+function DoneField({ text, proofs, onText, onProofs, needed }: DoneFieldProps) {
+  return (
+    <Slot
+      caption={
+        <>
+          <span>The Definition of Done</span>
+          {needed && <span className="hint">needed to run it or pass it on</span>}
+        </>
+      }
+      className={needed ? "done-field needed" : "done-field"}
+    >
+      <textarea
+        className="done"
+        aria-label="The Definition of Done"
+        aria-invalid={needed || undefined}
+        value={text}
+        maxLength={2000}
+        onChange={(event) => onText(event.target.value)}
+      />
+      <div className="proofs">
+        {proofChips.map((chip) => {
+          const on = proofs.includes(chip.kind);
+          return (
+            <Chip
+              key={chip.kind}
+              tone={on ? "sky" : null}
+              label={chip.label}
+              pressed={on}
+              onPress={() => onProofs(toggleProof(proofs, chip.kind))}
+            >
+              <ProofInside chip={chip} />
+            </Chip>
+          );
+        })}
+      </div>
+    </Slot>
+  );
+}
+
 type ReceiveProps = {
   task: Task;
   onClose: () => void;
@@ -276,12 +446,21 @@ type ReceiveProps = {
   onPass?: (to: string) => void;
 };
 
+/** What the slot under The Definition of Done holds, and what the buttons are about. */
+type Mode = "prompt" | "back" | "pass" | "hand" | "remove";
+
 function Receive({ task, onClose, onPass }: ReceiveProps) {
-  const sender = usePerson(task.from);
   const me = useDesk((desk) => desk.state?.me?.id);
+  // A task of my own (unit S19): no send back (remove instead); its Definition of Done is mine to
+  // write, and is needed before it is run or passed on.
+  const own = task.from === task.to;
+  const sender = you(usePerson(task.from), me);
   const people = usePeople();
   const targets = onPass ? passTargets(task, me, people) : [];
   const [prompt, setPrompt] = useState(task.prompt);
+  const [doneText, setDoneText] = useState(task.done.text);
+  const [proofs, setProofs] = useState<ProofKind[]>(task.done.proofs);
+  const written = doneText.trim() !== "";
   const [settings, setSettings] = useState<Settings | null>(null);
   const [agents, setAgents] = useState<AgentInfo[]>([]);
   const [agent, setAgent] = useState<string | null>(null);
@@ -289,11 +468,14 @@ function Receive({ task, onClose, onPass }: ReceiveProps) {
   const [folder, setFolder] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
   const [asking, setAsking] = useState(false);
-  // What the slot under The Definition of Done holds: the prompt, Why? (sending it back), or the
-  // faces to pass it to. Each button opens its own and puts the other away.
-  const [slot, setSlot] = useState<"prompt" | "back" | "pass">("prompt");
-  const back = slot === "back";
-  const passing = slot === "pass" && targets.length > 0;
+  // What the slot under The Definition of Done holds: the prompt, Why? (sending it back), the
+  // faces to pass it to, or what was done by hand. Each button opens its own and puts the others
+  // away. Removing a task of my own asks once, in the buttons' row.
+  const [mode, setMode] = useState<Mode>("prompt");
+  const back = mode === "back";
+  const passing = mode === "pass" && targets.length > 0 && written;
+  const hand = mode === "hand";
+  const removing = mode === "remove";
   // The row of faces is as tall as the slot it replaces, so the pass button stays under the pointer.
   const shownSlot = useRef<HTMLElement>(null);
   const [slotHeight, setSlotHeight] = useState<number | null>(null);
@@ -333,37 +515,85 @@ function Receive({ task, onClose, onPass }: ReceiveProps) {
     setPermission(permissions[(at + 1) % permissions.length]?.id ?? "edits");
   };
 
-  const run = async () => {
-    if (!folder || !agent) return;
+  /** Opens a mode, or puts it away when it is open; the slot keeps the height it had. */
+  const toggle = (next: Mode) => {
+    if (mode !== next && (next === "pass" || next === "hand")) {
+      setSlotHeight(shownSlot.current?.offsetHeight ?? null);
+    }
+    setMode(mode === next ? "prompt" : next);
+  };
+
+  /**
+   * Keeps The Definition of Done I wrote on a task of my own (a revise: I am its sender), before
+   * it is run, passed on or done by hand.
+   */
+  const doneChanged =
+    own && (doneText.trim() !== task.done.text || proofs.join() !== task.done.proofs.join());
+  const keepDone = async (): Promise<void> => {
+    if (!doneChanged) return;
+    const revised = await api.revise(task.id, {
+      title: task.title,
+      prompt: task.prompt,
+      done: { text: doneText.trim(), proofs },
+      fileIds: task.files.map((file) => file.id),
+    });
+    useDesk.getState().putTask(revised);
+  };
+
+  const act = async (move: () => Promise<void>) => {
     setBusy(true);
     setError(null);
     try {
-      await api.execute(task.id, { prompt, folder, agent, permission, ...model });
-      onClose();
+      await move();
     } catch (e) {
       setError(message(e));
       setBusy(false);
     }
   };
 
-  const sendBack = async () => {
-    setBusy(true);
-    setError(null);
-    try {
+  const run = () =>
+    act(async () => {
+      if (!folder || !agent) return;
+      await keepDone();
+      await api.execute(task.id, { prompt, folder, agent, permission, ...model });
+      onClose();
+    });
+
+  const sendBack = () =>
+    act(async () => {
       useDesk.getState().putTask(await api.reject(task.id, reason.trim()));
       onClose();
-    } catch (e) {
-      setError(message(e));
-      setBusy(false);
-    }
+    });
+
+  const remove = () =>
+    act(async () => {
+      useDesk.getState().putTask(await api.withdraw(task.id));
+      onClose();
+    });
+
+  // The inbox takes the card away at once; a Definition of Done I wrote is kept first.
+  const passTo = (to: string) => {
+    if (!doneChanged) onPass?.(to);
+    else
+      void act(async () => {
+        await keepDone();
+        onPass?.(to);
+      });
   };
+
+  const byHand = (input: ByHandInput) =>
+    act(async () => {
+      if (written) await keepDone();
+      useDesk.getState().putTask(await api.finishByHand(task.id, input));
+      onClose();
+    });
 
   // The answer goes under what the prompt already says.
   const use = (answer: string) =>
     setPrompt((now) => (now.trim() ? `${now.trimEnd()}\n\n${answer}` : answer));
 
   const aside =
-    asking && folder && agent && !back && !passing ? (
+    asking && folder && agent && mode === "prompt" ? (
       <AskPanel task={task} folder={folder} agent={agent} model={model} onUse={use} />
     ) : null;
 
@@ -372,10 +602,27 @@ function Receive({ task, onClose, onPass }: ReceiveProps) {
       <Top title={task.title} word="from" person={sender} via={task.via} />
       <div className="middle">
         <Attachments files={task.files} />
-        <Done done={task.done} />
+        {own ? (
+          <DoneField
+            text={doneText}
+            proofs={proofs}
+            onText={setDoneText}
+            onProofs={setProofs}
+            needed={!written}
+          />
+        ) : (
+          <Done done={task.done} />
+        )}
         {/* Keyed apart: Why? is a field of its own, so it mounts and takes the focus. */}
-        {passing && onPass ? (
-          <PassRow people={targets} onPass={onPass} height={slotHeight} />
+        {passing ? (
+          <PassRow people={targets} onPass={passTo} height={slotHeight} />
+        ) : hand ? (
+          <ByHandRow
+            height={slotHeight}
+            busy={busy}
+            onFinish={(input) => void byHand(input)}
+            onError={setError}
+          />
         ) : back ? (
           <Slot key="why" caption="Why?" className="prompt why" ref={shownSlot}>
             <textarea
@@ -400,28 +647,38 @@ function Receive({ task, onClose, onPass }: ReceiveProps) {
       </div>
       {error && <Slip>{error}</Slip>}
       <div className="acts">
-        <RoundButton
-          tone="no"
-          label={back ? "Keep it" : "Send back"}
-          onPress={() => setSlot(back ? "prompt" : "back")}
-        >
-          <I of={IconX} />
-        </RoundButton>
-        {targets.length > 0 && (
+        {own ? (
+          <RoundButton
+            tone="no"
+            label={removing ? "Keep it" : "Remove"}
+            pressed={removing}
+            onPress={() => toggle("remove")}
+          >
+            <I of={IconTrash} />
+          </RoundButton>
+        ) : (
+          <RoundButton
+            tone="no"
+            label={back ? "Keep it" : "Send back"}
+            onPress={() => toggle("back")}
+          >
+            <I of={IconX} />
+          </RoundButton>
+        )}
+        {targets.length > 0 && !removing && (
           <RoundButton
             tone="paper"
             label="Pass it on"
             pressed={passing}
-            onPress={() => {
-              if (!passing) setSlotHeight(shownSlot.current?.offsetHeight ?? null);
-              setSlot(passing ? "prompt" : "pass");
-            }}
+            disabled={!written}
+            onPress={() => toggle("pass")}
           >
             <I of={IconArrowForwardUp} />
           </RoundButton>
         )}
         <div className="mid">
-          {!back && (
+          {removing && <p className="ask-once">Remove this task?</p>}
+          {!back && !removing && (
             <>
               <Chip
                 label={folder ? `Folder: ${folder}` : "Choose a folder"}
@@ -453,6 +710,16 @@ function Receive({ task, onClose, onPass }: ReceiveProps) {
             </>
           )}
         </div>
+        {!back && !removing && (
+          <RoundButton
+            tone="paper"
+            label="Done by hand"
+            pressed={hand}
+            onPress={() => toggle("hand")}
+          >
+            <I of={IconCheck} />
+          </RoundButton>
+        )}
         {back ? (
           <RoundButton
             tone="no"
@@ -462,11 +729,15 @@ function Receive({ task, onClose, onPass }: ReceiveProps) {
           >
             <I of={IconArrowBackUp} />
           </RoundButton>
+        ) : removing ? (
+          <RoundButton tone="no" label="Remove it" disabled={busy} onPress={() => void remove()}>
+            <I of={IconTrash} />
+          </RoundButton>
         ) : (
           <RoundButton
             tone="go"
             label="Run"
-            disabled={!folder || !agent || busy}
+            disabled={!folder || !agent || busy || (own && !written)}
             onPress={() => void run()}
           >
             <I of={IconPlayerPlayFilled} className="fill" />
@@ -503,8 +774,11 @@ type Draft = {
   files: Attached[];
 };
 
-/** What compose and revise write: the title, attachments, The Definition of Done and prompt. */
-function useDraft(start: Task | null, onError: (text: string) => void) {
+/**
+ * What compose and revise write: the title, attachments, The Definition of Done and prompt. The
+ * Definition of Done may be left empty for a task of my own (`own`, unit S19).
+ */
+function useDraft(start: Task | null, onError: (text: string) => void, own = false) {
   const [draft, setDraft] = useState<Draft>(() => ({
     title: start?.title ?? "",
     doneText: start?.done.text ?? "",
@@ -534,7 +808,7 @@ function useDraft(start: Task | null, onError: (text: string) => void) {
 
   const ready =
     draft.title.trim() !== "" &&
-    draft.doneText.trim() !== "" &&
+    (own || draft.doneText.trim() !== "") &&
     draft.files.every((f) => f.ref !== null);
 
   const body = (): ReviseInput => ({
@@ -549,7 +823,8 @@ function useDraft(start: Task | null, onError: (text: string) => void) {
 
 type DraftTools = ReturnType<typeof useDraft>;
 
-function DraftFields({ tools }: { tools: DraftTools }) {
+/** `optional`: The Definition of Done may be left empty (a task for myself, unit S19). */
+function DraftFields({ tools, optional = false }: { tools: DraftTools; optional?: boolean }) {
   const { draft, change, setFiles, add } = tools;
   return (
     <>
@@ -575,7 +850,14 @@ function DraftFields({ tools }: { tools: DraftTools }) {
           <AddDiamond onFiles={add} />
         </div>
       </Slot>
-      <Slot caption="The Definition of Done">
+      <Slot
+        caption={
+          <>
+            <span>The Definition of Done</span>
+            {optional && <span className="hint">optional for yourself</span>}
+          </>
+        }
+      >
         <textarea
           className="done"
           aria-label="The Definition of Done"
@@ -617,11 +899,15 @@ function DraftFields({ tools }: { tools: DraftTools }) {
 function Compose({ onClose }: { onClose: () => void }) {
   const me = useDesk((desk) => desk.state?.me ?? null);
   const people = useDesk((desk) => desk.state?.people);
-  const row = me ? [me, ...(people ?? []).filter((p) => p.id !== me.id)] : (people ?? []);
+  // I come first, named "You" (unit S19): a task for myself lands in my own inbox.
+  const row = me
+    ? [{ ...me, name: "You" }, ...(people ?? []).filter((p) => p.id !== me.id)]
+    : (people ?? []);
   const [to, setTo] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const tools = useDraft(null, setError);
+  const mine = to !== null && to === me?.id;
+  const tools = useDraft(null, setError, mine);
   const ready = to !== null && tools.ready && !busy;
 
   const send = async () => {
@@ -662,7 +948,7 @@ function Compose({ onClose }: { onClose: () => void }) {
         </div>
       </div>
       <div className="middle">
-        <DraftFields tools={tools} />
+        <DraftFields tools={tools} optional={mine} />
       </div>
       {error && <Slip>{error}</Slip>}
       <div className="acts">
@@ -763,32 +1049,6 @@ function Revise({ task, onClose }: { task: Task; onClose: () => void }) {
 }
 
 // ── look ────────────────────────────────────────────────────────────────────
-
-/** A proof handed back: a chip that opens the pull request, link or file; yellow if not met. */
-function ProofLink({ proof }: { proof: Proof }) {
-  const chip = proofChip(proof.kind);
-  const href = proofHref(proof);
-  const tone = proof.ok ? "mint" : "yellow";
-  if (!href) {
-    return (
-      <Chip tone={tone} label={chip.label}>
-        <ProofInside chip={chip} />
-      </Chip>
-    );
-  }
-  return (
-    <a
-      className={`chip ${tone} press`}
-      href={href}
-      target="_blank"
-      rel="noopener noreferrer"
-      title={proof.value}
-      aria-label={chip.label}
-    >
-      <ProofInside chip={chip} />
-    </a>
-  );
-}
 
 const ended = (status: Task["status"]) =>
   status === "done" || status === "failed" || status === "stopped";

@@ -30,6 +30,21 @@ test.afterAll(async () => {
 const rail = (page: Page) => page.getByRole("navigation", { name: "Screens" });
 const well = (page: Page, name: string) => page.getByRole("main").getByRole("region", { name });
 
+/**
+ * How many tasks Ash sent Bob that were not taken back, as Bob's desk has them: Tally counts each,
+ * an earlier spec's too (mine.spec.ts passes Bob a task of Ash's own, S19).
+ */
+async function fromAshToBob(): Promise<number> {
+  type State = { me: { id: string }; people: { id: string; name: string }[] };
+  type Task = { from: string; to: string; status: string };
+  const state = (await (await fetch(`${BOB}/api/state`)).json()) as State;
+  const ashId = state.people.find((person) => person.name === "Ash")?.id;
+  const tasks = (await (await fetch(`${BOB}/api/tasks`)).json()) as Task[];
+  return tasks.filter(
+    (task) => task.from === ashId && task.to === state.me.id && task.status !== "withdrawn",
+  ).length;
+}
+
 /** Opens the task from the inbox, chooses the folder and runs it. */
 async function run(page: Page, title: string) {
   await rail(page).getByRole("link", { name: "Inbox" }).click();
@@ -66,7 +81,10 @@ test("Tally: added by its path, its tile and screen; a task run shows on it; swi
   await expect(tile).toHaveClass(/\bon\b/);
   const view = bob.frameLocator('iframe[title="Tally"]');
   const from = view.getByRole("article", { name: "Ash" });
-  await expect(from.getByRole("img", { name: "1 task sent to me" })).toHaveText("1");
+  const sent = await fromAshToBob();
+  expect(sent).toBeGreaterThanOrEqual(1);
+  const said = `${sent} ${sent === 1 ? "task" : "tasks"} sent to me`;
+  await expect(from.getByRole("img", { name: said })).toHaveText(String(sent));
   await expect(from.getByRole("img", { name: "$0.01 for my runs" })).toHaveText("$0.01");
   await expect(from.locator(".face svg g")).toHaveCount(1);
 

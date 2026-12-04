@@ -42,10 +42,10 @@ describe("the task box: compose", () => {
     expect(within(heading.nextElementSibling as HTMLElement).getAllByRole("radio")).toHaveLength(3);
   });
 
-  it("shows a face for everyone, me first", () => {
+  it("shows a face for everyone, me first, named You (unit S19)", () => {
     render(<TaskBox use="compose" onClose={() => {}} />);
     expect(screen.getAllByRole("radio").map((r) => r.getAttribute("aria-label"))).toEqual([
-      "Ash",
+      "You",
       "Bob",
       "Lady Allady",
     ]);

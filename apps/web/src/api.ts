@@ -65,6 +65,8 @@ export type SendInput = {
   fileIds: string[];
 };
 export type ReviseInput = Omit<SendInput, "to">;
+/** What I did by hand, and the artifact that shows it: a link or a file I uploaded (unit S19). */
+export type ByHandInput = { summary: string } & ({ link: string } | { fileId: string });
 export type AskInput = { text: string; folder: string; agent?: string; model?: string | null };
 export type ExecuteInput = {
   prompt: string;
@@ -92,6 +94,9 @@ export const api = {
     call<Task>("POST", `/api/tasks/${id(taskId)}/reject`, { reason }),
   /** The receiver hands a waiting task to someone else. */
   pass: (taskId: string, to: string) => call<Task>("POST", `/api/tasks/${id(taskId)}/pass`, { to }),
+  /** The receiver finishes a waiting task by hand, with a link or a file (unit S19). */
+  finishByHand: (taskId: string, body: ByHandInput) =>
+    call<Task>("POST", `/api/tasks/${id(taskId)}/done-by-hand`, body),
   /** The receiver's one line to the sender, once the run has ended ("" takes it away). */
   note: (taskId: string, note: string) =>
     call<Task>("PUT", `/api/tasks/${id(taskId)}/note`, { note }),

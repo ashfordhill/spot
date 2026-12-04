@@ -51,7 +51,10 @@
   .adding input,
   .talk,
   .receipt .write .in,
-  .receipt .said
+  .receipt .said,
+  .receipt .what-done,
+  .quick .in,
+  .hand-row .in
 ) {
   font-weight: 400;
 }
@@ -95,6 +98,10 @@
 }
 [data-theme="dark"] .queue-head {
   background: var(--panel);
+}
+/* The quick line over it: inset too. */
+[data-theme="dark"] .quick {
+  background: var(--well);
 }
 
 /* ── a box over the screen ─────────────────────────────────────────────────── */

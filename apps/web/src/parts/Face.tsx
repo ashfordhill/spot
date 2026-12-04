@@ -32,6 +32,10 @@ export function Face({
   );
 }
 
+/** I am "You" wherever a task of my own names me (unit S19): my face, that word. */
+export const you = (person: Person | null, me: string | null | undefined): Person | null =>
+  person && me && person.id === me ? { ...person, name: "You" } : person;
+
 /**
  * A face with the name beside it; `children` (the small forward arrow) sit right after the face,
  * before the name, so a name on two lines never pushes them away.

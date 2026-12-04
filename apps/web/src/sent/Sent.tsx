@@ -1,4 +1,4 @@
-import { lastStart, type Person, type Task } from "@spot/core";
+import { lastStart, type Person, sentBackCount, type Task } from "@spot/core";
 import { IconPlus } from "@tabler/icons-react";
 import { useState } from "react";
 import { useNow } from "../parts/ago.ts";
@@ -37,9 +37,13 @@ export function sentLanes(sent: Task[]): Lane<Task>[] {
   ];
 }
 
-/** A sent card's time: running, since its last start; done or stopped, how long the agent worked. */
+/**
+ * A sent card's time: running, since its last start; done or stopped, how long the agent worked.
+ * Done by hand (unit S19), none: no agent worked on it.
+ */
 export function sentTime(task: Task): CardTime {
   if (task.status === "running") return { running: lastStart(task) };
+  if (task.result?.byHand) return null;
   if (task.status === "done" || task.status === "stopped")
     return { worked: task.result?.usage.workMs ?? 0 };
   return null;
@@ -93,6 +97,7 @@ export function Sent() {
         time: sentTime(task),
         over: task.status === "done",
         badge: badgeOf(task),
+        sentBack: sentBackCount(task),
         open: () => setOpen({ use: "task", id: task.id }),
       }),
     ),

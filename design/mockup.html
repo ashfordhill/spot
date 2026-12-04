@@ -404,6 +404,26 @@ svg.i.fill{fill:currentColor}
 .given .words p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
 .given .words .asked{margin-bottom:6px;color:var(--text-dim)}
 .given .words .none,.given .cut{color:var(--text-dim)}
+/* added with tasks of my own and done by hand (unit S19): the quick line over the inbox's list; a Definition of
+   Done still to write, marked; remove asked once; the row of what was done by hand */
+.quick{flex:none;display:flex;align-items:center;gap:8px;height:46px;margin-bottom:-10px;padding:0 5px 0 16px;background:var(--card);border:1px solid var(--line-dim);border-radius:12px;box-sizing:border-box}
+.quick .in{flex:1;min-width:0;font:450 14px var(--font-body);color:var(--text-dim)}
+.quick .add{flex:none;width:34px;height:34px;display:grid;place-items:center;border-radius:8px;background:var(--accent);color:var(--on-accent)}
+.quick .add .i{width:18px;height:18px;stroke-width:2.2}
+.cap .hint{font:500 12px var(--font-body);color:var(--text-dim)}
+.slot.done-field.needed{border-color:var(--accent)}
+.slot.done-field.needed .cap .hint{color:var(--accent)}
+.slot.done-field .write{min-height:46px;color:var(--text-dim)}
+.acts .ask-once{margin:0;align-self:center;font:600 14px var(--font-body);color:var(--text)}
+.slot.by-hand{display:flex;flex-direction:column;gap:8px;min-height:170px;box-sizing:border-box}
+.hand-row{display:flex;align-items:center;gap:8px;min-width:0}
+.hand-row .in{flex:1;min-width:0;height:36px;padding:0 10px;display:flex;align-items:center;border-radius:10px;background:var(--paper);border:1px solid var(--line-dim);font:450 14px var(--font-body);color:var(--text);box-sizing:border-box;white-space:nowrap;overflow:hidden}
+.hand-row .in.empty{color:var(--text-dim)}
+.hand-row .in.on{border-color:var(--accent)}
+.hand-row .sq.small,.hand-row .round{width:36px;height:36px}
+.hand-row .sq.small{border:1px solid var(--line-dim);border-radius:10px;background:var(--paper);display:grid;place-items:center}
+.hand-row .round .i,.hand-row .sq.small .i{width:19px;height:19px}
+.task.two-lines .who.you{font-weight:600}
 @container screen (width < 700px){.box.receipt-box{inset:0;transform:none;width:auto;max-height:none;border-radius:0}}
 @container screen (width < 960px) {
   .runview{overflow:auto;padding:20px}
@@ -467,6 +487,7 @@ svg.i.fill{fill:currentColor}
 /* No line of 2px in the dark: the mock's own 2px lines are 1px here. */
 [data-theme="dark"] :is(.sq.small,.colour,.picture,.file .rm,.lane .none.strip,.card.strip .state,.card.strip .person .face,.pic .face,.state .dot,.adding .in){border-width:1px}
 [data-theme="dark"] .lanes.list{border-top-width:1px!important}
+[data-theme="dark"] .quick .in,[data-theme="dark"] .hand-row .in{font-weight:400}
 </style>
 </head>
 <body>
@@ -672,6 +693,7 @@ svg.i.fill{fill:currentColor}
   <div class="box sticker">
     <h2 class="heading">Send a task</h2>
     <div class="top"><span class="from">to</span><div class="people">
+      <div class="pick"><div class="face" style="background:var(--sky)"><svg><use href="#f4"/></svg></div>You</div>
       <div class="pick"><div class="face" style="background:var(--lilac)"><svg><use href="#f1"/></svg></div>BobBobber</div>
       <div class="pick on"><div class="face" style="background:var(--yellow)"><svg><use href="#f2"/></svg></div>Priya</div>
       <div class="pick"><div class="face" style="background:var(--pink)"><svg><use href="#f3"/></svg></div>Mo</div>
@@ -1398,6 +1420,83 @@ Group them into features and fixes; leave the upgrade guide out.</p></div></li>
             <li class="entry"><div class="head"><span class="kind">Allowed</span><span class="by"><span class="face tiny" style="background:var(--lilac)"><svg><use href="#f1"/></svg></span>Bob</span><time>Dec 3, 2026, 2:01 PM</time></div><div class="words well"><p>Bash gh pr list --state merged --search "merged:&gt;2026-10-01"</p></div></li>
           </ol>
         </section>
+    </div>
+  </div>
+</div>
+
+<!-- ───────────── 45 · The inbox with the quick line (unit S19) ───────────── -->
+<div class="label">45 · Inbox · The quick line over the list, always there: a task for myself in a line (Enter or +); several lines pasted add one at once; mine say "You"</div>
+<div class="screen">
+  <nav class="rail" aria-label="Screens">
+    <div class="rail-brand"><svg class="lt" aria-hidden="true"><use href="#r-spot"/></svg><svg class="dk" aria-hidden="true"><use href="#d-spot"/></svg>Spot</div>
+    <div class="tile sticker press inbox on" title="Inbox" aria-label="Inbox"><svg><use href="#r-inbox"/></svg><span>Inbox</span><span class="dot"></span></div>
+    <div class="tile sticker press" title="Dashboard" aria-label="Dashboard"><svg><use href="#r-dash"/></svg><span>Dashboard</span></div>
+    <div class="tile sticker press" title="Sent" aria-label="Sent"><svg><use href="#r-sent"/></svg><span>Sent</span></div>
+    <div class="tile sticker press quiet" title="Settings" aria-label="Settings"><svg><use href="#r-set"/></svg><span>Settings</span></div>
+  </nav>
+  <div class="main wide"><div class="page inbox"><header class="topbar"><h1>Inbox</h1><p class="subtitle">Review tasks sent to your agent.</p><span class="pill" title="4 waiting">4</span></header><div class="quick"><span class="in">A task for myself</span><span class="add press" title="Add a task for myself" aria-label="Add a task for myself"><svg class="i"><use href="#plus"/></svg></span></div><div class="panel"><div class="queue-head"><span>Task</span><span>From</span><span>Received</span></div><div class="task two-lines card sticker press"><div class="queue-task"><span class="state paper"><svg class="i"><use href="#edit"/></svg></span><div class="lines"><h3>Fix the flaky checkout test</h3><div class="sub"><span class="two">The checkout test passes 50 runs in a row and a pull request is open.</span></div><div class="sub details"><span class="chip sky"><svg class="i"><use href="#pr"/></svg>open</span><span class="clip"><svg class="i"><use href="#clip"/></svg>1</span></div></div></div><div class="who"><div class="face" style="background:var(--lilac)"><svg><use href="#f1"/></svg></div>Bob</div><div class="queue-time">Dec 3, 9:14 AM<svg class="i"><use href="#chevron"/></svg></div></div><div class="task two-lines card sticker press"><div class="queue-task"><span class="state paper"><svg class="i"><use href="#edit"/></svg></span><div class="lines"><h3>Write the migration for orders</h3><div class="sub"><span class="two">The migration runs up and down on a copy of production data.</span></div><div class="sub details"></div></div></div><div class="who"><div class="face" style="background:var(--yellow)"><svg><use href="#f2"/></svg></div>Priya</div><div class="queue-time">Dec 3, 11:02 AM<svg class="i"><use href="#chevron"/></svg></div></div><div class="task two-lines card sticker press"><div class="queue-task"><span class="state paper"><svg class="i"><use href="#edit"/></svg></span><div class="lines"><h3>Reply to Dana about the staging outage</h3><div class="sub"><span class="two"></span></div><div class="sub details"></div></div></div><div class="who you"><div class="face" style="background:var(--sky)"><svg><use href="#f4"/></svg></div>You</div><div class="queue-time">Dec 4, 9:30 AM<svg class="i"><use href="#chevron"/></svg></div></div><div class="task two-lines card sticker press"><div class="queue-task"><span class="state paper"><svg class="i"><use href="#edit"/></svg></span><div class="lines"><h3>Re-run the load test after the cache fix</h3><div class="sub"><span class="two"></span></div><div class="sub details"></div></div></div><div class="who you"><div class="face" style="background:var(--sky)"><svg><use href="#f4"/></svg></div>You</div><div class="queue-time">Dec 4, 9:31 AM<svg class="i"><use href="#chevron"/></svg></div></div></div></div></div>
+</div>
+
+<!-- ───────────── 46 · The task box of a task of my own (unit S19) ───────────── -->
+<div class="label">46 · Task box · A task of my own: The Definition of Done to write, marked while empty (▶ and pass are dull); the bin removes it, asked once; the check finishes it by hand</div>
+<div class="screen">
+  <nav class="rail" aria-label="Screens">
+    <div class="rail-brand"><svg class="lt" aria-hidden="true"><use href="#r-spot"/></svg><svg class="dk" aria-hidden="true"><use href="#d-spot"/></svg>Spot</div>
+    <div class="tile sticker press inbox on" title="Inbox" aria-label="Inbox"><svg><use href="#r-inbox"/></svg><span>Inbox</span><span class="dot"></span></div>
+    <div class="tile sticker press" title="Dashboard" aria-label="Dashboard"><svg><use href="#r-dash"/></svg><span>Dashboard</span></div>
+    <div class="tile sticker press" title="Sent" aria-label="Sent"><svg><use href="#r-sent"/></svg><span>Sent</span></div>
+    <div class="tile sticker press quiet" title="Settings" aria-label="Settings"><svg><use href="#r-set"/></svg><span>Settings</span></div>
+  </nav>
+  <div class="main wide"><div class="page inbox"><header class="topbar"><h1>Inbox</h1><p class="subtitle">Review tasks sent to your agent.</p><span class="pill">4</span></header><div class="quick"><span class="in">A task for myself</span><span class="add press" title="Add a task for myself" aria-label="Add a task for myself"><svg class="i"><use href="#plus"/></svg></span></div><div class="panel"><div class="queue-head"><span>Task</span><span>From</span><span>Received</span></div><div class="task two-lines card sticker"></div><div class="task two-lines card sticker"></div><div class="task two-lines card sticker"></div><div class="task two-lines card sticker"></div></div></div></div>
+  <div class="shade"></div>
+  <div class="box sticker">
+    <div class="top"><h2>Re-run the load test after the cache fix</h2><div class="whom"><span class="from">from</span><div class="who"><div class="face" style="background:var(--sky)"><svg><use href="#f4"/></svg></div>You</div></div></div>
+    <div class="middle">
+      <div class="slot done-field needed"><div class="cap"><span>The Definition of Done</span><span class="hint">needed to run it or pass it on</span></div><div class="write"></div><div class="proofs"><span class="chip press" title="pull request open" aria-label="pull request open"><svg class="i"><use href="#pr"/></svg>open</span><span class="chip press" title="pull request merged" aria-label="pull request merged"><svg class="i"><use href="#merge"/></svg>merged</span><span class="chip press" title="file" aria-label="file"><svg class="i"><use href="#clip"/></svg></span><span class="chip press" title="link" aria-label="link"><svg class="i"><use href="#link"/></svg></span></div></div>
+      <div class="slot prompt"><div class="cap">Prompt</div>The cache fix is merged. Run the checkout load test against staging again, 200 users for 10 minutes as last week, and compare p95 and the error rate with that run.</div>
+    </div>
+    <div class="acts">
+      <div class="round no sticker press" title="Remove" aria-label="Remove"><svg class="i"><use href="#trash"/></svg></div>
+      <div class="round paper sticker dull" title="Pass it on" aria-label="Pass it on"><svg class="i"><use href="#fwd"/></svg></div>
+      <div class="mid"><span class="chip press"><svg class="i"><use href="#folder"/></svg>shop-web</span><span class="chip press"><svg class="i"><use href="#bot"/></svg>Claude Code</span><span class="chip press" title="Permission: edits" aria-label="Permission: edits"><svg class="i"><use href="#pencil"/></svg></span><span class="chip yellow press" title="Ask my agent" aria-label="Ask my agent"><svg class="i"><use href="#ask"/></svg></span></div>
+      <div class="round paper sticker press" title="Done by hand" aria-label="Done by hand"><svg class="i"><use href="#check"/></svg></div>
+      <div class="round go sticker dull" title="Run" aria-label="Run"><svg class="i fill"><use href="#play"/></svg></div>
+    </div>
+  </div>
+</div>
+
+<!-- ───────────── 47 · Done by hand, and remove asked once (unit S19) ───────────── -->
+<div class="label">47 · Task box · Done by hand: a link to what was done (or a file, by the paperclip) and a line of what; the arrow finishes it. Remove asks once</div>
+<div class="screen">
+  <nav class="rail" aria-label="Screens">
+    <div class="rail-brand"><svg class="lt" aria-hidden="true"><use href="#r-spot"/></svg><svg class="dk" aria-hidden="true"><use href="#d-spot"/></svg>Spot</div>
+    <div class="tile sticker press inbox on" title="Inbox" aria-label="Inbox"><svg><use href="#r-inbox"/></svg><span>Inbox</span><span class="dot"></span></div>
+    <div class="tile sticker press" title="Dashboard" aria-label="Dashboard"><svg><use href="#r-dash"/></svg><span>Dashboard</span></div>
+    <div class="tile sticker press" title="Sent" aria-label="Sent"><svg><use href="#r-sent"/></svg><span>Sent</span></div>
+    <div class="tile sticker press quiet" title="Settings" aria-label="Settings"><svg><use href="#r-set"/></svg><span>Settings</span></div>
+  </nav>
+  <div class="main wide"><div class="page inbox"><header class="topbar"><h1>Inbox</h1><p class="subtitle">Review tasks sent to your agent.</p><span class="pill">4</span></header><div class="quick"><span class="in">A task for myself</span><span class="add press" title="Add a task for myself" aria-label="Add a task for myself"><svg class="i"><use href="#plus"/></svg></span></div><div class="panel"><div class="queue-head"><span>Task</span><span>From</span><span>Received</span></div><div class="task two-lines card sticker"></div><div class="task two-lines card sticker"></div><div class="task two-lines card sticker"></div><div class="task two-lines card sticker"></div></div></div></div>
+  <div class="shade"></div>
+  <div class="box sticker" style="left:36%">
+    <div class="top"><h2>Merge the hotfix branch</h2><div class="whom"><span class="from">from</span><div class="who"><div class="face" style="background:var(--sky)"><svg><use href="#f4"/></svg></div>You</div></div></div>
+    <div class="middle">
+      <div class="slot done-field needed"><div class="cap"><span>The Definition of Done</span><span class="hint">needed to run it or pass it on</span></div><div class="write"></div><div class="proofs"><span class="chip press" title="pull request open" aria-label="pull request open"><svg class="i"><use href="#pr"/></svg>open</span><span class="chip press" title="pull request merged" aria-label="pull request merged"><svg class="i"><use href="#merge"/></svg>merged</span><span class="chip press" title="file" aria-label="file"><svg class="i"><use href="#clip"/></svg></span><span class="chip press" title="link" aria-label="link"><svg class="i"><use href="#link"/></svg></span></div></div>
+      <div class="slot prompt by-hand"><div class="cap">Done by hand</div><div class="hand-row"><span class="in on">https://git.example.test/shop-web/pull/482</span><span class="sq small press" title="Attach a file instead" aria-label="Attach a file instead"><svg class="i"><use href="#clip"/></svg></span></div><div class="hand-row"><span class="in">Merged it after the review; the deploy went out with it.</span><span class="round go sticker press" title="Finish by hand" aria-label="Finish by hand"><svg class="i"><use href="#up"/></svg></span></div></div>
+    </div>
+    <div class="acts">
+      <div class="round no sticker press" title="Remove" aria-label="Remove"><svg class="i"><use href="#trash"/></svg></div>
+      <div class="round paper sticker dull" title="Pass it on" aria-label="Pass it on"><svg class="i"><use href="#fwd"/></svg></div>
+      <div class="mid"><span class="chip press"><svg class="i"><use href="#folder"/></svg>shop-web</span><span class="chip press"><svg class="i"><use href="#bot"/></svg>Claude Code</span><span class="chip press" title="Permission: edits" aria-label="Permission: edits"><svg class="i"><use href="#pencil"/></svg></span><span class="chip yellow press" title="Ask my agent" aria-label="Ask my agent"><svg class="i"><use href="#ask"/></svg></span></div>
+      <div class="round paper sticker press down" title="Done by hand" aria-label="Done by hand"><svg class="i"><use href="#check"/></svg></div>
+      <div class="round go sticker dull" title="Run" aria-label="Run"><svg class="i fill"><use href="#play"/></svg></div>
+    </div>
+  </div>
+  <div class="box sticker" style="left:80%;width:380px">
+    <div class="top"><h2>Reply to Dana about the staging outage</h2><div class="whom"><span class="from">from</span><div class="who"><div class="face" style="background:var(--sky)"><svg><use href="#f4"/></svg></div>You</div></div></div>
+    <div class="acts">
+      <div class="round no sticker press down" title="Keep it" aria-label="Keep it"><svg class="i"><use href="#trash"/></svg></div>
+      <div class="mid"><p class="ask-once">Remove this task?</p></div>
+      <div class="round no sticker press" title="Remove it" aria-label="Remove it"><svg class="i"><use href="#trash"/></svg></div>
     </div>
   </div>
 </div>

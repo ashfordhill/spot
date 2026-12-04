@@ -22,7 +22,7 @@ export type Desk = {
   state: DeskState | null;
   /** Waiting tasks sent to me, oldest first. */
   inbox: Task[];
-  /** Tasks I sent, except withdrawn ones, newest first. */
+  /** Tasks I sent someone else, except withdrawn ones, newest first (my own are in the inbox). */
   sent: Task[];
   /** Every task heard of, by id: the run screen reads its task here. */
   tasks: Record<string, Task>;
@@ -223,7 +223,12 @@ export const useDesk = create<Desk>((set, get) => ({
     if (!me || (seen && task.updatedAt < seen)) return;
     set((desk) => ({
       inbox: place(desk.inbox, task, task.to === me && task.status === "waiting", false),
-      sent: place(desk.sent, task, task.from === me && task.status !== "withdrawn", true),
+      sent: place(
+        desk.sent,
+        task,
+        task.from === me && task.to !== me && task.status !== "withdrawn",
+        true,
+      ),
       tasks: { ...desk.tasks, [task.id]: task },
       seen: { ...desk.seen, [task.id]: task.updatedAt },
     }));

@@ -100,6 +100,7 @@ export const result = (more: Partial<TaskResult> = {}): TaskResult => ({
   note: "",
   inputs: [],
   inputsCut: false,
+  byHand: false,
   ...more,
 });
 
@@ -189,5 +190,8 @@ export const receipt = (more: Partial<Receipt> = {}): Receipt => ({
   files: [],
   summary: "Fixed.",
   note: "",
+  byHand: false,
+  sentBack: 0,
+  followUps: 0,
   ...more,
 });

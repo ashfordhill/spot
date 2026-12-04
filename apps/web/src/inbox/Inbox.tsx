@@ -1,11 +1,18 @@
-import type { Person, Task } from "@spot/core";
-import { IconChevronRight, IconEdit, IconPaperclip } from "@tabler/icons-react";
-import { type DragEvent, useState } from "react";
+import { doneMissing, type Person, type Task } from "@spot/core";
+import { IconChevronRight, IconEdit, IconPaperclip, IconPlus } from "@tabler/icons-react";
+import {
+  type ClipboardEvent,
+  type DragEvent,
+  type KeyboardEvent,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { api } from "../api.ts";
 import { when } from "../parts/ago.ts";
 import { Bar } from "../parts/Bar.tsx";
 import { Chip } from "../parts/Chip.tsx";
-import { Face, Who } from "../parts/Face.tsx";
+import { Face, Who, you } from "../parts/Face.tsx";
 import { I } from "../parts/Icon.tsx";
 import { Passed, passTargets, usePeople } from "../parts/Passed.tsx";
 import { ProofInside, proofChips } from "../parts/Proofs.tsx";
@@ -21,7 +28,13 @@ import { TaskBox } from "../taskbox/TaskBox.tsx";
  *
  * Passing it on (unit S13): a card can be picked up with the mouse. While it is dragged the bar
  * says "pass to" and shows the faces of everyone who may get it; dropping it on one passes it
- * there. The card leaves at once; a pass the hub refuses puts it back and says why.
+ * there. The card leaves at once; a pass the hub refuses puts it back and says why. A task of my
+ * own with no Definition of Done yet cannot be picked up: it is passed on only with one.
+ *
+ * The quick line (unit S19), above the list and always there: a task for myself in a line. Enter
+ * or the plus adds it with that title alone; several lines pasted add it at once, the first line
+ * its title and the rest its prompt. It lands at the bottom of the list, which scrolls to show it;
+ * its From says "You".
  */
 
 /** What a dragged card carries, so dropping it on anything that is not ours does nothing. */
@@ -41,6 +54,96 @@ export function receivedAt(task: Task, me: string | null | undefined): string {
       (event.kind === "passed" && event.text === me),
   );
   return reached?.at ?? task.createdAt;
+}
+
+/** The longest title a task has (the hub's `Title`). */
+const TITLE_MAX = 120;
+
+/** The first `max` UTF-16 units of `text`, never splitting a character in two. */
+function cut(text: string, max: number): string {
+  if (text.length <= max) return text;
+  const code = text.charCodeAt(max - 1);
+  return text.slice(0, code >= 0xd800 && code <= 0xdbff ? max - 1 : max);
+}
+
+/**
+ * A task for myself from what was typed or pasted in the quick line (unit S19): the first line
+ * that is not empty is its title, cut to 120 characters; the rest of that line goes to the top of
+ * the prompt, and the lines after it are the prompt as they came. Nothing but empty lines: null.
+ */
+export function quickTask(text: string): { title: string; prompt: string } | null {
+  const lines = text.split(/\r\n|\r|\n/);
+  const at = lines.findIndex((line) => line.trim() !== "");
+  if (at === -1) return null;
+  const first = (lines[at] ?? "").trim();
+  const title = cut(first, TITLE_MAX).trim();
+  const rest = first.slice(cut(first, TITLE_MAX).length).trim();
+  const body = [...(rest ? [rest] : []), ...lines.slice(at + 1)];
+  while (body.length > 0 && body[0]?.trim() === "") body.shift();
+  while (body.length > 0 && body.at(-1)?.trim() === "") body.pop();
+  return { title, prompt: body.join("\n") };
+}
+
+type QuickProps = {
+  /** Adds the task; a promise that fails says why. */
+  onAdd: (task: { title: string; prompt: string }) => Promise<void>;
+};
+
+/** The quick line: a task for myself, in a line. */
+function QuickLine({ onAdd }: QuickProps) {
+  const [text, setText] = useState("");
+  const field = useRef<HTMLInputElement>(null);
+
+  const add = (written: string) => {
+    const task = quickTask(written);
+    // The field empties at once, ready for the next; a task the desk refuses comes back to it.
+    setText("");
+    field.current?.focus();
+    if (!task) return;
+    onAdd(task).catch(() => setText((now) => (now === "" ? written : now)));
+  };
+  const enter = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+      event.preventDefault();
+      add(text);
+    }
+  };
+  // Several lines pasted (a line field would join them into one): the task is added at once, with
+  // what is already in the field where they went.
+  const paste = (event: ClipboardEvent<HTMLInputElement>) => {
+    const pasted = event.clipboardData.getData("text/plain");
+    if (!/[\r\n]/.test(pasted.trim())) return;
+    event.preventDefault();
+    const input = event.currentTarget;
+    const from = input.selectionStart ?? text.length;
+    const to = input.selectionEnd ?? text.length;
+    add(text.slice(0, from) + pasted + text.slice(to));
+  };
+
+  return (
+    <div className="quick">
+      <input
+        ref={field}
+        className="in"
+        type="text"
+        placeholder="A task for myself"
+        aria-label="A task for myself"
+        value={text}
+        onChange={(event) => setText(event.target.value)}
+        onKeyDown={enter}
+        onPaste={paste}
+      />
+      <button
+        type="button"
+        className="add press"
+        title="Add a task for myself"
+        aria-label="Add a task for myself"
+        onClick={() => add(text)}
+      >
+        <I of={IconPlus} />
+      </button>
+    </div>
+  );
 }
 
 function InboxDetails({ task }: { task: Task }) {
@@ -87,7 +190,8 @@ type CardProps = {
 };
 
 function InboxCard({ task, received, onOpen, onLift, onDrop, lifted }: CardProps) {
-  const sender = usePerson(task.from);
+  const me = useDesk((desk) => desk.state?.me?.id);
+  const sender = you(usePerson(task.from), me);
   const lift = (event: DragEvent) => {
     // Firefox starts a drag only with something to carry.
     event.dataTransfer?.setData(DRAGGED, task.id);
@@ -98,6 +202,7 @@ function InboxCard({ task, received, onOpen, onLift, onDrop, lifted }: CardProps
     <button
       type="button"
       className={lifted ? "task card sticker press lifted" : "task card sticker press"}
+      data-task={task.id}
       onClick={onOpen}
       draggable={onLift ? true : undefined}
       onDragStart={onLift ? lift : undefined}
@@ -200,7 +305,11 @@ export function Inbox() {
   const [over, setOver] = useState<string | null>(null);
   // Cards on their way to someone else: gone from here at once, back if the hub says no.
   const [leaving, setLeaving] = useState<string[]>([]);
+  // What went wrong last: a pass the hub refused, or a task for myself the desk could not add.
   const [refused, setRefused] = useState<string | null>(null);
+  // The task for myself just added: the list scrolls to it once it is there.
+  const [added, setAdded] = useState<string | null>(null);
+  const panel = useRef<HTMLDivElement>(null);
   const shown = inbox.filter((task) => !leaving.includes(task.id));
   // A task that leaves the inbox (run, sent back, passed on, withdrawn) closes its box.
   const open = shown.find((task) => task.id === openId) ?? null;
@@ -225,6 +334,33 @@ export function Inbox() {
     setDragged(null);
     setOver(null);
   };
+
+  const addMine = async (task: { title: string; prompt: string }) => {
+    if (!me) return;
+    setRefused(null);
+    try {
+      const sent = await api.send({
+        to: me,
+        title: task.title,
+        prompt: task.prompt,
+        done: { text: "", proofs: [] },
+        fileIds: [],
+      });
+      useDesk.getState().putTask(sent);
+      setAdded(sent.id);
+    } catch (error) {
+      setRefused(message(error));
+      throw error;
+    }
+  };
+
+  // The newest task is the last in the list: it is scrolled to once it shows.
+  useEffect(() => {
+    if (!added || !shown.some((task) => task.id === added)) return;
+    const card = panel.current?.querySelector<HTMLElement>(`[data-task="${added}"]`);
+    card?.scrollIntoView?.({ block: "nearest" });
+    setAdded(null);
+  }, [added, shown]);
 
   return (
     <div className="page inbox">
@@ -254,7 +390,8 @@ export function Inbox() {
           )
         }
       />
-      <div className="panel">
+      <QuickLine onAdd={addMine} />
+      <div className="panel" ref={panel}>
         {refused && <Slip>{refused}</Slip>}
         {waiting === 0 ? (
           <div className="task empty">
@@ -269,7 +406,8 @@ export function Inbox() {
               <span>Received</span>
             </div>
             {shown.map((task) => {
-              const anyone = passTargets(task, me, people).length > 0;
+              // A task of my own is passed on only with a Definition of Done.
+              const anyone = passTargets(task, me, people).length > 0 && !doneMissing(task);
               return (
                 <InboxCard
                   key={task.id}

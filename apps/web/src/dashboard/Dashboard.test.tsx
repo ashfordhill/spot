@@ -24,6 +24,8 @@ const handled = (more: Partial<Handled> = {}): Handled => ({
   what: "sent-back",
   to: null,
   reason: "Which flags? Name them.",
+  summary: null,
+  artifact: null,
   at: at(30),
   ...more,
 });
@@ -499,5 +501,113 @@ describe("the dashboard's badges", () => {
     expect(badgeOn("Old news")?.classList.contains("lands")).toBe(false);
     act(() => useDesk.getState().putRun({ ...going, state: "done" }));
     expect(badgeOn("Going")?.classList.contains("lands")).toBe(true);
+  });
+});
+
+describe("a task I did by hand (unit S19)", () => {
+  beforeEach(() => {
+    resetDesk(ash);
+    localStorage.clear();
+  });
+
+  const byHand = (more: Partial<Handled> = {}) =>
+    handled({
+      taskId: "t-hand",
+      title: "Merge the hotfix branch",
+      from: ash.id,
+      what: "by-hand",
+      reason: null,
+      summary: "Merged it after the review.",
+      artifact: { kind: "link", value: "https://git.example.test/shop-web/pull/482", ok: true },
+      ...more,
+    });
+
+  it("is a card in Done with the Done badge, and 'by hand' where a run's card names its agent", () => {
+    useDesk.setState({ state: deskState(ash, { handled: [byHand()] }) });
+    render(<Dashboard />);
+    const done = screen.getByRole("region", { name: "Done" });
+    const card = within(done).getByRole("button", { name: /Merge the hotfix branch/ });
+    expect(card.querySelector(".state")?.getAttribute("aria-label")).toBe("done by hand");
+    expect(card.querySelector(".state")?.className).toBe("state ok");
+    // A task of my own: from You.
+    expect(card.querySelector(".person-unit .name")?.textContent).toBe("You");
+    expect(card.querySelector(".two")?.textContent).toBe("Merged it after the review.");
+    expect([...card.querySelectorAll(".fact")].map((fact) => fact.textContent)).toEqual([
+      "by hand",
+    ]);
+    expect(within(card).getByRole("img", { name: "Done" }).className).toBe("badge done");
+    expect(card.className).toContain("over");
+  });
+
+  it("opens the small box: what I did, when, and its artifact", () => {
+    const record = byHand({ from: bob.id, at: new Date(2026, 11, 3, 14, 5).toISOString() });
+    useDesk.setState({ state: deskState(ash, { handled: [record] }) });
+    render(<Dashboard />);
+    fireEvent.click(screen.getByRole("button", { name: /Merge the hotfix branch/ }));
+    const box = screen.getByRole("dialog", { name: "Merge the hotfix branch" });
+    expect(box.querySelector(".whom")?.textContent).toBe("fromBob");
+    expect(within(box).getByText("I did it by hand")).toBeTruthy();
+    expect(within(box).getByRole("img", { name: "Done" })).toBeTruthy();
+    expect(box.querySelector("time")?.textContent).toBe("Dec 3, 2026, 2:05 PM");
+    expect(within(box).getByText("What I did")).toBeTruthy();
+    expect(within(box).getByText("Merged it after the review.")).toBeTruthy();
+    const artifact = within(box).getByRole("link", { name: "link" });
+    expect(artifact.getAttribute("href")).toBe("https://git.example.test/shop-web/pull/482");
+    expect(within(box).getByText("https://git.example.test/shop-web/pull/482")).toBeTruthy();
+    expect(within(box).queryByText("Why?")).toBeNull();
+    expect(box.querySelectorAll("input, textarea")).toHaveLength(0);
+  });
+
+  it("a file as its artifact opens as an attachment does, by its name", () => {
+    const record = byHand({
+      summary: "",
+      artifact: { kind: "file", value: "f-1", ok: true, name: "merged.png" },
+    });
+    useDesk.setState({ state: deskState(ash, { handled: [record] }) });
+    render(<Dashboard />);
+    fireEvent.click(screen.getByRole("button", { name: /Merge the hotfix branch/ }));
+    const box = screen.getByRole("dialog");
+    expect(within(box).getByRole("link", { name: "file" }).getAttribute("href")).toBe(
+      "/api/files/f-1",
+    );
+    expect(within(box).getByText("merged.png")).toBeTruthy();
+  });
+});
+
+describe("how often a task was sent back, on a card (unit S19)", () => {
+  beforeEach(() => {
+    resetDesk(ash);
+    localStorage.clear();
+  });
+
+  const backs = (count: number) =>
+    Array.from({ length: count }, (_, n) => ({
+      at: at(n),
+      by: ash.id,
+      kind: "rejected" as const,
+      text: "Which one?",
+    }));
+
+  it("is a dim chip, 'sent back ×2', from two times on, on a Large card and a List row", () => {
+    const twice = run({ taskId: "t-2", title: "Twice", state: "done", endedAt: at(5) });
+    const once = run({ taskId: "t-1", title: "Once", state: "done", endedAt: at(4) });
+    useDesk.setState({
+      runs: [twice, once],
+      tasks: {
+        "t-2": task({ id: "t-2", status: "done", events: backs(2) }),
+        "t-1": task({ id: "t-1", status: "done", events: backs(1) }),
+      },
+    });
+    render(<Dashboard />);
+    const facts = (name: RegExp) =>
+      [...screen.getByRole("button", { name }).querySelectorAll(".fact")].map((f) => f.textContent);
+    expect(facts(/Twice/)).toContain("sent back ×2");
+    expect(facts(/Once/).some((fact) => fact?.startsWith("sent back"))).toBe(false);
+
+    fireEvent.click(screen.getByRole("button", { name: "List" }));
+    const row = screen.getByRole("button", { name: /Twice/ });
+    expect(row.className).toContain("strip");
+    expect(row.querySelector(".two .fact")?.textContent).toBe("sent back ×2");
+    expect(screen.getByRole("button", { name: /Once/ }).querySelector(".two .fact")).toBeNull();
   });
 });

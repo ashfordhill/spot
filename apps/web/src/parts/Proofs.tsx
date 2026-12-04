@@ -7,6 +7,7 @@ import {
   type TablerIcon,
 } from "@tabler/icons-react";
 import { api } from "../api.ts";
+import { Chip } from "./Chip.tsx";
 import { I } from "./Icon.tsx";
 
 /* The four proofs of The Definition of Done: their icons, words and names (design section 8). */
@@ -52,4 +53,30 @@ export function proofRows(kinds: ProofKind[], given: Proof[]): Proof[] {
       const mine = given.filter((proof) => proof.kind === chip.kind);
       return mine.length > 0 ? mine : [{ kind: chip.kind, value: "", ok: false }];
     });
+}
+
+/** A proof handed back: a chip that opens the pull request, link or file; yellow if not met. */
+export function ProofLink({ proof }: { proof: Proof }) {
+  const chip = proofChip(proof.kind);
+  const href = proofHref(proof);
+  const tone = proof.ok ? "mint" : "yellow";
+  if (!href) {
+    return (
+      <Chip tone={tone} label={chip.label}>
+        <ProofInside chip={chip} />
+      </Chip>
+    );
+  }
+  return (
+    <a
+      className={`chip ${tone} press`}
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      title={proof.value}
+      aria-label={chip.label}
+    >
+      <ProofInside chip={chip} />
+    </a>
+  );
 }

@@ -8,7 +8,7 @@ import {
   IconReceipt,
   IconX,
 } from "@tabler/icons-react";
-import { useEffect, useId, useState } from "react";
+import { Fragment, useEffect, useId, useState } from "react";
 import { api } from "../api.ts";
 import { usePerson } from "../store.ts";
 import { duration, money, thousands, when } from "./ago.ts";
@@ -41,14 +41,40 @@ export type Bill = {
   usage: Usage;
   proofs: Proof[];
   costUsd: number | null;
+  /** Finished by hand (unit S19): no agent, no run's numbers; what was done is said instead. */
+  byHand?: boolean;
+  /** What was done, said on a receipt of a task done by hand. */
+  summary?: string;
+  /** The counts (unit S19): how often the task was sent back, and its run's follow-ups. */
+  sentBack?: number;
+  followUps?: number;
 };
 
 export type ReceiptLine = { label: string; value: string };
 
 const NONE = "-";
 
-/** The lines between the first two rules, as they read. */
+/**
+ * The lines between the first two rules, as they read: the run's (a task done by hand has none but
+ * "Done by hand"), then the counts.
+ */
 export function receiptLines(bill: Bill): ReceiptLine[] {
+  const counts = countLines(bill);
+  if (bill.byHand) return [{ label: "Done by hand", value: "" }, ...counts];
+  return [...runLines(bill), ...counts];
+}
+
+/** The counts (unit S19): "Sent back" and "Follow-ups", each a number; none when not given. */
+export function countLines(bill: Bill): ReceiptLine[] {
+  if (bill.sentBack === undefined || bill.followUps === undefined) return [];
+  return [
+    { label: "Sent back", value: thousands(bill.sentBack) },
+    { label: "Follow-ups", value: thousands(bill.followUps) },
+  ];
+}
+
+/** What the run took: the agent and model, the times, turns and tokens. */
+function runLines(bill: Bill): ReceiptLine[] {
   const { usage } = bill;
   // A run always has a turn: none means the run was kept before Spot measured it.
   const measured = usage.turns > 0;
@@ -211,9 +237,18 @@ export function Numbers({ bill, badge = null, note = null }: NumbersProps) {
         </p>
         {bill.endedAt && <div className="when">{when(bill.endedAt, true)}</div>}
         <div className="rule" />
-        {receiptLines(bill).map((line) => (
-          <Fact key={line.label} {...line} />
-        ))}
+        {receiptLines(bill).map((line) =>
+          line.label === "Done by hand" ? (
+            <Fragment key={line.label}>
+              <div className="line by-hand">
+                <span className="k">Done by hand</span>
+              </div>
+              {bill.summary && <p className="what-done">{bill.summary}</p>}
+            </Fragment>
+          ) : (
+            <Fact key={line.label} {...line} />
+          ),
+        )}
         {(proofs.length > 0 || files.length > 0) && <div className="rule" />}
         {proofs.map((proof) => {
           const chip = proofChip(proof.kind);
@@ -279,6 +314,10 @@ export const billOf = (receipt: Receipt): Bill => ({
   usage: receipt.usage,
   proofs: receipt.proofs,
   costUsd: receipt.costUsd,
+  byHand: receipt.byHand,
+  summary: receipt.summary,
+  sentBack: receipt.sentBack,
+  followUps: receipt.followUps,
 });
 
 // ── what the agent was given ────────────────────────────────────────────────
@@ -306,7 +345,8 @@ const inputHeads: Record<InputKind, string> = {
 
 /**
  * The entries, in order of time: the prompt as sent and as run (one entry, "Prompt, run as sent",
- * when the receiver ran it as it was sent), then each input.
+ * when the receiver ran it as it was sent), then each input. A task done by hand had no run: only
+ * the prompt as sent.
  */
 export function givenEntries(receipt: Receipt): GivenEntry[] {
   const { sent, run } = receipt.prompts;
@@ -319,9 +359,11 @@ export function givenEntries(receipt: Receipt): GivenEntry[] {
     text: given.text,
   });
   const entries =
-    sent.text === run.text
-      ? [prompt("prompt", "Prompt, run as sent", sent)]
-      : [prompt("sent", "Prompt as sent", sent), prompt("run", "Prompt as run", run)];
+    run === null
+      ? [prompt("sent", "Prompt as sent", sent)]
+      : sent.text === run.text
+        ? [prompt("prompt", "Prompt, run as sent", sent)]
+        : [prompt("sent", "Prompt as sent", sent), prompt("run", "Prompt as run", run)];
   receipt.inputs.forEach((input, i) => {
     const typed = input.kind === "message" || input.kind === "answer";
     entries.push({
@@ -364,13 +406,16 @@ function Entry({ entry, prompt }: { entry: GivenEntry; prompt: boolean }) {
   );
 }
 
-/** What the agent was given: the prompts, then the inputs; a dim line when some were not kept. */
+/**
+ * What the agent was given: the prompts, then the inputs; a dim line when some were not kept. A
+ * task done by hand had no agent: what was asked, the prompt as sent.
+ */
 export function Given({ receipt }: { receipt: Receipt }) {
   const head = useId();
   return (
     <section className="given" aria-labelledby={head}>
       <h3 id={head} className="cap">
-        What the agent was given
+        {receipt.byHand ? "What was asked" : "What the agent was given"}
       </h3>
       <ol className="entries">
         {givenEntries(receipt).map((entry) => (

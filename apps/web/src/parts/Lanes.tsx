@@ -47,6 +47,8 @@ export type Shown = {
   time: CardTime;
   /** Done: the card is dimmed. */
   over: boolean;
+  /** How many times the task was sent back (unit S19): a chip says so from 2. */
+  sentBack?: number;
   /** The outcome badge, and whether it comes down now. */
   badge?: { kind: BadgeKind; to?: Person | null; lands: boolean; onLanded: () => void } | null;
   open: () => void;
@@ -61,7 +63,11 @@ export function timeOf(time: CardTime, now: number): string | null {
   return "running" in time ? runningFor(time.running, now) : duration(time.worked);
 }
 
-/** The facts under a Large card, in order: the agent, the cost, the time. */
+/** The chip of a task sent back twice or more (unit S19), or null: none for 0 or 1. */
+export const sentBackChip = (count: number | undefined): string | null =>
+  count !== undefined && count >= 2 ? `sent back ×${count}` : null;
+
+/** The facts under a Large card, in order: the agent, the cost, the time, how often sent back. */
 export function facts(item: Shown, now: number): string[] {
   return factsOf(item, now).map(([, text]) => text);
 }
@@ -71,6 +77,7 @@ function factsOf(item: Shown, now: number): [string, string][] {
     ["agent", item.agent],
     ["cost", dollars(item.cost)],
     ["time", timeOf(item.time, now)],
+    ["sent-back", sentBackChip(item.sentBack)],
   ];
   return all.filter((fact): fact is [string, string] => Boolean(fact[1]));
 }
@@ -159,6 +166,7 @@ function Square({ item }: { item: Shown }) {
 
 function Row({ item, runs, now }: { item: Shown; runs: boolean; now: number }) {
   const cost = dollars(item.cost);
+  const back = sentBackChip(item.sentBack);
   return (
     <button
       type="button"
@@ -170,6 +178,7 @@ function Row({ item, runs, now }: { item: Shown; runs: boolean; now: number }) {
         {item.title}
       </span>
       <span className="two" title={item.line || undefined}>
+        {back && <span className="fact">{back}</span>}
         {item.line}
       </span>
       <span className="person">
