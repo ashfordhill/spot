@@ -89,8 +89,8 @@ What is under the bar fills the window, at any size.
   holds anything), Running, Finished.
 - **Sent**: what you sent, in four lanes: Sent back, Waiting, Running, Finished. "Send a task" on
   the bar opens the box to write one.
-- **Settings**: three columns on a wide window (You and Hub; Agent; Folders and Plugins), two on a
-  middling one (You, Hub and Agent; Folders and Plugins), one on a narrow one.
+- **Settings**: three columns on a wide window (You, Theme and Hub; Agent; Folders and Plugins),
+  two on a middling one (You, Theme, Hub and Agent; Folders and Plugins), one on a narrow one.
 
 The Dashboard and Sent each have a view switch on the bar, and each keeps its own choice:
 **Large** (the default: the lanes side by side filling the window, each card saying what matters
@@ -171,10 +171,12 @@ The desk opens on Settings with the Hub well: write the hub's address, the invit
 (1 to 24 characters, not taken on the hub), and press Join. The inbox opens. A desk joins one hub;
 to join another, start a desk with another `SPOT_HOME`.
 
-Once joined, Settings has five wells:
+Once joined, Settings has six wells:
 
 - **You**: your face, your name (saved when you leave the field), seven colours for the circle
   behind the face, and the dice, which draws a new face. Everyone sees the change at once.
+- **Theme**: the moon (Dark, the default) or the sun (Light); it changes at once and this browser
+  keeps it (localStorage `spot.theme`), plugin pages too.
 - **Hub**: the hub's address; the dot is mint while the desk reaches it, red while it does not.
 - **Agent**, **Folders**, **Plugins**: below.
 

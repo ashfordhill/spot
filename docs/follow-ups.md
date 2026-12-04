@@ -278,3 +278,36 @@ them, would make the row taller than the bar: it overhangs the bar now by 8px ea
 In the sender's box the receipt keeps its 360px and stands in the middle, under slots as wide as
 the box (514px). Wide, its labels and numbers would be far apart; as it is, it reads as a slip of
 its own. Left as the redesign drew it.
+
+## 34. Ink outlines on the dark (unit S15)
+
+In the dark theme a sticker that stands on a well, not on the desk or a card, loses its ink outline
+against the dark: what I asked in the ask panel (lilac), the "use" and note squares, the receipt's
+save button when dull, the Join button while dull. The fills keep them readable, and the first look
+had the same; a `--line-dim` outline for stickers inside wells would show the edge if wanted.
+
+## 35. The theme before joining (unit S15)
+
+Before the desk has joined, Settings shows the Hub well alone (design section 8), so the Theme well
+comes only once joined. Someone who wants Light from the first screen can join first, or the Theme
+well could stand under the Hub well there too.
+
+## 36. The receipt as a well in the sender's box (unit S15)
+
+S15 makes the receipt a well (dark fill, the dim line, light words, the mono font). On a run's
+screen it stands on the desk like the log; in the sender's box it is a dark slip inside the --card
+box, the one dark thing there. It reads well; if it looks heavy, a paper slip (as the first look's
+receipt was) is one rule in `design/dark.css` (`.receipt .paper`). S17 turns the receipt into a
+pop-up, which may settle it.
+
+## 37. A plugin page on its own that does not import /spot-client.js (unit S15)
+
+The plugin screen puts the theme on its page, and /spot-client.js does from inside the page. A page
+that does neither and is opened outside Spot's frame shows the default, dark, whatever the person
+chose. Tally imports the client.
+
+## 38. The mock's own dark rules (unit S15)
+
+`design/mockup.html` links `design/dark.css`, as the app does, but some of its static markup is its
+own (the inbox's `.panel`, titles as `h3`, fields as `div.in`, `.sticker.dull`), so a short block of
+dark rules after the link serves those. A screen added to the mock in the app's markup needs none.

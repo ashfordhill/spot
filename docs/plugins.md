@@ -48,8 +48,18 @@ ones as they were added.
 none) below Inbox, Dashboard and Sent, and a screen at `#/plugin/<id>`: the page in a frame that
 fills the main area. The page is served by the desk, from the desk's own address, so it can call
 the whole desk API with `fetch`, or through `/spot-client.js` (below). Link `/spot-tokens.css` to
-look like Spot: it holds Spot's colours, shapes, `.sticker`, `.well`, `.press` and native sans-serif and monospace font stacks.
-The tile shows while the plugin is on and has no error.
+look like Spot: it holds Spot's colours, shapes, `.sticker`, `.well`, `.press` and type, in both
+themes, with the dark theme's two fonts inside it. The tile shows while the plugin is on and has no
+error.
+
+**The theme.** Spot has two themes, dark (the default) and light, set by `data-theme` on `<html>`
+and read by the tokens: `var(--card)`, `var(--text)` and the rest are each theme's own. A plugin's
+page follows the person's choice: the plugin screen puts the same `data-theme` on the page's
+`<html>` when the page loads and whenever the person changes the theme in Settings, and importing
+`/spot-client.js` does the same from inside the page (the theme is kept in localStorage
+`spot.theme`, which the page shares; anything but `"light"` is dark), so a page opened on its own
+follows too. Read colours from the tokens and the page is right in both; rules that only one theme
+needs go under `[data-theme="dark"]` or `[data-theme="light"]`, as Tally's do.
 
 **`main`**: an ES module the desk imports when it starts and when the plugin is switched on. It
 exports `activate(spot)`, which may be async (the desk waits up to 10 s for it), and may export
@@ -93,6 +103,7 @@ A small module the desk serves for a plugin's page:
 | `spot.post(path, body)`, `spot.patch(path, body)` | POST and PATCH with a JSON body. |
 | `spot.on(event, fn)` | Follows the desk's event stream; `fn(data)` for each event of that name. Returns a function that stops it (the stream closes with the last one). |
 | `spot.tokens` | The address of the tokens stylesheet, `/spot-tokens.css`. |
+| (on import) | Puts the person's theme on the page's `<html data-theme>` and follows a change (above). |
 | `spot.face(avatar)` | A person's face, drawn as the screens draw it: the inside of a 40×40 `<svg>` (put it in an `<svg viewBox="0 0 40 40">` on a circle of `var(--<avatar.colour>)`). |
 
 Each request answers the desk's JSON (nothing for 204, a `Blob` for bytes) and throws an `Error`
@@ -156,7 +167,7 @@ Other answers from the hub (401, 413) are passed on as they came.
 | `DELETE /api/plugins/:id` | | 204: an added plugin removed |
 | `GET /api/events` | | server-sent events (below) |
 | `GET /spot-client.js` | | the module above |
-| `GET /spot-tokens.css` | | Shared colors, surfaces, and native typography |
+| `GET /spot-tokens.css` | | Spot's tokens, both themes, and the dark theme's fonts |
 | `GET /plugins/<id>/<file>` | | one of the plugin's files |
 | `/plugins/<id>/api/<path>` | | the plugin's own routes, while it is on |
 
@@ -318,6 +329,9 @@ export function activate(spot) {
 ```
 
 **`view/index.html`** links the desk's shared stylesheet and uses a responsive grid for the people on the hub.
+**`view/tally.css`** takes its colours from the tokens, so it serves both themes; in the dark one
+(rules under `[data-theme="dark"]`) its head is a well and each card a sticker with ink words, the
+count on a paper chip and the cost on a mint one.
 
 **`view/tally.js`** imports `spot` from `/spot-client.js`, reads `/plugins/tally/api/totals`, and
 draws one card for each row with the face (`spot.face(person.avatar)` on a circle of the

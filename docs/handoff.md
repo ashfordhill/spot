@@ -1178,3 +1178,104 @@ For the next person
 - Playwright's headless Chromium hides scrollbars; `ignoreDefaultArgs: ["--hide-scrollbars"]` shows
   them as the owner's browser does.
 - Open: question 5 (badge or stamp), follow-ups 13 to 33.
+
+## 2026-12-03 · S15: a dark theme by default
+
+What changed
+- `design/tokens.css`: the dark tokens at `:root` (the first look's values; the redesign's names
+  as the brief started them) and the light ones at `:root[data-theme="light"]` (the redesign's,
+  unchanged), each with its `color-scheme`. The shared rules (`.sticker`, `.press`, the focus ring,
+  scroll bars) are written once for each theme under `:where(…)`, so the light ones weigh what they
+  did and the light theme draws exactly as at f8dc0cb; the dark ones serve anything but light (a
+  page with no `data-theme` is dark). The dark desk has the dots, weight 600, no drawn-in bold.
+- `design/dark.css` (new; the app keeps an exact copy, `apps/web/src/theme/dark.css`, compared by a
+  test and left out of Biome as the tokens copy is): the first look's stickers and wells on every
+  part of the redesigned screens, every rule under `[data-theme="dark"]`. app.css is unchanged: it
+  lays out both themes and paints the light one.
+- The rail in the dark: a `--rail` sticker in the redesign's place; the owner's icons
+  (`design/icons/dark/`, from 4f0139c) on light tiles, mint for the screen you are on, names in
+  Lilita; the spot as the mark; the spot on a tile's corner. Icons now sit in `icons/dark/` and
+  `icons/light/`, in `design/` and in `apps/web/src/`; `icons/index.tsx` exports `icons[theme]`.
+- Choosing: a script in `apps/web/index.html`'s head (`<html data-theme="dark">`, then
+  `spot.theme`); `theme/theme.ts` (`themeOf`, `storedTheme`, `setTheme`, `startTheme`, `useTheme`;
+  another window's change is followed through `storage`); Settings' Theme well after You (moon and
+  sun chips, the permission's control, now `Choice`); the rail and `PluginScreen` read the theme.
+- Plugin pages: `PluginScreen` puts `data-theme` on the page's `<html>` on load and on each change;
+  `/spot-client.js` does the same on import and follows `storage`; `/spot-tokens.css` carries the
+  dark theme's two fonts again (`page.ts` as at 4f0139c); Tally's dark rules in `tally.css`.
+- Dependencies: `@fontsource/lilita-one`, `@fontsource-variable/nunito`,
+  `@fontsource-variable/jetbrains-mono` (5.3.0, as at 4f0139c) back in the web app, imported in
+  `main.tsx`; the first two back in the desk too, for `/spot-tokens.css` (a plugin page's type in the
+  dark). `design/fonts/` holds fontsource's three files for the mock.
+- The mock (`cd13112`, with the app): dark by default, a switch at its top (`?theme=light` opens the
+  light one), `dark.css` linked, both icon sets on every tile, a short block for its own markup,
+  Theme in Settings (`74ffc43`). In the light theme it is as it was but for that well.
+- Docs: design sections 3, 8 (two themes; the light sidebar; Theme; icons), 9 and 12; AGENTS.md's
+  look in two lines (and "no themes beyond the two"); the guide; `docs/plugins.md` (the theme);
+  follow-ups 34 to 38; 30 pictures under 2026-12-03 (`dcbde3a`).
+
+How it was checked
+- `pnpm check`: Biome clean, type checks, 556 unit tests (545 before; new: dark with nothing stored
+  and with anything but "light", the head script run from `index.html` by the same rule, a choice
+  shown at once and remembered, another window followed; Settings' Theme radios and that nothing
+  goes to the desk; the rail's icons for each theme; a plugin page given the theme on load and
+  following a change; `/spot-client.js` setting and following it; the copies of `dark.css` and both
+  icon sets; the two token blocks over the same names; `dark.css` all scoped, nothing see-through).
+- `pnpm test:e2e`: 26 passed. New `theme.spec.ts`: dark and its desk colour, Light in Settings at
+  once with no load, still Light after a reload, back to Dark. `window.spec.ts` now measures the bar
+  from the rail's place (its box plus its margin), as the dark rail stands 14px in.
+- `pnpm --filter @spot/web build`: built.
+- Light, before anything changed: every screen at 1440×900 on `pnpm demo --ports 4530,4531,4532
+  --home /tmp/spot-s15` (and `--empty`). After: the same screens in Light compared pixel by pixel in
+  Chromium: only clock times differ, and Settings has the Theme well. At 1100×700 and 420×800 the
+  same against f8dc0cb's own build (unpacked under /tmp, served by my demo): the same result.
+- Dark, by mouse at 1440×900, 1100×700 and 420×800, every picture looked at: the inbox, the box,
+  the ask panel (the scripted agent answering), the folder picker, sending back, passing on by drag
+  and by button, a new task, revise, the Dashboard and Sent in each view, a run in each state, the
+  receipt on a run and in the sender's box, Settings, Tally, the empty screens, Settings before
+  joining (a lone desk on 4531). A card lifts 1px under the mouse and sinks 3px onto its shadow when
+  pressed; the keyboard's ring is the lilac line; no element has a hand cursor; no console error.
+  The mock photographed screen by screen in both themes. Everything I started is stopped; only the
+  owner's demo is on 4500, 4510 and 4511.
+
+Decided here (the brief said nothing, or what I saw)
+- `dark.css` lives in `design/` (the look is decided there) and is copied, so the mock and the app
+  share one dark skin. Its rules sit after app.css and outweigh it; where app.css changes a size for
+  a narrow window, `dark.css` repeats it (a run's title, the ask field, the compact inbox's time).
+- No token value was changed after looking. `--danger` (#ff8a8a) and `--success` are words on the
+  dark only; on every pastel the words are ink.
+- The rail stands 14px from the window's edges in the same 216px place (188px wide; 48px under
+  700px, 6px in), so nothing right of it moves. Tiles: 38px paper tiles with 28px icons, the chosen
+  one mint and its row `--rail-active`; Settings is the first look's quiet tile.
+- Page heads are wells with room inside (14px by 18px), so what is under them sits about 30px lower
+  than in Light; widths and every other place are the light theme's. A run's bar stays on the desk,
+  bare, as the first look had it.
+- The shade is a solid `--well`, the folder picker's too: the task box behind the picker is hidden
+  while choosing.
+- Inbox rows are rows of the well: `--rail` under the mouse, no lift; a row being dragged goes
+  `--panel` with dim words. Lanes keep the redesign's dots for Running and Finished (in an ink
+  ring); Needs you has the spot; counts are small paper pills.
+- Round buttons are circles; chips carry the small drop and sink onto it; a checked or pressed chip
+  and the pressed round button are sky (as the first look's chosen permission and proof chips);
+  anything dull is `--card-dim` with ink.
+- The badge, in the dark, is the first look's stamp at the badge's place and size: mint or red, the
+  ink outline doubled, capitals in Lilita, turned -6°, coming down from 2.2× once. Question 5 (badge
+  or stamp) stays the owner's.
+- "from", "to" and "via" are Lilita in `--hand`, turned -8° (the sketch's "from"); "pass to" and the
+  receipt's "from" are in `--line`, as `--hand` does not read on the dark.
+- The receipt is a well (the brief's list), lines in JetBrains Mono, its title and cost in Lilita
+  (follow-up 36). The mock's fonts are fontsource's files, as the app's are.
+- `/spot-client.js` gets no new member; a page reads the theme from its `<html>`.
+
+For the next person (S16 on)
+- Everything visible must be right in both themes: Settings' Theme, or localStorage `spot.theme`
+  = "light" (my screenshot script sets it with an init script).
+- Change the dark skin in `design/dark.css`, then copy it to `apps/web/src/theme/dark.css`; keep it
+  in Biome's format (format a copy under /tmp with `biome format`, the folder is not linted).
+- A new screen in the mock: use the app's markup and the dark theme comes from `dark.css`.
+- `/spot-tokens.css` is read once when the desk starts (fonts inside): restart a desk to see tokens
+  changes in a plugin.
+- My scripts are in `/tmp/s15/drive/` (`lib.mjs` opens Chromium with a theme and scale,
+  `shoot.mjs` every screen, `empty.mjs`, `join.mjs`, `mock.mjs`, `diff.mjs` a pixel diff in the
+  browser, `press.mjs`, `stop.sh` stops only my demo), not in the repository.
+- Open: follow-ups 13 to 38, question 5.

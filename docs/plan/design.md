@@ -54,8 +54,9 @@ Versions to pin (the same as the owner's other repositories): pnpm 12.16.1, Node
 typescript 7.0.2, @biomejs/biome 2.5.15, vitest 5.0.0, @playwright/test 1.63.0, @types/node 24.19.2,
 tsx 4.23.15, fastify 5.12.7, zod 4.5.4, react 19.2.8, react-dom 19.2.8, @types/react 19.2.18,
 @types/react-dom 19.2.7, vite 8.2.2, @vitejs/plugin-react 6.1.1, @testing-library/react 16.3.3,
-jsdom 29.1.1, zustand 5.0.15, and @tabler/icons-react 3.46.0. The interface uses the system sans
-and monospace font stacks. The database is
+jsdom 29.1.1, zustand 5.0.15, and @tabler/icons-react 3.46.0. The dark theme's type (section 8)
+comes from @fontsource/lilita-one, @fontsource-variable/nunito and @fontsource-variable/jetbrains-mono,
+each 5.3.0; the light theme uses the system sans and monospace font stacks. The database is
 Node's built-in `node:sqlite` (`DatabaseSync`): no database package, no Docker.
 
 Tooling is copied in shape from `/home/ash/github/munkee` (read-only reference):
@@ -422,12 +423,39 @@ question. Later questions resume the same session. The transcript is kept in `as
 ## 8. The screens
 
 Follow `design/mockup.html` for the current screen examples and `design/tokens.css` for the
-palette and typography. Spot uses a cool light workspace, white task surfaces, slate text and
-an indigo accent. The app's routes are `#/inbox`, `#/dashboard`, `#/run/<id>`, `#/sent`,
+palette and typography. The app's routes are `#/inbox`, `#/dashboard`, `#/run/<id>`, `#/sent`,
 `#/settings` and `#/plugin/<id>`. It opens on `#/inbox`, or on `#/settings` when the desk has
 not joined a hub.
 
-**Sidebar.** The navy sidebar is 216px wide with the Spot mark and name. Inbox, Dashboard and
+**Two themes** (unit S15). Spot has two looks on one layout; every screen, word and control is the
+same in both, only the paint differs. `<html data-theme="dark">` or `"light"`:
+
+- *Dark*, the default: the first look's skin (the owner's sketch) on this layout. Two families of
+  surface and nothing else: *stickers* (one solid pastel fill, the ink outline, ink words, the hard
+  ink shadow: cards, the task box and the folder picker with paper slots inside, state tiles,
+  chips, badges, buttons, the view switch, faces, the slips on a run's screen) and *wells* (a dark
+  fill with the dim line and light words: the dotted desk, each screen's head, the inbox's table,
+  the lanes, the log, the say field, Settings' sections, the receipt, the shade behind a box, solid).
+  The rail is a `--rail` sticker standing in the same 216px place, 14px from the window's edges;
+  each screen's icon (the owner's, `design/icons/dark/`) sits on its own light tile, mint for the
+  screen you are on, with its name beside it; the mark at the top is the spot itself; the spot
+  sits on a tile's corner (the inbox's in the gap of its icon). Type: Lilita One for screen names,
+  task titles, lane names, box headings and button words; Nunito for the rest; JetBrains Mono for
+  the log and the receipt's lines. Anything pressed moves down onto its shadow; orange is the spot
+  alone; nothing is see-through, no gradient but the desk's dots, no blur, no soft shadow; the
+  keyboard's place is the lilac line on the dark, ink inside a sticker.
+- *Light*: the redesigned workspace of 2026-12-03 as it was: a cool light workspace, white task
+  surfaces, slate text, an indigo accent, the navy sidebar described below, the system's type and
+  the line icons of `design/icons/light/`.
+
+`design/tokens.css` holds both sets of tokens (`:root` dark, `:root[data-theme="light"]` light) and
+the shared rules; `design/dark.css` paints the dark theme (every rule under `[data-theme="dark"]`);
+the web app keeps exact copies of both. A script in the head of `index.html` sets the theme from
+localStorage `spot.theme` before the first paint (anything but "light" is dark). Settings' Theme
+well changes it at once and remembers it in that browser; other windows of the desk, plugin pages
+included, follow.
+
+**Sidebar** (as the light theme draws it; the dark one is above). The navy sidebar is 216px wide with the Spot mark and name. Inbox, Dashboard and
 Sent come first, followed by labeled plugins with views. Settings sits at the bottom. The
 selected screen has an indigo-tinted background. A small signal dot appears at the right of
 Inbox, Dashboard and Sent when its signal is above zero. A dot beats for the first 10 seconds
@@ -435,7 +463,7 @@ after its signal increases. Below 700px the sidebar uses a 60px icon layout with
 labels.
 
 **The page area.** Inbox, Dashboard, Sent and Settings start with a page heading and any
-screen controls. Workspace headings use the system sans in 30px. Inbox, Dashboard and Sent
+screen controls. Workspace headings are 30px (the title font). Inbox, Dashboard and Sent
 have a short description beneath the heading. Controls sit at the right when there is room.
 The page inset is 32px and narrows to 14px in the compact layout. A run and a plugin supply
 their own content above their pages.
@@ -584,6 +612,9 @@ filling the page area's width: in three columns from a page area of 1300px (You 
 Folders and Plugins), in two from 860px (You, Hub and Agent; Folders and Plugins); narrower, one
 column of 520px at most, centred (as is the Hub well alone, before joining):
 - *You*: the face (large), the name field, seven colour dots, a dice button that draws a new face.
+- *Theme* (S15): two choices, Dark (`IconMoon`) and Light (`IconSun`), drawn as the permission's
+  chips; the one shown is checked. Once joined, it stands after You (You, Theme and Hub in the first
+  column).
 - *Hub*: the address, a dot (mint when connected, red when not). Before joining: address, invite
   and name fields and a join button.
 - *Agent*: a tile for each agent (dimmed with the reason when not installed), the model (a
@@ -607,8 +638,9 @@ same seed, so everyone sees the same face for a person:
 The face sits in a circle filled with the avatar's colour token. A new person's
 seed is their name; their colour is picked from the seven by the same hash.
 
-**Icons.** The Spot mark and sidebar line icons are in `design/icons/*.svg`. Every other icon comes
-from `@tabler/icons-react` at `stroke={2.4}`:
+**Icons.** The Spot mark and the rail's icons are in `design/icons/dark/*.svg` (the owner's, drawn
+on their tiles in the dark theme; the mark is the spot) and `design/icons/light/*.svg` (the light
+theme's line icons). Every other icon comes from `@tabler/icons-react` at `stroke={2.4}`:
 
 | Use | Icon |
 | --- | --- |
@@ -637,6 +669,7 @@ from `@tabler/icons-react` at `stroke={2.4}`:
 | failed | `IconAlertTriangle` |
 | needs permission | `IconKey` |
 | new face | `IconDice5` |
+| theme: dark, light | `IconMoon`, `IconSun` |
 | a plugin with no icon | `IconPuzzle` |
 | view: Large, Thumbnails, List | `IconLayoutGrid`, `IconGridDots`, `IconListDetails` |
 
@@ -656,7 +689,10 @@ A plugin is a folder with `spot-plugin.json`:
   whole desk API. `/spot-client.js` is a small module that wraps it:
   `import { spot } from "/spot-client.js"` then `spot.get(path)`, `spot.post(path, body)`,
   `spot.patch(path, body)`, `spot.del(path)`, `spot.on(event, fn)` (the event stream), and
-  `spot.tokens` (the address of the tokens stylesheet, so a plugin can look like Spot).
+  `spot.tokens` (the address of the tokens stylesheet, so a plugin can look like Spot). A plugin's
+  page follows the theme: the plugin screen puts the same `data-theme` on the page's `<html>` when
+  it loads and when the person changes it, and importing `/spot-client.js` does the same from inside
+  the page; `/spot-tokens.css` carries both themes and the dark theme's two fonts.
 - `main`: an ES module the desk imports when it starts and when the plugin is switched on. It
   exports `activate(spot)` and may export `deactivate()`. Here `spot` is:
   - `spot.api(method, path, body)`: the desk API, called in-process, same routes and results.
@@ -826,3 +862,20 @@ Looked at again in the redesigned workspace (unit S14, `docs/plan/look-review-3.
 - The faces to drop a card on stand right after the screen's name, named, the one under the card
   with the focus ring; the box's top keeps the person and "via" together under a long title.
 - The big stamp the owner liked, or the redesign's badge: question 5 in `look-questions.md`.
+
+### A dark theme by default, 2026-12-03 (unit S15)
+
+The owner looked at the redesigned workspace that evening and said:
+
+> "I think the app is looking a little too generic again and we should have a dark theme by
+> default."
+
+What was done (section 8 says the whole of it):
+
+- Two themes on the one layout: dark, the default, is the first look's skin (stickers and wells,
+  the dotted desk, the owner's rail icons on their tiles, Lilita One, Nunito and JetBrains Mono);
+  light is the redesign as it was. Every screen, word and control is the same in both.
+- `design/tokens.css` holds both; `design/dark.css` paints the dark one; the mock shows the dark
+  theme with a switch at its top.
+- The theme is set before the first paint, chosen in Settings (Theme, after You) and kept in the
+  browser; plugin pages follow it, and Tally is drawn in both.
