@@ -116,8 +116,11 @@ defaults), and the hub fills an old result's `startedAt` and `endedAt` from the 
 `started` event and its last change. A task kept before S13 reads with `via` [].
 
 A task passed on (unit S13) stays the sender's: only who it is with (`to`) changes, and the one
-who passed it is added to the end of `via`. A revise by the sender after a send-back leaves `to`
-and `via` as they are.
+who passed it is added to the end of `via`. What a run of the one who passed it left on the task
+before (a run that failed, then was sent back and revised) does not go with it to the next person:
+its result (with their note to the sender and the files they handed back), the prompt they ran and
+its cost are cleared (unit S14). A revise by the sender after a send-back leaves `to` and `via` as
+they are.
 
 ### What may happen to a task
 
@@ -131,7 +134,7 @@ and `via` as they are.
 | progress | receiver | running | running | sets `needs` and `costUsd`; no event |
 | finish | receiver | running | done, failed, stopped | sets `result` (every outcome, with the run's usage, agent and times; `note` ""), the event text (failed: the reason); clears `needs` |
 | note | receiver | done, failed, stopped | (the same) | sets `result.note` (0..200, one line; "" takes it away); no event; refused when the task has no result |
-| pass | receiver | waiting | waiting | input `{ to }`: not the receiver, not the sender (the hub: someone on the hub); sets `to`, adds the receiver to `via`; event `passed` with the new receiver's id as text. The same person may get it again later |
+| pass | receiver | waiting | waiting | input `{ to }`: not the receiver, not the sender (the hub: someone on the hub); sets `to`, adds the receiver to `via`, sets `result`, `runPrompt` and `costUsd` to null (S14: an earlier run was the one who passed it's); event `passed` with the new receiver's id as text. The same person may get it again later |
 
 `@spot/core` exports `allowed(task, personId, action): boolean`,
 `apply(task, personId, action, input, now): Task` (throws on a move the table forbids) and
@@ -256,7 +259,9 @@ type PluginInfo = { id: string; name: string; version: string; path: string; ena
 ```
 
 Signals: `inbox` = waiting tasks sent to me. `dashboard` = my runs in `needs-input`,
-`needs-permission`, `needs-proof` or `failed`. `sent` = tasks I sent that are `rejected`.
+`needs-permission`, `needs-proof` or `failed` (a failed one while its task still stands failed with
+me: not once it is sent back, revised, withdrawn or passed on). `sent` = tasks I sent that are
+`rejected`.
 
 The desk serves `apps/web/dist` at `/` when that folder exists, `/spot-client.js` (section 9) and
 `/plugins/<id>/…` (a plugin's own files).

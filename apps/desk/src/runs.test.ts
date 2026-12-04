@@ -405,6 +405,39 @@ describe("a run", () => {
     });
   });
 
+  it("a failed run needs me only while its task stands failed: not sent back, revised or passed on", async () => {
+    const cleo = await joined("Cleo");
+    const task = await send();
+    const run = await execute(task, "Try it. [fail]");
+    await reach(run.id, "failed");
+    const dashboard = async () =>
+      (await call(bob.desk, "GET", "/api/state")).json<DeskState>().signals.dashboard;
+    expect(await dashboard()).toBe(1);
+
+    await call(bob.desk, "POST", `/api/tasks/${task.id}/reject`, { reason: "Not like this." });
+    await eventually(async () => expect(await dashboard()).toBe(0));
+    const revised = await call(ash.desk, "POST", `/api/tasks/${task.id}/revise`, {
+      title: task.title,
+      prompt: "Try the other way.",
+      done: task.done,
+      fileIds: [],
+    });
+    expect(revised.statusCode).toBe(200);
+    // Back in Bob's inbox: the inbox says so; the run that failed before does not need him.
+    await eventually(async () => {
+      const state = (await call(bob.desk, "GET", "/api/state")).json<DeskState>();
+      expect(state.signals).toMatchObject({ inbox: 1, dashboard: 0 });
+    });
+
+    const passed = await call(bob.desk, "POST", `/api/tasks/${task.id}/pass`, {
+      to: cleo.me.id,
+    });
+    expect(passed.statusCode).toBe(200);
+    // The task is no longer Bob's, so his desk lets it go; its old run still needs nobody.
+    expect((await call(bob.desk, "GET", `/api/tasks/${task.id}`)).statusCode).toBe(404);
+    expect(await dashboard()).toBe(0);
+  });
+
   it("fails with the agent's error when it crashes, and asks when it ends without a report", async () => {
     const crash = await execute(await send(), "Go. [crash]");
     const failed = await reach(crash.id, "failed");
@@ -1318,6 +1351,37 @@ describe("what a run measures", () => {
     expect(seen.result?.proofs).toEqual([{ kind: "file", value: "", ok: false }]);
     expect(seen.result?.usage).toMatchObject({ turns: 1, tokensIn: 1200, tokensOut: 300 });
   });
+
+  it("keeps the time a turn worked when the desk closes while its proofs are being checked", async () => {
+    let asked = 0;
+    // A pull request checker that never answers: the desk closes while it is asked.
+    const dee = await joined("Dee", {
+      proofs: {
+        checkPullRequest: () => {
+          asked += 1;
+          return new Promise<PullRequestState>(() => {});
+        },
+      },
+    });
+    const task = await sendTo(dee, ["pr-open"]);
+    const res = await call(dee.desk, "POST", `/api/tasks/${task.id}/execute`, {
+      prompt: "Open the pull request. [slow]",
+      folder: work,
+      agent: "fake",
+    });
+    const run = res.json<Run>();
+    await eventually(() => expect(asked).toBe(1), 20_000);
+    await dee.desk.close();
+    desks = desks.filter((desk) => desk !== dee.desk);
+
+    const again = await newDesk(dee.home);
+    const found = (await call(again, "GET", `/api/runs/${run.id}`)).json<Run>();
+    expect(found.state).toBe("needs-input");
+    expect(found.usage.turns).toBe(1);
+    // The [slow] turn worked for a while before its report; that time is still the run's.
+    expect(found.usage.workMs).toBeGreaterThan(100);
+    expect(found.usage).toMatchObject({ tokensIn: 1200, tokensOut: 300 });
+  }, 30_000);
 
   it("a run carried on after it failed adds the new turn to the same numbers", async () => {
     const task = await send();

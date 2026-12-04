@@ -602,6 +602,41 @@ describe("pass", () => {
   });
 });
 
+describe("pass, after a run that went before", () => {
+  it("the next person cannot read the earlier receiver's result, note, prompt or files", async () => {
+    // Bob sends Lady a task; her run fails, handing back a file; she writes Bob a line and sends
+    // it back; Bob revises it; Lady passes it on to Key.
+    const bob = await joinHub("BobBobber");
+    const lady = await joinHub("Lady Allady");
+    const key = await joinHub("Keymaster99");
+    const task = await send(bob, lady);
+    const url = `/tasks/${task.id}`;
+    const mine = await upload(lady, "notes.txt", Buffer.from("Lady's notes"), "text/plain");
+    await call(lady, "POST", `${url}/start`, { runPrompt: "Lady's own prompt." });
+    await call(lady, "POST", `${url}/finish`, {
+      outcome: "failed",
+      summary: "No.",
+      proofs: [{ kind: "file", value: mine.id, ok: true }],
+      costUsd: 0.4,
+    });
+    await call(lady, "PUT", `${url}/note`, { note: "For Bob only." });
+    expect((await call(bob, "GET", `/files/${mine.id}`)).statusCode).toBe(200);
+    await call(lady, "POST", `${url}/reject`, { reason: "Not like this." });
+    await call(bob, "POST", `${url}/revise`, taskBody(lady, { title: "Again" }));
+    const passed = await call(lady, "POST", `${url}/pass`, { to: key.person.id });
+    expect(passed.statusCode).toBe(200);
+
+    const seen = (await call(key, "GET", url)).json<Task>();
+    expect(seen).toMatchObject({ to: key.person.id, result: null, runPrompt: null, costUsd: null });
+    expect(JSON.stringify(seen)).not.toContain("For Bob only.");
+    expect(JSON.stringify(seen)).not.toContain("Lady's own prompt.");
+    expectError(await call(key, "GET", `/files/${mine.id}`), 403);
+    // The file stays Lady's, who uploaded it; the sender's copy of the task no longer lists it.
+    expect((await call(lady, "GET", `/files/${mine.id}`)).statusCode).toBe(200);
+    expect((await call(bob, "GET", url)).json<Task>()).toEqual(seen);
+  });
+});
+
 describe("tasks kept before unit S12", () => {
   it("an old done task still loads: no usage, agent or note; the times of its events", async () => {
     const bob = await joinHub("BobBobber");

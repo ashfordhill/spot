@@ -92,7 +92,8 @@ export const Note = z
   .string()
   .trim()
   .max(200)
-  .refine((note) => !/[\r\n]/.test(note), "A note is one line.");
+  // Any line break, the Unicode ones too (U+0085, U+2028, U+2029), and vertical tab and form feed.
+  .refine((note) => !/[\n\v\f\r\u0085\u2028\u2029]/.test(note), "A note is one line.");
 
 /**
  * A task's result: set when its run ends, done, failed or stopped (the summary is "" but for done).

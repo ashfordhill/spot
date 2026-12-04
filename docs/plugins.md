@@ -184,7 +184,9 @@ Notes:
 - `POST /api/tasks/:id/pass`: the person a waiting task is with hands it to someone else on the
   hub (`to`: a person's id, not mine, not the task's sender). It stays the sender's task and stays
   `waiting`; `to` becomes the new person, I am added to the end of its `via` (who passed it on,
-  oldest first) and an event `passed` is added (`text`: the new person's id). The sender's desk, the
+  oldest first) and an event `passed` is added (`text`: the new person's id). What a run of mine left
+  on it before (a run that failed, then was sent back and revised) stays mine: its `result` (with my
+  note and the files I handed back), `runPrompt` and `costUsd` become null. The sender's desk, the
   new receiver's and mine all hear the task; mine then lets it go (it leaves `GET /api/tasks`, and
   `GET /api/tasks/:id` is 404), as do its attachments. 403 for the sender, 409 when it is not
   `waiting`, 400 for a `to` that is me, the sender or nobody on the hub (passed on from the hub).
@@ -240,7 +242,8 @@ show which are missing), `done`, `failed` (its `error` says why) or `stopped`.
   `needs-input` with the question "Spot was closed while this was running. Say something to
   carry on."
 - `signals.dashboard` counts the latest run of each task that is in a `needs-*` state, or
-  `failed` (unless the task has since been sent back).
+  `failed` while its task still stands failed with me (not once it has been sent back, revised,
+  withdrawn or passed on).
 
 ### Asking my agent
 

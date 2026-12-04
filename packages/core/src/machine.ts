@@ -224,6 +224,12 @@ export function apply<A extends Action>(
       if (refused) throw new Error(refused);
       next.to = to;
       next.via = [...task.via, personId];
+      // A run that went before (one that failed, then was sent back and revised) was the one who
+      // passed it on's: its result (their note to the sender, the files they handed back), the
+      // prompt they ran and its cost do not go to the next person.
+      next.result = null;
+      next.runPrompt = null;
+      next.costUsd = null;
       next.events.push(event("passed", to));
       break;
     }

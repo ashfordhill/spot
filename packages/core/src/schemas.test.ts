@@ -114,7 +114,16 @@ describe("what a run measures, kept before and after unit S12", () => {
     expect(NoteBody.parse({ note: "" })).toEqual({ note: "" });
     expect(NoteBody.safeParse({ note: "x".repeat(200) }).success).toBe(true);
     expect(NoteBody.safeParse({ note: "x".repeat(201) }).success).toBe(false);
-    expect(NoteBody.safeParse({ note: "one\ntwo" }).success).toBe(false);
+    for (const parted of [
+      "one\ntwo",
+      "one\r\ntwo",
+      "one\u2028two",
+      "one\u2029two",
+      "one\u0085two",
+    ]) {
+      expect(NoteBody.safeParse({ note: parted }).success, JSON.stringify(parted)).toBe(false);
+    }
+    expect(NoteBody.safeParse({ note: "one\ttab, two words" }).success).toBe(true);
     expect(NoteBody.safeParse({}).success).toBe(false);
   });
 });

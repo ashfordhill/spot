@@ -177,6 +177,7 @@ export async function buildDesk(options: DeskOptions): Promise<FastifyInstance> 
     hub,
     task: async (id) => mirror.task(id) ?? took(await hub().task(id)),
     known: (id) => mirror.task(id),
+    linked: () => mirror.connected,
     took,
     personName: (id) =>
       mirror.person(id)?.name ?? (config?.me.id === id ? config.me.name : "someone"),

@@ -352,6 +352,33 @@ describe("the task state machine", () => {
       expect(revised).toMatchObject({ status: "waiting", to: NEXT, via: [RECEIVER] });
     });
 
+    it("leaves the run that went before with the one who passed it on", () => {
+      // The receiver's run failed; they sent it back with a note to the sender; it was revised.
+      const before = taskIn("waiting", {
+        runPrompt: "My own prompt.",
+        costUsd: 0.4,
+        result: {
+          summary: "",
+          proofs: [{ kind: "file", value: "file-mine", ok: true, name: "notes.txt" }],
+          costUsd: 0.4,
+          model: "haiku",
+          usage: { workMs: 1000, turns: 1, tokensIn: 10, tokensOut: 2 },
+          agent: "Claude Code",
+          startedAt: NOW,
+          endedAt: NOW,
+          note: "For the sender only.",
+        },
+      });
+      const after = apply(before, RECEIVER, "pass", { to: NEXT }, NOW);
+      expect(after).toMatchObject({ to: NEXT, result: null, runPrompt: null, costUsd: null });
+      // What was asked stays as the sender wrote it.
+      expect(after).toMatchObject({
+        title: before.title,
+        prompt: before.prompt,
+        done: before.done,
+      });
+    });
+
     it("a task kept before passing existed reads with nobody in via", () => {
       const { via: _left, ...old } = taskIn("waiting");
       expect(TaskSchema.parse(old).via).toEqual([]);

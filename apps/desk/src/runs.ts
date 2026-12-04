@@ -56,6 +56,8 @@ export type DeskContext = {
   task(id: string): Promise<Task>;
   /** The task as the desk knows it now, without asking the hub. */
   known(id: string): Task | null;
+  /** Whether the desk has the hub's list of my tasks: a task it does not know is not mine. */
+  linked(): boolean;
   /** Keeps a task the hub answered with. */
   took(task: Task): Task;
   personName(id: string): string;
@@ -221,13 +223,22 @@ export class Runs {
     return this.ctx.store.log(id, after);
   }
 
-  /** My runs that need me: the latest run of each task in a needs-* state, or failed. */
+  /**
+   * My runs that need me: the latest run of each task in a needs-* state, or failed while its task
+   * still stands with me as that run left it (failed, or running while the hub is yet to hear it
+   * failed): not once it is sent back, revised, withdrawn or passed on. A task the desk does not
+   * know while it has the hub's list is no longer mine; one it cannot know yet counts.
+   */
   signal(): number {
     let count = 0;
     for (const run of this.latest()) {
       if (needs[run.state]) count += 1;
-      else if (run.state === "failed" && this.ctx.known(run.taskId)?.status !== "rejected") {
-        count += 1;
+      else if (run.state === "failed") {
+        const task = this.ctx.known(run.taskId);
+        const stands = task
+          ? task.status === "failed" || task.status === "running"
+          : !this.ctx.linked();
+        if (stands) count += 1;
       }
     }
     return count;
@@ -538,6 +549,9 @@ export class Runs {
         tokensOut: end.tokensOut ?? usage.tokensOut,
       },
     };
+    // What the turn took is kept now: checking the proofs may outlast the desk, which then finds
+    // the run waiting for the person when it starts again, with this turn counted.
+    this.ctx.store.putRun(record);
 
     if (turn && turn.held.length > 0 && !end.error) {
       // The person spoke as the turn ended: the agent hears it before anything is settled.
