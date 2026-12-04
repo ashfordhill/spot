@@ -1978,3 +1978,86 @@ For the next person
 - A return when the receiver's desk has no run of the task leaves it stuck (follow-up 77).
 - Run Biome only through `pnpm format` and `pnpm lint` (or with `--config-path`).
 - Open: follow-ups 13 to 80 (74 to 80 are mine).
+
+## 2026-12-04 · S23: the rules on one page, and demo tasks that follow them
+
+What changed
+- `docs/rules.md` (`3131f6a`): written from the code: the three screens, times, badges and orders;
+  each state (waiting, running, paused, failed and stopped, in review, returned, done, sent back,
+  passed on, withdrawn) from the receiver's and the sender's side; the spot; artifacts; review;
+  a task for myself; the receipt; who can read a task; "Not decided" (follow-up 81). Linked from
+  the guide and design section 8.
+- Where a state belongs is now `@spot/core`'s `places.ts` (`3a04c67`): `dashboardLanes`,
+  `sentLanes`, `boardBadge`, `boardTime`, `sentTime`, `runTime`, `runBadge`, `taskBadge`, moved
+  from the web app (which re-exports them). The screens and the examples' test use the same ones.
+- Two places where the code disagreed with S21, fixed with tests: a sent task whose run waits for
+  its receiver showed a counting clock on Sent (`6d252d6`), and an orange spot on its tile
+  (`f1638c0`; the spot means "this needs you", and nothing else; design's tile table changed).
+- Seed mode (`84199d9`): `SPOT_SEED=1` for the hub and the desks, set only by `tools/demo.mjs`.
+  `x-spot-at` is a request's "now" at the hub (every stamp) and the desk (run moves, passed on to
+  the hub through `HubClient`'s third argument). `execute` takes `pretend` (400 without seed mode
+  or for any agent but the scripted one). A seeded run keeps a clock in `RunMemo.seed`: turns begin
+  at their given times; pretend turns share the pretend work by their lines and their lines (and
+  messages said in them) are spread over their share; a stop ends its turn at its time; figures are
+  the pretend ones plus what real turns add. Store gained `lastSeq` and `retimeLog`.
+- The scripted agent (`8b93503`, `cfa2005`, `0edf716`): marks with words (`[ask: …]`, `[deny: Tool
+  input]`, `[fail: …]`, `[summary: …]`, `[file: …]`, `[link: …]`), in the message or the model;
+  `scriptOf` reads them. Its model is `demo-1` (was `fake-1`, which showed on receipts). Read as the
+  owner would: "runbook" makes a document task; a message that says what is wrong is "Fixed in …",
+  not "Done in …: <the problem>"; a turn that fails in its own words counts no tests for what it is
+  told; it never takes in a message between a tool and its output.
+- `tools/examples.mjs` rewritten (`4c7b745`): the shop, its three repositories, Ash, Bob, Priya and
+  Mo; examples 1 to 24 as the brief gives them, word for word where it gives words; for Bob's
+  desk, Ash's "Add a dark mode to the docs site", Bob's own "Ask Mo for the new staging URL" and
+  Priya's "Show the refund status on the order page" (asks about partial refunds). Times: the two
+  working days before the demo, 08:30 to 17:40, in order; this morning from 08:30 (or the hour
+  before the demo when it starts earlier, follow-up 83). Every run but the two held ones has pretend
+  figures (15 and 16 the brief's); the held ones start when the demo starts. `timesOf` is exported.
+- `apps/desk/src/examples.test.ts` rewritten (`4c7b745`): seeds on 4501, 4512 and 4513 in seed
+  mode and checks Ash's counts and titles group by group and lane by lane; the brief's texts; that
+  Bob's desk fills every group and lane; every task and run in the place its state gives (by
+  `dashboardLanes`/`sentLanes`, against a table written from the rules); badges, clocks and times;
+  artifacts; review through in-review; own tasks on no Sent; reading by the two people only (task
+  and receipt, all four tokens); receipts' inputs in order between start and end; events in order;
+  waiting tasks from this morning; logs in order within their runs; no "[", "fake", "scripted" or
+  "lorem" in any text (titles, prompts, events, results, runs, inputs, every log line).
+- `apps/desk/src/seed.test.ts` (new) and a hub test: seed mode off ignores the header (even a bad
+  one) and refuses `pretend`; on, the times and figures are kept and spread, and a stop ends its
+  turn at its time.
+- Records (`3131f6a`, `79d2476`): the guide (the demo's people and what to try first in ten lines;
+  three lines on seed mode; `SPOT_SEED` in both tables; marks with words), design sections 5, 7,
+  8, 10 and 12, `docs/plugins.md` (`x-spot-at`, `pretend`), follow-ups 81 to 85, six dark pictures
+  at 1440x900 under 2026-12-04.
+
+How it was checked
+- `pnpm check`: lint, types, 925 unit tests, all pass. `pnpm test:e2e`: 37 pass. `pnpm --filter
+  @spot/web build` passes.
+- My demo (`pnpm demo --ports 4530,4531,4532 --home /tmp/spot-s23`), dark, 1440x900, by mouse with
+  Playwright: both inboxes, Dashboards and Sents; every New task box, the review box, the revise
+  box, the three handled boxes, every Sent box; every run's screen and every receipt; each run's
+  log read as text. What did not read right was fixed (the four agent changes above) and the demo
+  started again. Then by mouse: Bob signed off "Add a health endpoint to feed-service", Ash answered
+  the rename question and allowed the backfill's tool; all three ended done. The demo is stopped;
+  only the owner's 4500, 4510 and 4511 listen.
+
+What I decided
+- The rules page is the code as it is; where it seemed unchosen it is in "Not decided" rather than
+  changed (only the two S21 disagreements were fixed).
+- A sent task whose run waits for its receiver stays in Sent's "Running" (its hub status), with no
+  clock and no spot; the tile's label says what it needs.
+- Exact texts go as marks in the run's model: the model shows on the run only until the agent's
+  session starts, then it is `demo-1`.
+- Ash's Sent "Waiting" holds three, not two: the dark mode task the brief wants in Bob's New is
+  Ash's (follow-up 85). The example rules made nothing else impossible.
+- The brief's three-line mention of seed mode is in the guide's demo section; the variable is in
+  the hub's and the desk's tables too.
+
+For the next person
+- My scripts are in `/tmp/spot-s23/` (`look.mjs`, `runs.mjs`, `mouse.mjs`, `record.mjs`,
+  `try.mjs`: they drive the demo on 4530 to 4532).
+- To change an example, change `tools/examples.mjs` and run `apps/desk/src/examples.test.ts`
+  (about 20 s): it says which rule an example breaks.
+- A multi-turn seeded run's first ending at the hub can differ from its log by a minute
+  (follow-up 82).
+- Run Biome only through `pnpm format` and `pnpm lint`.
+- Open: follow-ups 13 to 85 (81 to 85 are mine).
