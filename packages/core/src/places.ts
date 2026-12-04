@@ -190,10 +190,12 @@ export function sentLanes(sent: Task[], me: string): Lane<Task>[] {
 
 /**
  * A sent card's time: running, the clock since its last start; done, how long the agent worked.
- * Done by hand (unit S19), none: no agent worked on it.
+ * Done by hand (unit S19), none: no agent worked on it. A run that waits for its receiver (an
+ * answer, a permission, an artifact; or a change I asked for, unit S22) is not running: no clock
+ * (unit S21: it stops counting the moment the run stops running).
  */
 export function sentTime(task: Task): CardTime {
-  if (task.status === "running") return { running: lastStart(task) };
+  if (task.status === "running") return task.needs ? null : { running: lastStart(task) };
   if (task.result?.byHand) return null;
   if (task.status === "done") return { worked: task.result?.usage.workMs ?? 0 };
   return null;

@@ -108,6 +108,11 @@ describe("a sent card's time (unit S21)", () => {
       expect(sentTime(mine(status, { status, result: result({ usage }) }))).toBeNull();
   });
 
+  it("none while its run waits for its receiver: it is not running (units S21, S22; S23 fix)", () => {
+    for (const needs of ["input", "permission", "proof"] as const)
+      expect(sentTime(mine(needs, { status: "running", needs, events: [started] }))).toBeNull();
+  });
+
   it("done by hand (unit S19): none, as no agent worked on it", () => {
     const hand = result({ byHand: true, agent: "", model: null, usage: noUsage(), costUsd: null });
     expect(sentTime(mine("d", { status: "done", result: hand }))).toBeNull();
