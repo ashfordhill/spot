@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 /*
- * A chip: a small paper sticker with an icon and a word or two. Pressable when it has `onPress`;
+ * A chip: a small paper label or button with an icon and a word or two. Pressable when it has `onPress`;
  * a toggle when it also has `pressed`.
  */
 

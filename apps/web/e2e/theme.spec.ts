@@ -10,6 +10,8 @@ import { open } from "./helpers.ts";
 const background = (page: Page) =>
   page.evaluate(() => getComputedStyle(document.body).backgroundColor);
 const theme = (page: Page) => page.evaluate(() => document.documentElement.dataset.theme);
+const titleFont = (page: Page) =>
+  page.evaluate(() => getComputedStyle(document.querySelector("h1") as Element).fontFamily);
 
 test("the app is dark by default; Light, chosen in Settings, shows at once and stays over a reload", async ({
   browser,
@@ -18,9 +20,12 @@ test("the app is dark by default; Light, chosen in Settings, shows at once and s
   const rail = page.getByRole("navigation", { name: "Screens" });
   await expect(page.getByRole("heading", { level: 1, name: "Inbox" })).toBeVisible();
   expect(await theme(page)).toBe("dark");
-  expect(await background(page)).toBe("rgb(29, 25, 51)"); // --desk, dark
-  // The rail's icons sit on their light tiles in the dark.
-  await expect(rail.locator(".mark")).toHaveCount(4);
+  expect(await background(page)).toBe("rgb(21, 19, 31)"); // --desk, dark
+  // One set of line icons in both themes; the mark at the top is the spot in the dark, and the
+  // screen's name is in the dark theme's title font.
+  await expect(rail.locator(".tile > svg")).toHaveCount(4);
+  await expect(rail.locator(".rail-brand circle")).toHaveAttribute("fill", "#ff9a1f");
+  expect(await titleFont(page)).toContain("Space Grotesk");
 
   await rail.getByRole("link", { name: "Settings" }).click();
   const choice = page.getByRole("radiogroup", { name: "Theme" });
@@ -34,7 +39,9 @@ test("the app is dark by default; Light, chosen in Settings, shows at once and s
     "aria-checked",
     "true",
   );
-  await expect(rail.locator(".mark")).toHaveCount(0);
+  await expect(rail.locator(".tile > svg")).toHaveCount(4);
+  await expect(rail.locator('.rail-brand circle[fill="#ff9a1f"]')).toHaveCount(0);
+  expect(await titleFont(page)).not.toContain("Space Grotesk");
   expect(loads).toEqual([]);
 
   await page.reload();
@@ -48,6 +55,6 @@ test("the app is dark by default; Light, chosen in Settings, shows at once and s
   // And back, by mouse.
   await page.getByRole("radio", { name: "Dark" }).click();
   expect(await theme(page)).toBe("dark");
-  expect(await background(page)).toBe("rgb(29, 25, 51)");
+  expect(await background(page)).toBe("rgb(21, 19, 31)");
   await page.context().close();
 });

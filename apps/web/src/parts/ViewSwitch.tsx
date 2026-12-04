@@ -8,8 +8,8 @@ import { useState } from "react";
 import { I } from "./Icon.tsx";
 
 /*
- * The view switch of the Dashboard and Sent: Large, Thumbnails, List, as three icon buttons joined
- * in one sticker; the one chosen is mint. Each screen keeps its own choice in localStorage
+ * The view switch of the Dashboard and Sent: Large, Thumbnails, List, as three icon buttons in one
+ * bordered group; the one chosen is filled --accent-soft. Each screen keeps its own choice in localStorage
  * (`spot.view.dashboard`, `spot.view.sent`); Large until one is chosen.
  */
 
@@ -51,7 +51,7 @@ export function useView(screen: ViewScreen): [View, (view: View) => void] {
 
 export function ViewSwitch({ view, onChange }: { view: View; onChange: (view: View) => void }) {
   return (
-    // biome-ignore lint/a11y/useSemanticElements: three buttons joined as one sticker, not a form's fieldset.
+    // biome-ignore lint/a11y/useSemanticElements: three buttons in one group, not a form's fieldset.
     <div className="views" role="group" aria-label="View">
       {views.map(({ id, word, icon }) => (
         <button

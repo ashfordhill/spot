@@ -1,7 +1,7 @@
 import type { PluginInfo, Signals } from "@spot/core";
 import { IconPuzzle } from "@tabler/icons-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { icons } from "../icons/index.tsx";
+import { icons, marks } from "../icons/index.tsx";
 import { I } from "../parts/Icon.tsx";
 import { useTheme } from "../theme/theme.ts";
 
@@ -11,8 +11,8 @@ import { useTheme } from "../theme/theme.ts";
  * bottom link. The spot shows on a link whose signal is
  * above zero, and beats for the first 10 seconds after its number goes up.
  *
- * Each theme has its own icons (icons/dark, icons/light). In the dark each icon sits on its own
- * light tile (`mark`), with the spot on the tile's corner (the inbox's in the gap of its icon).
+ * One set of line icons (design/icons) in both themes; the mark at the top is the theme's own (the
+ * spot in the dark, the redesign's mark in the light).
  */
 
 export const BEAT_MS = 10_000;
@@ -43,11 +43,9 @@ type TileProps = {
   /** The tile's signal: the spot shows above zero. */
   spot?: number;
   className?: string;
-  /** The dark theme puts the icon on a tile of its own, with the spot on it. */
-  marked: boolean;
 };
 
-function Tile({ href, label, icon, on, spot = 0, className, marked }: TileProps) {
+function Tile({ href, label, icon, on, spot = 0, className }: TileProps) {
   const live = useBeat(spot);
   const classes = ["tile", className, on && "on"].filter(Boolean).join(" ");
   const dot = spot > 0 && <span className={live ? "dot live" : "dot"} aria-hidden="true" />;
@@ -59,16 +57,9 @@ function Tile({ href, label, icon, on, spot = 0, className, marked }: TileProps)
       aria-label={label}
       aria-current={on ? "page" : undefined}
     >
-      {marked ? (
-        <span className="mark">
-          {icon}
-          {dot}
-        </span>
-      ) : (
-        icon
-      )}
+      {icon}
       <span className="tile-label">{label}</span>
-      {!marked && dot}
+      {dot}
     </a>
   );
 }
@@ -87,15 +78,8 @@ type RailProps = {
 };
 
 export function Rail({ screen, signals, plugins = [], plugin = null }: RailProps) {
-  const theme = useTheme();
-  const {
-    spot: Mark,
-    inbox: Inbox,
-    dashboard: Dashboard,
-    sent: Sent,
-    settings: Cog,
-  } = icons[theme];
-  const marked = theme === "dark";
+  const Mark = marks[useTheme()];
+  const { inbox: Inbox, dashboard: Dashboard, sent: Sent, settings: Cog } = icons;
   return (
     <nav className="rail" aria-label="Screens">
       <div className="rail-brand">
@@ -108,8 +92,6 @@ export function Rail({ screen, signals, plugins = [], plugin = null }: RailProps
         icon={<Inbox />}
         on={screen === "inbox"}
         spot={signals.inbox}
-        className="inbox"
-        marked={marked}
       />
       <Tile
         href="#/dashboard"
@@ -117,16 +99,8 @@ export function Rail({ screen, signals, plugins = [], plugin = null }: RailProps
         icon={<Dashboard />}
         on={screen === "dashboard" || screen === "run"}
         spot={signals.dashboard}
-        marked={marked}
       />
-      <Tile
-        href="#/sent"
-        label="Sent"
-        icon={<Sent />}
-        on={screen === "sent"}
-        spot={signals.sent}
-        marked={marked}
-      />
+      <Tile href="#/sent" label="Sent" icon={<Sent />} on={screen === "sent"} spot={signals.sent} />
       {plugins.map((one) => (
         <Tile
           key={one.id}
@@ -135,7 +109,6 @@ export function Rail({ screen, signals, plugins = [], plugin = null }: RailProps
           icon={one.icon ? <img src={one.icon} alt="" /> : <I of={IconPuzzle} />}
           on={screen === "plugin" && plugin === one.id}
           className="plugin"
-          marked={marked}
         />
       ))}
       <Tile
@@ -144,7 +117,6 @@ export function Rail({ screen, signals, plugins = [], plugin = null }: RailProps
         icon={<Cog />}
         on={screen === "settings"}
         className="quiet"
-        marked={marked}
       />
     </nav>
   );

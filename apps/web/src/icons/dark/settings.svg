@@ -1,6 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
-  <path d="M10 15h28M10 24h28M10 33h28"/>
-  <circle cx="30" cy="15" r="4.5" fill="var(--knob, #3b3271)"/>
-  <circle cx="17" cy="24" r="4.5" fill="var(--knob, #3b3271)"/>
-  <circle cx="27" cy="33" r="4.5" fill="var(--knob, #3b3271)"/>
-</svg>

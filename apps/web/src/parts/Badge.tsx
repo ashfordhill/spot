@@ -4,15 +4,15 @@ import { Face } from "./Face.tsx";
 
 /*
  * The outcome badge (unit S16): one part wherever it shows (Large cards, List rows, the receipt,
- * the run's Definition of Done): its words in the title font at 14px. In the dark theme a sticker,
- * in the light the redesign's pill; never turned.
+ * the run's Definition of Done): a pill at 14px; in the dark theme flat, the state's pastel with
+ * ink words in the body font, in the light the redesign's pill in the title font; never turned.
  *   Done          a run or task that was actually done                 mint
  *   Not done      a run waiting for a proof                             red
  *   Stopped       a stopped run or task                                 paper
  *   Sent back     a task I sent back                                    pink
  *   Forwarded to  a task I passed on, then the person's small face and name   sky
- * A failed card has none: its tile and its lane say it. It comes down once when it comes while the
- * screen is open.
+ * A failed card has none: its tile and its lane say it. When it comes while the screen is open, it
+ * lands once (in the dark it grows from 0.9 to its size in 150ms).
  */
 
 export type BadgeKind = "done" | "not-done" | "stopped" | "sent-back" | "forwarded";

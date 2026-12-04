@@ -504,7 +504,7 @@ svg.i {
   align-items: center;
   gap: 3px;
   font: 800 11px var(--font-body);
-  color: var(--ink);
+  color: var(--text);
 }
 /* A name may take two lines under its face (24 characters fit); a file's name one line. */
 .who .name,
@@ -571,7 +571,7 @@ svg.i {
   background: var(--card);
   border-radius: var(--r-box);
   padding: 22px;
-  box-shadow: var(--drop);
+  box-shadow: var(--float);
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -630,7 +630,7 @@ svg.i {
   flex: none;
   margin: 0;
   font: 650 20px var(--font-title);
-  color: var(--ink);
+  color: var(--text);
 }
 .from {
   flex: none;
@@ -644,7 +644,7 @@ svg.i {
   border: 1px solid var(--line-dim);
   border-radius: 10px;
   padding: 10px 16px 12px;
-  color: var(--ink);
+  color: var(--text);
 }
 .cap {
   font: 650 13px var(--font-body);
@@ -670,7 +670,7 @@ svg.i {
   padding: 0;
   border: 0;
   background: transparent;
-  color: var(--ink);
+  color: var(--text);
   resize: none;
   outline: none;
 }
@@ -785,7 +785,7 @@ svg.i {
   background: var(--paper);
   border: 1px solid var(--line-dim);
   font: 600 12px var(--font-body);
-  color: var(--ink);
+  color: var(--text);
   box-sizing: border-box;
   white-space: nowrap;
 }
@@ -919,7 +919,7 @@ svg.i {
   align-items: center;
   gap: 3px;
   font: 650 12px var(--font-body);
-  color: var(--ink);
+  color: var(--text);
   box-sizing: border-box;
 }
 .pick:hover {
@@ -952,7 +952,7 @@ svg.i {
   padding: 8px;
   border-radius: 8px;
   font: 550 14px var(--font-body);
-  color: var(--ink);
+  color: var(--text);
 }
 .row:hover {
   background: var(--card-up);
@@ -1545,7 +1545,7 @@ a.sq:hover {
   border-radius: 12px;
   background: var(--well);
   border: 1px solid var(--line-dim);
-  color: var(--ink);
+  color: var(--text);
   font: 550 13px var(--font-body);
 }
 .log .ask {
@@ -1554,7 +1554,7 @@ a.sq:hover {
   border-radius: 10px;
   background: var(--yellow);
   border: 1px solid var(--line-dim);
-  color: var(--ink);
+  color: var(--text);
   font: 550 14px / 1.4 var(--font-body);
   display: flex;
   gap: 10px;
@@ -1719,7 +1719,7 @@ a.proofrow:hover span:last-child {
   border-radius: 12px;
   background: var(--well);
   border: 1px solid var(--line-dim);
-  color: var(--ink);
+  color: var(--text);
   font: 550 13px / 1.4 var(--font-body);
 }
 .talk .answer {
@@ -2240,7 +2240,7 @@ main.plugin .view {
   align-self: center;
   width: 100%;
   max-width: 360px;
-  color: var(--ink);
+  color: var(--text);
 }
 .receipt .paper {
   display: flex;
@@ -2279,7 +2279,7 @@ main.plugin .view {
   gap: 6px;
   min-width: 0;
   white-space: nowrap;
-  color: var(--ink);
+  color: var(--text);
   text-decoration: none;
 }
 .receipt .line .k {
@@ -2352,7 +2352,7 @@ main.plugin .view {
   border-radius: 10px;
   background: var(--paper);
   border: 1px solid var(--line-dim);
-  color: var(--ink);
+  color: var(--text);
   font: 450 14px var(--font-body);
   box-sizing: border-box;
   outline: none;
@@ -2578,7 +2578,7 @@ main.plugin .view {
   flex: none;
   display: inline-grid;
   place-items: center;
-  color: var(--ink);
+  color: var(--text);
 }
 .passed .i {
   width: 16px;

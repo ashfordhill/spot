@@ -4,9 +4,9 @@ import { fileURLToPath } from "node:url";
 
 /*
  * What the desk serves for plugins' pages: `/spot-client.js` (the desk API for a page) and
- * `/spot-tokens.css` (Spot's look: design/tokens.css, both themes, with the two fonts the dark theme
- * names inside it, so a plugin's page that links it looks like Spot without anything else; the light
- * theme uses the system's type).
+ * `/spot-tokens.css` (Spot's look: design/tokens.css, both themes, with the dark theme's title and
+ * body fonts inside it, so a plugin's page that links it looks like Spot without anything else; the
+ * light theme uses the system's type).
  */
 
 const require = createRequire(import.meta.url);
@@ -17,15 +17,15 @@ export const clientFile = fileURLToPath(new URL("./spot-client.js", import.meta.
 
 const fonts = [
   {
-    family: "Lilita One",
-    weight: "400",
-    file: "@fontsource/lilita-one/files/lilita-one-latin-400-normal.woff2",
+    family: "Space Grotesk Variable",
+    weight: "300 700",
+    file: "@fontsource-variable/space-grotesk/files/space-grotesk-latin-wght-normal.woff2",
   },
-  {
-    family: "Nunito Variable",
-    weight: "200 1000",
-    file: "@fontsource-variable/nunito/files/nunito-latin-wght-normal.woff2",
-  },
+  ...["400", "500", "600"].map((weight) => ({
+    family: "IBM Plex Sans",
+    weight,
+    file: `@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-${weight}-normal.woff2`,
+  })),
 ];
 
 let sheet: string | null = null;

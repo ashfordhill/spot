@@ -4,14 +4,13 @@
  *
  * `<html data-theme="dark">` or `"light"`; anything but "light" is dark, the default.
  *
- * Dark (the default) is the first look's skin: two families of surface, and nothing else.
- *   stickers: one solid pastel fill, the ink outline, ink text, the hard ink shadow with no blur.
- *             Cards, the task box, tiles, buttons, chips, badges, faces.
- *   wells:    a dark fill with a dim line and light text. The desk, the page heads, the inbox's
- *             table, lanes, the log, Settings' sections, the shade behind a box.
- * Every surface is one solid colour: no see-through fill, no gradient but the desk's dots, no blur,
- * no soft shadow. Orange (--spot) means "this needs you" and is used for nothing else. The keyboard's
- * place is the lilac line on the dark, ink inside a sticker.
+ * Dark (the default) is a calm dark workspace a team uses at work: quiet surfaces, thin lines, plain
+ * shapes, careful type. Its character comes from a few things only, each used with restraint: the
+ * deep aubergine of the dark itself; the spot (orange) for "this needs you" and nothing else; small
+ * pastel accents for state (the state tiles, the outcome badges, the faces' backgrounds); a heading
+ * typeface with some personality, for headings only; a faint dot grid on the page. Everything else is
+ * plain: one 1px line, no hard shadow, nothing that bounces, lifts or drops. One soft shadow
+ * (--float) for what floats over the page. The keyboard's place is a 2px --line outline, 2px away.
  *
  * Light is the redesigned workspace of 2026-12-03: white task surfaces, slate text, an indigo accent,
  * a navy rail and the system's type.
@@ -19,60 +18,61 @@
 :root {
   color-scheme: dark;
 
-  /* ink and the dark desk */
-  --ink: #16131f;
-  --desk: #1d1933;
-  --desk-dot: #2b2550;
-  --well: #141126;
-  --panel: #2a2352;
-  --rail: #3b3271;
-  --line: #a998f5;
-  --line-dim: #5d5399;
-  --text: #f1edff;
-  --text-dim: #aaa3d0;
-  --hand: #463a9c; /* the written words "from" and "to" on a card */
+  /* the dark: a deep aubergine */
+  --ink: #15131f; /* words on a pastel fill */
+  --desk: #15131f; /* the page */
+  --desk-dot: #1e1b2c; /* the page's dot grid: barely there */
+  --well: #110f1a; /* inset areas: the log, fields, the inbox's table body */
+  --panel: #1c192b; /* panels, cards, boxes, the page heads */
+  --card: #1c192b;
+  --card-up: #242037; /* under the mouse */
+  --card-dim: #181524; /* work that is over */
+  --paper: #242037; /* the fill tiles and quiet buttons use */
+  --rail: #191626;
+  --rail-text: #eceaf6;
+  --rail-muted: #9d98b8;
+  --rail-hover: #211e33;
+  --rail-active: #282441;
+  --line-dim: #2f2a47; /* every ordinary line */
+  --line: #9a8cf0; /* the accent line: focus, a chosen thing */
+  --text: #eceaf6;
+  --text-dim: #9d98b8;
+  --hand: #9d98b8;
+  --accent: #9a8cf0;
+  --accent-hover: #b0a4f7;
+  --accent-soft: #262240;
+  --on-accent: #15131f;
 
-  /* stickers */
-  --card: #a9b9ee;
-  --card-up: #bfcbf7;
-  --card-dim: #7c88bd;
-  --paper: #fff6ea;
-  --mint: #b2f2bb;
+  /* the spot: "this needs you", and nothing else */
   --spot: #ff9a1f;
-  --red: #fa5252;
-  --yellow: #ffe58a;
-  --sky: #a5d8ff;
-  --lilac: #d0bfff;
-  --pink: #ffc9c9;
-  --peach: #ffd8a8;
-  --aqua: #99e9f2;
 
-  /* the names the light theme added, in the dark */
-  --accent: #a998f5;
-  --accent-hover: #bfb2ff;
-  --accent-soft: #2a2352;
-  --on-accent: #16131f;
-  --rail-text: #f1edff;
-  --rail-muted: #c9c2ee;
-  --rail-hover: #463c85;
-  --rail-active: #2a2352;
-  /* Words on the dark; on a pastel sticker the words are --ink. */
-  --success: #b2f2bb;
-  --danger: #ff8a8a;
-  --warning: #ffe58a;
-  --info: #a5d8ff;
+  /* the pastels, for small things only: state tiles, badges, faces */
+  --mint: #a8e6b4;
+  --red: #f08a8f;
+  --yellow: #f1d98c;
+  --sky: #9ccdf5;
+  --lilac: #c9bbf7;
+  --pink: #f1b8c4;
+  --peach: #f3cda3;
+  --aqua: #93dde4;
+  /* Words on the dark; on a pastel fill the words are --ink. */
+  --success: #a8e6b4;
+  --danger: #f08a8f;
+  --warning: #f1d98c;
+  --info: #9ccdf5;
 
   /* shape */
-  --edge: 2.5px;
-  --r-tile: 16px;
-  --r-card: 22px;
-  --r-box: 28px;
-  --drop: 0 4px 0 var(--ink);
-  --drop-small: 0 2px 0 var(--ink);
+  --edge: 1px;
+  --r-tile: 8px;
+  --r-card: 10px;
+  --r-box: 14px;
+  --drop: none;
+  --drop-small: none;
+  --float: 0 16px 48px #00000073; /* the one soft shadow: a box, a pop-up, a menu */
 
   /* type */
-  --font-title: "Lilita One", "Nunito Variable", system-ui, sans-serif;
-  --font-body: "Nunito Variable", system-ui, sans-serif;
+  --font-title: "Space Grotesk Variable", "IBM Plex Sans", system-ui, sans-serif;
+  --font-body: "IBM Plex Sans", system-ui, sans-serif;
   --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
 }
 
@@ -126,6 +126,7 @@
   --r-box: 14px;
   --drop: 0 2px 6px #1921390a;
   --drop-small: 0 1px 2px #1921390a;
+  --float: 0 2px 6px #1921390a;
 
   --font-body: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-title: var(--font-body);
@@ -201,61 +202,35 @@ body {
 
 /* ── dark: anything but light ────────────────────────────────────────────────── */
 
-/* The desk: dots on the dark, a little heavier type. */
+/* The page: a faint dot grid on the dark. */
 :where(:root:not([data-theme="light"])),
 :where(:root:not([data-theme="light"])) body {
-  background-image: radial-gradient(var(--desk-dot) 1.6px, transparent 1.7px);
-  background-size: 22px 22px;
-}
-:where(:root:not([data-theme="light"])) body {
-  font-weight: 600;
-}
-/* Lilita has one weight: never a drawn-in bold. */
-:where(:root:not([data-theme="light"])) {
-  font-synthesis-weight: none;
+  background-image: radial-gradient(circle, var(--desk-dot) 1px, transparent 1.5px);
+  background-size: 24px 24px;
 }
 
-/* Scroll bars: thin, a solid thumb on no track; the dim line on the dark, ink on a sticker. */
+/* Scroll bars: thin, the dim line on no track. */
 :where(:root:not([data-theme="light"])),
 :where(:root:not([data-theme="light"])) * {
   scrollbar-color: var(--line-dim) transparent;
 }
 
-/* A sticker: give it a fill of its own. */
+/* A surface of its own: one thin line, light words. */
 :where(:root:not([data-theme="light"])) .sticker {
-  border: var(--edge) solid var(--ink);
-  box-shadow: var(--drop);
-  color: var(--ink);
-  scrollbar-color: var(--ink) transparent;
+  border: var(--edge) solid var(--line-dim);
+  color: var(--text);
 }
 
-:where(:root:not([data-theme="light"])) .well {
-  border-width: 2px;
-}
-
-/* Anything that can be pressed moves down onto its shadow. */
+/* Anything that can be pressed changes colour, over 100ms; nothing moves. */
 :where(:root:not([data-theme="light"])) .press {
   transition:
-    transform 80ms,
-    box-shadow 80ms,
-    background-color 80ms;
-}
-:where(:root:not([data-theme="light"])) .press:enabled:hover,
-:where(:root:not([data-theme="light"])) a.press:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 5px 0 var(--ink);
-}
-:where(:root:not([data-theme="light"])) .press:enabled:active,
-:where(:root:not([data-theme="light"])) a.press:active {
-  transform: translateY(3px);
-  box-shadow: 0 1px 0 var(--ink);
+    background-color 100ms,
+    border-color 100ms,
+    color 100ms;
 }
 
-/* The keyboard's place: the lilac line on the dark, ink inside a sticker. Never orange. */
+/* The keyboard's place: a 2px line, 2px away. Never orange. */
 :where(:root:not([data-theme="light"])) :focus-visible {
-  outline: 3px solid var(--line);
+  outline: 2px solid var(--line);
   outline-offset: 2px;
-}
-:where(:root:not([data-theme="light"])) .sticker :focus-visible {
-  outline-color: var(--ink);
 }

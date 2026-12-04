@@ -707,8 +707,14 @@ describe("for a plugin's page", () => {
     expect(tokens.statusCode).toBe(200);
     expect(tokens.headers["content-type"]).toContain("text/css");
     expect(tokens.body.endsWith(readFileSync(tokensFile, "utf8"))).toBe(true);
-    expect(tokens.body).toContain('font-family: "Lilita One";');
-    expect(tokens.body).toContain('font-family: "Nunito Variable";');
+    expect(tokens.body).toContain('font-family: "Space Grotesk Variable";');
+    expect(tokens.body).toContain('font-family: "IBM Plex Sans";');
+    for (const weight of ["400", "500", "600"]) {
+      expect(tokens.body).toContain(
+        `font-family: "IBM Plex Sans";\n  font-style: normal;\n  font-display: swap;\n  font-weight: ${weight};`,
+      );
+    }
+    expect(tokens.body).not.toMatch(/Lilita|Nunito/);
     expect(tokens.body).toContain("data:font/woff2;base64,");
   });
 

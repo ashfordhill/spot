@@ -10,8 +10,8 @@
     "typecheck": "tsc -p ."
   },
   "dependencies": {
-    "@fontsource-variable/nunito": "5.3.0",
-    "@fontsource/lilita-one": "5.3.0",
+    "@fontsource-variable/space-grotesk": "5.3.0",
+    "@fontsource/ibm-plex-sans": "5.3.0",
     "@spot/core": "workspace:*",
     "fastify": "5.12.7",
     "tsx": "4.23.15",

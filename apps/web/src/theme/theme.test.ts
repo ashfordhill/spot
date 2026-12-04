@@ -16,23 +16,26 @@ describe("the copies of design/", () => {
     }
   });
 
-  it("has every rail icon of both themes as it is in design/icons", () => {
-    for (const theme of ["dark", "light"]) {
-      const folder = new URL(`icons/${theme}/`, design);
-      const icons = readdirSync(folder).filter((name) => name.endsWith(".svg"));
-      expect(icons.sort()).toEqual([
-        "dashboard.svg",
-        "inbox.svg",
-        "sent.svg",
-        "settings.svg",
-        "spot.svg",
-      ]);
-      for (const name of icons) {
-        expect(readFileSync(new URL(`icons/${theme}/${name}`, src), "utf8")).toBe(
-          readFileSync(new URL(name, folder), "utf8"),
-        );
-      }
+  it("has the rail's one set of icons and the two marks as they are in design/icons", () => {
+    const folder = new URL("icons/", design);
+    const icons = readdirSync(folder).filter((name) => name.endsWith(".svg"));
+    expect(icons.sort()).toEqual([
+      "dashboard.svg",
+      "inbox.svg",
+      "mark.svg",
+      "sent.svg",
+      "settings.svg",
+      "spot.svg",
+    ]);
+    for (const name of icons) {
+      expect(readFileSync(new URL(`icons/${name}`, src), "utf8")).toBe(
+        readFileSync(new URL(name, folder), "utf8"),
+      );
     }
+    // One set: no folder for each theme any more (unit S16b).
+    expect(
+      readdirSync(new URL("icons/", src)).filter((name) => !/\.(svg|tsx)$/.test(name)),
+    ).toEqual([]);
   });
 });
 
@@ -52,8 +55,20 @@ describe("tokens.css", () => {
     expect(light).toContain("color-scheme: light;");
     expect(names(dark).length).toBeGreaterThan(40);
     expect(names(light)).toEqual(names(dark));
-    expect(dark).toContain("--desk: #1d1933;");
+    expect(dark).toContain("--desk: #15131f;");
     expect(light).toContain("--desk: #f6f7fb;");
+  });
+
+  // The dark theme is calm (unit S16b): thin lines, no hard shadow, the new type.
+  it("gives the dark theme thin lines, no hard shadow, Space Grotesk and IBM Plex Sans", () => {
+    const dark = block(":root");
+    expect(dark).toContain("--edge: 1px;");
+    expect(dark).toContain("--drop: none;");
+    expect(dark).toContain("--drop-small: none;");
+    expect(dark).toContain("--float: 0 16px 48px #00000073;");
+    expect(dark).toContain('--font-title: "Space Grotesk Variable"');
+    expect(dark).toContain('--font-body: "IBM Plex Sans"');
+    expect(tokens).not.toMatch(/Lilita|Nunito/);
   });
 });
 
@@ -71,7 +86,8 @@ function split(list: string): string[] {
 }
 
 describe("dark.css", () => {
-  const css = readFileSync(new URL("theme/dark.css", src), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  const raw = readFileSync(new URL("theme/dark.css", src), "utf8");
+  const css = raw.replace(/\/\*[\s\S]*?\*\//g, "");
   const selectors = [...css.matchAll(/([^{}]+)\{/g)]
     .flatMap((match) => split(match[1] ?? ""))
     .map((selector) => selector.trim())
@@ -81,14 +97,55 @@ describe("dark.css", () => {
     );
 
   it('paints the dark theme alone: every rule is under [data-theme="dark"]', () => {
-    expect(selectors.length).toBeGreaterThan(100);
+    expect(selectors.length).toBeGreaterThan(20);
     expect(selectors.filter((selector) => !selector.startsWith('[data-theme="dark"]'))).toEqual([]);
   });
 
-  // The dark theme has no see-through fill at all, not even the shade behind a box.
-  it("has nothing see-through, no gradient, no blur", () => {
-    expect(css).not.toMatch(/opacity|rgba\(|hsla\(|#[0-9a-f]{8}\b|gradient|blur\(/i);
+  // Most of the dark theme comes from the tokens through app.css: this file holds what the dark
+  // theme paints differently, and stays short.
+  it("is short", () => {
+    expect(raw.split("\n").length).toBeLessThan(330);
   });
+
+  // The shade behind a box is the page's colour at 70%, so the screen still shows; nothing else
+  // lets what is under it through.
+  it("has nothing see-through but the shade, no gradient, no blur", () => {
+    const seeThrough = css
+      .split(/[;{}]/)
+      .map((part) => part.trim())
+      .filter((part) =>
+        /opacity|rgba\(|hsla\(|#[0-9a-f]{8}\b|transparent|gradient|blur\(/i.test(part),
+      );
+    expect(seeThrough).toEqual([
+      "background: color-mix(in srgb, var(--desk) 70%, transparent)",
+      "background: color-mix(in srgb, var(--desk) 40%, transparent)",
+    ]);
+  });
+});
+
+/* What unit S16b took away from the dark theme: the first look's sticker skin. */
+describe("the dark theme has none of the sticker look", () => {
+  const strip = (text: string) => text.replace(/\/\*[\s\S]*?\*\//g, "");
+  const tokens = strip(readFileSync(new URL("tokens.css", design), "utf8"));
+  const darkTokens = tokens.slice(0, tokens.indexOf(':root[data-theme="light"]'));
+  const sharedDark = tokens.slice(tokens.indexOf("dark: anything but light") - 6);
+  const tally = strip(readFileSync(new URL("../plugins/tally/view/tally.css", design), "utf8"));
+  const darkTally = tally.slice(tally.indexOf('[data-theme="dark"]'));
+  const dark = strip(readFileSync(new URL("dark.css", design), "utf8"));
+  const sheets = { darkTokens, sharedDark, dark, darkTally };
+
+  for (const [name, text] of Object.entries(sheets)) {
+    it(`${name}: no Lilita One or Nunito, no line of 2px or more, no hard shadow, nothing turned or moved when pressed`, () => {
+      expect(text).not.toMatch(/Lilita|Nunito/);
+      expect(text).not.toMatch(
+        /border(-(top|right|bottom|left))?(-width)?:\s*(\d*\.)?\d*[2-9](\.\d+)?px/,
+      );
+      expect(text).not.toMatch(/--edge:\s*[2-9]/);
+      expect(text).not.toMatch(/0 \d+px 0 /);
+      expect(text).not.toMatch(/rotate\(|translate[XY]?\(/);
+      expect(text).not.toMatch(/:active/);
+    });
+  }
 });
 
 describe("app.css", () => {

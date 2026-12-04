@@ -1,1063 +1,283 @@
 /*
- * The dark theme (the default): the first look's skin on the redesign's layout. The web app copies
- * this file unchanged to apps/web/src/theme/dark.css; the mock links it too. Every rule here is
- * under [data-theme="dark"]: the app's app.css lays the screens out for both themes and paints the
- * light one, and its colours come from the tokens, so most of it serves both. Here: what the dark
- * theme paints differently. Where a size changes, it is the skin's (an outline, a font), never the
- * layout.
+ * The dark theme (the default): a calm, professional dark with a little character. The web app
+ * copies this file unchanged to apps/web/src/theme/dark.css; the mock links it too.
  *
- *   stickers: one solid pastel fill, the ink outline, ink text, the hard shadow.
- *   wells:    a dark fill (--well or --panel) with the dim line and light text.
- *
- * Orange (--spot) means "this needs you" and nothing else. Nothing is see-through, nothing has a
- * gradient (the desk's dots aside), a blur or a soft shadow. Words: screen names, task titles, lane
- * names, box headings and button words in the title font; the log, the receipt's lines and code in
- * the mono font; everything else in the body font.
+ * Most of the dark theme comes from the tokens (design/tokens.css) through app.css, as the light
+ * theme's does. Here, every rule under [data-theme="dark"]: only what the dark theme paints
+ * differently. Its character is a few things, each used with restraint: the aubergine of the dark,
+ * the spot (orange, for "this needs you" alone), small pastels for state (state tiles, outcome
+ * badges, faces), the title font for headings alone, the faint dots of the page. Everything else is
+ * plain: one 1px line, no hard shadow, nothing that moves when pressed.
  */
 
-[data-theme="dark"] button.sticker:disabled,
-[data-theme="dark"] button.chip:disabled {
-  background-color: var(--card-dim);
-  color: var(--ink);
-}
-[data-theme="dark"] .press:disabled:hover,
-[data-theme="dark"] .press:disabled:active {
-  transform: none;
-}
-[data-theme="dark"] .sticker.press:disabled,
-[data-theme="dark"] .sticker.press:disabled:hover {
-  box-shadow: var(--drop);
-}
+/* ── words ─────────────────────────────────────────────────────────────────── */
 
-[data-theme="dark"] svg.i {
-  stroke-width: 2.4;
+/* Headings in the title font at weight 600: the product's name, screen names, task titles, lane
+   names, box headings. */
+[data-theme="dark"]
+:is(
+  .rail-brand,
+  .topbar h1,
+  .task .title,
+  .task.empty .none,
+  .box .top h2,
+  .box .heading,
+  .slot input.title,
+  .lane .head,
+  .card .title,
+  .bar h2,
+  .well.settings h2,
+  .receipt .what
+) {
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+[data-theme="dark"] .receipt .what {
+  font-family: var(--font-title);
+}
+/* Running text at the body font's regular weight (the light theme's 450 would draw IBM Plex Sans at
+   500). */
+[data-theme="dark"]
+:is(
+  .topbar p,
+  .card .two,
+  .task .sub .two,
+  .task.empty .hint,
+  .lane .none,
+  .prompt,
+  .say textarea.field,
+  .field input,
+  .field select,
+  .adding input,
+  .talk,
+  .receipt .write .in,
+  .receipt .said
+) {
+  font-weight: 400;
 }
 
 /* ── the shell ─────────────────────────────────────────────────────────────── */
 
-/* The rail: a --rail sticker standing in the redesign's place, 14px from the window's edges. */
+/* The rail: the redesign's, flush with the window's left edge, one line on its right. */
 [data-theme="dark"] .rail {
-  width: calc(var(--rail-width) - 28px);
-  margin: 14px;
-  padding: 18px 10px 14px;
-  background: var(--rail);
-  border: var(--edge) solid var(--ink);
-  border-radius: 26px;
-  box-shadow: var(--drop);
-  gap: 8px;
+  border-right: 1px solid var(--line-dim);
 }
-[data-theme="dark"] .rail-brand {
-  margin: 0 6px 18px;
-  gap: 10px;
-  font: 400 27px / 1 var(--font-title);
-  letter-spacing: 0.5px;
-}
-[data-theme="dark"] .rail-brand svg {
-  width: 34px;
-  height: 34px;
-}
-
-/* Each screen: its icon on a light tile, the name beside it in the title font. */
 [data-theme="dark"] .tile {
-  min-height: 48px;
-  padding: 0 8px;
-  border-radius: 14px;
-  gap: 12px;
-  font: 400 18px var(--font-title);
-  letter-spacing: 0.3px;
-}
-[data-theme="dark"] .tile:has(.dot) {
-  padding-right: 8px;
+  font-weight: 500;
 }
 [data-theme="dark"] .tile.on {
-  font-weight: 400;
-}
-[data-theme="dark"] .tile .mark {
-  position: relative;
-  flex: none;
-  width: 38px;
-  height: 38px;
-  border-radius: 12px;
-  background: var(--paper);
-  border: 2px solid var(--ink);
-  box-shadow: var(--drop-small);
-  color: var(--ink);
-  display: grid;
-  place-items: center;
-  box-sizing: border-box;
-}
-[data-theme="dark"] .tile.on .mark {
-  background: var(--mint);
-}
-[data-theme="dark"] .rail .tile .mark svg,
-[data-theme="dark"] .rail .tile .mark img {
-  width: 28px;
-  height: 28px;
-}
-[data-theme="dark"] .rail .tile .mark svg.i {
-  width: 22px;
-  height: 22px;
-}
-/* Settings: the quiet tile, the line on the rail; mint when it is the screen. */
-[data-theme="dark"] .tile.quiet .mark {
-  --knob: var(--rail);
-  background: var(--rail);
-  border-color: var(--line);
-  box-shadow: none;
-  color: var(--line);
-}
-[data-theme="dark"] .tile.quiet:hover .mark {
-  --knob: var(--rail-hover);
-  background: var(--rail-hover);
-}
-[data-theme="dark"] .tile.quiet.on .mark {
-  --knob: var(--mint);
-  background: var(--mint);
-  border-color: var(--ink);
-  box-shadow: var(--drop-small);
-  color: var(--ink);
-}
-
-/* The spot on the tile's corner; the inbox's in the gap of its icon. */
-[data-theme="dark"] .tile .mark .dot {
-  inset: -6px -6px auto auto;
-  width: 14px;
-  height: 14px;
-  border: 2px solid var(--ink);
-}
-[data-theme="dark"] .tile.inbox .mark .dot {
-  inset: 3px 3px auto auto;
-  width: 12px;
-  height: 12px;
-}
-
-@media (max-width: 700px) {
-  [data-theme="dark"] .rail {
-    width: calc(var(--rail-width) - 12px);
-    margin: 6px;
-    padding: 12px 0;
-    border-radius: 18px;
-    align-items: center;
-  }
-  [data-theme="dark"] .rail-brand {
-    margin: 0 0 14px;
-  }
-  [data-theme="dark"] .rail-brand svg {
-    width: 30px;
-    height: 30px;
-  }
-  [data-theme="dark"] .tile,
-  [data-theme="dark"] .tile:has(.dot) {
-    width: 38px;
-    min-height: 38px;
-    padding: 0;
-  }
-  [data-theme="dark"] .tile:hover,
-  [data-theme="dark"] .tile.on {
-    background: none;
-  }
-  [data-theme="dark"] .tile .mark {
-    width: 36px;
-    height: 36px;
-  }
-  [data-theme="dark"] .rail .tile .mark svg,
-  [data-theme="dark"] .rail .tile .mark img {
-    width: 26px;
-    height: 26px;
-  }
-}
-
-/* ── the head each screen begins with: a well ──────────────────────────────── */
-
-[data-theme="dark"] .topbar {
-  padding: 14px 18px;
-  background: var(--panel);
-  border: 2px solid var(--line-dim);
-  border-radius: var(--r-tile);
-}
-[data-theme="dark"] .topbar h1 {
-  font: 400 30px / 1.15 var(--font-title);
-  letter-spacing: 0.4px;
-}
-[data-theme="dark"] .topbar p {
   font-weight: 600;
 }
-/* The inbox's number waiting: a small paper pill. */
-[data-theme="dark"] .pill {
-  height: 26px;
-  min-width: 26px;
-  padding: 0 8px;
-  background: var(--paper);
-  border: 2px solid var(--ink);
-  box-shadow: var(--drop-small);
-  color: var(--ink);
-  font: 800 13px / 22px var(--font-body);
+/* The screen you are on: a 2px accent bar on its left edge. */
+[data-theme="dark"] .tile.on::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 8px;
+  bottom: 8px;
+  width: 2px;
+  border-radius: 0 2px 2px 0;
+  background: var(--accent);
 }
 
-/* The view switch: three icon buttons joined as one sticker; the one chosen is mint. */
-[data-theme="dark"] .views {
-  gap: 0;
-  padding: 0;
-  background: var(--paper);
-  border: 2px solid var(--ink);
-  border-radius: 12px;
-  box-shadow: var(--drop-small);
-  overflow: hidden;
-}
-[data-theme="dark"] .views .view {
-  width: 40px;
-  height: 32px;
-  border-radius: 0;
-  background: var(--paper);
-  color: var(--ink);
-}
-[data-theme="dark"] .views .view + .view {
-  border-left: 2px solid var(--ink);
-}
-[data-theme="dark"] .views .view:hover {
-  background: var(--card-up);
-  color: var(--ink);
-}
-[data-theme="dark"] .views .view.on {
-  background: var(--mint);
-  color: var(--ink);
-}
-[data-theme="dark"] .views .view .i {
-  width: 20px;
-  height: 20px;
-  stroke-width: 2.4;
-}
-[data-theme="dark"] .views .view:focus-visible {
-  outline: 3px solid var(--ink);
-  outline-offset: -5px;
+/* The head each screen begins with: no box; the name at 22px in the light theme's line (30px at
+   1.15), so every screen starts where it does in the light theme, and the faces to pass a task to
+   fit beside the name without making the head taller. */
+[data-theme="dark"] .topbar h1 {
+  font-size: 22px;
+  line-height: 34.5px;
 }
 
-/* Send a task: a mint sticker with the plus and the words. */
-[data-theme="dark"] .send {
-  border: 2px solid var(--ink);
-  border-radius: 12px;
-  background: var(--mint);
-  color: var(--ink);
-  box-shadow: var(--drop-small);
-  font: 400 17px var(--font-title);
-  letter-spacing: 0.3px;
-}
-[data-theme="dark"] .send .i {
-  width: 20px;
-  height: 20px;
-  stroke-width: 3;
-}
-[data-theme="dark"] .send.press:hover {
-  background: var(--mint);
-  box-shadow: 0 3px 0 var(--ink);
-}
-[data-theme="dark"] .send.press:active {
-  transform: translateY(2px);
-  box-shadow: 0 0 0 var(--ink);
-}
-
-/* ── the inbox: a well, its rows parted by the dim line ────────────────────── */
+/* ── the inbox: its table's body is inset ──────────────────────────────────── */
 
 [data-theme="dark"] .task-queue {
-  background: var(--well);
-  border: 2px solid var(--line-dim);
-  border-radius: var(--r-card);
-  box-shadow: none;
+  --card: var(--well);
 }
 [data-theme="dark"] .queue-head {
   background: var(--panel);
-  color: var(--text-dim);
-  font: 800 11px var(--font-body);
-  letter-spacing: 0.08em;
-}
-[data-theme="dark"] .task.card {
-  --under: var(--well);
-  background: var(--well);
-  border: 0;
-  border-top: 2px solid var(--line-dim);
-  box-shadow: none;
-  color: var(--text);
-}
-[data-theme="dark"] .task.card:hover {
-  --under: var(--rail);
-  background: var(--rail);
-}
-[data-theme="dark"] .task.card.press:hover,
-[data-theme="dark"] .task.card.press:active {
-  transform: none;
-  box-shadow: none;
-}
-/* The edit icon on a paper tile with an ink outline. */
-[data-theme="dark"] .task .state {
-  border-radius: 12px;
-}
-[data-theme="dark"] .task .state .i {
-  width: 20px;
-  height: 20px;
-  stroke-width: 2.4;
-}
-[data-theme="dark"] .task .title {
-  font: 400 19px / 1.3 var(--font-title);
-  letter-spacing: 0.3px;
-}
-[data-theme="dark"] .task .sub .two {
-  font: 600 13px / 1.35 var(--font-body);
-  color: var(--text-dim);
-}
-[data-theme="dark"] .task .sub .chip {
-  border-color: var(--ink);
-}
-[data-theme="dark"] .task .clip,
-[data-theme="dark"] .task .ago {
-  font: 700 12px var(--font-body);
-}
-@container inbox (width < 490px) {
-  [data-theme="dark"] .task .ago {
-    font-size: 11px;
-  }
-}
-[data-theme="dark"] .task .who {
-  color: var(--text);
-  font: 700 13px var(--font-body);
-}
-[data-theme="dark"] .task .row-arrow {
-  stroke-width: 2.4;
-}
-/* Nothing waiting: the outline of a row, saying so. */
-[data-theme="dark"] .task.empty {
-  background: var(--well);
-  border: 2px dashed var(--line-dim);
-  border-radius: var(--r-card);
-}
-[data-theme="dark"] .task.empty .none {
-  font: 400 24px var(--font-title);
-  letter-spacing: 0.3px;
-  color: var(--text-dim);
-}
-[data-theme="dark"] .task.empty .hint {
-  font: 600 14px var(--font-body);
 }
 
-/* ── the task box: a --card sticker with paper slots ───────────────────────── */
+/* ── a box over the screen ─────────────────────────────────────────────────── */
 
-/* The shade: a solid well; only the box stands on it. */
-[data-theme="dark"] .shade,
+/* The shade: the page's colour at 70%, so the screen behind still shows. */
+[data-theme="dark"] .shade {
+  background: color-mix(in srgb, var(--desk) 70%, transparent);
+}
 [data-theme="dark"] .shade:has(+ .picker) {
-  background: var(--well);
+  background: color-mix(in srgb, var(--desk) 40%, transparent);
 }
-
-[data-theme="dark"] .box .top h2 {
-  font: 400 26px / 1.1 var(--font-title);
-  letter-spacing: 0.3px;
+[data-theme="dark"] .asker {
+  box-shadow: var(--float);
 }
-[data-theme="dark"] .box .top .who {
-  font: 800 12px var(--font-body);
-}
-[data-theme="dark"] .box .heading {
-  font: 400 24px var(--font-title);
-  letter-spacing: 0.3px;
-}
-/* "from", "to" and "via", written by hand, as in the owner's sketch. */
-[data-theme="dark"] .from {
-  font: 400 22px var(--font-title);
-  color: var(--hand);
-  transform: rotate(-8deg);
-}
-
+/* Its sections are inset. */
 [data-theme="dark"] .slot {
-  border: var(--edge) solid var(--ink);
-  border-radius: 20px;
-}
-[data-theme="dark"] .cap {
-  font: 400 15px var(--font-title);
-  letter-spacing: 0.3px;
-}
-[data-theme="dark"] .slot:has(input:focus, textarea:focus) {
-  border-color: var(--ink);
-  box-shadow: inset 0 0 0 1.5px var(--ink);
-}
-[data-theme="dark"] .slot input.title {
-  font: 400 22px var(--font-title);
-  letter-spacing: 0.3px;
-}
-
-/* Attachments: diamonds, as in the sketch; the icon stays upright. */
-[data-theme="dark"] .file {
-  font: 800 11px var(--font-body);
-}
-[data-theme="dark"] .gem {
-  transform: rotate(45deg);
-  background: var(--sky);
-  border: var(--edge) solid var(--ink);
-  color: var(--ink);
-}
-[data-theme="dark"] .gem .i {
-  transform: rotate(-45deg);
-  stroke-width: 2.2;
-}
-[data-theme="dark"] .file.pending .gem {
-  background: var(--card-dim);
-}
-[data-theme="dark"] .file a.open:hover .gem {
-  background: var(--card-up);
-}
-[data-theme="dark"] .file .add .gem {
-  background: transparent;
-  border-style: dashed;
-}
-[data-theme="dark"] .file .add .gem .i {
-  color: var(--ink);
-}
-[data-theme="dark"] .file .rm {
-  border: 2px solid var(--ink);
-}
-[data-theme="dark"] .file .rm.press:hover,
-[data-theme="dark"] .file .rm.press:active {
-  box-shadow: none;
-}
-
-/* Chips: small paper stickers; mint, sky and yellow ones too, always with ink words. */
-[data-theme="dark"] .chip {
-  border: 2px solid var(--ink);
-  box-shadow: var(--drop-small);
-  color: var(--ink);
-  font: 800 12px var(--font-body);
-}
-[data-theme="dark"] .chip .i {
-  stroke-width: 2.4;
-}
-[data-theme="dark"] .chip.mint,
-[data-theme="dark"] .chip.sky,
-[data-theme="dark"] .chip.yellow {
-  color: var(--ink);
-}
-[data-theme="dark"] .chip[aria-checked="true"],
-[data-theme="dark"] .chip[aria-pressed="true"] {
-  background: var(--sky);
-  color: var(--ink);
-  border-color: var(--ink);
-}
-[data-theme="dark"] .chip.press:enabled:hover {
-  box-shadow: 0 3px 0 var(--ink);
-}
-[data-theme="dark"] .chip.press:enabled:active {
-  transform: translateY(2px);
-  box-shadow: 0 0 0 var(--ink);
-}
-[data-theme="dark"] button.chip:disabled {
-  box-shadow: var(--drop-small);
-}
-
-[data-theme="dark"] .prompt {
-  font: 600 15px / 1.5 var(--font-body);
-}
-
-/* The buttons: round stickers; the main one mint, sending back red, the rest paper. */
-[data-theme="dark"] .acts {
-  border-top: 2px solid var(--card-dim);
-}
-[data-theme="dark"] .round {
-  border-radius: 50%;
-  color: var(--ink);
-}
-[data-theme="dark"] .round .i {
-  stroke-width: 2.8;
-}
-[data-theme="dark"] .round.no {
-  background: var(--red);
-  color: var(--ink);
-}
-[data-theme="dark"] .round.go,
-[data-theme="dark"] .round.go:hover:enabled {
-  background: var(--mint);
-  color: var(--ink);
-  border-color: var(--ink);
-}
-[data-theme="dark"] .round.go:disabled {
-  background: var(--card-dim);
-  color: var(--ink);
-  border-color: var(--ink);
-}
-[data-theme="dark"] .round.paper {
-  background: var(--paper);
-}
-/* A button that opens something stays pressed in, sky, while it is open. */
-[data-theme="dark"] .round[aria-pressed="true"],
-[data-theme="dark"] .round[aria-pressed="true"]:hover {
-  border-color: var(--ink);
-  background: var(--sky);
-  color: var(--ink);
-  transform: translateY(3px);
-  box-shadow: 0 1px 0 var(--ink);
-}
-
-/* A slip of paper; one that says what went wrong has a red edge. */
-[data-theme="dark"] .slip {
-  border-radius: 14px;
-  background: var(--paper);
-  color: var(--ink);
-  font: 700 14px / 1.4 var(--font-body);
-}
-[data-theme="dark"] .slip.bad {
-  color: var(--ink);
-  background: var(--paper);
-  border: var(--edge) solid var(--red);
-}
-
-/* A new task's faces to choose from; the one chosen sits on a mint tile. */
-[data-theme="dark"] .pick {
-  border: 2px solid transparent;
-  font: 800 11px var(--font-body);
-  color: var(--ink);
-}
-[data-theme="dark"] .pick.on {
-  background: var(--mint);
-  color: var(--ink);
-  border-color: var(--ink);
-  box-shadow: var(--drop-small);
-}
-
-/* ── the folder picker ─────────────────────────────────────────────────────── */
-
-[data-theme="dark"] .row {
-  border-radius: 10px;
-  font: 700 14px var(--font-body);
-}
-[data-theme="dark"] .row .i {
-  color: var(--ink);
-}
-[data-theme="dark"] .cap .path {
-  font: 800 13px var(--font-body);
-  letter-spacing: 0;
-}
-
-/* Squares: paper stickers. */
-[data-theme="dark"] .sq {
-  border-radius: 14px;
-  color: var(--ink);
-}
-[data-theme="dark"] .sq.small {
-  border-radius: 10px;
-  border-width: 2px;
-  box-shadow: var(--drop-small);
-}
-[data-theme="dark"] .sq:hover:enabled,
-[data-theme="dark"] a.sq:hover {
-  background: var(--card-up);
-}
-[data-theme="dark"] .sq.small.press:enabled:hover {
-  box-shadow: 0 3px 0 var(--ink);
-}
-[data-theme="dark"] .sq.small.press:enabled:active {
-  transform: translateY(2px);
-  box-shadow: 0 0 0 var(--ink);
-}
-[data-theme="dark"] .sq.small.press:disabled,
-[data-theme="dark"] .sq.small.press:disabled:hover {
-  box-shadow: var(--drop-small);
-}
-
-/* ── the Dashboard and Sent: wells of stickers ─────────────────────────────── */
-
-[data-theme="dark"] .lane {
-  border: 2px solid var(--line-dim);
-  border-radius: var(--r-card);
   background: var(--well);
 }
-[data-theme="dark"] .lane .head {
-  font: 400 17px var(--font-title);
-  letter-spacing: 0.3px;
-}
-/* The lane that needs you has the spot. */
-[data-theme="dark"] .lane .head.attention .mark {
-  width: 11px;
-  height: 11px;
-  background: var(--spot);
-  border: 2px solid var(--ink);
-}
-[data-theme="dark"] .lane .head:not(.attention)::before {
-  width: 9px;
-  height: 9px;
-  border: 2px solid var(--ink);
-}
-[data-theme="dark"] .lane .head .count {
-  min-width: 22px;
-  padding-inline: 5px;
+
+/* ── controls ──────────────────────────────────────────────────────────────── */
+
+/* Chips: quiet buttons and labels; a pastel only on the icon. */
+[data-theme="dark"] :is(.chip.mint, .chip.sky, .chip.yellow) {
   background: var(--paper);
-  border: 2px solid var(--ink);
-  box-shadow: var(--drop-small);
-  color: var(--ink);
-  font: 800 12px / 18px var(--font-body);
-  box-sizing: border-box;
+  color: var(--text);
 }
-[data-theme="dark"] .lane .none {
-  font: 600 14px var(--font-body);
+[data-theme="dark"] .chip.mint .i {
+  color: var(--success);
+}
+[data-theme="dark"] .chip.sky .i {
+  color: var(--info);
+}
+[data-theme="dark"] .chip.yellow .i {
+  color: var(--warning);
 }
 
-/* A card's words: ink, the second line ink at 80% and the facts at 70% of what is under them. */
-[data-theme="dark"] .card .two {
-  font: 700 13px / 18px var(--font-body);
-  color: color-mix(in srgb, var(--ink) 80%, var(--under));
+/* A choice of a few: the chosen one is --accent-soft with light words, the others dim. */
+[data-theme="dark"] :is(.chip[aria-checked="false"], .chip[aria-pressed="false"]) {
+  color: var(--text-dim);
 }
-[data-theme="dark"] .card.large {
-  border-radius: 18px;
+[data-theme="dark"] :is(.chip[aria-checked="true"], .chip[aria-pressed="true"]) {
+  background: var(--accent-soft);
 }
-[data-theme="dark"] .card.large .title {
-  font: 400 17px / 1.15 var(--font-title);
-  letter-spacing: 0.2px;
+[data-theme="dark"] :is(.chip[aria-checked="true"], .chip[aria-pressed="true"]) .i {
+  color: inherit;
 }
-[data-theme="dark"] .fact {
-  border-radius: 7px;
-  background: color-mix(in srgb, var(--paper) 45%, var(--under));
-  color: color-mix(in srgb, var(--ink) 70%, var(--under));
-  font: 800 12px / 20px var(--font-body);
+[data-theme="dark"]
+  :is(
+    .views .view.on,
+    .pick.on,
+    .agents .agent.on,
+    .chip[aria-checked="true"],
+    .chip[aria-pressed="true"]
+  ) {
+  color: var(--text);
 }
-[data-theme="dark"] .card.thumb {
+
+/* Buttons: radius 8px. */
+[data-theme="dark"] :is(.round, .sq, .sq.small, .send, .join, .more.sticker, .chip) {
   border-radius: var(--r-tile);
 }
-[data-theme="dark"] .pic .face {
-  border-width: 2px;
-}
-[data-theme="dark"] .card.strip {
-  border-radius: 14px;
-}
-[data-theme="dark"] .card.strip .state {
-  border-width: 2px;
-}
-[data-theme="dark"] .card.strip .title {
-  font: 400 16px var(--font-title);
-  letter-spacing: 0.2px;
-}
-[data-theme="dark"] .card.strip .person {
-  font: 800 12px var(--font-body);
-}
-[data-theme="dark"] .card.strip .person .face {
-  border-width: 2px;
-}
-[data-theme="dark"] .card.strip .dim {
-  font: 800 12px var(--font-body);
-  color: color-mix(in srgb, var(--ink) 70%, var(--under));
-}
-[data-theme="dark"] .lane .none.strip {
-  border: 2px dashed var(--line-dim);
-  border-radius: 14px;
+
+/* Buttons that throw something away: like the others, the icon in --danger. */
+[data-theme="dark"] :is(.round.no, .sq.stop) {
+  background: var(--paper);
+  color: var(--danger);
 }
 
-/* State tiles: their pastel by state, the ink outline, ink icons. */
-[data-theme="dark"] .state {
-  border: 2px solid var(--ink);
-  border-radius: 11px;
-  color: var(--ink);
+/* Under the mouse a little lighter; nothing moves. */
+[data-theme="dark"] :is(.round.paper, .round.no, .sq, .chip.press, .more):enabled:hover,
+[data-theme="dark"] a.sq:hover {
+  background-color: color-mix(in srgb, var(--paper), var(--text) 8%);
 }
-[data-theme="dark"] .state .i {
-  stroke-width: 2.4;
+[data-theme="dark"] .press:enabled:hover,
+[data-theme="dark"] a.press:hover {
+  border-color: color-mix(in srgb, var(--line-dim), var(--text-dim) 35%);
 }
-[data-theme="dark"] .state.going,
-[data-theme="dark"] .state.bad,
-[data-theme="dark"] .state.ok,
-[data-theme="dark"] .state.wait {
+
+/* Fields are inset. */
+[data-theme="dark"] :is(.field input, .field select, .adding input, .receipt .write .in) {
+  background: var(--well);
+}
+
+/* On and off: a light knob on the track. */
+[data-theme="dark"] .switch .knob {
+  background: var(--text);
+}
+
+/* What went wrong: on the dark, edged in --danger. */
+[data-theme="dark"] .slip.bad {
+  background: var(--well);
+  border-color: var(--danger);
+}
+
+/* Faces: round, a thin line. */
+[data-theme="dark"] .face {
+  border-color: var(--line-dim);
+}
+
+/* ── the boards ────────────────────────────────────────────────────────────── */
+
+/* The lane that needs you has the spot. */
+[data-theme="dark"] .lane .head.attention .mark {
+  background: var(--spot);
+}
+
+/* Cards in all three views: --card, a thin line, light words; the accent line under the mouse. */
+[data-theme="dark"] :is(.card.large, .card.thumb, .card.strip) {
+  border-radius: var(--r-card);
+}
+[data-theme="dark"] :is(.card.large, .card.thumb, .card.strip):hover {
+  border-color: var(--line);
+}
+[data-theme="dark"] .card.over .title {
+  color: var(--text-dim);
+}
+
+/* The facts on a card's last line: no fill, dim words, parted by a middle dot. */
+[data-theme="dark"] .fact {
+  padding: 0;
+  background: none;
+}
+[data-theme="dark"] .fact + .fact::before {
+  content: "·";
+  margin-right: 6px;
+}
+
+/* State tiles: a rounded square, the state's pastel with an ink icon; orange for the states that
+   need you. */
+[data-theme="dark"] :is(.state, .state.mini, .card.strip .state) {
+  border-radius: var(--r-tile);
+}
+[data-theme="dark"] :is(.state.going, .state.bad, .state.ok, .state.wait) {
   color: var(--ink);
 }
 [data-theme="dark"] .state.you {
   background: var(--spot);
   color: var(--ink);
 }
-[data-theme="dark"] .state.paper {
-  background: var(--paper);
-  color: var(--ink);
-}
-[data-theme="dark"] .dots b {
-  width: 5px;
-  height: 5px;
-}
-[data-theme="dark"] .state .dot {
-  inset: -6px -6px auto auto;
-  width: 13px;
-  height: 13px;
-  border: 2px solid var(--ink);
-}
 
-/* ── a run ─────────────────────────────────────────────────────────────────── */
-
-[data-theme="dark"] .bar h2 {
-  font: 400 28px / 1.2 var(--font-title);
-  letter-spacing: 0.3px;
-}
-@media (max-width: 960px) {
-  [data-theme="dark"] .runview .bar h2 {
-    font-size: 22px;
-  }
-}
-[data-theme="dark"] .sq.stop {
-  background: var(--red);
-  color: var(--ink);
-}
-
-/* The log: a well, in the mono font. */
-[data-theme="dark"] .log {
-  border-radius: 20px;
-  background: var(--well);
-  color: var(--text);
-}
-[data-theme="dark"] .log .tool {
-  color: var(--text-dim);
-}
-/* What I said: a lilac slip (orange is the spot's alone). */
-[data-theme="dark"] .log .me {
-  border-radius: 12px;
-  background: var(--lilac);
-  border: 2px solid var(--ink);
-  color: var(--ink);
-  font: 800 13px var(--font-body);
-}
-/* The agent's question and what was refused: a paper slip. */
-[data-theme="dark"] .log .ask {
-  border-radius: 14px;
-  background: var(--paper);
-  border: var(--edge) solid var(--ink);
-  color: var(--ink);
-  font: 700 14px / 1.4 var(--font-body);
-}
-
-[data-theme="dark"] .proofrow {
-  font: 800 12px var(--font-body);
-}
-
-/* The field to say something: a well. */
-[data-theme="dark"] .say textarea.field {
-  border-radius: 16px;
-  font: 600 15px / 1.5 var(--font-body);
-}
-
-/* ── the ask panel ─────────────────────────────────────────────────────────── */
-
-[data-theme="dark"] .talk {
-  border-radius: 20px;
-  font: 600 14px / 1.5 var(--font-body);
-}
-[data-theme="dark"] .asker .say textarea.field {
-  font-size: 14px;
-}
-[data-theme="dark"] .talk .me {
-  background: var(--lilac);
-  border: 2px solid var(--ink);
-  color: var(--ink);
-  font: 800 13px / 1.4 var(--font-body);
-}
-
-/* ── Settings: wells ───────────────────────────────────────────────────────── */
-
-[data-theme="dark"] .well.settings {
-  background: var(--well);
-}
-[data-theme="dark"] .well.settings h2 {
-  font: 400 21px var(--font-title);
-  letter-spacing: 0.3px;
-}
-[data-theme="dark"] .well.settings .line {
-  font: 700 15px var(--font-body);
-}
-[data-theme="dark"] .settings .field {
-  font: 400 14px var(--font-title);
-  letter-spacing: 0.3px;
-}
-[data-theme="dark"] .field input,
-[data-theme="dark"] .field select,
-[data-theme="dark"] .adding input {
-  border-radius: 14px;
-  background: var(--well);
-  border: 2px solid var(--line-dim);
-  font: 600 15px var(--font-body);
-  letter-spacing: 0;
-}
-[data-theme="dark"] .join,
-[data-theme="dark"] .join:hover:enabled {
-  border-radius: var(--r-tile);
-  background: var(--mint);
-  border-color: var(--ink);
-  color: var(--ink);
-  font: 400 19px var(--font-title);
-  letter-spacing: 0.3px;
-}
-[data-theme="dark"] .join:disabled {
-  color: var(--ink);
-  border-color: var(--ink);
-}
-
-[data-theme="dark"] .colour {
-  border-width: 2px;
-  box-shadow: var(--drop-small);
-}
-[data-theme="dark"] .colour[aria-checked="true"] {
-  outline: none;
-}
-[data-theme="dark"] .colour:focus-visible {
-  outline: 3px solid var(--line);
-}
-[data-theme="dark"] .colour.press:enabled:hover,
-[data-theme="dark"] .agents .agent.press:enabled:hover {
-  box-shadow: 0 3px 0 var(--ink);
-}
-[data-theme="dark"] .colour.press:enabled:active,
-[data-theme="dark"] .agents .agent.press:enabled:active {
-  transform: translateY(2px);
-  box-shadow: 0 0 0 var(--ink);
-}
-
-/* Hub: a dot, mint when the hub is reached, red when not (never orange). */
-[data-theme="dark"] .linked {
-  width: 13px;
-  height: 13px;
-  background: var(--red);
-  border: 2px solid var(--ink);
-}
-[data-theme="dark"] .linked.on {
-  background: var(--mint);
-}
-
-/* Agent: a paper tile for each; the chosen one mint; one not installed dull. */
-[data-theme="dark"] .agents .agent {
-  border-radius: var(--r-tile);
-  background: var(--paper);
-  box-shadow: var(--drop-small);
-}
-[data-theme="dark"] .agents .agent.on {
-  background: var(--mint);
-  color: var(--ink);
-  border-color: var(--ink);
-}
-[data-theme="dark"] .agents .agent:disabled {
-  background: var(--card-dim);
-  box-shadow: var(--drop-small);
-}
-[data-theme="dark"] .agents .agent .name {
-  font: 400 16px / 1.15 var(--font-title);
-  letter-spacing: 0.2px;
-}
-[data-theme="dark"] .agents .agent .note {
-  color: color-mix(in srgb, var(--ink) 70%, var(--paper));
-  font: 800 11px / 1.3 var(--font-body);
-}
-[data-theme="dark"] .agents .agent.on .note {
-  color: color-mix(in srgb, var(--ink) 70%, var(--mint));
-}
-[data-theme="dark"] .agents .agent:disabled .note {
-  color: var(--ink);
-}
-
-[data-theme="dark"] .item {
-  font: 700 14px var(--font-body);
-}
-[data-theme="dark"] .item .what small {
-  font: 800 11px var(--font-body);
-}
-[data-theme="dark"] .picture {
-  border-width: 2px;
-  background: var(--paper);
-  box-shadow: var(--drop-small);
-  color: var(--ink);
-}
-
-/* +: a dashed outline in the line's colour. */
-[data-theme="dark"] .more.sticker {
-  border-radius: 14px;
-  background: transparent;
-  border-style: dashed;
-  border-width: 2px;
-  border-color: var(--line);
-  box-shadow: none;
-  color: var(--line);
-}
-[data-theme="dark"] .more.press:hover,
-[data-theme="dark"] .more.press:active {
-  transform: none;
-  box-shadow: none;
-}
-
-/* On and off: a track with a knob, mint when on. */
-[data-theme="dark"] .switch {
-  background: var(--card-dim);
-  border: 2px solid var(--ink);
-  box-shadow: var(--drop-small);
-}
-[data-theme="dark"] .switch .knob {
-  top: 2px;
-  left: 2px;
-  border: 2px solid var(--ink);
-}
-[data-theme="dark"] .switch.on {
-  background: var(--mint);
-  border-color: var(--ink);
-}
-[data-theme="dark"] .switch.on .knob {
-  left: 22px;
-}
-
-/* ── the receipt: a well, its lines in the mono font ───────────────────────── */
-
-[data-theme="dark"] .receipt {
-  color: var(--text);
-}
-[data-theme="dark"] .receipt .paper {
-  background: var(--well);
-  border: 2px solid var(--line-dim);
-  border-radius: var(--r-tile);
-  font: 500 13px / 1.5 var(--font-mono);
-}
-[data-theme="dark"] .receipt .what {
-  font: 400 17px / 1.2 var(--font-title);
-  letter-spacing: 0.3px;
-}
-[data-theme="dark"] .receipt .rule {
-  border-top: 2px dashed var(--line-dim);
-}
-[data-theme="dark"] .receipt .line {
-  color: var(--text);
-}
-[data-theme="dark"] .receipt .total .line {
-  font: 400 20px var(--font-title);
-  letter-spacing: 0.3px;
-}
-[data-theme="dark"] .receipt .write .in {
-  border-radius: 12px;
-  background: var(--well);
-  border: 2px solid var(--line-dim);
-  color: var(--text);
-  font: 600 14px var(--font-body);
-}
-[data-theme="dark"] .receipt .write .in:focus {
-  border-color: var(--line);
-}
-[data-theme="dark"] .receipt .round.tiny {
-  border-width: 2px;
-  box-shadow: var(--drop-small);
-}
-[data-theme="dark"] .receipt .round.tiny.press:enabled:hover {
-  box-shadow: 0 3px 0 var(--ink);
-}
-[data-theme="dark"] .receipt .round.tiny.press:enabled:active {
-  transform: translateY(2px);
-  box-shadow: 0 0 0 var(--ink);
-}
-[data-theme="dark"] .receipt .round.tiny:disabled,
-[data-theme="dark"] .receipt .round.tiny:disabled:hover {
-  box-shadow: var(--drop-small);
-}
-[data-theme="dark"] .receipt .said {
-  font: italic 600 14px / 1.4 var(--font-body);
-}
-/* "from" the receiver: written by hand, in the line's colour (--hand does not read on the dark). */
-[data-theme="dark"] .receipt .by {
-  font: 400 18px var(--font-title);
-  color: var(--line);
-  transform: rotate(-8deg);
-  transform-origin: left center;
-}
-
-/* The outcome badge (unit S16): a sticker, its words in Lilita at 14px; never turned. */
+/* The outcome badge: a flat pill, the state's pastel, ink words in the body font. */
 [data-theme="dark"] .badge {
-  min-height: 30px;
-  padding: 3px 12px 2px;
-  border-radius: 10px;
-  background: var(--mint);
-  border: 2px solid var(--ink);
-  box-shadow: var(--drop-small);
   color: var(--ink);
-  font: 400 14px / 1.2 var(--font-title);
-  letter-spacing: 0.4px;
-}
-[data-theme="dark"] .badge.not-done {
-  background: var(--red);
-  color: var(--ink);
+  font-family: var(--font-body);
+  font-weight: 600;
 }
 [data-theme="dark"] .badge.stopped {
-  background: var(--paper);
-  box-shadow: var(--drop-small);
-  color: var(--ink);
+  color: var(--text);
 }
-[data-theme="dark"] .badge.sent-back {
-  background: var(--pink);
-  color: var(--ink);
-}
-[data-theme="dark"] .badge.forwarded {
-  padding: 2px 8px 2px 12px;
-  background: var(--sky);
-  color: var(--ink);
-}
-[data-theme="dark"] .badge .to .name {
-  font: 800 13px var(--font-body);
-  letter-spacing: 0;
-}
-[data-theme="dark"] .face.tiny {
-  border-width: 1.5px;
-}
-@keyframes land-dark {
-  0% {
-    transform: translateY(-7px) scale(1.2);
-    animation-timing-function: cubic-bezier(0.5, 0, 1, 1);
+@keyframes grow {
+  from {
+    transform: scale(0.9);
   }
-  70% {
-    transform: translateY(1px) scale(0.97);
-    animation-timing-function: ease-out;
-  }
-  100% {
+  to {
     transform: none;
   }
 }
 [data-theme="dark"] .badge.lands {
-  animation: land-dark 220ms both;
+  animation: grow 150ms ease-out both;
 }
 
-/* ── what the boards say (unit S16) ────────────────────────────────────────── */
+/* ── a run ─────────────────────────────────────────────────────────────────── */
 
-/* The person on a Large card: the face sticker with the name under it, ink on the card. */
-[data-theme="dark"] .person-unit .face {
-  border-width: 2px;
+[data-theme="dark"] .log {
+  background: var(--well);
 }
-[data-theme="dark"] .person-unit .name {
-  font: 800 11px / 1.2 var(--font-body);
-  color: color-mix(in srgb, var(--ink) 80%, var(--under));
+[data-theme="dark"] :is(.log, .talk) .me {
+  background: var(--paper);
 }
-/* A run's screen: the sender's name beside the face, light on the desk. */
-[data-theme="dark"] .run-meta .sender {
-  font: 800 13px var(--font-body);
-  color: var(--text);
-}
-[data-theme="dark"] .run-meta .sender .face {
-  border-width: 2px;
-}
-[data-theme="dark"] .box.handled .did time {
-  font: 800 13px var(--font-body);
-  color: color-mix(in srgb, var(--ink) 75%, var(--paper));
-}
-
-/* ── pass it on ────────────────────────────────────────────────────────────── */
-
-[data-theme="dark"] .face.mini {
-  border-width: 2px;
-}
-@media (max-width: 700px) {
-  [data-theme="dark"] .topbar .passto {
-    border-radius: calc(var(--r-tile) - 2px);
-    background: var(--panel);
-  }
-}
-/* "pass to", by hand, in the line's colour. */
-[data-theme="dark"] .passto .word {
-  font: 400 20px var(--font-title);
-  color: var(--line);
-  transform: rotate(-8deg);
-}
-[data-theme="dark"] .passto .at .name {
-  font: 800 11px / 1.2 var(--font-body);
-}
-/* The card being moved goes dim where it was. */
-[data-theme="dark"] .task.card.lifted,
-[data-theme="dark"] .task.card.lifted:hover {
-  --under: var(--panel);
+[data-theme="dark"] .log .ask {
   background: var(--panel);
-  color: var(--text-dim);
 }
-[data-theme="dark"] .passed .i {
-  stroke-width: 2.4;
+
+/* ── Settings ──────────────────────────────────────────────────────────────── */
+
+[data-theme="dark"] .well.settings {
+  background: var(--panel);
+}
+
+/* ── the receipt: its lines in the mono font ───────────────────────────────── */
+
+[data-theme="dark"] .receipt .paper {
+  background: var(--panel);
+  border-radius: var(--r-box);
+  font-family: var(--font-mono);
 }

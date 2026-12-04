@@ -1,9 +1,8 @@
 import { act, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import darkInbox from "../icons/dark/inbox.svg?raw";
-import darkSpot from "../icons/dark/spot.svg?raw";
-import lightInbox from "../icons/light/inbox.svg?raw";
-import lightSpot from "../icons/light/spot.svg?raw";
+import inboxIcon from "../icons/inbox.svg?raw";
+import markIcon from "../icons/mark.svg?raw";
+import spotIcon from "../icons/spot.svg?raw";
 import { pluginInfo } from "../testing.ts";
 import { setTheme, THEME_KEY } from "../theme/theme.ts";
 import { BEAT_MS, Rail, tiled } from "./Rail.tsx";
@@ -34,21 +33,22 @@ describe("the rail", () => {
     delete document.documentElement.dataset.theme;
   });
 
-  it("shows the icons of the theme: dark, the owner's on their tiles with the spot on them; light, the line icons", () => {
+  it("shows the one set of line icons in both themes, and the theme's mark: the spot in the dark", () => {
     setTheme("dark");
     const { container } = render(<Rail screen="inbox" signals={signals(1, 0, 0)} />);
     const brand = () => drawing(container.querySelector(".rail-brand svg"));
     const inbox = () => screen.getByRole("link", { name: "Inbox" });
-    expect(brand()).toEqual(file(darkSpot));
-    expect(drawing(inbox().querySelector(".mark svg"))).toEqual(file(darkInbox));
-    expect(inbox().querySelector(".mark .dot")).not.toBeNull();
-    expect(screen.getAllByRole("link").every((link) => link.querySelector(".mark"))).toBe(true);
+    const lineIcon = () => drawing(inbox().querySelector(":scope > svg"));
+    expect(brand()).toEqual(file(spotIcon));
+    expect(lineIcon()).toEqual(file(inboxIcon));
+    expect(inbox().querySelector(":scope > .dot")).not.toBeNull();
+    expect(container.querySelector(".mark")).toBeNull();
 
     act(() => setTheme("light"));
-    expect(brand()).toEqual(file(lightSpot));
-    expect(inbox().querySelector(".mark")).toBeNull();
-    expect(drawing(inbox().querySelector(":scope > svg"))).toEqual(file(lightInbox));
+    expect(brand()).toEqual(file(markIcon));
+    expect(lineIcon()).toEqual(file(inboxIcon));
     expect(inbox().querySelector(":scope > .dot")).not.toBeNull();
+    expect(container.querySelector(".mark")).toBeNull();
   });
 
   it("has Inbox, Dashboard and Sent, then Settings, and marks the screen you are on", () => {
@@ -86,12 +86,6 @@ describe("the rail", () => {
     expect(spotOn("Inbox")).toBeNull();
     expect(spotOn("Dashboard")).not.toBeNull();
     expect(spotOn("Sent")).toBeNull();
-  });
-
-  it("puts the inbox's spot in the gap of its icon, the others' on the corner", () => {
-    render(<Rail screen="inbox" signals={signals(1, 1, 1)} />);
-    expect(screen.getByRole("link", { name: "Inbox" }).className).toContain("inbox");
-    expect(screen.getByRole("link", { name: "Sent" }).className).not.toContain("inbox");
   });
 
   it("beats for ten seconds after its number goes up, and not for the number it starts with", () => {
