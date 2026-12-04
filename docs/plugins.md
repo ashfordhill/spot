@@ -104,7 +104,7 @@ A small module the desk serves for a plugin's page:
 | `spot.on(event, fn)` | Follows the desk's event stream; `fn(data)` for each event of that name. Returns a function that stops it (the stream closes with the last one). |
 | `spot.tokens` | The address of the tokens stylesheet, `/spot-tokens.css`. |
 | (on import) | Puts the person's theme on the page's `<html data-theme>` and follows a change (above). |
-| `spot.face(avatar)` | A person's face, drawn as the screens draw it: the inside of a 40×40 `<svg>` (put it in an `<svg viewBox="0 0 40 40">` on a circle of `var(--<avatar.colour>)`). |
+| `spot.face(avatar)` | A person's face, drawn as the screens draw it (a flat portrait, head and shoulders): the inside of a 40×40 `<svg>`. Put it in an `<svg viewBox="0 0 40 40">` that fills a circle of `var(--<avatar.colour>)` with `overflow: hidden`: the circle cuts the shoulders. |
 
 Each request answers the desk's JSON (nothing for 204, a `Blob` for bytes) and throws an `Error`
 with the desk's message and `status` when the desk refuses.
@@ -131,7 +131,7 @@ Other answers from the hub (401, 413) are passed on as they came.
 
 | Route | Body | Returns |
 | --- | --- | --- |
-| `GET /api/state` | | `{ me: Person \| null, hub: { url: string \| null, connected: boolean }, people: Person[], signals: { inbox, dashboard, sent } }` |
+| `GET /api/state` | | `{ me: Person \| null, hub: { url: string \| null, connected: boolean }, people: Person[], signals: { inbox, dashboard, sent }, handled: Handled[] }` |
 | `POST /api/join` | `{ hubUrl, invite, name, avatar? }` | the state |
 | `PATCH /api/me` | `{ name?, avatar? }` | `Person` |
 | `GET /api/tasks?box=inbox` | | tasks sent to me that are `waiting`, oldest first |
@@ -141,9 +141,10 @@ Other answers from the hub (401, 413) are passed on as they came.
 | `POST /api/tasks` | `{ to, title, prompt?, done, fileIds? }` | `Task` |
 | `POST /api/tasks/:id/revise` | `{ title, prompt?, done, fileIds? }` | `Task` |
 | `POST /api/tasks/:id/withdraw` | | `Task` |
-| `POST /api/tasks/:id/reject` | `{ reason }` | `Task` |
+| `POST /api/tasks/:id/reject` | `{ reason }` | `Task`; the desk keeps a `Handled` of it |
 | `PUT /api/tasks/:id/note` | `{ note }` | `Task`: the receiver's one line on the result, once the run has ended |
-| `POST /api/tasks/:id/pass` | `{ to }` | `Task`: passed on to someone else while it waits; no longer mine |
+| `POST /api/tasks/:id/pass` | `{ to }` | `Task`: passed on to someone else while it waits; no longer mine; the desk keeps a `Handled` of it |
+| `GET /api/handled` | | `Handled[]`: the tasks I sent back or passed on, newest first |
 | `POST /api/files?name=<name>` | raw bytes (any content type, at most 25 MB) | `FileRef`, from the hub |
 | `GET /api/files/:id` | | the bytes, with the hub's content type |
 | `POST /api/tasks/:id/execute` | `{ prompt, folder, agent?, model?, permission? }` | `Run`: the task runs (below) |
@@ -203,6 +204,15 @@ Notes:
   `waiting`, 400 for a `to` that is me, the sender or nobody on the hub (passed on from the hub).
   The same person may get it again later. A plugin passes a task with
   `spot.api("POST", "/api/tasks/<id>/pass", { to })`.
+- `GET /api/handled` (unit S16): the desk's own record of each task I sent back or passed on, so it
+  can still be shown once the hub no longer lets me read it: `{ taskId, title, from, what, to,
+  reason, at }`, where `from` is the task's sender, `what` is `"sent-back"` or `"forwarded"`, `to`
+  is who I passed it to (null for a send-back), `reason` my reason (null for a pass) and `at` when
+  I did it. Newest first; one for each task (a later send-back or pass of the same task takes the
+  place of the first). A record is made when the hub answers my `reject` or `pass` through this
+  desk, and goes when the task comes back into my inbox (revised and sent again, or passed back to
+  me). The same list is the state's `handled`, so a `state` event tells of each change. Kept in
+  `desk.db`; a desk from before has none. A plugin reads it with `spot.api("GET", "/api/handled")`.
 - A task's `result` is set when its run ends, whatever the ending: `summary` (the agent's, for
   `done`; "" otherwise), `proofs` (as far as they were checked; a file handed back has its `name`),
   `costUsd`, `model`, `usage` (below), `agent` (the agent's name as shown, "Claude Code"),
@@ -291,7 +301,7 @@ comes every 25 s to keep it open.
 
 | Event | Data | When |
 | --- | --- | --- |
-| `state` | the state, as `GET /api/state` | when anything in it changed: me, people, the hub's link, a signal |
+| `state` | the state, as `GET /api/state` | when anything in it changed: me, people, the hub's link, a signal, the tasks I handled |
 | `task` | the `Task` | when one of my tasks arrived or changed, or left me (passed on: its `to` is someone else) |
 | `run` | the `Run` | when a run started or changed |
 | `log` | `{ runId, line }` | when a line was added to a run's log |

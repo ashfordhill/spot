@@ -186,7 +186,7 @@ pass of a task that is not waiting).
 Home folder: `SPOT_HOME`, default `~/.spot`. Port `SPOT_PORT`, default 4510. Always `127.0.0.1`.
 
 - `config.json`: `{ hubUrl, token }`.
-- `desk.db`: `runs`, `run_log`, `asks`, `settings`.
+- `desk.db`: `runs`, `run_log`, `asks`, `settings`, `handled` (S16).
 - `tasks/<taskId>/in/`: the task's attachments, downloaded when a run or an ask starts.
 - `tasks/<taskId>/out/`: files the agent hands back.
 - `plugins/`: plugins dropped here are found at start.
@@ -196,13 +196,27 @@ event stream reconnects (retry every 3 s), then follows `GET /events`. A task I 
 (when the hub answers or tells of it, and when a reload no longer lists it); the screens hear of it
 once more, so it leaves the inbox.
 
+The desk keeps its own record of each task I sent back or passed on (S16), so it stays on my
+Dashboard: the hub no longer lets me read a task I passed on, and the desk asks it for no new right.
+When the hub answers my send-back or pass, the desk stores a `Handled` (below) from the task's last
+`rejected` or `passed` event that is mine, in place of any earlier record of that task. The record
+goes when its task comes back into my inbox (revised and sent again, or passed back to me), whether
+the desk hears of it at once or when it loads the hub's list again. A `desk.db` from before reads
+as having none.
+
+```ts
+type Handled = { taskId: string; title: string; from: string;   // from: the sender
+  what: "sent-back" | "forwarded"; to: string | null;           // to: who I passed it to
+  reason: string | null; at: string };                          // reason: why I sent it back; at: when
+```
+
 ### The desk's API (also the plugin API)
 
 Errors are `{ error: string }`. All bodies are JSON unless noted.
 
 | Route | Body | Returns |
 | --- | --- | --- |
-| `GET /api/state` | | `{ me: Person \| null, hub: { url: string \| null, connected: boolean }, people: Person[], signals: { inbox: number, dashboard: number, sent: number } }` |
+| `GET /api/state` | | `{ me: Person \| null, hub: { url: string \| null, connected: boolean }, people: Person[], signals: { inbox: number, dashboard: number, sent: number }, handled: Handled[] }` (S16: `handled` newest first) |
 | `POST /api/join` | `{ hubUrl, invite, name, avatar }` | the state |
 | `PATCH /api/me` | `{ name?, avatar? }` | `Person` |
 | `GET /api/tasks?box=inbox` | | tasks sent to me that are `waiting`, oldest first |
@@ -211,9 +225,10 @@ Errors are `{ error: string }`. All bodies are JSON unless noted.
 | `POST /api/tasks` | `{ to, title, prompt, done, fileIds }` | `Task` |
 | `POST /api/tasks/:id/revise` | `{ title, prompt, done, fileIds }` | `Task` |
 | `POST /api/tasks/:id/withdraw` | | `Task` |
-| `POST /api/tasks/:id/reject` | `{ reason }` | `Task` |
+| `POST /api/tasks/:id/reject` | `{ reason }` | `Task`; the desk keeps a `Handled` of it (S16) |
 | `PUT /api/tasks/:id/note` | `{ note }` | `Task` (passed on to the hub) |
-| `POST /api/tasks/:id/pass` | `{ to }` | `Task` (passed on to the hub); the task leaves this desk's memory, since it is no longer mine |
+| `POST /api/tasks/:id/pass` | `{ to }` | `Task` (passed on to the hub); the task leaves this desk's memory, since it is no longer mine; the desk keeps a `Handled` of it (S16) |
+| `GET /api/handled` | | `Handled[]`: the tasks I sent back or passed on, newest first (S16); also in the state |
 | `POST /api/tasks/:id/execute` | `{ prompt, folder, agent, model, permission }` | `Run` |
 | `GET /api/runs` | | `Run[]`, newest first |
 | `GET /api/runs/:id` | | `Run` |
@@ -471,8 +486,9 @@ their own content above their pages.
 **Inbox.** The heading includes a small indigo-tinted count when tasks are waiting. A white
 queue groups rows under Task, From and Received, oldest first. Each row displays the edit icon
 on a tinted tile, task title, one line of the Definition of Done and any proof or attachment
-chips. The sender's avatar and name, the time and a chevron align to the right. Pressing a row
-opens the task box. The empty queue says "No tasks" and "Tasks sent to you land here."
+chips. The sender's avatar and name, the time and a chevron align to the right. Received is the
+day and time the task reached me in the one form ("Dec 3, 2:05 PM", S16): when it was sent or sent
+again, or when it was passed to me. Pressing a row opens the task box. The empty queue says "No tasks" and "Tasks sent to you land here."
 
 **Passing a task on** (S13, the mock's screens 33 to 36). An inbox card can be picked up with the
 mouse (HTML drag and drop; the cursor stays the arrow) when anyone may get it: everyone on the hub
@@ -531,27 +547,55 @@ right. Empty lanes say "No tasks". The three icon buttons in the view switch
 selection in `localStorage` (`spot.view.dashboard`, `spot.view.sent`) and starts in Large.
 
 - *Large*: equal-width lanes sit side by side, then wrap as space narrows. Cards remain in
-  their lanes and long lists can scroll. White cards show a state icon, title and avatar, then
-  one line of relevant context. Small neutral chips show the person's name, agent for runs,
-  cost when above zero and time since the run began or task changed. Longer names give way so
-  the cost and time stay readable. The outcome badge sits at the right of the facts or wraps
-  below them when space is tight.
+  their lanes and long lists can scroll. A card's first line is the state tile, the title and, at
+  its top right, the person as one unit (S16): the face with the name under it on one line, cut
+  with "…", the whole name as its `title` (on the Dashboard the sender; on Sent the person the task
+  is with now). Then one line of relevant context. Then small neutral chips: the agent for runs,
+  the cost when above zero, and the time (below); the agent's name gives way so the cost and time
+  stay readable. The outcome badge sits at the right of the chips or wraps below them when space
+  is tight.
 - *Thumbnails*: the same lanes; a card is a 76px square holding the state tile with the face over
-  its lower right corner, no words; its `title` and name are the task's title.
+  its lower right corner, no words; its `title` is "<title> · <name>" (S16).
 - *List*: one list as wide as the page area; each lane is its head and its rows (an empty one, its
   head and a dashed row saying "No tasks"). A row is a 48px strip with columns in line down the
   whole list: the state tile (30px), the title, the second line, face and name, the agent (runs
-  only), the cost, how long ago.
+  only; left out where the board is under 1100px), the cost, the time, the outcome badge (S16).
+
+**The time on a card** (S16). A card or row shows a time in two cases only. Running: how long it
+has been running, counted from its start and kept current ("<1 min", "12 min", "1 h 5 min"; for a
+sent task from its last `started` event). Done or stopped: how long the agent worked (the run's
+`usage.workMs`; for a sent task its result's), in the receipt's form ("<1 s", "45 s", "4 min").
+No other card shows a time: none in "Needs you", "Sent back" or "Waiting", none on a failed card,
+none on a sent-back or forwarded one.
+
+**The day and time** (S16), one form everywhere, in the viewer's own time: month, day, hour, minute
+and AM or PM, "Dec 3, 2:05 PM"; with the year where it is a record (the receipt, the box of a task
+I handled), "Dec 3, 2026, 2:05 PM" (`when` in `parts/ago.ts`).
 
 What matters, the second line: for a run, needs-input the question; needs-permission the tool and
 input of the first thing refused; needs-proof "Waiting for proof"; running the last name of its
-folder; done the summary; failed the error; stopped nothing. For a sent task, sent back the
+folder; done the summary; failed the error; stopped nothing. For a task I sent back, my reason;
+for one I passed on, nothing (S16). For a sent task, sent back the
 reason; done the summary; failed the reason it failed; waiting, running and stopped The Definition
 of Done's text. Pressing a card, square or row opens what a card opens.
 
-**Dashboard.** The bar: "Dashboard" and the view switch. My runs, the latest of each task, in three
-lanes: "Needs you" (needs-input, needs-permission, needs-proof), "Running", "Finished" (failed
-and stopped first, then done; newest first within each). State tiles:
+**Dashboard.** The bar: "Dashboard" and the view switch. My runs, the latest of each task, and the
+tasks I sent back or passed on (S16), in three lanes:
+
+- "Needs you": runs in needs-input, needs-permission, needs-proof and failed, newest first. A
+  failed run is here because it waits for me; its card has the red failed tile and the error on
+  its second line. The lane holds what the Dashboard's spot counts.
+- "Running": running runs.
+- "Done": done runs, stopped runs, and the tasks I sent back or passed on, newest first by when
+  each ended or was handled.
+
+A run whose task has moved on since it ended (back in my inbox, withdrawn, sent back or passed on)
+leaves the board: the task is in my inbox again, or here as what I did with it. A task I sent back
+or passed on is a card like a run's: the send-back arrow (`IconArrowBackUp`) or the forward arrow
+(`IconArrowForwardUp`) on a paper tile, the title, the sender, my reason on the second line for a
+send-back, and its badge. Pressing it opens a small box (no buttons; the shade or Escape closes
+it): the title, "from" and the sender, what I did and when ("I sent it back" or "I passed it on",
+the badge and the day and time), and under "Why?" my reason. State tiles:
 
 | State | Tile colour | Icon |
 | --- | --- | --- |
@@ -564,8 +608,8 @@ and stopped first, then done; newest first within each). State tiles:
 | done | mint | check |
 
 **A run.** As drawn: back, state tile, title, folder chip, model chip, cost chip (coin and dollars
-to two places; left out when the agent gives no cost), the sender's face, stop (while it can be
-stopped). The white log follows the bottom unless the person has scrolled up. The text uses plain
+to two places; left out when the agent gives no cost), the sender's face with the name beside it
+(S16), stop (while it can be stopped). The white log follows the bottom unless the person has scrolled up. The text uses plain
 agent lines, muted tool lines with a `›`, neutral user bubbles, tinted question panels, italic
 notes and red errors. In `needs-permission` a tinted panel lists what was refused with ✓ (allow) and ✕
 (refuse) buttons. On the right, in a column as wide as the receipt (360px) where the window has
@@ -586,16 +630,31 @@ under a second reads "<1 s"; a cost above zero that two places would show as "$0
 Each handed-back file opens from its receipt row. The receiver can leave or edit a note for the
 sender. The sender sees that note under the receiver's name.
 
-Done appears as a teal badge beside the receipt's cost. Not done appears as a red badge near
-the proof controls while a run awaits proof. Large board cards also show the outcome badge.
-Thumbnail and List views use the state icon.
+**The outcome badge** (S16; question 5 answered: the badge, larger). One part wherever it shows:
+Large cards, List rows (a column of its own), the receipt (beside the cost), the run's Definition
+of Done (beside "check again" and "done by hand"). Its words are in the title font at 14px, with
+room around them to match; in the dark theme a sticker (ink outline, small drop), in the light the
+redesign's pill; never turned. It comes down once when it comes while the screen is open.
+
+| Badge | When | Colour |
+| --- | --- | --- |
+| Done | a task that was actually done (the run's state is done) | mint |
+| Not done | a run waiting for a proof | red |
+| Stopped | a stopped run or task | paper |
+| Sent back | a task I sent back | pink |
+| Forwarded to, the person's small face (20px) and name | a task I passed on | sky |
+
+A failed card has no badge: its tile and its lane say it. Thumbnails show none (the square's
+`aria-label` ends with its words).
 
 **Sent.** The heading is "Sent". To its right are the view switch and an indigo "Send a task"
 button with a plus icon. The button opens the task box to write a new task. My sent tasks,
-newest first, in four lanes: "Sent back" (rejected), "Waiting", "Running", "Finished" (failed and
-stopped first, then done), each with a state tile, the title and the receiver's face (the person it
-is with now). A task passed on (S13) stays in its lane; on a Large card a small forward arrow
-(`IconArrowForwardUp`, 16px) follows the face, in List it comes before the name, with the `title`
+newest first, in four lanes: "Sent back" (rejected), "Waiting" (waiting, and failed: a failed task
+is with its receiver and waits for them; its card has the failed tile and the error on its second
+line), "Running", "Done" (done and stopped, newest first by when each ended), each with a state
+tile, the title and the receiver as the person unit (the person it is with now). A task passed on
+(S13) stays in its lane; on a Large card a small forward arrow (`IconArrowForwardUp`, 16px) stands
+just before the person, in List it comes before the name, with the `title`
 "Passed on by <names, in order, comma separated>". The inbox card has the same arrow after the
 sender's face:
 
@@ -624,19 +683,26 @@ column of 520px at most, centred (as is the Hub well alone, before joining):
   by its folder path; a plugin that failed to load shows its error in red.
 
 **Faces.** `avatarSvg(avatar)` in `@spot/core` returns the inside of a 40×40 SVG, the same for the
-same seed, so everyone sees the same face for a person:
+same seed, so everyone sees the same face for a person. Since S16 (the owner: "give the people
+proper fake icons, not that scribble") it is a small flat portrait, head and shoulders, the kind a
+product shows for a person with no photo; only the drawing changed (the `Avatar` type, the seed,
+the colour, the dice in Settings and every place a face is shown are as they were):
 
-- A seeded generator: `mulberry32(fnv1a(seed))`.
-- Stroke: one of `#16131f`, `#1971c2`, `#f08c00`, `#6741d9`; width 2.2; round caps and joins; no fill.
-- 30% of seeds draw a smile: a mouth curve from about (12,23) to (28,22) bowing down 4 to 8, two
-  eyes of radius 1.8 at about (15,15) and (25,14), and for 35% of those one eye is a short stroke.
-- The rest draw a scribble: 6 to 8 points around (20,21), point *i* at angle
-  `i / n × 2π × 1.6 + random × 0.8` and distance `5 + random × 10`, joined as one smooth open curve
-  (Catmull-Rom through the points, written as cubic Béziers); 45% of those add one filled dot of
-  radius 2.6 in the upper half, 11 to 14 from the centre.
+- A seeded generator: `mulberry32(fnv1a(seed))`; `faceParts(seed)` takes, in this order, the
+  skin (six tones, each with a shade for the neck and a mouth colour), the hair (nine shapes: bald,
+  shaved, short, fringe, side, long, curly, bun, afro), the hair colour (six, each with a darker
+  colour for the brows), the shirt (six colours, none orange), the mouth (smile, grin, small,
+  flat), and glasses, a beard and earrings, each for about one face in four.
+- Drawn back to front: long hair, a bun or an afro behind; the neck; the shoulders in the shirt
+  and the neck's opening; ears, earrings; the head; a beard; the hair in front; brows, eyes,
+  glasses; the mouth. Clean closed shapes with solid fills: no lines, no gradients, no text,
+  nothing from outside; under 4 KB. The whole is drawn 10% larger than its 40×40 box, so it reads
+  at 28px.
 
-The face sits in a circle filled with the avatar's colour token. A new person's
-seed is their name; their colour is picked from the seven by the same hash.
+The face sits in a circle filled with the avatar's colour token, which cuts the shoulders; in the
+dark theme the circle keeps its ink outline as a sticker, in the light the redesign's thin line.
+A new person's seed is their name; their colour is picked from the seven by the same hash.
+`/spot-client.js`'s `spot.face(avatar)` is a plain-JS copy, kept the same by a test.
 
 **Icons.** The Spot mark and the rail's icons are in `design/icons/dark/*.svg` (the owner's, drawn
 on their tiles in the dark theme; the mark is the spot) and `design/icons/light/*.svg` (the light
@@ -726,7 +792,10 @@ view reads.
   real agent. `--keep` keeps the last homes and adds nothing; `--empty` starts fresh with nothing
   in them; `--fake` makes the scripted agent each desk's agent. Since S11 Bob's desk holds every
   state too (a run in each state, Sent in each status), both desks have the three work folders
-  saved, and the examples' prompts carry no mark (it goes as the run's model).
+  saved, and the examples' prompts carry no mark (it goes as the run's model). Since S16 each
+  desk's person has also sent one task back and passed one on (Ash passes Mo's "Update the status
+  page copy" to Priya; Bob passes Priya's "Find why the login page is slow" to Mo), so both cards
+  show in the Dashboard's "Done" from the start.
 - Tests (`pnpm test:e2e`) start a hub and two desks of their own (not the demo) on ports 4501,
   4512 and 4513 with temporary homes and the scripted agent.
 
@@ -879,3 +948,42 @@ What was done (section 8 says the whole of it):
   theme with a switch at its top.
 - The theme is set before the first paint, chosen in Settings (Theme, after You) and kept in the
   browser; plugin pages follow it, and Tally is drawn in both.
+
+### What the boards and the inbox say, 2026-12-03 (unit S16)
+
+The owner, that evening, about the Dashboard, Sent and the inbox:
+
+> "'Finished' should be 'done' so we don't need 'Done' badge. if something is error'd, it should
+> be in the 'needs you' column. The assigner icon should also have the assigner name."
+> "If a task was sent back or forwarded, it should go into the finished column, for the assignee
+> anyway. Maybe instead of the 'done' badge (which should be larger) it should show like 'sent
+> back' or 'forwarded to [badge/name]' when its in the finished column and done is only used when
+> it was actually done. Also not sure why there's minutes/timers on non-running and non-finished
+> tasks...that should not be the case. The badge/assigner and name should be together, not their
+> icon and name at the bottom. Inbox received column should show date and time received (no year,
+> just month, day, hour, minute and AM/PM), not whatever the hell is there right now."
+
+And a little later: "give the people proper fake icons, not that scribble, that's just leftover
+from my Excalidraw sketch".
+
+What was done (sections 6 and 8 say the whole of it):
+
+- "Finished" is "Done" on the Dashboard and on Sent.
+- A failed run is in the Dashboard's "Needs you", with its red tile and its error; on Sent a failed
+  task is in "Waiting". The lane and the Dashboard's spot count the same runs.
+- A task I send back or pass on stays on my Dashboard, in "Done": the desk keeps its own record
+  (`handled` in `desk.db`, `GET /api/handled`, `handled` in the state) until the task comes back to
+  me; its card has the arrow of what I did, and opens a small box saying what I did, when, to whom
+  and why.
+- One larger outcome badge in all places: "Done" only when actually done, "Not done", "Stopped",
+  "Sent back", "Forwarded to" and the person's face and name; none on a failed card. Question 5
+  answered: the badge.
+- The person on a Large card is one unit at its top right, the face with the name under it; a
+  Thumbnail's `title` has the name; a run's screen names its sender.
+- A time only on running cards (from the start, kept current) and on done and stopped ones (how
+  long the agent worked); none elsewhere.
+- The inbox's Received is the day and time the task reached me, "Dec 3, 2:05 PM"; the receipt says
+  "Dec 3, 2026, 2:05 PM": one form, one function.
+- Faces are flat portraits, head and shoulders, drawn from the seed as before.
+- The examples: each desk's person has sent one task back and passed one on.
+

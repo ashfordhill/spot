@@ -1279,3 +1279,98 @@ For the next person (S16 on)
   `shoot.mjs` every screen, `empty.mjs`, `join.mjs`, `mock.mjs`, `diff.mjs` a pixel diff in the
   browser, `press.mjs`, `stop.sh` stops only my demo), not in the repository.
 - Open: follow-ups 13 to 38, question 5.
+
+## 2026-12-03 · S16: what the boards and the inbox say
+
+What changed
+- `@spot/core` and the desk (`8d36106`): `Handled` (`taskId`, `title`, `from`, `what`
+  `sent-back`/`forwarded`, `to`, `reason`, `at`) and `DeskState.handled`. `desk.db` has a `handled`
+  table (an older one is given it, empty). `apps/desk/src/handled.ts`: `handledOf(task, me)` makes
+  the record from the hub's answer to my `reject` or `pass` (its last such event by me);
+  `backWithMe` says when it goes (the task waiting in my inbox again, heard at once or on a reload).
+  `GET /api/handled`, and the same list in the state, so the `state` event tells it. Faces:
+  `avatarSvg` draws a flat portrait (`faceParts`: six skins, nine hairs, six hair colours, six
+  shirts, four mouths, glasses, beard, earrings about one in four each); `spot.face` the same.
+  `tools/examples.mjs`: Ash passes Mo's "Update the status page copy" to Priya, Bob passes Priya's
+  "Find why the login page is slow" to Mo (each already sent one back).
+- The screens (`c9a889d`, `65d7f21`): Dashboard lanes Needs you (needs-*, failed), Running, Done
+  (done, stopped, my handled tasks; newest first by end); a run whose task moved on leaves the
+  board (`stands`, the signal's rule); `HandledTile` and `dashboard/HandledBox.tsx` (read-only).
+  Sent: Sent back, Waiting (with failed), Running, Done (done, stopped, by end). `parts/Badge.tsx`
+  replaces `Stamp.tsx`: one `.badge` (Done, Not done, Stopped, Sent back, Forwarded to + 20px face
+  and name), on Large cards, a List column, the receipt (Done or Stopped) and the run's Definition
+  of Done. `PersonUnit` in `Face.tsx` (the Large card's top right); a square's `title` "<title> ·
+  <name>"; the run's bar names its sender. `Shown.time` (`CardTime`): `runningFor` while running,
+  `duration(workMs)` once done or stopped, nothing else; `ago` is gone. `when(at, year)` in
+  `parts/ago.ts`: the inbox's Received (`receivedAt`: the last sent, revised or passed-to-me event)
+  and the receipt. The store also loads `GET /api/tasks` so the Dashboard knows where an ended
+  run's task stands. Faces fill their circle (every `.face svg` size rule went; Tally's too).
+- The mock (`e478080`): screens 20 to 22, 24, 28, 32 and 35 drawn again from the app's markup by a
+  script; the inbox's and the receipt's times; run bars name the sender; new 39 and 40 (the box of a
+  task I sent back, passed on); 37 and 38 and the stamp's rules gone; the faces are portraits.
+- Docs: design sections 6, 8, 10 and 12; question 5 answered; the guide; `docs/plugins.md` (the
+  route, the state, `spot.face`); follow-ups 39 to 44; the visual record (seven pictures under
+  2026-12-03, `2026-12-03-s16-*.png`, the faces sheet among them).
+- No dependency, setting or event name added. New route: `GET /api/handled`.
+
+How it was checked
+- `pnpm check`: Biome clean, type checks, 581 unit tests (556 before). New: the records (made on a
+  send-back and on a pass, gone when revised back or passed back, kept over a restart, none before
+  joining, an older `desk.db` loading, newest first, a later one replacing the first), the stream
+  telling the record, the examples' records; the faces (same seed same SVG, 20 seeds at least 15
+  faces and 500 nearly all different, every choice reached, about one in four for each extra, no
+  script, link, text, gradient or line, every shape filled and closed, under 4 KB); the lanes of
+  both boards for every state and status, the handled cards and their box, the order by end, a run
+  leaving the board when its task moves on; each badge and none on failed, in Large and List; the
+  person unit; the square's title; when a time shows and what it reads; `when` (midnight, noon,
+  single-digit day and hour, the year), `runningFor`, `receivedAt`; the run's sender.
+- `pnpm test:e2e`: 28 passed, twice in a row. New `boards.spec.ts`: Ash sends Bob's task back and
+  finds it in Done with "Sent back" and its box; Bob sends it again and the card leaves at once;
+  Ash passes it to Cleo and finds "Forwarded to Cleo" with the face and name, in Large and List; a
+  `[fail]` run is in Needs you with its error, no time, no badge, the rail's spot on and Bob's Sent
+  showing it in Waiting; saying something makes it done. The older specs now look for "Done", the
+  person unit and exact tile names (the badge's "Stopped" matched the tile "stopped").
+- `pnpm --filter @spot/web build`: built.
+- By mouse on `pnpm demo --ports 4530,4531,4532 --home /tmp/spot-s16`, Ash's desk, in both themes at
+  1440×900, 1100×700 and 420×800: the Dashboard and Sent in each view, both handled boxes, a run
+  waiting for a proof and a done one, the look box, the inbox; no console error, no hand cursor, no
+  sideways scroll. Measured: the forwarded badge's name whole in List at 1440 and 1100 in both
+  themes (cut at 420 in the light theme only), "1 min 12 s" whole. The faces sheet at 96 and 28px
+  looked at in both themes; the afro's hair left a band of skin at the top of the head, fixed. The
+  mock photographed screen by screen in both themes. Everything I started is stopped; only the
+  owner's demo is on 4500, 4510 and 4511.
+
+Decided here (the brief said nothing)
+- The record is made from the hub's answer in the desk's reject and pass routes, not from the
+  stream, so it is exactly "when I send a task back or pass it on" (follow-up 40). When the hub's
+  own word arrives before its answer, the screens hear the state twice (the test allows it).
+- `handled` rides in the state (loaded at the start, told by `state`), not a new event name.
+- A run whose task has moved on since it ended (back in my inbox, withdrawn, or one I handled) is
+  left off the board; for a failed one that is the Dashboard spot's own rule (task failed or
+  running, or unknown). A task I handled shows its record, not its run.
+- The handled card's tile is paper with the arrow (`IconArrowBackUp`, `IconArrowForwardUp`); it is
+  not dimmed (only done cards are). Its box: "from" and the sender at the top, a slot "I sent it
+  back" or "I passed it on" with the badge and the day and time with the year, then "Why?".
+- The badge keeps landing once when it comes while a screen is open; in the dark it drops a few
+  pixels from 1.2×, unturned. In the light, Stopped is a white pill with the thin line; Sent back
+  is pink with the danger words; Forwarded is sky with the info words.
+- List: the badge in a column of its own, last (198px); under a 1100px board the agent's column
+  goes so titles keep room; under 720px the badge sits on the third line between the person and the
+  cost. The time column is 66px.
+- On a Sent card the small forward arrow (who passed it on) stands just before the person unit.
+- A running card's time: "<1 min", "12 min", "1 h 5 min", moved on every 10 s.
+- Done on Sent is ordered by `result.endedAt`; the other lanes keep Sent's order.
+- Faces are drawn 10% larger than the 40×40 box (a `transform` on the group) so they read at 28px.
+
+For the next person
+- My scripts are in `/tmp/s16/drive/` (`walk.mjs` every changed screen in a theme and size,
+  `measure.mjs`, `faces.ts` and `sheet.mjs` the sheet, `mock.py` and `mock2.py` the mock's boards,
+  `mockshot.mjs` the mock by screen number, `grid.mjs` pictures side by side, `stop.sh`), not in the
+  repository.
+- `boards.spec.ts` runs first by name; it leaves both inboxes empty, nothing sent back, and two
+  handled records and a done run on Ash's Dashboard.
+- Playwright matches names as substrings without regard to case: the tile "stopped" and the badge
+  "Stopped", "sent back" and "Sent back" need `exact: true`.
+- The mock's board screens were written by `/tmp/s16/drive/mock.py`; to change them again, edit the
+  HTML or write the cards the same way (the app's markup).
+- Open: follow-ups 13 to 44 (39 to 44 are mine), question 1 to 4.

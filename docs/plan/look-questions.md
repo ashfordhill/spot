@@ -68,3 +68,11 @@ facts, as B shows.
 | ![](../../.docs/visual/2026-12-03-question-stamp-a.png) | ![](../../.docs/visual/2026-12-03-question-stamp-b.png) |
 
 One word: **badge** or **stamp**.
+
+**Answered** (2026-12-03, unit S16). The owner: "Maybe instead of the 'done' badge (which should be
+larger) it should show like 'sent back' or 'forwarded to [badge/name]'". So: the badge, larger. It
+is one outcome badge wherever it shows (Large cards, List rows, the receipt, the run's Definition
+of Done): its words in the title font at 14px, a sticker in the dark theme and the redesign's pill
+in the light, never turned; "Done", "Not done", "Stopped", "Sent back", "Forwarded to" and the
+person's face and name. The stamp drawn for this question (the mock's screens 37 and 38) is out of
+the mock; the two pictures above stay as the record of the question.

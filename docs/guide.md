@@ -48,6 +48,10 @@ tasks first:
 - Bob's desk, every state too: one task waiting in the inbox; a run in every state on the
   Dashboard; on Sent a task sent back, one waiting, two running (one needing Ash), one done, one
   failed, one stopped.
+- On each Dashboard's "Done", a task that desk's person sent back and one they passed on: Ash sent
+  Bob's "Clean up the old feature flags" back and passed Mo's "Update the status page copy" to
+  Priya; Bob sent Ash's "Audit the S3 bucket rules" back and passed Priya's "Find why the login
+  page is slow" to Mo.
 
 The examples run with the scripted agent in three small projects made in `.spot-dev/work/`
 (`shop-web`, `billing`, `feed-service`), saved as both desks' folders; nothing is sent outside this
@@ -83,20 +87,35 @@ What is under the bar fills the window, at any size.
 
 - **Inbox**: the number waiting next to the name. Each task is a card of two lines: the title and
   the sender, then The Definition of Done, the proofs it asks for, a paperclip with the number of
-  attachments and how long ago it was sent. Pressing a card opens it. With nothing waiting it
-  says "No tasks". A card can be dragged onto a face to pass the task on (below).
-- **Dashboard**: your runs in three lanes, always shown: Needs you (the spot beside it when it
-  holds anything), Running, Finished.
-- **Sent**: what you sent, in four lanes: Sent back, Waiting, Running, Finished. "Send a task" on
-  the bar opens the box to write one.
+  attachments, and under Received the day and time it reached you in your own time ("Dec 3, 2:05
+  PM": when it was sent or sent again, or passed to you). Pressing a card opens it. With nothing
+  waiting it says "No tasks". A card can be dragged onto a face to pass the task on (below).
+- **Dashboard**: your runs in three lanes, always shown: Needs you (input, a permission, a proof,
+  and a run that failed: you can say something to start it again; the spot beside the lane when
+  it holds anything), Running, Done (done and stopped runs, and the tasks you sent back or passed
+  on, newest first). A run whose task came back to your inbox, or was sent back or withdrawn,
+  leaves the board.
+- **Sent**: what you sent, in four lanes: Sent back, Waiting (a task whose run failed is here
+  too: it waits for its receiver), Running, Done (done and stopped). "Send a task" on the bar opens
+  the box to write one.
 - **Settings**: three columns on a wide window (You, Theme and Hub; Agent; Folders and Plugins),
   two on a middling one (You, Theme, Hub and Agent; Folders and Plugins), one on a narrow one.
 
 The Dashboard and Sent each have a view switch on the bar, and each keeps its own choice:
-**Large** (the default: the lanes side by side filling the window, each card saying what matters
-for its state, who, the agent, the cost and how long ago), **Thumbnails** (a square with the state
-and the face for each; the title shows when the pointer rests on it) and **List** (one list, a row
-each, the columns in line). An empty lane says "No tasks".
+**Large** (the default: the lanes side by side filling the window, each card with the person at
+its top right, face and name, then what matters for its state, the agent, the cost, the time and
+its badge), **Thumbnails** (a square with the state and the face for each; the title and the name
+show when the pointer rests on it) and **List** (one list, a row each, the columns in line, the
+badge last). An empty lane says "No tasks".
+
+A card shows a time only while running (how long since it started, kept current) and once done or
+stopped (how long the agent worked); a card that waits, needs you or failed shows none.
+
+**A task you sent back or passed on** stays on your Dashboard, in Done, with the send-back or the
+forward arrow, the sender, your reason (for a send-back) and its badge. Pressing it opens a small
+box that says what you did and when, to whom, and why; nothing can be done in it. Your desk keeps
+this record itself (the hub no longer lets you read a task you passed on); it goes when the task
+comes back to your inbox.
 
 ### Following a run in the screens
 
@@ -118,7 +137,11 @@ not report (Codex gives no cost). A time under a second reads "<1 s"; a cost und
 sender one line at the bottom of it ("A line for …", Enter or the arrow; the edit tile changes
 it); the sender reads it under "from …".
 
-**Proof status.** A green Done badge appears beside the receipt total and on the task's Large card. If a run finishes with a missing proof, a red Not done badge appears beside The Definition of Done and on the card.
+**The outcome badge.** One badge, the same wherever it shows (a Large card, a List row, the
+receipt, beside The Definition of Done): **Done** (mint) only when the task was actually done;
+**Not done** (red) while a run waits for a proof; **Stopped** (paper); **Sent back** (pink) and
+**Forwarded to** with the person's face and name (sky) on what you handled. A failed card has
+none: its red tile and its lane say it. The receipt's day and time read "Dec 3, 2026, 2:05 PM".
 
 **Passing a task on.** A task in your inbox that someone else should do can be passed on instead
 of run or sent back: it stays the sender's, only who has it changes. Drag its card with the mouse:

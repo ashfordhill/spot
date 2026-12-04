@@ -311,3 +311,45 @@ chose. Tally imports the client.
 `design/mockup.html` links `design/dark.css`, as the app does, but some of its static markup is its
 own (the inbox's `.panel`, titles as `h3`, fields as `div.in`, `.sticker.dull`), so a short block of
 dark rules after the link serves those. A screen added to the mock in the app's markup needs none.
+
+## 39. A failed run waits for me, but its screen only lets me speak (unit S16)
+
+A failed run is in "Needs you" because I can say something to start it again, send the task back
+or pass it on. Its screen has the field to say something; there is no control to send a failed
+task back (the table allows it; follow-up 6), and the table allows no pass of a failed task (pass
+is only from `waiting`). Sending back from a failed run's screen would be a button and the "Why?"
+slot, as in the task box.
+
+## 40. A record of a send-back or pass is made by this desk only (unit S16)
+
+The desk keeps a `Handled` when the hub answers a `reject` or `pass` made through it. One made
+another way (`curl` at the hub with the desk's token) makes none, and one whose answer is lost
+(the hub moved the task, the desk got a 502) makes none either. Making the record from the hub's
+event (the task's last `rejected` or `passed` event by me) would cover both, but would also bring
+back records for tasks sent back before S16 the first time an older desk loads its list.
+
+## 41. The handled records only grow (unit S16)
+
+A record goes only when its task comes back to me, so the list grows with every send-back and pass,
+and the whole of it travels in every `state` event. A month of use is a few hundred small rows; a
+limit (the newest 100 in the state, all in `GET /api/handled`) would keep the event small.
+
+## 42. A failed run whose task came back to me leaves the board (unit S16)
+
+When a task whose run failed is sent back and revised, or comes back otherwise, it is in my inbox
+again and its failed run leaves the Dashboard (as the Dashboard's spot stops counting it), until I
+run it again. The run's screen is still at `#/run/<id>`, but nothing on the board leads to it.
+
+## 43. The person on a narrow Large card (unit S16)
+
+The person unit (a 30px face, the name under it) is 52px wide, about 20px more than the face alone
+was, so at 1100px, with the Dashboard's three lanes, a title has about 105px a line and long ones
+are cut after two lines. A Large card could put the unit on the card's last line at that width,
+but the owner asked for it at the top.
+
+## 44. Faces: every part by chance (unit S16)
+
+Each part of a face comes from the seed alone, so any mix can come (long hair, earrings and a
+beard together); the dice in Settings is the only way to change it. The mock's faces are four
+symbols (`f1` to `f4`) copied from `avatarSvg` for BobBobber, Priya, Mo and Cleo: they change only
+by hand if the drawing does.
