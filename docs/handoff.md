@@ -1902,3 +1902,79 @@ For the next person
   need only the row and what it opens. S22 also adds "In review" before "Done" on the Dashboard.
 - Run Biome only through `pnpm format` and `pnpm lint`: without the config it reformats the repo.
 - Open: follow-ups 13 to 73 (66 to 73 are mine).
+
+## 2026-12-04 · S22: an artifact always, and review before done
+
+What changed
+- Core, hub, desk and the screens (`869a055`). Core: `artifact.ts` (new: `artifactHolds`,
+  `anyArtifact`, `unheldKinds`, `ARTIFACT_MISSING`); `schemas.ts`: the status `in-review`, the
+  events `signed-off` and `returned`, `Task.review` (old tasks read false), `review?` on the send
+  and revise bodies, `ReturnBody`, `AcceptBody` (`link?` or `fileId?`, not both); `machine.ts`: a
+  finish as done and a done by hand need an artifact that holds, and go to `in-review` when the
+  task has `review`; the sender's `sign-off` and `return` (a run back to running with needs input,
+  a task done by hand back to waiting); `receipt.ts`: `returned`, `returnedCount`, `lastReturn`;
+  `report.ts`: the run prompt's one sentence (`artifactLine`); `todo.ts`: "To review" between
+  "Paused or failed" and "Sent back". Hub: 422 for a finish as done with no artifact,
+  `POST /tasks/:id/sign-off` and `/return`. Desk: `proofs.ts` counts what a report names beyond the
+  kinds asked for (a pull request not closed, files, a link); `runs.ts`: done only with every kind
+  asked for holding and at least one artifact, else "Waiting for an artifact[: kinds]."; `done`
+  (Accept) takes `{ link?, fileId? }` (a file is looked up at the hub, `hub-client.fileRef`),
+  records a `by-hand` input with the link or file name in `about`, 422 with none holding;
+  `returned(task)` reopens the latest done run in needs-input with "<sender> wants changes:
+  <reason>", once per return (`RunMemo.returnedAt`), from the stream and on (re)connecting, so a
+  desk closed at the time catches up; `signals.sent` counts "To review" too; `/api/tasks/:id/sign-off`
+  and `/return`. The scripted agent gives a link (plain) or a notes file (acted) when nothing is
+  asked. Screens: the switch "Review before done" in compose and revise (`role="switch"`, not for a
+  task to myself); the returned slip above The Definition of Done of a task done by hand; the
+  review box (TaskBox use `review`: artifacts, Receipt, Sign off, Send back with "What should
+  change?"); the Dashboard's "In review" lane (review tile, `IconEyeCheck` on sky, badge "In
+  review", no clock); "To review" in the inbox, the Dashboard's Todo and Sent's Todo; the run's
+  artifact row (link field, paperclip, Check again, Accept) and "In review by" in its head, the
+  answer field holding the return's reason; "Returned" on the receipt and the "returned ×2" chip;
+  the word "artifact" on every screen (a test reads every screen for "proof"). CSS in `app.css`
+  (S22 section) and both `dark.css`. Unit tests in core, hub, desk and web, `review.test.tsx` new.
+- The mouse specs (`8b16881`, `852c4d9`): `review.spec.ts` (new): Bob sends Ash a task with the
+  switch on, Ash runs it, In review on her Dashboard and To review in Bob's inbox, Bob sends it
+  back, Ash's run asks with his words in the field, she sends them, in review again, Bob signs off,
+  both see Done, the receipt says Returned 1; a [noproof] run waits, a bad link keeps Accept off, a
+  good one accepts it. `receipt.spec.ts` and `runs.spec.ts` read the new words.
+- `e7a7a2c`: a run in review has the review tile in its bar. `5938fae` let the receiver write a
+  note while the work is in review; `9c6ad03` takes it back (the brief: nothing else is done to a
+  task in review) and tests that the receipt shows no field then.
+- Records (`e31deb0`): the mock (18 To review, 20 the In review lane, 25 the switch, 31 the artifact
+  row, 11 its words; 50 the review box, new), design sections 2, 4 to 8, 11 and 12 (the owner's
+  words and a line for each thing done), the guide, `docs/plugins.md`, follow-ups 74 to 80, five
+  dark pictures at 1440x900 under 2026-12-04.
+
+How it was checked
+- `pnpm check`: lint, types, 911 unit tests, all pass. `pnpm test:e2e`: 37 pass (the first run
+  had 4 failures, all from `review.spec.ts` expecting the done tile where the review tile now is;
+  the other three were its task left behind; fixed in `852c4d9`). `pnpm --filter @spot/web build`
+  passes. `apps/desk/src/examples.test.ts` passes, and the demo seeded as before.
+- By mouse on my demo (`pnpm demo --fake --ports 4530,4531,4532 --home /tmp/spot-s22`), the whole
+  flow (compose with the switch, run, In review, To review, review box, send back, the run asking,
+  say, sign off, a run waiting for an artifact with a link typed) in dark and light at 1440x900,
+  1100x700 and 420x800, every step passing and each screen looked at. The mock's changed screens
+  looked at in both themes. The demo is stopped; only the owner's 4500, 4510 and 4511 listen.
+
+What I decided
+- A returned run's artifacts and summary are cleared on the desk so the new ending is checked on
+  its own; the hub keeps the earlier result until the next finish (follow-up 75).
+- Artifacts beyond the kinds asked for count when they hold; a closed pull request does not; ones
+  that do not hold are left out (nobody asked for them).
+- Accept works from needs-proof (the screen) and needs-input (the API, as done by hand did).
+- In-review cards show no time; the inbox's and the Todo lanes' "To review" order and "Received"
+  are when the work came for review (its last `done` event).
+- The review tile is sky like running, with the eye and check; the sender's To review cards have no
+  badge (badges stay in Done, In review and receipts).
+- No note on work in review (the brief's "nothing else"), follow-up 74.
+- With no kind asked for, the scripted agent's plain way ends with `LINK: https://example.com/result`
+  and its acted way hands back `<name>-notes.md`, so tests and the demo keep finishing.
+
+For the next person
+- My scripts are in `/tmp/spot-s22-look/` (`look.mjs`: theme, size and title as arguments; it
+  drives the demo on 4530 to 4532) and `/tmp/spot-s22-mock/` (the mock's edits and shots).
+- S23 rewrites `tools/examples.mjs`: no example uses review before done yet (follow-up 78).
+- A return when the receiver's desk has no run of the task leaves it stuck (follow-up 77).
+- Run Biome only through `pnpm format` and `pnpm lint` (or with `--config-path`).
+- Open: follow-ups 13 to 80 (74 to 80 are mine).
