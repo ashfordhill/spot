@@ -21,7 +21,7 @@ const agents = [
     ok: true,
     version: "1.0.0",
     reason: null,
-    models: ["fake-1"],
+    models: ["demo-1"],
   },
 ];
 
@@ -570,7 +570,7 @@ describe("the task box: look", () => {
           { kind: "link", value: "https://example.com/health", ok: true },
         ],
         costUsd: 0.02,
-        model: "fake-1",
+        model: "demo-1",
       }),
     });
     render(<TaskBox use="look" task={done} onClose={() => {}} />);

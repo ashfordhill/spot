@@ -253,7 +253,7 @@ describe("a run", () => {
     expect(done).toMatchObject({
       summary: "Every /feed route answers 429 past 60 calls a minute.",
       costUsd: 0.01,
-      model: "fake-1",
+      model: "demo-1",
       proofs: [RESULT_LINK],
       error: null,
     });
@@ -272,7 +272,7 @@ describe("a run", () => {
       summary: "Every /feed route answers 429 past 60 calls a minute.",
       proofs: [RESULT_LINK],
       costUsd: 0.01,
-      model: "fake-1",
+      model: "demo-1",
       usage: done.usage,
       agent: "Demo agent",
       startedAt: done.startedAt,
@@ -571,7 +571,7 @@ describe("[hold]", () => {
     await new Promise((resolve) => setTimeout(resolve, 100));
     expect((await getRun(bob, run.id)).state).toBe("running");
     // The run names the model the agent gave, and the prompt is as it was written.
-    expect((await getRun(bob, run.id)).model).toBe("fake-1");
+    expect((await getRun(bob, run.id)).model).toBe("demo-1");
     await senderSees(task.id, (t) => expect(t.runPrompt).toBe("Keep at it."));
     await call(bob.desk, "POST", `/api/runs/${run.id}/stop`);
     // Carried on, it is done: the model's mark, like the prompt's, holds for the first turn only.
@@ -845,7 +845,7 @@ describe("the agents", () => {
         ok: true,
         version: "1.0.0",
         reason: null,
-        models: ["fake-1"],
+        models: ["demo-1"],
       });
       expect(agents.find((a) => a.id === "claude-code")?.models).toEqual([
         "opus",
@@ -1387,7 +1387,7 @@ describe("what a run measures", () => {
       summary: "",
       proofs: [],
       costUsd: null,
-      model: "fake-1",
+      model: "demo-1",
       usage: stopped.usage,
       agent: "Demo agent",
       startedAt: stopped.startedAt,
@@ -1409,7 +1409,7 @@ describe("what a run measures", () => {
       summary: "",
       proofs: [],
       costUsd: 0.01,
-      model: "fake-1",
+      model: "demo-1",
       usage: failed.usage,
       agent: "Demo agent",
       startedAt: failed.startedAt,
@@ -1692,7 +1692,7 @@ describe("the receipt through the desk", () => {
       inputs: [{ kind: "answer", text: "Use main.", about: "Which branch should I use?" }],
       inputsCut: false,
       agent: "Demo agent",
-      model: "fake-1",
+      model: "demo-1",
     });
     expect((await receipt(ash, task.id)).json()).toEqual(body);
     // Carl, who is neither, is refused by the hub.

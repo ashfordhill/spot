@@ -28,7 +28,7 @@ const agent = (id: string, name: string, more: Partial<AgentInfo> = {}): AgentIn
 const agents = [
   agent("claude-code", "Claude Code", { version: "2.1.332", models: ["opus", "sonnet", "haiku"] }),
   agent("codex", "Codex", { ok: false, version: null, reason: "codex was not found on PATH." }),
-  agent("fake", "Scripted agent", { models: ["fake-1"] }),
+  agent("fake", "Scripted agent", { models: ["demo-1"] }),
 ];
 
 /** The desk's answers for Settings, and anything more the test needs. */
@@ -258,7 +258,7 @@ describe("Settings, joined", () => {
     await waitFor(() =>
       expect(
         [...(box.getByLabelText("Model") as HTMLSelectElement).options].map((o) => o.value),
-      ).toEqual(["", "fake-1"]),
+      ).toEqual(["", "demo-1"]),
     );
   });
 

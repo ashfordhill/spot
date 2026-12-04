@@ -71,7 +71,7 @@ export const run = (more: Partial<Run> = {}): Run => {
     from: bob.id,
     folder: "/home/ash/projects/feed-service",
     agent: "fake",
-    model: "fake-1",
+    model: "demo-1",
     permission: "edits",
     state: "running",
     question: null,

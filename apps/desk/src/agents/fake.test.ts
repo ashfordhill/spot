@@ -18,7 +18,7 @@ import {
   readBrief,
   refusalOf,
 } from "./acting.ts";
-import { ACTED_DELAY, type FakeAgent, fakeAgent, HOLD_LINES } from "./fake.ts";
+import { ACTED_DELAY, type FakeAgent, fakeAgent, HOLD_LINES, scriptOf } from "./fake.ts";
 import { builtInAgents } from "./registry.ts";
 import type { AgentEvent, AgentSession, StartOptions } from "./types.ts";
 
@@ -99,7 +99,7 @@ async function turn(agent: FakeAgent, more: Partial<StartOptions> = {}) {
 
 describe("the plain way", () => {
   it("is as it was, and the default", async () => {
-    const events = await collect(fakeAgent({ delayMs: 0 }).start(options({ model: "fake-1" })));
+    const events = await collect(fakeAgent({ delayMs: 0 }).start(options({ model: "demo-1" })));
     expect(said(events)).toEqual(["text: Looking at the task.", "tool: Read README.md"]);
     // Asked for no kind of artifact, it gives a link (unit S22).
     expect(endOf(events).finalText).toBe(
@@ -376,6 +376,69 @@ describe("the acted way's later turns", () => {
     const next = await turn(acted(), { prompt: "Go on.", resume: "fake-gone" });
     expect(next.lines[0]).toBe("text: Picking up where I was.");
     expect(next.end.finalText).toContain("SPOT: done");
+  });
+});
+
+describe("marks that give their words (unit S23)", () => {
+  it("are read from the message, or from the model when the message has none", () => {
+    const model =
+      '[ask: Rename them there too, or keep aliases?] [deny: Bash psql "$URL" -f a.sql] [summary: Done as asked.] [file: notes.md] [link: https://shop-web.example.test/x]';
+    expect(scriptOf("No marks.", model)).toEqual({
+      marks: ["ask", "deny"],
+      words: ["Rename them there too, or keep aliases?", 'Bash psql "$URL" -f a.sql'],
+      summary: "Done as asked.",
+      file: "notes.md",
+      link: "https://shop-web.example.test/x",
+    });
+    expect(scriptOf("Push it. [fail: The build fails.]", "hold")).toMatchObject({
+      marks: ["fail"],
+      words: ["The build fails."],
+    });
+    expect(scriptOf("No marks.", "ask,deny")).toMatchObject({
+      marks: ["ask", "deny"],
+      words: [null, null],
+      summary: null,
+    });
+  });
+
+  it("ask, are refused, fail and are done in those words", async () => {
+    const asked = await turn(acted(), { model: "[ask: Which of the two flags?]" });
+    expect(asked.end.finalText).toContain("QUESTION: Which of the two flags?");
+
+    const agent = acted();
+    const refused = await turn(agent, {
+      model: '[deny: Bash psql "$STAGING_URL" -f backfill.sql]',
+    });
+    expect(refused.end.denied).toEqual([
+      { tool: "Bash", input: 'psql "$STAGING_URL" -f backfill.sql' },
+    ]);
+    expect(refused.lines.at(-2)).toBe('tool: Bash psql "$STAGING_URL" -f backfill.sql');
+    const allowed = await turn(agent, {
+      prompt: ALLOWED_TEXT,
+      resume: refused.id,
+      allow: ["Bash"],
+    });
+    expect(allowed.lines.slice(0, 2)).toEqual([
+      "text: Thank you. Running it now.",
+      'tool: Bash psql "$STAGING_URL" -f backfill.sql',
+    ]);
+    expect(allowed.end.finalText).toContain("SPOT: done");
+
+    const reason = "Could not finish: 2 of 14 search tests fail after the index change.";
+    const failed = await turn(acted(), { model: `[fail: ${reason}]` });
+    expect(failed.end.finalText).toContain(`REASON: ${reason}`);
+    expect(failed.lines.some((line) => line.startsWith("out: 1 failed"))).toBe(false);
+
+    const done = await turn(acted(), {
+      prompt: messageOf({ ...health, proofs: ["file", "link"] }),
+      model:
+        "[summary: The endpoint answers.] [file: health.md] [link: https://shop-web.example.test/h]",
+    });
+    expect(done.end.finalText).toContain("SUMMARY: The endpoint answers.");
+    expect(done.end.finalText).toContain("LINK: https://shop-web.example.test/h");
+    const file = /FILE: (.+)$/m.exec(done.end.finalText)?.[1] ?? "";
+    expect(file.endsWith("/health.md")).toBe(true);
+    expect(existsSync(file)).toBe(true);
   });
 });
 

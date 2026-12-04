@@ -69,9 +69,14 @@ import type { AgentAdapter, AgentEvent, AgentSession, Refusal, StartOptions } fr
  * adds a work line every 20 s (`holdMs`), up to 150 lines, and takes in what it is told. Asking, it
  * answers the kind of question from the task, then lists what it would check before running. The
  * marks keep their meaning; the costs and tokens are the plain way's.
+ *
+ * A mark may give its words (unit S23, for the demo's examples, whose texts are given word for
+ * word): [ask: the question], [deny: Tool input] (the tool refused), [fail: why]; and, for the turn
+ * that is done, [summary: what it says it did], [file: the name of the file it hands back],
+ * [link: the address it gives]. The demo gives them as the model, so its prompts read as written.
  */
 
-export const FAKE_MODEL = "fake-1";
+export const FAKE_MODEL = "demo-1";
 /** The tokens each turn takes, so examples have numbers. */
 export const TOKENS_IN = 1200;
 export const TOKENS_OUT = 300;
@@ -108,6 +113,8 @@ type Ending = "done" | "ask" | "deny" | "fail" | "crash" | "silent" | "stopped" 
 /** What the acted way remembers of a session. */
 type Acting = {
   plan: Plan;
+  /** The words its marks gave (unit S23). */
+  script: Script;
   /** Files it read and changed, as its lines named them; where it is in the work. */
   read: string[];
   changed: string[];
@@ -125,22 +132,74 @@ type Acting = {
 };
 
 /** `marks`: the mark of each turn, in order. */
-type Memory = { first: string; marks: string[]; turns: number; cost: number; acting?: Acting };
+type Memory = {
+  first: string;
+  marks: string[];
+  script: Script;
+  turns: number;
+  cost: number;
+  acting?: Acting;
+};
 
 const MARKS = ["hold", "ask", "deny", "fail", "crash", "silent", "noproof", "slow"];
+/** The marks that only give words for the turn that is done (unit S23). */
+const TEXT_MARKS = ["summary", "file", "link"];
+
+/**
+ * What the marks say (unit S23): the mark of each turn, the words each gave ([ask: …], [deny: …],
+ * [fail: …]; null for none), and the done turn's own words.
+ */
+export type Script = {
+  marks: string[];
+  words: (string | null)[];
+  summary: string | null;
+  file: string | null;
+  link: string | null;
+};
+
+const MARK = /\[([a-z]+)(?::\s*([^\]]*))?\]/g;
+
+function scriptFrom(found: { name: string; words: string | null }[]): Script {
+  const turns = found.filter((mark) => MARKS.includes(mark.name));
+  const words = (name: string) =>
+    found.findLast((mark) => mark.name === name)?.words?.trim() || null;
+  return {
+    marks: turns.map((mark) => mark.name),
+    words: turns.map((mark) => mark.words?.trim() || null),
+    summary: words("summary"),
+    file: words("file"),
+    link: words("link"),
+  };
+}
 
 /**
  * The marks of the first message, in the order written; else the model's, when it names marks
- * ("hold", or several parted by commas: "ask,deny").
+ * ("hold", several parted by commas: "ask,deny", or marks with their words, as written in a
+ * message: "[ask: Which branch?] [summary: …]").
  */
-export function marksOf(message: string, model: string | null): string[] {
-  const written = [...message.matchAll(/\[([a-z]+)\]/g)]
-    .map((found) => found[1] ?? "")
-    .filter((name) => MARKS.includes(name));
-  if (written.length > 0) return written;
+export function scriptOf(message: string, model: string | null): Script {
+  const read = (text: string) =>
+    [...text.matchAll(MARK)]
+      .map((found) => ({ name: found[1] ?? "", words: found[2] ?? null }))
+      .filter((mark) => MARKS.includes(mark.name) || TEXT_MARKS.includes(mark.name));
+  const written = read(message);
+  if (written.length > 0) return scriptFrom(written);
+  if (model?.trim().startsWith("[")) return scriptFrom(read(model));
   const named = (model ?? "").split(",").map((name) => name.trim());
-  return named.every((name) => MARKS.includes(name)) ? named : [];
+  const marks = named.every((name) => MARKS.includes(name)) ? named : [];
+  return scriptFrom(marks.map((name) => ({ name, words: null })));
 }
+
+/** The mark of each turn, in order (`scriptOf`'s). */
+export function marksOf(message: string, model: string | null): string[] {
+  return scriptOf(message, model).marks;
+}
+
+/** A refusal written as "Tool input" ([deny: Bash psql -f backfill.sql]). */
+const refusalIn = (words: string): Refusal => {
+  const [tool = "Bash", ...rest] = words.split(" ");
+  return { tool, input: rest.join(" ") };
+};
 
 const ASK = "I need to know one thing.\nSPOT: ask\nQUESTION: Which branch should I use?";
 const DENIED: Refusal[] = [{ tool: "Bash", input: "git push" }];
@@ -175,15 +234,23 @@ export function fakeAgent(options: FakeOptions = {}): FakeAgent {
       if (!id || !memory) {
         // A session it never saw (say, from before the desk started again) carries on as done.
         id ??= `fake-${randomUUID()}`;
-        const marks = start.resume ? [] : marksOf(start.prompt, start.model);
-        memory = { first: start.prompt, marks, turns: start.resume ? 1 : 0, cost: 0 };
-        if (acted) memory.acting = actingOf(start, start.resume ? "lost" : null);
+        const script = start.resume ? scriptFrom([]) : scriptOf(start.prompt, start.model);
+        memory = {
+          first: start.prompt,
+          marks: script.marks,
+          script,
+          turns: start.resume ? 1 : 0,
+          cost: 0,
+        };
+        if (acted) memory.acting = actingOf(start, start.resume ? "lost" : null, script);
         sessions.set(id, memory);
       }
       const sessionId = id;
       const mem = memory;
       /** This turn's mark, if it has one, and which turn it is (0 for the first). */
       const turnMark = mem.marks[mem.turns] ?? null;
+      /** The words this turn's mark gave, if any (unit S23). */
+      const turnWords = mem.script.words[mem.turns] ?? null;
       const turnIndex = mem.turns;
       mem.turns += 1;
       mem.cost = Math.round((mem.cost + 0.01) * 100) / 100;
@@ -255,14 +322,20 @@ export function fakeAgent(options: FakeOptions = {}): FakeAgent {
             return;
           }
           if (read) last = end(answer);
-          else if (mark("ask")) last = end(ASK);
-          else if (mark("deny") && start.allow.length === 0) {
-            last = end("I was not allowed to push.", { denied: DENIED });
-          } else if (mark("fail")) last = end("SPOT: failed\nREASON: The tests cannot pass.");
-          else if (mark("crash")) last = end("", { error: "agent crashed" });
+          else if (mark("ask")) {
+            last = end(
+              turnWords ? `I need to know one thing.\nSPOT: ask\nQUESTION: ${turnWords}` : ASK,
+            );
+          } else if (mark("deny") && start.allow.length === 0) {
+            const denied = turnWords ? [refusalIn(turnWords)] : DENIED;
+            last = end("I was not allowed to push.", { denied });
+          } else if (mark("fail")) {
+            last = end(`SPOT: failed\nREASON: ${turnWords ?? "The tests cannot pass."}`);
+          } else if (mark("crash")) last = end("", { error: "agent crashed" });
           else if (mark("silent")) last = end("All finished.");
-          else if (mark("noproof")) last = end(`SPOT: done\nSUMMARY: ${summaryOf(mem.first)}`);
-          else {
+          else if (mark("noproof")) {
+            last = end(`SPOT: done\nSUMMARY: ${mem.script.summary ?? summaryOf(mem.first)}`);
+          } else {
             if (mark("slow")) {
               for (let i = 0; i < 200; i++) {
                 await wait(10 * delay());
@@ -271,7 +344,7 @@ export function fakeAgent(options: FakeOptions = {}): FakeAgent {
                 yield { type: "text", text: "Working…" };
               }
             }
-            last = end(doneText(mem.first));
+            last = end(doneText(mem.first, mem.script));
           }
           for (const text of heard.splice(0)) yield { type: "text", text: `Heard: ${text}` };
           if (!stopped) yield last;
@@ -380,9 +453,10 @@ export function fakeAgent(options: FakeOptions = {}): FakeAgent {
 
           // How it begins: the first turn looks around; a later one answers what it was given.
           // A [deny] whose tool has been allowed since is done.
-          const refusal = refusalOf(plan);
+          const refusal = turnWords && turnMark === "deny" ? refusalIn(turnWords) : refusalOf(plan);
           const mark = turnMark === "deny" && start.allow.includes(refusal.tool) ? null : turnMark;
-          const lead = turnIndex === 0 ? firstLead(acting, mark) : laterLead(acting, start.prompt);
+          const lead =
+            turnIndex === 0 ? firstLead(acting, mark, turnWords) : laterLead(acting, start.prompt);
           yield* sayAll(lead);
           if (stopped) return;
           settled = true;
@@ -418,7 +492,7 @@ export function fakeAgent(options: FakeOptions = {}): FakeAgent {
             }
           }
 
-          const ending = endingOf(acting, mark, turnIndex, mem.first);
+          const ending = endingOf(acting, mark, turnIndex, mem.first, turnWords);
           yield* sayAll(ending.lines);
           yield* takeIn();
           if (stopped) return;
@@ -481,31 +555,34 @@ export function summaryOf(message: string): string {
  * "SPOT: done", and the artifacts the message asks for; a link when it asks for none (unit S22:
  * whatever the task, an artifact shows the work).
  */
-function doneText(message: string): string {
-  const lines = ["SPOT: done", `SUMMARY: ${summaryOf(message)}`];
+function doneText(message: string, script: Script): string {
+  const lines = ["SPOT: done", `SUMMARY: ${script.summary ?? summaryOf(message)}`];
   if (/pull request must be/.test(message))
     lines.push("PR: https://github.com/example/repo/pull/7");
   if (message.includes("A file must be handed back.")) {
     const out = OUT_FOLDER.exec(message)?.[1];
     if (out) {
       mkdirSync(out, { recursive: true });
-      const path = join(out, "result.txt");
+      const path = join(out, script.file ?? "result.txt");
       writeFileSync(path, "result");
       lines.push(`FILE: ${path}`);
     }
   }
   if (message.includes("A link must be given.") || lines.length === 2) {
-    lines.push("LINK: https://example.com/result");
+    lines.push(`LINK: ${script.link ?? "https://example.com/result"}`);
   }
   return lines.join("\n");
 }
 
 // ── the acted way's turns (unit S18) ────────────────────────────────────────
 
-function actingOf(start: StartOptions, ending: Ending | null): Acting {
+function actingOf(start: StartOptions, ending: Ending | null, script: Script): Acting {
   const brief = readBrief(start.prompt, start.cwd);
+  const plan = planOf(brief, start.prompt);
   return {
-    plan: planOf(brief, start.prompt),
+    // The file it hands back is named as its mark says (unit S23).
+    plan: script.file ? { ...plan, handBack: script.file } : plan,
+    script,
     read: [],
     changed: [],
     stage: "looking at the task",
@@ -568,10 +645,14 @@ function told(acting: Acting, message: string): Step[] {
 /** The most lines a first turn says. */
 const MOST_LINES = 14;
 
-/** A first turn's lines before its end: the job, looking around, the plan, the work. */
-function firstLead(acting: Acting, mark: string | null): Step[] {
+/**
+ * A first turn's lines before its end: the job, looking around, the plan, the work. A mark that
+ * gives its words (unit S23) asks its own question, or fails for its own reason, after the work it
+ * tried, with no line of its own about the check.
+ */
+function firstLead(acting: Acting, mark: string | null, words: string | null = null): Step[] {
   const { plan } = acting;
-  const asked = mark === "ask" ? questionKind(plan, 0) : null;
+  const asked = mark === "ask" ? (words ? "branch" : questionKind(plan, 0)) : null;
   acting.asked = asked;
   let look = lookAround(plan, { namesBoth: asked === "files" });
   const head = () => [restate(plan), ...look, planLine(plan)];
@@ -584,6 +665,7 @@ function firstLead(acting: Acting, mark: string | null): Step[] {
     case "crash":
       return [...head(), tool(`Edit ${plan.file}`), tool(`Bash ${plan.check}`)];
     case "fail": {
+      if (words) return [...head(), tool(`Edit ${plan.file}`), tool(`Bash ${plan.check}`)];
       // Two tries at the check, then the end's one line.
       if (head().length + 2 * failing.length + 1 > MOST_LINES) look = look.slice(0, 4);
       return [...head(), ...failing, ...failing];
@@ -610,15 +692,20 @@ function firstLead(acting: Acting, mark: string | null): Step[] {
 function laterLead(acting: Acting, prompt: string): Step[] {
   const { plan, refused } = acting;
   const before = acting.ending;
+  // A refusal its mark gave (unit S23) is run with no output of its own, or left to the person.
+  const own = acting.script.words.some(
+    (words) => words && refusalIn(words).input === refused?.input,
+  );
   if (before === "deny" && refused && prompt === ALLOWED_TEXT) {
     return [
       say("Thank you. Running it now."),
       tool(`${refused.tool} ${refused.input}`),
-      out(allowedOutput(plan, refused)),
+      ...(own ? [] : [out(allowedOutput(plan, refused))]),
     ];
   }
   if (before === "deny" && refused && prompt === REFUSED_TEXT) {
     acting.leftOut = `${refused.tool} ${refused.input}`;
+    if (own) return [say("Then I will leave that step to you.")];
     return insteadOf(plan, refused);
   }
   if (before === "ask" || before === "silent") {
@@ -670,23 +757,33 @@ type TurnEnd = {
   before?: () => void;
 };
 
-/** How a turn ends, as its mark says (none: done). */
-function endingOf(acting: Acting, mark: string | null, turn: number, first: string): TurnEnd {
-  const { plan } = acting;
+/**
+ * How a turn ends, as its mark says (none: done), in the words the mark gave when it gave any
+ * (unit S23).
+ */
+function endingOf(
+  acting: Acting,
+  mark: string | null,
+  turn: number,
+  first: string,
+  words: string | null = null,
+): TurnEnd {
+  const { plan, script } = acting;
   switch (mark) {
     case "ask": {
       const kind = acting.asked ?? questionKind(plan, turn);
       acting.asked = kind;
-      const text = `Before I go on I need one thing from you.\nSPOT: ask\nQUESTION: ${questionOf(plan, kind)}`;
+      const question = words ?? questionOf(plan, kind);
+      const text = `Before I go on I need one thing from you.\nSPOT: ask\nQUESTION: ${question}`;
       return { lines: [say(text)], finalText: text, ending: "ask" };
     }
     case "deny": {
-      const refused = refusalOf(plan);
+      const refused = words ? refusalIn(words) : refusalOf(plan);
       acting.refused = refused;
       const text = "That step needs your permission.";
       return {
         lines: [
-          say(refusalLead(plan, refused)),
+          say(words ? "The next step needs a tool I may not use yet." : refusalLead(plan, refused)),
           tool(`${refused.tool} ${refused.input}`),
           say(text),
         ],
@@ -696,7 +793,7 @@ function endingOf(acting: Acting, mark: string | null, turn: number, first: stri
       };
     }
     case "fail": {
-      const text = `I have to stop here.\nSPOT: failed\nREASON: ${failReason(plan)}`;
+      const text = `I have to stop here.\nSPOT: failed\nREASON: ${words ?? failReason(plan)}`;
       return { lines: [say(text)], finalText: text, ending: "fail" };
     }
     case "crash":
@@ -714,7 +811,7 @@ function endingOf(acting: Acting, mark: string | null, turn: number, first: stri
   // Done; [noproof] says so but hands back no proof.
   const proofs = mark === "noproof" ? [] : [...pullRequestSteps(plan), ...handBackSteps(plan)];
   const handing = proofs.some((line) => line.type === "tool" && line.text.startsWith("Write "));
-  const report = ["SPOT: done", `SUMMARY: ${summaryOf(first)}`];
+  const report = ["SPOT: done", `SUMMARY: ${script.summary ?? summaryOf(first)}`];
   if (acting.leftOut) report[1] += ` Left out: ${acting.leftOut}, which was refused.`;
   let before: (() => void) | undefined;
   if (mark !== "noproof") {
@@ -728,7 +825,8 @@ function endingOf(acting: Acting, mark: string | null, turn: number, first: stri
       };
       report.push(`FILE: ${path}`);
     }
-    if (first.includes("A link must be given.")) report.push(`LINK: ${LINK_ADDRESS}`);
+    if (first.includes("A link must be given."))
+      report.push(`LINK: ${script.link ?? LINK_ADDRESS}`);
   }
   // Its closing names what it changed by then (a message taken in meanwhile changes the file it
   // named already).

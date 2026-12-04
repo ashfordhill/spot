@@ -84,7 +84,7 @@ test("a done run: the Receipt button opens its numbers and Done; a line for the 
   const numbers = box.getByRole("region", { name: "The numbers" });
   await expect(numbers.locator(".what")).toHaveText(title);
   await expect(lineValue(numbers, "Agent")).toHaveText("Demo agent");
-  await expect(lineValue(numbers, "Model")).toHaveText("fake-1");
+  await expect(lineValue(numbers, "Model")).toHaveText("demo-1");
   await expect(lineValue(numbers, "Turns")).toHaveText("1");
   await expect(lineValue(numbers, "Tokens in")).toHaveText("1,200");
   await expect(lineValue(numbers, "Tokens out")).toHaveText("300");
