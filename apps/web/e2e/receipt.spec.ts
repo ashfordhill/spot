@@ -62,7 +62,9 @@ test("a done run's receipt: its numbers and DONE; a line for the sender, seen on
   await expect(lineValue(receipt, "Tokens in")).toHaveText("1,200");
   await expect(lineValue(receipt, "Tokens out")).toHaveText("300");
   await expect(lineValue(receipt, "Cost")).toHaveText("$0.01");
-  await expect(lineValue(receipt, "Worked")).toHaveText(/^\d+ s$/);
+  // The scripted agent's turn takes under a second, which reads "<1 s", never "0 s".
+  await expect(lineValue(receipt, "Worked")).toHaveText(/^(<1|\d+) s$/);
+  await expect(lineValue(receipt, "Start to end")).not.toHaveText("0 s");
   await expect(receipt.getByRole("img", { name: "Done", exact: true })).toBeVisible();
   const side = ash.locator(".side > *");
   await expect(side.nth(1)).toContainText("Prompt");
