@@ -255,13 +255,13 @@ describe("the receipt's note", () => {
 
   it("the receiver: what went wrong is said, and the words stay", async () => {
     const onSave = vi.fn(async () => {
-      throw new Error("A note is written once the run has ended: it is running.");
+      throw new Error("You cannot write a note on this task now: it is running.");
     });
     render(<Numbers bill={full} note={{ side: "receiver", to: "Mo", note: "", onSave }} />);
     const field = screen.getByLabelText("A line for Mo") as HTMLInputElement;
     fireEvent.change(field, { target: { value: "Too soon." } });
     fireEvent.keyDown(field, { key: "Enter" });
-    expect((await screen.findByRole("alert")).textContent).toContain("once the run has ended");
+    expect((await screen.findByRole("alert")).textContent).toContain("now: it is running");
     expect(field.value).toBe("Too soon.");
   });
 

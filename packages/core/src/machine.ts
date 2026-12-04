@@ -121,10 +121,54 @@ const rules: Record<Exclude<Action, "send">, Rule> = {
   return: { who: "sender", from: ["in-review"] },
 };
 
+/** Each move as the screens say it, with the task in it (unit S25). */
+const moveWords: Record<Action, string> = {
+  send: "send this task",
+  revise: "change this task",
+  withdraw: "withdraw this task",
+  reject: "send this task back",
+  start: "run this task",
+  progress: "report on this task",
+  finish: "finish this task",
+  note: "write a note on this task",
+  pass: "pass this task on",
+  "done-by-hand": "finish this task by hand",
+  "sign-off": "sign this task off",
+  return: "send this task back for changes",
+};
+
+/**
+ * Where a task is, as the screens say it (unit S25): "it has been sent back", never the table's
+ * "rejected" or "in-review".
+ */
+export function statusWords(status: TaskStatus | "new"): string {
+  switch (status) {
+    case "rejected":
+      return "it has been sent back";
+    case "withdrawn":
+      return "it has been withdrawn";
+    case "in-review":
+      return "it is in review";
+    case "failed":
+      return "its run failed";
+    case "stopped":
+      return "its run was stopped";
+    case "new":
+      return "it has not been sent";
+    default:
+      return `it is ${status}`;
+  }
+}
+
+/** Why a move the table forbids is refused, in the screens' words (unit S25). */
+export function moveRefusal(action: Action, status: TaskStatus | "new"): string {
+  return `You cannot ${moveWords[action]} now: ${statusWords(status)}.`;
+}
+
 /** Thrown by `apply` on a move the table forbids. */
 export class ForbiddenMove extends Error {
   constructor(action: Action, status: TaskStatus | "new") {
-    super(`You cannot ${action} a task that is ${status}.`);
+    super(moveRefusal(action, status));
     this.name = "ForbiddenMove";
   }
 }

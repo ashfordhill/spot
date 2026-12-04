@@ -16,6 +16,7 @@ import {
   FinishBody,
   handedBackIds,
   JoinBody,
+  moveRefusal,
   NoteBody,
   ownTask,
   PassBody,
@@ -256,7 +257,7 @@ export async function buildHub(options: HubOptions): Promise<FastifyInstance> {
         throw new HttpError(403, "A task of your own is not sent back: remove it instead.");
       }
       if (!allowed(task, request.me.id, action)) {
-        throw new HttpError(403, `You cannot ${action} this task: it is ${task.status}.`);
+        throw new HttpError(403, moveRefusal(action, task.status));
       }
       return save(apply(task, request.me.id, action, read(request, task), request.now));
     };
@@ -351,7 +352,7 @@ export async function buildHub(options: HubOptions): Promise<FastifyInstance> {
       throw new HttpError(403, "Only the person the task was sent to writes its note.");
     }
     if (!allowed(task, request.me.id, "note")) {
-      throw new HttpError(409, `A note is written once the run has ended: it is ${task.status}.`);
+      throw new HttpError(409, moveRefusal("note", task.status));
     }
     const { note } = parse(NoteBody, request.body);
     return save(apply(task, request.me.id, "note", { note }, request.now));
@@ -366,7 +367,7 @@ export async function buildHub(options: HubOptions): Promise<FastifyInstance> {
       throw new HttpError(403, "Only the person the task is with passes it on.");
     }
     if (!allowed(task, me, "pass")) {
-      throw new HttpError(409, `A task is passed on while it waits: it is ${task.status}.`);
+      throw new HttpError(409, moveRefusal("pass", task.status));
     }
     const missing = doneRefusal(task, "pass", task.from, task.to);
     if (missing) throw new HttpError(409, missing);
@@ -386,7 +387,7 @@ export async function buildHub(options: HubOptions): Promise<FastifyInstance> {
       throw new HttpError(403, "Only the person the task is with finishes it by hand.");
     }
     if (!allowed(task, me, "done-by-hand")) {
-      throw new HttpError(409, `A task is finished by hand while it waits: it is ${task.status}.`);
+      throw new HttpError(409, moveRefusal("done-by-hand", task.status));
     }
     const missing = doneRefusal(task, "done-by-hand", task.from, task.to);
     if (missing) throw new HttpError(409, missing);

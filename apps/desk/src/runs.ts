@@ -16,6 +16,7 @@ import {
   type InputKind,
   type LogKind,
   type LogLine,
+  moveRefusal,
   type Need,
   noUsage,
   type Outcome,
@@ -279,7 +280,7 @@ export class Runs {
     const settings = ctx.settings();
     const task = await ctx.task(taskId);
     if (!allowed(task, ctx.me(), "start")) {
-      throw new HttpError(403, `You cannot run a task that is ${task.status}.`);
+      throw new HttpError(403, moveRefusal("start", task.status));
     }
     // A task of my own is run once its Definition of Done is written (unit S19).
     const missing = doneRefusal(task, "start", task.from, task.to);

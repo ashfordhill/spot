@@ -564,6 +564,19 @@ describe("pass", () => {
     expect(started.json<Task>().status).toBe("running");
   });
 
+  it("a pass that comes after a send-back says so in the screens' words (409, unit S25)", async () => {
+    await call(lady, "POST", `${url}/reject`, { reason: "Which repository?" });
+    const res = await pass(lady, key.person.id);
+    expect(res.statusCode).toBe(409);
+    expect(res.json()).toEqual({
+      error: "You cannot pass this task on now: it has been sent back.",
+    });
+    const send = await call(lady, "POST", `${url}/reject`, { reason: "Again." });
+    expect(send.json()).toEqual({
+      error: "You cannot send this task back now: it has been sent back.",
+    });
+  });
+
   it("403 for the sender; 404 for anyone else, the one who passed it included", async () => {
     expectError(await pass(bob, key.person.id), 403);
     expectError(await pass(key, key.person.id), 404);

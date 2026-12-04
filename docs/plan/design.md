@@ -261,7 +261,9 @@ before the run has ended; a pass of a task that is not waiting; a start, pass or
 the Definition of Done is empty, S19), 422 (a finish as done with no artifact that holds, S22). A
 task sent or revised to someone else with an empty Definition of Done is 400 (S19). A sign-off or a
 return by anyone but the sender, or of a task that is not in review, is 403, as any move the table
-forbids (S22).
+forbids (S22). A move refused for the task's state says so in the screens' words (S25;
+`moveRefusal` in `machine.ts`), as the person reads it in a slip: "You cannot pass this task on now:
+it has been sent back.", never "rejected" or "in-review".
 
 | Route | Body | Returns |
 | --- | --- | --- |

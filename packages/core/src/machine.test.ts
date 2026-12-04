@@ -10,8 +10,10 @@ import {
   DONE_REQUIRED,
   doneRefusal,
   ForbiddenMove,
+  moveRefusal,
   ownTask,
   passRefusal,
+  statusWords,
 } from "./machine.ts";
 import {
   type Proof,
@@ -452,6 +454,22 @@ describe("the task state machine", () => {
       expect(() => apply(task, person, move.action, inputs[move.action] as never, NOW)).toThrow(
         ForbiddenMove,
       );
+    });
+
+    it("says why in the screens' words, never the table's (unit S25)", () => {
+      expect(moveRefusal("pass", "rejected")).toBe(
+        "You cannot pass this task on now: it has been sent back.",
+      );
+      expect(moveRefusal("reject", "in-review")).toBe(
+        "You cannot send this task back now: it is in review.",
+      );
+      expect(moveRefusal("done-by-hand", "running")).toBe(
+        "You cannot finish this task by hand now: it is running.",
+      );
+      expect(() => apply(taskIn("withdrawn"), RECEIVER, "start", inputs.start, NOW)).toThrow(
+        "You cannot run this task now: it has been withdrawn.",
+      );
+      for (const status of statuses) expect(statusWords(status)).not.toMatch(/rejected|in-review/);
     });
 
     it("no move but send is allowed on a task that does not exist", () => {
