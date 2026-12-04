@@ -144,8 +144,8 @@ agent, model, time, turns and tokens.
 
 **An artifact always** (unit S22). No task becomes done, or goes to review, without at least one
 artifact that holds: a link (an http or https address: its form alone is checked; it is never
-fetched), a file handed back (at the hub), or a pull request (checked as section 7 says). When The
-Definition of Done names kinds, each of them must hold; when it names none, any one artifact will
+fetched), a file handed back (at the hub), or a pull request (checked as section 7 says; its
+address an http or https one, as a link's, S25). When The Definition of Done names kinds, each of them must hold; when it names none, any one artifact will
 do (`artifactHolds`, `anyArtifact` and `unheldKinds` in `packages/core/src/artifact.ts`). `apply`
 refuses a `finish` as done, and a done by hand, with none that holds; the hub answers 422 "Hand back
 an artifact first: a link, a file or a pull request that shows the work." whoever sends it. Tasks

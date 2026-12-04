@@ -16,12 +16,13 @@ import { Link, type Proof, type ProofKind } from "./schemas.ts";
 
 /**
  * Does this artifact hold? Its own check said so, and it is there: a link of the right form, a
- * file's id, a pull request's address (checked as ever: by the desk, from what its checker says).
+ * file's id, a pull request's address (checked as ever: by the desk, from what its checker says),
+ * which is an http or https address as a link is: "#12" or "none" is no pull request.
  */
 export function artifactHolds(proof: Proof): boolean {
   if (!proof.ok) return false;
-  if (proof.kind === "link") return Link.safeParse(proof.value).success;
-  return proof.value.trim() !== "";
+  if (proof.kind === "file") return proof.value.trim() !== "";
+  return Link.safeParse(proof.value).success;
 }
 
 /** At least one artifact holds. */

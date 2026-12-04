@@ -635,6 +635,10 @@ describe("an artifact always (unit S22)", () => {
     expect(holds("file", "")).toBe(false);
     expect(holds("pr-open", "https://github.com/a/b/pull/1")).toBe(true);
     expect(holds("pr-open", "")).toBe(false);
+    // A pull request's address is an http or https one, as a link's is.
+    expect(holds("pr-open", "#12")).toBe(false);
+    expect(holds("pr-open", "none")).toBe(false);
+    expect(holds("pr-merged", "javascript:alert(1)")).toBe(false);
     expect(holds("pr-merged", "https://github.com/a/b/pull/1", false)).toBe(false);
     expect(anyArtifact([])).toBe(false);
     expect(unheldKinds(["pr-merged", "file"], [{ kind: "file", value: "f", ok: true }])).toEqual([

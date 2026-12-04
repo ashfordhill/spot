@@ -1123,6 +1123,10 @@ describe("an artifact always (unit S22)", () => {
     );
     expectError(await finish([{ kind: "link", value: "not a link", ok: true }]), 422);
     expectError(await finish([{ kind: "pr-merged", value: "", ok: true }]), 422);
+    // A pull request is held at an http or https address, as a link is.
+    for (const value of ["#12", "none", "javascript:alert(1)", "http://"]) {
+      expectError(await finish([{ kind: "pr-open", value, ok: true }]), 422);
+    }
     expectError(await finish([{ kind: "file", value: "", ok: true }]), 422);
     // Nothing changed.
     expect((await call(bob, "GET", url)).json<Task>()).toMatchObject({ status: "running" });
