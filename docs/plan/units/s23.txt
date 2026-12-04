@@ -1,0 +1,167 @@
+UNIT S23: the rules on one page, and demo tasks that follow them
+
+The owner, late on 2026-12-03 (their words):
+
+  "Some of these examples don't make sense, maybe try to do better demo tasks."
+  "Also not sure why 'Not done' is marked for a todo item in the dummy data. really need to have
+  better dummy data that follows the rules. let me know if any rules are unclear or I need to
+  decide"
+
+Units S21 and S22 came just before you and settled where everything shows; S18 made the scripted
+agent act; S19 added tasks for myself. Read their handoff entries. This unit writes the rules down
+in one place, makes the demo's tasks a believable week of one small team, and checks the tasks
+against the rules by test. The decisions below are made; do not reopen them.
+
+The owner's demo runs on ports 4500, 4510 and 4511 from another copy of the repository. Leave it.
+Use your own: pnpm demo --ports 4530,4531,4532 --home /tmp/spot-s23
+README.md is modified and .docs/readme/ is new in the working tree: both are the owner's own
+unfinished work. Do not change, stage or commit either.
+
+--- 1. The rules on one page ---
+
+Write docs/rules.md from the code as it now is, for the owner to read and correct: plain words,
+short lines, no code. For each state a task can be in, from each of the two people's side: where
+it shows (which screen, which lane, which group of the inbox), what its tile and badge are,
+whether it shows a time, what pressing it opens, and what each person can do next. Then: what
+lights the spot; what an artifact is and when one is needed; how review before done goes; what a
+task for myself may skip; what the receipt holds and who can read it. End with a short list,
+"Not decided", of anything the code does that no one chose on purpose. Where the code and the
+briefs of S21 and S22 disagree, the code is wrong: fix it, with a test. Link the page from
+docs/guide.md and from design.md's section on the screens.
+
+--- 2. A way to make believable history ---
+
+A demo filled in two seconds has every task received "now" and every run "<1 s" long. For the
+seeding only:
+  - "Seed mode": the hub and the desks honour it only when started with SPOT_SEED=1, which
+    tools/demo.mjs sets and nothing else does (tests check that without it the things below are
+    refused or ignored).
+  - In seed mode a request may carry the header `x-spot-at: <ISO time>`: the hub or desk uses it
+    as "now" for whatever that request stamps (a task's times, its events, a run's start and end).
+  - In seed mode a run may be started with pretend figures for the scripted agent,
+    `pretend: { workMs, tokensIn, tokensOut, costUsd }`, which the desk records in place of what
+    it measured; the run's inputs and log lines take times spread between its start and its end.
+  docs/guide.md says in three lines that the demo's history is made this way and is not real.
+
+--- 3. The demo's tasks ---
+
+Rewrite tools/examples.mjs. One small company, a shop, with three repositories (the three work
+folders the demo already makes: shop-web, billing, feed-service) and four people:
+  Ash (you, the first desk)   backend, looks after billing and feed-service
+  Bob (the second desk)       frontend, looks after shop-web
+  Priya                       data and payments (joined to the hub directly, no desk)
+  Mo                          operations (joined to the hub directly, no desk)
+The tasks are the small things the owner described: asked in chat, under an hour each, never
+worth a ticket. Every prompt is two to four sentences a person would really write to an agent,
+names the folder, and fits its title and its Definition of Done. Every Definition of Done can be
+checked. Every summary, question, refusal and error fits its task (the acted agent of S18 makes
+most of them from the task; where a text is given below, make the run say exactly that, by the
+mark's payload or an option of the seeding). Times: spread what happened over the two days before
+the demo starts, in working hours, in an order that makes sense (sent, then started, then ended);
+the tasks that wait with me arrived this morning.
+
+Everything is made by driving the hub's and the desks' real routes, so each task is in the state
+the rules give it. Nothing is written into a store directly. No call leaves 127.0.0.1: links are
+on the made-up hosts shop-web.example.test and git.example.test and are never fetched; no example
+that runs asks for a pull request.
+
+On Ash's desk:
+  Inbox, "New" (five, oldest first)
+   1 from Bob: "Add a retry to the image upload" · Done: "A failed upload is retried up to three
+     times with a growing wait, and the upload tests pass." · artifact asked: pull request open ·
+     review before done · a prompt · attachment upload-errors.log (twelve plausible lines)
+   2 from Priya: "Find out why checkout p95 doubled on Tuesday" · Done: "A short write-up names
+     the cause and includes the query or graph that shows it." · artifact asked: file · no prompt
+   3 from Mo, passed on by Priya: "Bump the payments SDK to 4.2 in billing" · Done: "billing
+     builds on 4.2, its tests pass and the changelog has a line." · artifact asked: pull request
+     merged · a prompt
+   4 from myself: "Reply to Dana about the staging outage" · a title only
+   5 from myself: "Re-run the load test after the cache fix" · Done: "Today's load test report is
+     attached." · artifact asked: file · a prompt
+  Inbox, "Paused or failed" (five)
+   6 needs input · from Bob: "Rename the billing feature flags to the new scheme" · the agent
+     asks: "Two of the flags (billing.new_invoice and billing.tax_v2) are also read by shop-web.
+     Rename them there too, or keep the old names as aliases?"
+   7 needs a permission · from Priya: "Backfill the currency column on orders" · run with
+     permission "ask" · refused: Bash `psql "$STAGING_URL" -f backfill.sql`
+   8 waits for an artifact · from Mo: "Write the runbook for rotating the API keys" · artifact
+     asked: file · the agent said it was done and handed nothing back
+   9 failed · from Bob: "Make the product search endpoint twice as fast" · Ash said one thing
+     while it ran ("try the trigram index before touching the query") · the error: "Could not
+     finish: 2 of 14 search tests fail after the index change (search.sort.test.ts)."
+  10 stopped · from Priya: "Move the nightly report job onto the queue" · stopped by Ash after
+     four minutes
+  Inbox, "To review" (one)
+  11 Ash sent Bob: "Show the delivery estimate on the cart page" · review before done · Bob's
+     desk ran it to the end · summary: "The cart shows 'Arrives by <date>' under the total, from
+     the estimate the shipping service returns; hidden when there is none." · artifact: the link
+     https://shop-web.example.test/preview/cart-eta
+  Inbox, "Sent back" (one)
+  12 Ash sent Bob: "Audit the S3 bucket policies" · Bob sent it back: "Which account? There are
+     three (prod, staging, sandbox)."
+  Dashboard, "Running" (one)
+  13 from Bob: "Cut the image proxy's cold start" · held, so its clock counts
+  Dashboard, "In review" (one)
+  14 from Bob: "Add a health endpoint to feed-service" · review before done · Ash's run ended ·
+     artifact: a file, health.md · waits for Bob
+  Dashboard, "Done" (six)
+  15 done, with a full trail · from Mo: "Write the release notes for 3.1" · Ash added two
+     sentences to the prompt before running · the agent asked which pull requests count and Ash
+     answered · Ash said one thing while it ran · Ash allowed one refused tool · artifact: the
+     file release-notes-3.1.md · Ash's note: "Notes are in the file. The upgrade guide still needs
+     a human." · pretend: worked 6 min 40 s, 61,200 tokens in, 3,150 out, $0.09
+  16 done, straight through · from Priya: "Add an index on orders.created_at" · artifact: the
+     file 2026_12_02_orders_created_at.sql · pretend: worked 2 min 5 s, 18,400 in, 920 out, $0.03
+  17 done after one return · from Bob: "Fix the empty last page in the product list" · review
+     before done · Bob returned it once: "The last page is still empty when the total is an exact
+     multiple of 20." · Ash sent that on to the agent · Bob signed off · artifact: a file
+  18 done by hand · from myself: "Merge the hotfix for the login redirect" · artifact: the link
+     https://git.example.test/shop-web/pull/482
+  19 sent back by Ash · from Bob: "Clean up the old feature flags" · Ash's reason: "Which ones?
+     There's no list of the flags that are dead."
+  20 forwarded by Ash to Priya · from Mo: "Update the status page copy for Sunday's maintenance"
+  Sent (besides 11 and 12, which are in its "Todo")
+  21 "Waiting" · Ash sent Priya: "Rewrite the CSV importer to read rows as a stream" · waits
+  22 "Waiting", failed over there · Ash sent Bob: "Move shop-web to React 19" · Bob's run failed:
+     "Could not finish: the build fails in three class components under src/legacy/."
+  23 "Running" · Ash sent Bob: "Make every /feed route answer within 200 ms" · held on Bob's desk
+  24 "Done" · Ash sent Bob: "Bump the Node image to 24 in shop-web" · artifact: a file
+
+On Bob's desk the same tasks show from Bob's side (11, 12, 14, 17, 19, 22, 23, 24 and the tasks
+Bob sent). Add what Bob's desk then still lacks so that every group of the inbox and every lane
+of both boards holds at least one task there too: among them one task from Ash waiting in "New"
+("Add a dark mode to the docs site"), one of Bob's own with a title only ("Ask Mo for the new
+staging URL"), and one run of Bob's that needs input. Keep to the same company and people.
+
+If a rule of S21 or S22 makes one of these impossible as written, keep the rule, change the
+example as little as you can, and say so in the handoff entry.
+
+--- 4. The examples are checked against the rules ---
+
+A test (Vitest, a hub and two desks on the test ports, seed mode on, no network) runs the seeding
+and then checks, for both desks, from what the desk's API gives the screens:
+  - the counts above, group by group and lane by lane, on Ash's desk;
+  - every task and run is in exactly the place docs/rules.md gives its state;
+  - nothing in "Todo" or "Running" has an outcome badge; only running runs have a clock; nothing
+    that waits shows a time;
+  - every task that is done or in review has at least one artifact that holds;
+  - every task with review before done went through in-review before done;
+  - a task of my own is on no Sent board; nobody but its two people can read a task;
+  - every receipt's inputs are in time order between its start and its end;
+  - no text of any example contains "[", "fake", "scripted" or "lorem".
+The functions that say where a state belongs are the app's own (import them), so the test and the
+screens cannot drift apart.
+
+--- 5. Records ---
+
+- Start your demo, go through both desks by mouse in the dark theme at 1440x900, open every
+  example and read it as the owner will: does each make sense on its own, and do its title,
+  prompt, Definition of Done, log, summary, artifact and receipt agree with each other? Fix what
+  does not.
+- Record under today's date heading in .docs/VISUAL_IMPROVEMENTS.md (files
+  .docs/visual/<today>-s23-<name>.png, 1440x900, dark): Ash's inbox; Ash's Dashboard; Ash's Sent;
+  the run of example 15 and its receipt; Bob's inbox.
+- docs/guide.md: the demo's people and what to try first, in ten lines. docs/plan/design.md:
+  seed mode; design section 12 gets the owner's words above and one line for each thing done.
+  docs/follow-ups.md for what you left. Your entry at the end of docs/handoff.md. All checks in
+  AGENTS.md pass.

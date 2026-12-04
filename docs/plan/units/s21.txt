@@ -1,0 +1,122 @@
+UNIT S21: one list of what needs me ("Todo")
+
+The owner, late on 2026-12-03, after seeing the remade dark theme ("UI does look a lot better"):
+
+  "instead of 'needs you' it should be 'todo'. the orange dots on the left for the icons should
+  only be lit up for the inbox..I think. Umm..not sure why 'scripted agent' is everywhere. take
+  that crap out. If a task is in a 'stopped' or paused state, it shouldnt' be in 'finished'. it
+  should be in todo. for forward and sent back icons, you could have like the orange dot in a
+  custom icon or something, kinda showing the that 'spot' was sent back (or forward for
+  forwarding). For running tasks, the mm:ss should be increasing since it's running. so it should
+  be 'live' I guess is what I'm saying."
+  "In the todo task list I suppose you could categorize the types. Some will be errors/stopped/
+  paused tasks, some will be new tasks from others, some will be reviewing others work"
+  "Also not sure why 'Not done' is marked for a todo item in the dummy data."
+
+Units up to S19 came before you: read the handoff entries of S16, S16b, S17, S18 and S19.
+Everything you make must be right in both themes (dark by default, light), with tokens, at
+1440x900, 1100x700 and 420x800. The decisions below are made; do not reopen them. Unit S22 comes
+after you and adds reviewing; where this brief says "S22 adds", leave the place for it and build
+nothing of it.
+
+The owner's demo runs on ports 4500, 4510 and 4511 from another copy of the repository. Leave it.
+Use your own: pnpm demo --ports 4530,4531,4532 --home /tmp/spot-s21
+README.md is modified and .docs/readme/ is new in the working tree: both are the owner's own
+unfinished work. Do not change, stage or commit either.
+
+--- 1. The todo set ---
+
+One rule decides what needs me. My todo set is, in this order of groups:
+  "New"               tasks that wait with me (status waiting, to me), from others or from myself.
+  "Paused or failed"  my runs that cannot go on without me: needs-input, needs-permission,
+                      needs-proof, failed, stopped. The latest run of a task only, and only while
+                      the task is still with me.
+  "To review"         S22 adds this group.
+  "Sent back"         tasks I sent that were sent back to me (status rejected).
+Make it one pure function in the web app (and the same count at the desk for the rail), with
+tests for every state of a task and of a run: in exactly one group, or in none.
+
+--- 2. Where it shows ---
+
+2.1 The inbox is the todo set, all of it. One table, the groups one under another, each with a
+  small head line (the group's name and its count) and only when it holds something. With nothing
+  at all: "No tasks". The count beside "Inbox" is the size of the set. The quick line for a task
+  of my own (S19) stays at the top.
+  Rows:
+  - New: as now. Pressing opens the task box.
+  - Paused or failed: the run's state tile; the title; under it the thing that matters (the
+    question, what was refused, "Waiting for an artifact", the error, "Stopped"); "From" is the
+    task's sender; the third column is headed "Since" for this group and gives when the run came
+    to this state, in the inbox's date form. Pressing opens the run's screen.
+  - Sent back: the sent-back icon (4) as its tile; the title; under it the reason; "From" is the
+    person who sent it back; the third column gives when. Pressing opens the box to revise it.
+  The line under the screen's name reads "Everything that needs you." in place of what it says now.
+
+2.2 The rail. The spot shows on Inbox only, and exactly when the todo set holds something.
+  Dashboard and Sent never show a spot in the rail. (Inside the screens, a "Todo" lane's head
+  keeps its small spot when the lane holds something.)
+
+2.3 The Dashboard's lanes: "Todo" · "Running" · "Done" (S22 adds "In review" before "Done").
+  - "Todo" holds the whole todo set as cards, grouped under the same small head lines in the same
+    order. A New card opens the task box; the others open what their inbox row opens.
+  - "Running": my running runs.
+  - "Done": my done runs, tasks I finished by hand, tasks I sent back, tasks I forwarded.
+    A stopped run is not here: it is in "Todo".
+
+2.4 Sent's lanes: "Todo" · "Waiting" · "Running" · "Done".
+  - "Todo": the tasks I sent that were sent back to me (S22 adds those that wait for my review).
+  - "Waiting": tasks that wait with their receiver, and tasks whose run failed or was stopped over
+    there (they are with the receiver, who must act; the card shows the failed or stopped tile
+    and, for a failure, the error).
+  - "Running": running. "Done": done only.
+
+--- 3. Badges, chips and the clock ---
+
+3.1 The "Not done" badge goes, everywhere (cards, rows, the run's screen, the mock). A run that
+  waits for an artifact is a todo item like the others: its tile and the words "Waiting for an
+  artifact" say it. The outcome badge now shows only in "Done" lanes and on receipts: "Done",
+  "Sent back", "Forwarded to <face and name>". "Stopped" as a badge goes too (a stopped card is in
+  "Todo" and its tile says it).
+
+3.2 The agent's name is no longer shown on cards or rows on either board (it stays on a run's
+  screen and on the receipt). The scripted agent's shown name becomes "Demo agent" (its id stays
+  "fake"); it is listed last wherever agents are listed.
+
+3.3 A running run shows a clock that counts: minutes and seconds since its start as "02:41",
+  changing every second ("1:02:41" from an hour on), on its card, its row and at the head of its
+  screen. It stops counting the moment the run stops running. A run in "Done" keeps showing how
+  long the agent worked, in words, as now. Nothing else shows a time (the inbox's third column
+  aside). One ticking source for the whole screen, not a timer for each card; test it with a fake
+  clock.
+
+--- 4. The two icons ---
+
+"the orange dot in a custom icon ... showing that 'spot' was sent back (or forward for
+forwarding)". Draw two icons, as SVG files beside the other icons in design/ and in the app, on
+the 24px grid with the 2px round strokes the line icons have:
+  spot-back:    the spot (a filled circle, 5px across, in --spot) at the right, and an arrow that
+                leaves it, curves over and points back to the left.
+  spot-forward: the spot at the left, and a straight arrow that leaves it to the right.
+The arrow takes the colour of the text around it (currentColor); the spot is always --spot. Use
+them: as the tile of a sent-back and of a forwarded card and row; before the words in the "Sent
+back" and "Forwarded to" badges; on the send-back and pass-on buttons of the task box; beside
+"via". Look at both at 16px and at 24px on the dark and the light theme and fix what does not
+read. docs/plan/design.md says: orange is the spot; a lit spot means "this needs you", and inside
+these two icons it is the task itself being moved. It is used for nothing else.
+
+--- 5. Tests and records ---
+
+- Unit tests: the todo set (1); the inbox's groups, rows and what each opens; the rail's one
+  spot; each lane of both boards for every state (stopped in "Todo" and in "Waiting"); no "Not
+  done" and no "Stopped" badge anywhere; no agent name on a card; the counting clock.
+- Mouse tests: change those that name "Needs you", "Not done" or the agent chip. Add: a run that
+  needs input appears in the inbox under "Paused or failed" and opens its run; stopping a running
+  run moves its card from "Running" to "Todo"; the rail shows no spot on Dashboard or Sent while
+  Inbox has one.
+- design/mockup.html shows all of this in both themes.
+- Look at it by mouse in both themes at the three sizes. Record under today's date heading in
+  .docs/VISUAL_IMPROVEMENTS.md (files .docs/visual/<today>-s21-<name>.png, 1440x900, dark): the
+  inbox with three groups; the Dashboard; Sent; the two icons large.
+- docs/plan/design.md and docs/guide.md say what now exists; design section 12 gets the owner's
+  words above and one line for each thing done. docs/follow-ups.md for what you left. Your entry
+  at the end of docs/handoff.md. All checks in AGENTS.md pass.

@@ -65,17 +65,24 @@ unfinished work. Do not change, stage or commit either.
 --- 2. Finishing by hand ---
 
 Some tasks are done by the person: a merge, a reply, a test by hand.
+  - The owner, later the same evening: "the work would always need some sort of artifact, even if
+    it's just a URL, when done. [...] So we can say an artifact is always required." So a task
+    finished by hand needs one too. (The app's word until now was "proof"; unit S22 changes the
+    words on the screens to "artifact". Use "artifact" in what you add.)
   - In the task box opened from the inbox, for any waiting task (from myself or from someone
-    else), beside the run button: a round paper button with the check icon, `title` and
-    `aria-label` "Done by hand". Pressing it shows a one-line field in the place the "Why?" slot
-    takes, with the placeholder "What you did (optional)" and its arrow button; Enter or the
-    button finishes the task.
-  - Hub: POST /tasks/:id/done-by-hand { summary } : the receiver only, only while the task waits;
-    it sets the status done with a result that says so: `agent` "" and a new `byHand: true` on the
-    result (old results read false), the summary as typed ("" allowed), no usage, no cost, the
-    proofs asked for listed as not checked. The Definition of Done may be empty for this move only
-    on a task of my own. Desk: POST /api/tasks/:id/done-by-hand. Add both to design sections 5 and
-    6 and to docs/plugins.md.
+    else), beside the run button: a round quiet button with the check icon, `title` and
+    `aria-label` "Done by hand". Pressing it shows, in the place the "Why?" slot takes, a row with
+    one field, placeholder "A link to what you did", a paperclip button to attach a file in its
+    place, a second one-line field "What you did (optional)", and the arrow button. The arrow is
+    off until there is a link (http or https, well formed) or a file. Enter or the button finishes
+    the task.
+  - Hub: POST /tasks/:id/done-by-hand { summary, link?, fileId? } : the receiver only, only while
+    the task waits; 400 unless exactly one of `link` and `fileId` is given and is good. It sets
+    the status done with a result that says so: `agent` "" and a new `byHand: true` on the result
+    (old results read false), the summary as typed ("" allowed), no usage, no cost, and the
+    artifact given listed among the result's proofs as held (kind "link" or "file"). The
+    Definition of Done may be empty for this move only on a task of my own. Desk: POST
+    /api/tasks/:id/done-by-hand. Add both to design sections 5 and 6 and to docs/plugins.md.
   - On my Dashboard it is a card in "Done" with the outcome badge "Done" and, on its last line,
     the words "by hand" where a run's card names its agent. It has no run behind it: pressing it
     opens the small read-only box S16 made for sent-back and forwarded cards, saying what I did
@@ -108,7 +115,8 @@ Each task counts two things, from what the hub already keeps:
   Bob and find it in Bob's inbox from me.
 - tools/examples.mjs: each desk gets two tasks of its person's own in the inbox (one with only a
   title, "Reply to Dana about the staging outage"; one with a prompt, "Re-run the load test after
-  the cache fix") and one finished by hand in "Done" ("Merge the hotfix branch").
+  the cache fix") and one finished by hand in "Done" ("Merge the hotfix branch", with the link
+  https://git.example.test/shop-web/pull/482 as its artifact; the address is made up and is never fetched).
 - design/mockup.html: the inbox with the quick line and a task from "You"; the task box of a task
   of my own (remove in place of send back, "Done by hand"); both themes.
 - Look at it by mouse in both themes at the three sizes. Record under today's date heading in

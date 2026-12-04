@@ -1,0 +1,126 @@
+UNIT S22: an artifact always, and review before done
+
+The owner, late on 2026-12-03 (their words):
+
+  "There should be an option when creating a task that is like 'review before done?' and it would
+  basically make a task for the assigner to require 'signing off' on the work themselves. I
+  suppose, the work would always need some sort of artifact, even if it's just a URL, when done.
+  Like even creating a meeting would have . So we can say an artifact is always required. In the
+  todo task list I suppose you could categorize the types. Some will be errors/stopped/paused
+  tasks, some will be new tasks from others, some will be reviewing others work (if you assigned
+  a task to someone else and had it require the assigner review before 'done'). from the
+  assignee's POV, if they send a completed task to the assigner to get the final 'done' stamp,
+  then it should show 'in review' state."
+
+Unit S21 came just before you and made the todo set, its groups, the lanes and the two spot
+icons: read its handoff entry and build on it. Everything you make must be right in both themes,
+with tokens, at 1440x900, 1100x700 and 420x800. The decisions below are made; do not reopen them.
+
+The owner's demo runs on ports 4500, 4510 and 4511 from another copy of the repository. Leave it.
+Use your own: pnpm demo --ports 4530,4531,4532 --home /tmp/spot-s22
+README.md is modified and .docs/readme/ is new in the working tree: both are the owner's own
+unfinished work. Do not change, stage or commit either.
+
+--- 1. An artifact always ---
+
+1.1 The word. What the screens have called a "proof" is an "artifact": something handed back that
+  shows the work. Change the words on every screen, in the mock, the guide and the design. The
+  names in the code, the stored data and the routes (`proofs`, `Proof`, `needs-proof`) stay as
+  they are; say so in design.md once.
+
+1.2 The rule. No task becomes done (or goes to review) without at least one artifact that holds:
+  a link (an http or https address), a file handed back, or a pull request.
+  - The sender may still name the kinds they want (pull request open, pull request merged, file,
+    link), and then each of those must hold, as now. When they name none, any one artifact will
+    do.
+  - The run prompt (`buildRunPrompt` in @spot/core) tells the agent so in one added sentence:
+    whatever the task, hand back at least one artifact, a link or a file, with the report lines it
+    already knows.
+  - A run whose agent says it is done with no artifact, or with one that does not hold, waits
+    (state needs-proof, shown as "Waiting for an artifact"), as a run with a failed proof does
+    today.
+  - On a run that waits for an artifact, the person can give one: the row on the run's screen that
+    today has "check again" and "done by hand" gets a field for a link and a paperclip to attach a
+    file, and "done by hand" becomes "Accept": it is off until, counting what the person just
+    gave, at least one artifact holds. (Accepting a named kind that did not hold, for example a
+    pull request that is not merged yet, stays possible as now once one other artifact holds.)
+    What the person gives is recorded as an input of kind "by-hand" (S17) with the link or the
+    file's name in `about`.
+  - Finishing by hand (S19) already needs a link or a file.
+  - A link is checked for its form only and is never fetched. A file must be at the hub. A pull
+    request is checked as now.
+  - The hub refuses a finish as done with no artifact that holds (422), whoever sends it; test it.
+  Tasks that are already done in an old store stay done.
+
+--- 2. Review before done ---
+
+2.1 The option. The new-task box gets one switch under The Definition of Done: "Review before
+  done", off by default, with the dim line "You sign off before it counts as done." It is not
+  shown for a task to myself. Task gains `review: boolean` (old tasks read false). A revise keeps
+  it and can change it.
+
+2.2 The states. TaskStatus gains "in-review". The machine gains two moves for the sender:
+  - When a task with `review` true would become done (its run ends with its artifacts holding, or
+    it is finished by hand), it becomes in-review instead, with its result attached as for done.
+  - "sign-off": the sender, only while in-review. The task becomes done. Event "signed-off".
+  - "return" { reason }: the sender, only while in-review; the reason is required (1 to 2,000
+    characters). Event "returned" with the reason. Then:
+      a task that an agent ran goes back to running with needs "input": the receiver's desk puts
+      the run of that task into needs-input with the question "<sender's name> wants changes:
+      <reason>". On that run's screen the answer field starts filled with the reason, so it can be
+      sent to the agent as it is or rewritten; the same session carries on; when it ends with its
+      artifacts holding the task is in-review again.
+      a task finished by hand goes back to waiting, in the receiver's "New", and the task box
+      shows "<sender's name> wants changes: <reason>" above The Definition of Done.
+  - Nothing else can be done to a task in review: no pass, no withdraw, no send-back.
+  Hub: POST /tasks/:id/sign-off and POST /tasks/:id/return { reason }; desk: the same under /api.
+  Add them to design sections 4, 5 and 6 and to docs/plugins.md. Tests for who, when and what
+  follows, and for a receiver's desk that was closed when the return came (it catches up when it
+  starts).
+
+2.3 Where it shows.
+  The assignee (the receiver):
+  - The Dashboard gets a lane "In review" between "Running" and "Done": the tasks I did that wait
+    for their sender's sign-off. The card: a review tile (the icon IconEyeCheck or the nearest;
+    sky), the title, the sender, the summary on the second line, and the outcome badge "In
+    review" (sky). No clock. Pressing it opens the run's screen (or, for a task finished by hand,
+    the small read-only box), where the head says "In review by <sender's name>".
+  - It is not in my todo set. When it is signed off it moves to "Done" with the badge "Done".
+    When it is returned it is in my todo set: under "Paused or failed" as a run that needs input
+    (its second line is the "wants changes" question), or under "New" for a task finished by hand.
+  The assigner (the sender):
+  - It is in my todo set, in the group "To review", between "Paused or failed" and "Sent back":
+    in the inbox (tile: the review icon; under the title the summary; "From" is the person who did
+    it; the third column gives when it came for review), in the Dashboard's "Todo" lane, and in
+    Sent's "Todo" lane beside the tasks sent back to me.
+  - Pressing it opens the box to review it: the box Sent opens for a done task (The Definition of
+    Done, the prompt as run, the summary, the artifacts, each one openable, and the Receipt
+    button) with two buttons at its foot: "Sign off" (the main button) and "Send back", which
+    opens a slot "What should change?" and sends when it has words.
+  - After sign-off the task is in Sent's "Done". After a return it is in Sent's "Running" (or
+    "Waiting" for one finished by hand).
+
+2.4 The counts (S19) gain one: "Returned", how many "returned" events a task has; on the receipt
+  under "Sent back", and in its JSON as `returned`. The chip on a card reads "returned ×2" from 2.
+
+--- 3. Tests and records ---
+
+- Unit tests: the rule of 1.2 at the hub and on the run's screen (no artifact, one given by hand,
+  a named kind that fails plus another that holds); the words (no "proof" left on a screen);
+  the machine's new moves and what follows each; the todo set with "To review"; each board's
+  lanes with in-review; the review box; the returned run's question and its prefilled answer.
+- Mouse tests: Bob sends Ash a task with "Review before done"; Ash runs it with the scripted
+  agent; it shows "In review" on Ash's Dashboard and under "To review" in Bob's inbox; Bob sends
+  it back with a reason; Ash's run asks with that reason; Ash sends it on; Bob signs off; both
+  see "Done". A run that ends with no artifact waits; Ash pastes a link and accepts.
+- design/mockup.html: the switch in the new-task box; the "In review" lane; the inbox's "To
+  review" group; the review box; the artifact row on a waiting run; both themes.
+- tools/examples.mjs is rewritten by the next unit (S23): here only keep it working (give every
+  example that ends done an artifact so the seeding still passes).
+- Look at it by mouse in both themes at the three sizes. Record under today's date heading in
+  .docs/VISUAL_IMPROVEMENTS.md (files .docs/visual/<today>-s22-<name>.png, 1440x900, dark): the
+  new-task box with the switch on; Ash's Dashboard with a card in review; Bob's inbox with "To
+  review"; the review box; a run waiting for an artifact with a link typed.
+- docs/plan/design.md and docs/guide.md say what now exists; design section 12 gets the owner's
+  words above and one line for each thing done. docs/follow-ups.md for what you left. Your entry
+  at the end of docs/handoff.md. All checks in AGENTS.md pass.

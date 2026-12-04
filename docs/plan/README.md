@@ -29,7 +29,10 @@
 | S17 | The receipt as a pop-up, with the prompts and every input given to the agent; the receipt as JSON |
 | S18 | The demo's scripted agent made semi-functional: its words, its outputs, the chat |
 | S19 | Tasks for myself (a quick line in the inbox), finishing a task by hand, counts of send-backs and follow-ups |
-| S20 | Review of S15 to S19 by use |
+| S21 | One list of what needs me: "Todo" lanes, the inbox as the whole todo set in groups, the spot in the rail for the inbox only, stopped work in Todo, the two spot icons, a counting clock |
+| S22 | An artifact always; "Review before done" with sign-off and return |
+| S23 | `docs/rules.md`, and demo tasks that follow the rules (one small team, believable times) |
+| S25 | Review of S15 to S23 by use (there is no S20 or S24) |
 
 Read before the plan was written: the owner's request and sketch, and Munkee's tooling files.
 Nothing was built or run beforehand except `design/mockup.html`, which was opened and looked at.

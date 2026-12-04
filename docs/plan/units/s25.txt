@@ -1,7 +1,7 @@
-UNIT S20: review of S15 to S19 by use
+UNIT S25: review of S15 to S23 by use
 
-Units S15 to S18 answered the owner's feedback of the evening of 2026-12-03. Here is that message
-whole (their words):
+Units S15 to S23 answered what the owner said through the evening of 2026-12-03, in four
+messages. Here is the first, whole (their words):
 
   "Alrighty, I think the app is looking a little too generic again and we should have a dark
   theme by default. 'Finished' should be 'done' so we don't need 'Done' badge. if something is
@@ -25,21 +25,32 @@ A little later the owner added: "give the people proper fake icons, not that scr
 S16) and "Spot should also have self-assignment to help keep track of this stuff" (done in S19,
 whose brief quotes the rest of what they said).
 
-Read the five briefs (docs/plan/units/s15.txt to s19.txt) and their handoff entries. You wrote
-none of that code. Your job is to use the result as the owner will, sentence by sentence of the
+After seeing S15's dark theme: "oh god the styling is too unprofessional now. so it was too
+professional and after your edits it's too unprofessional. needs a balance, it can't look like a
+video game" (S16b remade the dark theme). After seeing S16b's: "UI does look a lot better", and
+then the late message that S21, S22 and S23 answer; their briefs quote it whole: "Todo" in place
+of "Needs you", the spot in the rail for the inbox only, no "Scripted agent" everywhere, stopped
+and paused work in "Todo", the two spot icons, a clock that counts on running tasks, review before
+done, an artifact always, the todo list in groups, no "Not done" on a todo item, and "really need
+to have better dummy data that follows the rules".
+
+Read the briefs (docs/plan/units/s15.txt to s19.txt, s16b.txt, s21.txt to s23.txt), their handoff
+entries and docs/rules.md. You wrote none of that code. Your job is to use the result as the owner will, sentence by sentence of the
 message above, find what is wrong or would disappoint, and fix it.
 
 The owner's demo runs on ports 4500, 4510 and 4511 from another copy of the repository. Leave it.
-Use your own: pnpm demo --ports 4530,4531,4532 --home /tmp/spot-s20
+Use your own: pnpm demo --ports 4530,4531,4532 --home /tmp/spot-s25
 README.md is modified and .docs/readme/ is new in the working tree: both are the owner's own
 unfinished work. Do not change, stage or commit either.
 
-1. The owner's message, sentence by sentence. For each thing asked, write in
+1. The owner's messages, sentence by sentence (all four, the late one included). For each thing asked, write in
    docs/plan/look-review-4.md: the owner's words, "done", "partly" or "not done", the picture that
    shows it (dark theme, 1440x900), and what you fixed. Be strict: "done" means the owner would
    not have to say it again.
 
-2. The code of S16, S17 and S19 (git log from the commit before S16's first to S19's last): a
+2. The code of S16, S17, S19, S21, S22 and S23 (git log from the commit before S16's first to
+   S23's last): seed mode (refused without SPOT_SEED=1); review before done (who may sign off and
+   return, what a closed desk does when it starts again); the artifact rule at the hub; a
    task to myself (it is in my inbox and not on my Sent; it can be run, finished by hand, passed
    on, removed; nobody else can read it); finishing by hand (who may, in which states, what the
    sender then sees); the counts (right after two send-backs and three inputs); the
@@ -52,12 +63,12 @@ unfinished work. Do not change, stage or commit either.
 3. By use, by mouse in a real browser, in the dark theme at 1920x1080, 1440x900, 1100x700 and
    420x800, and once through every screen in the light theme at 1440x900. Screenshot and look at
    each picture.
-   a. The dark theme. Is every text easy to read on its fill? Anything light-on-light or
-      dark-on-dark, any leftover of the light theme's colours (a white panel, a pale grey line, a
-      soft shadow), any hand cursor, any orange that does not mean "needs you"? Does it have the
-      first look's character (compare with the pictures 2026-12-03-reviewed-*.png and the first
-      look's mock, `git show 4f0139c:design/mockup.html`) while keeping the redesign's layout?
-      Would the owner still call it "generic"? Say plainly what you think and why.
+   a. The dark theme (S16b's: calm and professional, with character; the sticker look of S15 is
+      gone and must not come back). Is every text easy to read on its fill? Anything left of the
+      sticker look (a thick outline, a hard shadow, a pastel card, the chunky font) or of the
+      light theme's colours? Any hand cursor? Any orange that is neither a lit spot nor the spot
+      inside the two spot icons? Put the Dashboard beside the light one and S15's: does it sit
+      between "too generic" and "a video game"? Say plainly what you think and why.
    b. The light theme is the redesign as it was at commit f8dc0cb apart from what S16 to S18
       added: compare with the pictures 2026-12-03-workspace-*.png.
    c. The theme switch: at once, remembered, no flash on reload, plugin pages follow (Tally).
@@ -72,6 +83,14 @@ unfinished work. Do not change, stage or commit either.
    f2. Tasks for myself: the quick line in the inbox (one line; a pasted chat message of several
       lines; 200 of them in a row); running one; finishing one by hand; passing one on; removing
       one; the faces sheet of S16 (do they read as people at 28px?).
+   f3. The rules (docs/rules.md), each one by mouse on both desks: the todo set and its groups
+      in the inbox and in both "Todo" lanes; the one spot in the rail; stopped and failed work in
+      "Todo" (and in "Waiting" for its sender); the clock that counts; no agent name on a card;
+      an artifact always (a run that ends with none waits; a link given by hand); review before
+      done from both sides, with a return and a sign-off; the two spot icons at 16px.
+   f4. The demo's tasks: open every one on both desks and read it. Does each make sense, and do
+      its title, prompt, Definition of Done, log, summary, artifact and receipt agree? Are the
+      times believable? Is anything in the wrong place for its state? Fix the seeding where not.
    g. Try to break it: send back and pass on the same task in two tabs at once; a desk restarted
       mid-run then the receipt; a task passed round three people then its handled cards on each
       desk; 14 people on the hub; a run with 500 inputs.
