@@ -145,12 +145,33 @@ describe("names made from the title", () => {
     expect(planOf(brief({ title: "Bump the SDK to 4.2" })).word).toBe("SDK");
   });
 
+  it("make a migration for the database and the Dockerfile for the container image", () => {
+    expect(planOf(brief({ title: "Add an index on orders.created_at" }))).toMatchObject({
+      file: "migrations/index-orders.sql",
+      test: "src/index-orders.test.ts",
+    });
+    expect(planOf(brief({ title: "Backfill the currency column on orders" })).file).toMatch(
+      /^migrations\/.+\.sql$/,
+    );
+    const image = planOf(brief({ title: "Bump the Node image to 24 in shop-web" }));
+    expect(image).toMatchObject({ file: "Dockerfile", test: null, check: "pnpm test" });
+    // An image of something else is code: "the image proxy" is a service.
+    expect(planOf(brief({ title: "Cut the image proxy's cold start" })).file).toBe(
+      "src/image-proxy.ts",
+    );
+  });
+
   it("name the test after The Definition of Done's first clause", () => {
     expect(planOf(brief()).testName).toBe("GET /health answers 200 with the version");
     expect(
       planOf(brief({ done: "No billing flag has its old name, and the docs page lists them." }))
         .testName,
     ).toBe("no billing flag has its old name");
+    // A colon inside a word does not end the clause.
+    expect(
+      planOf(brief({ done: "shop-web's Docker image is on node:24-slim, and the build passes." }))
+        .testName,
+    ).toBe("shop-web's Docker image is on node:24-slim");
   });
 
   it("are the same for the same title, whatever else is given", () => {

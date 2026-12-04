@@ -188,6 +188,14 @@ const DOC_WORDS = new Set([
   "runbook",
 ]);
 
+/** Words that make a task about the database: its file is a migration under migrations/. */
+const SQL_WORDS = new Set(["migration", "migrations", "index", "backfill", "column", "schema"]);
+/** Is the task about the container image (its file the Dockerfile)? "Bump the Node image". */
+const aboutImage = (words: readonly string[]): boolean =>
+  words.includes("dockerfile") ||
+  words.includes("docker") ||
+  (words.includes("image") && (words.includes("node") || words.includes("base")));
+
 /** The words of a title that name its thing: no leading verb, no small words, no bare numbers. */
 export function titleWords(title: string): string[] {
   const words = title
@@ -212,7 +220,11 @@ export type Plan = {
   name: string;
   /** A task about documents (Markdown under docs/), not code. */
   doc: boolean;
-  /** The file it changes; another file of the same name; its test, for code. */
+  /**
+   * The file it changes: Markdown under docs/ for documents, a migration under migrations/ for the
+   * database, the Dockerfile for the container image, else code under src/. Another file of the
+   * same name; its test, for code and migrations.
+   */
   file: string;
   other: string;
   test: string | null;
@@ -241,13 +253,16 @@ export function planOf(brief: Brief, message = ""): Plan {
   const key = brief.title || oneLine(message.split("\n")[0] ?? "") || "the task";
   const words = titleWords(key);
   const doc = words.some((word) => DOC_WORDS.has(word));
+  const image = !doc && aboutImage(words);
+  const sql = !doc && !image && words.some((word) => SQL_WORDS.has(word));
   const named = words.filter((word) => !["docs", "doc", "test", "tests"].includes(word));
   const name = named.slice(0, 2).join("-") || "main";
   const lead = named[0] ?? "TODO";
   const word = key.split(/[^A-Za-z0-9-]+/).find((w) => w.toLowerCase() === lead) ?? lead;
   const random = mulberry32(fnv1a(`${key}\nplan`));
   const base = 8 + Math.floor(random() * 20);
-  const firstClause = sentences(brief.done)[0]?.split(/[,;:]/)[0] ?? "";
+  // A clause ends at a comma, semicolon or colon before a space: "node:24-slim" is one word.
+  const firstClause = sentences(brief.done)[0]?.split(/[,;:](?=\s|$)/)[0] ?? "";
   const testName = firstClause
     ? lowerFirst(unstopped(clip(firstClause, 60)).replace(/…$/, ""))
     : `${name.replace(/-/g, " ")} works`;
@@ -257,9 +272,21 @@ export function planOf(brief: Brief, message = ""): Plan {
     word,
     name,
     doc,
-    file: doc ? `docs/${name}.md` : `src/${name}.ts`,
-    other: doc ? `docs/old/${name}.md` : `src/legacy/${name}.ts`,
-    test: doc ? null : `src/${name}.test.ts`,
+    file: doc
+      ? `docs/${name}.md`
+      : image
+        ? "Dockerfile"
+        : sql
+          ? `migrations/${name}.sql`
+          : `src/${name}.ts`,
+    other: doc
+      ? `docs/old/${name}.md`
+      : image
+        ? "ci/Dockerfile.test"
+        : sql
+          ? `migrations/old/${name}.sql`
+          : `src/legacy/${name}.ts`,
+    test: doc || image ? null : `src/${name}.test.ts`,
     testName,
     check: doc ? "pnpm docs:check" : "pnpm test",
     base,
@@ -331,6 +358,8 @@ export function lookAround(plan: Plan, options: { namesBoth?: boolean } = {}): S
 /** The first line of the file it reads: made up, from the name. */
 function firstLineOfFile(plan: Plan): string {
   if (plan.doc) return `# ${upperFirst(plan.name.replace(/-/g, " "))}`;
+  if (plan.file === "Dockerfile") return "FROM node:20-slim";
+  if (plan.file.endsWith(".sql")) return `-- ${plan.name.replace(/-/g, " ")}`;
   const camel = plan.name.replace(/-([a-z0-9])/g, (_, letter: string) => letter.toUpperCase());
   return `export function ${camel}(options) {`;
 }

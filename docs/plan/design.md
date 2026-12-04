@@ -467,7 +467,9 @@ The scripted agent has two ways (S18), `fakeAgent({ acted })`:
   title, so the same task always gives the same lines. The words are pure functions in
   `apps/desk/src/agents/acting.ts`.
   - A first turn, 8 to 14 lines: it restates the job; looks around (`Read README.md`,
-    `Grep "<word>"`, `Read src/<name>.ts`, with an `out` line under some); says what it will change;
+    `Grep "<word>"`, `Read src/<name>.ts`, with an `out` line under some; `docs/<name>.md` for a
+    title about documents, `migrations/<name>.sql` for one about the database (an index, a column,
+    a backfill, a migration), the `Dockerfile` for one about the container image); says what it will change;
     works (`Edit`, `Write`, `Bash pnpm test` with "12 passed" or "1 failed: <test>", then another
     Edit); and ends as its mark says, in words that fit: `[ask]` asks one of four questions chosen
     by the seed (which branch; keep the old way behind a flag; which of two files its lines named;

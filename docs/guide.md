@@ -646,7 +646,8 @@ for the tests.
 tests do not): the same marks end the first turn, but the lines are made from the task and a seed
 from its title, 350 ms apart (`SPOT_FAKE_DELAY` still wins). A first turn restates the job, looks
 around (`Read README.md`, `Grep "<word>"`, `Read src/<name>.ts`, with what each gave back under
-it), says what it will change, works (`Edit`, `Write`, `Bash pnpm test` and its count), then ends
+it; a title about documents works on `docs/<name>.md`, one about the database on
+`migrations/<name>.sql`, one about the container image on the `Dockerfile`), says what it will change, works (`Edit`, `Write`, `Bash pnpm test` and its count), then ends
 as its mark says, in words that fit: `[ask]` asks one of four questions (which branch, the old way
 behind a flag, which of two files, may it change a failing test), `[deny]` is refused the push,
 publish or write its last step needs, `[fail]` names the test that cannot pass. A later turn
