@@ -107,6 +107,16 @@ describe("dark.css", () => {
     expect(raw.split("\n").length).toBeLessThan(330);
   });
 
+  // The outcome badge may grow from 0.9 to its size in 150ms when it comes; nothing more (with
+  // reduced motion, tokens.css takes every animation away).
+  it("lets the badge grow from 0.9 in 150ms, and moves nothing else", () => {
+    expect(css).toMatch(
+      /@keyframes grow\s*\{\s*from\s*\{\s*transform: scale\(0\.9\);\s*\}\s*to\s*\{\s*transform: none;\s*\}\s*\}/,
+    );
+    expect(css).toMatch(/\.badge\.lands\s*\{\s*animation: grow 150ms ease-out both;\s*\}/);
+    expect(css.match(/@keyframes/g)).toHaveLength(1);
+  });
+
   // The shade behind a box is the page's colour at 70%, so the screen still shows; nothing else
   // lets what is under it through.
   it("has nothing see-through but the shade, no gradient, no blur", () => {

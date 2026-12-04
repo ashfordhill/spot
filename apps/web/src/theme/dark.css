@@ -152,6 +152,11 @@
   color: var(--text);
 }
 
+/* A view under the mouse: a light icon, no fill, so the chosen one stays the one filled. */
+[data-theme="dark"] .views .view:hover:not(.on) {
+  background: none;
+}
+
 /* Buttons: radius 8px. */
 [data-theme="dark"] :is(.round, .sq, .sq.small, .send, .join, .more.sticker, .chip) {
   border-radius: var(--r-tile);
