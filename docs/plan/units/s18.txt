@@ -1,0 +1,144 @@
+UNIT S18: the demo's agent made semi-functional
+
+The owner, on the evening of 2026-12-03 (their words):
+
+  "even though it's a demo I think the agent text and outputs and chatbox should be
+  semi-functional since I want to explore the whole 'reviewing the prompt that was done' thing."
+
+Today the scripted agent (apps/desk/src/agents/fake.ts) says "Looking at the task.", shows one
+tool line and ends; told something, a held run says "Heard: …". The owner opens the demo's
+examples, reads a run's log, types in its chat field, opens its receipt, and finds almost nothing
+there. This unit makes the scripted agent act like an agent at work, well enough that a run's log,
+its chat and its receipt (unit S17: the prompts and every input given to the agent) are worth
+reading. It stays scripted: no model is called, nothing leaves the machine, it costs nothing.
+
+Units S15 to S17 came just before you: read their handoff entries. Anything visible must be right
+in both themes. The decisions below are made; do not reopen them.
+
+The owner's demo runs on ports 4500, 4510 and 4511 from another copy of the repository. Leave it.
+Use your own: pnpm demo --ports 4530,4531,4532 --home /tmp/spot-s18
+README.md is modified and .docs/readme/ is new in the working tree: both are the owner's own
+unfinished work. Do not change, stage or commit either.
+
+--- 1. Two ways of acting ---
+
+The tests depend on the scripted agent as it is: short, fixed, fast. Keep that as its "plain" way,
+unchanged, and add a second, "acted" way.
+  - Which way: a new option of `fakeAgent`, `acted: boolean`, default false; the environment
+    variable SPOT_SCRIPTED_ACTING=1 turns it on. tools/demo.mjs sets it for both desks, always
+    (with and without --fake). Nothing else sets it, so every existing test keeps the plain way.
+  - The marks ([ask], [deny], [fail], [crash], [silent], [slow], [noproof], [hold], given in the
+    prompt or as the model) keep their meaning in both ways: they decide how the first turn ends.
+  - In the acted way the lines come 350ms apart by default (SPOT_FAKE_DELAY still overrides), so
+    a person can watch a run go by; a turn lasts a few seconds.
+
+--- 2. What the acted way does ---
+
+Everything it says is made from what it was given (the task's title, the prompt, The Definition
+of Done, the proofs asked for, the folder's name, what the person typed) and from a seed taken
+from the task's title, so the same task always gives the same lines (tests can rely on it).
+
+2.1 A first turn. Between eight and fourteen lines, in this shape:
+  - It restates the job in one sentence from the title and The Definition of Done.
+  - It looks around: two to four tool lines such as `Read README.md`, `Grep "<a word of the
+    title>"`, `Read src/<a name made from the title>.ts`, each followed, for some, by an output
+    line (a file's first line, "3 matches in 2 files").
+  - It says in one sentence what it will change.
+  - It works: two to four tool lines such as `Edit src/<name>.ts`, `Write <name>.test.ts`,
+    `Bash pnpm test`, with output lines ("12 passed", "1 failed: <a test name>", then a second
+    Edit and "13 passed").
+  - It ends as its mark says: done (a closing sentence that says what was done, then the report
+    with the summary and the proofs asked for), a question, a refused tool, a failure, and so on.
+  Output lines use the log's existing kinds; if the log has no kind for a tool's output, add one
+  ("out") to LogKind and draw it under its tool line in the dim colour, mono, in both themes.
+  - The words it uses for a question, a refusal and a failure come from the task too:
+    [ask] asks a question that fits (from a small set chosen by the seed: which branch to work
+    on, whether to keep the old behaviour behind a flag, which of two files named in its own
+    earlier lines is the right one, whether a failing test may be changed);
+    [deny] is refused a tool that fits its last step (`Bash git push`, `Bash pnpm publish`,
+    `Write` outside the folder);
+    [fail] fails with a reason that fits ("The tests cannot pass: <test name> expects …").
+  The texts the tests of other units match on (for example "Which branch should I use?",
+  "Bash git push") stay what the plain way says; the acted way may differ.
+
+2.2 A later turn (the person answered a question, said something, allowed or refused a tool).
+  It answers what it was given, then works on, three to seven lines:
+  - After an answer: "Using <the answer, up to 80 characters>." then two or three work lines,
+    then done.
+  - After a message while it runs or holds: it takes the message in ("Noted: <the message, up to
+    80 characters>.") and its next work lines carry it out in words made from the message (an
+    Edit of a file it named before, a test run). A held run goes on holding afterwards.
+  - After "allowed": it runs the tool it was refused, shows an output line, and finishes.
+    After "refused": it says what it will do instead and finishes without that step, saying in its
+    summary what was left out.
+  - A message that asks it something (it ends with "?") gets an answer made from the task: where
+    it is in the work, which files it touched so far (those it named), what is left.
+  - A failed or stopped run that is told something starts again from where it was and goes to
+    done, as now, in the same style.
+
+2.3 A held run ([hold]) is the demo's "running" example. In the acted way it does not go silent:
+  after its first lines it adds one work line every 20 seconds (a Read, an Edit, a test run with
+  its output, turn about), up to 150 lines, then waits. It still never ends until it is stopped.
+
+2.4 Asking my agent about a task (the ask panel, apps/desk/src/ask.ts). In the acted way the
+  answer is made from the task instead of "You asked: …":
+  - A first line that answers the kind of question: about what the task wants (it restates the
+    title and The Definition of Done), about how long or how hard (it names the steps it would
+    take, from 2.1's shape), about what is unclear (see below), otherwise it restates the question
+    and gives the steps.
+  - Then, always, a short list "Before running I would check:" with what is really missing from
+    the task: no prompt; no folder named in the prompt; a proof asked for that the prompt does not
+    mention; a Definition of Done with no number or name in it that could be checked; words such
+    as "fast", "better", "clean" with no measure. When nothing is missing: "Nothing is missing
+    that I can see."
+  Each of these checks is a small pure function with tests.
+
+--- 3. The examples ---
+
+tools/examples.mjs: give the examples histories worth opening, on both desks. The runs are made
+by really driving the desk's API (say, permit, done by hand, stop), as the seeding does now, so
+the logs and the receipts' inputs are real records, not rows written by hand.
+  - One done run that went straight through (no input but the prompt).
+  - One done run whose receipt shows a full trail: the receiver edited the prompt before running
+    (so "Prompt as sent" and "Prompt as run" differ, by two sentences added), answered a question,
+    said one thing while it ran, and allowed a refused tool.
+  - One done run with a file handed back and the receiver's note (kept from before).
+  - The needs-input, needs-permission, waiting-for-proof, running (held), failed and stopped
+    examples stay, each now with the acted lines. The failed one has one message said before it
+    failed.
+  The seeding still makes no call outside 127.0.0.1 and still finishes within its time limit: with
+  350ms lines it would be slow, so the seeding runs its examples with the delay set to 20ms (an
+  option the seeding passes for its own runs, or a desk route used only by the seeding; choose the
+  simpler and say which) and the desks go back to 350ms for what the owner runs by hand.
+
+--- 4. What the owner will try: make sure each works by mouse in your own demo ---
+
+  a. Open the running example, read its log, type "use the staging bucket instead" in the chat
+     field: within a second or two the agent takes it in and its next lines mention it.
+  b. Type a question ("what have you changed so far?"): it answers with the files it named.
+  c. Open the needs-input example, answer it: it goes on to done; open its receipt: the question
+     and the answer are there under the prompt.
+  d. Open the needs-permission example, allow it: it runs the tool, shows output, finishes.
+  e. Send a new task from Bob to Ash with a prompt of your own, choose the Scripted agent in the
+     task box, ask "what is unclear here?" in the ask panel, edit the prompt, run it, say
+     something while it runs, and open the receipt from both desks.
+  f. The same with a task that has a title and The Definition of Done and no prompt.
+
+--- 5. Tests and records ---
+
+- Unit tests: the plain way is unchanged (the existing tests pass untouched); the acted way gives
+  the same lines for the same task and different lines for another; each mark's ending; each kind
+  of later turn; a held run's slow lines and its limit (with a short interval set for the test);
+  each "before running I would check" function; the ask answer for each kind of question.
+- A test that runs seedExamples with acting on and checks the full-trail example's receipt:
+  different prompts, one answer with its question, one message, one allow.
+- Mouse tests keep the plain way. Add none unless something you fixed needs one.
+- docs/guide.md: what the demo's scripted agent does and does not do, in five lines, and how to
+  choose it for a task of your own. docs/plan/design.md: the scripted agent's two ways and the
+  new environment variable; design section 12 gets the owner's words above and one line for each
+  thing done.
+- Record under today's date heading in .docs/VISUAL_IMPROVEMENTS.md (files
+  .docs/visual/<today>-s18-<name>.png, 1440x900, dark): the running example after two things were
+  said to it; the full-trail example's receipt; the ask panel answering "what is unclear here?".
+- docs/follow-ups.md for what you left. Your entry at the end of docs/handoff.md. All checks in
+  AGENTS.md pass.

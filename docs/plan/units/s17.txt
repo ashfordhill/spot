@@ -1,0 +1,136 @@
+UNIT S17: the receipt as a pop-up, with the prompts and every input given to the agent
+
+The owner, on the evening of 2026-12-03 (their words):
+
+  "The receipt looks a little awkward, maybe it could be a button you can pop-up instead of a
+  longass box in the finished task. I would say, for tasks that are sent off, the receipt can
+  include the initial prompts and any other user inputs from their agents. It doesn't need the
+  agent replies, just the inputs maybe? that way there's an audit trail of the executed work and
+  it could also be scraped by another tool for room for improvements."
+  And: "I want to explore the whole 'reviewing the prompt that was done' thing."
+
+Units S15 and S16 came just before you: read their handoff entries. Everything you make must be
+right in both themes (dark by default, light), with tokens, at 1440x900, 1100x700 and 420x800. The
+decisions below are made; do not reopen them.
+
+The owner's demo runs on ports 4500, 4510 and 4511 from another copy of the repository. Leave it.
+Use your own: pnpm demo --ports 4530,4531,4532 --home /tmp/spot-s17
+README.md is modified and .docs/readme/ is new in the working tree: both are the owner's own
+unfinished work. Do not change, stage or commit either.
+
+--- 1. What is kept: the inputs ---
+
+An input is something a person gave the agent during a run. The agent's own words are not kept in
+the receipt (they stay in the receiver's log, as now).
+
+1.1 @spot/core. A new type:
+    Input = { at: time, by: id, kind: InputKind, text: string, about: string | null }
+    InputKind = "message" | "answer" | "allow" | "refuse" | "by-hand" | "stop"
+  - "message": what the person typed to the agent while it ran, or to start a failed or stopped
+    run again. `text` is what they typed; `about` null.
+  - "answer": what they typed when the run waited for input. `text` is what they typed; `about` is
+    the agent's question, whole. (An answer cannot be read without its question, so the question
+    is kept with it. It is the only thing of the agent's that the receipt holds.)
+  - "allow" and "refuse": a permission settled. `text` is "" and `about` is what was asked for,
+    one line for each thing as the run's screen shows it (tool and input).
+  - "by-hand": a proof accepted by hand. `text` "", `about` the proofs that had not held.
+  - "stop": the run stopped by the person. `text` "", `about` null.
+  `by` is the person who gave it (the receiver; kept so the type also fits a plugin's inputs).
+  Limits: `text` and `about` at most 20,000 characters each (longer is cut, with " …" at the end);
+  at most 500 inputs in a run (later ones are dropped and the result says `inputsCut: true`).
+  Run gains `inputs: Input[]`. TaskResult gains `inputs: Input[]` and `inputsCut: boolean`.
+  Old stored runs and results read as [] and false, with a test that an old row still loads.
+
+1.2 The desk records an input at each of these moments (apps/desk/src/runs.ts: `say`, `permit`,
+  the done-by-hand path, `stop`), in order, and sends them to the hub in the result whenever a run
+  ends (done, failed, stopped), like the usage. A run started again after it failed or was stopped
+  keeps the inputs it already had and adds to them. The first prompt is not an input: it is the
+  task's `runPrompt`, which the hub already holds.
+
+1.3 Who may read them: exactly who may read the task's result today (the sender and the person
+  the task is with). After a pass the result of the run before is cleared (S14 did that): check
+  that the inputs go with it. Tests for each.
+
+--- 2. The receipt as data ---
+
+"it could also be scraped by another tool": the whole receipt can be fetched as JSON.
+  - Hub: GET /tasks/:id/receipt, for the sender and the person the task is with; 403 for anyone
+    else; 404 when the task has no result yet. It answers:
+      { task: { id, title, from, to, via, done: { text, proofs } },
+        status, startedAt, endedAt,
+        prompts: { sent: { at, by, text }, run: { at, by, text } },
+        inputs, inputsCut,
+        agent, model, usage: { workMs, turns, tokensIn, tokensOut }, costUsd,
+        proofs, files: [{ id, name, size, mime }], summary, note }
+    `prompts.sent` is the prompt as the sender last sent it (the task's prompt, by the sender, at
+    the last "sent" or "revised" event); `prompts.run` is the prompt the receiver ran (runPrompt,
+    by the receiver, at the "started" event).
+  - Desk: GET /api/tasks/:id/receipt, passed on to the hub. The receiver's desk answers from its
+    own run when the hub cannot be reached.
+  - A schema for it in @spot/core (Receipt), used by both and by the screens. Add both routes to
+    design sections 5 and 6 and to docs/plugins.md, with one example of the JSON.
+
+--- 3. The receipt on the screens ---
+
+3.1 A button in place of the box. The receipt is no longer drawn inside a run's screen or inside
+  the box opened from Sent. In each place there is one button, shown only when the run has ended:
+  the icon IconReceipt (or the nearest in the installed version; say which) and the word
+  "Receipt".
+  - On a run's screen: in the head, with the chips for folder, agent and cost.
+  - In the box opened from Sent: beside the summary's heading.
+  - On a Large card and a List row in "Done" on both boards the outcome badge stays as S16 made
+    it; the card does not get a button of its own (pressing the card and then "Receipt" is two
+    presses, and that is fine).
+
+3.2 The pop-up. Pressing the button opens the receipt over the screen, the way the task box
+  opens: a box in the middle on a shade, closed by its close button, by Escape and by pressing the
+  shade. Width up to 760px, height up to the window less 48px, its body scrolling inside. On a
+  window narrower than 700px it fills the window. Two parts, side by side when the box is at least
+  640px wide, otherwise one under the other:
+  - The numbers (about 300px): what the receipt lists today, unchanged in content: the title, the
+    day and time, agent, model, worked, start to end, turns, tokens in and out, the proofs, the
+    files handed back, the cost, the outcome badge, the receiver's note (the field for the
+    receiver, the text for the sender).
+  - "What the agent was given", in order of time. Each entry has a small head line (the kind in
+    words, the person's small face and name, the day and time in the form S16 set) and then the
+    text in a field-like well, kept as typed (line breaks kept, the mono font, long text scrolling
+    inside the entry after 12 lines):
+      "Prompt as sent"      the sender's prompt. When it is empty: the words "No prompt" in the
+                            dim colour.
+      "Prompt as run"       the receiver's prompt. When it is the same text as the one sent, the
+                            two are one entry headed "Prompt, run as sent".
+      "Said"                a message.
+      "Answered"            first the agent's question in the dim colour, then the answer.
+      "Allowed" / "Refused" what was asked for.
+      "Accepted by hand"    the proofs that had not held.
+      "Stopped"             no text.
+    When there are none besides the prompts, nothing more is shown (no "no inputs" line).
+    When `inputsCut` is true, a last dim line: "More than 500 inputs: the rest were not kept."
+  - In the box's head, at the right: one icon button, IconCopy, `title` and `aria-label` "Copy as
+    JSON". It copies the receipt's JSON (section 2, indented by two spaces) and shows a check for a
+    second. Nothing else is added: no export menu, no filters.
+
+3.3 Both people see the same pop-up with the same content (the note's field aside).
+
+--- 4. Tests and records ---
+
+- Unit tests: an input is recorded at each of the six moments with the right `about`; the order;
+  the limits; a run started again keeps its inputs; the result carries them for done, failed and
+  stopped; who may read the receipt route and its 404; the receiver's desk answering without the
+  hub; the pop-up's entries for each kind, the merged prompt entry, "No prompt", the cut line;
+  Escape and the shade close it; "Copy as JSON" copies the JSON of section 2.
+- Mouse tests: change those that read the receipt in place. Add: a run with a question answered,
+  a message said and a permission allowed, to done; the receiver opens the receipt and sees those
+  three under the prompt; the sender opens the same task on Sent and sees the same; the JSON from
+  the desk's route holds them.
+- design/mockup.html: the receipt button on a run's screen and in the sender's box, and the
+  pop-up with a prompt as sent, a different prompt as run, an answer, a message and an allow; both
+  themes. Take the long receipt box out of the mock's run screens.
+- Look at it by mouse in both themes at the three sizes, with a prompt of 300 lines and a title of
+  120 characters. Record under today's date heading in .docs/VISUAL_IMPROVEMENTS.md (files
+  .docs/visual/<today>-s17-<name>.png, 1440x900, dark): a done run's screen with the button; the
+  pop-up from the receiver's side; the pop-up from the sender's side; the pop-up at 420x800.
+- docs/plan/design.md (types, routes, what a run keeps, the screens) and docs/guide.md say what
+  now exists; design section 12 gets the owner's words above and one line for each thing done.
+  docs/follow-ups.md for what you left. Your entry at the end of docs/handoff.md. All checks in
+  AGENTS.md pass.

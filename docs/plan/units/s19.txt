@@ -1,0 +1,84 @@
+UNIT S19: review of S15 to S18 by use
+
+Units S15 to S18 answered the owner's feedback of the evening of 2026-12-03. Here is that message
+whole (their words):
+
+  "Alrighty, I think the app is looking a little too generic again and we should have a dark
+  theme by default. 'Finished' should be 'done' so we don't need 'Done' badge. if something is
+  error'd, it should be in the 'needs you' column. The assigner icon should also have the
+  assigner name. The receipt looks a little awkward, maybe it could be a button you can pop-up
+  instead of a longass box in the finished task. I would say, for tasks that are sent off, the
+  receipt can include the initial prompts and any other user inputs from their agents. It doesn't
+  need the agent replies, just the inputs maybe? that way there's an audit trail of the executed
+  work and it could also be scraped by another tool for room for improvements. If a task was sent
+  back or forwarded, it should go into the finished column, for the assignee anyway. Maybe instead
+  of the 'done' badge (which should be larger) it should show like 'sent back' or 'forwarded to
+  [badge/name]' when its in the finished column and done is only used when it was actually done.
+  Also not sure why there's minutes/timers on non-running and non-finished tasks...that should not
+  be the case. The badge/assigner and name should be together, not their icon and name at the
+  bottom. Inbox received column should show date and time received (no year, just month, day,
+  hour, minute and AM/PM), not whatever the hell is there right now. even though it's a demo I
+  think the agent text and outputs and chatbox should be semi-functional since I want to explore
+  the whole 'reviewing the prompt that was done' thing."
+
+Read the four briefs (docs/plan/units/s15.txt to s18.txt) and their handoff entries. You wrote
+none of that code. Your job is to use the result as the owner will, sentence by sentence of the
+message above, find what is wrong or would disappoint, and fix it.
+
+The owner's demo runs on ports 4500, 4510 and 4511 from another copy of the repository. Leave it.
+Use your own: pnpm demo --ports 4530,4531,4532 --home /tmp/spot-s19
+README.md is modified and .docs/readme/ is new in the working tree: both are the owner's own
+unfinished work. Do not change, stage or commit either.
+
+1. The owner's message, sentence by sentence. For each thing asked, write in
+   docs/plan/look-review-4.md: the owner's words, "done", "partly" or "not done", the picture that
+   shows it (dark theme, 1440x900), and what you fixed. Be strict: "done" means the owner would
+   not have to say it again.
+
+2. The code of S16 and S17 (git log from the commit before S16's first to S18's last): the
+   handled records (made, removed, kept across a restart; nothing of another person's task can be
+   read through them); the inputs (recorded at every moment, in order, within their limits; who
+   may read the receipt route; cleared with the result after a pass; a run started again keeps
+   them); old stored rows of every changed table. Look for a way to read or change what you should
+   not be able to. Fix what you find, with a test for each.
+
+3. By use, by mouse in a real browser, in the dark theme at 1920x1080, 1440x900, 1100x700 and
+   420x800, and once through every screen in the light theme at 1440x900. Screenshot and look at
+   each picture.
+   a. The dark theme. Is every text easy to read on its fill? Anything light-on-light or
+      dark-on-dark, any leftover of the light theme's colours (a white panel, a pale grey line, a
+      soft shadow), any hand cursor, any orange that does not mean "needs you"? Does it have the
+      first look's character (compare with the pictures 2026-12-03-reviewed-*.png and the first
+      look's mock, `git show 4f0139c:design/mockup.html`) while keeping the redesign's layout?
+      Would the owner still call it "generic"? Say plainly what you think and why.
+   b. The light theme is the redesign as it was at commit f8dc0cb apart from what S16 to S18
+      added: compare with the pictures 2026-12-03-workspace-*.png.
+   c. The theme switch: at once, remembered, no flash on reload, plugin pages follow (Tally).
+   d. The boards: every state in its lane on both desks; sent back and forwarded cards appear in
+      "Done" the moment I do it and go when the task returns; the badge for each case; no badge
+      and no time where there should be none; names with faces everywhere; running time counts
+      up; the inbox's Received column in the form asked.
+   e. The receipt: the button in both places; the pop-up from both people; every kind of input
+      shows; a prompt of 300 lines; a title of 120 characters; 420x800; Escape; "Copy as JSON"
+      gives valid JSON that matches the route's.
+   f. The demo's agent: the six things listed in s18.txt section 4, each by mouse.
+   g. Try to break it: send back and pass on the same task in two tabs at once; a desk restarted
+      mid-run then the receipt; a task passed round three people then its handled cards on each
+      desk; 14 people on the hub; a run with 500 inputs.
+
+4. With the real agent, Claude Code with the haiku model, once: a task run with permission "ask"
+   in a folder under /tmp, during which you answer a question or say something, and allow one
+   refused tool. Is the receipt's trail right and in order, and does the sender see the same? Is
+   the JSON right? Put the pictures in the record.
+
+5. Fix what you find, in the code and in design/mockup.html together, in both themes, with tests
+   where behaviour changes. Do not add controls, screens or settings. A matter of taste that
+   could go either way is not yours to settle: make two pictures (A as it is, B the other way) in
+   .docs/visual/ and add the question to docs/plan/look-questions.md, answerable in one word.
+
+6. Records: replace pictures of S15 to S18 in .docs/VISUAL_IMPROVEMENTS.md that your fixes made
+   stale (same file names); add new ones under today's date heading. docs/morning.md gets, at the
+   top, a section "After your evening feedback": what changed, in the owner's order, one line
+   each, each line ending with its picture's file name; then how to try the demo's agent in three
+   lines; then what was tried with a real agent and what was not. docs/follow-ups.md for what you
+   left. Your entry at the end of docs/handoff.md. All checks in AGENTS.md pass.
