@@ -17,6 +17,7 @@ import {
   type SendBody,
   type StartBody,
   Task,
+  UPLOADER_HEADER,
 } from "@spot/core";
 import { HttpError } from "./errors.ts";
 
@@ -96,20 +97,22 @@ export class HubClient {
   }
 
   /**
-   * The file as the hub keeps it, from `GET /files/:id`'s headers (its bytes are not read): a file
-   * is at the hub when this answers. Refusals are thrown (404: there is no such file).
+   * The file as the hub keeps it, from `GET /files/:id`'s headers (its bytes are not read), and who
+   * uploaded it (null from a hub that does not say): a file is at the hub when this answers.
+   * Refusals are thrown (404: there is no such file).
    */
-  async fileRef(id: string): Promise<FileRef> {
+  async fileRef(id: string): Promise<{ file: FileRef; by: string | null }> {
     const res = await this.download(id);
     await res.body?.cancel();
     const disposition = res.headers.get("content-disposition") ?? "";
     const encoded = /filename\*=UTF-8''([^;]+)/i.exec(disposition)?.[1];
-    return {
+    const file = {
       id,
       name: encoded ? decodeURIComponent(encoded) : id,
       size: Number(res.headers.get("content-length") ?? 0),
       mime: res.headers.get("content-type") ?? "application/octet-stream",
     };
+    return { file, by: res.headers.get(UPLOADER_HEADER) };
   }
 
   /** `GET /events`: the open stream, its body not yet read. */

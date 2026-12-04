@@ -33,6 +33,7 @@ import {
   StartBody,
   seedTimeOf,
   type Task,
+  UPLOADER_HEADER,
   UploadQuery,
 } from "@spot/core";
 import Fastify, { type FastifyError, type FastifyInstance, type FastifyRequest } from "fastify";
@@ -427,16 +428,20 @@ export async function buildHub(options: HubOptions): Promise<FastifyInstance> {
     if (!store.canRead(found.file.id, request.me.id)) {
       throw new HttpError(403, "That file is not yours to read.");
     }
-    return reply
-      .header("content-type", found.file.mime)
-      .header("content-length", found.file.size)
-      .header(
-        "content-disposition",
-        `inline; filename*=UTF-8''${encodeURIComponent(found.file.name)}`,
-      )
-      .header("x-content-type-options", "nosniff")
-      .header("content-security-policy", "sandbox")
-      .send(createReadStream(store.filePath(found.file.id)));
+    return (
+      reply
+        .header("content-type", found.file.mime)
+        .header("content-length", found.file.size)
+        .header(
+          "content-disposition",
+          `inline; filename*=UTF-8''${encodeURIComponent(found.file.name)}`,
+        )
+        .header("x-content-type-options", "nosniff")
+        .header("content-security-policy", "sandbox")
+        // Who uploaded it: a receiver's desk hands back only a file of its own (unit S25).
+        .header(UPLOADER_HEADER, found.byId)
+        .send(createReadStream(store.filePath(found.file.id)))
+    );
   });
 
   // ── events ────────────────────────────────────────────────────────────────

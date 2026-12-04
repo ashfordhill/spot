@@ -491,7 +491,10 @@ export class Runs {
     });
   }
 
-  /** The link or the file given with an accept, as an artifact; a file must be at the hub. */
+  /**
+   * The link or the file given with an accept, as an artifact; a file must be at the hub, and one
+   * I uploaded: the hub takes no other as handed back (an attachment of the task, say, is not).
+   */
   private async artifactGiven(
     body: AcceptBody,
   ): Promise<{ proof: Proof; about: string; file: FileRef | null } | null> {
@@ -501,7 +504,11 @@ export class Runs {
     if (body.fileId === undefined) return null;
     let file: FileRef;
     try {
-      file = await this.ctx.hub().fileRef(body.fileId);
+      const found = await this.ctx.hub().fileRef(body.fileId);
+      if (found.by !== null && found.by !== this.ctx.me()) {
+        throw new HttpError(422, "That file is not yours: hand back a file you uploaded.");
+      }
+      file = found.file;
     } catch (error) {
       if (error instanceof HttpError && (error.status === 404 || error.status === 403)) {
         throw new HttpError(422, "That file is not at the hub: hand it back again.");

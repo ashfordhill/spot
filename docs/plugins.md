@@ -173,7 +173,7 @@ and `pretend` is a 400. A plugin has no use for either.
 | `POST /api/runs/:id/stop` | | `Run` |
 | `POST /api/runs/:id/permit` | `{ allow: boolean }` | `Run` |
 | `POST /api/runs/:id/check` | | `Run`: the artifacts checked again now |
-| `POST /api/runs/:id/done` | `{ link?, fileId? }` (or none) | `Run`: accepted (unit S22: "Accept"), with the link or file given counted among its artifacts |
+| `POST /api/runs/:id/done` | `{ link?, fileId? }` (or none) | `Run`: accepted (unit S22: "Accept"), with the link or file given counted among its artifacts (a file I uploaded: 422 for another, S25) |
 | `GET /api/tasks/:id/ask` | | `AskLine[]`, in order |
 | `POST /api/tasks/:id/ask` | `{ text, folder, agent?, model? }` | 204; the answer arrives as `ask` events |
 | `GET /api/agents` | | `{ id, name, ok, version, reason, models }[]` |

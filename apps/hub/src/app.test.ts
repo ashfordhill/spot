@@ -1567,6 +1567,16 @@ describe("files", () => {
     expectError(await call(key, "GET", `/files/${out.id}`), 403);
   });
 
+  it("says who uploaded a file, to whoever may read it", async () => {
+    const file = await upload(bob, "spec.md", Buffer.from("# Spec"), "text/markdown");
+    await send(bob, lady, { fileIds: [file.id] });
+    for (const who of [bob, lady]) {
+      const res = await call(who, "GET", `/files/${file.id}`);
+      expect(res.statusCode).toBe(200);
+      expect(res.headers["x-spot-by"]).toBe(bob.person.id);
+    }
+  });
+
   it("answers 413 for a body over 25 MB", async () => {
     const res = await hub.inject({
       method: "POST",

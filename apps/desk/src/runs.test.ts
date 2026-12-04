@@ -1787,6 +1787,26 @@ describe("an artifact always (unit S22)", () => {
     expect(down.body).toBe("# Done\n");
   });
 
+  it("a file given must be one of mine: the task's attachment is refused (422), the run waits", async () => {
+    const up = await ash.desk.inject({
+      method: "POST",
+      url: "/api/files?name=spec.md",
+      headers: { "content-type": "text/markdown" },
+      payload: Buffer.from("# Spec\n"),
+    });
+    const attachment = up.json<FileRef>();
+    const task = await send([], { fileIds: [attachment.id] });
+    const run = await execute(task, "Do it. [noproof]");
+    await reach(run.id, "needs-proof");
+    // Bob can read it, but the hub takes no file he did not upload as handed back.
+    expect((await call(bob.desk, "GET", `/api/files/${attachment.id}`)).statusCode).toBe(200);
+    expectError(await accept(run.id, { fileId: attachment.id }), 422);
+    expect(await getRun(bob, run.id)).toMatchObject({ state: "needs-proof", inputs: [] });
+    await senderSees(task.id, (t) =>
+      expect(t).toMatchObject({ status: "running", needs: "proof" }),
+    );
+  });
+
   it("a kind asked for that fails is accepted beside another that holds", async () => {
     const report = [
       "SPOT: done",

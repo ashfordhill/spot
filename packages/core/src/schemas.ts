@@ -416,6 +416,12 @@ export type AcceptBody = z.infer<typeof AcceptBody>;
 export const NoteBody = z.object({ note: Note });
 export type NoteBody = z.infer<typeof NoteBody>;
 
+/**
+ * The header of the hub's `GET /files/:id` that says who uploaded the file (unit S25): a file is
+ * handed back as an artifact only by the one who uploaded it.
+ */
+export const UPLOADER_HEADER = "x-spot-by";
+
 /** The query of `POST /files`. */
 export const UploadQuery = z.object({ name: FileName });
 export type UploadQuery = z.infer<typeof UploadQuery>;

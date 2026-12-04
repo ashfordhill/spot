@@ -285,7 +285,7 @@ forbids (S22).
 | `POST /tasks/:id/sign-off` | | `Task` (S22): the sender only, while it is in review (403 otherwise; 404 for anyone else); it is done |
 | `POST /tasks/:id/return` | `{ reason }` | `Task` (S22): the sender only, while it is in review (403 otherwise; 404 for anyone else); `reason` 1..2000 (400 otherwise); running with `needs` "input", or waiting for a task done by hand |
 | `POST /files?name=<name>` | raw bytes, at most 25 MB | `FileRef` |
-| `GET /files/:id` | | the bytes; allowed for the uploader and for both people of any task that lists the file in `files` or in `result.proofs` (its two people now: a task passed on is no longer the one who passed it, so its files are not either) |
+| `GET /files/:id` | | the bytes; allowed for the uploader and for both people of any task that lists the file in `files` or in `result.proofs` (its two people now: a task passed on is no longer the one who passed it, so its files are not either); the header `x-spot-by` says who uploaded it (S25) |
 | `GET /events` | | server-sent events: `task` (the task, to its two people; a pass also to the one who passed it on) and `person` (to everyone); a comment line every 25 s |
 
 ## 6. The desk
@@ -354,7 +354,7 @@ Errors are `{ error: string }`. All bodies are JSON unless noted.
 | `POST /api/runs/:id/stop` | | `Run` |
 | `POST /api/runs/:id/permit` | `{ allow: boolean }` | `Run` |
 | `POST /api/runs/:id/check` | | `Run` (checks the artifacts again now; 409 unless it waits for one) |
-| `POST /api/runs/:id/done` | `{ link?, fileId? }` (or none) | `Run`: Accept (S22; "done by hand" before), in needs-proof or needs-input (409 otherwise): a link (http or https; never fetched) or a file already at the hub (422 when it is not) given by the person counts with the run's artifacts; 422 "Hand back an artifact first: …" unless at least one then holds; 400 for both at once |
+| `POST /api/runs/:id/done` | `{ link?, fileId? }` (or none) | `Run`: Accept (S22; "done by hand" before), in needs-proof or needs-input (409 otherwise): a link (http or https; never fetched) or a file already at the hub and uploaded by me (422 when it is not, S25) given by the person counts with the run's artifacts; 422 "Hand back an artifact first: …" unless at least one then holds; 400 for both at once |
 | `GET /api/tasks/:id/ask` | | `AskLine[]` |
 | `POST /api/tasks/:id/ask` | `{ text, folder }` | 204; the answer arrives as events |
 | `POST /api/files?name=<name>` | raw bytes | `FileRef` (passed on to the hub) |
