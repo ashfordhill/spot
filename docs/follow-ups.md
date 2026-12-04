@@ -540,3 +540,50 @@ full `pnpm check` and passed on every run after. It measures real time around tw
 one-second wait, with bounds of a few tenths of a second (`workMs` under 1000, start to end over
 1300). On a machine busy with the other test files those bounds can be missed; wider ones, or a
 fake clock, would end it.
+
+## 74. No note while the work is in review (unit S22)
+
+The brief says nothing else can be done to a task in review, so the receiver cannot write the
+sender a line on its receipt until it is signed off (the receipt shows no field; the hub answers
+409). A line beside the work under review could help the sender read it; allowing `note` from
+`in-review` in the machine's table, and the field on the receipt, would give it.
+
+## 75. A returned run starts its artifacts afresh; the hub keeps the old result meanwhile (unit S22)
+
+When the work is returned, the receiver's desk clears the run's artifacts and summary, so the new
+ending is checked on its own. The hub's task keeps its earlier `result` (summary, artifacts, note)
+while it runs again, until the next finish replaces it; the sender's receipt shows the earlier one
+in that time.
+
+## 76. Accept on a run that needs input is in the API only (unit S22)
+
+`POST /api/runs/:id/done` accepts a run in `needs-input` as well as `needs-proof` (as "done by hand"
+did). The run's screen shows the artifact row only while it waits for an artifact; a run that asks
+a question is answered, not accepted, from the screens.
+
+## 77. A return with no run on the receiver's desk (unit S22)
+
+A return reopens the latest done run of the task on the receiver's desk. If that desk has no such
+run (its `desk.db` was lost, or the run was made on another desk of theirs), the task is `running`
+on the hub with nothing to carry on: the receiver cannot run it again (it is not waiting, failed or
+stopped) and the sender cannot withdraw it. Letting the desk start a new run of a returned task, or
+the sender take it back, would end it.
+
+## 78. The demo's examples have no task in review (unit S22)
+
+`tools/examples.mjs` was only kept working here (every example that ends done hands back an
+artifact); S23 rewrites it. Until then a fresh `pnpm demo` shows no "In review" card nor "To review"
+row until a task is sent with the switch on and run.
+
+## 79. A pull request beyond the kinds asked for counts unless closed (unit S22)
+
+With no kind asked for, a `PR:` line counts as an artifact when `gh` says it is open or merged; a
+closed one is left out. Without `gh` (or for another host) any address counts, as `pr-open` always
+has. A link is checked for its form alone and never fetched, as the brief says.
+
+## 80. The run's title is cut sooner when it says "In review by" (unit S22)
+
+At 1100x700 the run's head holds the chips, the Receipt button and "In review by" with the sender,
+so a long title is cut with "…" earlier than on a running run (its whole text shows when the
+pointer rests on it). The head could put the chips on a line of their own when room is short, as it
+does under 960px.

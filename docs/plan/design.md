@@ -21,8 +21,9 @@ written with those words and capitals) and attachments (optional).
 | Hub | The shared mailbox a team runs once. It holds people, tasks and files. It runs no agents. |
 | Desk | The app each person runs on their own machine: the screens, their agents, their plugins. |
 | Task | What one person sends another. |
-| The Definition of Done | What it means for the task to be finished: a sentence or two, plus proofs. |
-| Proof | A thing that must exist before a task counts as done: a pull request (open or merged), a file handed back, a link. |
+| The Definition of Done | What it means for the task to be finished: a sentence or two, plus the kinds of artifact it asks for, if any. |
+| Artifact | Something handed back that shows the work: a pull request (open or merged), a file handed back, a link. No task is done without one that holds (S22). The screens, the guide and this design say "artifact"; the code, the stored data and the routes keep the older word, proof (`Proof`, `proofs`, `ProofKind`, `needs-proof`), as they are (S22). |
+| Review before done | A task's switch (S22): its sender signs the work off before it counts as done; until then the task is in review. |
 | Run | One execution of a task by the receiver's agent in a folder on their machine. |
 | Agent | A coding agent the person already has installed (Claude Code, Codex). Spot drives its command line; it is not an agent itself. |
 | Plugin | A folder a person adds to their desk. It can add a screen with its own rail icon, use everything the screens use, and use the agents. |
@@ -90,10 +91,12 @@ type TaskResult = { summary: string; proofs: Proof[]; costUsd: number | null; mo
   inputs: Input[]; inputsCut: boolean;                             // what the receiver gave the agent (S17)
   byHand: boolean };                                               // done by hand, no agent ran it (S19)
 
-type TaskStatus = "waiting" | "rejected" | "withdrawn" | "running" | "done" | "failed" | "stopped";
+type TaskStatus = "waiting" | "rejected" | "withdrawn" | "running" | "done" | "failed" | "stopped"
+  | "in-review";                                                   // S22
 type Need = "input" | "permission" | "proof";
 type TaskEvent = { at: string; by: string; kind: "sent" | "revised" | "rejected" | "withdrawn"
-  | "started" | "done" | "failed" | "stopped" | "passed"; text: string };  // passed: text = the new receiver's id
+  | "started" | "done" | "failed" | "stopped" | "passed"
+  | "signed-off" | "returned"; text: string };  // passed: text = the new receiver's id; returned (S22): what should change
 
 type Task = {
   id: string; from: string; to: string;          // person ids; from === to is allowed
@@ -108,6 +111,7 @@ type Task = {
   costUsd: number | null;
   events: TaskEvent[];                           // oldest first
   via: string[];                                 // who passed it on, oldest first (S13); [] until passed
+  review: boolean;                               // review before done (S22); always false on a task of my own
   createdAt: string; updatedAt: string;
 };
 ```
@@ -121,7 +125,7 @@ the agent's for done and "" otherwise (a failed run's reason stays the `failed` 
 `usage` `{ workMs: 0, turns: 0, tokensIn: null, tokensOut: null }`, `agent` "" and `note` "" (zod
 defaults), and the hub fills an old result's `startedAt` and `endedAt` from the task's last
 `started` event and its last change. A task kept before S13 reads with `via` []. A result kept
-before S19 reads with `byHand` false.
+before S19 reads with `byHand` false. A task kept before S22 reads with `review` false.
 
 **A task of my own** (unit S19): `from` = `to`. It is in my inbox, never on Sent (in no lane, and it
 does not light Sent's spot). Its Definition of Done may be empty while it waits, and is needed
@@ -138,17 +142,39 @@ none, agent: "", startedAt = endedAt = now, note: "", inputs: [], inputsCut: fal
 `costUsd` null and the event `done` with text "". Its receipt says "Done by hand" in the place of the
 agent, model, time, turns and tokens.
 
-**The counts** (unit S19): *sent back*, the number of `rejected` events of the task; *follow-ups*,
-the inputs of the last run but `stop`. Both are in the receipt; a card shows "sent back ×2" from 2
-on.
+**An artifact always** (unit S22). No task becomes done, or goes to review, without at least one
+artifact that holds: a link (an http or https address: its form alone is checked; it is never
+fetched), a file handed back (at the hub), or a pull request (checked as section 7 says). When The
+Definition of Done names kinds, each of them must hold; when it names none, any one artifact will
+do (`artifactHolds`, `anyArtifact` and `unheldKinds` in `packages/core/src/artifact.ts`). `apply`
+refuses a `finish` as done, and a done by hand, with none that holds; the hub answers 422 "Hand back
+an artifact first: a link, a file or a pull request that shows the work." whoever sends it. Tasks
+already done in an old store stay done.
+
+**Review before done** (unit S22). A task sent with `review` true does not become done when its run
+ends with its artifacts holding, or when it is finished by hand: it becomes `in-review`, with its
+result attached as for done. Then only its sender moves it, two ways: *sign-off* (the task is done;
+event `signed-off`) and *return* with what should change (1..2000 characters; event `returned` with
+it as text). A task an agent ran goes back to `running` with `needs` "input": the receiver's desk
+puts that run into needs-input with the question "<sender's name> wants changes: <reason>", and the
+same session carries on; when it ends again with its artifacts holding the task is in review again.
+A task finished by hand goes back to `waiting`, in the receiver's "New". Nothing else can be done to
+a task in review: no pass, no withdraw, no send-back, no note. A task of my own never has `review`
+(the hub keeps it false; the switch is not shown); a revise keeps it, or changes it when the body
+gives it.
+
+**The counts** (unit S19): *sent back*, the number of `rejected` events of the task; *returned*
+(S22), the number of its `returned` events; *follow-ups*, the inputs of the last run but `stop`.
+All three are in the receipt; a card shows "sent back ×2" and "returned ×2" from 2 on.
 
 **Inputs** (unit S17). An input is something the person gave the agent during a run; the agent's
 own words are not kept (they stay in the receiver's log), but for the question an answer answers.
 `message`: what they typed while it ran, or to start a failed or stopped run again (`about` null).
 `answer`: what they typed while the run waited for input; `about` is the agent's question, whole.
 `allow`, `refuse`: a permission settled; `text` ""; `about` what was asked for, one line for each
-thing as the run's screen shows it (the tool and its input). `by-hand`: a proof accepted by hand;
-`text` ""; `about` the proofs that had not held, one a line ("a merged pull request"), or null.
+thing as the run's screen shows it (the tool and its input). `by-hand`: a run accepted by hand
+(S22: "Accept"; "done by hand" before); `text` ""; `about` the link or the file's name the person
+gave, else the kinds asked for that had not held, one a line ("a merged pull request"), or null.
 `stop`: the run stopped by the person; `text` "", `about` null. `text` and `about` keep 20,000
 characters each (longer is cut, with " …" at the end); a run keeps 500 inputs (later ones are
 dropped and the result says `inputsCut: true`). The first prompt is not an input: it is the task's
@@ -164,7 +190,7 @@ type GivenPrompt = { at: string; by: string; text: string };
 type Receipt = {
   task: { id: string; title: string; from: string; to: string; via: string[];
           done: { text: string; proofs: ProofKind[] } };
-  status: "done" | "failed" | "stopped";                          // how the run ended
+  status: "done" | "failed" | "stopped";                          // how the run ended (in review: "done")
   startedAt: string; endedAt: string;
   prompts: { sent: GivenPrompt;    // the task's prompt, by the sender, at the last "sent" or "revised"
              run: GivenPrompt | null };   // runPrompt, by the receiver, at the "started" event of the
@@ -174,7 +200,7 @@ type Receipt = {
   proofs: Proof[]; files: FileRef[];                                // files: the files handed back
   summary: string; note: string;
   byHand: boolean;                                                  // done by hand (S19)
-  sentBack: number; followUps: number;                              // the counts (S19)
+  sentBack: number; returned: number; followUps: number;            // the counts (S19; returned S22)
 };
 ```
 
@@ -195,10 +221,12 @@ they are.
 | reject | receiver | waiting, failed, stopped | rejected | reason required (1..2000); event `rejected` with the reason as text; never on a task of my own (S19) |
 | start | receiver | waiting, failed, stopped | running | sets `runPrompt`; event `started`; only with a Definition of Done (S19) |
 | progress | receiver | running | running | sets `needs` and `costUsd`; no event |
-| finish | receiver | running | done, failed, stopped | sets `result` (every outcome, with the run's usage, agent, times and inputs; `note` ""), the event text (failed: the reason); clears `needs` |
-| done-by-hand | receiver | waiting | done | input `{ summary, artifact }` (S19): sets `result` (`byHand` true, the artifact its one proof, no usage, no cost), clears `needs` and `costUsd`; event `done` with text ""; only with a Definition of Done, but for a task of my own |
+| finish | receiver | running | done, failed, stopped; in-review (S22) | sets `result` (every outcome, with the run's usage, agent, times and inputs; `note` ""), the event text (failed: the reason); clears `needs`. Done only with an artifact that holds (S22: 422 otherwise); in-review in place of done when `review` |
+| done-by-hand | receiver | waiting | done; in-review when `review` (S22) | input `{ summary, artifact }` (S19): sets `result` (`byHand` true, the artifact its one entry in `proofs`, no usage, no cost), clears `needs` and `costUsd`; event `done` with text ""; only with a Definition of Done, but for a task of my own |
 | note | receiver | done, failed, stopped | (the same) | sets `result.note` (0..200, one line; "" takes it away); no event; refused when the task has no result |
 | pass | receiver | waiting | waiting | input `{ to }`: not the receiver, not the sender (the hub: someone on the hub); sets `to`, adds the receiver to `via`, sets `result`, `runPrompt` and `costUsd` to null (S14: an earlier run was the one who passed it's); event `passed` with the new receiver's id as text. The same person may get it again later. Only with a Definition of Done; a task of my own keeps `via` [] (S19) |
+| sign-off | sender | in-review | done | event `signed-off` (S22) |
+| return | sender | in-review | running (`needs` "input"); waiting for a task done by hand | input `{ reason }` (1..2000, required); event `returned` with the reason as text (S22) |
 
 `@spot/core` exports `allowed(task, personId, action): boolean`,
 `apply(task, personId, action, input, now): Task` (throws on a move the table forbids) and
@@ -225,8 +253,10 @@ hex; the hub stores its SHA-256. Errors are `{ error: string }` with 400 (bad in
 your task, or a move the table forbids; a receipt for anyone but its two people; a send-back of a
 task of my own), 404 (a receipt before any run of the task has ended), 409 (name taken; a note
 before the run has ended; a pass of a task that is not waiting; a start, pass or done by hand while
-the Definition of Done is empty, S19). A task sent or revised to someone else with an empty
-Definition of Done is 400 (S19).
+the Definition of Done is empty, S19), 422 (a finish as done with no artifact that holds, S22). A
+task sent or revised to someone else with an empty Definition of Done is 400 (S19). A sign-off or a
+return by anyone but the sender, or of a task that is not in review, is 403, as any move the table
+forbids (S22).
 
 | Route | Body | Returns |
 | --- | --- | --- |
@@ -234,19 +264,21 @@ Definition of Done is 400 (S19).
 | `GET /me` | | `Person` |
 | `PATCH /me` | `{ name?, avatar? }` | `Person` |
 | `GET /people` | | `Person[]` |
-| `POST /tasks` | `{ to, title, prompt, done, fileIds }` | `Task` |
+| `POST /tasks` | `{ to, title, prompt, done, fileIds, review? }` | `Task`; `review` (S22) false when left out, and on a task to myself |
 | `GET /tasks` | | every task I sent or received, newest first |
 | `GET /tasks/:id` | | `Task` |
-| `POST /tasks/:id/revise` | `{ title, prompt, done, fileIds }` | `Task` |
+| `POST /tasks/:id/revise` | `{ title, prompt, done, fileIds, review? }` | `Task`; `review` left out keeps the task's own (S22) |
 | `POST /tasks/:id/withdraw` | | `Task` |
 | `POST /tasks/:id/reject` | `{ reason }` | `Task` |
 | `POST /tasks/:id/start` | `{ runPrompt }` | `Task` |
 | `POST /tasks/:id/progress` | `{ needs, costUsd }` | `Task` |
-| `POST /tasks/:id/finish` | `{ outcome: "done" \| "failed" \| "stopped", summary, proofs, costUsd, model, usage, agent, startedAt, endedAt, inputs, inputsCut }` | `Task`; a file proof's `name` is the hub's record of the file; `inputs` 500 at most (S17) |
+| `POST /tasks/:id/finish` | `{ outcome: "done" \| "failed" \| "stopped", summary, proofs, costUsd, model, usage, agent, startedAt, endedAt, inputs, inputsCut }` | `Task`; a file proof's `name` is the hub's record of the file; `inputs` 500 at most (S17); done with no artifact that holds is 422, and with `review` the task is in review (S22) |
 | `PUT /tasks/:id/note` | `{ note }` | `Task`: the receiver only (403 for the sender, 404 for anyone else), once the task is done, failed or stopped (409 otherwise) |
 | `GET /tasks/:id/receipt` | | `Receipt` (S17): for the sender and the person the task is with (403 for anyone else; 404 for no such task, and while it has no result); `files` are the hub's records of the files handed back |
 | `POST /tasks/:id/pass` | `{ to }` | `Task`: the receiver only (403 for the sender, 404 for anyone else, the one who passed it included), while it waits (409 otherwise); 400 for a `to` that is the receiver, the sender or nobody on the hub |
 | `POST /tasks/:id/done-by-hand` | `{ summary, link?, fileId? }` | `Task` (S19): the receiver only (403 for the sender, 404 for anyone else), while it waits (409 otherwise, and while its Definition of Done is empty but on a task of my own); 400 unless exactly one of `link` (http or https) and `fileId` (a file on the hub) is given; `summary` 0..2000. The artifact is the result's one proof, held: a link proof, or a file proof with the file's name |
+| `POST /tasks/:id/sign-off` | | `Task` (S22): the sender only, while it is in review (403 otherwise; 404 for anyone else); it is done |
+| `POST /tasks/:id/return` | `{ reason }` | `Task` (S22): the sender only, while it is in review (403 otherwise; 404 for anyone else); `reason` 1..2000 (400 otherwise); running with `needs` "input", or waiting for a task done by hand |
 | `POST /files?name=<name>` | raw bytes, at most 25 MB | `FileRef` |
 | `GET /files/:id` | | the bytes; allowed for the uploader and for both people of any task that lists the file in `files` or in `result.proofs` (its two people now: a task passed on is no longer the one who passed it, so its files are not either) |
 | `GET /events` | | server-sent events: `task` (the task, to its two people; a pass also to the one who passed it on) and `person` (to everyone); a comment line every 25 s |
@@ -292,20 +324,22 @@ Errors are `{ error: string }`. All bodies are JSON unless noted.
 
 | Route | Body | Returns |
 | --- | --- | --- |
-| `GET /api/state` | | `{ me: Person \| null, hub: { url: string \| null, connected: boolean }, people: Person[], signals: { inbox: number, dashboard: number, sent: number }, handled: Handled[] }` (S16: `handled` newest first; S21: `signals` count the todo set, section 8: `inbox` all of it, `dashboard` its "Paused or failed", `sent` its "Sent back") |
+| `GET /api/state` | | `{ me: Person \| null, hub: { url: string \| null, connected: boolean }, people: Person[], signals: { inbox: number, dashboard: number, sent: number }, handled: Handled[] }` (S16: `handled` newest first; S21: `signals` count the todo set, section 8: `inbox` all of it, `dashboard` its "Paused or failed", `sent` its "To review" (S22) and "Sent back") |
 | `POST /api/join` | `{ hubUrl, invite, name, avatar }` | the state |
 | `PATCH /api/me` | `{ name?, avatar? }` | `Person` |
 | `GET /api/tasks?box=inbox` | | tasks sent to me that are `waiting`, oldest first |
 | `GET /api/tasks?box=sent` | | tasks I sent to someone else, except `withdrawn`, newest first (S19: a task of my own is not on Sent) |
 | `GET /api/tasks/:id` | | `Task` |
-| `POST /api/tasks` | `{ to, title, prompt, done, fileIds }` | `Task` |
-| `POST /api/tasks/:id/revise` | `{ title, prompt, done, fileIds }` | `Task` |
+| `POST /api/tasks` | `{ to, title, prompt, done, fileIds, review? }` | `Task` (S22: `review`) |
+| `POST /api/tasks/:id/revise` | `{ title, prompt, done, fileIds, review? }` | `Task` (S22: `review` left out keeps it) |
 | `POST /api/tasks/:id/withdraw` | | `Task` |
 | `POST /api/tasks/:id/reject` | `{ reason }` | `Task`; the desk keeps a `Handled` of it (S16) |
 | `PUT /api/tasks/:id/note` | `{ note }` | `Task` (passed on to the hub) |
 | `GET /api/tasks/:id/receipt` | | `Receipt` (S17): passed on to the hub once the hub has been told how this desk's run of the task ended; the receiver's desk answers from its own run when the hub cannot be reached |
 | `POST /api/tasks/:id/pass` | `{ to }` | `Task` (passed on to the hub); the task leaves this desk's memory, since it is no longer mine; the desk keeps a `Handled` of it (S16) |
 | `POST /api/tasks/:id/done-by-hand` | `{ summary, link?, fileId? }` | `Task` (passed on to the hub, S19); the desk keeps a `Handled` of it |
+| `POST /api/tasks/:id/sign-off` | | `Task` (passed on to the hub, S22) |
+| `POST /api/tasks/:id/return` | `{ reason }` | `Task` (passed on to the hub, S22) |
 | `GET /api/handled` | | `Handled[]`: the tasks I sent back, passed on or did by hand, newest first (S16, S19); also in the state |
 | `POST /api/tasks/:id/execute` | `{ prompt, folder, agent, model, permission }` | `Run` |
 | `GET /api/runs` | | `Run[]`, newest first |
@@ -314,8 +348,8 @@ Errors are `{ error: string }`. All bodies are JSON unless noted.
 | `POST /api/runs/:id/say` | `{ text }` | 204 |
 | `POST /api/runs/:id/stop` | | `Run` |
 | `POST /api/runs/:id/permit` | `{ allow: boolean }` | `Run` |
-| `POST /api/runs/:id/check` | | `Run` (checks the proofs again now) |
-| `POST /api/runs/:id/done` | | `Run` (the person declares it done by hand) |
+| `POST /api/runs/:id/check` | | `Run` (checks the artifacts again now; 409 unless it waits for one) |
+| `POST /api/runs/:id/done` | `{ link?, fileId? }` (or none) | `Run`: Accept (S22; "done by hand" before), in needs-proof or needs-input (409 otherwise): a link (http or https; never fetched) or a file already at the hub (422 when it is not) given by the person counts with the run's artifacts; 422 "Hand back an artifact first: …" unless at least one then holds; 400 for both at once |
 | `GET /api/tasks/:id/ask` | | `AskLine[]` |
 | `POST /api/tasks/:id/ask` | `{ text, folder }` | 204; the answer arrives as events |
 | `POST /api/files?name=<name>` | raw bytes | `FileRef` (passed on to the hub) |
@@ -359,7 +393,16 @@ type PluginInfo = { id: string; name: string; version: string; path: string; ena
 Signals: `inbox` = waiting tasks sent to me. `dashboard` = my runs in `needs-input`,
 `needs-permission`, `needs-proof` or `failed` (a failed one while its task still stands failed with
 me: not once it is sent back, revised, withdrawn or passed on). `sent` = tasks I sent that are
-`rejected` (a task of my own is never sent back: it never lights it).
+`rejected` (a task of my own is never sent back: it never lights it), and since S22 those
+`in-review` (the todo set's "To review"; section 8 says how S21 counts them all).
+
+**A return** (S22). When the desk hears that a task sent to me was returned (the task's last event
+is `returned`, by its stream or when it loads the hub's list on starting or reconnecting), it puts
+the latest done run of that task into `needs-input` with the question "<sender's name> wants
+changes: <reason>", clears its artifacts and summary for the new ending to be checked afresh, and
+keeps the run's agent session, so `say` carries on where it ended. It does this once for each
+return (the run remembers the return's time). A desk that was closed when the return came catches
+up when it starts. A task done by hand has no run: it is in my inbox again, waiting.
 
 The desk serves `apps/web/dist` at `/` when that folder exists, `/spot-client.js` (section 9) and
 `/plugins/<id>/…` (a plugin's own files).
@@ -410,7 +453,7 @@ The scripted agent has two ways (S18), `fakeAgent({ acted })`:
 - **Acted** (`acted: true`; the registry gives it when `SPOT_SCRIPTED_ACTING=1`, which only
   `tools/demo.mjs` sets, for both desks): it acts like an agent at work, its lines 350 ms apart
   (`SPOT_FAKE_DELAY` still wins). Every line is made from what it was given (the title, the prompt,
-  The Definition of Done, the proofs, the folder's name, what the person typed) and a seed from the
+  The Definition of Done, the artifacts asked for, the folder's name, what the person typed) and a seed from the
   title, so the same task always gives the same lines. The words are pure functions in
   `apps/desk/src/agents/acting.ts`.
   - A first turn, 8 to 14 lines: it restates the job; looks around (`Read README.md`,
@@ -420,7 +463,8 @@ The scripted agent has two ways (S18), `fakeAgent({ acted })`:
     by the seed (which branch; keep the old way behind a flag; which of two files its lines named;
     may it change a failing test), `[deny]` is refused the push, publish or write outside the folder
     its last step needs, `[fail]` says "The tests cannot pass: "<test>" expects …". A done turn ends
-    with a closing sentence, then the report and the proofs asked for.
+    with a closing sentence, then the report and the artifacts asked for (with none asked for, the
+    plain way gives a link and the acted way hands back a notes file, S22).
   - A later turn, 3 to 7 lines, answers what began it, then works on and is done: "Using <answer>."
     after an answer; "Noted: <message>." and an Edit and test run carrying it out after a message;
     the refused tool run, with its output, after an allow; something else after a refusal (its
@@ -432,7 +476,7 @@ The scripted agent has two ways (S18), `fakeAgent({ acted })`:
     up to 150 lines, then waits; it never ends until stopped.
   - The ask panel's answer: a first line for the kind of question (what it wants, how long or how
     hard, what is unclear, anything else), then always "Before running I would check:" and what is
-    missing (no prompt; no folder or file named in the prompt; a proof asked for the prompt does
+    missing (no prompt; no folder or file named in the prompt; an artifact asked for the prompt does
     not mention; a Definition of Done with no number or name to check it by; "fast", "better",
     "clean" and the like with no measure), or "Nothing is missing that I can see."
 
@@ -444,7 +488,7 @@ A run's `usage` (unit S12) is counted by the desk the same way for every agent:
   are not a turn).
 - `workMs`: for each turn, from the moment the desk hands it to the agent until its `turn-end`
   arrives (or the run is stopped), added up. Time waiting for the person (an answer, a permission,
-  a proof) is not in it; "Start to end" on the receipt is `endedAt - startedAt`, which is.
+  an artifact) is not in it; "Start to end" on the receipt is `endedAt - startedAt`, which is.
 - `tokensIn`, `tokensOut`: the agent's totals for the run, as its last `turn-end` gave them (a turn
   that reports none leaves them as they were).
 
@@ -471,7 +515,7 @@ The Definition of Done.">
 
 ## The Definition of Done
 <text>
-<one line for each proof:>
+<one line for each kind of artifact asked for:>
 - A pull request must be open.            (pr-open)
 - A pull request must be merged.          (pr-merged)
 - A file must be handed back.             (file)
@@ -487,6 +531,8 @@ SUMMARY: <one or two sentences>
 PR: <the pull request's address>          (when a pull request is asked for)
 FILE: <path>                              (one line for each file handed back; put the files in <out folder>)
 LINK: <address>                           (when a link is asked for)
+Whatever the task, hand back at least one artifact that shows the work, a link or a file: LINK:
+<address> (http or https), or FILE: <path> (put the files in <out folder>).     (always, S22)
 If you cannot go on without the person, end with:
 SPOT: ask
 QUESTION: <what you need from them>
@@ -508,8 +554,8 @@ message and the lines after it:
 
    The person's moves are kept as the run's `inputs` (S17), in order, as they are made: `say` (a
    `message`, or an `answer` with the run's question while it is `needs-input`), `permit` (`allow`
-   or `refuse`, with the refused tools and inputs), done by hand (`by-hand`, with the proofs that
-   had not held) and `stop` (`stop`). A run started again after it failed or was stopped keeps them
+   or `refuse`, with the refused tools and inputs), Accept (`by-hand`, with the link or file given,
+   else the kinds that had not held; S22) and `stop` (`stop`). A run started again after it failed or was stopped keeps them
    and adds to them.
 3. At `turn-end`, in this order:
    - `error` set: state `failed`, hub `finish failed`.
@@ -520,34 +566,46 @@ message and the lines after it:
    - report `ask`, or `none`: state `needs-input` with the question (for `none`, the final text);
      hub `progress { needs: "input" }`. `say` resumes the session.
    - report `failed`: state `failed`.
-   - report `done`: check the proofs (below). All there: state `done`, hub `finish done` with the
-     summary, proofs, cost and model. Something missing: state `needs-proof`, hub
-     `progress { needs: "proof" }`.
-   Every `finish` (done, failed, stopped) also carries the run's proofs as far as they were
+   - report `done`: check the artifacts (below). Each kind asked for holds and at least one
+     artifact holds (S22): state `done`, hub `finish done` with the summary, artifacts, cost and
+     model (the hub puts the task in review when it has `review`). Something missing: state
+     `needs-proof`, hub `progress { needs: "proof" }`, and the note "Waiting for an artifact: <the
+     kinds missing>." or, with none asked for, "Waiting for an artifact." (S22).
+   Every `finish` (done, failed, stopped) also carries the run's artifacts as far as they were
    checked, its `usage`, the agent's name as shown, its start and end, and its `inputs` (S17).
 4. `stop`: kill the agent, state `stopped`, hub `finish stopped`.
 5. `say` on a run that is `failed`, `stopped`, `needs-input` or `needs-proof` resumes the agent's
    session with that text and puts the run back to `running` (the hub gets `start` again if the
    task had left `running`). `say` on a `done` run is refused.
-6. `done` (by hand) is allowed in `needs-proof` and `needs-input`: the run becomes `done` with the
-   proofs it has; the hub gets `finish done`.
+6. `done` (Accept, S22; "done by hand" before) is allowed in `needs-proof` and `needs-input`. A
+   link or a file the person gives is an artifact of the run, in place of any of its kind that had
+   not held; with at least one artifact then holding the run becomes `done` with them (a kind asked
+   for that still does not hold is accepted so), and the hub gets `finish done`; with none, 422 and
+   the run waits as it was.
 7. When the desk starts and finds a run marked `running`, the agent is gone: the run becomes
    `needs-input` with the question "Spot was closed while this was running. Say something to carry on."
+8. A return (S22, section 6): the done run goes to `needs-input` with "<sender's name> wants
+   changes: <reason>"; `say` resumes the same session (the hub's task is already `running`), and
+   its next `done` is checked and finished as any.
 
 Cost is sent to the hub with every `progress` and `finish`.
 
-### Proofs
+### Artifacts (`proofs` in the code)
 
 For each kind The Definition of Done asks for:
 
 - `pr-open`, `pr-merged`: the first `PR:` address. If it is a GitHub pull request address and `gh`
   is installed, `gh pr view <address> --json state` gives OPEN, MERGED or CLOSED. `pr-open` is met
   by OPEN or MERGED; `pr-merged` by MERGED. Without `gh`, or for another host, `pr-open` is met by
-  any address and `pr-merged` is not met (the person uses "done by hand").
+  any address and `pr-merged` is not met (the person uses "Accept" once another artifact holds).
 - `file`: every `FILE:` path that exists is uploaded to the hub; met when at least one was.
 - `link`: met by the first `LINK:` address that starts with `http://` or `https://`.
 
-While any run is in `needs-proof`, the desk checks its proofs again every two minutes, and at once
+What the report names beyond the kinds asked for counts too (S22), when it holds: its pull request
+(as `pr-open` is checked; a CLOSED one is left out), the files it hands back, its link. With no kind
+asked for, any one of them is enough. One that does not hold is left out, since nobody asked for it.
+
+While any run is in `needs-proof`, the desk checks its artifacts again every two minutes, and at once
 on `POST /api/runs/:id/check`. The checker is an object passed in (`checkPullRequest(address)`), so
 tests give their own.
 
@@ -626,7 +684,8 @@ order, each oldest first:
   `needs-permission`, `needs-proof`, `failed` or `stopped`, only while its task is still with me
   (sent to me, and running, failed or stopped: not once it is sent back, revised, withdrawn or
   passed on).
-- "To review": unit S22 adds it here.
+- "To review" (S22): the tasks I sent to someone else that are `in-review`, by when each came for
+  review (its last `done` event).
 - "Sent back": the tasks I sent to someone else that are `rejected`.
 
 Every task status and run state is in exactly one group or in none (the tests go through them
@@ -639,12 +698,14 @@ count where the first column's name was, then "From" and the third column's name
 the title, one line of what matters, the person's face and name, a day and time in the one form
 ("Dec 3, 2:05 PM", S16), and a chevron.
 
-- New: the edit icon on a paper tile (S21), one line of the Definition of Done and any proof or
-  attachment chips; From the sender; "Received", when it reached me (sent or sent again, or passed
+- New: the edit icon on a paper tile (S21), one line of the Definition of Done and any artifact
+  or attachment chips; From the sender; "Received", when it reached me (sent or sent again, or passed
   to me). Pressing it opens the task box.
 - Paused or failed: the run's state tile; what matters (the question, what was refused, "Waiting
   for an artifact", the error, "Stopped"); From the task's sender; "Since", when the run came to
   that state (`Run.since`). Pressing it opens the run's screen.
+- To review (S22): the review tile (sky, the eye with a check); under the title the summary; From
+  the person who did it; "Received", when it came for review. Pressing it opens the review box.
 - Sent back: the spot-back icon on a paper tile; the reason; From the person who sent it back;
   "Received", when it came back. Pressing it opens the task box to revise it.
 
@@ -679,20 +740,29 @@ who got it can pass it back).
 
 **The task box.** A centered white dialog over a dim backdrop, with a 16px corner radius, a
 light outline and elevation. Inset sections have compact field labels and a light border.
-Pressing the shade or Escape closes the dialog. One component serves four uses:
+Pressing the shade or Escape closes the dialog. One component serves five uses:
 
 | Use | Opened from | Title, prompt, Definition of Done | Buttons |
 | --- | --- | --- | --- |
 | receive | an inbox card | title and Definition of Done read-only (a task of my own: The Definition of Done can be written, S19); prompt can be edited | red-tinted ✕ (send back; a task of my own: the bin, remove, S19), neutral spot-forward (pass it on, S13; the icon since S21), the chips, the neutral check (done by hand, S19), indigo ▶ (run) |
 | compose | "Send a task" on Sent's bar | the heading "Send a task" at the top left; all can be edited; a row of faces to choose who it is for, "You" first (S19) | indigo ▶ (send); it is dull and does nothing until there is a receiver, a title and a Definition of Done (not needed when the receiver is me, S19: its caption then says "optional for yourself") |
 | revise | a rejected card on Sent | all can be edited; the reason it came back is shown at the top on a red-edged slip | bin (withdraw) on the left, indigo ▶ (send again) |
+| review (S22, the mock's screen 50) | a "To review" row or card (the inbox, the Todo lanes of the Dashboard and Sent) | read-only, as look: The Definition of Done, the prompt (and the prompt as run when it differs), the summary with the Receipt button beside its heading and under it every artifact, its chip (which opens it) and the link or the file's name | red-tinted ✕ "Send back" on the left, indigo check "Sign off" (the main button) on the right; Send back swaps in a slot "What should change?" and turns the check into a red spot-back "Send it back", dull until there are words; ✕, now "Keep it", puts the slot away |
 | look | any other card on Sent | read-only; shows `runPrompt` when it differs from the prompt; once the run has ended the summary (done: the agent's, with the pull request and link chips; failed: the reason it failed; else "No summary" in the dim colour) with the Receipt button beside its heading (S17) | none (withdraw while it is `waiting`) |
 
 - Attachments: rounded squares with the file name under each. Pressing one opens it in a new tab. In
   compose and revise a dashed tile with a `+` adds files (a file picker; dropping files on the
   box works too) and each attachment tile has a small ✕.
-- The Definition of Done: the text, then the proof chips. In compose and revise the four chips are
-  toggles: pull request open, pull request merged (choosing one clears the other), file, link.
+- The Definition of Done: the text, then the artifact chips (the kinds asked for). In compose and
+  revise the four chips are toggles: pull request open, pull request merged (choosing one clears
+  the other), file, link. With none chosen any one artifact will do (S22).
+- Review before done (S22, the mock's screen 25): in compose and revise, under the chips, a switch
+  (`role="switch"`, `aria-label` "Review before done", its `title` saying on or off), off by
+  default, with "Review before done" beside it and under that the dim line "You sign off before it
+  counts as done."; its words turn it too. Not shown for a task to myself (and never sent so).
+- Returned (S22): a task I finished by hand and its sender returned is in my New again; its receive
+  box shows "<sender's name> wants changes: <reason>" on a red-edged slip above The Definition of
+  Done.
 - The chips between the buttons (receive): folder (opens the folder picker: the saved folders
   first, then browsing from the home folder; choosing a folder saves it), agent (cycles through
   the agents that are installed), permission (cycles lock = ask, pencil = edits, bolt = full), and
@@ -706,7 +776,7 @@ Pressing the shade or Escape closes the dialog. One component serves four uses:
   closes the box. Pressing the button again puts the row away. ✕ and ↪ each put the other's slot
   away; ▶ runs as before.
 - A task of my own (S19, the mock's screen 46): "from" and "You" with my face. The Definition of
-  Done is a field with its four proof toggles; while it is empty its slot has the `--accent` line
+  Done is a field with its four artifact toggles; while it is empty its slot has the `--accent` line
   and its caption says "needed to run it or pass it on", and ▶ and ↪ are dull. What I write is kept
   (a revise: I am its sender) before it is run, passed on or done by hand. There is no send back:
   the bin (`IconTrash`, "Remove") takes ✕'s place; pressed, the chips go and the row asks once,
@@ -757,7 +827,7 @@ Running: the clock, the minutes and seconds since it started, counting each seco
 the run screen's head. It goes the moment the run stops running. One ticking source serves the
 whole screen (`parts/Clock.tsx`: one interval while any clock shows). Done: how long the agent
 worked (the run's `usage.workMs`; for a sent task its result's), in the receipt's form ("<1 s",
-"45 s", "4 min"). No other card shows a time: none in "Todo" or "Waiting", none on a failed or
+"45 s", "4 min"). No other card shows a time: none in "Todo", "Waiting" or "In review" (S22), none on a failed or
 stopped card, none on a sent-back or forwarded one, none on a task done by hand (S19: no agent
 worked on it; "by hand" stands in the time's place). The inbox's third column is a day and time,
 not a card's time.
@@ -768,20 +838,26 @@ I handled), "Dec 3, 2026, 2:05 PM" (`when` in `parts/ago.ts`).
 
 What matters, the second line: for a run, needs-input the question; needs-permission the tool and
 input of the first thing refused; needs-proof "Waiting for an artifact" (S21); running the last
-name of its folder; done the summary; failed the error; stopped "Stopped" (S21). For a task I sent
+name of its folder; done and in review (S22) the summary; failed the error; stopped "Stopped" (S21). For a task I sent
 back, my reason; for one I passed on, nothing (S16); for one I did by hand, what I did (S19). For a
-sent task, sent back the reason; done the summary; failed the reason it failed; stopped "Stopped"
+sent task, sent back the reason; done and in review the summary; failed the reason it failed; stopped "Stopped"
 (S21); waiting and running The Definition of Done's text. For a New card, The Definition of Done's
 text. Pressing a card, square or row opens what a card opens.
 
-**Dashboard.** The bar: "Dashboard" and the view switch. Three lanes (S21; unit S22 adds "In
-review" before "Done"):
+**Dashboard.** The bar: "Dashboard" and the view switch. Four lanes (S21; "In review" S22):
 
 - "Todo": the whole todo set as cards, under the same group heads as the inbox. A New card opens
   the task box; a Paused or failed card opens the run; a Sent back card opens the box to revise it.
   A failed run's card has the red failed tile and the error; a stopped run's the stopped tile and
   "Stopped". The lane's head keeps its small spot while it holds anything.
 - "Running": my running runs, the latest of each task, with the clock.
+- "In review" (S22, the mock's screen 20): the tasks I did that wait for their sender's sign-off,
+  not in my todo set. The card: the review tile (sky, the eye with a check), the title, the sender,
+  the summary, the cost, the outcome badge "In review"; no clock and no time. Pressing it opens the
+  run's screen, or for a task I finished by hand the small read-only box; the head of either says
+  "In review by" and the sender. Signed off, it moves to "Done" with the Done badge; returned, it
+  is in my todo set ("Paused or failed", its second line the "wants changes" question; or "New"
+  for one done by hand).
 - "Done": done runs, and the tasks I did by hand, sent back or passed on (S16, S19), newest first by
   when each ended or was handled. A stopped run is not here: it is in "Todo".
 
@@ -799,8 +875,9 @@ hand" in the time's place, no cost, and the Done badge; dimmed as work that
 is over. Pressing it opens the same small box: "I did it by hand", the Done badge and the day and
 time with the year, then under "What I did" my words and the artifact (its chip, which opens it,
 and the link or the file's name). It is kept in the desk's own record (`Handled`). A card or row of
-a run or a sent task whose task was sent back twice or more has a dim chip "sent back ×2" (S19):
-on a Large card the last of its facts, in a List row before the second line. There is no chip for
+a run or a sent task whose task was sent back twice or more has a dim chip "sent back ×2" (S19),
+and one returned twice or more "returned ×2" (S22): on a Large card the last of its facts, in a
+List row before the second line. There is no chip for
 follow-ups, and no totals. State tiles:
 
 | State | Tile colour | Icon |
@@ -808,10 +885,11 @@ follow-ups, and no totals. State tiles:
 | running | sky | the three hopping dots |
 | needs-input | spot | message with a question mark |
 | needs-permission | spot | key |
-| needs-proof | spot | pull request (or paperclip, link) of the proof that is missing |
+| needs-proof | spot | pull request (or paperclip, link) of the artifact that is missing; the paperclip when none was asked for (S22) |
 | failed | red | warning triangle |
 | stopped | paper | filled square |
 | done | mint | check |
+| in review (S22) | sky | the eye with a check |
 | a New task (S21) | paper | edit |
 | a task sent back (S21) | paper | spot-back |
 | a task passed on (S21) | paper | spot-forward |
@@ -826,17 +904,23 @@ buttons, on a card passed on, and beside "via".
 
 **A run.** As drawn: back, state tile, title, the clock while it runs (S21), folder chip, model chip, cost chip (coin and dollars
 to two places; left out when the agent gives no cost), the Receipt button once the run has ended
-and it is its task's latest run (S17), the sender's face with the name beside it (S16), stop (while
-it can be stopped). The white log follows the bottom unless the person has scrolled up. The text uses plain
+and it is its task's latest run (S17), the sender's face with the name beside it (S16; in review,
+S22: "In review by" before it, and the review tile in the state tile's place), stop (while it can
+be stopped). The white log follows the bottom unless the person has scrolled up. The text uses plain
 agent lines, muted tool lines with a `›`, neutral user bubbles, tinted question panels, italic
 notes and red errors. In `needs-permission` a tinted panel lists what was refused with ✓ (allow) and ✕
 (refuse) buttons. On the right, in a column as wide as the receipt (360px) where the window has
-room (290px at least; it scrolls when it holds more than fits): The Definition of Done with one row for each proof (yellow tile
-while missing, mint when met; a met pull request or link opens in a new tab; "check again" and
-"done by hand" as icon buttons while in `needs-proof`; no badge since S21), then the prompt that was run, then the summary when done (the receipt is not drawn here
+room (290px at least; it scrolls when it holds more than fits): The Definition of Done with one row for each artifact (yellow tile
+while missing, mint when met; a met pull request or link opens in a new tab; no badge since S21;
+while in `needs-proof` the artifact row, S22, the mock's screen 31: a field "A link that shows the
+work", the paperclip "Hand back a file instead" (a file picker; the file is uploaded at once and its
+name with a small ✕ takes the field's place), "Check again", and "Accept" (`IconCheck`, mint while
+it can be pressed), off until, counting what was just given, at least one artifact holds; Enter in
+the field accepts too), then the prompt that was run, then the summary when done (the receipt is not drawn here
 since S17: the button in the head opens it). While the run is going nothing more shows: the chips at the top say
 its cost. The field at the bottom sends with the button or with Enter (Shift+Enter makes a new
-line); it is hidden on a `done` run.
+line); it is hidden on a `done` run. On a run returned for changes (S22) it starts holding the
+sender's reason, to be sent as it is or rewritten; any other question leaves it empty.
 
 **The receipt** (S12; a pop-up since S17, mock screens 29, 30, 14, 41 and 42). Once a run has
 ended, one button opens it, the icon `IconReceipt` and the word "Receipt": on a run's screen in the
@@ -853,18 +937,19 @@ by two spaces) and shows a check for a second, and the close button. Its body ha
 side when the box is at least 640px wide, otherwise one under the other:
 
 - *The numbers* (300px): the title, the day and time it ended, agent and model when given, the time
-  worked and from start to end, turns, token totals, the proofs (a check or a cross), the files
-  handed back (each opens from its row), the cost and the outcome badge (Done; none for a stopped
-  or failed run since S21; still,
+  worked and from start to end, turns, token totals, the artifacts (a check or a cross), the files
+  handed back (each opens from its row), the cost and the outcome badge (Done; In review for work
+  in review, S22; none for a stopped or failed run since S21; still,
   as it is opened, not come), and the receiver's note: the receiver's field ("A line for <sender>",
   Enter or the arrow; the edit tile changes it) while the task's result is theirs to write on, else
-  the note under "from <receiver>". Proof or file rows appear when there is something to show. A
+  the note under "from <receiver>" (in review, S22: no field; nothing else is done to it). Artifact
+  or file rows appear when there is something to show. A
   time under a second reads "<1 s"; a cost above zero that two places would show as "$0.00" reads
   "<$0.01", here, on the cards and on the run's cost chip (S14). Light lines part its blocks; its
-  lines are in the mono font in the dark theme. After the token lines, "Sent back" and "Follow-ups"
-  (S19), each a number (0 shows as 0). A task done by hand (S19) has none of the agent's lines (agent,
+  lines are in the mono font in the dark theme. After the token lines, "Sent back", "Returned"
+  (S22) and "Follow-ups" (S19), each a number (0 shows as 0). A task done by hand (S19) has none of the agent's lines (agent,
   model, worked, start to end, turns, tokens): "Done by hand" in their place, then what was done in
-  the body font, then the two counts; its artifact is among the proofs, held.
+  the body font, then the counts; its artifact is among the artifacts, held.
 - *What the agent was given* (its caption), in order of time. Each entry has a head line (the kind
   in words, the person's small face (20px) and name, the day and time with the year) and then its
   words in a well, kept as typed (line breaks kept, the mono font, scrolling inside the entry past
@@ -872,12 +957,13 @@ side when the box is at least 640px wide, otherwise one under the other:
   "Prompt as run" (the receiver's; when it is the same text as the one sent the two are one entry,
   "Prompt, run as sent", with the sender and the time it was sent), "Said", "Answered" (the agent's
   question in the dim colour, then the answer), "Allowed" and "Refused" (what was asked for),
-  "Accepted by hand" (the proofs that had not held), "Stopped" (no words). Nothing more when there
+  "Accepted by hand" (the link or file given, else the kinds that had not held; S22), "Stopped"
+  (no words). Nothing more when there
   are no inputs; when `inputsCut`, a last dim line: "More than 500 inputs: the rest were not kept."
   A task done by hand (S19): the caption "What was asked", and "Prompt as sent" alone.
 
 **The outcome badge** (S16; question 5 answered: the badge, larger). One part wherever it shows,
-in Done lanes and on receipts only (S21): Large cards, List rows (a column of its own), the receipt
+in Done lanes, the "In review" lane (S22) and on receipts only (S21): Large cards, List rows (a column of its own), the receipt
 (beside the cost; still, since S17: it is opened, not come). Sent back and Forwarded to have the
 spot icon before their words (S21). Its
 words are at 14px, with room around them to match; in the dark theme a flat pill, the state's pastel with `--ink` words in the body font at
@@ -887,7 +973,8 @@ When it comes while the screen is open it lands once: in the dark it grows from 
 
 | Badge | When | Colour |
 | --- | --- | --- |
-| Done | a task that was actually done (the run's state is done) | mint |
+| Done | a task that was actually done (the run's state is done; signed off, for one in review, S22) | mint |
+| In review | work of mine that waits for its sender's sign-off, in the Dashboard's "In review" lane; and the receipt of work in review, for either person (S22) | sky |
 | Sent back | a task I sent back | pink |
 | Forwarded to, the person's small face (20px) and name | a task I passed on | sky |
 
@@ -898,12 +985,13 @@ no badge: its tile and its lane say it. Thumbnails show none (the square's
 
 **Sent.** The heading is "Sent". To its right are the view switch and an indigo "Send a task"
 button with a plus icon. The button opens the task box to write a new task. My sent tasks,
-newest first, in four lanes (S21; unit S22 adds review to "Todo"): "Todo" (rejected, under the
-"Sent back" head), "Waiting" (waiting, and failed or stopped over there: the task is with its
+newest first, in four lanes (S21): "Todo" (in review under the "To review" head, S22, opening the
+review box; then rejected, under the "Sent back" head), "Waiting" (waiting, and failed or stopped over there: the task is with its
 receiver and waits for them; its card has the failed or stopped tile, and for a failure the error
 on its second line), "Running" (with the clock), "Done" (done only, newest first by when each
 ended), each with a state
-tile, the title and the receiver as the person unit (the person it is with now). A task passed on
+tile, the title and the receiver as the person unit (the person it is with now). Signed off, a task
+is in "Done"; returned, in "Running" (or "Waiting" for one done by hand), S22. A task passed on
 (S13) stays in its lane; on a Large card a small forward arrow (the spot-forward icon since S21, 16px) stands
 just before the person, in List it comes before the name, with the `title`
 "Passed on by <names, in order, comma separated>". The inbox card has the same arrow after the
@@ -915,6 +1003,7 @@ sender's face:
 | rejected | paper | spot-back (S21) |
 | running | sky | the hopping dots (with a small spot on the tile when `needs` is set) |
 | done | mint | check |
+| in-review (S22) | sky | the eye with a check |
 | failed, stopped | red, paper | warning triangle, filled square |
 
 **Settings.** The bar: "Settings". Under it the wells, each with a small title in the title font,
@@ -979,10 +1068,11 @@ inlined from `design/icons/` (copied into the app). Every other icon comes from 
 | ask my agent | `IconMessageQuestion` |
 | use this answer | `IconArrowBarToLeft` |
 | permission: ask, edits, full | `IconLock`, `IconPencil`, `IconBolt` |
-| proof: pull request open, merged, file, link | `IconGitPullRequest`, `IconGitMerge`, `IconPaperclip`, `IconLink` |
-| check, allow; done by hand (S19) | `IconCheck` |
-| attach a file as the artifact (S19) | `IconPaperclip` |
-| a proof that held, did not (the receipt) | `IconCheck`, `IconX` |
+| artifact: pull request open, merged, file, link | `IconGitPullRequest`, `IconGitMerge`, `IconPaperclip`, `IconLink` |
+| check, allow; done by hand (S19); Accept, sign off (S22) | `IconCheck` |
+| attach a file as the artifact (S19); hand back a file instead (S22) | `IconPaperclip` |
+| an artifact that held, did not (the receipt) | `IconCheck`, `IconX` |
+| in review (S22) | `IconEyeCheck` |
 | save the note, change the note (the receipt) | `IconArrowUp`, `IconEdit` |
 | open the receipt; copy it as JSON (S17) | `IconReceipt`, `IconCopy` |
 | check again | `IconRefresh` |
@@ -1077,8 +1167,8 @@ Each can be overruled.
    holds no model keys of its own.
 3. The receiver chooses the folder the task runs in. The sender can only name it in the prompt.
 4. The receiver's edited prompt is kept (`runPrompt`) and the sender can read it.
-5. The Definition of Done is given to the agent as its finishing rule, and its proofs are checked
-   by Spot before a task counts as done. A missing proof holds the task at "needs you".
+5. The Definition of Done is given to the agent as its finishing rule, and its artifacts are
+   checked by Spot before a task counts as done. A missing artifact holds the task at "needs you".
 6. Permissions are settled between turns (the agent stops, the person allows or refuses, the
    agent carries on), not in the middle of a tool call.
 7. A plugin is trusted code with the whole API and the agents, as asked. There is no sandbox.
@@ -1418,3 +1508,50 @@ What was done (sections 2, 6 to 8 say the whole of it; unit S22 adds reviewing):
   pass-on buttons, beside "via".
 - The mock shows it in both themes (screens 18, 20 to 24, 28, 32, 35 changed; 48, the run's clock,
   and 49, the two icons, are new).
+
+### An artifact always, and review before done, 2026-12-04 (unit S22)
+
+The owner, late on 2026-12-03 (their words):
+
+> "There should be an option when creating a task that is like 'review before done?' and it would
+> basically make a task for the assigner to require 'signing off' on the work themselves. I
+> suppose, the work would always need some sort of artifact, even if it's just a URL, when done.
+> Like even creating a meeting would have . So we can say an artifact is always required. In the
+> todo task list I suppose you could categorize the types. Some will be errors/stopped/paused
+> tasks, some will be new tasks from others, some will be reviewing others work (if you assigned
+> a task to someone else and had it require the assigner review before 'done'). from the
+> assignee's POV, if they send a completed task to the assigner to get the final 'done' stamp,
+> then it should show 'in review' state."
+
+What was done (sections 2 and 4 to 8 say the whole of it):
+
+- The word: every screen, the mock, the guide and this design say "artifact"; the code, the stored
+  data and the routes keep `proof` (section 2).
+- The rule: no task is done, or goes to review, without at least one artifact that holds; the kinds
+  named must each hold, and with none named any one will do (`packages/core/src/artifact.ts`).
+- The hub refuses a finish as done with no artifact that holds (422), whoever sends it.
+- The run prompt says in one sentence to hand back at least one artifact, a link or a file.
+- The desk counts what a report names beyond the kinds asked for (a pull request, files, a link);
+  a run with none waits, "Waiting for an artifact".
+- The waiting run's row: a field for a link, the paperclip for a file, "Check again" and "Accept"
+  (was "done by hand"), off until an artifact holds; what was given is a `by-hand` input with the
+  link or the file's name in `about`.
+- The scripted agent gives a link (plain) or hands back a notes file (acted) when nothing is asked.
+- `Task.review` (old tasks read false) and the switch "Review before done" in the new-task box,
+  with "You sign off before it counts as done."; not for a task to myself; a revise keeps it.
+- The status `in-review`; the sender's moves `sign-off` (event `signed-off`) and `return { reason }`
+  (event `returned`); nothing else can be done to a task in review.
+- Hub `POST /tasks/:id/sign-off` and `/return`; the desk's the same under `/api`; `docs/plugins.md`.
+- A return reopens the receiver's run in needs-input with "<sender> wants changes: <reason>", its
+  answer field holding the reason, the same session; a desk closed at the time catches up on start.
+- A task done by hand and returned waits in the receiver's New, its box saying what is wanted.
+- The Dashboard's lane "In review" between "Running" and "Done": the review tile, the summary, the
+  badge "In review", no clock; its run's head says "In review by" the sender.
+- The todo set's "To review", between "Paused or failed" and "Sent back": in the inbox, the
+  Dashboard's Todo and Sent's Todo; `signals.sent` counts it.
+- The review box: what came back with every artifact and the Receipt button; "Sign off", and "Send
+  back" with "What should change?".
+- The count "Returned" on the receipt under "Sent back", `returned` in its JSON, and the chip
+  "returned ×2".
+- The mock: the switch (25), the In review lane (20), To review (18), the artifact row (31) and the
+  review box (50, new), in both themes.

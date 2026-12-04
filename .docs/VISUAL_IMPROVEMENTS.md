@@ -547,3 +547,13 @@ Sent with a passed task: Priya's face and the forward arrow, still in Waiting.
 ![Dark: Sent, Todo, Waiting with a stopped run, Running, Done](visual/2026-12-04-s21-sent.png)
 
 ![Dark: the two spot icons large, spot-back and spot-forward](visual/2026-12-04-s21-icons.png)
+
+![Dark: the new-task box with "Review before done" on](visual/2026-12-04-s22-review-switch.png)
+
+![Dark: Ash's Dashboard with a card in review](visual/2026-12-04-s22-dashboard-in-review.png)
+
+![Dark: Bob's inbox with "To review"](visual/2026-12-04-s22-inbox-to-review.png)
+
+![Dark: the review box, Send back and Sign off](visual/2026-12-04-s22-review-box.png)
+
+![Dark: a run waiting for an artifact, with a link typed](visual/2026-12-04-s22-artifact-link.png)

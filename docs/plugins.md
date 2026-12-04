@@ -117,7 +117,8 @@ noted; an empty body counts as none. Errors are `{ "error": string }`:
 
 - 400: the body, query or path is not right (the message says what).
 - 403: the hub refused the move (not yours, or not allowed in the task's status; a send-back of a
-  task of my own) or a receipt (not one of its two people), the request
+  task of my own; a sign-off or return by anyone but the sender, or of a task not in review) or a
+  receipt (not one of its two people), the request
   came from a page that is not on this machine, a plugin's file path leads out of its folder, or
   a plugin of the plugins folder was to be removed.
 - 404: no such task, run, file or route; a task with no receipt yet (no run of it has ended).
@@ -126,6 +127,8 @@ noted; an empty body counts as none. Errors are `{ "error": string }`:
   its state does not allow (below); a question while the last is still being answered; a plugin
   folder that is listed already; a note on a task whose run has not ended; a run, pass or done by
   hand of a task whose Definition of Done is empty (unit S19; passed on from the hub).
+- 422 (unit S22): no artifact holds: a run accepted (`POST /api/runs/:id/done`) with none, or a
+  file given there that is not at the hub; the hub's answer to a finish as done with none.
 - 502: the hub cannot be reached, or did not answer in time.
 - 503: the desk is closing: `execute` and `ask` start no agent then.
 
@@ -140,14 +143,16 @@ Other answers from the hub (401, 413) are passed on as they came.
 | `GET /api/tasks?box=sent` | | tasks I sent to someone else, except `withdrawn`, newest first (a task of my own is in the inbox only) |
 | `GET /api/tasks` | | every task I sent or received, newest first |
 | `GET /api/tasks/:id` | | `Task` |
-| `POST /api/tasks` | `{ to, title, prompt?, done, fileIds? }` | `Task` |
-| `POST /api/tasks/:id/revise` | `{ title, prompt?, done, fileIds? }` | `Task` |
+| `POST /api/tasks` | `{ to, title, prompt?, done, fileIds?, review? }` | `Task`; `review` (unit S22) is "Review before done", false when left out and on a task to myself |
+| `POST /api/tasks/:id/revise` | `{ title, prompt?, done, fileIds?, review? }` | `Task`; `review` left out keeps the task's own |
 | `POST /api/tasks/:id/withdraw` | | `Task` |
 | `POST /api/tasks/:id/reject` | `{ reason }` | `Task`; the desk keeps a `Handled` of it |
 | `PUT /api/tasks/:id/note` | `{ note }` | `Task`: the receiver's one line on the result, once the run has ended |
 | `GET /api/tasks/:id/receipt` | | `Receipt`: the receipt as data (below), once a run of the task has ended |
 | `POST /api/tasks/:id/pass` | `{ to }` | `Task`: passed on to someone else while it waits; no longer mine; the desk keeps a `Handled` of it |
 | `POST /api/tasks/:id/done-by-hand` | `{ summary, link?, fileId? }` | `Task`: done by hand while it waits, with a link or a file as its artifact; the desk keeps a `Handled` of it (unit S19) |
+| `POST /api/tasks/:id/sign-off` | | `Task`: the sender signs off work in review; it is done (unit S22) |
+| `POST /api/tasks/:id/return` | `{ reason }` | `Task`: the sender sends work in review back with what should change (unit S22) |
 | `GET /api/handled` | | `Handled[]`: the tasks I sent back, passed on or did by hand, newest first |
 | `POST /api/files?name=<name>` | raw bytes (any content type, at most 25 MB) | `FileRef`, from the hub |
 | `GET /api/files/:id` | | the bytes, with the hub's content type |
@@ -158,8 +163,8 @@ Other answers from the hub (401, 413) are passed on as they came.
 | `POST /api/runs/:id/say` | `{ text }` | 204 |
 | `POST /api/runs/:id/stop` | | `Run` |
 | `POST /api/runs/:id/permit` | `{ allow: boolean }` | `Run` |
-| `POST /api/runs/:id/check` | | `Run`: the proofs checked again now |
-| `POST /api/runs/:id/done` | | `Run`: declared done by hand |
+| `POST /api/runs/:id/check` | | `Run`: the artifacts checked again now |
+| `POST /api/runs/:id/done` | `{ link?, fileId? }` (or none) | `Run`: accepted (unit S22: "Accept"), with the link or file given counted among its artifacts |
 | `GET /api/tasks/:id/ask` | | `AskLine[]`, in order |
 | `POST /api/tasks/:id/ask` | `{ text, folder, agent?, model? }` | 204; the answer arrives as `ask` events |
 | `GET /api/agents` | | `{ id, name, ok, version, reason, models }[]` |
@@ -186,11 +191,30 @@ Notes:
 - `signals` (unit S21) count my todo set, everything that needs me (`todo` in
   `packages/core/src/todo.ts`, the one rule the screens use too): `inbox` is the whole set (the
   rail's one spot shows on Inbox while it is above zero); `dashboard` is its "Paused or failed"
-  group, my runs that cannot go on without me; `sent` is its "Sent back" group, the tasks I sent
-  that came back (`rejected`; a task of my own never does). The set's groups: "New", the tasks
-  `waiting` sent to me (my own among them); "Paused or failed", the latest run of each task that is
-  `needs-input`, `needs-permission`, `needs-proof`, `failed` or `stopped` while its task is still
-  with me (running, failed or stopped, sent to me); "Sent back".
+  group, my runs that cannot go on without me; `sent` is its "To review" and "Sent back" groups,
+  the tasks I sent that wait for my sign-off (`in-review`, unit S22) or came back (`rejected`; a
+  task of my own never does either). The set's groups: "New", the tasks `waiting` sent to me (my
+  own among them); "Paused or failed", the latest run of each task that is `needs-input`,
+  `needs-permission`, `needs-proof`, `failed` or `stopped` while its task is still with me
+  (running, failed or stopped, sent to me); "To review"; "Sent back".
+- An artifact always (unit S22). What the screens call an artifact is a `Proof` here, as in the
+  stored data and the routes (`proofs`, `needs-proof`). No task becomes done, or goes to review,
+  without at least one that holds: a link (`http://` or `https://`; its form alone is checked,
+  never fetched), a file at the hub, or a pull request. When `done.proofs` names kinds, each must
+  hold; when it names none, any one will do. The hub answers a finish as done with none 422 ("Hand
+  back an artifact first: a link, a file or a pull request that shows the work."), whoever sends
+  it.
+- Review before done (unit S22). A task sent with `review: true` (to someone else; a task of my own
+  never has it) becomes `in-review`, not `done`, when its run ends with its artifacts holding or it
+  is done by hand, its `result` set as for done. Only the sender moves it then: `sign-off` (it is
+  `done`; event `signed-off`) or `return` with `reason` (1..2000 characters, 400 otherwise; event
+  `returned` with the reason as text). Returned, a task a run did is `running` with `needs`
+  "input", and the receiver's desk puts that run into `needs-input` with the question "<sender's
+  name> wants changes: <reason>" (it carries the same session on when told something; a desk that
+  was closed does this when it starts); a task done by hand is `waiting` again, in the receiver's
+  inbox. Both are 403 for anyone but the sender, and for a task that is not `in-review`. Nothing
+  else can be done to a task in review: no pass, withdraw, send-back, run or note. A plugin signs
+  off with `spot.api("POST", "/api/tasks/<id>/sign-off")`.
 - A task of my own (unit S19): `POST /api/tasks` with `to` my own id. It is in my inbox and not on
   Sent. Its `done.text` may be "" while it waits; it is needed (409, from the hub) before it is run
   (`execute`) or passed on, and I write it with `revise` (I am its sender). There is no send-back
@@ -207,7 +231,7 @@ Notes:
   dropped to match at once, as the plugins routes do.
 - `PUT /api/tasks/:id/note`: the person a task was sent to writes the sender one line (200
   characters at most, no line break; "" takes it away) once the task is `done`, `failed` or
-  `stopped`. It is kept as the task's `result.note`, and both desks hear the task again. 403 for
+  `stopped` (not while it is in review). It is kept as the task's `result.note`, and both desks hear the task again. 403 for
   the sender, 409 in any other status (passed on from the hub).
 - `POST /api/tasks/:id/pass`: the person a waiting task is with hands it to someone else on the
   hub (`to`: a person's id, not mine, not the task's sender). It stays the sender's task and stays
@@ -224,7 +248,8 @@ Notes:
   without running it. `summary` (0..2000 characters, may be left out) says what was done; exactly
   one of `link` (an `http://` or `https://` address) and `fileId` (a file uploaded first with
   `POST /api/files`) is the artifact that shows it (400 for none, both, or one that is not good).
-  The task becomes `done` with `result.byHand` true, the artifact as its one proof (held; a file
+  The task becomes `done` (`in-review` when it has `review`, unit S22) with `result.byHand` true,
+  the artifact as its one entry in `proofs` (held; a file
   with its name), `agent` "", no model, no usage, no cost, `startedAt` and `endedAt` now, and an
   event `done` with text "". 403 for the sender, 409 when it is not `waiting` or its Definition of
   Done is empty (but a task of my own may be done by hand without one), passed on from the hub. A
@@ -284,16 +309,19 @@ Notes:
     "note": "Signed with the release key.",
     "byHand": false,
     "sentBack": 0,
+    "returned": 0,
     "followUps": 3
   }
   ```
 
-  `status` is how the run ended (`done`, `failed`, `stopped`). `prompts.sent` is the task's prompt
+  `status` is how the run ended (`done`, `failed`, `stopped`; work in review is `done`). `prompts.sent` is the task's prompt
   as the sender last sent it (by the sender, at the last `sent` or `revised` event); `prompts.run`
   is the prompt the receiver ran (`runPrompt`, by the receiver, when the run started), or null when
   the task was done by hand (unit S19). `inputs` are in order (below); `files` are the files handed
   back (`FileRef`); the rest is the result's. The counts (unit S19): `sentBack` is how many times
-  the task was sent back (its `rejected` events), `followUps` the inputs of the last run but `stop`.
+  the task was sent back (its `rejected` events), `returned` (unit S22) how many times its sender
+  returned the work for changes (its `returned` events), `followUps` the inputs of the last run but
+  `stop`.
   `byHand` is the result's. The schema is `Receipt` in `packages/core/src/receipt.ts`.
 - `GET /api/folders`: `under` defaults to the home folder; a relative path is read from the home
   folder. `folders` holds names (not paths) of the folders inside it, sorted by name, without files
@@ -304,8 +332,8 @@ Notes:
 
 A run is one execution of a task by my agent, in a folder on this machine (design section 7).
 Its `state` is `running`, `needs-input` (its `question` says what the agent wants),
-`needs-permission` (its `denied` lists what the agent was refused), `needs-proof` (its `proofs`
-show which are missing), `done`, `failed` (its `error` says why) or `stopped`.
+`needs-permission` (its `denied` lists what the agent was refused), `needs-proof` (waiting for an
+artifact: its `proofs` show which are missing), `done`, `failed` (its `error` says why) or `stopped`.
 
 - `execute` runs a task sent to me that is `waiting`, `failed` or `stopped` (403 otherwise).
   `folder` is an absolute path to a folder that exists (400 otherwise). `agent`, `model` (null:
@@ -320,10 +348,16 @@ show which are missing), `done`, `failed` (its `error` says why) or `stopped`.
 - `stop` ends the agent at once (409 when the run has ended already).
 - `permit` answers a refusal: `allow: true` starts the agent again with the refused tools
   allowed, `false` tells it the tool was refused. 409 unless the run is `needs-permission`.
-- `check` looks at the proofs again (409 unless `needs-proof`); the desk also does so every two
-  minutes, and when its link with the hub is back (a file that could not be handed back while
-  the hub was away is handed back then). `done` declares the run done with the proofs it has
-  (409 unless `needs-proof` or `needs-input`).
+- `check` looks at the artifacts again (409 unless `needs-proof`); the desk also does so every
+  two minutes, and when its link with the hub is back (a file that could not be handed back while
+  the hub was away is handed back then). A run counts what its agent's report names beyond the
+  kinds asked for too (a pull request that is not closed, the files, a link), when they hold.
+- `done` accepts the run (unit S22: "Accept"; 409 unless `needs-proof` or `needs-input`). The body
+  may give one artifact: `link` (http or https) or `fileId` (a file uploaded first with `POST
+  /api/files`; 422 when it is not at the hub); not both (400). It takes the place of any artifact
+  of its kind that had not held. With at least one artifact then holding, the run is `done` with
+  them (a kind asked for that still does not hold is accepted so); with none, 422 and the run waits
+  as it was.
 - A run's `usage` is what it measured: `workMs`, the time the agent spent working (each turn from
   the moment the desk handed it over until it ended or was stopped, added up; time waiting for me
   is not in it), `turns` (the turns handed to the agent), and `tokensIn` and `tokensOut`, the
@@ -338,8 +372,8 @@ show which are missing), `done`, `failed` (its `error` says why) or `stopped`.
   text, about }` (`by`: me): `message` (what I said while it worked, or to start a failed or
   stopped run again; `about` null), `answer` (what I said while it waited for input; `about` is
   its question, whole), `allow` and `refuse` (`text` ""; `about` what was asked for, one line for
-  each thing: the tool and its input), `by-hand` (done by hand; `text` ""; `about` the proofs that
-  had not held, one a line, or null), `stop` (`text` "", `about` null). `text` and `about` keep
+  each thing: the tool and its input), `by-hand` (accepted; `text` ""; `about` the link or the
+  file's name given, else the kinds asked for that had not held, one a line, or null), `stop` (`text` "", `about` null). `text` and `about` keep
   20,000 characters at most (longer is cut, with " …" at the end); a run keeps 500 inputs at most
   (later ones are dropped, and the result says `inputsCut: true`). A run started again after it
   failed or was stopped keeps its inputs and adds to them. The agent's own words are not kept
