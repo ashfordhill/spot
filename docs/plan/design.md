@@ -476,7 +476,12 @@ The scripted agent has two ways (S18), `fakeAgent({ acted })`:
   - A later turn, 3 to 7 lines, answers what began it, then works on and is done: "Using <answer>."
     after an answer; "Noted: <message>." and an Edit and test run carrying it out after a message;
     the refused tool run, with its output, after an allow; something else after a refusal (its
-    summary says what was left out); after a failure or a stop it picks up where it was.
+    summary says what was left out); after a failure or a stop it picks up where it was ("Carry
+    on." alone needs nothing more; "Carry on, and <more>" takes in the more, S25).
+  - What it remembers of its sessions it keeps in `<SPOT_HOME>/scripted-sessions.json` (S25;
+    `fakeAgent({ keep })`, which the desk gives): a desk started again carries each on as a real
+    agent carries on its own, and a turn the desk's closing cut off picks up where it was. Without
+    the file (every test) it remembers them only while the desk runs.
   - A message said while it works is taken in after the line it is saying; a first turn carries it
     out once it has said what it will change. One ending in "?" is answered at once: what it has
     read and changed (the files it named), where it is, what is left.

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, isAbsolute, join } from "node:path";
 import { ALLOWED_TEXT, REFUSED_TEXT } from "../runs.ts";
 import {
@@ -106,6 +106,12 @@ export type FakeOptions = {
   acted?: boolean;
   /** A held run's time between its slow lines in the acted way (20 s). */
   holdMs?: number;
+  /**
+   * A file where it keeps what it remembers of its sessions (unit S25), so that a desk started
+   * again carries them on, as a real agent carries on its own: the desk gives `<home>/
+   * scripted-sessions.json`. None: it remembers them only while the desk runs (the tests).
+   */
+  keep?: string;
 };
 
 /** How a turn of the acted way ended: what the next turn answers. */
@@ -217,7 +223,16 @@ export function fakeAgent(options: FakeOptions = {}): FakeAgent {
   /** The time between its lines now. */
   const delay = () => paced ?? own;
   const holdMs = options.holdMs ?? HOLD_MS;
-  const sessions = new Map<string, Memory>();
+  const sessions = new Map<string, Memory>(recalled(options.keep));
+  /** Keeps what it remembers, when it has a file to keep it in. */
+  const keepAll = () => {
+    if (!options.keep) return;
+    try {
+      writeFileSync(options.keep, JSON.stringify([...sessions]));
+    } catch {
+      // Not kept: a desk started again has forgotten, as it would have before.
+    }
+  };
   let live = 0;
 
   return {
@@ -257,6 +272,7 @@ export function fakeAgent(options: FakeOptions = {}): FakeAgent {
       const turnIndex = mem.turns;
       mem.turns += 1;
       mem.cost = Math.round((mem.cost + 0.01) * 100) / 100;
+      keepAll();
 
       let stopped = false;
       /** This turn has given its end (or begun to hold, in the acted way). */
@@ -354,6 +370,7 @@ export function fakeAgent(options: FakeOptions = {}): FakeAgent {
         } finally {
           if (timer) clearTimeout(timer);
           live -= 1;
+          keepAll();
         }
       }
 
@@ -462,6 +479,9 @@ export function fakeAgent(options: FakeOptions = {}): FakeAgent {
           const mark = turnMark === "deny" && start.allow.includes(refusal.tool) ? null : turnMark;
           const lead =
             turnIndex === 0 ? firstLead(acting, mark, turnWords) : laterLead(acting, start.prompt);
+          // Under way: kept so, a turn the desk's closing cuts off is read back as lost (unit S25).
+          acting.ending = null;
+          keepAll();
           yield* sayAll(lead);
           if (stopped) return;
           settled = true;
@@ -504,10 +524,12 @@ export function fakeAgent(options: FakeOptions = {}): FakeAgent {
           ending.before?.();
           acting.ending = ending.ending;
           over = true;
+          keepAll();
           yield end(ending.finalText, ending.more);
         } finally {
           if (timer) clearTimeout(timer);
           live -= 1;
+          keepAll();
         }
       }
 
@@ -519,6 +541,7 @@ export function fakeAgent(options: FakeOptions = {}): FakeAgent {
         },
         stop() {
           if (acted && !over && mem.acting) mem.acting.ending = "stopped";
+          keepAll();
           stopped = true;
           if (timer) clearTimeout(timer);
           timer = null;
@@ -530,6 +553,24 @@ export function fakeAgent(options: FakeOptions = {}): FakeAgent {
       };
     },
   };
+}
+
+/**
+ * The sessions kept in `file` (unit S25); none when there is no file or it cannot be read. A turn
+ * that had not ended when they were kept was cut off by the desk closing: it picks up where it was.
+ */
+function recalled(file: string | undefined): [string, Memory][] {
+  if (!file) return [];
+  try {
+    const kept = JSON.parse(readFileSync(file, "utf8")) as [string, Memory][];
+    if (!Array.isArray(kept)) return [];
+    for (const [, memory] of kept) {
+      if (memory.acting && memory.acting.ending === null) memory.acting.ending = "lost";
+    }
+    return kept;
+  } catch {
+    return [];
+  }
 }
 
 function lastLine(text: string): string {

@@ -538,8 +538,14 @@ export function failReason(plan: Plan): string {
 /** "Noted: …": a message taken in, up to 120 characters. */
 export const noted = (message: string): string => `Noted: ${ending(message, 120)}`;
 
-/** "Using …": an answer taken, up to 120 characters. */
-export const using = (answer: string): string => `Using ${lowerFirst(ending(answer, 120))}`;
+/**
+ * An answer taken, up to 120 characters: "Using …" for a choice ("Main."); "Will do: …" for one
+ * that tells it what to do ("Rename both …", unit S25), which "Using" would make nonsense of.
+ */
+export const using = (answer: string): string =>
+  IMPERATIVE.test(answer.trim())
+    ? `Will do: ${lowerFirst(ending(answer, 120))}`
+    : `Using ${lowerFirst(ending(answer, 120))}`;
 
 /** Whether a message asks it something. */
 export const asks = (message: string): boolean => message.trim().endsWith("?");

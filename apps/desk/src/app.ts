@@ -67,7 +67,10 @@ const isPaced = (adapter: AgentAdapter): adapter is FakeAgent =>
 export const defaultWebDist = fileURLToPath(new URL("../../web/dist", import.meta.url));
 
 export type DeskOptions = {
-  /** The home folder: `config.json`, `desk.db`, `tasks/`, `plugins/`. */
+  /**
+   * The home folder: `config.json`, `desk.db`, `tasks/`, `plugins/`; with the scripted agent,
+   * `scripted-sessions.json` (unit S25).
+   */
   home: string;
   /** The built screens, served at `/` when the folder exists. Default: `apps/web/dist`. */
   webDist?: string;
@@ -120,7 +123,10 @@ export async function buildDesk(options: DeskOptions): Promise<FastifyInstance> 
   const mirror = new Mirror();
   let link: HubLink | null = null;
   let joining = false;
-  const agents = new AgentRegistry([...builtInAgents(), ...(options.agents ?? [])]);
+  const agents = new AgentRegistry([
+    ...builtInAgents(process.env, home),
+    ...(options.agents ?? []),
+  ]);
   const checker = options.proofs ?? deskChecker(home);
 
   // ── what the screens are told ─────────────────────────────────────────────

@@ -173,6 +173,9 @@ describe("what it says of what it was told", () => {
     expect(noted("use the staging bucket instead")).toBe("Noted: use the staging bucket instead.");
     expect(using("Main.")).toBe("Using main.");
     expect(using("GET first")).toBe("Using GET first.");
+    expect(using("Rename both, and change shop-web in the same pull request.")).toBe(
+      "Will do: rename both, and change shop-web in the same pull request.",
+    );
     const long = "a ".repeat(90);
     expect(noted(long).length).toBeLessThanOrEqual("Noted: ".length + 120);
     expect(clip("one two three four", 10)).toBe("one two…");

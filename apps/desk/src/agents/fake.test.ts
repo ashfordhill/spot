@@ -389,6 +389,49 @@ describe("the acted way's later turns", () => {
     );
   });
 
+  describe("a desk started again, with its sessions kept (unit S25)", () => {
+    let folder = "";
+    beforeEach(() => {
+      folder = mkdtempSync(join(tmpdir(), "spot-scripted-"));
+    });
+    afterEach(() => rmSync(folder, { recursive: true, force: true }));
+
+    it("carries on a refusal it was allowed, as before it stopped", async () => {
+      const keep = join(folder, "scripted-sessions.json");
+      const first = await turn(acted({ keep }), { model: "deny" });
+      const [refused] = first.end.denied;
+      if (!refused) throw new Error("Nothing was refused.");
+      const again = acted({ keep });
+      const next = await turn(again, {
+        prompt: ALLOWED_TEXT,
+        resume: first.id,
+        allow: [refused.tool],
+      });
+      expect(next.lines.slice(0, 2)).toEqual([
+        "text: Thank you. Running it now.",
+        `tool: ${refused.tool} ${refused.input}`,
+      ]);
+      expect(next.lines.join("\n")).not.toMatch(/Noted: You may use it now/);
+      expect(next.end.finalText).toContain("SPOT: done");
+    });
+
+    it("picks up a turn the desk's closing cut off where it was", async () => {
+      const keep = join(folder, "scripted-sessions.json");
+      const session = acted({ keep, delayMs: 5 }).start(options({ model: "hold" }));
+      const events: AgentEvent[] = [];
+      for await (const event of session.events) {
+        events.push(event);
+        if (said(events).length === 3) break;
+      }
+      const again = acted({ keep });
+      session.stop();
+      const next = await turn(again, { prompt: "Carry on.", resume: sessionOf(events) });
+      expect(next.lines[0]).toBe("text: Picking up where I was.");
+      expect(next.lines.join("\n")).not.toMatch(/Noted: Carry on|src\/carry/);
+      expect(next.end.finalText).toContain("SPOT: done");
+    });
+  });
+
   it("carries on a session it never saw (the desk started again)", async () => {
     const next = await turn(acted(), { prompt: "Go on.", resume: "fake-gone" });
     expect(next.lines[0]).toBe("text: Picking up where I was.");

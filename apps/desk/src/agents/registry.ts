@@ -1,3 +1,4 @@
+import { join } from "node:path";
 import type { AgentInfo } from "@spot/core";
 import { HttpError } from "../errors.ts";
 import { claudeCode } from "./claude-code.ts";
@@ -20,9 +21,20 @@ import type { AgentAdapter } from "./types.ts";
 const scriptedAgentWanted = (env: NodeJS.ProcessEnv = process.env): boolean =>
   env.SPOT_SCRIPTED_AGENT === "1" || env.SPOT_FAKE_AGENT === "1";
 
-export function builtInAgents(env: NodeJS.ProcessEnv = process.env): AgentAdapter[] {
-  const scripted = fakeAgent({ acted: env.SPOT_SCRIPTED_ACTING === "1" });
-  return [claudeCode(), codex(), ...(scriptedAgentWanted(env) ? [scripted] : [])];
+/**
+ * `home`: the desk's home, where the scripted agent keeps what it remembers of its sessions (unit
+ * S25: a desk started again carries them on).
+ */
+export function builtInAgents(
+  env: NodeJS.ProcessEnv = process.env,
+  home: string | null = null,
+): AgentAdapter[] {
+  const scripted = () =>
+    fakeAgent({
+      acted: env.SPOT_SCRIPTED_ACTING === "1",
+      ...(home ? { keep: join(home, "scripted-sessions.json") } : {}),
+    });
+  return [claudeCode(), codex(), ...(scriptedAgentWanted(env) ? [scripted()] : [])];
 }
 
 export class AgentRegistry {
