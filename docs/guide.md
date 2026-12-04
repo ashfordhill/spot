@@ -113,7 +113,8 @@ can open the same receipt from Sent. It
 says which agent and model did it, the time the agent worked (time spent waiting for you is not
 in it), the time from start to end, the turns, the tokens in and out, each proof with a check or a
 cross, each file handed back (press it to open it) and the cost. A "-" is something the agent did
-not report (Codex gives no cost). Once the run has ended, the person who ran it can write the
+not report (Codex gives no cost). A time under a second reads "<1 s"; a cost under half a cent
+(a short run of a small model) reads "<$0.01". Once the run has ended, the person who ran it can write the
 sender one line at the bottom of it ("A line for …", Enter or the arrow; the edit tile changes
 it); the sender reads it under "from …".
 
@@ -121,11 +122,14 @@ it); the sender reads it under "from …".
 
 **Passing a task on.** A task in your inbox that someone else should do can be passed on instead
 of run or sent back: it stays the sender's, only who has it changes. Drag its card with the mouse:
-the bar says "pass to" and shows the faces of everyone who may get it (not you, not its sender);
-drop the card on one. Or open it and press the forward arrow, then
-a face. The card leaves your inbox at once and lands in theirs; if the hub says no, it comes back
+right after "Inbox", the bar says "pass to" and shows the faces of everyone who may get it (not
+you, not its sender), each named under it; drop the card on one (it lights as the card comes over
+it). Or open it and press the forward arrow, then a face (on a narrow window this is the easier
+way). The card leaves your inbox at once and lands in theirs; if the hub says no, it comes back
 with the hub's words above the cards. Nothing is asked, and there is no undo: the person who got it
-can pass it back. Who passed a task on shows wherever it does: "via" and their faces in the box,
+can pass it back. A run you made of it before (one that failed, then was sent back and revised)
+stays yours: the next person does not see its receipt, your note or the files you handed back.
+Who passed a task on shows wherever it does: "via" and their faces in the box,
 and a small forward arrow (its tooltip names them) on the inbox card and on the sender's card in
 Sent, which shows the person it is with now.
 

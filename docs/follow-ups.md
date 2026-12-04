@@ -175,6 +175,8 @@ every example's receipt says "Worked 0 s" and "Start to end 0 s" (`.docs/visual/
 It is what was measured. A demo started with `SPOT_FAKE_DELAY=1000` shows seconds; the examples
 could also be given a delay of their own, which would make `pnpm demo` slower to fill.
 
+Done in unit S14: a time under a second reads "<1 s".
+
 ## 20. A stopped turn reports no tokens
 
 A turn that is stopped never gives its `turn-end`, so the tokens it used are not counted (Claude
@@ -187,6 +189,9 @@ At 1100×700 the receipt is below the fold of a run's right column (the column s
 sender's box it is under the prompt, the prompt as run and the summary, so the box's middle scrolls
 to it. Nothing is cut; the owner may want the receipt higher (above the Prompt slip) or the box
 wider.
+
+Unit S14: the run's right column is as wide as the receipt (360px) where the window has room, so
+at 1440×900 only a long run's Summary is under the fold; at 1100×700 the column still scrolls.
 
 ## 22. The stamp beside a narrow card's facts
 
@@ -228,9 +233,48 @@ on that desk. So does a run of it from before it was sent back and revised; a fa
 still counts on the passer's Dashboard spot (the spot counts a failed run unless its task is sent
 back, and a revised task waits again: the same before S13).
 
+Done in unit S14 for the spot (a failed run counts only while its task stands failed with me) and
+for what the next person could read (a pass clears the earlier run's result, prompt and cost). The
+ask transcript and the downloaded attachments stay on the passer's desk, as before.
+
 ## 28. "Why?" on a long prompt (unit S13)
 
 The row of faces keeps the height of the slot it replaces, so the box and its buttons stay put
 when "Pass it on" is pressed. "Why?" (from before S13) takes the prompt slot's least height
 instead: when the prompt is longer than that, the box gets shorter as ✕ is pressed and ✕ moves up
 from under the pointer. The same few lines would keep it put.
+
+# Found in unit S14 (review of the receipt, the stamp and passing on)
+
+## 29. Claude Code without `modelUsage`, again
+
+Follow-up 23, confirmed by reading `agents/claude-code.ts`: the fallback count lives in one process,
+so after a resume a run's tokens go down to that turn's (`runs.ts` keeps the last numbers given).
+The fix: have the adapter report the fallback as one turn's numbers and let `runs.ts` add those up,
+or give the adapter the run's totals so far. Only matters for a Claude Code that has no
+`modelUsage`; 2.1.332 has it.
+
+## 30. A stored task that does not fit the schema
+
+`readTask` (`apps/hub/src/store.ts`) gives back the raw row when the schema refuses it (a title over
+120 characters written by hand, say). Such a row has no `via` default, and passing it answers 500.
+Normal rows from before S12 and S13 read fine. Either refuse such rows with a clear error or fill
+the defaults before checking.
+
+## 31. A failed task's reason in the sender's box
+
+The sender's box on a failed task shows the receipt (what it took) but not why it failed: that is
+on the card's second line and in the receiver's log only. The box could show the `failed` event's
+text in a red-edged slip above the receipt, as the run's screen shows `run.error`.
+
+## 32. Names in the "pass to" row
+
+The faces in the bar are named under them (a `title` does not show while a card is dragged); a name
+longer than about ten characters ends in "…" there ("Maximili…"). Two lines, as the box's row has
+them, would make the row taller than the bar: it overhangs the bar now by 8px each side.
+
+## 33. The box's receipt is narrower than its slots
+
+In the sender's box the receipt keeps its 360px and stands in the middle, under slots as wide as
+the box (514px). Wide, its labels and numbers would be far apart; as it is, it reads as a slip of
+its own. Left as the redesign drew it.

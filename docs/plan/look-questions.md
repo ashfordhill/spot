@@ -53,3 +53,18 @@ is the agent chosen; the examples would still run and answer as now.
 | ![](../../.docs/visual/2026-12-03-question-scripted-agent-a.png) | ![](../../.docs/visual/2026-12-03-question-scripted-agent-b.png) |
 
 One word: **shown** or **hidden**.
+
+## 5. The Done badge, or a Done stamp (unit S14)
+
+You liked "a big 'DONE' rubber stamp" that "lands on the card". The redesign made it a small
+status badge: a mint pill saying "Done" beside the receipt's cost and at the end of a done card's
+facts ("Not done" in red while a proof is awaited). The other way is a stamp drawn in the
+redesign's own green and type: larger, its outline doubled, turned a few degrees. It is drawn in
+the mock only (screens 37 and 38 of `design/mockup.html`); on a narrow card it takes room from the
+facts, as B shows.
+
+| As it is: the badge | A stamp, larger and turned |
+| --- | --- |
+| ![](../../.docs/visual/2026-12-03-question-stamp-a.png) | ![](../../.docs/visual/2026-12-03-question-stamp-b.png) |
+
+One word: **badge** or **stamp**.

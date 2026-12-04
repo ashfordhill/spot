@@ -14,6 +14,21 @@ What changed for each thing you said (units S10 and S11; pictures in `.docs/visu
 - The page used: the bar spans the page and stays put from screen to screen; the inbox and Settings fill the page (Settings in three columns on a wide window); the lanes fill it, keep their cards whole on a small window, and long names give way. `2026-12-03-s11-settings-1920.png`
 - No clutter: nothing else was added: no search, filters, sort or new settings. The demo's scripted agent shows among your agents (hide it? question 15). `2026-12-03-question-scripted-agent-a.png`
 
+### The receipt, the stamp, passing on
+
+Units S12 and S13, then the redesign; reviewed by use in unit S14 (`plan/look-review-3.md`).
+
+- The receipt: on Ash's Dashboard open a finished run ("Write the release notes for 3.1"): under the prompt, what the agent took (worked, start to end, turns, tokens in and out, files, cost), with a line to write to the sender; on Bob's Sent a finished card opens the same receipt with that line. `2026-12-03-s14-run-receipt.png`
+- The stamp: a green Done badge by the cost of a done run and on done cards in Large; "Merge the docs for the export job" waits for a proof with a red Not done, and its check button (done by hand) brings Done, once. A big turned stamp instead? Question 5. `2026-12-03-s14-not-done.png`
+- Passing on: drag "Bump the SDK to 4.2" in Ash's inbox onto a face that shows right after "Inbox", or open it and press the forward arrow, then a face; Mo's Sent card would follow, and the box says "via" with the faces of who passed it. `2026-12-03-s14-inbox-drag.png`
+
+Tried with real agents (S14, by mouse, a task making `hello-spot.txt` in a folder under /tmp and
+handing it back): Claude Code 2.1.332 with haiku: worked 4 s, start to end 4 s, 1 turn, 49,223
+tokens in, 495 out, $0.0034 (shown "<$0.01"), the file named; Codex 0.173.0, its default model:
+29 s, 1 turn, 149,358 in, 903 out, no cost and no model (Codex gives neither), the file named. The
+sender saw the same receipt both times. Not tried with real agents since the receipt came: a run
+of several turns (a question, a permission), one that fails or is stopped, one with a pull request.
+
 ## Start it
 
     pnpm demo

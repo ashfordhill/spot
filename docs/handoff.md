@@ -1105,3 +1105,76 @@ For the next person (S14)
 - The shared tokens live in `design/tokens.css`. The offline mock illustrates the layouts, and the plugin stylesheet serves the same tokens. Removed the three custom font packages and the mock's font files.
 - Checked with Node 24. `pnpm check` passed all 541 unit tests, `pnpm test:e2e` passed all 25 Chromium cases, and the web production build passed. Clicked through review, folder selection, asking an agent, compose, board views, run receipts, and Settings. Checked compact layouts at 390px and 420px. Screenshots are in the December 3 visual record.
 - Future UI work should follow the revised screen guidance in `docs/plan/design.md` and `design/mockup.html`. Older unit briefs and handoffs describe the previous appearance.
+
+## 2026-12-03 · S14: review of the receipt, the stamp and passing on, in the redesigned workspace
+
+What changed
+- The hub, desk and core (`63a37f0`): a pass sets `result`, `runPrompt` and `costUsd` to null (after
+  a failed run, a send-back and a revise, the next person could read the earlier receiver's note to
+  the sender, the prompt they ran and the files they handed back); the Dashboard's signal counts a
+  failed run only while its task stands failed with me (a pass lit the passer's spot for good;
+  `DeskContext.linked()` is new); a turn's time and tokens are saved as the turn ends (a desk closed
+  while the proofs were checked lost them); a note refuses every line break (U+0085, U+2028, U+2029,
+  \v, \f too). Design sections 4 and 6 and `docs/plugins.md` say so.
+- The screens and the mock (`a1270f7`): "<1 s" for a time under a second; "<$0.01" for a cost two
+  places would show as "$0.00" (`money` in `parts/ago.ts`, on the receipt, the cards and the run's
+  chip); the run's right column `clamp(290px, 25vw, 360px)`; the "pass to" faces right after the
+  screen's name, each named under it, the lit one with the focus ring and its name in the accent,
+  the row overhanging the bar by 8px each side so the bar never grows, and covering the bar's
+  heading under 700px; the box's top keeps the person and "via" in one `.whom` group that goes under
+  a long title (`Top`, `Revise`), "via" faces wrap; the inbox row's arrow right after the face
+  (`Who` puts its children before the name); the box's pass row has the caption "Pass to"; the small
+  faces lost their 2px outline; the note's field has the fields' weight. `design/mockup.html`:
+  screens 29 to 36 as the app is, 37 and 38 the stamp question.
+- `da79e3b`: the receipt's mouse test reads "<1 s".
+- Docs: `docs/plan/look-review-3.md` (every rule of S12 and S13: holds, broken, or replaced by the
+  redesign; the code review; by use; real agents; the look), question 5 in `look-questions.md`
+  (badge or stamp), design sections 8 and 12, the guide, `docs/morning.md` ("The receipt, the
+  stamp, passing on"), follow-ups 19, 21 and 27 updated and 29 to 33 added; 14 pictures in the
+  visual record.
+
+How it was checked
+- `pnpm check`: Biome clean, type checks, 545 unit tests (541 before; new: the pass clearing the run
+  before, in core and through the hub with a file and a note; the failed run's spot through
+  send-back, revise and pass; a desk closed mid-check keeping the turn's time; the note's line
+  breaks; "<1 s", "<$0.01"; the faces' names and place; the box's top; the arrow after the face; the
+  pass row's caption).
+- `pnpm test:e2e`: 25 passed (the drag test now checks the face's name and that the card under the
+  pointer does not move).
+- `pnpm --filter @spot/web build`: built.
+- By mouse in Chromium with scrollbars shown, on `pnpm demo --ports 4530,4531,4532 --home
+  /tmp/spot-s14` at 1920×1080, 1440×900, 1100×700 and 420×800, every picture looked at: a run to
+  done by mouse with its note, Bob's box the same; failed, stopped, waiting for a proof and done by
+  hand (the badge lands once, not on return or reload); the boards in Large; a pass by drag and by
+  button round a chain of three with Bob's card following live; Escape, drops on nothing, a
+  withdrawal mid-drag and at the press, two tabs; fourteen people, a 120-character title, 24-character
+  names; the bar's height and the first card's place measured unchanged during a drag at all four
+  sizes; edge scrolling at 1100. No console error, no sideways scroll.
+- Real agents, once each, by mouse, a task making `hello-spot.txt` under /tmp: Claude Code 2.1.332
+  with haiku (4 s, 1 turn, 49,223 / 495 tokens, $0.0034) and Codex 0.173.0 (29 s, 1 turn, 149,358 /
+  903, no cost, no model); both receipts the same for the sender.
+- A second agent read the S12 and S13 code for ways to read or change a task one should not, with
+  throwaway tests; its four real findings are fixed above or are follow-ups 29 and 30.
+
+Decided here
+- "<$0.01" for a cost above zero under half a cent (the brief named only "<1 s"); two places stay.
+- The faces moved: dragging to the far right was judged awkward by use (1,064px at 1440 to an
+  unnamed 32px target); right after the heading is the nearest the bar is to the cards. Names
+  under them because a `title` does not show mid-drag.
+- The lit face's ring is the focus ring (`--line`), not S13's mint, which hardly showed on the light
+  bar.
+- A pass clears the earlier run rather than hiding it per viewer; the sender loses the earlier
+  file proof's link too (the file stays its uploader's). Revise is left as it was.
+- The arrow after the sender's face, before the name, as the design's words and Sent's List have it.
+- The receipt keeps its title, though it repeats the heading (S12 lists it), and stays 360px and
+  centred in the sender's box (follow-up 33).
+
+For the next person
+- My scripts are in `/tmp/s14/` (`lib.mjs` opens Chromium with scrollbars; `a.mjs` a run by mouse,
+  `c.mjs` the proof and landing, `e.mjs` a pass chain, `f.mjs` breaking it, `g.mjs` long names,
+  `real.mjs` the real agents, `record.mjs` the record's pictures, `mock.mjs`/`mockq.mjs` the mock);
+  shots in `/tmp/s14/shots/`. `/tmp/spot-s14/shots` holds an earlier, cut-off try's pictures: not
+  mine, not used.
+- Playwright's headless Chromium hides scrollbars; `ignoreDefaultArgs: ["--hide-scrollbars"]` shows
+  them as the owner's browser does.
+- Open: question 5 (badge or stamp), follow-ups 13 to 33.

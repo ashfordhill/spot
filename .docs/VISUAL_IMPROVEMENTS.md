@@ -349,3 +349,31 @@ Sent with a passed task: Priya's face and the forward arrow, still in Waiting.
 ![Settings](visual/2026-12-03-workspace-settings.png)
 
 ![Compact Inbox](visual/2026-12-03-workspace-inbox-compact.png)
+
+![Run receipt, Claude Code](visual/2026-12-03-s14-run-receipt.png)
+
+![Sent receipt and note](visual/2026-12-03-s14-sent-receipt.png)
+
+![Sent receipt, Codex](visual/2026-12-03-s14-codex-sent-receipt.png)
+
+![Run awaiting proof](visual/2026-12-03-s14-not-done.png)
+
+![Dashboard badges](visual/2026-12-03-s14-dashboard.png)
+
+![Inbox, passing by dragging](visual/2026-12-03-s14-inbox-drag.png)
+
+![Task box, pass to](visual/2026-12-03-s14-box-pass.png)
+
+![Task box, via](visual/2026-12-03-s14-box-via.png)
+
+![Sent, passed tasks](visual/2026-12-03-s14-sent.png)
+
+![Compact Inbox, passing by dragging](visual/2026-12-03-s14-compact-drag.png)
+
+![Compact run receipt](visual/2026-12-03-s14-compact-receipt.png)
+
+![Mock, passing by dragging](visual/2026-12-03-s14-mock-drag.png)
+
+![Question: Done badge](visual/2026-12-03-question-stamp-a.png)
+
+![Question: Done stamp](visual/2026-12-03-question-stamp-b.png)

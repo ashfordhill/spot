@@ -814,3 +814,15 @@ What was done (sections 4 to 8 and 10 say the whole of it):
 - Who passed it: "via" and small faces in every box; the forward arrow on the inbox card and on
   Sent's cards, which show the person it is with now.
 - The examples: Mo sent "Bump the SDK to 4.2" to Priya, who passed it on to Ash.
+
+Looked at again in the redesigned workspace (unit S14, `docs/plan/look-review-3.md`), by use at
+1920×1080, 1440×900, 1100×700 and 420×800 and with Claude Code and Codex:
+
+- A pass no longer hands the next person what an earlier run of the one who passed it left (its
+  result with their note and files, its prompt, its cost); a failed run no longer lights the
+  Dashboard's spot once its task has moved on; a turn's time survives the desk closing mid-check.
+- The receipt says "<1 s" and "<$0.01" rather than "0 s" and "$0.00"; a run's right column is as
+  wide as the receipt where there is room.
+- The faces to drop a card on stand right after the screen's name, named, the one under the card
+  with the focus ring; the box's top keeps the person and "via" together under a long title.
+- The big stamp the owner liked, or the redesign's badge: question 5 in `look-questions.md`.
