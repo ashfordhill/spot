@@ -192,7 +192,7 @@ test("the Dashboard in its three views: a run opens from a card, a square and a 
     "aria-pressed",
     "true",
   );
-  for (const lane of ["Todo", "Running", "Done"]) {
+  for (const lane of ["Todo", "Running", "In review", "Done"]) {
     await expect(ash.getByRole("region", { name: lane, exact: true })).toBeVisible();
   }
   const finished = ash.getByRole("region", { name: "Todo" });
@@ -261,10 +261,12 @@ test("a pull request to be merged: the yellow row; MERGED and 'check again' make
   await run(title);
 
   await ash.getByRole("link", { name: "Dashboard" }).click();
-  await expect(card(ash, title).getByRole("img", { name: "needs proof" })).toBeVisible();
+  await expect(card(ash, title).getByRole("img", { name: "needs an artifact" })).toBeVisible();
   // Bob's running card has the small spot: the run needs Ash.
   await bob.getByRole("link", { name: "Sent" }).click();
-  await expect(card(bob, title).getByRole("img", { name: "running: needs proof" })).toBeVisible();
+  await expect(
+    card(bob, title).getByRole("img", { name: "running: needs an artifact" }),
+  ).toBeVisible();
 
   await openRun(title);
   const row = ash.locator(".side .proofrow", { hasText: "merged" });
@@ -321,7 +323,7 @@ test("a task sent back is revised and sent again, and is in the inbox again", as
   await expect(ash.locator(".task.empty").getByText("No tasks")).toBeVisible();
 });
 
-test("a done task opened from Sent shows the summary, the proof chip and the prompt as run", async () => {
+test("a done task opened from Sent shows the summary, the artifact's chip and the prompt as run", async () => {
   const title = "Add the health endpoint";
   await compose(bob, {
     to: "Ash",

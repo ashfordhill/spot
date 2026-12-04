@@ -7,8 +7,8 @@ import { card, chooseFolder, compose, open } from "./helpers.ts";
  * agent. A done run's screen has the Receipt button among its chips; it opens the receipt over the
  * screen: its numbers, Done, and what the agent was given. Ash writes Bob a line on it; Bob opens
  * the task on Sent, then its receipt, and sees the same with the line. A run with [noproof] waits
- * for an artifact (no "Not done" since unit S21); done by hand, the button comes and the receipt
- * says Done. A run with a question answered, a
+ * for an artifact (no "Not done" since unit S21); accepted by hand with a link (unit S22), the
+ * button comes and the receipt says Done. A run with a question answered, a
  * message said and a permission allowed: both people see those three under the prompt, and the
  * desk's JSON holds them. Each test leaves Ash's inbox empty, no run of Ash's waiting for her, and
  * nothing of Bob's sent back.
@@ -137,7 +137,7 @@ test("a done run: the Receipt button opens its numbers and Done; a line for the 
   await expect(look).toBeHidden();
 });
 
-test("a run with [noproof] waits for an artifact, with no Not done; done by hand, the button comes and its receipt says Done", async () => {
+test("a run with [noproof] waits for an artifact, with no Not done; accepted with a link, the button comes and its receipt says Done", async () => {
   const title = "Hand back the on-call notes";
   await compose(bob, {
     to: "Ash",
@@ -149,23 +149,29 @@ test("a run with [noproof] waits for an artifact, with no Not done; done by hand
   await runAndOpen(title);
 
   // Unit S21: the tile says it waits for an artifact; no "Not done" badge anywhere.
-  await expect(ash.locator(".bar").getByRole("img", { name: "needs proof" })).toBeVisible();
-  await expect(ash.getByRole("button", { name: "Done by hand" })).toBeVisible();
+  await expect(ash.locator(".bar").getByRole("img", { name: "needs an artifact" })).toBeVisible();
+  // Nothing holds: Accept is off until a link (or a file) is given (unit S22).
+  await expect(ash.getByRole("button", { name: "Accept" })).toBeDisabled();
   await expect(ash.getByRole("img", { name: "Not done", exact: true })).toHaveCount(0);
   await expect(ash.getByRole("button", { name: "Receipt", exact: true })).toHaveCount(0);
 
   // Bob's card: running, with the small spot (it needs Ash); no badge.
   await bob.getByRole("link", { name: "Sent" }).click();
-  await expect(card(bob, title).getByRole("img", { name: "running: needs proof" })).toBeVisible();
+  await expect(
+    card(bob, title).getByRole("img", { name: "running: needs an artifact" }),
+  ).toBeVisible();
   await expect(card(bob, title).locator(".badge")).toHaveCount(0);
 
-  await ash.getByRole("button", { name: "Done by hand" }).click();
+  // The file asked for did not come: a link holds in its place, and the run is accepted.
+  const link = "https://wiki.example.test/on-call";
+  await ash.getByLabel("A link that shows the work").fill(link);
+  await ash.getByRole("button", { name: "Accept" }).click();
   const box = await openReceipt(ash);
   await expect(box.getByRole("img", { name: "Done", exact: true })).toBeVisible();
-  // Accepted by hand: the proof that had not held.
+  // Accepted by hand, with the link given.
   const last = given(box).last();
   await expect(last.locator(".kind")).toHaveText("Accepted by hand");
-  await expect(last.locator(".words")).toHaveText("a file handed back");
+  await expect(last.locator(".words")).toHaveText(link);
   await box.getByRole("button", { name: "Close" }).click();
   await expect(box).toBeHidden();
   await expect(card(bob, title).getByRole("img", { name: "Done", exact: true })).toBeVisible();

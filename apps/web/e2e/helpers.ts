@@ -19,6 +19,8 @@ export type Draft = {
   prompt?: string;
   proof?: string;
   file?: string;
+  /** Review before done (unit S22): the switch under The Definition of Done. */
+  review?: boolean;
 };
 
 /** Writes a task in the compose box and sends it. */
@@ -34,6 +36,11 @@ export async function compose(page: Page, draft: Draft) {
   await box.getByLabel("The Definition of Done").fill(draft.done);
   if (draft.proof) await box.getByRole("button", { name: draft.proof, exact: true }).click();
   if (draft.prompt) await box.getByLabel("Prompt").fill(draft.prompt);
+  if (draft.review) {
+    const review = box.getByRole("switch", { name: "Review before done" });
+    await review.click();
+    await expect(review).toHaveAttribute("aria-checked", "true");
+  }
   if (draft.file) {
     const chooser = page.waitForEvent("filechooser");
     await box.getByRole("button", { name: "Add files" }).click();
