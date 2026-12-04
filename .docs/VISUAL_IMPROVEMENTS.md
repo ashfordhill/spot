@@ -523,3 +523,11 @@ Sent with a passed task: Priya's face and the forward arrow, still in Waiting.
 ![Dark: the receipt, from the sender's side](visual/2026-12-03-s17-receipt-sender.png)
 
 ![Dark: the receipt at 420×800](visual/2026-12-03-s17-receipt-420.png)
+
+## 2026-12-04
+
+![Dark: the running example after two things said to it](visual/2026-12-04-s18-running.png)
+
+![Dark: the full trail's receipt](visual/2026-12-04-s18-receipt.png)
+
+![Dark: the ask panel answering "what is unclear here?"](visual/2026-12-04-s18-ask.png)

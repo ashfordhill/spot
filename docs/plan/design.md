@@ -287,6 +287,7 @@ Errors are `{ error: string }`. All bodies are JSON unless noted.
 | `PATCH /api/settings` | part of `Settings` | `Settings` |
 | `GET /api/folders?under=<path>` | | `{ path, parent, folders: string[] }`: the folders inside `under` (default: the home folder), hidden ones left out, for the folder picker |
 | `GET /api/agents` | | `{ id, name, ok, version, reason, models }[]` |
+| `PUT /api/agents/fake/delay` | `{ ms: number \| null }` (0 to 60000) | 204: the scripted agent's time between lines from now on; `null` gives it back its own (S18; the examples' seeding uses it). 404 when the desk has no scripted agent |
 | `GET /api/plugins` | | `PluginInfo[]` |
 | `POST /api/plugins` | `{ path }` | `PluginInfo` |
 | `PATCH /api/plugins/:id` | `{ enabled }` | `PluginInfo` |
@@ -307,7 +308,8 @@ type Run = {
   inputs: Input[];                                  // what the person gave the agent, in order (S17)
   startedAt: string; endedAt: string | null;
 };
-type LogLine = { seq: number; at: string; kind: "agent" | "tool" | "me" | "note" | "ask" | "error"; text: string };
+type LogLine = { seq: number; at: string; kind: "agent" | "tool" | "out" | "me" | "note" | "ask" | "error"; text: string };
+// out: what the tool just used gave back, drawn under its tool line (S18; only the scripted agent's acted way gives it)
 type AskLine = { seq: number; at: string; who: "me" | "agent"; text: string; open: boolean };  // open: still being written
 type Settings = { agent: string; model: string | null; permission: Permission; folders: string[];
   plugins: { path: string; enabled: boolean }[] };
@@ -336,6 +338,7 @@ type AgentEvent =
   | { type: "session"; id: string; model: string | null }
   | { type: "text"; text: string }                    // the agent's own words
   | { type: "tool"; text: string }                    // one line: the tool and what it was given
+  | { type: "out"; text: string }                     // what that tool gave back (S18); logged as "out"
   | { type: "turn-end"; finalText: string; denied: { tool: string; input: string }[];
       costUsd: number | null; tokensIn: number | null; tokensOut: number | null; error: string | null };
 interface AgentSession {
@@ -361,6 +364,38 @@ requests from `<SPOT_HOME>/fake-pr-state`). Details are in the brief for unit S3
 (`"model": "hold"`), leaving the prompt as written (S11); its summary is The Definition of Done's
 text. Several marks give one to each turn, in the order written, then the turns are done (S17:
 `[ask] [fail] [deny]`, or the model `"ask,fail,deny"`).
+
+The scripted agent has two ways (S18), `fakeAgent({ acted })`:
+
+- **Plain** (the default; every test): short, fixed and fast, 30 ms between lines, as above.
+- **Acted** (`acted: true`; the registry gives it when `SPOT_SCRIPTED_ACTING=1`, which only
+  `tools/demo.mjs` sets, for both desks): it acts like an agent at work, its lines 350 ms apart
+  (`SPOT_FAKE_DELAY` still wins). Every line is made from what it was given (the title, the prompt,
+  The Definition of Done, the proofs, the folder's name, what the person typed) and a seed from the
+  title, so the same task always gives the same lines. The words are pure functions in
+  `apps/desk/src/agents/acting.ts`.
+  - A first turn, 8 to 14 lines: it restates the job; looks around (`Read README.md`,
+    `Grep "<word>"`, `Read src/<name>.ts`, with an `out` line under some); says what it will change;
+    works (`Edit`, `Write`, `Bash pnpm test` with "12 passed" or "1 failed: <test>", then another
+    Edit); and ends as its mark says, in words that fit: `[ask]` asks one of four questions chosen
+    by the seed (which branch; keep the old way behind a flag; which of two files its lines named;
+    may it change a failing test), `[deny]` is refused the push, publish or write outside the folder
+    its last step needs, `[fail]` says "The tests cannot pass: "<test>" expects …". A done turn ends
+    with a closing sentence, then the report and the proofs asked for.
+  - A later turn, 3 to 7 lines, answers what began it, then works on and is done: "Using <answer>."
+    after an answer; "Noted: <message>." and an Edit and test run carrying it out after a message;
+    the refused tool run, with its output, after an allow; something else after a refusal (its
+    summary says what was left out); after a failure or a stop it picks up where it was.
+  - A message said while it works is taken in after the line it is saying; a first turn carries it
+    out once it has said what it will change. One ending in "?" is answered at once: what it has
+    read and changed (the files it named), where it is, what is left.
+  - `[hold]` adds a work line every 20 s (a Read, an Edit, a test run with its count, turn about),
+    up to 150 lines, then waits; it never ends until stopped.
+  - The ask panel's answer: a first line for the kind of question (what it wants, how long or how
+    hard, what is unclear, anything else), then always "Before running I would check:" and what is
+    missing (no prompt; no folder or file named in the prompt; a proof asked for the prompt does
+    not mention; a Definition of Done with no number or name to check it by; "fast", "better",
+    "clean" and the like with no measure), or "Nothing is missing that I can see."
 
 ### What a run measures
 
@@ -884,6 +919,13 @@ view reads.
   desk's person has also sent one task back and passed one on (Ash passes Mo's "Update the status
   page copy" to Priya; Bob passes Priya's "Find why the login page is slow" to Mo), so both cards
   show in the Dashboard's "Done" from the start.
+  Since S18 both desks' scripted agent acts (`SPOT_SCRIPTED_ACTING=1`, section 7), and each desk
+  has three done runs: one straight through, one with a file handed back (Ash's), and one whose
+  receipt has the full trail (the prompt run with two sentences added, a question answered, one
+  thing said while it worked, a refused push allowed: Ash's "Add rate limits to the feed API" from
+  Bob, Bob's "Retry the failed webhooks" from Ash). The failed run was told one thing first. The
+  seeding drives the desks' API as a person would, at 20 ms a line (`PUT /api/agents/fake/delay`),
+  then gives both desks back their 350 ms.
 - Tests (`pnpm test:e2e`) start a hub and two desks of their own (not the demo) on ports 4501,
   4512 and 4513 with temporary homes and the scripted agent.
 
@@ -1118,3 +1160,31 @@ What was done (sections 4 to 8 say the whole of it):
   whole window under 700px), the same for both people; "Copy as JSON" in its head.
 - The scripted agent gives each turn the next of several marks, so one test run can ask, fail and be
   refused.
+
+### The demo's agent made semi-functional, 2026-12-03 (unit S18)
+
+The owner, that evening:
+
+> "even though it's a demo I think the agent text and outputs and chatbox should be
+> semi-functional since I want to explore the whole 'reviewing the prompt that was done' thing."
+
+What was done (sections 6, 7 and 10 say the whole of it):
+
+- The scripted agent has two ways: plain, as it was, for the tests; acted, for the demo
+  (`acted: true`, `SPOT_SCRIPTED_ACTING=1`, which `tools/demo.mjs` sets for both desks).
+- The acted way's lines are made from the task and a seed from its title, 350 ms apart: the same
+  task always goes the same way.
+- A first turn restates the job, looks around, says what it will change, works and ends as its
+  mark says, with a question, refusal or failure that fits the task.
+- A later turn answers what began it ("Using …", "Noted: …", the allowed tool run, something else
+  after a refusal) and is done; a question ending in "?" gets where it is and the files it named.
+- A held run adds a work line every 20 s, up to 150, and takes in what it is told.
+- The ask panel answers the kind of question and lists "Before running I would check:" what is
+  really missing, or "Nothing is missing that I can see."; each check is a small pure function.
+- A new log kind, `out`: what a tool gave back, drawn under its tool line, dim and mono, in both
+  themes (`AgentEvent` `out`; the mock's run screen shows two).
+- `PUT /api/agents/fake/delay` sets the scripted agent's pace; the examples' seeding runs at 20 ms
+  with it and gives the desks back their 350 ms.
+- The examples, on both desks: a done run straight through, a done run with the full trail on its
+  receipt, the file handed back (kept), and every other state with acted lines; the failed run was
+  told one thing first.

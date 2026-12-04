@@ -44,10 +44,15 @@ tasks first:
   the SDK to 4.2", went to Priya first: she passed it on to Ash, so it shows "via Priya".
 - Ash's Dashboard: a run in every state: needs input, needs a permission, waiting for a proof,
   running, done, done with a file handed back (its receipt has Ash's line to Mo), failed, stopped.
-- Ash's Sent: a task sent back with a reason, two waiting, one running, one done, one failed.
+  Two more are done: one that went straight through, and "Add rate limits to the feed API", whose
+  receipt has the full trail: the prompt run with two sentences added, a question answered, one
+  thing said while it worked and a refused push allowed. The failed run was told one thing first.
+- Ash's Sent: a task sent back with a reason, two waiting, one running, two done (one is Bob's full
+  trail, "Retry the failed webhooks"), one failed.
 - Bob's desk, every state too: one task waiting in the inbox; a run in every state on the
-  Dashboard; on Sent a task sent back, one waiting, two running (one needing Ash), one done, one
-  failed, one stopped.
+  Dashboard, with a full trail of its own among the two done; on Sent a task sent back, one
+  waiting, two running (one needing Ash), two done (one is Ash's full trail), one failed, one
+  stopped.
 - On each Dashboard's "Done", a task that desk's person sent back and one they passed on: Ash sent
   Bob's "Clean up the old feature flags" back and passed Mo's "Update the status page copy" to
   Priya; Bob sent Ash's "Audit the S3 bucket rules" back and passed Priya's "Find why the login
@@ -59,6 +64,13 @@ machine. Both desks have the scripted agent for that (`SPOT_SCRIPTED_AGENT=1`), 
 agent stays Claude Code: a task you run (from the inbox, or one you send) uses your real agent, in
 a folder you choose. The examples' prompts read as written: how each run goes is given to the
 scripted agent as its model, not in the prompt.
+
+**The demo's scripted agent acts** (`SPOT_SCRIPTED_ACTING=1`, unit S18): a line every 350 ms made
+from the task and what you type, the same each time for the same task. It takes in what you say
+while it works, answers a question ending in "?" with the files it named, and lists in the ask
+panel what the task leaves unsaid. It calls no model, runs no command, sends nothing anywhere and
+changes nothing in the folder: its files are made up, all but one it hands back. To use it for a
+task of your own, choose "Scripted agent" on the task box's agent chip.
 
 | Option | Default | What |
 | --- | --- | --- |
@@ -341,7 +353,8 @@ with Ctrl+C.
 | `SPOT_PORT` | `4510` | The port. |
 | `SPOT_SCRIPTED_AGENT` | unset | `1` adds the scripted agent (below), and changes nothing else. |
 | `SPOT_FAKE_AGENT` | unset | `1` adds the scripted agent and reads pull requests from `<SPOT_HOME>/fake-pr-state` instead of asking `gh` (below). |
-| `SPOT_FAKE_DELAY` | `30` | The scripted agent's time between steps, in ms. |
+| `SPOT_FAKE_DELAY` | `30` (`350` acting) | The scripted agent's time between steps, in ms. |
+| `SPOT_SCRIPTED_ACTING` | unset | `1`: the scripted agent acts (its lines made from the task, 350 ms apart; unit S18). The demo sets it. |
 
 To try a desk without touching `~/.spot`, give it a folder of its own. Two desks on one machine
 need a port and a folder each:
@@ -526,7 +539,28 @@ model, part them with commas (`"model": "ask,fail,deny"`). Turns past the marks 
 | `[noproof]` | says it is done but hands back no proof (waiting for a proof) |
 | `[hold]` | says its two lines ("Looking at the task.", "Read README.md"), then never ends until the run is stopped; it says "Heard: …" for what it is told |
 
-`SPOT_FAKE_DELAY` is the time between its steps (30 ms). `SPOT_FAKE_AGENT=1` adds it too, and
+`SPOT_FAKE_DELAY` is the time between its steps (30 ms). This is its plain way: short and fixed,
+for the tests.
+
+**Its acted way** (unit S18), with `SPOT_SCRIPTED_ACTING=1` (the demo sets it for both desks; the
+tests do not): the same marks end the first turn, but the lines are made from the task and a seed
+from its title, 350 ms apart (`SPOT_FAKE_DELAY` still wins). A first turn restates the job, looks
+around (`Read README.md`, `Grep "<word>"`, `Read src/<name>.ts`, with what each gave back under
+it), says what it will change, works (`Edit`, `Write`, `Bash pnpm test` and its count), then ends
+as its mark says, in words that fit: `[ask]` asks one of four questions (which branch, the old way
+behind a flag, which of two files, may it change a failing test), `[deny]` is refused the push,
+publish or write its last step needs, `[fail]` names the test that cannot pass. A later turn
+answers what began it ("Using …" after an answer, "Noted: …" and the change after a message, the
+refused tool run after an allow, something else after a refusal) and is done. A message said
+while it works is carried out once it has said what it will change; one ending in "?" is answered
+at once with where it is, the files it named and what is left. `[hold]` adds a work line every
+20 s, up to 150, and takes in what it is told. Asked about a task (the ask panel), it answers the
+kind of question, then lists "Before running I would check:" what is missing (no prompt, no
+folder or file named, a proof the prompt does not mention, a Definition of Done with nothing to
+check it by, "fast" or "clean" with no measure), or "Nothing is missing that I can see."
+`PUT /api/agents/fake/delay` sets its pace for a while (the examples use it to run at 20 ms).
+
+`SPOT_FAKE_AGENT=1` adds it too, and
 then a pull request's state is read from `<SPOT_HOME>/fake-pr-state` (`OPEN` when there is none):
 write `MERGED` there to merge it. Otherwise (`SPOT_SCRIPTED_AGENT=1` too) the desk asks
 `gh pr view <address> --json state` for GitHub addresses.

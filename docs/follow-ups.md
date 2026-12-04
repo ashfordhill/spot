@@ -397,3 +397,45 @@ receipt does not hold the keyboard inside it (Tab can reach the page behind).
 The brief gives the receipt route 403 for anyone who is neither of a task's people; every other task
 route answers them 404, so as not to say the task exists. Ids are random UUIDs, so little is told,
 but the two could be made the same.
+
+## 53. Only the scripted agent gives `out` lines (unit S18)
+
+The log kind `out` (what a tool gave back) comes only from the scripted agent's acted way. Claude
+Code's stream-json has the tool results (`tool_result` blocks in `user` messages) and Codex's
+`item.completed` has a command's output; the two adapters could give their first line or two as
+`out` events, so a real run's log reads the same way.
+
+## 54. The acted agent's files come from the title, not the prompt (unit S18)
+
+Its file names (`src/<name>.ts`, its test, `docs/<name>.md`) are made from the title, so the same
+task always goes the same way. A prompt that names a file (`Split jobs/export/run.ts …`) is quoted
+in its plan line but the work still goes in `src/export-job.ts`. It could use the first path the
+prompt names, which would let an edited prompt change where the work goes.
+
+## 55. A short acted run leaves a few seconds to say something (unit S18)
+
+A done turn lasts five to ten seconds at 350 ms a line; once it ends, the run's screen has no say
+field (a done run takes nothing more). To say something while it works, open the run as soon as
+it starts and type at once, or give it a `[hold]` or `[slow]` mark. A slower pace for runs the
+person starts (`PUT /api/agents/fake/delay` already sets one) would be the plain answer.
+
+## 56. The examples answer the acted agent's questions by a fixed list (unit S18)
+
+`answerTo` in `tools/examples.mjs` gives the examples' answers for each of the four questions the
+acted way can ask. A new kind of question in `apps/desk/src/agents/acting.ts` needs an answer there
+too, or the example answers it as if it asked about the failing test.
+
+## 57. An acted session the desk has forgotten (unit S18)
+
+What the acted way remembers of a session (the files it named, where it was) is kept in the desk's
+process. After the desk starts again, a later turn of an older run begins "Picking up where I was."
+and works from what that turn's message says, which is not the task: its file names are made from
+the message instead. The desk could pass the task's message along when it resumes a session the
+agent does not know.
+
+## 58. The scripted agent's pace is the whole desk's (unit S18)
+
+`PUT /api/agents/fake/delay` paces every run of the desk's scripted agent, including one the person
+starts while the seeding runs at 20 ms. The demo prints its addresses only after the seeding has
+given the pace back, so nobody sees it, but a plugin using the route would pace them all. The pace
+could be given per run instead (an execute option), at the cost of a field in a plugin's API.
