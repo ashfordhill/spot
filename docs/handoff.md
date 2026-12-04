@@ -2061,3 +2061,63 @@ For the next person
   (follow-up 82).
 - Run Biome only through `pnpm format` and `pnpm lint`.
 - Open: follow-ups 13 to 85 (81 to 85 are mine).
+
+## 2026-12-04 · S25: S15 to S23 reviewed by use, and fixed
+
+What changed
+- The review is `docs/plan/look-review-4.md`: each thing the owner asked across the four
+  messages, with their words, done/partly/not done (all done now), the picture and what was fixed.
+- The code review of S16 to S23 (a reviewer agent, its five commits taken): a pull request holds
+  only at an http(s) address (`36a8385`); the hub sets each artifact's `ok` itself (`5d1f3ac`),
+  stamps a finish's inputs as the receiver's (`ba7fd1e`) and takes only ISO times (`d0bbde6`);
+  Accept takes only a file of mine (`c39e6cc`).
+- By use: the receiver's clock counts from the task's last start, as the sender's (`c7366af`,
+  `runClock` in `places.ts`); the demo's agent quotes whole or with "…", reads "Carry on, and …"
+  as both, never reads its marks out (`2d5a56a`), keeps its sessions in
+  `<home>/scripted-sessions.json` so an allow after a restart is not a new task (`f919c76`),
+  works on `migrations/<name>.sql` and the `Dockerfile` where the title says so, and splits a
+  clause only at punctuation before a space (`a489bee`); every refused move says why in the
+  screens' words, `moveRefusal` in `machine.ts`, used by the hub and the desk (`084971e`); the
+  quick line sends one task after another (`1a3c431`); the box's chips stay on one line
+  (`2fb9a05`); the demo's logs never put a message between a tool and its output, and quote the
+  prompt whole up to 160 characters (`c3f0798`); the ask panel's field has a placeholder and the
+  caret (`3d64768`); the Forwarded badge is tighter so a short name is whole in the light theme
+  at 1440 (`2af8429`, the mock too).
+- Records (`a329c2e`): question 6 in `look-questions.md` (the clock after an answer: from the
+  run's start or from the answer), 26 pictures `2026-12-04-s25-*.png`, the three stale S18
+  pictures replaced under their names, the morning page's "After your evening feedback" and
+  question 16, follow-ups 86 to 93.
+
+How it was checked
+- `pnpm check`: lint, types, 941 unit tests, all pass. `pnpm test:e2e`: 37 pass. `pnpm --filter
+  @spot/web build` passes.
+- My demo on 4530 to 4532 (homes `/tmp/spot-s25`, HOME `/tmp/s25/home`), by mouse with
+  Playwright: every screen of both desks dark at 1920, 1440, 1100 and 420 and light at 1440 (no
+  console error, no hand cursor); every run opened and its log read as text; S18's six tries, the
+  rules one by one, the receipt (300 lines, 120 characters, 420x800, Escape, Copy as JSON), the
+  theme switch and Tally, two tabs racing, a desk restarted mid-run, a three-person chain, 14
+  people, 520 inputs.
+- A real Claude Code 2.1.337 with haiku, permission ask, in `/tmp/s25/real/greet`: said something,
+  two refusals allowed, done; the receipt the same bytes on both desks and equal to Copy as JSON.
+  Its credentials were copied into `/tmp/s25/home/.claude` for the run and removed after;
+  `~/.claude` was not used. The demo is stopped; only the owner's 4500, 4510 and 4511 listen.
+- The machine restarted at 07:11 and `/tmp` was lost; the scripts and every picture were made
+  again from fresh examples after the half-made refusal-words edit was finished.
+
+What I decided
+- Every owner item is "done" by the strict reading; the clock after an answer is a matter of
+  taste, so it is question 6 with A/B pictures (B is drawn by setting the card's clock on the
+  page), not a change.
+- The dark theme sits between "too generic" and "a video game", nearer the light one: said
+  plainly in look-review-4, 3a.
+- The ask panel's placeholder is the field's own label ("Ask my agent about it"); no new words.
+- The badge fix is spacing only (4px gaps, 8px padding), not a smaller font: the owner asked for
+  it larger.
+
+For the next person
+- My scripts are in `/tmp/s25/drive/` (`lib.mjs`, `screens.mjs`, `record.mjs`, `real.mjs`,
+  `real2.mjs`, `clockab2.mjs`, `race.mjs`, `dump.mjs`, …); `/tmp/s25/start.sh` and `stop.sh`
+  start and stop only my demo.
+- When a race between two tabs is lost, the box usually closes before its refusal arrives
+  (follow-up 92).
+- Open: follow-ups 13 to 93 (86 to 93 are mine); 84 is answered for the database and the image.
