@@ -912,10 +912,22 @@ svg.i {
 }
 .acts .mid {
   flex: 1;
+  min-width: 0;
   display: flex;
   justify-content: center;
   gap: 8px;
-  flex-wrap: wrap;
+}
+/* The chips stay on one line: the folder's name gives way, with an ellipsis (the chip's label
+   holds the whole path); the agent's name stays whole. */
+.acts .mid .chip {
+  flex: none;
+}
+.acts .mid .chip:first-child {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.acts .mid .chip:first-child span {
+  min-width: 0;
 }
 
 .slip {
@@ -1881,6 +1893,7 @@ a.proofrow:hover span:last-child {
   }
   .acts .mid {
     min-width: 0;
+    flex-wrap: wrap;
   }
   .acts .chip {
     max-width: 100%;
