@@ -102,6 +102,9 @@ type QuickProps = {
 function QuickLine({ onAdd }: QuickProps) {
   const [text, setText] = useState("");
   const field = useRef<HTMLInputElement>(null);
+  // The tasks go to the desk one after another, in the order written (unit S25): all sent at
+  // once, a quick run of them reached the hub, and the list, in any order.
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
 
   const add = (written: string) => {
     const task = quickTask(written);
@@ -109,7 +112,9 @@ function QuickLine({ onAdd }: QuickProps) {
     setText("");
     field.current?.focus();
     if (!task) return;
-    onAdd(task).catch(() => setText((now) => (now === "" ? written : now)));
+    const added = queue.current.then(() => onAdd(task));
+    queue.current = added.catch(() => {});
+    added.catch(() => setText((now) => (now === "" ? written : now)));
   };
   const enter = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === "Enter" && !event.nativeEvent.isComposing) {

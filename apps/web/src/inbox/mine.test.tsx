@@ -153,6 +153,31 @@ describe("the quick line (unit S19)", () => {
     expect(calls[0]?.body).toMatchObject({ title: "Water the plants" });
   });
 
+  it("adds tasks written quickly one after another, in the order written (unit S25)", async () => {
+    const calls: string[] = [];
+    let release: () => void = () => {};
+    const first = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+        const { title } = JSON.parse(String(init?.body));
+        calls.push(title);
+        if (calls.length === 1) await first;
+        return Response.json(mine({ id: `m-${calls.length}`, title }));
+      }),
+    );
+    render(<Inbox />);
+    for (const title of ["One", "Two", "Three"]) {
+      fireEvent.change(field(), { target: { value: title } });
+      fireEvent.keyDown(field(), { key: "Enter" });
+    }
+    await waitFor(() => expect(calls).toEqual(["One"]));
+    release();
+    await waitFor(() => expect(calls).toEqual(["One", "Two", "Three"]));
+  });
+
   it("adds nothing for an empty line", () => {
     const calls = fakeDesk({});
     render(<Inbox />);
