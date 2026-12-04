@@ -27,8 +27,10 @@ import {
   ReturnBody,
   ReviseBody,
   receiptOf,
+  SEED_HEADER,
   SendBody,
   StartBody,
+  seedTimeOf,
   type Task,
   UploadQuery,
 } from "@spot/core";
@@ -48,12 +50,19 @@ export type HubOptions = {
   home: string;
   /** The invite code. Without one, the code kept in `hub.json` is used (made on first start). */
   invite?: string;
+  /**
+   * Seed mode (unit S23; `SPOT_SEED=1`, which only the demo sets): a request's `x-spot-at` header
+   * is "now" for what it stamps. Off, the header is ignored.
+   */
+  seed?: boolean;
 };
 
 declare module "fastify" {
   interface FastifyRequest {
     /** Whoever the bearer token belongs to; set on every route but the open ones. */
     me: Person;
+    /** "Now" for what this request stamps: the time, or in seed mode its `x-spot-at` (unit S23). */
+    now: string;
   }
   interface FastifyContextConfig {
     /** The route needs no token. */
@@ -133,6 +142,17 @@ export async function buildHub(options: HubOptions): Promise<FastifyInstance> {
   });
 
   app.decorateRequest("me", null as unknown as Person);
+  app.decorateRequest("now", "");
+  // Every request stamps one "now"; in seed mode, the time its x-spot-at header gives (unit S23).
+  app.addHook("onRequest", async (request) => {
+    request.now = now();
+    if (!options.seed) return;
+    try {
+      request.now = seedTimeOf(request.headers[SEED_HEADER]) ?? request.now;
+    } catch (error) {
+      throw new HttpError(400, error instanceof Error ? error.message : String(error));
+    }
+  });
   app.addHook("onRequest", async (request) => {
     if (request.routeOptions.config.open) return;
     const token = /^Bearer\s+(\S+)\s*$/i.exec(request.headers.authorization ?? "")?.[1];
@@ -151,7 +171,7 @@ export async function buildHub(options: HubOptions): Promise<FastifyInstance> {
       id: randomUUID(),
       name: body.name,
       avatar: body.avatar ?? defaultAvatar(body.name),
-      joinedAt: now(),
+      joinedAt: request.now,
     };
     const token = randomBytes(32).toString("hex");
     store.addPerson(person, sha256(token).toString("hex"));
@@ -215,7 +235,7 @@ export async function buildHub(options: HubOptions): Promise<FastifyInstance> {
     if (refused) throw new HttpError(400, refused);
     const files = uploadedBy(me.id, body.fileIds);
     const input = { id: randomUUID(), ...body, files };
-    return save(apply(null, me.id, "send", input, now()));
+    return save(apply(null, me.id, "send", input, request.now));
   });
 
   app.get("/tasks", async (request) => store.tasksOf(request.me.id));
@@ -236,7 +256,7 @@ export async function buildHub(options: HubOptions): Promise<FastifyInstance> {
       if (!allowed(task, request.me.id, action)) {
         throw new HttpError(403, `You cannot ${action} this task: it is ${task.status}.`);
       }
-      return save(apply(task, request.me.id, action, read(request, task), now()));
+      return save(apply(task, request.me.id, action, read(request, task), request.now));
     };
 
   app.post<WithId>(
@@ -328,7 +348,7 @@ export async function buildHub(options: HubOptions): Promise<FastifyInstance> {
       throw new HttpError(409, `A note is written once the run has ended: it is ${task.status}.`);
     }
     const { note } = parse(NoteBody, request.body);
-    return save(apply(task, request.me.id, "note", { note }, now()));
+    return save(apply(task, request.me.id, "note", { note }, request.now));
   });
 
   // The receiver hands a waiting task to someone else (design section 5). The one who passed it is
@@ -348,7 +368,7 @@ export async function buildHub(options: HubOptions): Promise<FastifyInstance> {
     const refused = passRefusal(task, me, to);
     if (refused) throw new HttpError(400, refused);
     if (!store.person(to)) throw new HttpError(400, "There is nobody with that id here.");
-    return save(apply(task, me, "pass", { to }, now()), me);
+    return save(apply(task, me, "pass", { to }, request.now), me);
   });
 
   // The receiver finishes a waiting task by hand (unit S19): a merge, a reply, a test by hand. No
@@ -373,7 +393,7 @@ export async function buildHub(options: HubOptions): Promise<FastifyInstance> {
       if (!file) throw new HttpError(400, "Give one artifact: a link or a file, not both.");
       artifact = { kind: "file", value: file.id, ok: true, name: file.name };
     }
-    return save(apply(task, me, "done-by-hand", { summary: body.summary, artifact }, now()));
+    return save(apply(task, me, "done-by-hand", { summary: body.summary, artifact }, request.now));
   });
 
   // ── files ─────────────────────────────────────────────────────────────────
@@ -391,7 +411,7 @@ export async function buildHub(options: HubOptions): Promise<FastifyInstance> {
       const bytes = Buffer.isBuffer(request.body) ? request.body : Buffer.alloc(0);
       const mime = request.headers["content-type"]?.trim() || "application/octet-stream";
       const file: FileRef = { id: randomUUID(), name, size: bytes.length, mime };
-      store.addFile(file, bytes, request.me.id, now());
+      store.addFile(file, bytes, request.me.id, request.now);
       return file;
     });
   });

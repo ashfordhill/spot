@@ -13,6 +13,7 @@ import {
   type RejectBody,
   type ReturnBody,
   type ReviseBody,
+  SEED_HEADER,
   type SendBody,
   type StartBody,
   Task,
@@ -32,9 +33,14 @@ import { HttpError } from "./errors.ts";
 const CALL_MS = 15_000;
 
 export class HubClient {
+  /**
+   * `at` (seed mode, unit S23): sent as the x-spot-at header with each call and file, the time
+   * of what the hub stamps. The hub honours it only when started with SPOT_SEED=1.
+   */
   constructor(
     readonly url: string,
     private readonly token: string,
+    private readonly at: string | null = null,
   ) {}
 
   /** `POST /join` on the hub at `url`: the only call without a token. */
@@ -114,8 +120,11 @@ export class HubClient {
     return res.body;
   }
 
-  private auth() {
-    return { authorization: `Bearer ${this.token}` };
+  private auth(): Record<string, string> {
+    return {
+      authorization: `Bearer ${this.token}`,
+      ...(this.at ? { [SEED_HEADER]: this.at } : {}),
+    };
   }
 
   private move(id: string, action: string, body?: object): Promise<Task> {

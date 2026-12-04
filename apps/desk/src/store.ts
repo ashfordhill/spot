@@ -8,6 +8,7 @@ import {
   Handled,
   type LogKind,
   type LogLine,
+  type Pretend,
   type ProofKind,
   Run,
   Settings,
@@ -114,6 +115,42 @@ export type RunMemo = {
    * S22): that return has reopened the run, and does not again. Null before any.
    */
   returnedAt: string | null;
+  /**
+   * Seed mode (unit S23): the run's own clock, kept for a run started with `x-spot-at` or pretend
+   * figures. Left out otherwise, and on runs kept before.
+   */
+  seed?: SeedClock;
+};
+
+/** One turn of a seeded run, as its clock keeps it. */
+export type SeedTurn = {
+  /** When it began: the time its request gave, else the time it was begun. */
+  at: string;
+  /** Its first log line, and its last once it has ended (null while it goes). */
+  from: number;
+  to: number | null;
+  /**
+   * A pretend turn: begun by a seeded request on a run with pretend figures (or carrying one on).
+   * Its lines are spread over its share of the pretend work. Others keep the times they had.
+   */
+  pretend: boolean;
+  /** Stopped by the person at this time: it ends there. */
+  stoppedAt: string | null;
+  /** A turn that is not pretend: when it ended. */
+  endedAt: string | null;
+};
+
+/** The clock of a seeded run (unit S23). */
+export type SeedClock = {
+  /** The pretend figures it was started with, or null (its times alone are seeded). */
+  pretend: Pretend | null;
+  turns: SeedTurn[];
+  /** The messages said while a turn worked: the input's place in the run's inputs, its line's seq. */
+  said: { input: number; seq: number }[];
+  /** What turns that are not pretend measured (ms): added to the pretend work. */
+  realMs: number;
+  /** The agent's own totals when the last pretend turn ended: what it reports after is added. */
+  base: { tokensIn: number; tokensOut: number; costUsd: number };
 };
 
 export type RunRecord = { run: Run; session: string | null; memo: RunMemo };
@@ -205,16 +242,27 @@ export class Store {
       .map(toRecord);
   }
 
-  /** Adds a line to a run's log, numbered after the last. */
-  addLog(runId: string, kind: LogKind, text: string): LogLine {
+  /** The seq of a run's last log line; 0 before any. */
+  lastSeq(runId: string): number {
     const row = this.db
       .prepare("SELECT COALESCE(MAX(seq), 0) AS seq FROM run_log WHERE run_id = ?")
       .get(runId);
-    const line: LogLine = { seq: Number(row?.seq ?? 0) + 1, at: nowIso(), kind, text };
+    return Number(row?.seq ?? 0);
+  }
+
+  /** Adds a line to a run's log, numbered after the last; `at` is now unless given. */
+  addLog(runId: string, kind: LogKind, text: string, at: string = nowIso()): LogLine {
+    const line: LogLine = { seq: this.lastSeq(runId) + 1, at, kind, text };
     this.db
       .prepare("INSERT INTO run_log (run_id, seq, at, kind, text) VALUES (?, ?, ?, ?, ?)")
       .run(runId, line.seq, line.at, line.kind, line.text);
     return line;
+  }
+
+  /** Gives lines of a run's log new times (seed mode, unit S23: spread over a pretend turn). */
+  retimeLog(runId: string, times: { seq: number; at: string }[]): void {
+    const update = this.db.prepare("UPDATE run_log SET at = ? WHERE run_id = ? AND seq = ?");
+    for (const { seq, at } of times) update.run(at, runId, seq);
   }
 
   /** A run's log lines after `after`, in order. */
@@ -373,6 +421,7 @@ function toRecord(row: Record<string, unknown>): RunRecord {
       inputsCut: memo.inputsCut ?? false,
       handed: memo.handed ?? [],
       returnedAt: memo.returnedAt ?? null,
+      ...(memo.seed ? { seed: memo.seed } : {}),
     },
   };
 }

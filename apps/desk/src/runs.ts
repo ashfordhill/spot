@@ -36,7 +36,7 @@ import { HttpError } from "./errors.ts";
 import type { Events } from "./events.ts";
 import type { HubClient } from "./hub-client.ts";
 import { checkProofs, type Named, type ProofChecker } from "./proofs.ts";
-import type { RunMemo, RunRecord, Store } from "./store.ts";
+import type { RunMemo, RunRecord, SeedClock, Store } from "./store.ts";
 
 /*
  * Runs (design section 7, "How a run moves"). A run is one execution of a task by the receiver's
@@ -63,6 +63,14 @@ import type { RunMemo, RunRecord, Store } from "./store.ts";
  * artifact (needs-proof: the code keeps the older name). The person may accept it by hand, with a
  * link or a file of their own, once one holds. Work the sender returns for changes reopens the
  * task's latest run: it waits for the person, asked what the sender wants changed.
+ *
+ * Seed mode (unit S23; SPOT_SEED=1, the demo's seeding alone): a move may carry the time it
+ * happened (`at`, from the request's x-spot-at), and a run of the scripted agent may be started
+ * with pretend figures. Such a run keeps its own clock (`RunMemo.seed`): each turn begins at the
+ * time its request gave; a pretend turn's log lines and the messages said during it are spread
+ * evenly over its share of the pretend work (shared among the pretend turns by their lines); a
+ * stop ends its turn when it was given. The usage and cost are the pretend figures, plus what any
+ * later turn the person gives for real measures.
  */
 
 /** What the run manager and the asking need from the desk. */
@@ -74,7 +82,10 @@ export type DeskContext = {
   checker: ProofChecker;
   /** My person id. A 409 before joining. */
   me(): string;
-  hub(): HubClient;
+  /** The hub's client; `at` (seed mode, unit S23) is sent as the time of what it stamps. */
+  hub(at?: string | null): HubClient;
+  /** Seed mode (unit S23): started with SPOT_SEED=1, for the demo's examples. */
+  seed?: boolean;
   /** The task as the desk knows it, or as the hub gives it. */
   task(id: string): Promise<Task>;
   /** Keeps a task the hub answered with. */
@@ -200,6 +211,8 @@ type Turn = {
   held: string[];
   /** Stopped by the person, or by the desk closing: what it gives now is ignored. */
   stopped: boolean;
+  /** A pretend turn of a seeded run (unit S23): its time is the pretend work's, not measured. */
+  pretend: boolean;
   /** Kept when its events have ended (the process has gone). */
   gone: Promise<void>;
 };
@@ -253,12 +266,16 @@ export class Runs {
    * Held as a lock, so a desk that is closing waits for a run the hub may have been told of: it is
    * kept, and found waiting for the person when the desk starts again.
    */
-  execute(taskId: string, body: ExecuteBody): Promise<Run> {
-    return this.locked(`execute:${taskId}`, () => this.startRun(taskId, body));
+  execute(taskId: string, body: ExecuteBody, at: string | null = null): Promise<Run> {
+    return this.locked(`execute:${taskId}`, () => this.startRun(taskId, body, at));
   }
 
-  private async startRun(taskId: string, body: ExecuteBody): Promise<Run> {
+  private async startRun(taskId: string, body: ExecuteBody, at: string | null): Promise<Run> {
     const { ctx } = this;
+    // Pretend figures are the demo's seeding's alone, and the scripted agent's (unit S23).
+    if (body.pretend && !ctx.seed) {
+      throw new HttpError(400, "pretend figures are for the demo's seeding (SPOT_SEED=1) only.");
+    }
     const settings = ctx.settings();
     const task = await ctx.task(taskId);
     if (!allowed(task, ctx.me(), "start")) {
@@ -272,6 +289,9 @@ export class Runs {
     await ctx.agents.ready(agent);
     const model = body.model === undefined ? settings.model : body.model;
     const permission = body.permission ?? settings.permission;
+    if (body.pretend && agent !== "fake") {
+      throw new HttpError(400, "pretend figures are for the scripted agent only.");
+    }
 
     const attachmentPaths = await fetchAttachments(ctx, task);
     const { inDir, outDir } = taskFolders(ctx.home, task.id);
@@ -285,9 +305,10 @@ export class Runs {
     });
     // Once the hub is told, the task is running: a desk that is closing tells it nothing new.
     if (this.closing) throw new HttpError(503, "The desk is closing.");
-    const started = ctx.took(await ctx.hub().start(task.id, { runPrompt: body.prompt }));
+    const started = ctx.took(await ctx.hub(at).start(task.id, { runPrompt: body.prompt }));
 
-    const startedAt = new Date().toISOString();
+    const startedAt = at ?? new Date().toISOString();
+    const pretend = body.pretend ?? null;
     const run: Run = {
       id: randomUUID(),
       taskId: task.id,
@@ -303,8 +324,16 @@ export class Runs {
       proofs: [],
       summary: null,
       error: null,
-      costUsd: null,
-      usage: noUsage(),
+      // Pretend figures (seed mode) stand in place of what the run measures.
+      costUsd: pretend?.costUsd ?? null,
+      usage: pretend
+        ? {
+            workMs: pretend.workMs,
+            turns: 0,
+            tokensIn: pretend.tokensIn,
+            tokensOut: pretend.tokensOut,
+          }
+        : noUsage(),
       inputs: [],
       startedAt,
       endedAt: null,
@@ -326,38 +355,55 @@ export class Runs {
         handed: [],
         // A return before this run (its task was returned, then failed) is not this run's.
         returnedAt: started.events.findLast((event) => event.kind === "returned")?.at ?? null,
+        // Seed mode (unit S23): a run started at a given time, or with pretend figures, keeps its
+        // own clock.
+        ...(ctx.seed && (at || pretend)
+          ? {
+              seed: {
+                pretend,
+                turns: [],
+                said: [],
+                realMs: 0,
+                base: { tokensIn: 0, tokensOut: 0, costUsd: 0 },
+              } satisfies SeedClock,
+            }
+          : {}),
       },
     };
     this.save(record);
-    this.begin(record, message);
+    this.begin(record, message, { at: startedAt, pretend: pretend !== null });
     return run;
   }
 
-  say(id: string, text: string): Promise<void> {
+  say(id: string, text: string, at: string | null = null): Promise<void> {
     return this.locked(id, async () => {
       const record = this.record(id);
       const { state } = record.run;
       if (state === "done") throw new HttpError(409, "The run is done.");
       const turn = this.turns.get(id);
       if (state === "running" && turn && !turn.stopped) {
-        this.given(record, "message", text, null);
+        const kept = this.given(record, "message", text, null, at);
+        const line = this.line(id, "me", text, at);
+        // Said during a pretend turn: its time follows its line's, spread with the turn (S23).
+        if (kept !== null && turn.pretend)
+          record.memo.seed?.said.push({ input: kept, seq: line.seq });
         this.save(record);
-        this.line(id, "me", text);
         if (turn.ended) turn.held.push(text);
         else turn.session.send(text);
         return;
       }
       if (state === "failed" || state === "stopped") await this.mayStartAgain(record);
       // Said to a run waiting for input, it answers the run's question, which is kept with it.
-      if (state === "needs-input") this.given(record, "answer", text, record.run.question ?? "");
-      else this.given(record, "message", text, null);
-      this.line(id, "me", text);
-      await this.resume(record, text);
+      if (state === "needs-input")
+        this.given(record, "answer", text, record.run.question ?? "", at);
+      else this.given(record, "message", text, null, at);
+      this.line(id, "me", text, at);
+      await this.resume(record, text, {}, this.personAt(record, at));
       await this.told(id);
     });
   }
 
-  stop(id: string): Promise<Run> {
+  stop(id: string, at: string | null = null): Promise<Run> {
     return this.locked(id, async () => {
       const record = this.record(id);
       if (finished(record.run.state)) {
@@ -370,15 +416,15 @@ export class Runs {
         this.turns.delete(id);
         this.worked(record, turn);
       }
-      this.given(record, "stop", "", null);
-      this.line(id, "note", "Stopped.");
-      const run = this.settle(record, { state: "stopped" });
+      this.given(record, "stop", "", null, at);
+      this.line(id, "note", "Stopped.", at);
+      const run = this.settle(record, { state: "stopped" }, at ?? new Date().toISOString());
       await this.told(id);
       return run;
     });
   }
 
-  permit(id: string, allow: boolean): Promise<Run> {
+  permit(id: string, allow: boolean, at: string | null = null): Promise<Run> {
     return this.locked(id, async () => {
       const record = this.record(id);
       if (record.run.state !== "needs-permission") {
@@ -387,22 +433,23 @@ export class Runs {
       const tools = [...new Set(record.run.denied.map((denied) => denied.tool))];
       // What was asked for, one line for each thing, as the run's screen shows it.
       const asked = record.run.denied.map((denied) => `${denied.tool} ${denied.input}`);
-      this.given(record, allow ? "allow" : "refuse", "", asked.join("\n"));
-      this.line(id, "note", `${allow ? "Allowed" : "Refused"}: ${tools.join(", ")}.`);
+      this.given(record, allow ? "allow" : "refuse", "", asked.join("\n"), at);
+      this.line(id, "note", `${allow ? "Allowed" : "Refused"}: ${tools.join(", ")}.`, at);
       const memo = allow ? { allow: [...new Set([...record.memo.allow, ...tools])] } : {};
-      const run = await this.resume(record, allow ? ALLOWED_TEXT : REFUSED_TEXT, memo);
+      const text = allow ? ALLOWED_TEXT : REFUSED_TEXT;
+      const run = await this.resume(record, text, memo, this.personAt(record, at));
       await this.told(id);
       return run;
     });
   }
 
-  check(id: string): Promise<Run> {
+  check(id: string, at: string | null = null): Promise<Run> {
     return this.locked(id, async () => {
       const record = this.record(id);
       if (record.run.state !== "needs-proof") {
         throw new HttpError(409, "The run is not waiting for an artifact.");
       }
-      const run = await this.proofs(record, record.run.summary ?? "");
+      const run = await this.proofs(record, record.run.summary ?? "", at);
       await this.told(id);
       return run;
     });
@@ -414,7 +461,7 @@ export class Runs {
    * one given (a 422 otherwise); a kind asked for that did not hold may be accepted beside it. The
    * input kept says what was given (the link, the file's name), else the kinds that did not hold.
    */
-  done(id: string, body: AcceptBody = {}): Promise<Run> {
+  done(id: string, body: AcceptBody = {}, at: string | null = null): Promise<Run> {
     return this.locked(id, async () => {
       const record = this.record(id);
       const { state } = record.run;
@@ -432,12 +479,13 @@ export class Runs {
       if (!anyArtifact(proofs)) throw new HttpError(422, ARTIFACT_MISSING);
       const unheld = unheldKinds(record.memo.kinds, proofs).map((kind) => proofNames[kind]);
       const about = given ? given.about : unheld.length > 0 ? unheld.join("\n") : null;
-      this.given(record, "by-hand", "", about);
+      this.given(record, "by-hand", "", about, at);
       if (given?.file)
         record.memo = { ...record.memo, handed: [...record.memo.handed, given.file] };
-      this.line(id, "note", given ? `Accepted by hand, with ${given.about}.` : "Accepted by hand.");
+      const accepted = given ? `Accepted by hand, with ${given.about}.` : "Accepted by hand.";
+      this.line(id, "note", accepted, at);
       const summary = record.run.summary ?? "Accepted by hand.";
-      const run = this.settle(record, { state: "done", proofs, summary });
+      const run = this.settle(record, { state: "done", proofs, summary }, at);
       await this.told(id);
       return run;
     });
@@ -485,8 +533,10 @@ export class Runs {
         return;
       }
       const question = `${this.ctx.personName(task.from)} wants changes: ${back.text}`;
-      this.line(record.run.id, "ask", question);
-      this.settle(record, { state: "needs-input", question, proofs: [], summary: null });
+      // A seeded run (unit S23) came to wait for the person when the return was made.
+      const at = record.memo.seed ? back.at : null;
+      this.line(record.run.id, "ask", question, at);
+      this.settle(record, { state: "needs-input", question, proofs: [], summary: null }, at);
     }).catch(() => {});
   }
 
@@ -562,10 +612,37 @@ export class Runs {
 
   // ── the agent's turns ─────────────────────────────────────────────────────
 
-  /** Starts a turn of the agent with `prompt`, carrying on the run's session if it has one. */
-  private begin(record: RunRecord, prompt: string): void {
+  /**
+   * Starts a turn of the agent with `prompt`, carrying on the run's session if it has one. A
+   * seeded run's clock (unit S23) gets the turn: when it began (`at`; null: it carries the last
+   * one on) and whether it is a pretend turn.
+   */
+  private begin(
+    record: RunRecord,
+    prompt: string,
+    clock: { at: string | null; pretend: boolean } = { at: null, pretend: false },
+  ): void {
     // A desk that is closing starts no agent: the run is left running, and found when it starts.
     if (this.closing) return;
+    const seed = record.memo.seed;
+    let pretendTurn = false;
+    if (seed) {
+      const last = seed.turns.at(-1);
+      // A turn that ended with the person speaking is carried on by this one.
+      if (last && last.to === null) {
+        last.to = this.ctx.store.lastSeq(record.run.id);
+        if (!last.pretend) last.endedAt = new Date().toISOString();
+      }
+      pretendTurn = seed.pretend !== null && clock.pretend;
+      seed.turns.push({
+        at: clock.at ?? last?.at ?? record.run.startedAt,
+        from: this.ctx.store.lastSeq(record.run.id) + 1,
+        to: null,
+        pretend: pretendTurn,
+        stoppedAt: null,
+        endedAt: null,
+      });
+    }
     const { run, memo } = record;
     const adapter = this.ctx.agents.get(run.agent);
     let session: AgentSession;
@@ -594,6 +671,7 @@ export class Runs {
       ended: false,
       held: [],
       stopped: false,
+      pretend: pretendTurn,
       gone: Promise.resolve(),
     };
     this.turns.set(run.id, turn);
@@ -680,13 +758,15 @@ export class Runs {
         tokensOut: end.tokensOut ?? usage.tokensOut,
       },
     };
+    // A seeded run's pretend figures stand in place of what the agent reported (unit S23).
+    this.pretendFigures(record, turn, end);
     // What the turn took is kept now: checking the artifacts may outlast the desk, which then finds
     // the run waiting for the person when it starts again, with this turn counted.
     this.ctx.store.putRun(record);
 
     if (turn && turn.held.length > 0 && !end.error) {
       // The person spoke as the turn ended: the agent hears it before anything is settled.
-      await this.resume(record, turn.held.join("\n\n"));
+      await this.resume(record, turn.held.join("\n\n"), {}, { at: null, pretend: turn.pretend });
       return;
     }
     if (end.error) {
@@ -733,7 +813,7 @@ export class Runs {
    * Checks the artifacts: done when each kind asked for holds and at least one artifact does
    * (unit S22); waiting for an artifact (needs-proof) otherwise.
    */
-  private async proofs(record: RunRecord, summary: string): Promise<Run> {
+  private async proofs(record: RunRecord, summary: string, at: string | null = null): Promise<Run> {
     const { run, memo } = record;
     const named: Named = memo.named ?? { prs: [], files: [], links: [] };
     const { outDir } = taskFolders(this.ctx.home, run.taskId);
@@ -751,13 +831,13 @@ export class Runs {
     fresh.run = { ...fresh.run, costUsd: run.costUsd, usage: run.usage };
     const missing = unheldKinds(memo.kinds, proofs).map((kind) => proofNames[kind]);
     if (missing.length === 0 && anyArtifact(proofs)) {
-      return this.settle(fresh, { state: "done", proofs, summary });
+      return this.settle(fresh, { state: "done", proofs, summary }, at);
     }
     if (fresh.run.state !== "needs-proof") {
       const what = missing.length > 0 ? `: ${missing.join(", ")}` : "";
-      this.line(run.id, "note", `Waiting for an artifact${what}.`);
+      this.line(run.id, "note", `Waiting for an artifact${what}.`, at);
     }
-    return this.settle(fresh, { state: "needs-proof", proofs, summary });
+    return this.settle(fresh, { state: "needs-proof", proofs, summary }, at);
   }
 
   /** Hands a file back: uploads it to the hub and adds it to `handed`. Its id and name, or null. */
@@ -784,8 +864,16 @@ export class Runs {
     }
   }
 
-  /** Back to running: the agent carries its session on with `text`. */
-  private async resume(record: RunRecord, text: string, memo: Partial<RunMemo> = {}): Promise<Run> {
+  /**
+   * Back to running: the agent carries its session on with `text`. `clock`: when the turn begins
+   * and whether it is a pretend one (a seeded run, unit S23).
+   */
+  private async resume(
+    record: RunRecord,
+    text: string,
+    memo: Partial<RunMemo> = {},
+    clock: { at: string | null; pretend: boolean } = { at: null, pretend: false },
+  ): Promise<Run> {
     const previous = this.turns.get(record.run.id);
     if (previous) {
       previous.stopped = true;
@@ -796,10 +884,10 @@ export class Runs {
     // The last turn's process has gone before the next begins.
     await this.gone.get(record.run.id);
     record.memo = { ...record.memo, ...memo };
-    const run = this.settle(record, { state: "running" });
+    const run = this.settle(record, { state: "running" }, clock.at);
     // Without a session (the agent never gave one) it starts again with the whole task.
     const prompt = record.session ? text : `${record.memo.message}\n\n${text}`;
-    this.begin(record, prompt);
+    this.begin(record, prompt, clock.at === null ? clock : { ...clock, at: run.since });
     return run;
   }
 
@@ -815,10 +903,27 @@ export class Runs {
     }
   }
 
-  /** Puts the run in a state, keeps it, tells the screens and then the hub. */
-  private settle(record: RunRecord, change: Partial<Run> & { state: RunState }): Run {
+  /**
+   * Puts the run in a state, keeps it, tells the screens and then the hub. `at`: when, for a move
+   * that gave its time (seed mode, unit S23); a seeded run's turn that ends here ends when its clock
+   * says.
+   */
+  private settle(
+    record: RunRecord,
+    change: Partial<Run> & { state: RunState },
+    at: string | null = null,
+  ): Run {
     const end = finished(change.state);
-    const now = new Date().toISOString();
+    let now = at ?? new Date().toISOString();
+    const seed = record.memo.seed;
+    const open = seed?.turns.at(-1);
+    if (seed && open && open.to === null && change.state !== "running") {
+      open.to = this.ctx.store.lastSeq(record.run.id);
+      if (change.state === "stopped") open.stoppedAt = now;
+      if (!open.pretend) open.endedAt = now;
+      const ended = this.retime(record);
+      if (ended && at === null) now = ended;
+    }
     // When it came to this state (unit S21); the same state settled again keeps its time.
     const since = change.state === record.run.state ? record.run.since : now;
     record.run = {
@@ -884,7 +989,9 @@ export class Runs {
     const { ctx } = this;
     const { run, memo } = record;
     let task = await ctx.task(run.taskId);
-    const hub = ctx.hub();
+    // A seeded run tells the hub when each thing happened by its own clock (unit S23).
+    const at = ctx.seed && memo.seed ? (finished(run.state) ? run.endedAt : run.since) : null;
+    const hub = ctx.hub(at);
     if (!finished(run.state)) {
       const need = needs[run.state] ?? null;
       if (task.status !== "running") {
@@ -919,21 +1026,143 @@ export class Runs {
 
   // ── keeping ───────────────────────────────────────────────────────────────
 
-  /** Keeps what the person gave the agent at the end of the run's inputs (500 at most). */
-  private given(record: RunRecord, kind: InputKind, text: string, about: string | null): void {
-    const input = { at: new Date().toISOString(), by: this.ctx.me(), kind, text, about };
+  /**
+   * Keeps what the person gave the agent at the end of the run's inputs (500 at most), at `at` or
+   * now. Its place in the inputs, or null when it was not kept.
+   */
+  private given(
+    record: RunRecord,
+    kind: InputKind,
+    text: string,
+    about: string | null,
+    at: string | null = null,
+  ): number | null {
+    const input = { at: at ?? new Date().toISOString(), by: this.ctx.me(), kind, text, about };
+    const before = record.run.inputs.length;
     const kept = addInput(record.run.inputs, record.memo.inputsCut, input);
     record.run = { ...record.run, inputs: kept.inputs };
     record.memo = { ...record.memo, inputsCut: kept.cut };
+    return kept.inputs.length > before ? kept.inputs.length - 1 : null;
   }
 
-  /** Adds a turn's working time to the run, once: from being handed over to its end, or now. */
+  /**
+   * Adds a turn's working time to the run, once: from being handed over to its end, or now. A
+   * seeded run with pretend figures (unit S23) works the pretend time, plus what turns that are not
+   * pretend measured.
+   */
   private worked(record: RunRecord, turn: Turn): void {
     if (turn.counted) return;
     turn.counted = true;
     const ms = Math.max(0, Math.round((turn.endAt ?? Date.now()) - turn.begunAt));
     const { usage } = record.run;
+    const seed = record.memo.seed;
+    if (seed?.pretend) {
+      if (!turn.pretend) seed.realMs += ms;
+      const workMs = seed.pretend.workMs + seed.realMs;
+      record.run = { ...record.run, usage: { ...usage, workMs } };
+      return;
+    }
     record.run = { ...record.run, usage: { ...usage, workMs: usage.workMs + ms } };
+  }
+
+  /** When a move by the person begins a turn: its given time, or now (a turn for real). */
+  private personAt(record: RunRecord, at: string | null): { at: string; pretend: boolean } {
+    return {
+      at: at ?? new Date().toISOString(),
+      pretend: at !== null && Boolean(record.memo.seed?.pretend),
+    };
+  }
+
+  /**
+   * A seeded run's figures at a turn's end (unit S23): the pretend ones, plus what the agent
+   * reported beyond its totals at the last pretend turn's end.
+   */
+  private pretendFigures(
+    record: RunRecord,
+    turn: Turn | null,
+    end: AgentEvent & { type: "turn-end" },
+  ): void {
+    const seed = record.memo.seed;
+    if (!seed?.pretend) return;
+    const { pretend, base } = seed;
+    if (!turn || turn.pretend) {
+      seed.base = {
+        tokensIn: end.tokensIn ?? base.tokensIn,
+        tokensOut: end.tokensOut ?? base.tokensOut,
+        costUsd: end.costUsd ?? base.costUsd,
+      };
+    }
+    const more = (now: number | null, from: number) => Math.max(0, (now ?? from) - from);
+    record.run = {
+      ...record.run,
+      costUsd: Math.round((pretend.costUsd + more(end.costUsd, seed.base.costUsd)) * 1e6) / 1e6,
+      usage: {
+        ...record.run.usage,
+        workMs: pretend.workMs + seed.realMs,
+        tokensIn: pretend.tokensIn + more(end.tokensIn, seed.base.tokensIn),
+        tokensOut: pretend.tokensOut + more(end.tokensOut, seed.base.tokensOut),
+      },
+    };
+  }
+
+  /**
+   * A seeded run's times (unit S23), worked out again from its turns: each begins when it was
+   * given, or when the one before ended if that is later; a pretend turn lasts its share of the
+   * pretend work (the pretend turns share it by their lines), one the person stopped until the
+   * stop, any other as long as it really took. A pretend turn's lines are spread evenly over it,
+   * the last at its end, and a message said during it takes its line's time. Gives when the last
+   * turn that has ended ended, or null when the run has no pretend figures.
+   */
+  private retime(record: RunRecord): string | null {
+    const seed = record.memo.seed;
+    if (!seed?.pretend) return null;
+    const id = record.run.id;
+    const seqs = this.ctx.store.log(id).map((line) => line.seq);
+    const ended = seed.turns.filter((turn) => turn.to !== null);
+    const linesOf = (turn: (typeof ended)[number]) =>
+      seqs.filter((seq) => seq >= turn.from && seq <= (turn.to ?? 0));
+    const ms = (iso: string) => Date.parse(iso);
+    const stopped = ended.filter((turn) => turn.pretend && turn.stoppedAt !== null);
+    const shared = ended.filter((turn) => turn.pretend && turn.stoppedAt === null);
+    const stoppedMs = stopped.reduce(
+      (sum, turn) => sum + Math.max(0, ms(turn.stoppedAt ?? turn.at) - ms(turn.at)),
+      0,
+    );
+    const work = Math.max(0, seed.pretend.workMs - stoppedMs);
+    const weights = shared.map((turn) => Math.max(1, linesOf(turn).length));
+    const total = weights.reduce((sum, weight) => sum + weight, 0);
+    const times = new Map<number, string>();
+    let previous = ms(record.run.startedAt);
+    for (const turn of ended) {
+      const start = Math.max(ms(turn.at), previous);
+      let length: number;
+      if (turn.stoppedAt !== null) length = Math.max(0, ms(turn.stoppedAt) - start);
+      else if (turn.pretend) {
+        length = Math.round((work * (weights[shared.indexOf(turn)] ?? 1)) / Math.max(1, total));
+      } else length = Math.max(0, ms(turn.endedAt ?? turn.at) - start);
+      if (turn.pretend) {
+        const lines = linesOf(turn);
+        lines.forEach((seq, k) => {
+          times.set(
+            seq,
+            new Date(start + Math.round((length * (k + 1)) / lines.length)).toISOString(),
+          );
+        });
+      }
+      previous = start + length;
+    }
+    this.ctx.store.retimeLog(
+      id,
+      [...times].map(([seq, at]) => ({ seq, at })),
+    );
+    const inputs = [...record.run.inputs];
+    for (const { input, seq } of seed.said) {
+      const at = times.get(seq);
+      const kept = inputs[input];
+      if (at && kept) inputs[input] = { ...kept, at };
+    }
+    record.run = { ...record.run, inputs };
+    return new Date(previous).toISOString();
   }
 
   private record(id: string): RunRecord {
@@ -960,9 +1189,11 @@ export class Runs {
     this.ctx.publish();
   }
 
-  private line(id: string, kind: LogKind, text: string): void {
-    const line = this.ctx.store.addLog(id, kind, text);
+  /** Adds a line to the run's log, at `at` (a seeded move, unit S23) or now. */
+  private line(id: string, kind: LogKind, text: string, at: string | null = null): LogLine {
+    const line = this.ctx.store.addLog(id, kind, text, at ?? undefined);
     this.ctx.events.emit("log", { runId: id, line });
+    return line;
   }
 
   /** Runs `work` after every earlier piece of work on the same run. */

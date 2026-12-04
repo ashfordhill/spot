@@ -1304,6 +1304,67 @@ describe("review before done (unit S22)", () => {
   });
 });
 
+describe("seed mode (unit S23)", () => {
+  const at = (iso: string) => ({ "x-spot-at": iso });
+  const seededCall = (who: Who, method: Method, url: string, when: string, payload?: object) =>
+    hub.inject({
+      method,
+      url,
+      headers: { authorization: `Bearer ${who.token}`, ...at(when) },
+      ...(payload ? { payload } : {}),
+    });
+
+  it("is off unless asked for: x-spot-at is ignored, and the hub stamps its own time", async () => {
+    const ash = await joinHub("Ash");
+    const bob = await joinHub("Bob");
+    const before = new Date().toISOString();
+    const res = await seededCall(ash, "POST", "/tasks", "2026-12-02T09:30:00.000Z", taskBody(bob));
+    expect(res.statusCode).toBe(200);
+    const task = res.json<Task>();
+    expect(task.createdAt >= before).toBe(true);
+    expect(task.events[0]?.at).toBe(task.createdAt);
+    // Not even a header that is not a time is looked at.
+    const bad = await seededCall(ash, "POST", "/tasks", "yesterday", taskBody(bob));
+    expect(bad.statusCode).toBe(200);
+  });
+
+  it("on (SPOT_SEED=1): what a request stamps takes the time x-spot-at gives", async () => {
+    await hub.close();
+    hub = await buildHub({ home, invite: INVITE, seed: true });
+    const ash = await joinHub("Ash");
+    const bob = await joinHub("Bob");
+    const sentAt = "2026-12-02T09:30:00.000Z";
+    const sent = (await seededCall(ash, "POST", "/tasks", sentAt, taskBody(bob))).json<Task>();
+    expect([sent.createdAt, sent.updatedAt, sent.events[0]?.at]).toEqual([sentAt, sentAt, sentAt]);
+
+    const startedAt = "2026-12-02T10:05:00.000Z";
+    const started = (
+      await seededCall(bob, "POST", `/tasks/${sent.id}/start`, startedAt, { runPrompt: "" })
+    ).json<Task>();
+    expect(started.events.at(-1)).toMatchObject({ kind: "started", at: startedAt });
+
+    const endedAt = "2026-12-02T10:12:40.000Z";
+    const finished = await seededCall(bob, "POST", `/tasks/${sent.id}/finish`, endedAt, {
+      outcome: "done",
+      summary: "Done.",
+      proofs: [LINK],
+      startedAt,
+      endedAt,
+    });
+    expect(finished.statusCode).toBe(200);
+    expect(finished.json<Task>().events.at(-1)).toMatchObject({ kind: "done", at: endedAt });
+    expect(finished.json<Task>().updatedAt).toBe(endedAt);
+
+    // A request without the header is stamped now, as ever.
+    const before = new Date().toISOString();
+    const noted = (await call(bob, "PUT", `/tasks/${sent.id}/note`, { note: "Hi." })).json<Task>();
+    expect(noted.updatedAt >= before).toBe(true);
+    // One that is not a time is refused.
+    const bad = await seededCall(ash, "POST", "/tasks", "yesterday", taskBody(bob));
+    expectError(bad, 400);
+  });
+});
+
 describe("tasks kept before unit S12", () => {
   it("an old done task still loads: no usage, agent or note; the times of its events", async () => {
     const bob = await joinHub("BobBobber");

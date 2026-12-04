@@ -142,6 +142,8 @@ try {
       SPOT_HUB_HOME: resolve(home, "hub"),
       SPOT_HUB_PORT: String(hubPort),
       SPOT_HUB_HOST: "127.0.0.1",
+      // Seed mode (unit S23): the examples give their own times and figures. Only the demo sets it.
+      SPOT_SEED: "1",
     },
     /^Invite code: (\S+)/,
   );
@@ -156,6 +158,8 @@ try {
         SPOT_SCRIPTED_AGENT: "1",
         // The scripted agent acts like an agent at work (unit S18), with or without --fake.
         SPOT_SCRIPTED_ACTING: "1",
+        // Seed mode (unit S23): the examples' history is made with given times and figures.
+        SPOT_SEED: "1",
         ...(values.fake ? { SPOT_FAKE_AGENT: "1" } : {}),
       },
       /^Spot desk on /,

@@ -6,6 +6,8 @@ import { hasScreens } from "./static.ts";
 
 /*
  * Starts a desk on 127.0.0.1, and nowhere else. SPOT_HOME (default ~/.spot) and SPOT_PORT (4510).
+ * SPOT_SEED=1 (the demo's alone, unit S23): seed mode, in which a request may give the time of what
+ * it does (x-spot-at) and a scripted run its pretend figures, for the demo's history.
  */
 
 const home = process.env.SPOT_HOME || join(homedir(), ".spot");
@@ -16,12 +18,14 @@ if (!Number.isInteger(port) || port < 0 || port > 65535) {
   process.exit(1);
 }
 
-const desk = await buildDesk({ home, log: (line) => console.log(line) });
+const seed = process.env.SPOT_SEED === "1";
+const desk = await buildDesk({ home, seed, log: (line) => console.log(line) });
 await desk.listen({ host, port });
 
 const config = readConfig(home);
 console.log(`Spot desk on http://${host}:${port}`);
 console.log(`Home: ${home}`);
+if (seed) console.log("Seed mode: the demo's examples may give their own times (SPOT_SEED=1).");
 console.log(
   config
     ? `Joined ${config.hubUrl} as ${config.me.name}.`

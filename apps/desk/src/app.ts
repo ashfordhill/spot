@@ -21,15 +21,17 @@ import {
   ReturnBody,
   ReviseBody,
   SayBody,
+  SEED_HEADER,
   SendBody,
   SettingsPatch,
   type Signals,
+  seedTimeOf,
   type Task,
   todo,
   todoCount,
   UploadQuery,
 } from "@spot/core";
-import Fastify, { type FastifyError, type FastifyInstance } from "fastify";
+import Fastify, { type FastifyError, type FastifyInstance, type FastifyRequest } from "fastify";
 import type { FakeAgent } from "./agents/fake.ts";
 import { AgentRegistry, builtInAgents } from "./agents/registry.ts";
 import type { AgentAdapter } from "./agents/types.ts";
@@ -83,6 +85,12 @@ export type DeskOptions = {
    * of `<home>/fake-pr-state` (OPEN when there is none).
    */
   proofs?: ProofChecker;
+  /**
+   * Seed mode (unit S23; SPOT_SEED=1, set by the demo alone): a request's x-spot-at header is the
+   * time of what it does, passed on to the hub, and a run of the scripted agent may be started
+   * with pretend figures. Without it the header is ignored and pretend figures are refused.
+   */
+  seed?: boolean;
 };
 
 /** The desk answers only to pages of its own machine: this stops a page elsewhere reaching it. */
@@ -203,9 +211,20 @@ export async function buildDesk(options: DeskOptions): Promise<FastifyInstance> 
 
   // ── the link with the hub ─────────────────────────────────────────────────
 
-  const hub = (): HubClient => {
+  const seed = options.seed === true;
+  /** The hub's client; `at` is passed on as the time of what it stamps (seed mode). */
+  const hub = (at: string | null = null): HubClient => {
     if (!config) throw new HttpError(409, NOT_JOINED);
-    return new HubClient(config.hubUrl, config.token);
+    return new HubClient(config.hubUrl, config.token, seed ? at : null);
+  };
+  /** A request's own time (seed mode, unit S23): its x-spot-at header; else null, now. */
+  const atOf = (request: FastifyRequest): string | null => {
+    if (!seed) return null;
+    try {
+      return seedTimeOf(request.headers[SEED_HEADER]);
+    } catch (error) {
+      throw new HttpError(400, error instanceof Error ? error.message : String(error));
+    }
   };
 
   // ── runs and asking ───────────────────────────────────────────────────────
@@ -221,6 +240,7 @@ export async function buildDesk(options: DeskOptions): Promise<FastifyInstance> 
       return config.me.id;
     },
     hub,
+    seed,
     task: async (id) => mirror.task(id) ?? took(await hub().task(id)),
     took,
     personName: (id) =>
@@ -392,47 +412,51 @@ export async function buildDesk(options: DeskOptions): Promise<FastifyInstance> 
     });
 
     joined.post("/api/tasks", async (request) =>
-      took(await hub().send(parse(SendBody, request.body))),
+      took(await hub(atOf(request)).send(parse(SendBody, request.body))),
     );
 
     joined.post<WithId>("/api/tasks/:id/revise", async (request) =>
-      took(await hub().revise(request.params.id, parse(ReviseBody, request.body))),
+      took(await hub(atOf(request)).revise(request.params.id, parse(ReviseBody, request.body))),
     );
 
     joined.post<WithId>("/api/tasks/:id/withdraw", async (request) =>
-      took(await hub().withdraw(request.params.id)),
+      took(await hub(atOf(request)).withdraw(request.params.id)),
     );
 
     // Sent back: the desk keeps its own record of it (unit S16), for my Dashboard.
     joined.post<WithId>("/api/tasks/:id/reject", async (request) =>
-      handledNow(await hub().reject(request.params.id, parse(RejectBody, request.body))),
+      handledNow(
+        await hub(atOf(request)).reject(request.params.id, parse(RejectBody, request.body)),
+      ),
     );
 
     // The receiver hands a waiting task to someone else: passed on to the hub. The desk keeps its
     // own record of it (unit S16): the hub no longer lets me read it.
     joined.post<WithId>("/api/tasks/:id/pass", async (request) =>
-      handledNow(await hub().pass(request.params.id, parse(PassBody, request.body))),
+      handledNow(await hub(atOf(request)).pass(request.params.id, parse(PassBody, request.body))),
     );
 
     // The receiver finishes a waiting task by hand (unit S19), with a link or a file: passed on to
     // the hub. The desk keeps its own record of it, for my Dashboard: the task has no run.
     joined.post<WithId>("/api/tasks/:id/done-by-hand", async (request) =>
-      handledNow(await hub().doneByHand(request.params.id, parse(DoneByHandBody, request.body))),
+      handledNow(
+        await hub(atOf(request)).doneByHand(request.params.id, parse(DoneByHandBody, request.body)),
+      ),
     );
 
     // Review before done (unit S22): the sender signs the work off, or returns it with what should
     // change; passed on to the hub.
     joined.post<WithId>("/api/tasks/:id/sign-off", async (request) =>
-      took(await hub().signOff(request.params.id)),
+      took(await hub(atOf(request)).signOff(request.params.id)),
     );
 
     joined.post<WithId>("/api/tasks/:id/return", async (request) =>
-      took(await hub().returnWork(request.params.id, parse(ReturnBody, request.body))),
+      took(await hub(atOf(request)).returnWork(request.params.id, parse(ReturnBody, request.body))),
     );
 
     // The receiver's one line to the sender once the run has ended: passed on to the hub.
     joined.put<WithId>("/api/tasks/:id/note", async (request) =>
-      took(await hub().note(request.params.id, parse(NoteBody, request.body))),
+      took(await hub(atOf(request)).note(request.params.id, parse(NoteBody, request.body))),
     );
 
     // The receipt as data (unit S17): passed on to the hub, once the hub has been told how this
@@ -453,7 +477,7 @@ export async function buildDesk(options: DeskOptions): Promise<FastifyInstance> 
     });
 
     joined.post<WithId>("/api/tasks/:id/execute", async (request) =>
-      runs.execute(request.params.id, parse(ExecuteBody, request.body)),
+      runs.execute(request.params.id, parse(ExecuteBody, request.body), atOf(request)),
     );
 
     joined.get<WithId>("/api/tasks/:id/ask", async (request) => asks.lines(request.params.id));
@@ -475,7 +499,7 @@ export async function buildDesk(options: DeskOptions): Promise<FastifyInstance> 
         const { name } = parse(UploadQuery, request.query);
         const bytes = Buffer.isBuffer(request.body) ? request.body : Buffer.alloc(0);
         const mime = request.headers["content-type"]?.trim() || "application/octet-stream";
-        return hub().upload(name, bytes, mime);
+        return hub(atOf(request)).upload(name, bytes, mime);
       });
     });
 
@@ -511,21 +535,25 @@ export async function buildDesk(options: DeskOptions): Promise<FastifyInstance> 
   });
 
   app.post<WithId>("/api/runs/:id/say", async (request, reply) => {
-    await runs.say(request.params.id, parse(SayBody, request.body).text);
+    await runs.say(request.params.id, parse(SayBody, request.body).text, atOf(request));
     return reply.code(204).send();
   });
 
-  app.post<WithId>("/api/runs/:id/stop", async (request) => runs.stop(request.params.id));
-
-  app.post<WithId>("/api/runs/:id/permit", async (request) =>
-    runs.permit(request.params.id, parse(PermitBody, request.body).allow),
+  app.post<WithId>("/api/runs/:id/stop", async (request) =>
+    runs.stop(request.params.id, atOf(request)),
   );
 
-  app.post<WithId>("/api/runs/:id/check", async (request) => runs.check(request.params.id));
+  app.post<WithId>("/api/runs/:id/permit", async (request) =>
+    runs.permit(request.params.id, parse(PermitBody, request.body).allow, atOf(request)),
+  );
+
+  app.post<WithId>("/api/runs/:id/check", async (request) =>
+    runs.check(request.params.id, atOf(request)),
+  );
 
   // Accepted by hand (unit S22), with a link or a file of the person's own when one is given.
   app.post<WithId>("/api/runs/:id/done", async (request) =>
-    runs.done(request.params.id, parse(AcceptBody, request.body ?? {})),
+    runs.done(request.params.id, parse(AcceptBody, request.body ?? {}), atOf(request)),
   );
 
   app.get("/api/agents", async () => agents.info());

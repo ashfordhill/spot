@@ -625,6 +625,47 @@ export type FolderList = z.infer<typeof FolderList>;
 export const DeskEventName = z.enum(["state", "task", "run", "log", "ask", "plugins"]);
 export type DeskEventName = z.infer<typeof DeskEventName>;
 
+// ── seed mode (unit S23) ─────────────────────────────────────────────────────
+
+/*
+ * Seed mode is for the demo's seeding alone: a hub or a desk honours it only when it was started
+ * with SPOT_SEED=1, which tools/demo.mjs sets and nothing else does. Then a request may carry
+ * `x-spot-at: <ISO time>`, used as "now" for whatever that request stamps (a task's times and
+ * events, a run's start and end), and a run of the scripted agent may be started with pretend
+ * figures. Without seed mode the header is ignored and pretend figures are refused.
+ */
+
+/** The header that gives a request's "now" in seed mode. */
+export const SEED_HEADER = "x-spot-at";
+
+/**
+ * The time an `x-spot-at` header gives, as an ISO string; null when there is none. Throws, saying
+ * why, for one that is not a time.
+ */
+export function seedTimeOf(header: string | string[] | undefined): string | null {
+  if (header === undefined) return null;
+  const text = Array.isArray(header) ? header[0] : header;
+  if (text === undefined || text.trim() === "") return null;
+  const ms = Date.parse(text);
+  if (!/^\d{4}-\d{2}-\d{2}T/.test(text.trim()) || Number.isNaN(ms)) {
+    throw new Error(`${SEED_HEADER} is an ISO time, such as 2026-12-02T09:30:00.000Z.`);
+  }
+  return new Date(ms).toISOString();
+}
+
+/**
+ * Pretend figures for a run of the scripted agent (seed mode only): how long it worked in all, its
+ * tokens and its cost. The desk records them in place of what it measured, and spreads the run's
+ * log lines and inputs over its turns (design section 7).
+ */
+export const Pretend = z.object({
+  workMs: count,
+  tokensIn: count,
+  tokensOut: count,
+  costUsd: z.number().nonnegative(),
+});
+export type Pretend = z.infer<typeof Pretend>;
+
 // ── runs, asking, agents (design sections 6 and 7) ──────────────────────────
 
 /**
@@ -637,6 +678,8 @@ export const ExecuteBody = z.object({
   agent: z.string().min(1).optional(),
   model: z.string().min(1).nullable().optional(),
   permission: Permission.optional(),
+  /** Seed mode only (unit S23): the scripted agent's figures, in place of what the run measures. */
+  pretend: Pretend.optional(),
 });
 export type ExecuteBody = z.infer<typeof ExecuteBody>;
 
