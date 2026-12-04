@@ -726,6 +726,17 @@ describe("the inputs and the receipt (unit S17)", () => {
     }
   });
 
+  it("every input is the receiver's: one said to be anyone else's is kept as theirs", async () => {
+    const said = [
+      { ...inputs()[1], by: bob.person.id },
+      { ...inputs()[0], by: key.person.id },
+    ];
+    const done = await finish({ inputs: said });
+    expect(done.result?.inputs.map((input) => input.by)).toEqual([lady.person.id, lady.person.id]);
+    const receipt = (await call(bob, "GET", `${url}/receipt`)).json<Receipt>();
+    expect(receipt.inputs.map((input) => input.by)).toEqual([lady.person.id, lady.person.id]);
+  });
+
   it("an input that is not one is refused (400), as are more than 500", async () => {
     await call(lady, "POST", `${url}/start`, { runPrompt: "" });
     const bad = [{ ...inputs()[0], kind: "shout" }];

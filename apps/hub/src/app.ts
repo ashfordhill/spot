@@ -308,7 +308,9 @@ export async function buildHub(options: HubOptions): Promise<FastifyInstance> {
       if (body.outcome === "done" && !anyArtifact(proofs)) {
         throw new HttpError(422, ARTIFACT_MISSING);
       }
-      return { ...body, proofs };
+      // What was given the agent was given by the receiver: the one finishing the run.
+      const inputs = body.inputs.map((input) => ({ ...input, by: request.me.id }));
+      return { ...body, proofs, inputs };
     }),
   );
 
