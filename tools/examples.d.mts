@@ -11,8 +11,21 @@ export type ExampleOptions = {
   bob: string;
   /** A folder holding shop-web, billing and feed-service. */
   work: string;
+  /** When the demo starts (default: now): the history is laid out before it. */
+  now?: Date;
 };
 
-export function seedExamples(
-  options: ExampleOptions,
-): Promise<{ ashRuns: number; bobRuns: number }>;
+/** The times of the history: the two working days before `now`, and this morning's slots. */
+export function timesOf(now?: Date): {
+  d1: (hour: number, minute: number, second?: number) => string;
+  d2: (hour: number, minute: number, second?: number) => string;
+  morning: (slot: number) => string;
+  first: Date;
+};
+
+export function seedExamples(options: ExampleOptions): Promise<{
+  ashRuns: number;
+  bobRuns: number;
+  /** The hub tokens of Priya and Mo, who have no desk. */
+  tokens: { Priya: string; Mo: string };
+}>;

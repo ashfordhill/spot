@@ -1,18 +1,41 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Handled, Receipt, Run, Task } from "@spot/core";
+import {
+  anyArtifact,
+  type BoardItem,
+  boardBadge,
+  boardTime,
+  dashboardLanes,
+  type Handled,
+  type Lane,
+  type LogLine,
+  PAUSED,
+  type Person,
+  Receipt,
+  type Run,
+  receivedAt,
+  sentLanes,
+  sentTime,
+  type Task,
+  type Todo,
+  taskBadge,
+  todo,
+} from "@spot/core";
 import { buildHub } from "@spot/hub";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { seedExamples } from "../../../tools/examples.mjs";
+import { seedExamples, timesOf } from "../../../tools/examples.mjs";
 import { fakeAgent } from "./agents/fake.ts";
 import { buildDesk } from "./app.ts";
 
 /*
- * The demo's examples (tools/examples.mjs), made on a hub and two desks of their own on the test
- * ports (4501, 4512, 4513), with the scripted agent in its acted way, as the demo has it (unit
- * S18): no network, no real agent.
+ * The demo's examples (tools/examples.mjs, unit S23), made on a hub and two desks of their own on
+ * the test ports (4501, 4512, 4513), in seed mode, with the scripted agent in its acted way, as the
+ * demo has it: no network, no real agent. Then checked against the rules (docs/rules.md), from what
+ * each desk's API gives the screens, with the app's own functions that say where a state belongs
+ * (@spot/core: `todo`, `dashboardLanes`, `sentLanes`, `boardBadge`, `boardTime`, `sentTime`), so
+ * the examples and the screens cannot drift apart.
  */
 
 const INVITE = "spot-examples-invite";
@@ -23,6 +46,9 @@ const bobUrl = "http://127.0.0.1:4513";
 let root: string;
 let hub: FastifyInstance;
 const desks: FastifyInstance[] = [];
+const started = new Date();
+/** Each person's hub token: Ash's and Bob's from their desks, Priya's and Mo's from the seeding. */
+const tokens: Record<string, string> = {};
 
 async function desk(name: string, port: number): Promise<void> {
   const app = await buildDesk({
@@ -30,8 +56,9 @@ async function desk(name: string, port: number): Promise<void> {
     webDist: join(root, "no-screens"),
     hubRetryMs: 100,
     agents: [fakeAgent({ delayMs: 5, acted: true })],
-    // No example asks for a pull request; a checker that would say so if one did.
+    // No example that runs asks for a pull request; a checker that would say so if one did.
     proofs: { checkPullRequest: async () => "CLOSED" },
+    seed: true,
   });
   desks.push(app);
   await app.listen({ port, host: "127.0.0.1" });
@@ -41,25 +68,18 @@ async function desk(name: string, port: number): Promise<void> {
     payload: { hubUrl, invite: INVITE, name },
   });
   expect(joined.statusCode).toBe(200);
+  const config = JSON.parse(readFileSync(join(root, name.toLowerCase(), "config.json"), "utf8"));
+  tokens[name] = config.token;
 }
 
-/** The two examples whose receipt shows the full trail (unit S18). */
-const trails = ["Add rate limits to the feed API", "Retry the failed webhooks"];
-/** The two tasks each person gave themselves, waiting in their inbox (unit S19). */
-const own = ["Reply to Dana about the staging outage", "Re-run the load test after the cache fix"];
-
-const get = async <T>(base: string, path: string): Promise<T> =>
-  (await fetch(`${base}${path}`)).json() as Promise<T>;
-
-const count = (words: string[]) =>
-  words.reduce<Record<string, number>>((all, word) => {
-    all[word] = (all[word] ?? 0) + 1;
-    return all;
-  }, {});
+const get = async <T>(base: string, path: string, token?: string): Promise<T> =>
+  (
+    await fetch(`${base}${path}`, token ? { headers: { authorization: `Bearer ${token}` } } : {})
+  ).json() as Promise<T>;
 
 beforeAll(async () => {
   root = mkdtempSync(join(tmpdir(), "spot-examples-test-"));
-  hub = await buildHub({ home: join(root, "hub"), invite: INVITE });
+  hub = await buildHub({ home: join(root, "hub"), invite: INVITE, seed: true });
   await hub.listen({ port: 4501, host: "127.0.0.1" });
   await desk("Ash", 4512);
   await desk("Bob", 4513);
@@ -68,8 +88,16 @@ beforeAll(async () => {
     mkdirSync(join(work, project), { recursive: true });
     writeFileSync(join(work, project, "README.md"), `# ${project}\n`);
   }
-  await seedExamples({ hubUrl, invite: INVITE, ash: ashUrl, bob: bobUrl, work });
-}, 120_000);
+  const seeded = await seedExamples({
+    hubUrl,
+    invite: INVITE,
+    ash: ashUrl,
+    bob: bobUrl,
+    work,
+    now: started,
+  });
+  Object.assign(tokens, seeded.tokens);
+}, 180_000);
 
 afterAll(async () => {
   for (const app of desks) await app.close();
@@ -77,233 +105,547 @@ afterAll(async () => {
   rmSync(root, { recursive: true, force: true });
 });
 
-describe("the demo's examples", () => {
-  it("give Ash five tasks waiting, oldest first, the last two Ash's own", async () => {
-    const inbox = await get<Task[]>(ashUrl, "/api/tasks?box=inbox");
-    expect(inbox.map((task) => task.title)).toEqual([
-      "Fix the flaky checkout test",
-      "Write the migration for orders",
-      "Bump the SDK to 4.2",
-      ...own,
-    ]);
-    expect(inbox[0]?.files.map((file) => file.name)).toEqual(["failing-run.log"]);
-    expect(inbox[1]?.prompt).toBe("");
-    // Mo sent the SDK task to Priya, and Priya passed it on to Ash.
-    const { people } = await get<{ people: { id: string; name: string }[] }>(ashUrl, "/api/state");
-    const named = (id: string | undefined) => people.find((p) => p.id === id)?.name;
-    const sdk = inbox[2];
-    expect(named(sdk?.from)).toBe("Mo");
-    expect(sdk?.via.map(named)).toEqual(["Priya"]);
-    expect(sdk?.events.map((event) => event.kind)).toEqual(["sent", "passed"]);
-    expect(inbox[0]?.via).toEqual([]);
+// ── what a desk gives its screens ──────────────────────────────────────────
+
+type View = {
+  me: string;
+  people: Person[];
+  tasks: Task[];
+  byId: Record<string, Task>;
+  sent: Task[];
+  runs: Run[];
+  handled: Handled[];
+  set: Todo;
+  board: Lane<BoardItem>[];
+  sentBoard: Lane<Task>[];
+};
+
+async function view(url: string): Promise<View> {
+  const state = await get<{ me: Person; people: Person[]; handled: Handled[] }>(url, "/api/state");
+  const tasks = await get<Task[]>(url, "/api/tasks");
+  const sent = await get<Task[]>(url, "/api/tasks?box=sent");
+  const runs = await get<Run[]>(url, "/api/runs");
+  const byId = Object.fromEntries(tasks.map((task) => [task.id, task]));
+  const me = state.me.id;
+  const set = todo({
+    me,
+    tasks,
+    runs,
+    handled: state.handled.map((record) => record.taskId),
+    complete: true,
+  });
+  return {
+    me,
+    people: state.people,
+    tasks,
+    byId,
+    sent,
+    runs,
+    handled: state.handled,
+    set,
+    board: dashboardLanes({ set, runs, handled: state.handled, tasks: byId }),
+    sentBoard: sentLanes(sent, me),
+  };
+}
+
+const titleOf = (item: BoardItem): string =>
+  "todo" in item
+    ? item.todo.group === "paused"
+      ? item.todo.run.title
+      : item.todo.task.title
+    : "run" in item
+      ? item.run.title
+      : item.handled.title;
+
+/** What the item is: a run, a task, or a task I handled; the same key wherever it shows. */
+const keyOf = (item: BoardItem): string =>
+  "todo" in item
+    ? item.todo.group === "paused"
+      ? `run:${item.todo.run.id}`
+      : `task:${item.todo.task.id}`
+    : "run" in item
+      ? `run:${item.run.id}`
+      : `handled:${item.handled.taskId}`;
+
+/** Each place on a board ("Todo/New", "Running", …) and what it holds. */
+function places<T>(lanes: Lane<T>[]): [string, T][] {
+  return lanes.flatMap((lane) =>
+    lane.groups
+      ? lane.groups.flatMap((group) =>
+          group.items.map((item): [string, T] => [`${lane.name}/${group.name}`, item]),
+        )
+      : lane.items.map((item): [string, T] => [lane.name, item]),
+  );
+}
+
+const counted = (lanes: Lane<unknown>[]) =>
+  Object.fromEntries(
+    lanes.flatMap((lane) => [
+      [lane.name, lane.items.length],
+      ...(lane.groups ?? []).map((group) => [`${lane.name}/${group.name}`, group.items.length]),
+    ]),
+  );
+
+/**
+ * Where docs/rules.md puts each thing of mine on the Dashboard: the place of every run, task and
+ * task I handled that shows there, by its state alone.
+ */
+function dashboardPlaces(v: View): Map<string, string> {
+  const want = new Map<string, string>();
+  const mine = new Set(v.handled.map((record) => record.taskId));
+  const latest = new Map<string, Run>();
+  for (const run of v.runs) {
+    const now = latest.get(run.taskId);
+    if (!now || run.startedAt > now.startedAt) latest.set(run.taskId, run);
+  }
+  for (const run of latest.values()) {
+    const task = v.byId[run.taskId];
+    if (mine.has(run.taskId) || !task) continue;
+    if (PAUSED.includes(run.state)) {
+      // Paused, failed or stopped: in Todo while the task is still with me, else nowhere.
+      if (task.to === v.me && ["running", "failed", "stopped"].includes(task.status))
+        want.set(`run:${run.id}`, "Todo/Paused or failed");
+    } else if (run.state === "running") want.set(`run:${run.id}`, "Running");
+    else if (task.status === "in-review") want.set(`run:${run.id}`, "In review");
+    else want.set(`run:${run.id}`, "Done");
+  }
+  for (const task of v.tasks) {
+    if (task.to === v.me && task.status === "waiting") want.set(`task:${task.id}`, "Todo/New");
+    if (task.from === v.me && task.to !== v.me && task.status === "in-review")
+      want.set(`task:${task.id}`, "Todo/To review");
+    if (task.from === v.me && task.to !== v.me && task.status === "rejected")
+      want.set(`task:${task.id}`, "Todo/Sent back");
+  }
+  for (const record of v.handled) {
+    const review = record.what === "by-hand" && v.byId[record.taskId]?.status === "in-review";
+    want.set(`handled:${record.taskId}`, review ? "In review" : "Done");
+  }
+  return want;
+}
+
+/** Where docs/rules.md puts a task I sent on Sent, by its status. */
+const sentPlace: Record<Task["status"], string> = {
+  waiting: "Waiting",
+  failed: "Waiting",
+  stopped: "Waiting",
+  running: "Running",
+  "in-review": "Todo/To review",
+  rejected: "Todo/Sent back",
+  done: "Done",
+  // Withdrawn: on no board.
+  withdrawn: "nowhere",
+};
+
+let ash: View;
+let bob: View;
+beforeAll(async () => {
+  ash = await view(ashUrl);
+  bob = await view(bobUrl);
+});
+
+/** The names of the files handed back with the task's result. */
+const fileNames = (task: Task): string[] =>
+  (task.result?.proofs ?? []).flatMap((proof) =>
+    proof.kind === "file" ? [proof.name ?? proof.value] : [],
+  );
+
+const named = (v: View, id: string | null | undefined) =>
+  v.people.find((person) => person.id === id)?.name;
+
+// ── the checks ──────────────────────────────────────────────────────────────
+
+describe("the demo's examples on Ash's desk (unit S23)", () => {
+  it("are counted group by group and lane by lane as the brief has them", () => {
+    expect(ash.set.new).toHaveLength(5);
+    expect(ash.set.paused).toHaveLength(5);
+    expect(ash.set.review).toHaveLength(1);
+    expect(ash.set["sent-back"]).toHaveLength(1);
+    expect(counted(ash.board)).toEqual({
+      Todo: 12,
+      "Todo/New": 5,
+      "Todo/Paused or failed": 5,
+      "Todo/To review": 1,
+      "Todo/Sent back": 1,
+      Running: 1,
+      "In review": 1,
+      Done: 6,
+    });
+    // Waiting holds 21 and 22, and the task Bob's desk has waiting in New (Ash sent it).
+    expect(counted(ash.sentBoard)).toEqual({
+      Todo: 2,
+      "Todo/To review": 1,
+      "Todo/Sent back": 1,
+      Waiting: 3,
+      Running: 1,
+      Done: 1,
+    });
   });
 
-  it("give Ash a run in each of the seven states, a second done one with a file handed back and a third with the full trail", async () => {
-    const runs = await get<Run[]>(ashUrl, "/api/runs");
-    expect(count(runs.map((run) => run.state))).toEqual({
-      "needs-input": 1,
-      "needs-permission": 1,
-      "needs-proof": 1,
-      running: 1,
-      done: 3,
-      failed: 1,
-      stopped: 1,
-    });
-    const handedBack = runs.find((run) => run.title === "Write the release notes for 3.1");
-    expect(handedBack?.proofs).toEqual([
-      { kind: "file", value: expect.any(String), ok: true, name: "release-notes.md" },
+  it("are the examples of the brief, each in its place", () => {
+    const at = (place: string) =>
+      places(ash.board)
+        .filter(([where]) => where === place)
+        .map(([, item]) => titleOf(item));
+    expect(at("Todo/New")).toEqual([
+      "Add a retry to the image upload",
+      "Find out why checkout p95 doubled on Tuesday",
+      "Bump the payments SDK to 4.2 in billing",
+      "Reply to Dana about the staging outage",
+      "Re-run the load test after the cache fix",
     ]);
-    // Its receipt has Ash's line to Mo, and the numbers the scripted agent gives.
-    const task = await get<Task>(ashUrl, `/api/tasks/${handedBack?.taskId}`);
-    expect(task.result).toMatchObject({
+    expect(ash.set.paused.map((item) => [item.run.title, item.run.state]).sort()).toEqual(
+      [
+        ["Rename the billing feature flags to the new scheme", "needs-input"],
+        ["Backfill the currency column on orders", "needs-permission"],
+        ["Write the runbook for rotating the API keys", "needs-proof"],
+        ["Make the product search endpoint twice as fast", "failed"],
+        ["Move the nightly report job onto the queue", "stopped"],
+      ].sort(),
+    );
+    expect(at("Todo/To review")).toEqual(["Show the delivery estimate on the cart page"]);
+    expect(at("Todo/Sent back")).toEqual(["Audit the S3 bucket policies"]);
+    expect(at("Running")).toEqual(["Cut the image proxy's cold start"]);
+    expect(at("In review")).toEqual(["Add a health endpoint to feed-service"]);
+    expect(at("Done").sort()).toEqual(
+      [
+        "Write the release notes for 3.1",
+        "Add an index on orders.created_at",
+        "Fix the empty last page in the product list",
+        "Merge the hotfix for the login redirect",
+        "Clean up the old feature flags",
+        "Update the status page copy for Sunday's maintenance",
+      ].sort(),
+    );
+    const sentAt = (place: string) =>
+      places(ash.sentBoard)
+        .filter(([where]) => where === place)
+        .map(([, task]) => task.title);
+    expect(sentAt("Waiting").sort()).toEqual(
+      [
+        "Rewrite the CSV importer to read rows as a stream",
+        "Move shop-web to React 19",
+        "Add a dark mode to the docs site",
+      ].sort(),
+    );
+    expect(sentAt("Running")).toEqual(["Make every /feed route answer within 200 ms"]);
+    expect(sentAt("Done")).toEqual(["Bump the Node image to 24 in shop-web"]);
+  });
+
+  it("say what the brief gives them to say", async () => {
+    const task = (title: string) => {
+      const found = [...ash.tasks, ...bob.tasks].find((t) => t.title === title);
+      if (!found) throw new Error(`no task "${title}"`);
+      return found;
+    };
+    const run = (title: string) => {
+      const found = [...ash.runs, ...bob.runs].find((r) => r.title === title);
+      if (!found) throw new Error(`no run "${title}"`);
+      return found;
+    };
+    // 1: twelve lines attached; 2: no prompt; 3: Mo's, passed on by Priya.
+    const upload = task("Add a retry to the image upload");
+    expect(upload).toMatchObject({ review: true, done: { proofs: ["pr-open"] } });
+    expect(upload.files.map((file) => file.name)).toEqual(["upload-errors.log"]);
+    const log = await (await fetch(`${ashUrl}/api/files/${upload.files[0]?.id}`)).text();
+    expect(log.trimEnd().split("\n")).toHaveLength(12);
+    expect(task("Find out why checkout p95 doubled on Tuesday").prompt).toBe("");
+    const sdk = task("Bump the payments SDK to 4.2 in billing");
+    expect(named(ash, sdk.from)).toBe("Mo");
+    expect(sdk.via.map((id) => named(ash, id))).toEqual(["Priya"]);
+    const dana = task("Reply to Dana about the staging outage");
+    expect([dana.from, dana.to, dana.prompt, dana.done.text]).toEqual([ash.me, ash.me, "", ""]);
+    // 6 to 10.
+    expect(run("Rename the billing feature flags to the new scheme").question).toBe(
+      "Two of the flags (billing.new_invoice and billing.tax_v2) are also read by shop-web. Rename them there too, or keep the old names as aliases?",
+    );
+    const backfill = run("Backfill the currency column on orders");
+    expect(backfill.permission).toBe("ask");
+    expect(backfill.denied).toEqual([
+      { tool: "Bash", input: 'psql "$STAGING_URL" -f backfill.sql' },
+    ]);
+    expect(run("Write the runbook for rotating the API keys").proofs).toEqual([
+      expect.objectContaining({ kind: "file", ok: false }),
+    ]);
+    const search = run("Make the product search endpoint twice as fast");
+    expect(search.error).toBe(
+      "Could not finish: 2 of 14 search tests fail after the index change (search.sort.test.ts).",
+    );
+    expect(search.inputs).toEqual([
+      expect.objectContaining({
+        kind: "message",
+        text: "try the trigram index before touching the query",
+      }),
+    ]);
+    const nightly = run("Move the nightly report job onto the queue");
+    expect(Date.parse(nightly.endedAt ?? "") - Date.parse(nightly.startedAt)).toBe(4 * 60_000);
+    // 11, 12.
+    const eta = task("Show the delivery estimate on the cart page");
+    expect(eta.result?.summary).toBe(
+      "The cart shows 'Arrives by <date>' under the total, from the estimate the shipping service returns; hidden when there is none.",
+    );
+    expect(eta.result?.proofs).toEqual([
+      expect.objectContaining({
+        kind: "link",
+        value: "https://shop-web.example.test/preview/cart-eta",
+        ok: true,
+      }),
+    ]);
+    expect(task("Audit the S3 bucket policies").events.at(-1)).toMatchObject({
+      kind: "rejected",
+      text: "Which account? There are three (prod, staging, sandbox).",
+    });
+    // 14 waits for Bob, with health.md.
+    const health = task("Add a health endpoint to feed-service");
+    expect(health.status).toBe("in-review");
+    expect(fileNames(health)).toEqual(["health.md"]);
+    // 15: the full trail, the note and the pretend figures.
+    const notes = run("Write the release notes for 3.1");
+    expect(notes.inputs.map((input) => input.kind)).toEqual(["answer", "message", "allow"]);
+    expect(notes.usage).toMatchObject({ workMs: 400_000, tokensIn: 61_200, tokensOut: 3_150 });
+    expect(notes.costUsd).toBe(0.09);
+    const notesTask = task("Write the release notes for 3.1");
+    expect(notesTask.runPrompt?.startsWith(notesTask.prompt)).toBe(true);
+    expect(notesTask.runPrompt?.length).toBeGreaterThan(notesTask.prompt.length);
+    expect(notesTask.result).toMatchObject({
       note: "Notes are in the file. The upgrade guide still needs a human.",
       agent: "Demo agent",
-      usage: { turns: 1, tokensIn: 1200, tokensOut: 300 },
     });
-    expect(runs.find((run) => run.state === "needs-permission")?.permission).toBe("ask");
-    // Every run is the scripted agent's.
-    expect(new Set(runs.map((run) => run.agent))).toEqual(new Set(["fake"]));
-    const people = await get<{ people: { id: string; name: string }[] }>(ashUrl, "/api/state");
-    const names = new Set(
-      runs.map((run) => people.people.find((person) => person.id === run.from)?.name),
+    expect(fileNames(notesTask)).toEqual(["release-notes-3.1.md"]);
+    // 16.
+    const index = run("Add an index on orders.created_at");
+    expect(index.usage).toMatchObject({ workMs: 125_000, tokensIn: 18_400, tokensOut: 920 });
+    expect(index.costUsd).toBe(0.03);
+    expect(fileNames(task("Add an index on orders.created_at"))).toEqual([
+      "2026_12_02_orders_created_at.sql",
+    ]);
+    // 17: returned once, sent on as it was, signed off.
+    const lastPage = task("Fix the empty last page in the product list");
+    const change = "The last page is still empty when the total is an exact multiple of 20.";
+    expect(lastPage.events.map((event) => event.kind)).toEqual([
+      "sent",
+      "started",
+      "done",
+      "returned",
+      "done",
+      "signed-off",
+    ]);
+    expect(run("Fix the empty last page in the product list").inputs).toEqual([
+      expect.objectContaining({ kind: "answer", text: change }),
+    ]);
+    // 18: by hand, with the link; 19, 20: what Ash did with them.
+    expect(
+      ash.handled
+        .map((record) => [record.title, record.what, record.to && named(ash, record.to)])
+        .sort(),
+    ).toEqual(
+      [
+        ["Merge the hotfix for the login redirect", "by-hand", null],
+        ["Clean up the old feature flags", "sent-back", null],
+        ["Update the status page copy for Sunday's maintenance", "forwarded", "Priya"],
+      ].sort(),
     );
-    expect(names).toEqual(new Set(["Bob", "Priya", "Mo"]));
+    expect(ash.handled.find((record) => record.what === "by-hand")?.artifact).toMatchObject({
+      kind: "link",
+      value: "https://git.example.test/shop-web/pull/482",
+    });
+    expect(ash.handled.find((record) => record.what === "sent-back")?.reason).toBe(
+      "Which ones? There's no list of the flags that are dead.",
+    );
+    // 22.
+    expect(task("Move shop-web to React 19").events.at(-1)).toMatchObject({
+      kind: "failed",
+      text: "Could not finish: the build fails in three class components under src/legacy/.",
+    });
   });
+});
 
-  it("read as written: no prompt carries a mark, and a done run's summary says what was done", async () => {
-    for (const base of [ashUrl, bobUrl]) {
-      const runs = await get<Run[]>(base, "/api/runs");
-      const tasks = await Promise.all(
-        runs.map((run) => get<Task>(base, `/api/tasks/${run.taskId}`)),
+describe("the demo's examples on Bob's desk (unit S23)", () => {
+  it("fill every group of the inbox and every lane of both boards", () => {
+    for (const group of ["new", "paused", "review", "sent-back"] as const)
+      expect(bob.set[group].length, group).toBeGreaterThan(0);
+    for (const [place, count] of Object.entries(counted(bob.board)))
+      expect(count, `Dashboard ${place}`).toBeGreaterThan(0);
+    for (const [place, count] of Object.entries(counted(bob.sentBoard)))
+      expect(count, `Sent ${place}`).toBeGreaterThan(0);
+    const titles = bob.set.new.map((item) => item.task.title);
+    expect(titles).toEqual(["Add a dark mode to the docs site", "Ask Mo for the new staging URL"]);
+    expect(bob.set.paused.map((item) => item.run.state).sort()).toEqual(["failed", "needs-input"]);
+  });
+});
+
+describe("the demo's examples follow the rules (docs/rules.md)", () => {
+  for (const [name, get] of [
+    ["Ash", () => ash],
+    ["Bob", () => bob],
+  ] as const) {
+    it(`${name}: every task and run is in exactly the place its state gives`, () => {
+      const v = get();
+      const want = dashboardPlaces(v);
+      const seen = new Map<string, string[]>();
+      for (const [place, item] of places(v.board))
+        seen.set(keyOf(item), [...(seen.get(keyOf(item)) ?? []), place]);
+      expect(Object.fromEntries([...seen].map(([key, where]) => [key, where]))).toEqual(
+        Object.fromEntries([...want].map(([key, where]) => [key, [where]])),
       );
-      for (const task of tasks) {
-        expect(task.prompt).not.toMatch(/\[\w+\]/);
-        expect(task.runPrompt).not.toMatch(/\[\w+\]/);
-        // The full trail's prompt was run with two sentences added (unit S18); the rest as sent.
-        if (trails.includes(task.title)) expect(task.runPrompt?.startsWith(task.prompt)).toBe(true);
-        else expect(task.runPrompt).toBe(task.prompt);
-      }
-      for (const run of runs.filter((r) => r.state === "done" || r.state === "needs-proof")) {
-        const task = tasks.find((t) => t.id === run.taskId);
-        expect(run.summary).toBe(task?.done.text);
-      }
-      // The model the run names is the scripted agent's own, not the mark it was given.
-      expect(new Set(runs.map((run) => run.model))).toEqual(new Set(["fake-1"]));
-    }
-  });
-
-  it("save the three work folders on both desks", async () => {
-    for (const base of [ashUrl, bobUrl]) {
-      const settings = await get<{ folders: string[] }>(base, "/api/settings");
-      expect(settings.folders.map((path) => path.split("/").at(-1))).toEqual([
-        "shop-web",
-        "billing",
-        "feed-service",
-      ]);
-    }
-  });
-
-  it("give Ash's Sent one task in each of sent back, waiting, running, done and failed", async () => {
-    const sent = await get<Task[]>(ashUrl, "/api/tasks?box=sent");
-    // The second waiting one is the task Ash sent Bob for his inbox; the second done one is Bob's
-    // full trail.
-    expect(count(sent.map((task) => task.status))).toEqual({
-      rejected: 1,
-      waiting: 2,
-      running: 1,
-      done: 2,
-      failed: 1,
-    });
-    const back = sent.find((task) => task.status === "rejected");
-    expect(back?.events.at(-1)).toMatchObject({
-      kind: "rejected",
-      text: "Which bucket? There are three.",
-    });
-  });
-
-  it("give Bob every state too: one task waiting and two of Bob's own, a run in each of the seven states, Sent in each status", async () => {
-    const inbox = await get<Task[]>(bobUrl, "/api/tasks?box=inbox");
-    expect(inbox.map((task) => task.title)).toEqual(["Add a dark mode to the docs site", ...own]);
-    const runs = await get<Run[]>(bobUrl, "/api/runs");
-    expect(count(runs.map((run) => run.state))).toEqual({
-      "needs-input": 1,
-      "needs-permission": 1,
-      "needs-proof": 1,
-      running: 1,
-      done: 2,
-      failed: 1,
-      stopped: 1,
-    });
-    const sent = await get<Task[]>(bobUrl, "/api/tasks?box=sent");
-    expect(count(sent.map((task) => task.status))).toEqual({
-      rejected: 1,
-      waiting: 1,
-      running: 2,
-      done: 2,
-      failed: 1,
-      stopped: 1,
-    });
-    expect(sent.find((task) => task.status === "rejected")?.title).toBe(
-      "Clean up the old feature flags",
-    );
-    // One of the two running needs Ash: Bob's Sent shows it with the small spot.
-    expect(sent.filter((task) => task.status === "running").map((task) => task.needs)).toContain(
-      "input",
-    );
-    const state = await get<{ signals: Record<string, number> }>(bobUrl, "/api/state");
-    // The todo set (unit S21): three waiting, five runs paused or failed (needs input, permission
-    // or proof, failed, stopped), one sent back.
-    expect(state.signals).toEqual({ inbox: 9, dashboard: 5, sent: 1 });
-  });
-
-  it("give each desk two tasks of its own waiting and one done by hand, none of them on Sent (unit S19)", async () => {
-    for (const url of [ashUrl, bobUrl]) {
-      const { me } = await get<{ me: { id: string } }>(url, "/api/state");
-      const inbox = await get<Task[]>(url, "/api/tasks?box=inbox");
-      const mine = inbox.filter((task) => task.from === me.id);
-      expect(mine.map((task) => [task.title, task.to, task.done.text])).toEqual([
-        [own[0], me.id, ""],
-        [own[1], me.id, ""],
-      ]);
-      expect(mine[0]?.prompt).toBe("");
-      expect(mine[1]?.prompt).toMatch(/^The cache fix is merged\./);
-      const sent = await get<Task[]>(url, "/api/tasks?box=sent");
-      expect(sent.some((task) => task.to === me.id)).toBe(false);
-
-      const handled = await get<Handled[]>(url, "/api/handled");
-      const hand = handled.find((h) => h.what === "by-hand");
-      expect(hand).toMatchObject({
-        title: "Merge the hotfix branch",
-        from: me.id,
-        artifact: { kind: "link", value: "https://git.example.test/shop-web/pull/482", ok: true },
-      });
-      expect(hand?.summary).toBeTruthy();
-      const done = await get<Task>(url, `/api/tasks/${hand?.taskId}`);
-      expect(done.status).toBe("done");
-      expect(done.result?.byHand).toBe(true);
-    }
-  });
-
-  it("give each desk one task its person sent back and one they passed on (unit S16)", async () => {
-    const people = await get<{ people: { id: string; name: string }[] }>(ashUrl, "/api/state");
-    const named = (id: string | null) => people.people.find((p) => p.id === id)?.name ?? id;
-    for (const [url, back, passed, to] of [
-      [ashUrl, "Clean up the old feature flags", "Update the status page copy", "Priya"],
-      [bobUrl, "Audit the S3 bucket rules", "Find why the login page is slow", "Mo"],
-    ] as const) {
-      const handled = await get<Handled[]>(url, "/api/handled");
-      const byWhat = [...handled].sort((a, b) => a.what.localeCompare(b.what));
-      expect(byWhat.map((h) => [h.title, h.what, named(h.to)])).toEqual([
-        ["Merge the hotfix branch", "by-hand", null],
-        [passed, "forwarded", to],
-        [back, "sent-back", null],
-      ]);
-      expect(byWhat[2]?.reason).toBeTruthy();
-    }
-  });
-
-  it("give each desk a run whose receipt shows the full trail, the same from both desks (unit S18)", async () => {
-    for (const [receiver, sender, title] of [
-      [ashUrl, bobUrl, trails[0]],
-      [bobUrl, ashUrl, trails[1]],
-    ] as const) {
-      const run = (await get<Run[]>(receiver, "/api/runs")).find((r) => r.title === title);
-      expect(run?.state).toBe("done");
-      const receipt = await get<Receipt>(receiver, `/api/tasks/${run?.taskId}/receipt`);
-      // The prompt as run is the prompt as sent with two sentences added.
-      const asRun = receipt.prompts.run?.text ?? "";
-      expect(asRun).not.toBe(receipt.prompts.sent.text);
-      expect(asRun.startsWith(receipt.prompts.sent.text)).toBe(true);
-      const added = asRun.slice(receipt.prompts.sent.text.length).trim();
-      expect(added.split(/(?<=\.)\s+/)).toHaveLength(2);
-      // One answer with its question, one message said while it worked, one allow; in that order.
-      expect(receipt.inputs.map((input) => input.kind)).toEqual(["answer", "message", "allow"]);
-      const [answer, message, allow] = receipt.inputs;
-      expect(answer?.about).toMatch(/\?$/);
-      expect(answer?.text).toBeTruthy();
-      expect(message?.about).toBeNull();
-      expect(allow?.about).toMatch(/^(Bash|Write) /);
-      expect(receipt.status).toBe("done");
-      expect(receipt.usage.turns).toBe(3);
-      // The sender reads the same receipt.
-      expect(await get<Receipt>(sender, `/api/tasks/${run?.taskId}/receipt`)).toEqual(receipt);
-      // Its log shows the answer used, the message taken in, and the tool run once allowed.
-      const log = await get<{ kind: string; text: string }[]>(receiver, `/api/runs/${run?.id}/log`);
-      const texts = log.map((line) => line.text);
-      expect(texts).toContain(`Using ${answer?.text}.`);
-      expect(texts).toContain(`Noted: ${message?.text.replace(/\.$/, "")}.`);
-      expect(log.filter((line) => line.kind === "tool").map((line) => line.text)).toContain(
-        allow?.about,
+      // Sent: each task I sent once, by its status; none of my own.
+      const onSent = places(v.sentBoard);
+      expect(onSent.map(([, task]) => task.id).sort()).toEqual(
+        v.tasks
+          .filter((task) => task.from === v.me && task.to !== v.me)
+          .map((task) => task.id)
+          .sort(),
       );
-      expect(log.some((line) => line.kind === "out")).toBe(true);
+      for (const [place, task] of onSent) expect(place, task.title).toBe(sentPlace[task.status]);
+    });
+
+    it(`${name}: badges only where an outcome is, a clock only on what runs, no time on what waits`, () => {
+      const v = get();
+      for (const [place, item] of places(v.board)) {
+        const badge = boardBadge(item, v.byId);
+        const time = boardTime(item, v.byId);
+        const what = `${place}: ${titleOf(item)}`;
+        if (place.startsWith("Todo") || place === "Running") expect(badge, what).toBeNull();
+        if (place === "In review") expect(badge, what).toBe("in-review");
+        if (place === "Done") expect(badge, what).not.toBeNull();
+        const running = "run" in item && item.run.state === "running";
+        expect(time !== null && typeof time === "object" && "running" in time, what).toBe(running);
+        if (place.startsWith("Todo") || place === "In review") expect(time, what).toBeNull();
+      }
+      for (const [place, task] of places(v.sentBoard)) {
+        const what = `${place}: ${task.title}`;
+        expect(taskBadge(task) !== null, what).toBe(place === "Done");
+        const time = sentTime(task);
+        const clock = time !== null && typeof time === "object" && "running" in time;
+        expect(clock, what).toBe(task.status === "running" && task.needs === null);
+        if (place.startsWith("Todo") || place === "Waiting") expect(time, what).toBeNull();
+      }
+    });
+  }
+
+  it("every task done or in review has an artifact that holds; review went through in-review", () => {
+    const all = new Map([...ash.tasks, ...bob.tasks].map((task) => [task.id, task]));
+    const ended = [...all.values()].filter((t) => t.status === "done" || t.status === "in-review");
+    expect(ended.length).toBeGreaterThan(5);
+    for (const task of ended) expect(anyArtifact(task.result?.proofs ?? []), task.title).toBe(true);
+    for (const task of all.values()) {
+      const kinds = task.events.map((event) => event.kind);
+      if (task.review && task.status === "done") {
+        expect(kinds.at(-1), task.title).toBe("signed-off");
+        expect(kinds.at(-2), task.title).toBe("done");
+      }
+      if (!task.review) expect(kinds, task.title).not.toContain("signed-off");
     }
   });
 
-  it("tell each failed example one thing before it failed (unit S18)", async () => {
-    for (const base of [ashUrl, bobUrl]) {
-      const failed = (await get<Run[]>(base, "/api/runs")).find((run) => run.state === "failed");
-      expect(failed?.inputs.map((input) => input.kind)).toEqual(["message"]);
-      expect(failed?.error).toMatch(/^The (tests|docs check) cannot pass/);
+  it("nobody but its two people can read a task or its receipt", async () => {
+    const people = await get<Person[]>(hubUrl, "/people", tokens.Ash);
+    const id = (name: string) => people.find((person) => person.name === name)?.id ?? "";
+    const known = new Map<string, Task>();
+    for (const name of ["Ash", "Bob", "Priya", "Mo"])
+      for (const task of await get<Task[]>(hubUrl, "/tasks", tokens[name]))
+        known.set(task.id, task);
+    expect(known.size).toBeGreaterThan(25);
+    for (const task of known.values()) {
+      for (const name of ["Ash", "Bob", "Priya", "Mo"]) {
+        const res = await fetch(`${hubUrl}/tasks/${task.id}`, {
+          headers: { authorization: `Bearer ${tokens[name]}` },
+        });
+        const party = id(name) === task.from || id(name) === task.to;
+        expect(res.status, `${name} reading "${task.title}"`).toBe(party ? 200 : 404);
+        if (task.result && !party) {
+          const receipt = await fetch(`${hubUrl}/tasks/${task.id}/receipt`, {
+            headers: { authorization: `Bearer ${tokens[name]}` },
+          });
+          expect(receipt.status, `${name} reading the receipt of "${task.title}"`).not.toBe(200);
+        }
+      }
     }
+  });
+
+  it("every receipt's inputs are in time order, between its start and its end", async () => {
+    const people = await get<Person[]>(hubUrl, "/people", tokens.Ash);
+    const tokenOf = (id: string) => tokens[people.find((person) => person.id === id)?.name ?? ""];
+    const tasks = new Map<string, Task>();
+    for (const name of ["Ash", "Bob", "Priya", "Mo"])
+      for (const task of await get<Task[]>(hubUrl, "/tasks", tokens[name]))
+        tasks.set(task.id, task);
+    let read = 0;
+    for (const task of tasks.values()) {
+      if (!task.result) continue;
+      const reader = tokenOf(task.from);
+      const receipt = Receipt.parse(await get(hubUrl, `/tasks/${task.id}/receipt`, reader));
+      const times = receipt.inputs.map((input) => Date.parse(input.at));
+      expect(times, task.title).toEqual([...times].sort((a, b) => a - b));
+      for (const at of times) {
+        expect(at, task.title).toBeGreaterThanOrEqual(Date.parse(receipt.startedAt));
+        expect(at, task.title).toBeLessThanOrEqual(Date.parse(receipt.endedAt));
+      }
+      read += 1;
+    }
+    expect(read).toBeGreaterThan(8);
+  });
+
+  it("happened in working hours before the demo, in order; what waits came this morning", async () => {
+    const { morning } = timesOf(started);
+    const tasks = new Map([...ash.tasks, ...bob.tasks].map((task) => [task.id, task]));
+    for (const task of tasks.values()) {
+      const times = task.events.map((event) => event.at);
+      expect(times, task.title).toEqual([...times].sort());
+      expect(Date.parse(task.createdAt), task.title).toBeLessThanOrEqual(Date.now());
+    }
+    for (const v of [ash, bob])
+      for (const item of v.set.new) {
+        const at = Date.parse(receivedAt(item.task, v.me));
+        expect(at, item.task.title).toBeGreaterThanOrEqual(Date.parse(morning(0)));
+        expect(at, item.task.title).toBeLessThanOrEqual(started.getTime());
+      }
+    // A run's log: in order, between its start and its end (or now).
+    for (const [url, v] of [
+      [ashUrl, ash],
+      [bobUrl, bob],
+    ] as const)
+      for (const run of v.runs) {
+        const log = await get<LogLine[]>(url, `/api/runs/${run.id}/log`);
+        const times = log.map((line) => Date.parse(line.at));
+        expect(times, run.title).toEqual([...times].sort((a, b) => a - b));
+        expect(Math.min(...times), run.title).toBeGreaterThanOrEqual(Date.parse(run.startedAt));
+        if (run.endedAt)
+          expect(Math.max(...times), run.title).toBeLessThanOrEqual(Date.parse(run.endedAt));
+      }
+  });
+
+  it('no text of any example says "[", "fake", "scripted" or "lorem"', async () => {
+    const texts: string[] = [];
+    const tasks = new Map([...ash.tasks, ...bob.tasks].map((task) => [task.id, task]));
+    for (const task of tasks.values()) {
+      texts.push(task.title, task.prompt, task.done.text, task.runPrompt ?? "");
+      texts.push(...task.events.map((event) => event.text), ...task.files.map((file) => file.name));
+      if (task.result) {
+        const { summary, note, agent, model } = task.result;
+        texts.push(summary, note, agent, model ?? "", ...fileNames(task));
+      }
+    }
+    for (const [url, v] of [
+      [ashUrl, ash],
+      [bobUrl, bob],
+    ] as const) {
+      for (const record of v.handled)
+        texts.push(record.title, record.reason ?? "", record.summary ?? "");
+      for (const run of v.runs) {
+        texts.push(
+          run.title,
+          run.question ?? "",
+          run.error ?? "",
+          run.summary ?? "",
+          run.model ?? "",
+        );
+        texts.push(...run.denied.map((denied) => `${denied.tool} ${denied.input}`));
+        texts.push(...run.inputs.flatMap((input) => [input.text, input.about ?? ""]));
+        const log = await get<LogLine[]>(url, `/api/runs/${run.id}/log`);
+        texts.push(...log.map((line) => line.text));
+      }
+    }
+    const bad = texts.filter((text) => /\[|fake|scripted|lorem/i.test(text));
+    expect(bad).toEqual([]);
   });
 });
