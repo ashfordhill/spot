@@ -6,6 +6,7 @@ import {
   allowedOutput,
   askAnswer,
   asks,
+  beyondGoOn,
   carryOut,
   closing,
   failedLine,
@@ -643,11 +644,11 @@ function keep(acting: Acting, line: Step): Step {
 /** What it says when told something: an answer to a question, or the message carried out. */
 function told(acting: Acting, message: string): Step[] {
   if (asks(message)) return [say(whereIAm(acting.plan, acting))];
+  // "Carry on" says only to go on; "Carry on, and keep …" says the rest too (unit S25).
+  const rest = beyondGoOn(message);
+  if (rest === "") return [say("Carrying on.")];
   acting.extra += 1;
-  return [
-    say(noted(message)),
-    ...carryOut(acting.plan, message, 1 + acting.extra, !acting.failing),
-  ];
+  return [say(noted(rest)), ...carryOut(acting.plan, rest, 1 + acting.extra, !acting.failing)];
 }
 
 /** The most lines a first turn says. */
@@ -731,6 +732,8 @@ function laterLead(acting: Acting, prompt: string): Step[] {
       : before === "fail" || before === "crash" || before === "stopped"
         ? [say(`Picking up where I stopped: ${acting.stage}.`)]
         : [];
+  // Picking up already says it goes on: "Carry on" alone needs no more.
+  if (again.length > 0 && beyondGoOn(prompt) === "") return again;
   return [...again, ...told(acting, prompt)];
 }
 

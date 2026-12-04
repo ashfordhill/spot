@@ -5,6 +5,7 @@ import {
   askFirstLine,
   askKind,
   type Brief,
+  beyondGoOn,
   CHECK_HEAD,
   checkNoFolder,
   checkNoPrompt,
@@ -13,6 +14,7 @@ import {
   checkUncheckableDone,
   checkVagueWords,
   clip,
+  ending,
   holdsACheck,
   missing,
   NOTHING_MISSING,
@@ -74,6 +76,11 @@ describe("reading the task back from its message", () => {
       cwd: "/work/shop-web",
       folder: "shop-web",
     });
+  });
+
+  it("leaves the scripted agent's marks out of the prompt it reads (unit S25)", () => {
+    const read = readBrief(runMessage("[slow] [ask: Which store?] [noproof]\nGroup them."), "/w");
+    expect(read.prompt).toBe("Group them.");
   });
 
   it("reads no prompt as none, and an ask's question", () => {
@@ -162,13 +169,36 @@ describe("the tool a [deny] is refused", () => {
 });
 
 describe("what it says of what it was told", () => {
-  it("takes in a message and an answer, up to 80 characters", () => {
+  it("takes in a message and an answer, up to 120 characters", () => {
     expect(noted("use the staging bucket instead")).toBe("Noted: use the staging bucket instead.");
     expect(using("Main.")).toBe("Using main.");
     expect(using("GET first")).toBe("Using GET first.");
-    const long = "a ".repeat(60);
-    expect(noted(long).length).toBeLessThanOrEqual("Noted: .".length + 80);
+    const long = "a ".repeat(90);
+    expect(noted(long).length).toBeLessThanOrEqual("Noted: ".length + 120);
     expect(clip("one two three four", 10)).toBe("one two…");
+  });
+
+  it("reads what a message says beyond carrying on (unit S25)", () => {
+    expect(beyondGoOn("Carry on.")).toBe("");
+    expect(beyondGoOn("continue")).toBe("");
+    expect(beyondGoOn("Carry on, and keep the wait under ten seconds in all.")).toBe(
+      "keep the wait under ten seconds in all.",
+    );
+    expect(beyondGoOn("Go on, then use the eu store.")).toBe("use the eu store.");
+    expect(beyondGoOn("Use the eu store.")).toBe("Use the eu store.");
+    expect(beyondGoOn("Continuous builds are failing.")).toBe("Continuous builds are failing.");
+  });
+
+  it("says a message whole up to 120 characters, and a cut one as cut (unit S25)", () => {
+    const told =
+      "The two failing tests sort by relevance; keep the old order for ties and run them again.";
+    expect(noted(told)).toBe(`Noted: ${told}`);
+    const longer = `${told} Then look at the facets too, they were slow on the benchmark last week as well.`;
+    const said = noted(longer);
+    expect(said.endsWith("…")).toBe(true);
+    expect(said).not.toMatch(/\.$/);
+    expect(ending("one two three four", 10)).toBe("one two…");
+    expect(ending("one two.", 10)).toBe("one two.");
   });
 });
 

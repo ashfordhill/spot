@@ -44,6 +44,10 @@ const proofOfLine: Record<string, ProofKind> = {
 /** Where the files go, as a run's first message says: in the file line, or the artifact line. */
 export const OUT_FOLDER = /put the files in (.+?)\)\.?\s*$/m;
 
+/** A mark of the scripted agent's, with its words if it has any, and the spaces after it. */
+const MARKS_IN_PROMPT =
+  /\[(?:hold|ask|deny|fail|crash|silent|noproof|slow|summary|file|link)(?::[^\]]*)?\][ \t]*/g;
+
 /** Reads the task back out of a run's first message (buildRunPrompt) or an ask's (buildAskPrompt). */
 export function readBrief(message: string, cwd: string): Brief {
   const lines = message.split("\n");
@@ -64,7 +68,8 @@ export function readBrief(message: string, cwd: string): Brief {
   if (!brief.title || head < 0) return brief;
 
   const prompt = lines.slice(3, head).join("\n").trim();
-  brief.prompt = prompt === noPrompt ? "" : prompt;
+  // The scripted agent's marks ("[ask: …]", unit S23) say how it acts: it never reads them out.
+  brief.prompt = prompt === noPrompt ? "" : prompt.replace(MARKS_IN_PROMPT, "").trim();
   let i = head + 1;
   const text: string[] = [];
   for (; i < lines.length; i++) {
@@ -107,6 +112,15 @@ export function clip(text: string, max: number): string {
 
 /** Without the stop at its end. */
 export const unstopped = (text: string): string => text.trim().replace(/[.!?…]+$/, "");
+
+/**
+ * `text` up to `max` characters with a stop of its own: "." when it is whole, "…" when it was cut,
+ * so that a cut never reads as all that was said (unit S25).
+ */
+export function ending(text: string, max: number): string {
+  const cut = clip(unstopped(text), max);
+  return cut.endsWith("…") ? cut : `${cut}.`;
+}
 
 /** The first letter small, unless the first word is a name in capitals ("GET", "SDK"). */
 export function lowerFirst(text: string): string {
@@ -278,12 +292,12 @@ export function restate(plan: Plan): Step {
   const { title, done, sender } = plan.brief;
   if (!title) return say("Carrying on with the task.");
   const what = lowerFirst(unstopped(title));
-  const until = done ? lowerFirst(unstopped(clip(done, 160))) : "it works";
+  const until = done ? lowerFirst(ending(done, 160)) : "it works.";
   const random = seeded(plan, "restate");
   const forms = [
-    `The task: ${what}. It is done when ${until}.`,
-    `So the job is to ${what}, and it counts as done when ${until}.`,
-    ...(sender ? [`${sender} wants me to ${what}; done means ${until}.`] : []),
+    `The task: ${what}. It is done when ${until}`,
+    `So the job is to ${what}, and it counts as done when ${until}`,
+    ...(sender ? [`${sender} wants me to ${what}; done means ${until}`] : []),
   ];
   return say(pick(random, forms));
 }
@@ -521,15 +535,28 @@ export function failReason(plan: Plan): string {
 
 // ── what the person said ────────────────────────────────────────────────────
 
-/** "Noted: …": a message taken in, up to 80 characters. */
-export const noted = (message: string): string => `Noted: ${unstopped(clip(message, 80))}.`;
+/** "Noted: …": a message taken in, up to 120 characters. */
+export const noted = (message: string): string => `Noted: ${ending(message, 120)}`;
 
-/** "Using …": an answer taken, up to 80 characters. */
-export const using = (answer: string): string =>
-  `Using ${lowerFirst(unstopped(clip(answer, 80)))}.`;
+/** "Using …": an answer taken, up to 120 characters. */
+export const using = (answer: string): string => `Using ${lowerFirst(ending(answer, 120))}`;
 
 /** Whether a message asks it something. */
 export const asks = (message: string): boolean => message.trim().endsWith("?");
+
+/** The words at a message's start that only say to go on: "Carry on", "Continue, and …". */
+const GO_ON =
+  /^(?:please\s+)?(?:carry on|go on|keep going|continue|go ahead|resume|proceed)\b[\s,;:.!-]*(?:(?:and|then)\b\s*)?/i;
+
+/**
+ * What a message says beyond "carry on" (unit S25), its first letter as written there: "" when that
+ * is all it says ("Carry on."), "keep the wait short" of "Carry on, and keep the wait short".
+ */
+export function beyondGoOn(message: string): string {
+  const text = message.trim();
+  const rest = text.replace(GO_ON, "").trim();
+  return rest === text ? text : rest;
+}
 
 /** Carrying out a message: in the file it named before, then the check. */
 /** A message that tells it what to do ("Use …", "try …"), not one that says what is wrong. */
@@ -543,7 +570,7 @@ const IMPERATIVE =
  */
 export function carryOut(plan: Plan, message: string, extra: number, check = true): Step[] {
   const done = IMPERATIVE.test(message.trim())
-    ? `Done in ${plan.file}: ${lowerFirst(unstopped(clip(message, 80)))}.`
+    ? `Done in ${plan.file}: ${lowerFirst(ending(message, 120))}`
     : `Fixed in ${plan.file}; that case is covered now.`;
   return [
     tool(`Edit ${plan.file}`),
@@ -564,7 +591,7 @@ export function whereIAm(plan: Plan, progress: Progress): string {
       ? `and changed ${listed(progress.changed)}`
       : "and changed nothing yet";
   const left = plan.brief.done
-    ? `What is left: making sure ${lowerFirst(unstopped(clip(plan.brief.done, 120)))}.`
+    ? `What is left: making sure ${lowerFirst(ending(plan.brief.done, 120))}`
     : "What is left: the check, then the report.";
   return `So far ${read}, ${changed}. I am ${progress.stage} now. ${left}`;
 }
@@ -751,7 +778,7 @@ export function askFirstLine(plan: Plan, question: string): string {
         ? `Some things in "${title}" are not said; the list is below.`
         : `"${title}" reads clearly to me.`;
     case "want":
-      return `It asks me to ${lowerFirst(unstopped(title))}, and it is done when ${lowerFirst(unstopped(clip(done, 200)))}.`;
+      return `It asks me to ${lowerFirst(unstopped(title))}, and it is done when ${lowerFirst(ending(done, 200))}`;
     case "effort":
       return `About ${steps.length} steps: ${listed(steps)}. Most of the time would go on ${plan.check}.`;
     case "other":

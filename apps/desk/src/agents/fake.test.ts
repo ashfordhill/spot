@@ -370,7 +370,23 @@ describe("the acted way's later turns", () => {
     }
     const resumed = await turn(slow, { prompt: "Carry on.", resume: sessionOf(events) });
     expect(resumed.lines[0]).toMatch(/^text: Picking up where I stopped: /);
+    // "Carry on" says only to go on: nothing is noted or fixed for it (unit S25).
+    expect(resumed.lines.join("\n")).not.toMatch(/Noted: Carry on|Fixed in/);
     expect(resumed.end.finalText).toContain("SPOT: done");
+  });
+
+  it("told to carry on and something more, takes in the more (unit S25)", async () => {
+    const agent = acted();
+    const failed = await turn(agent, { model: "fail" });
+    const again = await turn(agent, {
+      prompt: "Carry on, and keep the wait under ten seconds in all.",
+      resume: failed.id,
+    });
+    expect(again.lines[0]).toBe("text: Picking up where I stopped: running pnpm test.");
+    expect(again.lines[1]).toBe("text: Noted: keep the wait under ten seconds in all.");
+    expect(again.lines).toContain(
+      "text: Done in src/health-endpoint.ts: keep the wait under ten seconds in all.",
+    );
   });
 
   it("carries on a session it never saw (the desk started again)", async () => {
