@@ -16,17 +16,18 @@ describe("the copies of design/", () => {
     }
   });
 
-  it("has the rail's one set of icons, the two marks and the two spot icons as they are in design/icons", () => {
+  it("has the rail's one set of icons, the two marks and the four spot icons as they are in design/icons", () => {
     const folder = new URL("icons/", design);
     const icons = readdirSync(folder).filter((name) => name.endsWith(".svg"));
+    // Unit S26: the Inbox is the spot coming in (spot-in), Sent the spot going out (spot-out).
     expect(icons.sort()).toEqual([
       "dashboard.svg",
-      "inbox.svg",
       "mark.svg",
-      "sent.svg",
       "settings.svg",
       "spot-back.svg",
       "spot-forward.svg",
+      "spot-in.svg",
+      "spot-out.svg",
       "spot.svg",
     ]);
     for (const name of icons) {

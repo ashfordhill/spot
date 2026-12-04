@@ -39,6 +39,7 @@ const proofOfLine: Record<string, ProofKind> = {
   "- A pull request must be merged.": "pr-merged",
   "- A file must be handed back.": "file",
   "- A link must be given.": "link",
+  "- An email must be sent.": "email",
 };
 
 /** Where the files go, as a run's first message says: in the file line, or the artifact line. */
@@ -46,7 +47,7 @@ export const OUT_FOLDER = /put the files in (.+?)\)\.?\s*$/m;
 
 /** A mark of the scripted agent's, with its words if it has any, and the spaces after it. */
 const MARKS_IN_PROMPT =
-  /\[(?:hold|ask|deny|fail|crash|silent|noproof|slow|summary|file|link)(?::[^\]]*)?\][ \t]*/g;
+  /\[(?:hold|ask|deny|fail|crash|silent|noproof|slow|summary|file|link|email)(?::[^\]]*)?\][ \t]*/g;
 
 /** Reads the task back out of a run's first message (buildRunPrompt) or an ask's (buildAskPrompt). */
 export function readBrief(message: string, cwd: string): Brief {
@@ -639,12 +640,14 @@ const proofWords: Record<ProofKind, string> = {
   "pr-merged": "a merged pull request",
   file: "a file handed back",
   link: "a link",
+  email: "an email",
 };
 const proofMentioned: Record<ProofKind, RegExp> = {
   "pr-open": /pull request|\bPR\b|\bmerge/i,
   "pr-merged": /pull request|\bPR\b|\bmerge/i,
   file: /\bfiles?\b|\bhand\b[^.]{0,30}\bback\b|\battach/i,
   link: /\blinks?\b|\burl\b|\baddress\b|https?:\/\//i,
+  email: /\be-?mails?\b|\bmail\b|\breply\b|\bwrite (?:to|back)\b/i,
 };
 
 /** No prompt was written. */
@@ -801,6 +804,7 @@ export function stepsOf(plan: Plan): string[] {
   if (proofs.includes("pr-open") || proofs.includes("pr-merged")) steps.push("open a pull request");
   if (handsBackFile(proofs)) steps.push(`hand back ${plan.handBack}`);
   if (proofs.includes("link")) steps.push("give the link");
+  if (proofs.includes("email")) steps.push("send the email");
   return steps;
 }
 

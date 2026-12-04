@@ -1,52 +1,78 @@
 import type { Run, RunState, Task } from "./schemas.ts";
 
 /*
- * What needs me (unit S21): one rule, the todo set. The screens read it (the inbox is the whole
- * set; the Dashboard's "Todo" lane holds it too; Sent's "Todo" lane its "Sent back"), and the desk
- * counts it for the rail's one spot, on Inbox. Its groups, in this order:
- *   New               tasks that wait with me: status waiting, to me (from others or from myself).
- *   Paused or failed  my runs that cannot go on without me: needs-input, needs-permission,
- *                     needs-proof, failed, stopped. The latest run of a task only, and only while
- *                     the task is still with me.
- *   To review         tasks I sent that wait for me to sign them off (unit S22: status in-review).
- *   Sent back         tasks I sent that were sent back to me (status rejected).
+ * What needs me (unit S21; in two columns since S26): one rule, the todo set. The inbox is the
+ * whole set and nothing else holds it (unit S26: a task is on one screen at a time); the desk counts
+ * it for the Inbox's count in the menu. Its groups, in this order, in two columns:
+ *   Requests
+ *     New           tasks that wait with me: status waiting, to me (from others or from myself).
+ *     Review        tasks I sent that wait for me to sign them off (unit S22: status in-review).
+ *     Sent back     tasks I sent that were sent back to me (status rejected).
+ *   Stopped or failed
+ *     Stopped       my runs that wait for me or were stopped: needs-input (a question, or work its
+ *                   sender returned for changes), needs-permission, needs-proof (an artifact),
+ *                   stopped. The latest run of a task only, and only while the task is with me.
+ *     Failed        my runs that failed, the same way.
  * Anything else is in no group. Within a group, the one that has needed me longest comes first.
  */
 
-export type TodoGroup = "new" | "paused" | "review" | "sent-back";
+export type TodoGroup = "new" | "review" | "sent-back" | "stopped" | "failed";
 
-/** The groups in their order, with the names the screens give them. */
-export const TODO_GROUPS: readonly { group: TodoGroup; name: string }[] = [
-  { group: "new", name: "New" },
-  { group: "paused", name: "Paused or failed" },
-  { group: "review", name: "To review" },
-  { group: "sent-back", name: "Sent back" },
+/** The inbox's two columns (unit S26). */
+export type TodoColumn = "requests" | "stopped";
+
+/** The groups in their order, with the names the screens give them and the column each is in. */
+export const TODO_GROUPS: readonly { group: TodoGroup; name: string; column: TodoColumn }[] = [
+  { group: "new", name: "New", column: "requests" },
+  { group: "review", name: "Review", column: "requests" },
+  { group: "sent-back", name: "Sent back", column: "requests" },
+  { group: "stopped", name: "Stopped", column: "stopped" },
+  { group: "failed", name: "Failed", column: "stopped" },
+];
+
+/** The two columns in their order: the name at the head, and the one dim line when it is empty. */
+export const TODO_COLUMNS: readonly { column: TodoColumn; name: string; none: string }[] = [
+  {
+    column: "requests",
+    name: "Requests",
+    none: "Nothing new, nothing to review, nothing sent back.",
+  },
+  { column: "stopped", name: "Stopped or failed", none: "None of your runs is stopped or failed." },
 ];
 
 /** A thing that needs me, and since when. */
 export type TodoItem =
   /** Waiting with me; `since` is when it reached me. */
   | { group: "new"; task: Task; since: string }
-  /** `since` is when the run came to its state; `task` is null while the task is not known. */
-  | { group: "paused"; run: Run; task: Task | null; since: string }
+  /**
+   * A run of mine that waits for me, was stopped, or failed; `since` is when the run came to its
+   * state; `task` is null while the task is not known.
+   */
+  | { group: "stopped" | "failed"; run: Run; task: Task | null; since: string }
   /** `by` did the work, which came to me for review at `since` (unit S22). */
   | { group: "review"; task: Task; by: string; since: string }
   /** `by` sent it back to me, at `since`. */
   | { group: "sent-back"; task: Task; by: string; since: string };
 
+/** An item of the right column: a run of mine. */
+export type RunItem = Extract<TodoItem, { group: "stopped" | "failed" }>;
+
 export type Todo = {
   new: Extract<TodoItem, { group: "new" }>[];
-  paused: Extract<TodoItem, { group: "paused" }>[];
   review: Extract<TodoItem, { group: "review" }>[];
   "sent-back": Extract<TodoItem, { group: "sent-back" }>[];
+  stopped: RunItem[];
+  failed: RunItem[];
 };
 
-/** The run states that cannot go on without me. */
-export const PAUSED: readonly RunState[] = [
+/**
+ * The run states that wait for me (unit S26: all of them "Stopped", one icon): a question (or a
+ * return for changes), a permission, an artifact, or stopped by me. A failed run is "Failed".
+ */
+export const STOPPED: readonly RunState[] = [
   "needs-input",
   "needs-permission",
   "needs-proof",
-  "failed",
   "stopped",
 ];
 
@@ -127,17 +153,14 @@ export function todo({ me, tasks, runs, handled = [], complete = false }: TodoIn
       since: receivedAt(task, me),
     }));
 
-  const paused = latestRuns(runs)
-    .filter(
-      (run) =>
-        PAUSED.includes(run.state) && stillWithMe(run, byId.get(run.taskId), me, gone, complete),
-    )
-    .map((run) => ({
-      group: "paused" as const,
-      run,
-      task: byId.get(run.taskId) ?? null,
-      since: run.since,
-    }));
+  const mine = latestRuns(runs).filter((run) =>
+    stillWithMe(run, byId.get(run.taskId), me, gone, complete),
+  );
+  const runItem =
+    (group: RunItem["group"]) =>
+    (run: Run): RunItem => ({ group, run, task: byId.get(run.taskId) ?? null, since: run.since });
+  const stopped = mine.filter((run) => STOPPED.includes(run.state)).map(runItem("stopped"));
+  const failed = mine.filter((run) => run.state === "failed").map(runItem("failed"));
 
   const review = all
     // A task of my own is never in review (unit S22).
@@ -164,9 +187,10 @@ export function todo({ me, tasks, runs, handled = [], complete = false }: TodoIn
 
   return {
     new: oldestFirst(waiting),
-    paused: oldestFirst(paused),
     review: oldestFirst(review),
     "sent-back": oldestFirst(back),
+    stopped: oldestFirst(stopped),
+    failed: oldestFirst(failed),
   };
 }
 
@@ -178,10 +202,30 @@ export function cameForReview(task: Task): string {
   return task.events.findLast((event) => event.kind === "done")?.at ?? task.updatedAt;
 }
 
-/** How many things need me: the size of the set (the rail's spot shows on Inbox above 0). */
+/** How many things need me: the size of the set (the Inbox's count in the menu, unit S26). */
 export const todoCount = (set: Todo): number =>
   TODO_GROUPS.reduce((count, { group }) => count + set[group].length, 0);
 
 /** The set's items, group after group, in order. */
 export const todoItems = (set: Todo): TodoItem[] =>
   TODO_GROUPS.flatMap(({ group }): TodoItem[] => set[group]);
+
+/** A column of the inbox as the screen shows it: its groups that hold anything, and its count. */
+export type ShownColumn<T = TodoItem> = {
+  column: TodoColumn;
+  name: string;
+  none: string;
+  count: number;
+  groups: { group: TodoGroup; name: string; items: T[] }[];
+};
+
+/** The inbox's two columns (unit S26): a group with nothing in it is left out. */
+export function todoColumns(set: Todo): ShownColumn[] {
+  return TODO_COLUMNS.map(({ column, name, none }) => {
+    const groups = TODO_GROUPS.filter((g) => g.column === column)
+      .map(({ group, name }) => ({ group, name, items: set[group] as TodoItem[] }))
+      .filter((group) => group.items.length > 0);
+    const count = groups.reduce((sum, group) => sum + group.items.length, 0);
+    return { column, name, none, count, groups };
+  });
+}

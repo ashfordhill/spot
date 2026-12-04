@@ -68,9 +68,15 @@ export type SendInput = {
 };
 export type ReviseInput = Omit<SendInput, "to">;
 /** Accepting a run by hand (unit S22): with a link or a file of my own, or with neither. */
-export type AcceptInput = { link?: string; fileId?: string };
+/** An email handed back (unit S26): who it went to, and its subject when there is one. */
+export type EmailInput = { to: string; subject?: string };
+export type AcceptInput = { link?: string; fileId?: string; email?: EmailInput };
 /** What I did by hand, and the artifact that shows it: a link or a file I uploaded (unit S19). */
-export type ByHandInput = { summary: string } & ({ link: string } | { fileId: string });
+export type ByHandInput = { summary: string } & (
+  | { link: string }
+  | { fileId: string }
+  | { email: EmailInput }
+);
 export type AskInput = { text: string; folder: string; agent?: string; model?: string | null };
 export type ExecuteInput = {
   prompt: string;
@@ -122,7 +128,7 @@ export const api = {
   permit: (runId: string, allow: boolean) =>
     call<Run>("POST", `/api/runs/${id(runId)}/permit`, { allow }),
   check: (runId: string) => call<Run>("POST", `/api/runs/${id(runId)}/check`),
-  /** Accepted by hand (unit S22), with a link or a file when one is given. */
+  /** Accepted by hand (unit S22), with a link, a file or an email (unit S26) when one is given. */
   accept: (runId: string, body: AcceptInput = {}) =>
     call<Run>("POST", `/api/runs/${id(runId)}/done`, body),
   askLines: (taskId: string) => call<AskLine[]>("GET", `/api/tasks/${id(taskId)}/ask`),

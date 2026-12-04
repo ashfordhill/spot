@@ -6,11 +6,16 @@ import { I } from "../parts/Icon.tsx";
 import { useTheme } from "../theme/theme.ts";
 
 /*
- * The rail (design section 8): Inbox, Dashboard and Sent at the top; below them a tile for each
- * plugin that is on and has a view (its icon, or the puzzle piece); Settings at the bottom as the
- * bottom link. The spot shows on Inbox alone (unit S21), while anything needs me (the todo set,
- * `signals.inbox`), and beats for the first 10 seconds after that number goes up. Dashboard and
- * Sent never show one.
+ * The rail, the menu (design section 8): Inbox, Dashboard and Sent at the top; below them a tile
+ * for each plugin that is on and has a view (its icon, or the puzzle piece); Settings at the bottom
+ * as the bottom link.
+ *
+ * Only the Inbox has a count (unit S26): at the right edge of its item, a small round chip in the
+ * spot's colour, how many things the Inbox holds (`signals.inbox`, both columns), nothing at zero;
+ * it beats for the first 10 seconds after that number goes up. Where the rail shows icons alone, it
+ * sits on the icon's corner. The Inbox's icon is the spot coming in: its dot orange while the
+ * Inbox holds anything, a hollow ring when it is empty. The orange in the Dashboard's and Sent's
+ * icons is part of their drawing; nothing changes them.
  *
  * One set of line icons (design/icons) in both themes; the mark at the top is the theme's own (the
  * spot in the dark, the redesign's mark in the light).
@@ -41,26 +46,38 @@ type TileProps = {
   label: string;
   icon: ReactNode;
   on: boolean;
-  /** The tile's signal: the spot shows above zero. */
-  spot?: number;
+  /** The Inbox's count: a chip shows it above zero. */
+  count?: number;
   className?: string;
 };
 
-function Tile({ href, label, icon, on, spot = 0, className }: TileProps) {
-  const live = useBeat(spot);
+function Tile({ href, label, icon, on, count = 0, className }: TileProps) {
+  const live = useBeat(count);
   const classes = ["tile", className, on && "on"].filter(Boolean).join(" ");
-  const dot = spot > 0 && <span className={live ? "dot live" : "dot"} aria-hidden="true" />;
+  const id = `count-${label.toLowerCase()}`;
+  const said = `${count} in the ${label}`;
   return (
     <a
       href={href}
       className={classes}
       title={label}
       aria-label={label}
+      aria-describedby={count > 0 ? id : undefined}
       aria-current={on ? "page" : undefined}
     >
       {icon}
       <span className="tile-label">{label}</span>
-      {dot}
+      {count > 0 && (
+        <span
+          id={id}
+          className={live ? "count live" : "count"}
+          role="img"
+          title={said}
+          aria-label={said}
+        >
+          {count}
+        </span>
+      )}
     </a>
   );
 }
@@ -80,7 +97,8 @@ type RailProps = {
 
 export function Rail({ screen, signals, plugins = [], plugin = null }: RailProps) {
   const Mark = marks[useTheme()];
-  const { inbox: Inbox, dashboard: Dashboard, sent: Sent, settings: Cog } = icons;
+  const { dashboard: Dashboard, sent: Sent, settings: Cog } = icons;
+  const Inbox = signals.inbox > 0 ? icons.inbox : icons.inboxEmpty;
   return (
     <nav className="rail" aria-label="Screens">
       <div className="rail-brand">
@@ -90,9 +108,9 @@ export function Rail({ screen, signals, plugins = [], plugin = null }: RailProps
       <Tile
         href="#/inbox"
         label="Inbox"
-        icon={<Inbox />}
+        icon={<Inbox className={signals.inbox > 0 ? "inbox-icon" : "inbox-icon empty"} />}
         on={screen === "inbox"}
-        spot={signals.inbox}
+        count={signals.inbox}
       />
       <Tile
         href="#/dashboard"

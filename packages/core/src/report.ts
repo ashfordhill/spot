@@ -20,7 +20,15 @@ const proofLines: Record<ProofKind, string> = {
   "pr-merged": "- A pull request must be merged.",
   file: "- A file must be handed back.",
   link: "- A link must be given.",
+  email: "- An email must be sent.",
 };
+
+/**
+ * The one sentence for a task that asks for an email (unit S26): the agent sends it, then says so
+ * on one report line. Spot does not check it.
+ */
+export const emailLine =
+  "This task asks for an email: once it is sent, say so with EMAIL: <who it went to> | <its subject> (the subject may be left out).";
 
 /** The sentence that asks for an artifact whatever the task (unit S22). */
 export const artifactLine = (outFolder: string): string =>
@@ -74,6 +82,7 @@ export function buildRunPrompt(input: RunPromptInput): string {
     lines.push(`FILE: <path> (one line for each file handed back; put the files in ${outFolder})`);
   }
   if (proofs.includes("link")) lines.push("LINK: <address>");
+  if (proofs.includes("email")) lines.push(emailLine);
   // An artifact always (unit S22): whatever the task, something handed back shows the work.
   lines.push(artifactLine(outFolder));
   lines.push(
@@ -112,14 +121,33 @@ export function buildAskPrompt(input: AskPromptInput): string {
   ].join("\n");
 }
 
+/** An email the report says was sent (unit S26): `EMAIL: <who it went to> | <its subject>`. */
+export type ReportedEmail = { to: string; subject?: string };
+
 export type Report =
-  | { kind: "done"; summary: string; prs: string[]; files: string[]; links: string[] }
+  | {
+      kind: "done";
+      summary: string;
+      prs: string[];
+      files: string[];
+      links: string[];
+      emails: ReportedEmail[];
+    }
   | { kind: "ask"; question: string }
   | { kind: "failed"; reason: string }
   | { kind: "none" };
 
 const spotLine = /^\s*SPOT:(.*)$/;
-const fieldLine = /^\s*(SUMMARY|PR|FILE|LINK|QUESTION|REASON):(.*)$/;
+const fieldLine = /^\s*(SUMMARY|PR|FILE|LINK|EMAIL|QUESTION|REASON):(.*)$/;
+
+/** An `EMAIL:` line's value: who it went to, then after the first "|" its subject. */
+export function emailOf(value: string): ReportedEmail {
+  const bar = value.indexOf("|");
+  if (bar < 0) return { to: value.trim() };
+  const to = value.slice(0, bar).trim();
+  const subject = value.slice(bar + 1).trim();
+  return subject === "" ? { to } : { to, subject };
+}
 
 /** The index of the last `SPOT:` line, or -1. */
 function lastSpotLine(lines: string[]): number {
@@ -178,6 +206,7 @@ export function parseReport(finalText: string): Report {
         prs: all("PR"),
         files: all("FILE"),
         links: all("LINK"),
+        emails: all("EMAIL").map(emailOf),
       };
     case "ask":
       return { kind: "ask", question: first("QUESTION") };

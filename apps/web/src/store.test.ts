@@ -8,7 +8,7 @@ describe("the store", () => {
   beforeEach(() => resetDesk(ash));
 
   it("takes a state event in place of the state it had", () => {
-    const next = deskState(ash, { signals: { inbox: 2, dashboard: 1, sent: 0 } });
+    const next = deskState(ash, { signals: { inbox: 2 } });
     useDesk.getState().take("state", next);
     expect(useDesk.getState().state).toEqual(next);
   });
@@ -97,9 +97,7 @@ describe("the store, when the desk's link with the hub comes back", () => {
 
   it("does not read them again for a state that changes nothing of the link", () => {
     const calls = fakeDesk({});
-    useDesk
-      .getState()
-      .take("state", deskState(ash, { signals: { inbox: 1, dashboard: 0, sent: 0 } }));
+    useDesk.getState().take("state", deskState(ash, { signals: { inbox: 1 } }));
     expect(calls).toEqual([]);
   });
 });

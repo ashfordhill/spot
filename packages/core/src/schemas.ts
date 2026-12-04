@@ -26,7 +26,11 @@ export type Person = z.infer<typeof Person>;
 
 // ── the task ─────────────────────────────────────────────────────────────────
 
-export const ProofKind = z.enum(["pr-open", "pr-merged", "file", "link"]);
+/**
+ * The kinds of artifact a Definition of Done may ask for (the code's "proofs"; unit S22). An email
+ * (unit S26) is a statement that it was sent: who it went to, and its subject.
+ */
+export const ProofKind = z.enum(["pr-open", "pr-merged", "file", "link", "email"]);
 export type ProofKind = z.infer<typeof ProofKind>;
 
 /**
@@ -62,14 +66,17 @@ export const FileRef = z.object({
 export type FileRef = z.infer<typeof FileRef>;
 
 /**
- * `value` is a URL, or a file id for "file". `name` is the file's name, for a file handed back
- * (left out for the other kinds, and on proofs kept before unit S12).
+ * `value` is a URL, a file id for "file", or for "email" who it went to (unit S26). `name` is the
+ * file's name, for a file handed back (left out for the other kinds, and on proofs kept before unit
+ * S12). `subject` is an email's subject, when it was given. An email holds when the statement is
+ * there: Spot does not check it (a check may come later; it would be a field of its own).
  */
 export const Proof = z.object({
   kind: ProofKind,
   value: z.string(),
   ok: z.boolean(),
   name: z.string().optional(),
+  subject: z.string().optional(),
 });
 export type Proof = z.infer<typeof Proof>;
 
@@ -383,33 +390,58 @@ export const Link = z
     }),
   );
 
+/** One line: no line breaks. */
+const oneLine = (text: string) => !/[\r\n]/.test(text);
+
+/** Who an email went to (unit S26): one line of 1 to 200 characters. */
+export const SentTo = z
+  .string()
+  .trim()
+  .min(1, "Say who the email went to.")
+  .max(200, "Who the email went to is 200 characters at most.")
+  .refine(oneLine, "Who the email went to is one line.");
+
+/** An email's subject: one line, 200 characters at most; may be left out. */
+export const EmailSubject = z
+  .string()
+  .trim()
+  .max(200, "An email's subject is 200 characters at most.")
+  .refine(oneLine, "An email's subject is one line.");
+
+/** An email handed back (unit S26): the statement that it was sent, to whom, and its subject. */
+export const EmailGiven = z.object({ to: SentTo, subject: EmailSubject.optional() });
+export type EmailGiven = z.infer<typeof EmailGiven>;
+
+/** How many of a link, a file and an email are given. */
+const given = (body: { link?: string; fileId?: string; email?: EmailGiven }) =>
+  [body.link, body.fileId, body.email].filter((one) => one !== undefined).length;
+
+/** Why a body that gives more than one artifact is refused. */
+export const ONE_ARTIFACT = "Give one artifact: a link, a file or an email, not more.";
+
 /**
  * `POST /tasks/:id/done-by-hand` (and the desk's `POST /api/tasks/:id/done-by-hand`; unit S19):
- * what the receiver did, and the artifact that shows it: exactly one of a link and a file they
- * uploaded.
+ * what the receiver did, and the artifact that shows it: exactly one of a link, a file they
+ * uploaded and an email they sent (unit S26: who it went to).
  */
 export const DoneByHandBody = z
   .object({
     summary: z.string().trim().max(2000).default(""),
     link: Link.optional(),
     fileId: id.optional(),
+    email: EmailGiven.optional(),
   })
-  .refine(
-    (body) => (body.link === undefined) !== (body.fileId === undefined),
-    "Give one artifact: a link or a file, not both.",
-  );
+  .refine((body) => given(body) === 1, ONE_ARTIFACT);
 export type DoneByHandBody = z.infer<typeof DoneByHandBody>;
 
 /**
  * `POST /api/runs/:id/done` (unit S22: "Accept"): the run is done as it stands, with what the
- * person gives: a link, or a file they uploaded, or neither when an artifact already holds.
+ * person gives: a link, a file they uploaded or an email they sent (unit S26), or none when an
+ * artifact already holds.
  */
 export const AcceptBody = z
-  .object({ link: Link.optional(), fileId: id.optional() })
-  .refine(
-    (body) => body.link === undefined || body.fileId === undefined,
-    "Give one artifact: a link or a file, not both.",
-  );
+  .object({ link: Link.optional(), fileId: id.optional(), email: EmailGiven.optional() })
+  .refine((body) => given(body) <= 1, ONE_ARTIFACT);
 export type AcceptBody = z.infer<typeof AcceptBody>;
 
 /** `PUT /tasks/:id/note` (and the desk's `PUT /api/tasks/:id/note`). */
@@ -578,19 +610,13 @@ export const PluginPatchBody = z.object({ enabled: z.boolean() });
 export type PluginPatchBody = z.infer<typeof PluginPatchBody>;
 
 /**
- * How much needs me (unit S21: the todo set, `todo` in todo.ts). The rail shows the spot on Inbox
- * alone, while `inbox` is above zero.
+ * How much needs me (unit S21: the todo set, `todo` in todo.ts). Only the Inbox has a count (unit
+ * S26): the menu shows it on the Inbox, and the Inbox's dot goes hollow at zero. The Dashboard and
+ * Sent hold nothing that needs me, so they have none.
  */
 export const Signals = z.object({
-  /** The size of my todo set: everything that needs me. */
+  /** The size of my todo set: everything in the Inbox, both columns. */
   inbox: z.number().int().nonnegative(),
-  /** Its "Paused or failed" group: my runs that cannot go on without me. */
-  dashboard: z.number().int().nonnegative(),
-  /**
-   * Its "To review" and "Sent back" groups: tasks I sent that came back to me, done for my review
-   * (unit S22) or sent back.
-   */
-  sent: z.number().int().nonnegative(),
 });
 export type Signals = z.infer<typeof Signals>;
 

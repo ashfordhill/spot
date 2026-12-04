@@ -1,6 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { ASH, BOB } from "./desks.ts";
-import { card, chooseFolder, open, spotOn } from "./helpers.ts";
+import { badgeOf, card, chooseFolder, countOn, open, tileOf } from "./helpers.ts";
 
 /*
  * Tasks for myself, done by hand (unit S19), by mouse. Ash types two tasks into the quick line
@@ -65,7 +65,7 @@ test("two tasks typed into the quick line are in my inbox from You, and neither 
   await expect(ash.getByRole("heading", { name: "Sent", exact: true })).toBeVisible();
   await expect(card(ash, plants)).toHaveCount(0);
   await expect(card(ash, lunch)).toHaveCount(0);
-  await expect(spotOn(ash, "Sent")).toHaveCount(0);
+  await expect(countOn(ash, "Sent")).toHaveCount(0);
 });
 
 test("three lines pasted into the quick line add a task at once: the first its title, the rest its prompt", async () => {
@@ -113,12 +113,13 @@ test("one finished by hand, with a link, is in my Dashboard's Done, 'by hand'", 
   const done = ash.getByRole("region", { name: "Done" });
   const shown = done.getByRole("button", { name: new RegExp(plants) });
   await expect(shown.locator(".fact", { hasText: "by hand" })).toBeVisible();
-  await expect(shown.getByRole("img", { name: "Done", exact: true })).toBeVisible();
+  await expect(badgeOf(shown)).toHaveAttribute("aria-label", "Done");
+  await expect(tileOf(shown)).toHaveAttribute("aria-label", "Done");
   await expect(shown.locator(".two")).toHaveText("Watered them all, the fern twice.");
   await shown.click();
   const what = ash.getByRole("dialog", { name: plants });
   await expect(what.getByText("I did it by hand")).toBeVisible();
-  await expect(what.getByRole("link", { name: "link" })).toHaveAttribute("href", link);
+  await expect(what.getByRole("link", { name: "Link" })).toHaveAttribute("href", link);
   await ash.keyboard.press("Escape");
   await expect(what).toBeHidden();
 });
@@ -138,11 +139,11 @@ test("another is run with the scripted agent once its Definition of Done is writ
 
   await ash.getByRole("link", { name: "Dashboard" }).click();
   const done = ash.getByRole("region", { name: "Done" });
-  await expect(
-    done
-      .getByRole("button", { name: new RegExp(lunch) })
-      .getByRole("img", { name: "Done", exact: true }),
-  ).toBeVisible({ timeout: 20_000 });
+  await expect(badgeOf(done.getByRole("button", { name: new RegExp(lunch) }))).toHaveAttribute(
+    "aria-label",
+    "Done",
+    { timeout: 20_000 },
+  );
 });
 
 test("one passed to Bob is in Bob's inbox from me; done by hand there, my Sent has it in Done, and its receipt says so", async () => {
@@ -172,7 +173,7 @@ test("one passed to Bob is in Bob's inbox from me; done by hand there, my Sent h
   await ash.getByRole("link", { name: "Sent" }).click();
   const done = ash.getByRole("region", { name: "Done" });
   const sent = done.getByRole("button", { name: new RegExp(load) });
-  await expect(sent.getByRole("img", { name: "Done", exact: true })).toBeVisible();
+  await expect(badgeOf(sent)).toHaveAttribute("aria-label", "Done");
   await sent.click();
   const look = ash.getByRole("dialog", { name: load });
   await look.getByRole("button", { name: "Receipt", exact: true }).click();

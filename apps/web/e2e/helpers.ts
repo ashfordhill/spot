@@ -1,6 +1,9 @@
 import { type Browser, expect, type Locator, type Page } from "@playwright/test";
 
-/* What the specs share: a page for each desk, writing a task in Sent, the spot on a rail tile. */
+/*
+ * What the specs share: a page for each desk, writing a task in Sent, the Inbox's count in the
+ * menu, a card's state tile and its badge.
+ */
 
 export const open = async (browser: Browser, url: string) => {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
@@ -9,15 +12,23 @@ export const open = async (browser: Browser, url: string) => {
   return page;
 };
 
-export const spotOn = (page: Page, tile: string) =>
-  page.getByRole("navigation").getByRole("link", { name: tile }).locator(".dot");
+/** The count chip on a menu item (unit S26): only the Inbox has one, and none at zero. */
+export const countOn = (page: Page, tile: string) =>
+  page.getByRole("navigation").getByRole("link", { name: tile }).locator(".count");
+
+/** A row's or card's state tile (unit S26: its state's name is its label). */
+export const tileOf = (where: Locator) => where.locator(".state").first();
+
+/** A card's outcome badge (Done, Sent back, Forwarded to …, In review). */
+export const badgeOf = (where: Locator) => where.locator(".badge");
 
 export type Draft = {
   to: string;
   title: string;
   done: string;
   prompt?: string;
-  proof?: string;
+  /** The kinds of artifact asked for, by their chips' words: "Pull request · open", "Email". */
+  proofs?: string[];
   file?: string;
   /** Review before done (unit S22): the switch under The Definition of Done. */
   review?: boolean;
@@ -34,7 +45,11 @@ export async function compose(page: Page, draft: Draft) {
   await box.getByRole("radio", { name: draft.to }).click();
   await box.getByLabel("Title").fill(draft.title);
   await box.getByLabel("The Definition of Done").fill(draft.done);
-  if (draft.proof) await box.getByRole("button", { name: draft.proof, exact: true }).click();
+  for (const proof of draft.proofs ?? []) {
+    const chip = box.getByRole("button", { name: proof, exact: true });
+    await chip.click();
+    await expect(chip).toHaveAttribute("aria-pressed", "true");
+  }
   if (draft.prompt) await box.getByLabel("Prompt").fill(draft.prompt);
   if (draft.review) {
     const review = box.getByRole("switch", { name: "Review before done" });

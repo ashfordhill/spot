@@ -3,12 +3,14 @@ import { noUsage, Run, RunState, type Task, TaskStatus } from "./schemas.ts";
 import {
   cameForReview,
   latestRuns,
-  PAUSED,
   receivedAt,
+  STOPPED,
   stillWithMe,
+  TODO_COLUMNS,
   TODO_GROUPS,
   type Todo,
   todo,
+  todoColumns,
   todoCount,
   todoItems,
 } from "./todo.ts";
@@ -75,10 +77,7 @@ const run = (more: Partial<Run> = {}): Run => {
 /** The group each thing is in, or null for none. */
 const groupsOf = (set: Todo): Record<string, string> =>
   Object.fromEntries(
-    todoItems(set).map((item) => [
-      item.group === "paused" ? item.run.id : item.task.id,
-      item.group,
-    ]),
+    todoItems(set).map((item) => ["run" in item ? item.run.id : item.task.id, item.group]),
   );
 
 /** The status a run in this state leaves its task in, while it is with me. */
@@ -92,15 +91,75 @@ const statusOf: Record<RunState, Task["status"]> = {
   stopped: "stopped",
 };
 
-describe("the todo set (unit S21)", () => {
-  it("has its groups in order: New, Paused or failed, To review, Sent back", () => {
-    expect(TODO_GROUPS.map((g) => g.name)).toEqual([
-      "New",
-      "Paused or failed",
-      "To review",
-      "Sent back",
+describe("the todo set (unit S21; two columns, unit S26)", () => {
+  it("has its groups in order, in two columns: Requests (New, Review, Sent back), then Stopped or failed (Stopped, Failed)", () => {
+    expect(TODO_GROUPS.map((g) => [g.name, g.column])).toEqual([
+      ["New", "requests"],
+      ["Review", "requests"],
+      ["Sent back", "requests"],
+      ["Stopped", "stopped"],
+      ["Failed", "stopped"],
     ]);
-    expect(TODO_GROUPS.map((g) => g.group)).toEqual(["new", "paused", "review", "sent-back"]);
+    expect(TODO_GROUPS.map((g) => g.group)).toEqual([
+      "new",
+      "review",
+      "sent-back",
+      "stopped",
+      "failed",
+    ]);
+    expect(TODO_COLUMNS).toEqual([
+      {
+        column: "requests",
+        name: "Requests",
+        none: "Nothing new, nothing to review, nothing sent back.",
+      },
+      {
+        column: "stopped",
+        name: "Stopped or failed",
+        none: "None of your runs is stopped or failed.",
+      },
+    ]);
+    // "Paused" is gone from every name.
+    for (const name of [...TODO_GROUPS, ...TODO_COLUMNS].map((g) => g.name)) {
+      expect(name).not.toMatch(/paused|todo/i);
+    }
+  });
+
+  it("gives each column its groups that hold anything and its count; an empty one keeps its line", () => {
+    const fresh = task();
+    const back = task({ from: ME, to: BOB, status: "rejected" });
+    const failing = task({ status: "failed" });
+    const broke = run({ taskId: failing.id, state: "failed" });
+    const asking = task({ status: "running", needs: "input" });
+    const asks = run({ taskId: asking.id, state: "needs-input" });
+    const both = todoColumns(
+      todo({ me: ME, tasks: [fresh, back, failing, asking], runs: [broke, asks] }),
+    );
+    expect(
+      both.map((c) => [c.name, c.count, c.groups.map((g) => [g.name, g.items.length])]),
+    ).toEqual([
+      [
+        "Requests",
+        2,
+        [
+          ["New", 1],
+          ["Sent back", 1],
+        ],
+      ],
+      [
+        "Stopped or failed",
+        2,
+        [
+          ["Stopped", 1],
+          ["Failed", 1],
+        ],
+      ],
+    ]);
+    const empty = todoColumns(todo({ me: ME, tasks: [], runs: [] }));
+    expect(empty.map((c) => [c.count, c.groups, c.none])).toEqual([
+      [0, [], "Nothing new, nothing to review, nothing sent back."],
+      [0, [], "None of your runs is stopped or failed."],
+    ]);
   });
 
   it("puts a task sent to me in New while it waits, and in no group in any other status", () => {
@@ -144,28 +203,29 @@ describe("the todo set (unit S21)", () => {
     }
   });
 
-  it("puts my run in Paused or failed in each state that cannot go on without me, while its task is with me", () => {
+  it("puts my run in Stopped in each state that waits for me or was stopped, in Failed once failed, while its task is with me", () => {
+    const groupOf: Partial<Record<RunState, string>> = {
+      "needs-input": "stopped",
+      "needs-permission": "stopped",
+      "needs-proof": "stopped",
+      stopped: "stopped",
+      failed: "failed",
+    };
     for (const state of RunState.options) {
       const mine = task({ status: statusOf[state] });
       const one = run({ taskId: mine.id, state });
       const set = todo({ me: ME, tasks: [mine], runs: [one] });
-      const paused = PAUSED.includes(state);
-      expect([state, groupsOf(set)[one.id] ?? null]).toEqual([state, paused ? "paused" : null]);
+      const group = groupOf[state] ?? null;
+      expect([state, groupsOf(set)[one.id] ?? null]).toEqual([state, group]);
       // The task itself is in no group: its run speaks for it.
       expect(groupsOf(set)[mine.id]).toBeUndefined();
-      expect(todoCount(set)).toBe(paused ? 1 : 0);
+      expect(todoCount(set)).toBe(group ? 1 : 0);
     }
-    expect([...PAUSED]).toEqual([
-      "needs-input",
-      "needs-permission",
-      "needs-proof",
-      "failed",
-      "stopped",
-    ]);
+    expect([...STOPPED]).toEqual(["needs-input", "needs-permission", "needs-proof", "stopped"]);
   });
 
-  it("lets a paused run go once its task has moved on: sent back, revised, withdrawn, passed on, done", () => {
-    for (const state of PAUSED) {
+  it("lets a stopped or failed run go once its task has moved on: sent back, revised, withdrawn, passed on, done", () => {
+    for (const state of [...STOPPED, "failed" as const]) {
       for (const status of TaskStatus.options) {
         const moved = task({ status });
         const one = run({ taskId: moved.id, state });
@@ -200,7 +260,7 @@ describe("the todo set (unit S21)", () => {
     expect(todoCount(todo({ me: ME, tasks: [mine], runs: [first, again] }))).toBe(0);
     const asks = { ...again, state: "needs-input" as const };
     expect(groupsOf(todo({ me: ME, tasks: [mine], runs: [first, asks] }))).toEqual({
-      [asks.id]: "paused",
+      [asks.id]: "stopped",
     });
     expect(latestRuns([first, again]).map((r) => r.id)).toEqual([again.id]);
   });
@@ -254,12 +314,12 @@ describe("the todo set (unit S21)", () => {
       [passed.id, at(7)],
       [sent.id, at(9)],
     ]);
-    expect(set.paused).toEqual([{ group: "paused", run: one, task: failed, since: at(8) }]);
+    expect(set.failed).toEqual([{ group: "failed", run: one, task: failed, since: at(8) }]);
     expect(set["sent-back"]).toEqual([{ group: "sent-back", task: back, by: BOB, since: at(6) }]);
     expect(receivedAt(task({ createdAt: at(1) }), ME)).toBe(at(1));
   });
 
-  it("To review (unit S22): who did the work and when it came; returned work is received again", () => {
+  it("Review (unit S22): who did the work and when it came; returned work is received again", () => {
     const review = task({
       from: ME,
       to: BOB,
@@ -284,13 +344,13 @@ describe("the todo set (unit S21)", () => {
     };
     const bobs = todo({ me: BOB, tasks: [returned], runs: [] });
     expect(bobs.new.map((item) => item.since)).toEqual([at(8)]);
-    // A returned run's task is running with Bob: his run that asks is in Paused or failed.
+    // A returned run's task is running with Bob: his run that asks is in Stopped.
     const running = { ...returned, status: "running" as const, needs: "input" as const };
     const asks = run({ taskId: running.id, state: "needs-input", from: ME });
-    expect(todo({ me: BOB, tasks: [running], runs: [asks] }).paused).toHaveLength(1);
+    expect(todo({ me: BOB, tasks: [running], runs: [asks] }).stopped).toHaveLength(1);
   });
 
-  it("orders each group oldest first, and the set group after group", () => {
+  it("orders each group oldest first, and the set group after group, column after column", () => {
     const later = task({
       events: [{ at: at(30), by: BOB, kind: "sent", text: "" }],
     });
@@ -313,9 +373,14 @@ describe("the todo set (unit S21)", () => {
       tasks: [later, back, review, sooner, late, early],
       runs: [a, b],
     });
-    expect(
-      todoItems(set).map((item) => (item.group === "paused" ? item.run.id : item.task.id)),
-    ).toEqual([sooner.id, later.id, b.id, a.id, review.id, back.id]);
+    expect(todoItems(set).map((item) => ("run" in item ? item.run.id : item.task.id))).toEqual([
+      sooner.id,
+      later.id,
+      review.id,
+      back.id,
+      a.id,
+      b.id,
+    ]);
     expect(todoCount(set)).toBe(6);
   });
 });

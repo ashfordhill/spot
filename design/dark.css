@@ -19,7 +19,7 @@
   .rail-brand,
   .topbar h1,
   .task .title,
-  .task.empty .none,
+  .queue-title,
   .box .top h2,
   .box .heading,
   .slot input.title,
@@ -42,7 +42,7 @@
   .topbar p,
   .card .two,
   .task .sub .two,
-  .task.empty .hint,
+  .queue-none,
   .lane .none,
   .prompt,
   .say textarea.field,
@@ -91,12 +91,12 @@
   line-height: 34.5px;
 }
 
-/* ── the inbox: its table's body is inset ──────────────────────────────────── */
+/* ── the inbox: its two tables' bodies are inset ───────────────────────────── */
 
 [data-theme="dark"] .task-queue {
   --card: var(--well);
 }
-[data-theme="dark"] .queue-head {
+[data-theme="dark"] .queue-title {
   background: var(--panel);
 }
 /* The quick line over it: inset too. */
@@ -216,11 +216,6 @@
 
 /* ── the boards ────────────────────────────────────────────────────────────── */
 
-/* The lane that needs you has the spot. */
-[data-theme="dark"] .lane .head.attention .mark {
-  background: var(--spot);
-}
-
 /* Cards in all three views: --card, a thin line, light words; the accent line under the mouse. */
 [data-theme="dark"] :is(.card.large, .card.thumb, .card.strip) {
   border-radius: var(--r-card);
@@ -242,17 +237,10 @@
   margin-right: 6px;
 }
 
-/* State tiles: a rounded square, the state's pastel with an ink icon; orange for the states that
-   need you. */
-[data-theme="dark"] :is(.state, .state.mini, .card.strip .state) {
+/* State tiles: a rounded square, the state's pastel with an ink icon; the three with the spot on
+   the paper colour with a thin line (unit S26). */
+[data-theme="dark"] :is(.state, .card.strip .state) {
   border-radius: var(--r-tile);
-}
-[data-theme="dark"] :is(.state.going, .state.bad, .state.ok, .state.wait, .state.review) {
-  color: var(--ink);
-}
-[data-theme="dark"] .state.you {
-  background: var(--spot);
-  color: var(--ink);
 }
 
 /* The outcome badge: a flat pill, the state's pastel, ink words in the body font. */

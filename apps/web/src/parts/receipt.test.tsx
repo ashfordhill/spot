@@ -89,15 +89,15 @@ describe("the receipt's numbers", () => {
       ["Turns", "3"],
       ["Tokens in", "48,210"],
       ["Tokens out", "2,115"],
-      ["pull request open", ""],
-      ["file", ""],
+      ["Pull request · open", ""],
+      ["File", ""],
       ["release-notes.md"],
       ["Cost", "$0.06"],
     ]);
     // A check when the proof held, a cross when it did not: in the chips' order.
-    expect(within(receipt).getByRole("img", { name: "file: held" })).toBeTruthy();
+    expect(within(receipt).getByRole("img", { name: "File: held" })).toBeTruthy();
     expect(
-      within(receipt).getByRole("img", { name: "pull request open: did not hold" }),
+      within(receipt).getByRole("img", { name: "Pull request · open: did not hold" }),
     ).toBeTruthy();
     // A file handed back opens as the paperclip did.
     const file = within(receipt).getByRole("link", { name: "release-notes.md" });
@@ -201,12 +201,30 @@ describe("the receipt's counts and a task done by hand (unit S19)", () => {
       ["Sent back", "1"],
       ["Returned", "0"],
       ["Follow-ups", "0"],
-      ["link", ""],
+      ["Link", ""],
       ["Cost", "-"],
     ]);
     expect(receipt.querySelector(".what-done")?.textContent).toBe("Merged it after the review.");
     // The artifact, held.
-    expect(within(receipt).getByRole("img", { name: "link: held" })).toBeTruthy();
+    expect(within(receipt).getByRole("img", { name: "Link: held" })).toBeTruthy();
+  });
+
+  it("an email handed back: who it went to, and 'not checked' in the place of the check (unit S26)", () => {
+    const emailed: Bill = {
+      ...full,
+      proofs: [
+        { kind: "email", value: "Dana <dana@shop.example.test>", ok: true, subject: "Outage" },
+      ],
+    };
+    render(<Numbers bill={emailed} />);
+    const receipt = screen.getByRole("region", { name: "The numbers" });
+    const line = receipt.querySelector(".line.proof") as HTMLElement;
+    expect(line.querySelector(".k")?.textContent).toBe(
+      "Email · sent to Dana <dana@shop.example.test>",
+    );
+    expect(line.querySelector(".v")?.textContent).toBe("not checked");
+    expect(line.querySelector(".v")?.className).toBe("v not-checked");
+    expect(within(receipt).queryByRole("img", { name: /Email.*held/ })).toBeNull();
   });
 });
 

@@ -16,6 +16,7 @@ import {
   askLead,
   type DeskState,
   type FileRef,
+  type Handled,
   type LogLine,
   type Person,
   Receipt,
@@ -339,7 +340,7 @@ describe("a run", () => {
       kind: "ask",
       text: "Which branch should I use?",
     });
-    expect((await call(bob.desk, "GET", "/api/state")).json<DeskState>().signals.dashboard).toBe(1);
+    expect((await call(bob.desk, "GET", "/api/state")).json<DeskState>().signals.inbox).toBe(1);
 
     expect((await say(run.id, "Use main.")).statusCode).toBe(204);
     const done = await reach(run.id, "done");
@@ -354,7 +355,7 @@ describe("a run", () => {
       expect(t.status).toBe("done");
       expect(t.result?.costUsd).toBe(0.02);
     });
-    expect((await call(bob.desk, "GET", "/api/state")).json<DeskState>().signals.dashboard).toBe(0);
+    expect((await call(bob.desk, "GET", "/api/state")).json<DeskState>().signals.inbox).toBe(0);
 
     // A done run hears nothing more.
     expectError(await say(run.id, "One more thing."), 409);
@@ -405,7 +406,7 @@ describe("a run", () => {
       expect(t.status).toBe("failed");
       expect(t.events.at(-1)).toMatchObject({ kind: "failed", text: "The tests cannot pass." });
     });
-    expect((await call(bob.desk, "GET", "/api/state")).json<DeskState>().signals.dashboard).toBe(1);
+    expect((await call(bob.desk, "GET", "/api/state")).json<DeskState>().signals.inbox).toBe(1);
 
     expect((await say(run.id, "Try again with the fix.")).statusCode).toBe(204);
     // say answers once the hub is told; the scripted agent (1 ms a step) may be done by then.
@@ -417,31 +418,27 @@ describe("a run", () => {
     });
   });
 
-  it("a stopped run needs me (unit S21): it is in the todo set the rail counts; its since says when it stopped", async () => {
+  it("a stopped run needs me (unit S21): it is in the todo set the Inbox counts; its since says when it stopped", async () => {
     const task = await send();
     const run = await execute(task, "", { model: "hold" });
     expect(run.since).toBe(run.startedAt);
     const signals = async () =>
       (await call(bob.desk, "GET", "/api/state")).json<DeskState>().signals;
-    expect(await signals()).toEqual({ inbox: 0, dashboard: 0, sent: 0 });
+    expect(await signals()).toEqual({ inbox: 0 });
     await eventually(async () => expect((await logOf(run.id)).length).toBeGreaterThanOrEqual(1));
 
     const stopped = (await call(bob.desk, "POST", `/api/runs/${run.id}/stop`)).json<Run>();
     expect(stopped.state).toBe("stopped");
     expect(stopped.since).toBe(stopped.endedAt);
     expect(Date.parse(stopped.since)).toBeGreaterThanOrEqual(Date.parse(run.since));
-    await eventually(async () =>
-      expect(await signals()).toEqual({ inbox: 1, dashboard: 1, sent: 0 }),
-    );
+    await eventually(async () => expect(await signals()).toEqual({ inbox: 1 }));
 
     // Sent back from there: no longer with Bob, so in no group of his; in Ash's "Sent back".
     await call(bob.desk, "POST", `/api/tasks/${task.id}/reject`, { reason: "Not now." });
-    await eventually(async () =>
-      expect(await signals()).toEqual({ inbox: 0, dashboard: 0, sent: 0 }),
-    );
+    await eventually(async () => expect(await signals()).toEqual({ inbox: 0 }));
     await eventually(async () => {
       const ashes = (await call(ash.desk, "GET", "/api/state")).json<DeskState>().signals;
-      expect(ashes).toEqual({ inbox: 1, dashboard: 0, sent: 1 });
+      expect(ashes).toEqual({ inbox: 1 });
     });
   });
 
@@ -463,12 +460,12 @@ describe("a run", () => {
     const task = await send();
     const run = await execute(task, "Try it. [fail]");
     await reach(run.id, "failed");
-    const dashboard = async () =>
-      (await call(bob.desk, "GET", "/api/state")).json<DeskState>().signals.dashboard;
-    expect(await dashboard()).toBe(1);
+    const inbox = async () =>
+      (await call(bob.desk, "GET", "/api/state")).json<DeskState>().signals.inbox;
+    expect(await inbox()).toBe(1);
 
     await call(bob.desk, "POST", `/api/tasks/${task.id}/reject`, { reason: "Not like this." });
-    await eventually(async () => expect(await dashboard()).toBe(0));
+    await eventually(async () => expect(await inbox()).toBe(0));
     const revised = await call(ash.desk, "POST", `/api/tasks/${task.id}/revise`, {
       title: task.title,
       prompt: "Try the other way.",
@@ -479,7 +476,7 @@ describe("a run", () => {
     // Back in Bob's inbox: the inbox says so; the run that failed before does not need him.
     await eventually(async () => {
       const state = (await call(bob.desk, "GET", "/api/state")).json<DeskState>();
-      expect(state.signals).toMatchObject({ inbox: 1, dashboard: 0 });
+      expect(state.signals).toEqual({ inbox: 1 });
     });
 
     const passed = await call(bob.desk, "POST", `/api/tasks/${task.id}/pass`, {
@@ -488,7 +485,7 @@ describe("a run", () => {
     expect(passed.statusCode).toBe(200);
     // The task is no longer Bob's, so his desk lets it go; its old run still needs nobody.
     expect((await call(bob.desk, "GET", `/api/tasks/${task.id}`)).statusCode).toBe(404);
-    expect(await dashboard()).toBe(0);
+    expect(await inbox()).toBe(0);
   });
 
   it("fails with the agent's error when it crashes, and asks when it ends without a report", async () => {
@@ -1747,6 +1744,65 @@ describe("the receipt through the desk", () => {
   });
 });
 
+describe("email, a kind of artifact (unit S26)", () => {
+  it("an agent hands it back on its report line: held, with who it went to and its subject", async () => {
+    const task = await send(["email"]);
+    const run = await execute(
+      task,
+      "Write to Dana. [email: Dana <dana@shop.example.test> | Outage]",
+    );
+    const done = await reach(run.id, "done");
+    expect(done.proofs).toEqual([
+      {
+        kind: "email",
+        value: "Dana <dana@shop.example.test>",
+        ok: true,
+        subject: "Outage",
+      },
+    ]);
+    const seen = await senderSees(task.id, (t) => expect(t.status).toBe("done"));
+    expect(seen.result?.proofs).toEqual(done.proofs);
+    // The run prompt asked for it in one sentence.
+    expect(seen.runPrompt).toBe("Write to Dana. [email: Dana <dana@shop.example.test> | Outage]");
+  });
+
+  it("by hand on a run that waits for one: Accept with who it went to; refused with no one", async () => {
+    const task = await send(["email"]);
+    const run = await execute(task, "Do it. [noproof]");
+    const held = await reach(run.id, "needs-proof");
+    expect(held.proofs).toEqual([{ kind: "email", value: "", ok: false }]);
+    expect((await logOf(run.id)).map((line) => line.text)).toContain(
+      "Waiting for an artifact: an email.",
+    );
+    expectError(await accept(run.id, { email: { to: "" } }), 400);
+    expectError(await accept(run.id, { email: { to: "Dana", subject: "a\nb" } }), 400);
+    expect((await getRun(bob, run.id)).state).toBe("needs-proof");
+    const done = (await accept(run.id, { email: { to: "Dana" } })).json<Run>();
+    expect(done).toMatchObject({
+      state: "done",
+      proofs: [{ kind: "email", value: "Dana", ok: true }],
+    });
+    expect(done.inputs.at(-1)).toMatchObject({ kind: "by-hand", about: "an email to Dana" });
+    await senderSees(task.id, (t) => expect(t.result?.proofs).toEqual(done.proofs));
+  });
+
+  it("finished by hand: who it went to is the artifact; with no one it is refused", async () => {
+    const task = await send(["email"]);
+    const by = (body: object) => call(bob.desk, "POST", `/api/tasks/${task.id}/done-by-hand`, body);
+    expectError(await by({ summary: "Wrote to her.", email: { to: "  " } }), 400);
+    expectError(await by({ summary: "Wrote to her.", email: {} }), 400);
+    const res = await by({ summary: "Wrote to her.", email: { to: "Dana" } });
+    expect(res.statusCode).toBe(200);
+    expect(res.json<Task>().result?.proofs).toEqual([{ kind: "email", value: "Dana", ok: true }]);
+    // The desk keeps it as what I did by hand.
+    const handled = (await call(bob.desk, "GET", "/api/handled")).json<Handled[]>();
+    expect(handled[0]).toMatchObject({
+      what: "by-hand",
+      artifact: { kind: "email", value: "Dana", ok: true },
+    });
+  });
+});
+
 describe("an artifact always (unit S22)", () => {
   it("a run done with nothing handed back waits; a file given makes it acceptable", async () => {
     const task = await send();
@@ -1891,10 +1947,9 @@ describe("review before done (unit S22)", () => {
     const first = await reach(run.id, "done");
     const inReview = await senderSees(task.id, (t) => expect(t.status).toBe("in-review"));
     expect(inReview.result?.proofs).toEqual(first.proofs);
-    // It is the sender's to review: To review counts on their Sent, not on the receiver's.
-    await eventually(async () => expect((await signals(ash)).sent).toBe(1));
-    expect(await signals(ash)).toMatchObject({ inbox: 1 });
-    expect(await signals(bob)).toEqual({ inbox: 0, dashboard: 0, sent: 0 });
+    // It is the sender's to review: it counts in their Inbox, not in the receiver's.
+    await eventually(async () => expect(await signals(ash)).toEqual({ inbox: 1 }));
+    expect(await signals(bob)).toEqual({ inbox: 0 });
 
     // Only the sender, only with what should change.
     expectError(await signOff(bob, task.id), 403);
@@ -1913,7 +1968,7 @@ describe("review before done (unit S22)", () => {
       kind: "ask",
       text: `Ash wants changes: ${reason}`,
     });
-    await eventually(async () => expect((await signals(bob)).dashboard).toBe(1));
+    await eventually(async () => expect((await signals(bob)).inbox).toBe(1));
     // Not in review now: nothing to sign off (the hub's 403, as for every move out of turn).
     expectError(await signOff(ash, task.id), 403);
 

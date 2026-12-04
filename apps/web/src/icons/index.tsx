@@ -1,19 +1,21 @@
 import type { ComponentType, SVGProps } from "react";
 import type { Theme } from "../theme/theme.ts";
 import dashboard from "./dashboard.svg?raw";
-import inbox from "./inbox.svg?raw";
 import mark from "./mark.svg?raw";
-import sent from "./sent.svg?raw";
 import settings from "./settings.svg?raw";
 import spot from "./spot.svg?raw";
 import spotBack from "./spot-back.svg?raw";
 import spotForward from "./spot-forward.svg?raw";
+import spotIn from "./spot-in.svg?raw";
+import spotOut from "./spot-out.svg?raw";
 
 /*
  * The rail's icons, design/icons/*.svg copied here unchanged, used as components: one set of line
- * icons, drawn in the text's colour, for both themes. The product's mark at the top of the rail is
- * the theme's own: the spot in the dark, the redesign's mark in the light. The file's own <svg>
- * attributes become the element's; what is inside it is put in as it is.
+ * icons, drawn in the text's colour, for both themes (unit S26: the Inbox is the spot coming in,
+ * Sent the spot going out, the Dashboard's top-left square is filled in the spot's colour). The
+ * product's mark at the top of the rail is the theme's own: the spot in the dark, the redesign's
+ * mark in the light. The file's own <svg> attributes become the element's; what is inside it is
+ * put in as it is.
  */
 
 type SvgProps = Omit<SVGProps<SVGSVGElement>, "dangerouslySetInnerHTML">;
@@ -38,10 +40,20 @@ function fromFile(markup: string, name: string): ComponentType<SvgProps> {
   return Icon;
 }
 
+/** A spot icon with its dot drawn hollow: a ring in the line's colour, not the spot's. */
+export const hollow = (markup: string): string =>
+  markup.replace(
+    /<circle([^>]*?) fill="[^"]*" stroke="none" style="[^"]*"\/>/,
+    '<circle$1 fill="none" stroke="currentColor" stroke-width="1.6"/>',
+  );
+
 export const icons = {
-  inbox: fromFile(inbox, "InboxIcon"),
+  /** The Inbox: the spot coming in; its dot hollow while the Inbox holds nothing (unit S26). */
+  inbox: fromFile(spotIn, "InboxIcon"),
+  inboxEmpty: fromFile(hollow(spotIn), "InboxIcon"),
   dashboard: fromFile(dashboard, "DashboardIcon"),
-  sent: fromFile(sent, "SentIcon"),
+  /** Sent: the spot going out, its dot always orange (unit S26). */
+  sent: fromFile(spotOut, "SentIcon"),
   settings: fromFile(settings, "SettingsIcon"),
 };
 
@@ -63,6 +75,12 @@ function named(Icon: ComponentType<SvgProps>, name: string): ComponentType<SvgPr
  */
 export const SpotBack = named(fromFile(spotBack, "SpotBack"), "spot-back");
 export const SpotForward = named(fromFile(spotForward, "SpotForward"), "spot-forward");
+
+/**
+ * The spot coming in (unit S26): an arrow down into a tray, the spot above it. The New tile, and
+ * the Inbox in the rail. Its opposite, the spot going out, is Sent's.
+ */
+export const SpotIn = named(fromFile(spotIn, "SpotIn"), "spot-in");
 
 /** The product's mark at the top of the rail, for each theme. */
 export const marks: Record<Theme, ComponentType<SvgProps>> = {

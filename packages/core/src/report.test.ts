@@ -99,6 +99,7 @@ describe("parseReport", () => {
       prs: ["https://github.com/acme/feed/pull/12"],
       files: ["/home/b/out/report.md", "/home/b/out/load.csv"],
       links: ["https://ci.example.com/run/9"],
+      emails: [],
     });
   });
 
@@ -109,6 +110,7 @@ describe("parseReport", () => {
       prs: [],
       files: [],
       links: [],
+      emails: [],
     });
   });
 
@@ -147,6 +149,7 @@ describe("parseReport", () => {
       prs: [],
       files: [],
       links: [],
+      emails: [],
     });
   });
 

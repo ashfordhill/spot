@@ -55,18 +55,17 @@ describe("the app", () => {
     render(<App />);
     act(() => FakeEventSource.last?.onopen?.());
     await waitFor(() => expect(window.location.hash).toBe("#/inbox"));
-    expect(screen.getByText("No tasks")).toBeTruthy();
+    expect(screen.getByText("Nothing new, nothing to review, nothing sent back.")).toBeTruthy();
 
     const waiting = task({ title: "Fix the flaky checkout test", from: bob.id });
     act(() => {
       FakeEventSource.last?.emit("task", waiting);
-      FakeEventSource.last?.emit(
-        "state",
-        deskState(ash, { signals: { inbox: 1, dashboard: 0, sent: 0 } }),
-      );
+      FakeEventSource.last?.emit("state", deskState(ash, { signals: { inbox: 1 } }));
     });
     expect(screen.getByRole("button", { name: /Fix the flaky checkout test/ })).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Inbox" }).querySelector(".dot")).not.toBeNull();
+    expect(screen.getByRole("link", { name: "Inbox" }).querySelector(".count")?.textContent).toBe(
+      "1",
+    );
 
     act(() => {
       FakeEventSource.last?.emit("task", {
@@ -76,7 +75,7 @@ describe("the app", () => {
       });
     });
     expect(screen.queryByRole("button", { name: /Fix the flaky checkout test/ })).toBeNull();
-    expect(screen.getByText("No tasks")).toBeTruthy();
+    expect(screen.getByText("Nothing new, nothing to review, nothing sent back.")).toBeTruthy();
   });
 
   it("shows a plugin's view in a frame filling the main area; its tile follows the plugins event", async () => {

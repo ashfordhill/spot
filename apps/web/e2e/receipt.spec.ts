@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { ASH, BOB } from "./desks.ts";
-import { card, chooseFolder, compose, open } from "./helpers.ts";
+import { badgeOf, card, chooseFolder, compose, open, tileOf } from "./helpers.ts";
 
 /*
  * The receipt (units S12 and S17), by mouse. Bob sends Ash tasks; Ash runs them with the scripted
@@ -29,15 +29,18 @@ test.afterAll(async () => {
   await bob.context().close();
 });
 
-/** Ash runs the task from her inbox, then opens its run from the dashboard. */
-async function runAndOpen(title: string) {
+/**
+ * Ash runs the task from her inbox, then opens its run where it is (unit S26): the Dashboard once
+ * it runs or is done, the inbox once it waits for her.
+ */
+async function runAndOpen(title: string, from: "Dashboard" | "Inbox" = "Dashboard") {
   await ash.getByRole("link", { name: "Inbox" }).click();
   await card(ash, title).click();
   const box = ash.getByRole("dialog", { name: title });
   await chooseFolder(ash, box);
   await box.getByRole("button", { name: "Run" }).click();
   await expect(box).toBeHidden();
-  await ash.getByRole("link", { name: "Dashboard" }).click();
+  await ash.getByRole("link", { name: from }).click();
   await card(ash, title).click();
   await expect(ash.getByRole("main").getByRole("heading", { name: title })).toBeVisible();
 }
@@ -92,7 +95,7 @@ test("a done run: the Receipt button opens its numbers and Done; a line for the 
   // The scripted agent's turn takes under a second, which reads "<1 s", never "0 s".
   await expect(lineValue(numbers, "Worked")).toHaveText(/^(<1|\d+) s$/);
   await expect(lineValue(numbers, "Start to end")).not.toHaveText("0 s");
-  await expect(numbers.getByRole("img", { name: "Done", exact: true })).toBeVisible();
+  await expect(badgeOf(numbers)).toHaveAttribute("aria-label", "Done");
   // Run as sent: one entry for the prompt, and nothing more was given.
   await expect(given(box)).toHaveCount(1);
   await expect(given(box).locator(".kind")).toHaveText("Prompt, run as sent");
@@ -117,13 +120,13 @@ test("a done run: the Receipt button opens its numbers and Done; a line for the 
 
   // Bob opens the task on Sent, then its receipt: the same numbers, the line under "from Ash".
   await bob.getByRole("link", { name: "Sent" }).click();
-  await expect(card(bob, title).getByRole("img", { name: "Done", exact: true })).toBeVisible();
+  await expect(badgeOf(card(bob, title))).toHaveAttribute("aria-label", "Done");
   const { look, receipt } = await bobsReceipt(title);
   const his = receipt.getByRole("region", { name: "The numbers" });
   for (const [i, label] of labels.entries()) {
     await expect(lineValue(his, label)).toHaveText(hers[i] ?? "");
   }
-  await expect(his.getByRole("img", { name: "Done", exact: true })).toBeVisible();
+  await expect(badgeOf(his)).toHaveAttribute("aria-label", "Done");
   await expect(his.locator(".by")).toHaveText("from Ash");
   await expect(his.locator(".said")).toHaveText(
     "Notes are in the file. The upgrade guide still needs a human.",
@@ -144,44 +147,45 @@ test("a run with [noproof] waits for an artifact, with no Not done; accepted wit
     title,
     done: "The on-call notes are handed back.",
     prompt: "Write the on-call notes. [noproof]",
-    proof: "file",
+    proofs: ["File"],
   });
-  await runAndOpen(title);
+  await runAndOpen(title, "Inbox");
 
-  // Unit S21: the tile says it waits for an artifact; no "Not done" badge anywhere.
-  await expect(ash.locator(".bar").getByRole("img", { name: "needs an artifact" })).toBeVisible();
+  // Unit S26: the tile says it is stopped (it waits for an artifact); no "Not done" badge.
+  await expect(tileOf(ash.locator(".bar"))).toHaveAttribute("aria-label", "Stopped");
   // Nothing holds: Accept is off until a link (or a file) is given (unit S22).
   await expect(ash.getByRole("button", { name: "Accept" })).toBeDisabled();
   await expect(ash.getByRole("img", { name: "Not done", exact: true })).toHaveCount(0);
   await expect(ash.getByRole("button", { name: "Receipt", exact: true })).toHaveCount(0);
 
-  // Bob's card: running, with the small spot (it needs Ash); no badge.
+  // Bob's card: Waiting for Ash, saying why; no badge.
   await bob.getByRole("link", { name: "Sent" }).click();
-  await expect(
-    card(bob, title).getByRole("img", { name: "running: needs an artifact" }),
-  ).toBeVisible();
-  await expect(card(bob, title).locator(".badge")).toHaveCount(0);
+  const waits = bob
+    .getByRole("region", { name: "Waiting" })
+    .getByRole("button", { name: new RegExp(title) });
+  await expect(waits.locator(".two")).toHaveText("Ash's run needs an artifact");
+  await expect(waits.locator(".badge")).toHaveCount(0);
 
   // The file asked for did not come: a link holds in its place, and the run is accepted.
   const link = "https://wiki.example.test/on-call";
   await ash.getByLabel("A link that shows the work").fill(link);
   await ash.getByRole("button", { name: "Accept" }).click();
   const box = await openReceipt(ash);
-  await expect(box.getByRole("img", { name: "Done", exact: true })).toBeVisible();
+  await expect(badgeOf(box)).toHaveAttribute("aria-label", "Done");
   // Accepted by hand, with the link given.
   const last = given(box).last();
   await expect(last.locator(".kind")).toHaveText("Accepted by hand");
   await expect(last.locator(".words")).toHaveText(link);
   await box.getByRole("button", { name: "Close" }).click();
   await expect(box).toBeHidden();
-  await expect(card(bob, title).getByRole("img", { name: "Done", exact: true })).toBeVisible();
+  await expect(badgeOf(card(bob, title))).toHaveAttribute("aria-label", "Done");
 });
 
 test("a question answered, a message said, a permission allowed: both see them under the prompt; the JSON holds them", async () => {
   const title = "Cut the branch for version two";
   const prompt = "Push the release branch. [ask] [fail] [deny]";
   await compose(bob, { to: "Ash", title, done: "The release branch is pushed.", prompt });
-  await runAndOpen(title);
+  await runAndOpen(title, "Inbox");
   const field = ash.getByLabel("Say something to the agent");
   const say = async (text: string) => {
     await field.click();
@@ -194,13 +198,13 @@ test("a question answered, a message said, a permission allowed: both see them u
   await expect(ash.locator(".log .ask")).toHaveText("Which branch should I use?");
   await say("Use main.");
   // It fails; a word starts it again.
-  await expect(ash.locator(".bar").getByRole("img", { name: "failed", exact: true })).toBeVisible();
+  await expect(tileOf(ash.locator(".bar"))).toHaveAttribute("aria-label", "Failed");
   await say("Try once more, from main.");
   // The push is refused; allowed.
   const refused = ash.locator(".log .refused");
   await expect(refused).toContainText("git push");
   await refused.getByRole("button", { name: "Allow" }).click();
-  await expect(ash.locator(".bar").getByRole("img", { name: "done", exact: true })).toBeVisible();
+  await expect(tileOf(ash.locator(".bar"))).toHaveAttribute("aria-label", "Done");
 
   const expected = [
     ["Prompt, run as sent", prompt],

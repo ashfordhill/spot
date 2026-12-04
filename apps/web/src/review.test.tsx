@@ -120,7 +120,7 @@ describe("the review box (unit S22)", () => {
 describe("To review, for the sender (unit S22)", () => {
   beforeEach(() => resetDesk(bob));
 
-  it("is a group of the inbox before Sent back: the tile, the summary, who did it, when it came", () => {
+  it("is the inbox's Review group, before Sent back (unit S26): the tile, the summary, what came back, who did it, when it came", () => {
     fakeDesk({});
     const back = task({
       id: "t-back",
@@ -132,42 +132,34 @@ describe("To review, for the sender (unit S22)", () => {
     });
     useDesk.setState({ sent: [forReview(), back] });
     render(<Inbox />);
-    const groups = screen.getAllByRole("region").map((group) => group.getAttribute("aria-label"));
-    expect(groups).toEqual(["To review", "Sent back"]);
-    const group = screen.getByRole("region", { name: "To review" });
-    expect(
-      [...group.querySelectorAll(".queue-head .column")].map((column) => column.textContent),
-    ).toEqual(["From", "Received"]);
+    const requests = screen.getByRole("region", { name: "Requests" });
+    const groups = [...requests.querySelectorAll(".queue-group")].map((group) =>
+      group.getAttribute("aria-label"),
+    );
+    expect(groups).toEqual(["Review", "Sent back"]);
+    const group = screen.getByRole("region", { name: "Review" });
     const row = within(group).getByRole("button", { name: /Add the health endpoint/ });
-    expect(row.querySelector(".state")?.getAttribute("aria-label")).toBe("in review");
+    expect(row.querySelector(".state")?.getAttribute("aria-label")).toBe("Review");
     expect(row.querySelector(".sub .two")?.textContent).toBe(
       "GET /health answers 200 with the version.",
     );
+    expect(
+      [...(row.querySelector(".artifacts-row")?.children ?? [])].map((c) => c.textContent),
+    ).toEqual(["Handed back:", "Pull request · open", "File", "Link"]);
     expect(row.querySelector(".who .name")?.textContent).toBe("Ash");
     expect(row.querySelector("time.ago")?.getAttribute("datetime")).toBe(at(9));
     fireEvent.click(row);
     expect(screen.getByRole("button", { name: "Sign off" })).toBeTruthy();
   });
 
-  it("is in the Todo lane of Sent and of the Dashboard; a card opens the review box", () => {
+  it("is on neither Sent nor the Dashboard: it needs me, so it is in the inbox alone (unit S26)", () => {
     fakeDesk({});
     useDesk.setState({ sent: [forReview()] });
     const { unmount } = render(<Sent />);
-    const todo = screen.getByRole("region", { name: "Todo" });
-    expect(within(todo).getByRole("region", { name: "To review" })).toBeTruthy();
-    fireEvent.click(within(todo).getByRole("button", { name: /Add the health endpoint/ }));
-    expect(screen.getByRole("button", { name: "Sign off" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Add the health endpoint/ })).toBeNull();
     unmount();
-
     render(<Dashboard />);
-    const lane = screen.getByRole("region", { name: "Todo" });
-    const card = within(lane).getByRole("button", { name: /Add the health endpoint/ });
-    expect(card.querySelector(".two")?.textContent).toBe(
-      "GET /health answers 200 with the version.",
-    );
-    expect(card.querySelector(".person-unit .name")?.textContent).toBe("Ash");
-    fireEvent.click(card);
-    expect(screen.getByRole("button", { name: "Sign off" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Add the health endpoint/ })).toBeNull();
   });
 });
 
@@ -196,15 +188,15 @@ describe("In review, for the receiver (unit S22)", () => {
     render(<Dashboard />);
     const lanes = screen.getAllByRole("region").filter((r) => r.classList.contains("lane"));
     expect(lanes.map((lane) => lane.getAttribute("aria-label"))).toEqual([
-      "Todo",
       "Running",
       "In review",
       "Done",
     ]);
     const lane = screen.getByRole("region", { name: "In review" });
     const card = within(lane).getByRole("button", { name: /Add the health endpoint/ });
-    expect(card.querySelector(".state")?.getAttribute("aria-label")).toBe("in review");
-    expect(card.querySelector(".state")?.className).toBe("state review");
+    // Someone else has to act: the hourglass (unit S26).
+    expect(card.querySelector(".state")?.getAttribute("aria-label")).toBe("Awaiting");
+    expect(card.querySelector(".state")?.className).toBe("state awaiting");
     expect(card.querySelector(".two")?.textContent).toBe(
       "GET /health answers 200 with the version.",
     );
@@ -213,26 +205,29 @@ describe("In review, for the receiver (unit S22)", () => {
     // No time: neither a clock nor the time worked.
     expect(card.textContent).not.toContain("1 min");
     expect(card.querySelector(".clock")).toBeNull();
-    // Not in my todo set.
-    expect(within(screen.getByRole("region", { name: "Todo" })).getByText("No tasks")).toBeTruthy();
     fireEvent.click(card);
     expect(window.location.hash).toBe("#/run/r-review");
   });
 
-  it("signed off, it is Done with the Done badge; returned, the run is in Todo", () => {
+  it("signed off, it is Done with the Done badge; returned, the run is in the inbox under Stopped", () => {
     fakeDesk({});
     mine("done");
     const { unmount } = render(<Dashboard />);
     const done = screen.getByRole("region", { name: "Done" });
-    expect(within(done).getByRole("img", { name: "Done" })).toBeTruthy();
+    expect(done.querySelector(".badge")?.getAttribute("aria-label")).toBe("Done");
     expect(within(screen.getByRole("region", { name: "In review" })).getByText("No tasks"));
     unmount();
 
     mine("running", { state: "needs-input", question: "Bob wants changes: Add a header." });
-    render(<Dashboard />);
-    const todo = screen.getByRole("region", { name: "Todo" });
-    expect(within(todo).getByRole("region", { name: "Paused or failed" })).toBeTruthy();
-    expect(within(todo).getByText("Bob wants changes: Add a header.")).toBeTruthy();
+    const returned = forReview({ status: "running", needs: "input" });
+    returned.events.push({ at: at(12), by: bob.id, kind: "returned", text: "Add a header." });
+    useDesk.setState({ tasks: { "t-review": returned } });
+    const { unmount: away } = render(<Dashboard />);
+    expect(document.querySelectorAll(".card")).toHaveLength(0);
+    away();
+    render(<Inbox />);
+    const stopped = screen.getByRole("region", { name: "Stopped" });
+    expect(within(stopped).getByText("Bob wants changes: Add a header.")).toBeTruthy();
   });
 
   it("the run's head says In review by the sender; its receipt has the In review badge", async () => {
@@ -245,8 +240,8 @@ describe("In review, for the receiver (unit S22)", () => {
     const head = document.querySelector(".run-meta .sender") as HTMLElement;
     expect(head.textContent).toBe("In review byBob");
     expect(head.getAttribute("title")).toBe("In review by Bob");
-    // The bar's tile is the review tile, as on its card.
-    expect(document.querySelector(".bar > .state")?.getAttribute("aria-label")).toBe("in review");
+    // The bar's tile is the awaiting tile, as on its card.
+    expect(document.querySelector(".bar > .state")?.getAttribute("aria-label")).toBe("Awaiting");
     fireEvent.click(screen.getByRole("button", { name: "Receipt" }));
     const box = await screen.findByRole("dialog", { name: "Receipt" });
     expect(await within(box).findByRole("img", { name: "In review" })).toBeTruthy();
@@ -301,7 +296,6 @@ describe("In review, for the receiver (unit S22)", () => {
         lanes={[
           {
             name: "Done",
-            spot: false,
             items: [
               {
                 id: "x",
@@ -371,7 +365,7 @@ describe("a run waiting for an artifact (unit S22)", () => {
     });
     waiting([]);
     render(<RunScreen id="r-wait" />);
-    expect(screen.getByRole("img", { name: "needs an artifact" })).toBeTruthy();
+    expect(document.querySelector(".bar > .state")?.getAttribute("aria-label")).toBe("Stopped");
     const link = screen.getByLabelText("A link that shows the work") as HTMLInputElement;
     expect(button("Accept").disabled).toBe(true);
     fireEvent.change(link, { target: { value: "not a link" } });
@@ -381,6 +375,43 @@ describe("a run waiting for an artifact (unit S22)", () => {
     fireEvent.click(button("Accept"));
     await waitFor(() => expect(calls.at(-1)?.path).toBe("/api/runs/r-wait/done"));
     expect(calls.at(-1)?.body).toEqual({ link: "https://ci.example.test/build/24" });
+  });
+
+  it("who an email went to, in 'Sent to' beside the link (unit S26): Accept once it is written, sent with it; not with a link too", async () => {
+    const calls = fakeDesk({
+      "GET /api/runs/r-wait/log?after=0": [],
+      "POST /api/runs/r-wait/done": run({ id: "r-wait", taskId: "t-wait", state: "done" }),
+    });
+    waiting([], ["email"]);
+    render(<RunScreen id="r-wait" />);
+    // The row asked for: the email chip, missing.
+    const row = document.querySelector(".side .proofrow") as HTMLElement;
+    expect(row.textContent).toBe("Emailmissing");
+    const link = screen.getByLabelText("A link that shows the work") as HTMLInputElement;
+    const sentTo = screen.getByLabelText("Sent to") as HTMLInputElement;
+    expect(link.nextElementSibling).toBe(sentTo);
+    expect(sentTo.nextElementSibling).toBe(button("Hand back a file instead"));
+    expect(button("Accept").disabled).toBe(true);
+    fireEvent.change(sentTo, { target: { value: "Dana <dana@shop.example.test>" } });
+    expect(button("Accept").disabled).toBe(false);
+    fireEvent.change(link, { target: { value: "https://ci.example.test/build/24" } });
+    expect(button("Accept").disabled).toBe(true);
+    fireEvent.change(link, { target: { value: "" } });
+    fireEvent.click(button("Accept"));
+    await waitFor(() => expect(calls.at(-1)?.path).toBe("/api/runs/r-wait/done"));
+    expect(calls.at(-1)?.body).toEqual({ email: { to: "Dana <dana@shop.example.test>" } });
+  });
+
+  it("an email handed back reads 'Email · sent to <who>', and 'not checked' where its state is shown (unit S26)", () => {
+    fakeDesk({ "GET /api/runs/r-wait/log?after=0": [] });
+    waiting([{ kind: "email", value: "Dana", ok: true, subject: "Outage" }], ["email"]);
+    render(<RunScreen id="r-wait" />);
+    const row = document.querySelector(".side .proofrow") as HTMLElement;
+    expect(row.querySelector(".chip")?.textContent).toBe("Email · sent to Dana");
+    expect(row.querySelector(".chip")?.className).toBe("chip mint");
+    expect(row.querySelector("a")).toBeNull();
+    expect(row.lastElementChild?.textContent).toBe("not checked");
+    expect(row.lastElementChild?.className).toBe("not-checked");
   });
 
   it("a file by the paperclip in the link's place: Accept once it is at the hub", async () => {

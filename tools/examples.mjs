@@ -267,13 +267,14 @@ async function seedAll({ hubUrl, invite, work, desks, pace, times }) {
   // ── Two days before ───────────────────────────────────────────────────────
 
   // 15 Done, with the full trail: Ash added two sentences to the prompt, answered the agent's
-  // question, said one thing while it worked and allowed the tool it was refused.
+  // question, said one thing while it worked and allowed the tool it was refused. It asked for a
+  // file and an email (unit S26): the agent handed back both.
   const notes = await send("Mo", "Ash", d1(9, 10), {
     title: "Write the release notes for 3.1",
-    done: "The release notes for 3.1 list every customer-facing change since 3.0 under Features and Fixes.",
-    proofs: ["file"],
+    done: "The release notes for 3.1 list every customer-facing change since 3.0 under Features and Fixes, and the support team has them by email.",
+    proofs: ["file", "email"],
     prompt:
-      "3.1 goes out on Friday. Write the release notes for feed-service from the pull requests merged since 3.0, grouped into Features and Fixes, in plain words for customers. Hand them back as a file.",
+      "3.1 goes out on Friday. Write the release notes for feed-service from the pull requests merged since 3.0, grouped into Features and Fixes, in plain words for customers. Hand them back as a file, and email them to the support team so they can answer questions on Friday.",
   });
   const question =
     "Which pull requests count: everything merged into main since the 3.0 tag, or only those with the release-3.1 label?";
@@ -281,7 +282,7 @@ async function seedAll({ hubUrl, invite, work, desks, pace, times }) {
     where: "feed-service",
     at: d1(9, 40),
     pretend: figures(400_000, 61_200, 3_150, 0.09),
-    marks: `[ask: ${question}] [deny: Bash git fetch --tags origin] [file: release-notes-3.1.md] [summary: The notes for 3.1 list the 14 labelled pull requests under Features and Fixes, with the two breaking changes first, under Before you upgrade.]`,
+    marks: `[ask: ${question}] [deny: Bash git fetch --tags origin] [file: release-notes-3.1.md] [email: Support team <support@shop.example.test> | Release notes for 3.1] [summary: The notes for 3.1 list the 14 labelled pull requests under Features and Fixes, with the two breaking changes first, under Before you upgrade.]`,
     prompt: `${notes.prompt} Leave out anything that only touched tests or CI. Put the two breaking changes first, under Before you upgrade.`,
   });
   await reach("Ash", notesRun, "needs-input");
@@ -440,7 +441,7 @@ async function seedAll({ hubUrl, invite, work, desks, pace, times }) {
       "The CSV importer in billing reads the whole file into memory and fell over on last month's 2 GB export. Rewrite it to read the rows as a stream, with the same flags and the same output.",
   });
 
-  // 14 In review: Ash's run ended; it waits for Bob.
+  // 14 In review: Ash's run ended; it waits for Bob (in Bob's inbox, under Review).
   const health = await send("Bob", "Ash", d2(11, 30), {
     title: "Add a health endpoint to feed-service",
     done: "GET /health in feed-service answers 200 with the version and whether the queue is reachable, and health.md says what each field means.",
@@ -459,7 +460,8 @@ async function seedAll({ hubUrl, invite, work, desks, pace, times }) {
   await reach("Ash", healthRun, "done");
   await hubHas("Ash", health, "in-review");
 
-  // 22 Failed on Bob's desk (Waiting on Ash's Sent).
+  // 22 Failed on Bob's desk (in Bob's inbox under Failed; Waiting on Ash's Sent, with the failed
+  // tile).
   const react = await send("Ash", "Bob", d2(13, 0), {
     title: "Move shop-web to React 19",
     done: "shop-web builds and its tests pass on React 19, and the legacy pages still render.",
@@ -498,7 +500,7 @@ async function seedAll({ hubUrl, invite, work, desks, pace, times }) {
       "The new currency column on orders is empty for every order before last week. Write a script in billing that fills it from each order's shop, run it against staging, and check the count. Don't touch production.",
   });
 
-  // 11 To review on Ash's desk: Bob's desk ran it to the end.
+  // 11 For Ash's review (Ash's inbox, Review): Bob's desk ran it to the end.
   const eta = await send("Ash", "Bob", d2(14, 30), {
     title: "Show the delivery estimate on the cart page",
     done: "The cart page shows the delivery estimate under the total when the shipping service gives one, and nothing when it does not.",
@@ -634,8 +636,12 @@ async function seedAll({ hubUrl, invite, work, desks, pace, times }) {
   // 3 Passed on by Priya.
   await move("Priya", sdk, "pass", { to: idOf("Ash") }, morning(2));
   await inBox("Ash", "inbox", sdk);
-  // 4 and 5 Ash's own.
-  await send("Ash", "Ash", morning(3), { title: "Reply to Dana about the staging outage" });
+  // 4 and 5 Ash's own; 4 asks for an email (unit S26).
+  await send("Ash", "Ash", morning(3), {
+    title: "Reply to Dana about the staging outage",
+    done: "Dana has a reply saying what broke on staging, when it was fixed and what changed so it does not happen again.",
+    proofs: ["email"],
+  });
   await send("Ash", "Ash", morning(4), {
     title: "Re-run the load test after the cache fix",
     done: "Today's load test report is attached.",

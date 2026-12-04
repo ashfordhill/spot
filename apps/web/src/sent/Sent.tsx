@@ -3,6 +3,8 @@ import {
   returnedCount,
   sentBackCount,
   sentLanes,
+  sentLine,
+  sentTile,
   sentTime,
   type Task,
 } from "@spot/core";
@@ -12,48 +14,29 @@ import { taskBadge, useLanding } from "../parts/Badge.tsx";
 import { Bar } from "../parts/Bar.tsx";
 import { I } from "../parts/Icon.tsx";
 import { type Lane, Lanes, type Shown } from "../parts/Lanes.tsx";
-import { TaskTile } from "../parts/StateTile.tsx";
+import { Tile } from "../parts/StateTile.tsx";
 import { useView, ViewSwitch } from "../parts/ViewSwitch.tsx";
 import { useDesk } from "../store.ts";
-import { reasonOf, TaskBox } from "../taskbox/TaskBox.tsx";
+import { TaskBox } from "../taskbox/TaskBox.tsx";
 
 /*
- * Sent (design section 8): my sent tasks in four lanes always shown (unit S21):
- *   "Todo":    the tasks I sent that came back to me, as the todo set has them: under "To review"
- *              the work done that waits for my sign-off (unit S22), under "Sent back" those sent
- *              back.
- *   "Waiting": tasks that wait with their receiver, and those whose run failed or was stopped over
- *              there: they are with the receiver, who must act (the failed or stopped tile; for a
- *              failure, the error).
- *   "Running": running, with the clock since its last start; none while its run waits for its
- *              receiver (an answer, a permission, an artifact: it is not running).
+ * Sent (design section 8): what I asked of others that does not need me now (unit S26), in three
+ * lanes always shown:
+ *   "Waiting": the other person has it and no agent is working: not started, or their run waits
+ *              for them, was stopped or failed. The awaiting tile (the failed one when their run
+ *              failed), and on the second line why, in their name ("Bob's run has a question",
+ *              "Bob's run failed: …").
+ *   "Running": their agent is working, with the clock since its last start.
  *   "Done":    done only, newest first by when each ended, with the Done badge.
- * The bar has the view switch and "Send a task", which opens the task box to write a new one. A
- * sent-back card opens the box to revise it; a card to review, the review box (unit S22: sign it
- * off, or send it back with what should change); any other opens it to look. A task passed on
+ * Work that came for my review and a task sent back to me need me: they are in the inbox (Review,
+ * Sent back), not here. The bar has the view switch and "Send a task", which opens the task box to
+ * write a new one. A card opens the task to look at it (withdraw while it waits). A task passed on
  * shows the person it is with now, and the small forward arrow.
  */
 
-// The lanes and a card's time are @spot/core's (places.ts): the examples' test reads the same rules
-// (unit S23).
-export { sentLanes, sentTime } from "@spot/core";
-
-/** A card's second line: what matters about the task in its status. */
-export function sentLine(task: Task): string {
-  switch (task.status) {
-    case "rejected":
-      return reasonOf(task);
-    case "done":
-    case "in-review":
-      return task.result?.summary ?? "";
-    case "failed":
-      return task.events.findLast((event) => event.kind === "failed")?.text ?? "";
-    case "stopped":
-      return "Stopped";
-    default:
-      return task.done.text;
-  }
-}
+// The lanes, a card's tile, line and time are @spot/core's (places.ts): the examples' test reads
+// the same rules (unit S23).
+export { sentLanes, sentLine, sentTime } from "@spot/core";
 
 type Open = { use: "compose" } | { use: "task"; id: string } | null;
 
@@ -61,13 +44,16 @@ export function Sent() {
   const sent = useDesk((desk) => desk.sent);
   const people = useDesk((desk) => desk.state?.people);
   const [view, setView] = useView("sent");
-  const me = useDesk((desk) => desk.state?.me?.id ?? "");
   const [open, setOpen] = useState<Open>(null);
   const landing = useLanding();
   const close = () => setOpen(null);
-  // A task withdrawn leaves Sent and closes its box.
-  const opened = open?.use === "task" ? (sent.find((t) => t.id === open.id) ?? null) : null;
   const person = (id: string): Person | null => people?.find((p) => p.id === id) ?? null;
+  const lanes = sentLanes(sent);
+  // A task that leaves Sent (withdrawn, come back to me for review or sent back) closes its box.
+  const opened =
+    open?.use === "task"
+      ? (lanes.flatMap((lane) => lane.items).find((t) => t.id === open.id) ?? null)
+      : null;
 
   const badgeOf = (task: Task): Shown["badge"] => {
     const kind = taskBadge(task);
@@ -77,8 +63,8 @@ export function Sent() {
   const shownOf = (task: Task): Shown => ({
     id: task.id,
     title: task.title,
-    tile: <TaskTile status={task.status} needs={task.needs} />,
-    line: sentLine(task),
+    tile: <Tile kind={sentTile(task)} />,
+    line: sentLine(task, person(task.to)?.name ?? "They"),
     person: person(task.to),
     via: task.via,
     cost: task.costUsd,
@@ -89,20 +75,11 @@ export function Sent() {
     returned: returnedCount(task),
     open: () => setOpen({ use: "task", id: task.id }),
   });
-  const lanes = sentLanes(sent, me).map(
-    (lane): Lane<Shown> => ({
-      ...lane,
-      items: lane.items.map(shownOf),
-      groups: lane.groups?.map((group) => ({
-        ...group,
-        items: group.items.map(shownOf),
-      })),
-    }),
-  );
+  const shown = lanes.map((lane): Lane<Shown> => ({ ...lane, items: lane.items.map(shownOf) }));
 
   return (
     <div className="page board">
-      <Bar name="Sent" description="Track the tasks you’ve sent to your team.">
+      <Bar name="Sent" description="What you asked of others.">
         <ViewSwitch view={view} onChange={setView} />
         <button
           type="button"
@@ -115,21 +92,10 @@ export function Sent() {
           <span>Send a task</span>
         </button>
       </Bar>
-      <Lanes lanes={lanes} view={view} />
+      <Lanes lanes={shown} view={view} />
       {open?.use === "compose" && <TaskBox use="compose" onClose={close} />}
       {opened && (
-        <TaskBox
-          key={`${opened.id}-${opened.status}`}
-          use={
-            opened.status === "rejected"
-              ? "revise"
-              : opened.status === "in-review"
-                ? "review"
-                : "look"
-          }
-          task={opened}
-          onClose={close}
-        />
+        <TaskBox key={`${opened.id}-${opened.status}`} use="look" task={opened} onClose={close} />
       )}
     </div>
   );

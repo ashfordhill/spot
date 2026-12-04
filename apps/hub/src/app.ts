@@ -395,9 +395,13 @@ export async function buildHub(options: HubOptions): Promise<FastifyInstance> {
     let artifact: Proof;
     if (body.link !== undefined) {
       artifact = { kind: "link", value: body.link, ok: true };
+    } else if (body.email !== undefined) {
+      // An email (unit S26): the statement that it was sent, to whom; Spot does not check it.
+      const { to, subject } = body.email;
+      artifact = { kind: "email", value: to, ok: true, ...(subject ? { subject } : {}) };
     } else {
       const [file] = uploadedBy(me, [body.fileId ?? ""]);
-      if (!file) throw new HttpError(400, "Give one artifact: a link or a file, not both.");
+      if (!file) throw new HttpError(400, "That file is not one you uploaded to the hub.");
       artifact = { kind: "file", value: file.id, ok: true, name: file.name };
     }
     return save(apply(task, me, "done-by-hand", { summary: body.summary, artifact }, request.now));

@@ -152,7 +152,7 @@ type Memory = {
 
 const MARKS = ["hold", "ask", "deny", "fail", "crash", "silent", "noproof", "slow"];
 /** The marks that only give words for the turn that is done (unit S23). */
-const TEXT_MARKS = ["summary", "file", "link"];
+const TEXT_MARKS = ["summary", "file", "link", "email"];
 
 /**
  * What the marks say (unit S23): the mark of each turn, the words each gave ([ask: …], [deny: …],
@@ -164,6 +164,8 @@ export type Script = {
   summary: string | null;
   file: string | null;
   link: string | null;
+  /** Who the email went to, and after a "|" its subject (unit S26): "[email: Dana | Outage]". */
+  email: string | null;
 };
 
 const MARK = /\[([a-z]+)(?::\s*([^\]]*))?\]/g;
@@ -178,6 +180,7 @@ function scriptFrom(found: { name: string; words: string | null }[]): Script {
     summary: words("summary"),
     file: words("file"),
     link: words("link"),
+    email: words("email"),
   };
 }
 
@@ -584,6 +587,7 @@ const proofSentences = [
   "- A pull request must be merged.",
   "- A file must be handed back.",
   "- A link must be given.",
+  "- An email must be sent.",
 ];
 
 /** What it says it did: The Definition of Done's text, as met (or "Did it." without one). */
@@ -595,6 +599,18 @@ export function summaryOf(message: string): string {
     text.push(line.trim());
   }
   return text.join(" ") || "Did it.";
+}
+
+/**
+ * The email it says it sent (unit S26): the mark's words, or to the task's sender about its title.
+ */
+function emailOf(message: string, script: Script): string {
+  if (script.email) return script.email;
+  const lines = message.split("\n");
+  const sender =
+    /^From (.*), sent through Spot\.$/.exec(lines[1] ?? "")?.[1]?.trim() || "the sender";
+  const title = /^# Task: (.*)$/.exec(lines[0] ?? "")?.[1]?.trim() ?? "";
+  return title ? `${sender} | ${title}` : sender;
 }
 
 /**
@@ -614,6 +630,8 @@ function doneText(message: string, script: Script): string {
       lines.push(`FILE: ${path}`);
     }
   }
+  if (message.includes("- An email must be sent."))
+    lines.push(`EMAIL: ${emailOf(message, script)}`);
   if (message.includes("A link must be given.") || lines.length === 2) {
     lines.push(`LINK: ${script.link ?? "https://example.com/result"}`);
   }
@@ -879,6 +897,7 @@ function endingOf(
     }
     if (first.includes("A link must be given."))
       report.push(`LINK: ${script.link ?? LINK_ADDRESS}`);
+    if (plan.brief.proofs.includes("email")) report.push(`EMAIL: ${emailOf(first, script)}`);
   }
   // Its closing names what it changed by then (a message taken in meanwhile changes the file it
   // named already).

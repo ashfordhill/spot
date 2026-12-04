@@ -439,6 +439,40 @@ describe("the acted way's later turns", () => {
   });
 });
 
+describe("an email (unit S26)", () => {
+  const dana: Task = {
+    title: "Reply to Dana about the staging outage",
+    done: "Dana knows what happened and when staging is back.",
+    proofs: ["email"],
+  };
+
+  it("the plain way says it sent one, to the sender about the title, or as its mark says", async () => {
+    const plain = fakeAgent({ delayMs: 0 });
+    const end = endOf(await collect(plain.start(options({ prompt: messageOf(dana) }))));
+    expect(end.finalText).toBe(
+      "SPOT: done\nSUMMARY: Dana knows what happened and when staging is back.\nEMAIL: Bob | Reply to Dana about the staging outage",
+    );
+    const marked = endOf(
+      await collect(
+        plain.start(
+          options({
+            prompt: messageOf(dana),
+            model: "[email: Dana <dana@shop.example.test> | Staging is back]",
+          }),
+        ),
+      ),
+    );
+    expect(marked.finalText).toContain("EMAIL: Dana <dana@shop.example.test> | Staging is back");
+    expect(scriptOf("Do it. [email: Dana | Outage]", null).email).toBe("Dana | Outage");
+  });
+
+  it("the acted way too, and it says it will send it", async () => {
+    const { end } = await turn(acted(), { prompt: messageOf(dana) });
+    expect(end.finalText).toContain("EMAIL: Bob | Reply to Dana about the staging outage");
+    expect(end.finalText).not.toContain("FILE:");
+  });
+});
+
 describe("marks that give their words (unit S23)", () => {
   it("are read from the message, or from the model when the message has none", () => {
     const model =
@@ -449,6 +483,7 @@ describe("marks that give their words (unit S23)", () => {
       summary: "Done as asked.",
       file: "notes.md",
       link: "https://shop-web.example.test/x",
+      email: null,
     });
     expect(scriptOf("Push it. [fail: The build fails.]", "hold")).toMatchObject({
       marks: ["fail"],

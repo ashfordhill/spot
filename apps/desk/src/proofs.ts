@@ -1,7 +1,7 @@
 import { execFile } from "node:child_process";
 import { readFileSync, realpathSync, statSync } from "node:fs";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
-import { Link, type Proof, type ProofKind } from "@spot/core";
+import { Link, type Proof, type ProofKind, type ReportedEmail, SentTo } from "@spot/core";
 
 /*
  * The artifacts (the code's proofs) of The Definition of Done (design section 7, "Artifacts"): what
@@ -14,6 +14,8 @@ import { Link, type Proof, type ProofKind } from "@spot/core";
  *   to the hub; met when at least one was.
  * - link: the first `LINK:` address that is an http or https address (its form only; never
  *   fetched).
+ * - email (unit S26): the first `EMAIL:` line that says who it went to (one line of 1 to 200
+ *   characters), with its subject when given. Spot does not check it: the statement is the artifact.
  *
  * An artifact always (unit S22): what the report names beyond the kinds asked for is checked too,
  * and kept when it holds (a pull request as pr-open would be), so a task that asks for no kind
@@ -79,8 +81,11 @@ export function deskChecker(home: string, env: NodeJS.ProcessEnv = process.env):
   return env.SPOT_FAKE_AGENT === "1" ? fileChecker(join(home, "fake-pr-state")) : ghChecker();
 }
 
-/** What a `SPOT: done` report names. */
-export type Named = { prs: string[]; files: string[]; links: string[] };
+/**
+ * What a `SPOT: done` report names. `emails` (unit S26) is left out of what was kept before it, and
+ * read as none.
+ */
+export type Named = { prs: string[]; files: string[]; links: string[]; emails?: ReportedEmail[] };
 
 export type ProofContext = {
   checker: ProofChecker;
@@ -121,6 +126,21 @@ async function handBack(paths: string[], context: ProofContext): Promise<Proof[]
 /** The first link named that is an http or https address. */
 const goodLink = (links: string[]): string | undefined =>
   links.find((link) => Link.safeParse(link).success);
+
+/** An email reported as an artifact: who it went to, and its subject when it has one. */
+const emailProof = (email: ReportedEmail): Proof => {
+  const ok = SentTo.safeParse(email.to).success;
+  return {
+    kind: "email",
+    value: email.to.trim(),
+    ok,
+    ...(email.subject ? { subject: email.subject } : {}),
+  };
+};
+
+/** The first email named that says who it went to. */
+const goodEmail = (emails: ReportedEmail[] = []): ReportedEmail | undefined =>
+  emails.find((email) => SentTo.safeParse(email.to).success);
 
 /**
  * The proofs, one for each kind asked for (a file proof for each file handed back), then what the
@@ -166,6 +186,11 @@ export async function checkProofs(
         proofs.push({ kind, value: address ?? named.links[0] ?? "", ok: address !== undefined });
         break;
       }
+      case "email": {
+        const email = goodEmail(named.emails) ?? named.emails?.[0];
+        proofs.push(email ? emailProof(email) : { kind, value: "", ok: false });
+        break;
+      }
     }
   }
   return [...proofs, ...(await beyond(kinds, named, previous, context))];
@@ -173,8 +198,8 @@ export async function checkProofs(
 
 /**
  * What the report named beyond the kinds asked for, when it holds (unit S22): a pull request (as
- * pr-open is checked), the files handed back, a link. Those held before are kept as they are; one
- * that does not hold is left out, for nobody asked for it.
+ * pr-open is checked), the files handed back, a link, an email (unit S26). Those held before are
+ * kept as they are; one that does not hold is left out, for nobody asked for it.
  */
 async function beyond(
   kinds: ProofKind[],
@@ -195,6 +220,8 @@ async function beyond(
   const link = goodLink(named.links);
   if (link && !asked.has("link") && !has("link"))
     more.push({ kind: "link", value: link, ok: true });
+  const email = goodEmail(named.emails);
+  if (email && !asked.has("email") && !has("email")) more.push(emailProof(email));
   return more;
 }
 

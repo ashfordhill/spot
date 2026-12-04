@@ -1,11 +1,11 @@
 import { expect, type Page, test } from "@playwright/test";
 import { ASH, BOB } from "./desks.ts";
-import { card, chooseFolder, compose, open, spotOn } from "./helpers.ts";
+import { badgeOf, card, chooseFolder, compose, countOn, open, tileOf } from "./helpers.ts";
 
 /*
  * Review before done, and an artifact always (unit S22), by mouse. Bob sends Ash a task with
  * "Review before done"; Ash runs it with the scripted agent; it is "In review" on her Dashboard and
- * "To review" in Bob's inbox. Bob sends it back with what should change; Ash's run asks her with
+ * "Review" in Bob's inbox. Bob sends it back with what should change; Ash's run asks her with
  * his words, which the field already holds, and she sends them on; it is in review again; Bob
  * signs it off and both see Done. Then a run that hands back nothing waits for an artifact; Ash
  * pastes a link and accepts it. Each test leaves both inboxes empty and nothing waiting.
@@ -38,14 +38,14 @@ async function run(title: string) {
   await expect(box).toBeHidden();
 }
 
-/** Bob opens the work to review from his inbox's "To review". */
+/** Bob opens the work to review from his inbox's "Review" (unit S26). */
 async function bobReviews(title: string) {
   await bob.getByRole("link", { name: "Inbox" }).click();
-  const group = lane(bob, "To review");
+  const group = lane(bob, "Review");
   const row = group.getByRole("button", { name: new RegExp(title) });
-  await expect(row.getByRole("img", { name: "in review" })).toBeVisible();
+  await expect(tileOf(row)).toHaveAttribute("aria-label", "Review");
   await expect(row.locator(".who .name")).toHaveText("Ash");
-  await expect(spotOn(bob, "Inbox")).toHaveCount(1);
+  await expect(countOn(bob, "Inbox")).toHaveText("1");
   await row.click();
   return bob.getByRole("dialog", { name: title });
 }
@@ -64,19 +64,20 @@ test("review before done: sent back with a reason, the run asks Ash with it; sig
   // Done by the agent, it waits for Bob: "In review" on Ash's Dashboard, not in her todo set.
   await ash.getByRole("link", { name: "Dashboard" }).click();
   const reviewed = lane(ash, "In review").getByRole("button", { name: new RegExp(title) });
-  await expect(reviewed.getByRole("img", { name: "In review", exact: true })).toBeVisible();
-  await expect(reviewed.getByRole("img", { name: "in review", exact: true })).toBeVisible();
+  await expect(badgeOf(reviewed)).toHaveAttribute("aria-label", "In review");
+  await expect(tileOf(reviewed)).toHaveAttribute("aria-label", "Awaiting");
   await expect(reviewed.locator(".person-unit .name")).toHaveText("Bob");
-  await expect(spotOn(ash, "Inbox")).toHaveCount(0);
+  await expect(countOn(ash, "Inbox")).toHaveCount(0);
   // Its run says by whom.
   await reviewed.click();
-  await expect(
-    ash.locator(".bar").getByRole("img", { name: "in review", exact: true }),
-  ).toBeVisible();
+  await expect(tileOf(ash.locator(".bar"))).toHaveAttribute("aria-label", "Awaiting");
   await expect(ash.locator(".run-meta .sender")).toHaveText("In review byBob");
   await ash.getByRole("link", { name: "Back" }).click();
 
-  // Bob's inbox: "To review"; the box has what came back, and he sends it back.
+  // Bob's inbox: "Review", and not his Sent (unit S26); the box has what came back, and he sends
+  // it back.
+  await bob.getByRole("link", { name: "Sent" }).click();
+  await expect(card(bob, title)).toHaveCount(0);
   let box = await bobReviews(title);
   await expect(box.getByRole("button", { name: "Receipt", exact: true })).toBeVisible();
   await expect(box.locator(".artifacts a").first()).toHaveAttribute("target", "_blank");
@@ -87,23 +88,23 @@ test("review before done: sent back with a reason, the run asks Ash with it; sig
   await box.getByLabel("What should change?").fill(reason);
   await send.click();
   await expect(box).toBeHidden();
-  await expect(spotOn(bob, "Inbox")).toHaveCount(0);
+  await expect(countOn(bob, "Inbox")).toHaveCount(0);
+  // On Bob's Sent: Waiting, until Ash's agent works on it again (unit S26).
   await bob.getByRole("link", { name: "Sent" }).click();
-  await expect(lane(bob, "Running").getByRole("button", { name: new RegExp(title) })).toBeVisible();
+  const waits = lane(bob, "Waiting").getByRole("button", { name: new RegExp(title) });
+  await expect(waits.locator(".two")).toHaveText(`You asked Ash for changes: ${reason}`);
 
   // Ash's run asks her what Bob wants changed; the field holds his words; she sends them on.
   await ash.getByRole("link", { name: "Inbox" }).click();
-  const paused = lane(ash, "Paused or failed").getByRole("button", { name: new RegExp(title) });
+  const paused = lane(ash, "Stopped").getByRole("button", { name: new RegExp(title) });
   await expect(paused.locator(".sub .two")).toHaveText(`Bob wants changes: ${reason}`);
   await paused.click();
   await expect(ash.locator(".log .ask").last()).toHaveText(`Bob wants changes: ${reason}`);
   const field = ash.getByLabel("Say something to the agent");
   await expect(field).toHaveValue(reason);
   await ash.getByRole("button", { name: "Say", exact: true }).click();
-  // Done again, it is in review again: the bar has the review tile, the head says by whom.
-  await expect(
-    ash.locator(".bar").getByRole("img", { name: "in review", exact: true }),
-  ).toBeVisible();
+  // Done again, it is in review again: the bar has the awaiting tile, the head says by whom.
+  await expect(tileOf(ash.locator(".bar"))).toHaveAttribute("aria-label", "Awaiting");
   await expect(ash.locator(".run-meta .sender")).toHaveText("In review byBob");
   await ash.getByRole("link", { name: "Back" }).click();
   await expect(reviewed).toBeVisible();
@@ -112,15 +113,15 @@ test("review before done: sent back with a reason, the run asks Ash with it; sig
   box = await bobReviews(title);
   await box.getByRole("button", { name: "Sign off" }).click();
   await expect(box).toBeHidden();
-  await expect(spotOn(bob, "Inbox")).toHaveCount(0);
+  await expect(countOn(bob, "Inbox")).toHaveCount(0);
 
   // Both see Done.
   await bob.getByRole("link", { name: "Sent" }).click();
   const sent = lane(bob, "Done").getByRole("button", { name: new RegExp(title) });
-  await expect(sent.getByRole("img", { name: "Done", exact: true })).toBeVisible();
+  await expect(badgeOf(sent)).toHaveAttribute("aria-label", "Done");
   await ash.getByRole("link", { name: "Dashboard" }).click();
   const done = lane(ash, "Done").getByRole("button", { name: new RegExp(title) });
-  await expect(done.getByRole("img", { name: "Done", exact: true })).toBeVisible();
+  await expect(badgeOf(done)).toHaveAttribute("aria-label", "Done");
   await expect(lane(ash, "In review").getByRole("button", { name: new RegExp(title) })).toHaveCount(
     0,
   );
@@ -147,10 +148,10 @@ test("a run that hands back nothing waits for an artifact; Ash pastes a link and
   });
   await run(title);
 
-  await ash.getByRole("link", { name: "Dashboard" }).click();
-  const waiting = lane(ash, "Todo").getByRole("button", { name: new RegExp(title) });
-  await expect(waiting.getByRole("img", { name: "needs an artifact" })).toBeVisible();
-  await expect(waiting.locator(".two")).toHaveText("Waiting for an artifact");
+  await ash.getByRole("link", { name: "Inbox" }).click();
+  const waiting = lane(ash, "Stopped").getByRole("button", { name: new RegExp(title) });
+  await expect(tileOf(waiting)).toHaveAttribute("aria-label", "Stopped");
+  await expect(waiting.locator(".two")).toHaveText("Needs an artifact.");
   await waiting.click();
 
   const accept = ash.getByRole("button", { name: "Accept" });
@@ -161,19 +162,19 @@ test("a run that hands back nothing waits for an artifact; Ash pastes a link and
   await link.fill("https://ci.example.test/builds/24");
   await expect(accept).toBeEnabled();
   await accept.click();
-  await expect(ash.locator(".bar").getByRole("img", { name: "done", exact: true })).toBeVisible();
+  await expect(tileOf(ash.locator(".bar"))).toHaveAttribute("aria-label", "Done");
   await expect(ash.locator(".log")).toContainText(
     "Accepted by hand, with https://ci.example.test/builds/24.",
   );
-  await expect(spotOn(ash, "Inbox")).toHaveCount(0);
+  await expect(countOn(ash, "Inbox")).toHaveCount(0);
 
   // Bob's Sent: done, the link with it.
   await bob.getByRole("link", { name: "Sent" }).click();
   const sent = lane(bob, "Done").getByRole("button", { name: new RegExp(title) });
-  await expect(sent.getByRole("img", { name: "Done", exact: true })).toBeVisible();
+  await expect(badgeOf(sent)).toHaveAttribute("aria-label", "Done");
   await sent.click();
   const look = bob.getByRole("dialog", { name: title });
-  await expect(look.getByRole("link", { name: "link" })).toHaveAttribute(
+  await expect(look.getByRole("link", { name: "Link" })).toHaveAttribute(
     "href",
     "https://ci.example.test/builds/24",
   );

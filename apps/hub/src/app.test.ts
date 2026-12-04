@@ -1020,6 +1020,27 @@ describe("done by hand (unit S19)", () => {
     expectError(await call(key, "GET", `/files/${file.id}`), 403);
   });
 
+  it("an email instead (unit S26): who it went to, held and not checked; refused with no one", async () => {
+    expectError(await call(lady, "POST", `${url}/done-by-hand`, { email: { to: " " } }), 400);
+    expectError(await call(lady, "POST", `${url}/done-by-hand`, { email: {} }), 400);
+    expectError(
+      await call(lady, "POST", `${url}/done-by-hand`, { link, email: { to: "Dana" } }),
+      400,
+    );
+    const res = await call(lady, "POST", `${url}/done-by-hand`, {
+      summary: "Wrote to Dana.",
+      email: { to: "Dana <dana@shop.example.test>" },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json<Task>()).toMatchObject({
+      status: "done",
+      result: {
+        byHand: true,
+        proofs: [{ kind: "email", value: "Dana <dana@shop.example.test>", ok: true }],
+      },
+    });
+  });
+
   it("is the receiver's alone: 403 for the sender, 404 for anyone else", async () => {
     expectError(await call(bob, "POST", `${url}/done-by-hand`, { link }), 403);
     expectError(await call(key, "POST", `${url}/done-by-hand`, { link }), 404);
@@ -1213,6 +1234,30 @@ describe("an artifact always (unit S22)", () => {
       { kind: "link", value: "javascript:alert(1)", ok: false },
       { kind: "pr-merged", value: "none", ok: false },
     ]);
+  });
+
+  it("takes an email as it takes the others (unit S26): held when who it went to is there, not checked", async () => {
+    const two = await send(bob, lady, { done: { text: "Dana knows.", proofs: ["email"] } });
+    await call(lady, "POST", `/tasks/${two.id}/start`, { runPrompt: "" });
+    const email = {
+      kind: "email",
+      value: "Dana <dana@shop.example.test>",
+      ok: true,
+      subject: "The staging outage",
+    };
+    const res = await call(lady, "POST", `/tasks/${two.id}/finish`, {
+      outcome: "done",
+      summary: "Told Dana.",
+      proofs: [email],
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json<Task>()).toMatchObject({ status: "done", result: { proofs: [email] } });
+    expect((await call(bob, "GET", `/tasks/${two.id}/receipt`)).json<Receipt>().proofs).toEqual([
+      email,
+    ]);
+    // An email with nobody it went to, or on two lines, does not hold.
+    expectError(await finish([{ kind: "email", value: "", ok: true }]), 422);
+    expectError(await finish([{ kind: "email", value: "Dana\nMo", ok: true }]), 422);
   });
 
   it("a failed or stopped run needs none", async () => {

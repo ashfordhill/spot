@@ -8,6 +8,7 @@ import {
   type Permission,
   type Person,
   type ProofKind,
+  SentTo,
   type Settings,
   type Task,
 } from "@spot/core";
@@ -37,7 +38,7 @@ import { Face, Who, you } from "../parts/Face.tsx";
 import { FolderPicker } from "../parts/FolderPicker.tsx";
 import { I } from "../parts/Icon.tsx";
 import { passTargets, usePeople, Via } from "../parts/Passed.tsx";
-import { ProofInside, ProofLink, proofChips } from "../parts/Proofs.tsx";
+import { ArtifactPicker, ProofLink, Requested } from "../parts/Proofs.tsx";
 import { ReceiptBox, ReceiptButton } from "../parts/Receipt.tsx";
 import { RoundButton } from "../parts/RoundButton.tsx";
 import { Slip } from "../parts/Slip.tsx";
@@ -69,13 +70,7 @@ import { useDesk, usePerson } from "../store.ts";
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
-/** Turns one proof on or off. A pull request is asked for open or merged, never both. */
-export function toggleProof(proofs: ProofKind[], kind: ProofKind): ProofKind[] {
-  if (proofs.includes(kind)) return proofs.filter((k) => k !== kind);
-  const other = kind === "pr-open" ? "pr-merged" : kind === "pr-merged" ? "pr-open" : null;
-  const next = [...proofs.filter((k) => k !== other), kind];
-  return proofChips.map((chip) => chip.kind).filter((k) => next.includes(k));
-}
+export { toggleProof } from "../parts/Proofs.tsx";
 
 // ── Parts every use shares ──────────────────────────────────────────────────
 
@@ -108,20 +103,12 @@ function Attachments({ files }: { files: FileRef[] }) {
   );
 }
 
+/** The Definition of Done, read: its text, then the kinds of artifact it asks for (unit S26). */
 function Done({ done }: { done: DefinitionOfDone }) {
-  const asked = proofChips.filter((chip) => done.proofs.includes(chip.kind));
   return (
     <Slot caption="The Definition of Done">
       <p className="text">{done.text}</p>
-      {asked.length > 0 && (
-        <div className="proofs">
-          {asked.map((chip) => (
-            <Chip key={chip.kind} tone="sky" label={chip.label}>
-              <ProofInside chip={chip} />
-            </Chip>
-          ))}
-        </div>
-      )}
+      <Requested kinds={done.proofs} />
     </Slot>
   );
 }
@@ -324,17 +311,28 @@ type ByHandProps = {
   onError: (text: string) => void;
 };
 
+/** Is this who an email went to, as the hub takes it: one line of 1 to 200 characters (unit S26)? */
+export const goodSentTo = (text: string): boolean => SentTo.safeParse(text).success;
+
 /**
- * Done by hand (unit S19): a link to what was done, or a file in its place (the paperclip), what
- * was done in a line (optional), and the arrow. The arrow is off until there is a good link or a
- * file; Enter in either field finishes too.
+ * Done by hand (unit S19): a link to what was done, or who an email went to ("Sent to", unit S26),
+ * or a file in their place (the paperclip), what was done in a line (optional), and the arrow. The
+ * arrow is off until there is one artifact: a file, or a good link or a "Sent to", not both; Enter
+ * in any field finishes too.
  */
 function ByHandRow({ height, busy, onFinish, onError }: ByHandProps) {
   const [link, setLink] = useState("");
+  const [sentTo, setSentTo] = useState("");
   const [file, setFile] = useState<{ name: string; ref: FileRef | null } | null>(null);
   const [summary, setSummary] = useState("");
   const picker = useRef<HTMLInputElement>(null);
-  const ready = !busy && (file ? file.ref !== null : goodLink(link));
+  const linked = link.trim() !== "";
+  const emailed = sentTo.trim() !== "";
+  const ready =
+    !busy &&
+    (file
+      ? file.ref !== null
+      : linked !== emailed && (linked ? goodLink(link.trim()) : goodSentTo(sentTo)));
 
   const attach = (chosen: File) => {
     setFile({ name: chosen.name, ref: null });
@@ -350,6 +348,7 @@ function ByHandRow({ height, busy, onFinish, onError }: ByHandProps) {
     if (!ready) return;
     const said = summary.trim();
     if (file?.ref) onFinish({ summary: said, fileId: file.ref.id });
+    else if (emailed) onFinish({ summary: said, email: { to: sentTo.trim() } });
     else onFinish({ summary: said, link: link.trim() });
   };
   const enter = (event: KeyboardEvent<HTMLInputElement>) => {
@@ -377,17 +376,30 @@ function ByHandRow({ height, busy, onFinish, onError }: ByHandProps) {
             </button>
           </span>
         ) : (
-          <input
-            className="in"
-            type="url"
-            placeholder="A link to what you did"
-            aria-label="A link to what you did"
-            value={link}
-            // biome-ignore lint/a11y/noAutofocus: the box opened this row for writing in.
-            autoFocus
-            onChange={(event) => setLink(event.target.value)}
-            onKeyDown={enter}
-          />
+          <>
+            <input
+              className="in"
+              type="url"
+              placeholder="A link to what you did"
+              aria-label="A link to what you did"
+              value={link}
+              // biome-ignore lint/a11y/noAutofocus: the box opened this row for writing in.
+              autoFocus
+              onChange={(event) => setLink(event.target.value)}
+              onKeyDown={enter}
+            />
+            <input
+              className="in sent-to"
+              type="text"
+              placeholder="Sent to"
+              aria-label="Sent to"
+              title="Who the email went to"
+              value={sentTo}
+              maxLength={200}
+              onChange={(event) => setSentTo(event.target.value)}
+              onKeyDown={enter}
+            />
+          </>
         )}
         <button
           type="button"
@@ -461,22 +473,7 @@ function DoneField({ text, proofs, onText, onProofs, needed }: DoneFieldProps) {
         maxLength={2000}
         onChange={(event) => onText(event.target.value)}
       />
-      <div className="proofs">
-        {proofChips.map((chip) => {
-          const on = proofs.includes(chip.kind);
-          return (
-            <Chip
-              key={chip.kind}
-              tone={on ? "sky" : null}
-              label={chip.label}
-              pressed={on}
-              onPress={() => onProofs(toggleProof(proofs, chip.kind))}
-            >
-              <ProofInside chip={chip} />
-            </Chip>
-          );
-        })}
-      </div>
+      <ArtifactPicker kinds={proofs} onChange={onProofs} />
     </Slot>
   );
 }
@@ -922,22 +919,7 @@ function DraftFields({ tools, optional = false }: { tools: DraftTools; optional?
           maxLength={2000}
           onChange={(event) => change({ doneText: event.target.value })}
         />
-        <div className="proofs">
-          {proofChips.map((chip) => {
-            const on = draft.proofs.includes(chip.kind);
-            return (
-              <Chip
-                key={chip.kind}
-                tone={on ? "sky" : null}
-                label={chip.label}
-                pressed={on}
-                onPress={() => change({ proofs: toggleProof(draft.proofs, chip.kind) })}
-              >
-                <ProofInside chip={chip} />
-              </Chip>
-            );
-          })}
-        </div>
+        <ArtifactPicker kinds={draft.proofs} onChange={(proofs) => change({ proofs })} />
         {!optional && <ReviewSwitch on={draft.review} onChange={(review) => change({ review })} />}
       </Slot>
       <Slot caption="Prompt" className="prompt">
@@ -1257,9 +1239,12 @@ function Review({ task, onClose }: { task: Task; onClose: () => void }) {
                 // biome-ignore lint/suspicious/noArrayIndexKey: two files handed back are two rows.
                 <li key={`${proof.kind}-${i}`}>
                   <ProofLink proof={proof} />
-                  <span className="dim" title={proof.name ?? proof.value}>
-                    {proof.name ?? proof.value}
-                  </span>
+                  {/* An email's chip says who it went to already (unit S26). */}
+                  {proof.kind !== "email" && (
+                    <span className="dim" title={proof.name ?? proof.value}>
+                      {proof.name ?? proof.value}
+                    </span>
+                  )}
                 </li>
               ))}
             </ul>

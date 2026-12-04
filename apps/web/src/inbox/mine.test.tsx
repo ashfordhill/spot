@@ -2,7 +2,7 @@ import type { FileRef, Task } from "@spot/core";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useDesk } from "../store.ts";
-import { goodLink, TaskBox } from "../taskbox/TaskBox.tsx";
+import { goodLink, goodSentTo, TaskBox } from "../taskbox/TaskBox.tsx";
 import { ash, bob, fakeDesk, resetDesk, task } from "../testing.ts";
 import { Inbox, quickTask } from "./Inbox.tsx";
 
@@ -104,7 +104,7 @@ describe("the quick line (unit S19)", () => {
     const line = field().closest(".quick") as HTMLElement;
     expect(line.nextElementSibling?.className).toBe("panel");
     // There with no tasks too.
-    expect(screen.getByText("No tasks")).toBeTruthy();
+    expect(screen.getByText("Nothing new, nothing to review, nothing sent back.")).toBeTruthy();
   });
 
   it("adds a task with that title on Enter; the field empties and keeps the focus; the task shows last, scrolled to, from You", async () => {
@@ -284,7 +284,7 @@ describe("the task box of a task of my own (unit S19)", () => {
     });
     await chooseFolder();
     type("The Definition of Done", "p95 under 200 ms.");
-    fireEvent.click(button("link"));
+    fireEvent.click(button("Link"));
     fireEvent.click(button("Run"));
     await waitFor(() => expect(calls.at(-1)?.path).toBe("/api/tasks/m1/execute"));
     expect(calls.at(-2)).toEqual({
@@ -434,6 +434,50 @@ describe("done by hand (unit S19)", () => {
     fireEvent.click(button("Finish by hand"));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(calls.at(-1)?.body).toEqual({ summary: "", fileId: "f1" });
+  });
+
+  it("takes who an email went to in the 'Sent to' field beside the link (unit S26); the arrow finishes with it", async () => {
+    const waiting = fromBob();
+    const { calls, onClose } = await open(waiting, {
+      "POST /api/tasks/t1/done-by-hand": { ...waiting, status: "done" },
+    });
+    fireEvent.click(button("Done by hand"));
+    const sentTo = screen.getByLabelText("Sent to") as HTMLInputElement;
+    expect(sentTo.placeholder).toBe("Sent to");
+    // Beside the link field, before the paperclip.
+    expect(screen.getByLabelText("A link to what you did").nextElementSibling).toBe(sentTo);
+    expect(sentTo.nextElementSibling).toBe(button("Attach a file instead"));
+    const go = button("Finish by hand");
+    expect(go.disabled).toBe(true);
+    type("Sent to", "   ");
+    expect(go.disabled).toBe(true);
+    type("Sent to", "Dana <dana@shop.example.test>");
+    expect(go.disabled).toBe(false);
+    // A link and an email at once: one artifact only, so the arrow is off.
+    type("A link to what you did", "https://git.example.test/shop-web/pull/482");
+    expect(go.disabled).toBe(true);
+    type("A link to what you did", "");
+    type("What you did (optional)", "Told Dana the outage is over.");
+    fireEvent.click(go);
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(calls.at(-1)).toEqual({
+      method: "POST",
+      path: "/api/tasks/t1/done-by-hand",
+      body: {
+        summary: "Told Dana the outage is over.",
+        email: { to: "Dana <dana@shop.example.test>" },
+      },
+    });
+  });
+
+  it("knows who an email went to: one line of 1 to 200 characters", () => {
+    expect(goodSentTo("Dana")).toBe(true);
+    expect(goodSentTo("  Dana  ")).toBe(true);
+    expect(goodSentTo("")).toBe(false);
+    expect(goodSentTo("   ")).toBe(false);
+    expect(goodSentTo("Dana\nand Bob")).toBe(false);
+    expect(goodSentTo("x".repeat(200))).toBe(true);
+    expect(goodSentTo("x".repeat(201))).toBe(false);
   });
 
   it("puts the file away with its ✕, and the link field is back", async () => {

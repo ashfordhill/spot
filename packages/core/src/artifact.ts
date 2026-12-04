@@ -1,4 +1,4 @@
-import { Link, type Proof, type ProofKind } from "./schemas.ts";
+import { Link, type Proof, type ProofKind, SentTo } from "./schemas.ts";
 
 /*
  * An artifact always (unit S22): no task becomes done, or goes to review, without at least one
@@ -8,7 +8,9 @@ import { Link, type Proof, type ProofKind } from "./schemas.ts";
  *
  *   a link          an http or https address, checked for its form only and never fetched;
  *   a file          handed back to the hub (the hub checks it is there);
- *   a pull request  as the desk checked it (open or merged, as asked), with its address.
+ *   a pull request  as the desk checked it (open or merged, as asked), with its address;
+ *   an email        a statement that it was sent (unit S26): who it went to, one line of 1 to 200
+ *                   characters, and maybe its subject. Spot does not check it ("not checked").
  *
  * The sender may name the kinds they want (The Definition of Done's proofs); then each of those
  * must hold too. When they name none, any one artifact will do.
@@ -22,8 +24,15 @@ import { Link, type Proof, type ProofKind } from "./schemas.ts";
 export function artifactHolds(proof: Proof): boolean {
   if (!proof.ok) return false;
   if (proof.kind === "file") return proof.value.trim() !== "";
+  if (proof.kind === "email") return SentTo.safeParse(proof.value).success;
   return Link.safeParse(proof.value).success;
 }
+
+/**
+ * Is this artifact one Spot checks? An email is not (unit S26): it holds when the statement that it
+ * was sent is there, and where an artifact's state is shown it says "not checked".
+ */
+export const checked = (kind: ProofKind): boolean => kind !== "email";
 
 /** At least one artifact holds. */
 export const anyArtifact = (proofs: readonly Proof[]): boolean => proofs.some(artifactHolds);
@@ -34,4 +43,4 @@ export const unheldKinds = (kinds: readonly ProofKind[], proofs: readonly Proof[
 
 /** Why a task is not done, or sent to review, without one. */
 export const ARTIFACT_MISSING =
-  "Hand back an artifact first: a link, a file or a pull request that shows the work.";
+  "Hand back an artifact first: a link, a file, a pull request or an email that shows the work.";

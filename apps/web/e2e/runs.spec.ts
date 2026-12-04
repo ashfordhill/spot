@@ -2,12 +2,12 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 import { ASH, BOB } from "./desks.ts";
-import { card, chooseFolder, compose, open, spotOn } from "./helpers.ts";
+import { badgeOf, card, chooseFolder, compose, countOn, open, tileOf } from "./helpers.ts";
 
 /*
  * Bob sends Ash tasks with the scripted agent's marks in the prompt; Ash runs them and follows
- * them on the dashboard and the run screen, by mouse. A run that waits for her is in her inbox
- * under "Paused or failed" and in her Dashboard's "Todo", with the one spot on Inbox (unit S21).
+ * them on the dashboard and the run screen, by mouse. A run that waits for her is in her inbox's
+ * right column under "Stopped", and only there; only the Inbox counts it (unit S26).
  * Then Sent's other uses of the task box (revise, look) and the ask panel. Every test leaves Ash's
  * inbox empty (no run of hers waiting for her) and nothing sent back.
  */
@@ -38,14 +38,18 @@ async function run(title: string, prompt?: string) {
   await expect(box).toBeHidden();
 }
 
-/** Ash opens the run from her dashboard. */
-async function openRun(title: string) {
-  await ash.getByRole("link", { name: "Dashboard" }).click();
+/**
+ * Ash opens the run from where it is (unit S26): her Dashboard while it runs or is done, her inbox
+ * while it waits for her.
+ */
+async function openRun(title: string, from: "Dashboard" | "Inbox" = "Dashboard") {
+  await ash.getByRole("link", { name: from }).click();
   await card(ash, title).click();
   await expect(ash.getByRole("main").getByRole("heading", { name: title })).toBeVisible();
 }
 
 const bar = () => ash.locator(".bar");
+const requestsNone = () => ash.getByRole("region", { name: "Requests" }).locator(".queue-none");
 const log = () => ash.getByRole("log", { name: "Log" });
 const say = async (text: string) => {
   const field = ash.getByLabel("Say something to the agent");
@@ -54,7 +58,7 @@ const say = async (text: string) => {
   await expect(field).toHaveValue("");
 };
 
-test("[ask]: under Paused or failed in the inbox, it opens its run; the one spot on Inbox; saying something finishes it", async () => {
+test("[ask]: under Stopped in the inbox, it opens its run; only the Inbox counts it; saying something finishes it", async () => {
   const title = "Tag the release";
   await compose(bob, {
     to: "Ash",
@@ -64,48 +68,42 @@ test("[ask]: under Paused or failed in the inbox, it opens its run; the one spot
   });
   await run(title);
 
-  // Unit S21: the run that asks is in Ash's inbox, under "Paused or failed", with the question.
-  const paused = ash.getByRole("region", { name: "Paused or failed" });
-  const row = paused.getByRole("button", { name: new RegExp(title) });
-  await expect(row.getByRole("img", { name: "needs input" })).toBeVisible();
-  await expect(row.locator(".sub .two")).toHaveText("Which branch should I use?");
+  // Unit S26: the run that asks is in Ash's inbox, right column, under "Stopped", with the
+  // question, and on no board.
+  const stopped = ash.getByRole("region", { name: "Stopped", exact: true });
+  const row = stopped.getByRole("button", { name: new RegExp(title) });
+  await expect(tileOf(row)).toHaveAttribute("aria-label", "Stopped");
+  await expect(row.locator(".sub .two")).toHaveText("Has a question: Which branch should I use?");
   await expect(row.locator(".who .name")).toHaveText("Bob");
   await expect(ash.getByRole("region", { name: "New" })).toHaveCount(0);
-  // The rail: the spot on Inbox, none on Dashboard or Sent.
-  await expect(spotOn(ash, "Inbox")).toHaveCount(1);
-  await expect(spotOn(ash, "Dashboard")).toHaveCount(0);
-  await expect(spotOn(ash, "Sent")).toHaveCount(0);
+  // The menu: the count on Inbox, none on Dashboard or Sent.
+  await expect(countOn(ash, "Inbox")).toHaveText("1");
+  await expect(countOn(ash, "Dashboard")).toHaveCount(0);
+  await expect(countOn(ash, "Sent")).toHaveCount(0);
   await row.click();
   await expect(ash).toHaveURL(/#\/run\//);
   await expect(ash.getByRole("main").getByRole("heading", { name: title })).toBeVisible();
   await ash.getByRole("link", { name: "Back" }).click();
 
   await ash.getByRole("link", { name: "Dashboard" }).click();
-  await expect(spotOn(ash, "Inbox")).toHaveCount(1);
-  await expect(spotOn(ash, "Dashboard")).toHaveCount(0);
-  const todo = ash.getByRole("region", { name: "Todo" });
-  const tile = todo.getByRole("button", { name: new RegExp(title) }).getByRole("img", {
-    name: "needs input",
-  });
-  await expect(tile).toBeVisible();
-  await expect(tile).toHaveClass(/\byou\b/);
+  await expect(countOn(ash, "Inbox")).toHaveText("1");
+  await expect(card(ash, title)).toHaveCount(0);
   await ash.getByRole("link", { name: "Sent" }).click();
-  await expect(spotOn(ash, "Inbox")).toHaveCount(1);
-  await expect(spotOn(ash, "Sent")).toHaveCount(0);
-  await ash.getByRole("link", { name: "Dashboard" }).click();
+  await expect(countOn(ash, "Inbox")).toHaveText("1");
+  await expect(countOn(ash, "Sent")).toHaveCount(0);
 
-  await card(ash, title).click();
+  await openRun(title, "Inbox");
   await expect(ash).toHaveURL(/#\/run\//);
   await expect(log().locator(".ask")).toHaveText("Which branch should I use?");
 
   await say("Use main.");
   await expect(log().locator(".me")).toHaveText("Use main.");
-  await expect(bar().getByRole("img", { name: "done", exact: true })).toBeVisible();
+  await expect(tileOf(bar())).toHaveAttribute("aria-label", "Done");
   await expect(ash.getByLabel("Say something to the agent")).toHaveCount(0);
-  await expect(spotOn(ash, "Inbox")).toHaveCount(0);
+  await expect(countOn(ash, "Inbox")).toHaveCount(0);
 
   await ash.getByRole("link", { name: "Back" }).click();
-  await expect(card(ash, title).getByRole("img", { name: "done", exact: true })).toBeVisible();
+  await expect(tileOf(card(ash, title))).toHaveAttribute("aria-label", "Done");
 });
 
 test("[deny]: the key tile; ✓ allows it and it is done", async () => {
@@ -113,22 +111,25 @@ test("[deny]: the key tile; ✓ allows it and it is done", async () => {
   await compose(bob, { to: "Ash", title, done: "The branch is pushed.", prompt: "[deny]" });
   await run(title);
 
-  await ash.getByRole("link", { name: "Dashboard" }).click();
-  await expect(card(ash, title).getByRole("img", { name: "needs permission" })).toBeVisible();
-  await expect(spotOn(ash, "Inbox")).toHaveCount(1);
+  await ash.getByRole("link", { name: "Inbox" }).click();
+  await expect(tileOf(card(ash, title))).toHaveAttribute("aria-label", "Stopped");
+  await expect(card(ash, title).locator(".two")).toHaveText(
+    "Needs a permission before it can go on.",
+  );
+  await expect(countOn(ash, "Inbox")).toHaveText("1");
 
-  await openRun(title);
+  await openRun(title, "Inbox");
   const refused = log().locator(".refused");
   await expect(refused).toContainText("Bash");
   await expect(refused).toContainText("git push");
   await refused.getByRole("button", { name: "Allow" }).click();
-  await expect(bar().getByRole("img", { name: "done", exact: true })).toBeVisible();
+  await expect(tileOf(bar())).toHaveAttribute("aria-label", "Done");
   await expect(refused).toHaveCount(0);
   await expect(log()).toContainText("Allowed: Bash.");
-  await expect(spotOn(ash, "Inbox")).toHaveCount(0);
+  await expect(countOn(ash, "Inbox")).toHaveCount(0);
 });
 
-test("[slow]: the clock counts; saying something shows Heard; stopped, its card moves from Running to Todo", async () => {
+test("[slow]: the clock counts; saying something shows Heard; stopped, it leaves Running for the inbox's Stopped", async () => {
   const title = "Profile the search page";
   await compose(bob, { to: "Ash", title, done: "We know what is slow.", prompt: "[slow]" });
   await run(title);
@@ -136,7 +137,7 @@ test("[slow]: the clock counts; saying something shows Heard; stopped, its card 
   await ash.getByRole("link", { name: "Dashboard" }).click();
   const running = ash.getByRole("region", { name: "Running" });
   const going = running.getByRole("button", { name: new RegExp(title) });
-  await expect(going.getByRole("img", { name: "running" })).toBeVisible();
+  await expect(tileOf(going)).toHaveAttribute("aria-label", "Running");
   // The clock counts, minutes and seconds; no agent's name on the card.
   const clock = going.locator(".clock");
   await expect(clock).toHaveText(/^\d{2}:\d{2}$/);
@@ -152,50 +153,56 @@ test("[slow]: the clock counts; saying something shows Heard; stopped, its card 
   await expect(log().getByText("Heard: Also look at the facets.")).toBeVisible();
   // Bob sees the task running.
   await bob.getByRole("link", { name: "Sent" }).click();
-  await expect(card(bob, title).getByRole("img", { name: "running" })).toBeVisible();
+  const his = bob
+    .getByRole("region", { name: "Running" })
+    .getByRole("button", { name: new RegExp(title) });
+  await expect(tileOf(his)).toHaveAttribute("aria-label", "Running");
 
   await bar().getByRole("button", { name: "Stop" }).click();
-  await expect(bar().getByRole("img", { name: "stopped", exact: true })).toBeVisible();
+  await expect(tileOf(bar())).toHaveAttribute("aria-label", "Stopped");
   await expect(bar().getByRole("button", { name: "Stop" })).toHaveCount(0);
   // The clock stops the moment the run stops.
   await expect(ash.locator(".run-meta .clock")).toHaveCount(0);
   await ash.getByRole("link", { name: "Back" }).click();
-  // Unit S21: out of Running, into Todo under "Paused or failed", with no badge and no time.
+  // Unit S26: out of Running and off the Dashboard, into the inbox under "Stopped".
   await expect(running.getByRole("button", { name: new RegExp(title) })).toHaveCount(0);
-  const todo = ash.getByRole("region", { name: "Todo" });
-  const stopped = todo
-    .getByRole("region", { name: "Paused or failed" })
+  await expect(card(ash, title)).toHaveCount(0);
+  await ash.getByRole("link", { name: "Inbox" }).click();
+  const stopped = ash
+    .getByRole("region", { name: "Stopped", exact: true })
     .getByRole("button", { name: new RegExp(title) });
-  await expect(stopped.getByRole("img", { name: "stopped", exact: true })).toBeVisible();
-  await expect(stopped.locator(".two")).toHaveText("Stopped");
+  await expect(tileOf(stopped)).toHaveAttribute("aria-label", "Stopped");
+  await expect(stopped.locator(".two")).toHaveText("Stopped by you.");
   await expect(stopped.locator(".badge")).toHaveCount(0);
   await expect(stopped.locator(".clock")).toHaveCount(0);
-  await expect(
-    ash.getByRole("region", { name: "Done" }).getByRole("button", { name: new RegExp(title) }),
-  ).toHaveCount(0);
-  await expect(spotOn(ash, "Inbox")).toHaveCount(1);
-  // Bob's Sent: waiting with Ash, the stopped tile.
-  const waiting = bob.getByRole("region", { name: "Waiting" });
-  await expect(
-    waiting.getByRole("button", { name: new RegExp(title) }).getByRole("img", {
-      name: "stopped",
-      exact: true,
-    }),
-  ).toBeVisible();
+  await expect(countOn(ash, "Inbox")).toHaveText("1");
+  // Bob's Sent: Waiting with Ash, the awaiting tile, and why.
+  const waiting = bob
+    .getByRole("region", { name: "Waiting" })
+    .getByRole("button", { name: new RegExp(title) });
+  await expect(tileOf(waiting)).toHaveAttribute("aria-label", "Awaiting");
+  await expect(waiting.locator(".two")).toHaveText("Ash's run was stopped");
 });
 
 test("the Dashboard in its three views: a run opens from a card, a square and a row; the choice is kept", async () => {
-  const title = "Profile the search page"; // stopped, so in Todo
-  await ash.getByRole("link", { name: "Dashboard" }).click();
+  const title = "Profile the search page"; // stopped, so in the inbox
+  // A word to the stopped run, from the inbox, starts it again; it ends done, on the Dashboard.
+  await openRun(title, "Inbox");
+  await say("Stop there; what you have is enough.");
+  await expect(tileOf(bar())).toHaveAttribute("aria-label", "Done");
+  await ash.getByRole("link", { name: "Back" }).click();
+  await expect(countOn(ash, "Inbox")).toHaveCount(0);
+
   const views = ash.getByRole("group", { name: "View" });
   await expect(views.getByRole("button", { name: "Large" })).toHaveAttribute(
     "aria-pressed",
     "true",
   );
-  for (const lane of ["Todo", "Running", "In review", "Done"]) {
+  for (const lane of ["Running", "In review", "Done"]) {
     await expect(ash.getByRole("region", { name: lane, exact: true })).toBeVisible();
   }
-  const finished = ash.getByRole("region", { name: "Todo" });
+  await expect(ash.getByRole("region", { name: "Todo" })).toHaveCount(0);
+  const finished = ash.getByRole("region", { name: "Done" });
   const opened = ash.getByRole("main").getByRole("heading", { name: title });
   const back = async () => {
     await expect(opened).toBeVisible();
@@ -204,20 +211,20 @@ test("the Dashboard in its three views: a run opens from a card, a square and a 
   };
 
   // Large: a card of three lines; the sender at its top right, the face with the name under it;
-  // no badge (unit S21: no Stopped).
+  // the Done badge.
   const large = finished.getByRole("button", { name: new RegExp(title) });
   await expect(large).toHaveClass(/\blarge\b/);
   await expect(large.locator(".one .person-unit .name")).toHaveText("Bob");
-  await expect(large.locator(".badge")).toHaveCount(0);
+  await expect(badgeOf(large)).toHaveAttribute("aria-label", "Done");
   await large.click();
   await back();
 
-  // Thumbnails: a square, its title the task's and the sender's name.
+  // Thumbnails: a square, its title the task's and the sender's name; its name says Done too.
   await views.getByRole("button", { name: "Thumbnails" }).click();
-  const square = finished.getByRole("button", { name: `${title} · Bob`, exact: true });
+  const square = finished.getByRole("button", { name: `${title} · Bob · Done`, exact: true });
   await expect(square).toHaveAttribute("title", `${title} · Bob`);
   await expect(square).toHaveClass(/\bthumb\b/);
-  await expect(square.getByRole("img", { name: "stopped", exact: true })).toBeVisible();
+  await expect(tileOf(square)).toHaveAttribute("aria-label", "Done");
   await square.click();
   await back();
   await expect(views.getByRole("button", { name: "Thumbnails" })).toHaveAttribute(
@@ -237,17 +244,6 @@ test("the Dashboard in its three views: a run opens from a card, a square and a 
   // Large again, for the tests after this one.
   await views.getByRole("button", { name: "Large" }).click();
   await expect(large).toHaveClass(/\blarge\b/);
-
-  // A word to the stopped run starts it again; it ends done, so nothing waits for Ash.
-  await large.click();
-  await say("Stop there; what you have is enough.");
-  await expect(bar().getByRole("img", { name: "done", exact: true })).toBeVisible();
-  await ash.getByRole("link", { name: "Back" }).click();
-  const done = ash
-    .getByRole("region", { name: "Done" })
-    .getByRole("button", { name: new RegExp(title) });
-  await expect(done.getByRole("img", { name: "Done", exact: true })).toBeVisible();
-  await expect(spotOn(ash, "Inbox")).toHaveCount(0);
 });
 
 test("a pull request to be merged: the yellow row; MERGED and 'check again' make it done", async () => {
@@ -256,28 +252,34 @@ test("a pull request to be merged: the yellow row; MERGED and 'check again' make
     to: "Ash",
     title,
     done: "The rename is merged.",
-    proof: "pull request merged",
+    proofs: ["Pull request · merged"],
   });
   await run(title);
 
-  await ash.getByRole("link", { name: "Dashboard" }).click();
-  await expect(card(ash, title).getByRole("img", { name: "needs an artifact" })).toBeVisible();
-  // Bob's running card has the small spot: the run needs Ash.
+  await ash.getByRole("link", { name: "Inbox" }).click();
+  await expect(tileOf(card(ash, title))).toHaveAttribute("aria-label", "Stopped");
+  await expect(card(ash, title).locator(".two")).toHaveText(
+    "Needs an artifact: a merged pull request.",
+  );
+  // Bob's card waits for Ash, and says why in her name.
   await bob.getByRole("link", { name: "Sent" }).click();
-  await expect(
-    card(bob, title).getByRole("img", { name: "running: needs an artifact" }),
-  ).toBeVisible();
+  const his = bob
+    .getByRole("region", { name: "Waiting" })
+    .getByRole("button", { name: new RegExp(title) });
+  await expect(his.locator(".two")).toHaveText("Ash's run needs an artifact");
 
-  await openRun(title);
-  const row = ash.locator(".side .proofrow", { hasText: "merged" });
-  await expect(row.getByRole("img", { name: "missing" })).toHaveClass(/\bwait\b/);
+  await openRun(title, "Inbox");
+  const row = ash.locator(".side .proofrow", { hasText: "Pull request · merged" });
+  await expect(row.locator(".chip")).toHaveClass(/\byellow\b/);
+  await expect(row.locator(".said")).toHaveText("missing");
 
   writeFileSync(join(process.env.SPOT_E2E_BASE ?? "", "spot", "ash", "fake-pr-state"), "MERGED");
   await ash.getByRole("button", { name: "Check again" }).click();
-  await expect(bar().getByRole("img", { name: "done", exact: true })).toBeVisible();
-  await expect(row.getByRole("img", { name: "met" })).toHaveClass(/\bok\b/);
+  await expect(tileOf(bar())).toHaveAttribute("aria-label", "Done");
+  await expect(row.locator(".chip")).toHaveClass(/\bmint\b/);
+  await expect(row.locator(".said")).toHaveText("met");
   await expect(ash.getByRole("button", { name: "Check again" })).toHaveCount(0);
-  await expect(card(bob, title).getByRole("img", { name: "done", exact: true })).toBeVisible();
+  await expect(tileOf(card(bob, title))).toHaveAttribute("aria-label", "Done");
 });
 
 test("a task sent back is revised and sent again, and is in the inbox again", async () => {
@@ -292,9 +294,10 @@ test("a task sent back is revised and sent again, and is in the inbox again", as
   await box.getByRole("button", { name: "Send it back" }).click();
   await expect(box).toBeHidden();
 
-  // Bob's spot is on his Inbox (unit S21), never on Sent.
-  await expect(spotOn(bob, "Inbox")).toHaveCount(1);
-  await expect(spotOn(bob, "Sent")).toHaveCount(0);
+  // In Bob's Inbox (unit S26), counted there, never on Sent.
+  await expect(countOn(bob, "Inbox")).toHaveText("1");
+  await expect(countOn(bob, "Sent")).toHaveCount(0);
+  await bob.getByRole("link", { name: "Inbox" }).click();
   await card(bob, title).click();
   const revise = bob.getByRole("dialog", { name: title });
   await expect(revise.locator(".slip.bad")).toHaveText("Which flags? There are two sets.");
@@ -303,8 +306,10 @@ test("a task sent back is revised and sent again, and is in the inbox again", as
   await revise.getByLabel("Prompt").fill("Only the invoice flags; leave the others.");
   await revise.getByRole("button", { name: "Send again" }).click();
   await expect(revise).toBeHidden();
-  await expect(card(bob, renamed).getByRole("img", { name: "waiting" })).toBeVisible();
-  await expect(spotOn(bob, "Inbox")).toHaveCount(0);
+  await expect(card(bob, renamed)).toHaveCount(0);
+  await bob.getByRole("link", { name: "Sent" }).click();
+  await expect(tileOf(card(bob, renamed))).toHaveAttribute("aria-label", "Awaiting");
+  await expect(countOn(bob, "Inbox")).toHaveCount(0);
 
   await ash.getByRole("link", { name: "Inbox" }).click();
   await card(ash, renamed).click();
@@ -320,7 +325,7 @@ test("a task sent back is revised and sent again, and is in the inbox again", as
     .click();
   await expect(card(bob, renamed)).toHaveCount(0);
   await expect(card(ash, renamed)).toHaveCount(0);
-  await expect(ash.locator(".task.empty").getByText("No tasks")).toBeVisible();
+  await expect(requestsNone()).toBeVisible();
 });
 
 test("a done task opened from Sent shows the summary, the artifact's chip and the prompt as run", async () => {
@@ -330,12 +335,12 @@ test("a done task opened from Sent shows the summary, the artifact's chip and th
     title,
     done: "GET /health answers 200.",
     prompt: "Add GET /health.",
-    proof: "pull request open",
+    proofs: ["Pull request · open"],
   });
   await run(title, "Add GET /health. Put it next to /ready.");
 
   await bob.getByRole("link", { name: "Sent" }).click();
-  await expect(card(bob, title).getByRole("img", { name: "done", exact: true })).toBeVisible();
+  await expect(tileOf(card(bob, title))).toHaveAttribute("aria-label", "Done");
   await card(bob, title).click();
   const look = bob.getByRole("dialog", { name: title });
   await expect(look.getByText("Prompt as run")).toBeVisible();
@@ -344,7 +349,7 @@ test("a done task opened from Sent shows the summary, the artifact's chip and th
   await expect(look.locator("section.slot", { hasText: "Summary" })).toContainText(
     "GET /health answers 200.",
   );
-  const chip = look.getByRole("link", { name: "pull request open" });
+  const chip = look.getByRole("link", { name: "Pull request · open" });
   await expect(chip).toHaveAttribute("href", "https://github.com/example/repo/pull/7");
   await expect(chip).toHaveAttribute("target", "_blank");
   await expect(look.getByRole("button", { name: "Withdraw" })).toHaveCount(0);
@@ -381,5 +386,5 @@ test("the ask panel: a question, its answer, and 'use' puts it in the prompt", a
   // Run it, so the inbox is left empty.
   await box.getByRole("button", { name: "Run" }).click();
   await expect(box).toBeHidden();
-  await expect(ash.locator(".task.empty").getByText("No tasks")).toBeVisible();
+  await expect(requestsNone()).toBeVisible();
 });

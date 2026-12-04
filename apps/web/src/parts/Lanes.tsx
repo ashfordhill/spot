@@ -9,9 +9,8 @@ import type { View } from "./ViewSwitch.tsx";
 
 /*
  * The lanes of the Dashboard and Sent, always all shown, in each of the three views. A lane is a
- * labeled group showing its count and cards, or "No tasks". A "Todo" lane (unit S21) holds the
- * todo set: its cards under the small head line of each of its groups that holds something
- * ("New", "Paused or failed", "To review", "Sent back"), in the set's order.
+ * labeled group showing its count and cards, or "No tasks". (What needs me is in the inbox alone,
+ * unit S26: no lane holds it.)
  *   Large:      the lanes side by side filling the page (in rows when too narrow); a card of three
  *               lines: the state tile, the title and the person (face, name under it) at the top
  *               right; what matters for its state; the facts, and at their right end the outcome
@@ -103,10 +102,9 @@ function factsOf(item: Shown): Fact[] {
 
 function Head({ lane }: { lane: Lane<unknown> }) {
   const count = lane.items.length;
-  const tone = lane.spot ? "attention" : lane.name.toLowerCase().replaceAll(" ", "-");
+  const tone = lane.name.toLowerCase().replaceAll(" ", "-");
   return (
     <h2 className={`head ${tone}`}>
-      {lane.spot && count > 0 && <span className="mark" aria-hidden="true" />}
       <span>{lane.name}</span>
       {count > 0 && <span className="count">{count}</span>}
     </h2>
@@ -218,41 +216,6 @@ function Row({ item }: { item: Shown }) {
   );
 }
 
-/** A group's small head line inside a "Todo" lane: its name and how many it holds. */
-function GroupHead({ name, count }: { name: string; count: number }) {
-  return (
-    <h3 className="group-head">
-      <span>{name}</span>
-      <span className="count">{count}</span>
-    </h3>
-  );
-}
-
-/** A lane's cards, under the head line of each group when it has groups. */
-function Grouped<T>({
-  lane,
-  draw,
-  className,
-}: {
-  lane: Lane<T>;
-  draw: (item: T) => ReactNode;
-  className: string;
-}) {
-  if (!lane.groups) return <div className={className}>{lane.items.map(draw)}</div>;
-  return (
-    <div className={`${className} grouped`}>
-      {lane.groups
-        .filter((group) => group.items.length > 0)
-        .map((group) => (
-          <section key={group.name} className="group" aria-label={group.name}>
-            <GroupHead name={group.name} count={group.items.length} />
-            <div className="group-items">{group.items.map(draw)}</div>
-          </section>
-        ))}
-    </div>
-  );
-}
-
 type LanesProps = {
   lanes: Lane<Shown>[];
   view: View;
@@ -270,11 +233,11 @@ export function Lanes({ lanes, view }: LanesProps) {
                 <p className="none strip">No tasks</p>
               </div>
             ) : (
-              <Grouped
-                lane={lane}
-                className="cards"
-                draw={(item) => <Row key={item.id} item={item} />}
-              />
+              <div className="cards">
+                {lane.items.map((item) => (
+                  <Row key={item.id} item={item} />
+                ))}
+              </div>
             )}
           </section>
         ))}
@@ -292,17 +255,15 @@ export function Lanes({ lanes, view }: LanesProps) {
           {lane.items.length === 0 ? (
             <p className="none">No tasks</p>
           ) : (
-            <Grouped
-              lane={lane}
-              className={view === "thumbnails" ? "cards squares" : "cards"}
-              draw={(item) =>
+            <div className={view === "thumbnails" ? "cards squares" : "cards"}>
+              {lane.items.map((item) =>
                 view === "thumbnails" ? (
                   <Square key={item.id} item={item} />
                 ) : (
                   <LargeCard key={item.id} item={item} />
-                )
-              }
-            />
+                ),
+              )}
+            </div>
           )}
         </section>
       ))}

@@ -10,8 +10,9 @@ import {
   type Handled,
   type Lane,
   type LogLine,
-  PAUSED,
   type Person,
+  type Place,
+  placesOf,
   Receipt,
   type Run,
   receivedAt,
@@ -34,8 +35,9 @@ import { buildDesk } from "./app.ts";
  * the test ports (4501, 4512, 4513), in seed mode, with the scripted agent in its acted way, as the
  * demo has it: no network, no real agent. Then checked against the rules (docs/rules.md), from what
  * each desk's API gives the screens, with the app's own functions that say where a state belongs
- * (@spot/core: `todo`, `dashboardLanes`, `sentLanes`, `boardBadge`, `boardTime`, `sentTime`), so
- * the examples and the screens cannot drift apart.
+ * (@spot/core: `todo`, `dashboardLanes`, `sentLanes`, `placesOf`, `boardBadge`, `boardTime`,
+ * `sentTime`), so the examples and the screens cannot drift apart; and the place of each task
+ * against the table of docs/rules.md (unit S26), written out here from the states alone.
  */
 
 const INVITE = "spot-examples-invite";
@@ -118,6 +120,8 @@ type View = {
   set: Todo;
   board: Lane<BoardItem>[];
   sentBoard: Lane<Task>[];
+  /** Where each task shows, by its id: "inbox/New", "dashboard/Running", "sent/Waiting", … */
+  places: Map<string, string[]>;
 };
 
 async function view(url: string): Promise<View> {
@@ -127,13 +131,21 @@ async function view(url: string): Promise<View> {
   const runs = await get<Run[]>(url, "/api/runs");
   const byId = Object.fromEntries(tasks.map((task) => [task.id, task]));
   const me = state.me.id;
+  const handled = state.handled;
   const set = todo({
     me,
     tasks,
     runs,
-    handled: state.handled.map((record) => record.taskId),
+    handled: handled.map((record) => record.taskId),
     complete: true,
   });
+  const where = (place: Place) => `${place.screen}/${place.where}`;
+  const places = new Map(
+    [...placesOf({ me, tasks, runs, handled, complete: true })].map(([id, all]) => [
+      id,
+      all.map(where),
+    ]),
+  );
   return {
     me,
     people: state.people,
@@ -141,100 +153,88 @@ async function view(url: string): Promise<View> {
     byId,
     sent,
     runs,
-    handled: state.handled,
+    handled,
     set,
-    board: dashboardLanes({ set, runs, handled: state.handled, tasks: byId }),
-    sentBoard: sentLanes(sent, me),
+    board: dashboardLanes({ runs, handled, tasks: byId, me }),
+    sentBoard: sentLanes(sent),
+    places,
   };
 }
 
-const titleOf = (item: BoardItem): string =>
-  "todo" in item
-    ? item.todo.group === "paused"
-      ? item.todo.run.title
-      : item.todo.task.title
-    : "run" in item
-      ? item.run.title
-      : item.handled.title;
+const titleOf = (item: BoardItem): string => ("run" in item ? item.run.title : item.handled.title);
 
-/** What the item is: a run, a task, or a task I handled; the same key wherever it shows. */
-const keyOf = (item: BoardItem): string =>
-  "todo" in item
-    ? item.todo.group === "paused"
-      ? `run:${item.todo.run.id}`
-      : `task:${item.todo.task.id}`
-    : "run" in item
-      ? `run:${item.run.id}`
-      : `handled:${item.handled.taskId}`;
-
-/** Each place on a board ("Todo/New", "Running", …) and what it holds. */
+/** Each place on a board ("Running", "Done", …) and what it holds. */
 function places<T>(lanes: Lane<T>[]): [string, T][] {
-  return lanes.flatMap((lane) =>
-    lane.groups
-      ? lane.groups.flatMap((group) =>
-          group.items.map((item): [string, T] => [`${lane.name}/${group.name}`, item]),
-        )
-      : lane.items.map((item): [string, T] => [lane.name, item]),
-  );
+  return lanes.flatMap((lane) => lane.items.map((item): [string, T] => [lane.name, item]));
 }
 
 const counted = (lanes: Lane<unknown>[]) =>
-  Object.fromEntries(
-    lanes.flatMap((lane) => [
-      [lane.name, lane.items.length],
-      ...(lane.groups ?? []).map((group) => [`${lane.name}/${group.name}`, group.items.length]),
-    ]),
-  );
+  Object.fromEntries(lanes.map((lane) => [lane.name, lane.items.length]));
+
+/** The inbox's groups, and how many each holds. */
+const inboxCounts = (set: Todo) => ({
+  New: set.new.length,
+  Review: set.review.length,
+  "Sent back": set["sent-back"].length,
+  Stopped: set.stopped.length,
+  Failed: set.failed.length,
+});
 
 /**
- * Where docs/rules.md puts each thing of mine on the Dashboard: the place of every run, task and
- * task I handled that shows there, by its state alone.
+ * Where the table of docs/rules.md (unit S26, "Each state, from both sides") puts each task of
+ * mine, from its state alone: one place for each task, or none.
+ *   The doer: not started, inbox/New; agent working, dashboard/Running; the run waits or was
+ *   stopped (a question, a permission, an artifact, stopped by me, returned for changes),
+ *   inbox/Stopped; the run failed, inbox/Failed; waiting for the sender's sign-off,
+ *   dashboard/In review; done, sent back or passed on by me, dashboard/Done.
+ *   The sender: with the other person and no agent working, sent/Waiting; their agent working,
+ *   sent/Running; done, sent/Done; came for my review, inbox/Review; sent back to me,
+ *   inbox/Sent back; withdrawn, nowhere.
  */
-function dashboardPlaces(v: View): Map<string, string> {
+function rulePlaces(v: View): Map<string, string> {
   const want = new Map<string, string>();
-  const mine = new Set(v.handled.map((record) => record.taskId));
   const latest = new Map<string, Run>();
   for (const run of v.runs) {
     const now = latest.get(run.taskId);
     if (!now || run.startedAt > now.startedAt) latest.set(run.taskId, run);
   }
-  for (const run of latest.values()) {
-    const task = v.byId[run.taskId];
-    if (mine.has(run.taskId) || !task) continue;
-    if (PAUSED.includes(run.state)) {
-      // Paused, failed or stopped: in Todo while the task is still with me, else nowhere.
-      if (task.to === v.me && ["running", "failed", "stopped"].includes(task.status))
-        want.set(`run:${run.id}`, "Todo/Paused or failed");
-    } else if (run.state === "running") want.set(`run:${run.id}`, "Running");
-    else if (task.status === "in-review") want.set(`run:${run.id}`, "In review");
-    else want.set(`run:${run.id}`, "Done");
-  }
+  const records = new Map(v.handled.map((record) => [record.taskId, record]));
   for (const task of v.tasks) {
-    if (task.to === v.me && task.status === "waiting") want.set(`task:${task.id}`, "Todo/New");
-    if (task.from === v.me && task.to !== v.me && task.status === "in-review")
-      want.set(`task:${task.id}`, "Todo/To review");
-    if (task.from === v.me && task.to !== v.me && task.status === "rejected")
-      want.set(`task:${task.id}`, "Todo/Sent back");
+    const record = records.get(task.id);
+    if (record) {
+      // Sent back, passed on or done by hand by me: what I did with it.
+      want.set(task.id, task.status === "in-review" ? "dashboard/In review" : "dashboard/Done");
+      continue;
+    }
+    if (task.to === v.me) {
+      const run = latest.get(task.id);
+      if (task.status === "waiting") want.set(task.id, "inbox/New");
+      else if (task.status === "in-review") want.set(task.id, "dashboard/In review");
+      else if (task.status === "done") want.set(task.id, "dashboard/Done");
+      else if (run?.state === "running") want.set(task.id, "dashboard/Running");
+      else if (run?.state === "failed") want.set(task.id, "inbox/Failed");
+      else if (run) want.set(task.id, "inbox/Stopped");
+      continue;
+    }
+    if (task.from !== v.me) continue;
+    const place: Record<Task["status"], string | null> = {
+      waiting: "sent/Waiting",
+      failed: "sent/Waiting",
+      stopped: "sent/Waiting",
+      running: task.needs ? "sent/Waiting" : "sent/Running",
+      done: "sent/Done",
+      "in-review": "inbox/Review",
+      rejected: "inbox/Sent back",
+      withdrawn: null,
+    };
+    const at = place[task.status];
+    if (at) want.set(task.id, at);
   }
-  for (const record of v.handled) {
-    const review = record.what === "by-hand" && v.byId[record.taskId]?.status === "in-review";
-    want.set(`handled:${record.taskId}`, review ? "In review" : "Done");
-  }
+  // A task I passed on is no longer mine to read: its record alone says where it is.
+  for (const record of v.handled)
+    if (!want.has(record.taskId)) want.set(record.taskId, "dashboard/Done");
   return want;
 }
-
-/** Where docs/rules.md puts a task I sent on Sent, by its status. */
-const sentPlace: Record<Task["status"], string> = {
-  waiting: "Waiting",
-  failed: "Waiting",
-  stopped: "Waiting",
-  running: "Running",
-  "in-review": "Todo/To review",
-  rejected: "Todo/Sent back",
-  done: "Done",
-  // Withdrawn: on no board.
-  withdrawn: "nowhere",
-};
 
 let ash: View;
 let bob: View;
@@ -252,58 +252,55 @@ const fileNames = (task: Task): string[] =>
 const named = (v: View, id: string | null | undefined) =>
   v.people.find((person) => person.id === id)?.name;
 
+/** The titles of the tasks in one place ("inbox/New", …), in the order of the store. */
+const titlesAt = (v: View, place: string) =>
+  v.tasks.filter((task) => v.places.get(task.id)?.includes(place)).map((task) => task.title);
+
 // ── the checks ──────────────────────────────────────────────────────────────
 
-describe("the demo's examples on Ash's desk (unit S23)", () => {
+describe("the demo's examples on Ash's desk (units S23, S26)", () => {
   it("are counted group by group and lane by lane as the brief has them", () => {
-    expect(ash.set.new).toHaveLength(5);
-    expect(ash.set.paused).toHaveLength(5);
-    expect(ash.set.review).toHaveLength(1);
-    expect(ash.set["sent-back"]).toHaveLength(1);
-    expect(counted(ash.board)).toEqual({
-      Todo: 12,
-      "Todo/New": 5,
-      "Todo/Paused or failed": 5,
-      "Todo/To review": 1,
-      "Todo/Sent back": 1,
-      Running: 1,
-      "In review": 1,
-      Done: 6,
+    expect(inboxCounts(ash.set)).toEqual({
+      New: 5,
+      Review: 1,
+      "Sent back": 1,
+      Stopped: 4,
+      Failed: 1,
     });
+    expect(counted(ash.board)).toEqual({ Running: 1, "In review": 1, Done: 6 });
     // Waiting holds 21 and 22, and the task Bob's desk has waiting in New (Ash sent it).
-    expect(counted(ash.sentBoard)).toEqual({
-      Todo: 2,
-      "Todo/To review": 1,
-      "Todo/Sent back": 1,
-      Waiting: 3,
-      Running: 1,
-      Done: 1,
-    });
+    expect(counted(ash.sentBoard)).toEqual({ Waiting: 3, Running: 1, Done: 1 });
   });
 
   it("are the examples of the brief, each in its place", () => {
-    const at = (place: string) =>
-      places(ash.board)
-        .filter(([where]) => where === place)
-        .map(([, item]) => titleOf(item));
-    expect(at("Todo/New")).toEqual([
+    expect(ash.set.new.map((item) => item.task.title)).toEqual([
       "Add a retry to the image upload",
       "Find out why checkout p95 doubled on Tuesday",
       "Bump the payments SDK to 4.2 in billing",
       "Reply to Dana about the staging outage",
       "Re-run the load test after the cache fix",
     ]);
-    expect(ash.set.paused.map((item) => [item.run.title, item.run.state]).sort()).toEqual(
+    expect(ash.set.stopped.map((item) => [item.run.title, item.run.state]).sort()).toEqual(
       [
         ["Rename the billing feature flags to the new scheme", "needs-input"],
         ["Backfill the currency column on orders", "needs-permission"],
         ["Write the runbook for rotating the API keys", "needs-proof"],
-        ["Make the product search endpoint twice as fast", "failed"],
         ["Move the nightly report job onto the queue", "stopped"],
       ].sort(),
     );
-    expect(at("Todo/To review")).toEqual(["Show the delivery estimate on the cart page"]);
-    expect(at("Todo/Sent back")).toEqual(["Audit the S3 bucket policies"]);
+    expect(ash.set.failed.map((item) => item.run.title)).toEqual([
+      "Make the product search endpoint twice as fast",
+    ]);
+    expect(ash.set.review.map((item) => item.task.title)).toEqual([
+      "Show the delivery estimate on the cart page",
+    ]);
+    expect(ash.set["sent-back"].map((item) => item.task.title)).toEqual([
+      "Audit the S3 bucket policies",
+    ]);
+    const at = (lane: string) =>
+      places(ash.board)
+        .filter(([where]) => where === lane)
+        .map(([, item]) => titleOf(item));
     expect(at("Running")).toEqual(["Cut the image proxy's cold start"]);
     expect(at("In review")).toEqual(["Add a health endpoint to feed-service"]);
     expect(at("Done").sort()).toEqual(
@@ -316,9 +313,9 @@ describe("the demo's examples on Ash's desk (unit S23)", () => {
         "Update the status page copy for Sunday's maintenance",
       ].sort(),
     );
-    const sentAt = (place: string) =>
+    const sentAt = (lane: string) =>
       places(ash.sentBoard)
-        .filter(([where]) => where === place)
+        .filter(([where]) => where === lane)
         .map(([, task]) => task.title);
     expect(sentAt("Waiting").sort()).toEqual(
       [
@@ -329,6 +326,11 @@ describe("the demo's examples on Ash's desk (unit S23)", () => {
     );
     expect(sentAt("Running")).toEqual(["Make every /feed route answer within 200 ms"]);
     expect(sentAt("Done")).toEqual(["Bump the Node image to 24 in shop-web"]);
+    // What came for my review and what was sent back to me are not on Sent (unit S26).
+    expect(titlesAt(ash, "sent/Waiting")).not.toContain("Audit the S3 bucket policies");
+    expect(
+      [...ash.places.values()].flat().filter((place) => place.startsWith("sent/")),
+    ).toHaveLength(5);
   });
 
   it("say what the brief gives them to say", async () => {
@@ -352,8 +354,14 @@ describe("the demo's examples on Ash's desk (unit S23)", () => {
     const sdk = task("Bump the payments SDK to 4.2 in billing");
     expect(named(ash, sdk.from)).toBe("Mo");
     expect(sdk.via.map((id) => named(ash, id))).toEqual(["Priya"]);
+    // 4: Ash's own, asking for an email (unit S26).
     const dana = task("Reply to Dana about the staging outage");
-    expect([dana.from, dana.to, dana.prompt, dana.done.text]).toEqual([ash.me, ash.me, "", ""]);
+    expect([dana.from, dana.to, dana.prompt, dana.done.proofs]).toEqual([
+      ash.me,
+      ash.me,
+      "",
+      ["email"],
+    ]);
     // 6 to 10.
     expect(run("Rename the billing feature flags to the new scheme").question).toBe(
       "Two of the flags (billing.new_invoice and billing.tax_v2) are also read by shop-web. Rename them there too, or keep the old names as aliases?",
@@ -411,6 +419,16 @@ describe("the demo's examples on Ash's desk (unit S23)", () => {
       agent: "Demo agent",
     });
     expect(fileNames(notesTask)).toEqual(["release-notes-3.1.md"]);
+    // It asked for an email too (unit S26): who it went to, and its subject; it holds, unchecked.
+    expect(notesTask.done.proofs).toEqual(["file", "email"]);
+    expect(notesTask.result?.proofs.filter((proof) => proof.kind === "email")).toEqual([
+      {
+        kind: "email",
+        value: "Support team <support@shop.example.test>",
+        subject: "Release notes for 3.1",
+        ok: true,
+      },
+    ]);
     // 16.
     const index = run("Add an index on orders.created_at");
     expect(index.usage).toMatchObject({ workMs: 125_000, tokensIn: 18_400, tokensOut: 920 });
@@ -459,17 +477,23 @@ describe("the demo's examples on Ash's desk (unit S23)", () => {
   });
 });
 
-describe("the demo's examples on Bob's desk (unit S23)", () => {
+describe("the demo's examples on Bob's desk (units S23, S26)", () => {
   it("fill every group of the inbox and every lane of both boards", () => {
-    for (const group of ["new", "paused", "review", "sent-back"] as const)
-      expect(bob.set[group].length, group).toBeGreaterThan(0);
-    for (const [place, count] of Object.entries(counted(bob.board)))
-      expect(count, `Dashboard ${place}`).toBeGreaterThan(0);
-    for (const [place, count] of Object.entries(counted(bob.sentBoard)))
-      expect(count, `Sent ${place}`).toBeGreaterThan(0);
+    for (const [group, count] of Object.entries(inboxCounts(bob.set)))
+      expect(count, `Inbox ${group}`).toBeGreaterThan(0);
+    for (const [lane, count] of Object.entries(counted(bob.board)))
+      expect(count, `Dashboard ${lane}`).toBeGreaterThan(0);
+    for (const [lane, count] of Object.entries(counted(bob.sentBoard)))
+      expect(count, `Sent ${lane}`).toBeGreaterThan(0);
     const titles = bob.set.new.map((item) => item.task.title);
     expect(titles).toEqual(["Add a dark mode to the docs site", "Ask Mo for the new staging URL"]);
-    expect(bob.set.paused.map((item) => item.run.state).sort()).toEqual(["failed", "needs-input"]);
+    expect(bob.set.stopped.map((item) => item.run.state)).toEqual(["needs-input"]);
+    expect(bob.set.failed.map((item) => item.run.title)).toEqual(["Move shop-web to React 19"]);
+    // Ash's run of Bob's task that asks a question: on Bob's Sent, Waiting, not Running.
+    expect(titlesAt(bob, "sent/Waiting")).toContain(
+      "Rename the billing feature flags to the new scheme",
+    );
+    expect(titlesAt(bob, "sent/Running")).toEqual(["Cut the image proxy's cold start"]);
   });
 });
 
@@ -478,24 +502,17 @@ describe("the demo's examples follow the rules (docs/rules.md)", () => {
     ["Ash", () => ash],
     ["Bob", () => bob],
   ] as const) {
-    it(`${name}: every task and run is in exactly the place its state gives`, () => {
+    it(`${name}: every task is in exactly the place its state gives, on one screen only`, () => {
       const v = get();
-      const want = dashboardPlaces(v);
-      const seen = new Map<string, string[]>();
-      for (const [place, item] of places(v.board))
-        seen.set(keyOf(item), [...(seen.get(keyOf(item)) ?? []), place]);
-      expect(Object.fromEntries([...seen].map(([key, where]) => [key, where]))).toEqual(
-        Object.fromEntries([...want].map(([key, where]) => [key, [where]])),
+      const want = rulePlaces(v);
+      expect(Object.fromEntries(v.places)).toEqual(
+        Object.fromEntries([...want].map(([id, where]) => [id, [where]])),
       );
-      // Sent: each task I sent once, by its status; none of my own.
-      const onSent = places(v.sentBoard);
-      expect(onSent.map(([, task]) => task.id).sort()).toEqual(
-        v.tasks
-          .filter((task) => task.from === v.me && task.to !== v.me)
-          .map((task) => task.id)
-          .sort(),
-      );
-      for (const [place, task] of onSent) expect(place, task.title).toBe(sentPlace[task.status]);
+      // Sent: none of my own, none withdrawn.
+      for (const [place, task] of places(v.sentBoard)) {
+        expect(task.to, `${place}: ${task.title}`).not.toBe(v.me);
+        expect(task.status, `${place}: ${task.title}`).not.toBe("withdrawn");
+      }
     });
 
     it(`${name}: badges only where an outcome is, a clock only on what runs, no time on what waits`, () => {
@@ -504,12 +521,12 @@ describe("the demo's examples follow the rules (docs/rules.md)", () => {
         const badge = boardBadge(item, v.byId);
         const time = boardTime(item, v.byId);
         const what = `${place}: ${titleOf(item)}`;
-        if (place.startsWith("Todo") || place === "Running") expect(badge, what).toBeNull();
+        if (place === "Running") expect(badge, what).toBeNull();
         if (place === "In review") expect(badge, what).toBe("in-review");
         if (place === "Done") expect(badge, what).not.toBeNull();
         const running = "run" in item && item.run.state === "running";
         expect(time !== null && typeof time === "object" && "running" in time, what).toBe(running);
-        if (place.startsWith("Todo") || place === "In review") expect(time, what).toBeNull();
+        if (place === "In review") expect(time, what).toBeNull();
       }
       for (const [place, task] of places(v.sentBoard)) {
         const what = `${place}: ${task.title}`;
@@ -517,7 +534,7 @@ describe("the demo's examples follow the rules (docs/rules.md)", () => {
         const time = sentTime(task);
         const clock = time !== null && typeof time === "object" && "running" in time;
         expect(clock, what).toBe(task.status === "running" && task.needs === null);
-        if (place.startsWith("Todo") || place === "Waiting") expect(time, what).toBeNull();
+        if (place === "Waiting") expect(time, what).toBeNull();
       }
     });
   }

@@ -1,12 +1,14 @@
 import {
   allowed,
   anyArtifact,
+  checked,
   type FileRef,
   type LogLine,
   type Proof,
   type Run,
   type RunState,
   runClock,
+  runTile,
   type Task,
   withoutReport,
 } from "@spot/core";
@@ -31,15 +33,15 @@ import { Chip } from "../parts/Chip.tsx";
 import { Clock } from "../parts/Clock.tsx";
 import { Face } from "../parts/Face.tsx";
 import { I } from "../parts/Icon.tsx";
-import { proofChip, proofHref, proofRows } from "../parts/Proofs.tsx";
+import { ProofInside, proofChip, proofHref, proofRows, proofWords } from "../parts/Proofs.tsx";
 import { type Reader, ReceiptBox, ReceiptButton } from "../parts/Receipt.tsx";
 import { RoundButton } from "../parts/RoundButton.tsx";
 import { Slip } from "../parts/Slip.tsx";
 import { Slot } from "../parts/Slot.tsx";
-import { ReviewTile, RunTile } from "../parts/StateTile.tsx";
+import { Tile } from "../parts/StateTile.tsx";
 import { useBottom } from "../parts/useBottom.ts";
 import { useDesk, usePerson } from "../store.ts";
-import { goodLink } from "../taskbox/TaskBox.tsx";
+import { goodLink, goodSentTo } from "../taskbox/TaskBox.tsx";
 
 /*
  * A run (design section 8, "A run"; the mock's screen 4). The bar: back, the state tile, the
@@ -130,38 +132,32 @@ function Refused({
 // ── the right column ────────────────────────────────────────────────────────
 
 /**
- * One artifact asked for: a yellow tile while missing, mint when met, with the word its chip has in
- * the task box ("open", "merged"; the paperclip and the link stand alone). A met one opens in a new
- * tab.
+ * One artifact asked for (unit S26): its chip, the same as everywhere a kind is shown, mint when it
+ * holds and yellow while missing, and after it its state in a word: "met", "missing", or for an
+ * email, which Spot does not check, "not checked". A met one opens in a new tab.
  */
 function ProofRow({ proof }: { proof: Proof }) {
-  const chip = proofChip(proof.kind);
   const href = proof.ok ? proofHref(proof) : null;
-  const said = `${chip.label}: ${proof.ok ? "met" : "missing"}`;
-  const inside = (
-    <>
-      <span
-        className={proof.ok ? "state mini ok" : "state mini wait"}
-        role="img"
-        aria-label={said}
-        title={said}
-      >
-        <I of={chip.icon} />
-      </span>
-      {chip.word && <span>{chip.word}</span>}
-    </>
-  );
-  if (!href) return <div className="proofrow">{inside}</div>;
+  const state = !proof.ok ? "missing" : checked(proof.kind) ? "met" : "not checked";
+  const tone = proof.ok ? "mint" : "yellow";
+  const inside = <ProofInside chip={proofChip(proof.kind)} words={proofWords(proof)} />;
   return (
-    <a
-      className="proofrow"
-      href={href}
-      target="_blank"
-      rel="noopener noreferrer"
-      title={proof.value}
-    >
-      {inside}
-    </a>
+    <div className="proofrow">
+      {href ? (
+        <a
+          className={`chip ${tone} press`}
+          href={href}
+          target="_blank"
+          rel="noopener noreferrer"
+          title={proof.value}
+        >
+          {inside}
+        </a>
+      ) : (
+        <span className={`chip ${tone}`}>{inside}</span>
+      )}
+      <span className={state === "not checked" ? "not-checked" : "said"}>{state}</span>
+    </div>
   );
 }
 
@@ -173,16 +169,27 @@ type Moves = {
 };
 
 /**
- * On a run waiting for an artifact (unit S22): a link, or a file in its place (the paperclip), then
- * "check again" and "Accept". Accept is off until an artifact holds, counting the one given here: a
- * good link, a file the hub has. Enter in the link accepts too.
+ * On a run waiting for an artifact (unit S22): a link, or who an email went to ("Sent to", unit
+ * S26), or a file in their place (the paperclip), then "check again" and "Accept". Accept is off
+ * until an artifact holds, counting the one given here: a good link or a "Sent to" (not both), a
+ * file the hub has. Enter in either field accepts too.
  */
 function ArtifactRow({ run, moves }: { run: Run; moves: Moves }) {
   const [link, setLink] = useState("");
+  const [sentTo, setSentTo] = useState("");
   const [file, setFile] = useState<{ name: string; ref: FileRef | null } | null>(null);
   const picker = useRef<HTMLInputElement>(null);
   const typed = link.trim();
-  const holds = file ? file.ref !== null : typed !== "" ? goodLink(typed) : anyArtifact(run.proofs);
+  const to = sentTo.trim();
+  const holds = file
+    ? file.ref !== null
+    : typed !== "" && to !== ""
+      ? false
+      : typed !== ""
+        ? goodLink(typed)
+        : to !== ""
+          ? goodSentTo(sentTo)
+          : anyArtifact(run.proofs);
   const ready = holds && !moves.busy;
 
   const attach = (chosen: File) => {
@@ -199,6 +206,7 @@ function ArtifactRow({ run, moves }: { run: Run; moves: Moves }) {
     if (!ready) return;
     if (file?.ref) moves.accept({ fileId: file.ref.id });
     else if (typed !== "") moves.accept({ link: typed });
+    else if (to !== "") moves.accept({ email: { to } });
     else moves.accept({});
   };
   const enter = (event: KeyboardEvent<HTMLInputElement>) => {
@@ -225,15 +233,28 @@ function ArtifactRow({ run, moves }: { run: Run; moves: Moves }) {
           </button>
         </span>
       ) : (
-        <input
-          className="in"
-          type="url"
-          placeholder="A link that shows the work"
-          aria-label="A link that shows the work"
-          value={link}
-          onChange={(event) => setLink(event.target.value)}
-          onKeyDown={enter}
-        />
+        <>
+          <input
+            className="in"
+            type="url"
+            placeholder="A link that shows the work"
+            aria-label="A link that shows the work"
+            value={link}
+            onChange={(event) => setLink(event.target.value)}
+            onKeyDown={enter}
+          />
+          <input
+            className="in sent-to"
+            type="text"
+            placeholder="Sent to"
+            aria-label="Sent to"
+            title="Who the email went to"
+            value={sentTo}
+            maxLength={200}
+            onChange={(event) => setSentTo(event.target.value)}
+            onKeyDown={enter}
+          />
+        </>
       )}
       <button
         type="button"
@@ -456,7 +477,7 @@ export function RunScreen({ id }: { id: string }) {
         <a href="#/dashboard" className="sq sticker press" title="Back" aria-label="Back">
           <I of={IconArrowLeft} />
         </a>
-        {inReview ? <ReviewTile /> : <RunTile run={run} />}
+        <Tile kind={runTile(run, task)} />
         <h2 title={run.title}>{run.title}</h2>
         <div className="run-meta">
           {run.state === "running" && <Clock since={runClock(run, task)} className="chip" />}

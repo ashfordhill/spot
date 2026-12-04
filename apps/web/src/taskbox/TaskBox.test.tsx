@@ -71,7 +71,7 @@ describe("the task box: compose", () => {
     // Pressing a dull ▶ did nothing: no request went out.
     expect(calls).toEqual([]);
 
-    fireEvent.click(button("pull request open"));
+    fireEvent.click(button("Pull request · open"));
     type("Prompt", "Use the limiter in the gateway.");
     // Review before done (unit S22): off at first; on, I sign the work off.
     const review = screen.getByRole("switch", { name: "Review before done" });
@@ -109,22 +109,22 @@ describe("the task box: compose", () => {
     render(<TaskBox use="compose" onClose={() => {}} />);
     const pressed = (name: string) => button(name).getAttribute("aria-pressed");
 
-    fireEvent.click(button("pull request open"));
-    fireEvent.click(button("file"));
-    expect([pressed("pull request open"), pressed("pull request merged")]).toEqual([
+    fireEvent.click(button("Pull request · open"));
+    fireEvent.click(button("File"));
+    expect([pressed("Pull request · open"), pressed("Pull request · merged")]).toEqual([
       "true",
       "false",
     ]);
 
-    fireEvent.click(button("pull request merged"));
-    expect([pressed("pull request open"), pressed("pull request merged")]).toEqual([
+    fireEvent.click(button("Pull request · merged"));
+    expect([pressed("Pull request · open"), pressed("Pull request · merged")]).toEqual([
       "false",
       "true",
     ]);
-    expect(pressed("file")).toBe("true");
+    expect(pressed("File")).toBe("true");
 
-    fireEvent.click(button("pull request open"));
-    expect([pressed("pull request open"), pressed("pull request merged")]).toEqual([
+    fireEvent.click(button("Pull request · open"));
+    expect([pressed("Pull request · open"), pressed("Pull request · merged")]).toEqual([
       "true",
       "false",
     ]);
@@ -218,7 +218,12 @@ describe("the task box: receive", () => {
     );
     expect(screen.getByRole("link", { name: "trace.png" }).getAttribute("target")).toBe("_blank");
     expect(screen.getByText("It passes 50 runs in a row.")).toBeTruthy();
-    expect(screen.getByRole("img", { name: "pull request open" })).toBeTruthy();
+    // The kinds asked for, labelled, as chips (unit S26).
+    const asked = screen.getByText("Requested artifact:").parentElement as HTMLElement;
+    expect([...asked.children].map((child) => child.textContent)).toEqual([
+      "Requested artifact:",
+      "Pull request · open",
+    ]);
     expect((screen.getByLabelText("Prompt") as HTMLTextAreaElement).value).toBe(
       "It fails one run in ten.",
     );
@@ -450,7 +455,7 @@ describe("the task box: revise", () => {
     expect((screen.getByLabelText("The Definition of Done") as HTMLTextAreaElement).value).toBe(
       "Every cron job runs from the queue.",
     );
-    expect(button("pull request open").getAttribute("aria-pressed")).toBe("true");
+    expect(button("Pull request · open").getAttribute("aria-pressed")).toBe("true");
     expect(screen.getByRole("link", { name: "trace.png" }).getAttribute("href")).toBe(
       "/api/files/f1",
     );
@@ -464,7 +469,7 @@ describe("the task box: revise", () => {
     render(<TaskBox use="revise" task={back()} onClose={onClose} />);
     type("Title", "Move the cron jobs to the jobs queue");
     type("The Definition of Done", "Every cron job runs from the jobs queue.");
-    fireEvent.click(button("pull request merged"));
+    fireEvent.click(button("Pull request · merged"));
     type("Prompt", "Move every cron job to the jobs queue, not the mail queue.");
     fireEvent.click(button("Take off trace.png"));
     // The switch keeps what the task had, and may be changed (unit S22).
@@ -579,12 +584,12 @@ describe("the task box: look", () => {
     render(<TaskBox use="look" task={done} onClose={() => {}} />);
     expect(screen.getByText("Added /health.")).toBeTruthy();
     const opens = (name: string) => screen.getByRole("link", { name }).getAttribute("href");
-    expect(opens("pull request open")).toBe("https://github.com/a/b/pull/7");
-    expect(opens("link")).toBe("https://example.com/health");
+    expect(opens("Pull request · open")).toBe("https://github.com/a/b/pull/7");
+    expect(opens("Link")).toBe("https://example.com/health");
     // The file handed back is a line of the receipt, with its name: not a chip here.
     const summary = screen.getByText("Summary").closest(".slot") as HTMLElement;
-    expect(within(summary).queryByRole("link", { name: "file" })).toBeNull();
-    expect(screen.getByRole("link", { name: "link" }).getAttribute("target")).toBe("_blank");
+    expect(within(summary).queryByRole("link", { name: "File" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Link" }).getAttribute("target")).toBe("_blank");
     expect(screen.queryByRole("button", { name: "Withdraw" })).toBeNull();
   });
 

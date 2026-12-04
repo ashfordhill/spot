@@ -116,6 +116,7 @@ const proofNames: Record<ProofKind, string> = {
   "pr-merged": "a merged pull request",
   file: "a file handed back",
   link: "a link",
+  email: "an email",
 };
 
 // ── the task's folders ──────────────────────────────────────────────────────
@@ -493,14 +494,20 @@ export class Runs {
   }
 
   /**
-   * The link or the file given with an accept, as an artifact; a file must be at the hub, and one
-   * I uploaded: the hub takes no other as handed back (an attachment of the task, say, is not).
+   * The link, the file or the email given with an accept, as an artifact; a file must be at the
+   * hub, and one I uploaded: the hub takes no other as handed back (an attachment of the task, say,
+   * is not). An email (unit S26) is who it went to: the statement that it was sent.
    */
   private async artifactGiven(
     body: AcceptBody,
   ): Promise<{ proof: Proof; about: string; file: FileRef | null } | null> {
     if (body.link !== undefined) {
       return { proof: { kind: "link", value: body.link, ok: true }, about: body.link, file: null };
+    }
+    if (body.email !== undefined) {
+      const { to, subject } = body.email;
+      const proof: Proof = { kind: "email", value: to, ok: true, ...(subject ? { subject } : {}) };
+      return { proof, about: `an email to ${to}`, file: null };
     }
     if (body.fileId === undefined) return null;
     let file: FileRef;
@@ -809,7 +816,12 @@ export class Runs {
       case "done": {
         record.memo = {
           ...record.memo,
-          named: { prs: report.prs, files: report.files, links: report.links },
+          named: {
+            prs: report.prs,
+            files: report.files,
+            links: report.links,
+            emails: report.emails,
+          },
         };
         await this.proofs(record, report.summary);
         return;

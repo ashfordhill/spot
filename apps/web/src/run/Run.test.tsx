@@ -119,7 +119,8 @@ describe("a run", () => {
       { "POST /api/runs/r1/stop": after("stopped") },
     );
     expect(screen.getByRole("link", { name: "Back" }).getAttribute("href")).toBe("#/dashboard");
-    expect(screen.getByRole("img", { name: "needs input" })).toBeTruthy();
+    // The state's tile, its one icon (unit S26): a question is a stop.
+    expect(document.querySelector(".bar .state")?.getAttribute("aria-label")).toBe("Stopped");
     expect(screen.getByRole("heading", { name: "Fix the flaky checkout test" })).toBeTruthy();
     expect(screen.getByRole("img", { name: "Folder: /home/ash/shop-web" }).textContent).toBe(
       "shop-web",
@@ -133,7 +134,9 @@ describe("a run", () => {
     expect(sender.getAttribute("title")).toBe(bob.name);
 
     fireEvent.click(button("Stop"));
-    await waitFor(() => expect(screen.getByRole("img", { name: "stopped" })).toBeTruthy());
+    await waitFor(() =>
+      expect(document.querySelector(".bar .state")?.className).toBe("state stopped"),
+    );
     expect(calls.at(-1)).toMatchObject({ method: "POST", path: "/api/runs/r1/stop" });
     expect(screen.queryByRole("button", { name: "Stop" })).toBeNull();
   });
@@ -153,19 +156,20 @@ describe("a run", () => {
       "POST /api/runs/r1/done": after("done"),
     });
     const rows = [...document.querySelectorAll(".side .proofrow")];
-    // The words of the task box's chips: "merged"; the link's icon stands alone.
-    expect(rows.map((row) => row.textContent)).toEqual(["merged", ""]);
-    expect(rows.map((row) => row.querySelector(".state")?.getAttribute("aria-label"))).toEqual([
-      "pull request merged: missing",
-      "link: met",
+    // The chips of the task box (unit S26): the icon and its words, then the state in a word.
+    expect(rows.map((row) => row.querySelector(".chip")?.textContent)).toEqual([
+      "Pull request · merged",
+      "Link",
     ]);
-    expect(rows.map((row) => row.querySelector(".state")?.className)).toEqual([
-      "state mini wait",
-      "state mini ok",
+    expect(rows.map((row) => row.lastElementChild?.textContent)).toEqual(["missing", "met"]);
+    expect(rows.map((row) => row.querySelector(".chip")?.className)).toEqual([
+      "chip yellow",
+      "chip mint press",
     ]);
-    expect(rows[0]?.tagName).toBe("DIV");
-    expect(rows[1]?.getAttribute("href")).toBe("https://example.com/result");
-    expect(rows[1]?.getAttribute("target")).toBe("_blank");
+    const met = rows[1]?.querySelector("a.chip");
+    expect(rows[0]?.querySelector("a")).toBeNull();
+    expect(met?.getAttribute("href")).toBe("https://example.com/result");
+    expect(met?.getAttribute("target")).toBe("_blank");
 
     fireEvent.click(button("Check again"));
     await waitFor(() => expect(calls.at(-1)?.path).toBe("/api/runs/r1/check"));
@@ -182,9 +186,9 @@ describe("a run", () => {
   it("shows a missing row for a proof asked for that the agent has not given yet", () => {
     show({ state: "running", proofs: [] });
     const rows = [...document.querySelectorAll(".side .proofrow")];
-    expect(rows.map((row) => row.querySelector(".state")?.getAttribute("aria-label"))).toEqual([
-      "pull request merged: missing",
-      "link: missing",
+    expect(rows.map((row) => row.textContent)).toEqual([
+      "Pull request · mergedmissing",
+      "Linkmissing",
     ]);
     expect(screen.queryByRole("button", { name: "Check again" })).toBeNull();
   });
@@ -196,7 +200,7 @@ describe("a run", () => {
         tasks: { "t-run": { ...theTask(), done: { text: "A file.", proofs: ["file"] } } },
       }),
     );
-    expect(document.querySelector(".side a.proofrow")?.getAttribute("href")).toBe(
+    expect(document.querySelector(".side .proofrow a.chip")?.getAttribute("href")).toBe(
       "/api/files/file-9",
     );
   });
@@ -260,7 +264,7 @@ describe("a run", () => {
     act(() => useDesk.getState().take("run", { ...mine, state: "running", denied: [] }));
     act(() => useDesk.getState().take("run", { ...mine, state: "done", denied: [] }));
     await act(async () => answer(Response.json(after("running"))));
-    expect(screen.getByRole("img", { name: "done" })).toBeTruthy();
+    expect(document.querySelector(".bar .state")?.getAttribute("aria-label")).toBe("Done");
   });
 
   it("refuses with ✕", async () => {
@@ -311,8 +315,9 @@ describe("a run", () => {
 
   it("follows the run as its events arrive", () => {
     const { mine } = show({ state: "running" });
+    expect(document.querySelector(".bar .state")?.getAttribute("aria-label")).toBe("Running");
     act(() => useDesk.getState().take("run", { ...mine, state: "needs-input" }));
-    expect(screen.getByRole("img", { name: "needs input" })).toBeTruthy();
+    expect(document.querySelector(".bar .state")?.getAttribute("aria-label")).toBe("Stopped");
   });
 });
 
@@ -403,7 +408,7 @@ describe("a run's receipt (unit S17: a button and a pop-up) and badges", () => {
     const stopped = await screen.findByRole("region", { name: "The numbers" });
     await waitFor(() => expect(lineOf(dialog() as HTMLElement, "Agent")).toBe("Claude Code"));
     expect(stopped.querySelector(".badge")).toBeNull();
-    expect(screen.queryByRole("img", { name: "Stopped" })).toBeNull();
+    expect(stopped.querySelector('[aria-label="Stopped"]')).toBeNull();
   });
 
   it("shows a counting clock in its head while it runs, and none once it stops (unit S21)", () => {

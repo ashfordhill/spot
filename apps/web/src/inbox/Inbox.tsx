@@ -1,12 +1,13 @@
 import {
   doneMissing,
   type Person,
-  type Run,
+  type RunItem,
+  runLine,
   type Task,
-  TODO_GROUPS,
   type TodoItem,
+  todoColumns,
 } from "@spot/core";
-import { IconChevronRight, IconPaperclip, IconPlus } from "@tabler/icons-react";
+import { IconChevronRight, IconPlus } from "@tabler/icons-react";
 import {
   type ClipboardEvent,
   type DragEvent,
@@ -17,38 +18,42 @@ import {
   useState,
 } from "react";
 import { api } from "../api.ts";
-import { openRun, runLine } from "../dashboard/Dashboard.tsx";
+import { openRun } from "../dashboard/Dashboard.tsx";
 import { when } from "../parts/ago.ts";
 import { Bar } from "../parts/Bar.tsx";
-import { Chip } from "../parts/Chip.tsx";
 import { Face, Who, you } from "../parts/Face.tsx";
 import { I } from "../parts/Icon.tsx";
 import { Passed, passTargets, usePeople } from "../parts/Passed.tsx";
-import { ProofInside, proofChips } from "../parts/Proofs.tsx";
+import { HandedBack, Requested } from "../parts/Proofs.tsx";
 import { Slip } from "../parts/Slip.tsx";
-import { NewTile, ReviewTile, RunTile, SentBackTile } from "../parts/StateTile.tsx";
+import { Tile } from "../parts/StateTile.tsx";
 import { useDesk, usePerson, useTodo } from "../store.ts";
 import { reasonOf, TaskBox } from "../taskbox/TaskBox.tsx";
 
 /*
- * The inbox (design section 8): everything that needs me (unit S21: the todo set, `todo` in
- * @spot/core). The bar with the number of things in it; then one table, the set's groups one under
- * another, each with a small head line (its name, its count, the columns' names), shown only when
- * it holds something:
- *   New               a task that waits with me: the title, Definition of Done, proofs and
- *                     attachments; the sender (with the forward arrow when someone passed it on);
- *                     "Received", the day and time it reached me ("Dec 3, 2:05 PM", unit S16).
- *                     Pressing it opens the task box.
- *   Paused or failed  a run of mine that cannot go on without me: its state tile, the title, what
- *                     matters (the question, what was refused, "Waiting for an artifact", the
- *                     error, "Stopped"); the task's sender; "Since", when the run came to that
- *                     state. Pressing it opens the run.
- *   To review         work done on a task I sent, for my sign-off (unit S22): the review tile, the
- *                     title, the summary; who did it; "Received", when it came for review.
- *                     Pressing it opens the review box: sign it off, or send it back.
- *   Sent back         a task I sent that came back: the spot-back tile, the title, the reason; the
- *                     person who sent it back; when. Pressing it opens the box to revise it.
- * With nothing at all: "No tasks".
+ * The inbox (design section 8): everything that needs me, and only that (unit S26; the todo set,
+ * `todo` in @spot/core). The bar with the number of things in it; the quick line; then two columns
+ * side by side (one under the other on a narrow screen, "Requests" first), each a table with its
+ * head (its name, its count) and its groups one under another, each with a small head line (its
+ * name, its count), shown only when it holds something:
+ *   Requests
+ *     New            a task that waits with me: the title; its Definition of Done; "Requested
+ *                    artifact:" and a chip for each kind it asks for; the sender (with the forward
+ *                    arrow when someone passed it on); the day and time it reached me ("Dec 3,
+ *                    2:05 PM", unit S16). Pressing it opens the task box.
+ *     Review         work done on a task I sent, for my sign-off (unit S22): the title, the summary,
+ *                    "Handed back:" and its artifacts' chips; who did it; when it came for review.
+ *                    Pressing it opens the review box: sign it off, or send it back.
+ *     Sent back      a task I sent that came back: the title, the reason; the person who sent it
+ *                    back; when. Pressing it opens the box to revise it.
+ *   Stopped or failed
+ *     Stopped        a run of mine that waits for me: has a question, needs a permission or an
+ *                    artifact, was stopped by me, or its sender wants changes ("Has a question: …",
+ *                    "Needs a permission before it can go on.", "Needs an artifact: a file.",
+ *                    "Stopped by you.", "<Name> wants changes: …"); the task's sender; since when.
+ *     Failed         a run of mine that failed: the error. Pressing either opens the run.
+ * Every row's tile shows its state and nothing else. A column with nothing in it says so in one dim
+ * line.
  *
  * Passing it on (unit S13): a New card can be picked up with the mouse. While it is dragged the
  * bar says "pass to" and shows the faces of everyone who may get it; dropping it on one passes it
@@ -160,34 +165,16 @@ function QuickLine({ onAdd }: QuickProps) {
   );
 }
 
+/** A New row's second line, its Definition of Done, and the artifacts it asks for. */
 function InboxDetails({ task }: { task: Task }) {
-  const asked = proofChips.filter((chip) => task.done.proofs.includes(chip.kind));
-  const files = task.files.length;
   return (
     <span className="sub">
-      <span className="two" title={task.done.text}>
-        {task.done.text}
-      </span>
-      {(asked.length > 0 || files > 0) && (
-        <span className="evidence">
-          {asked.map((chip) => (
-            <Chip key={chip.kind} tone="sky" label={chip.label}>
-              <ProofInside chip={chip} />
-            </Chip>
-          ))}
-          {files > 0 && (
-            <span
-              className="clip"
-              role="img"
-              title={files === 1 ? "1 attachment" : `${files} attachments`}
-              aria-label={files === 1 ? "1 attachment" : `${files} attachments`}
-            >
-              <I of={IconPaperclip} />
-              {files}
-            </span>
-          )}
+      {task.done.text && (
+        <span className="two" title={task.done.text}>
+          {task.done.text}
         </span>
       )}
+      <Requested kinds={task.done.proofs} />
     </span>
   );
 }
@@ -203,22 +190,27 @@ type CardProps = {
   lifted: boolean;
 };
 
-/** A row's last three columns: the person, the day and time, the chevron. */
+/** At a row's right: the person (and who passed it on), the day and time; then the chevron. */
 function Tail({
   person,
   at,
+  label,
   children,
 }: {
   person: Person | null;
   at: string;
+  /** What the time is: when it reached me, or since when a run waits. */
+  label: string;
   children?: ReactNode;
 }) {
   return (
     <>
-      <Who person={person}>{children}</Who>
-      <time className="ago" dateTime={at}>
-        {when(at)}
-      </time>
+      <span className="side">
+        <Who person={person}>{children}</Who>
+        <time className="ago" dateTime={at} title={`${label} ${when(at)}`}>
+          {when(at)}
+        </time>
+      </span>
       <I of={IconChevronRight} className="row-arrow" />
     </>
   );
@@ -244,38 +236,42 @@ function InboxCard({ task, received, onOpen, onLift, onDrop, lifted }: CardProps
       onDragStart={onLift ? lift : undefined}
       onDragEnd={onDrop}
     >
-      <NewTile />
+      <Tile kind="new" />
       <span className="lines">
         <span className="title" title={task.title}>
           {task.title}
         </span>
         <InboxDetails task={task} />
       </span>
-      <Tail person={sender} at={received}>
+      <Tail person={sender} at={received} label="Received">
         <Passed via={task.via} />
       </Tail>
     </button>
   );
 }
 
-/** A row's title and, under it, one line of what matters. */
-function Lines({ title, line }: { title: string; line: string }) {
+/** A row's title and, under it, one line of what matters, and anything more under that. */
+function Lines({ title, line, children }: { title: string; line: string; children?: ReactNode }) {
   return (
     <span className="lines">
       <span className="title" title={title}>
         {title}
       </span>
       <span className="sub">
-        <span className="two" title={line || undefined}>
-          {line}
-        </span>
+        {line && (
+          <span className="two" title={line}>
+            {line}
+          </span>
+        )}
+        {children}
       </span>
     </span>
   );
 }
 
-/** A Paused or failed row: a run of mine that waits for me. Pressing it opens the run. */
-function RunRow({ run, since }: { run: Run; since: string }) {
+/** A Stopped or Failed row: a run of mine that waits for me. Pressing it opens the run. */
+function RunRow({ item }: { item: RunItem }) {
+  const { run, task, since } = item;
   const me = useDesk((desk) => desk.state?.me?.id);
   const sender = you(usePerson(run.from), me);
   return (
@@ -285,9 +281,9 @@ function RunRow({ run, since }: { run: Run; since: string }) {
       data-run={run.id}
       onClick={() => openRun(run.id)}
     >
-      <RunTile run={run} />
-      <Lines title={run.title} line={runLine(run)} />
-      <Tail person={sender} at={since} />
+      <Tile kind={item.group} />
+      <Lines title={run.title} line={runLine(run, task)} />
+      <Tail person={sender} at={since} label="Since" />
     </button>
   );
 }
@@ -304,42 +300,40 @@ function BackRow({ task, by, since, onOpen }: BackRowProps) {
   const person = usePerson(by);
   return (
     <button type="button" className="task card sticker press" data-task={task.id} onClick={onOpen}>
-      <SentBackTile />
+      <Tile kind="sent-back" />
       <Lines title={task.title} line={reasonOf(task)} />
-      <Tail person={person} at={since} />
+      <Tail person={person} at={since} label="Sent back" />
     </button>
   );
 }
 
-/** A To review row (unit S22): work done on a task I sent. Pressing it opens the review box. */
+/**
+ * A Review row (unit S22): work done on a task I sent, with what came back ("Handed back:", unit
+ * S26). Pressing it opens the review box.
+ */
 function ReviewRow({ task, by, since, onOpen }: BackRowProps) {
   const person = usePerson(by);
   return (
     <button type="button" className="task card sticker press" data-task={task.id} onClick={onOpen}>
-      <ReviewTile />
-      <Lines title={task.title} line={task.result?.summary ?? ""} />
-      <Tail person={person} at={since} />
+      <Tile kind="review" />
+      <Lines title={task.title} line={task.result?.summary ?? ""}>
+        <HandedBack proofs={task.result?.proofs ?? []} />
+      </Lines>
+      <Tail person={person} at={since} label="Received" />
     </button>
   );
 }
 
-/** A group's head line: its name and count, then the names of the columns. */
-function GroupHead({ name, count, at }: { name: string; count: number; at: string }) {
+/** A group's head line: its name and its count. */
+function GroupHead({ name, count }: { name: string; count: number }) {
   return (
-    <div className="queue-head">
-      <h2 className="group-name">
-        <span>{name}</span>
-        <span className="count">{count}</span>
-      </h2>
-      <span className="column" aria-hidden="true">
-        From
-      </span>
-      <span className="column" aria-hidden="true">
-        {at}
-      </span>
-    </div>
+    <h3 className="queue-head">
+      <span>{name}</span>
+      <span className="count">{count}</span>
+    </h3>
   );
 }
+
 type PassToProps = {
   people: Person[];
   /** The one under the dragged card, or null. */
@@ -408,14 +402,6 @@ function PassTo({ people, over, onOver, onPass }: PassToProps) {
   );
 }
 
-/** The third column's name in each group. */
-const columnOf: Record<TodoItem["group"], string> = {
-  new: "Received",
-  paused: "Since",
-  review: "Received",
-  "sent-back": "Received",
-};
-
 export function Inbox() {
   const set = useTodo();
   const me = useDesk((desk) => desk.state?.me?.id);
@@ -433,12 +419,8 @@ export function Inbox() {
   const [added, setAdded] = useState<string | null>(null);
   const panel = useRef<HTMLDivElement>(null);
   const fresh = set.new.filter((item) => !leaving.includes(item.task.id));
-  const groups = TODO_GROUPS.map(({ group, name }) => ({
-    group,
-    name,
-    items: group === "new" ? fresh : (set[group] as TodoItem[]),
-  })).filter((group) => group.items.length > 0);
-  const count = groups.reduce((sum, group) => sum + group.items.length, 0);
+  const columns = todoColumns({ ...set, new: fresh });
+  const count = columns.reduce((sum, column) => sum + column.count, 0);
   // A task that leaves the inbox (run, sent back, passed on, withdrawn) closes its box; one sent
   // back to me closes its box once it is sent again or withdrawn.
   const open = fresh.find((item) => item.task.id === openId)?.task ?? null;
@@ -494,8 +476,8 @@ export function Inbox() {
   }, [added, fresh]);
 
   const row = (item: TodoItem) => {
-    if (item.group === "paused")
-      return <RunRow key={item.run.id} run={item.run} since={item.since} />;
+    if (item.group === "stopped" || item.group === "failed")
+      return <RunRow key={item.run.id} item={item} />;
     if (item.group === "review")
       return (
         <ReviewRow
@@ -522,6 +504,7 @@ export function Inbox() {
           }}
         />
       );
+    if (item.group !== "new") return null;
     const task = item.task;
     // A task of my own is passed on only with a Definition of Done.
     const anyone = passTargets(task, me, people).length > 0 && !doneMissing(task);
@@ -579,25 +562,23 @@ export function Inbox() {
       <QuickLine onAdd={addMine} />
       <div className="panel" ref={panel}>
         {refused && <Slip>{refused}</Slip>}
-        {count === 0 ? (
-          <div className="task empty">
-            <span className="none">No tasks</span>
-            <span className="hint">Tasks sent to you land here.</span>
-          </div>
-        ) : (
-          <div className="task-queue">
-            {groups.map((group) => (
-              <section key={group.group} className="queue-group" aria-label={group.name}>
-                <GroupHead
-                  name={group.name}
-                  count={group.items.length}
-                  at={columnOf[group.group]}
-                />
-                {group.items.map(row)}
-              </section>
-            ))}
-          </div>
-        )}
+        <div className="inbox-columns">
+          {columns.map((column) => (
+            <section key={column.column} className="task-queue" aria-label={column.name}>
+              <h2 className="queue-title">
+                <span>{column.name}</span>
+                <span className="count">{column.count}</span>
+              </h2>
+              {column.groups.map((group) => (
+                <section key={group.group} className="queue-group" aria-label={group.name}>
+                  <GroupHead name={group.name} count={group.items.length} />
+                  {group.items.map(row)}
+                </section>
+              ))}
+              {column.count === 0 && <p className="queue-none">{column.none}</p>}
+            </section>
+          ))}
+        </div>
       </div>
       {open && (
         <TaskBox

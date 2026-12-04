@@ -1,4 +1,4 @@
-import type { InputKind, Proof, Receipt, Usage } from "@spot/core";
+import { checked, type InputKind, type Proof, type Receipt, type Usage } from "@spot/core";
 import {
   IconArrowUp,
   IconCheck,
@@ -16,7 +16,7 @@ import { Badge, type BadgeKind } from "./Badge.tsx";
 import { Box } from "./Box.tsx";
 import { Face } from "./Face.tsx";
 import { I } from "./Icon.tsx";
-import { proofChip, proofChips } from "./Proofs.tsx";
+import { proofChip, proofChips, proofWords } from "./Proofs.tsx";
 import { Slip } from "./Slip.tsx";
 
 /*
@@ -98,14 +98,21 @@ function runLines(bill: Bill): ReceiptLine[] {
   return lines;
 }
 
-/** One line for each kind of artifact given, in the chips' order: held when any of it held. */
-export function proofLines(proofs: Proof[]): { kind: Proof["kind"]; ok: boolean }[] {
+/**
+ * One line for each kind of artifact given, in the chips' order: held when any of it held, with
+ * the words of its chip ("Email · sent to Dana" for an email that holds, unit S26).
+ */
+export function proofLines(proofs: Proof[]): { kind: Proof["kind"]; ok: boolean; words: string }[] {
   return proofChips
     .filter((chip) => proofs.some((proof) => proof.kind === chip.kind))
-    .map((chip) => ({
-      kind: chip.kind,
-      ok: proofs.some((proof) => proof.kind === chip.kind && proof.ok),
-    }));
+    .map((chip) => {
+      const held = proofs.find((proof) => proof.kind === chip.kind && proof.ok);
+      return {
+        kind: chip.kind,
+        ok: held !== undefined,
+        words: held ? proofWords(held) : chip.words,
+      };
+    });
 }
 
 /** The files handed back: their ids and names. */
@@ -259,21 +266,26 @@ export function Numbers({ bill, badge = null, note = null }: NumbersProps) {
         {(proofs.length > 0 || files.length > 0) && <div className="rule" />}
         {proofs.map((proof) => {
           const chip = proofChip(proof.kind);
-          const said = `${chip.label}: ${proof.ok ? "held" : "did not hold"}`;
+          const said = `${proof.words}: ${proof.ok ? "held" : "did not hold"}`;
           return (
             <div key={proof.kind} className="line proof">
-              <span className="k">
+              <span className="k" title={proof.words}>
                 <I of={chip.icon} />
-                {chip.label}
+                <span className="words">{proof.words}</span>
               </span>
-              <span
-                className={proof.ok ? "v held" : "v unheld"}
-                role="img"
-                aria-label={said}
-                title={said}
-              >
-                <I of={proof.ok ? IconCheck : IconX} />
-              </span>
+              {proof.ok && !checked(proof.kind) ? (
+                // An email: Spot does not check it (unit S26).
+                <span className="v not-checked">not checked</span>
+              ) : (
+                <span
+                  className={proof.ok ? "v held" : "v unheld"}
+                  role="img"
+                  aria-label={said}
+                  title={said}
+                >
+                  <I of={proof.ok ? IconCheck : IconX} />
+                </span>
+              )}
             </div>
           );
         })}

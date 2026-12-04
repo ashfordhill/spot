@@ -1,6 +1,7 @@
 import { noUsage, type Task, TaskStatus } from "@spot/core";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
+import { Inbox } from "../inbox/Inbox.tsx";
 import { useDesk } from "../store.ts";
 import { ash, bob, fakeDesk, lady, resetDesk, result, task } from "../testing.ts";
 import { Sent, sentLanes, sentLine, sentTime } from "./Sent.tsx";
@@ -20,8 +21,8 @@ const titlesIn = (lane: HTMLElement) =>
 const ended = (minute: number) =>
   result({ endedAt: new Date(Date.UTC(2026, 11, 3, 12, minute)).toISOString() });
 
-describe("Sent's lanes (units S21, S22: Todo, Waiting, Running, Done)", () => {
-  it("put each status in its lane: sent back in Todo; failed and stopped in Waiting; Done holds done alone", () => {
+describe("Sent's lanes (unit S26: Waiting, Running, Done; what needs me is in the inbox)", () => {
+  it("put each status in its lane: not started, stopped and failed in Waiting; Done holds done alone", () => {
     // Newest first, as the store holds them.
     const sent = [
       mine("done, newest", { status: "done", result: ended(10) }),
@@ -29,61 +30,47 @@ describe("Sent's lanes (units S21, S22: Todo, Waiting, Running, Done)", () => {
       mine("stopped", { status: "stopped", result: ended(30) }),
       rejected("sent back", "Which bucket?"),
       mine("running", { status: "running" }),
+      mine("asks", { status: "running", needs: "input" }),
       mine("failed", { status: "failed" }),
       mine("withdrawn", { status: "withdrawn" }),
       mine("done, oldest", { status: "done", result: ended(5) }),
     ];
-    const lanes = sentLanes(sent, ash.id);
+    const lanes = sentLanes(sent);
     expect(lanes.map((lane) => [lane.name, lane.items.map((t) => t.title)])).toEqual([
-      ["Todo", ["sent back"]],
-      ["Waiting", ["waiting", "stopped", "failed"]],
+      ["Waiting", ["waiting", "stopped", "asks", "failed"]],
       ["Running", ["running"]],
       ["Done", ["done, newest", "done, oldest"]],
     ]);
-    expect(lanes.map((lane) => lane.spot)).toEqual([true, false, false, false]);
-    expect(lanes[0]?.groups?.map((group) => [group.name, group.items.length])).toEqual([
-      ["To review", 0],
-      ["Sent back", 1],
-    ]);
   });
 
-  it("put work done for my review in Todo, under To review, before what was sent back (unit S22)", () => {
-    const at = (minute: number) => new Date(Date.UTC(2026, 11, 3, 12, minute)).toISOString();
-    const done = (title: string, minute: number) =>
-      mine(title, {
-        status: "in-review",
-        review: true,
-        result: ended(minute),
-        events: [{ at: at(minute), by: bob.id, kind: "done", text: "" }],
-      });
-    const lanes = sentLanes(
-      [done("reviewed later", 20), rejected("sent back", "Which?"), done("reviewed first", 10)],
-      ash.id,
-    );
-    expect(lanes[0]?.groups?.map((group) => [group.name, group.items.map((t) => t.title)])).toEqual(
-      [
-        ["To review", ["reviewed first", "reviewed later"]],
-        ["Sent back", ["sent back"]],
-      ],
-    );
-    expect(lanes.slice(1).flatMap((lane) => lane.items)).toEqual([]);
+  it("leave out work done for my review and a task sent back to me: they are the inbox's", () => {
+    const review = mine("for review", { status: "in-review", review: true, result: ended(20) });
+    const lanes = sentLanes([review, rejected("sent back", "Which?")]);
+    expect(lanes.flatMap((lane) => lane.items)).toEqual([]);
   });
 
   it("put each status in one lane or none", () => {
     for (const status of TaskStatus.options) {
       const one = status === "rejected" ? rejected("it", "Why?") : mine("it", { status });
-      const holding = sentLanes([one], ash.id).filter((lane) => lane.items.length > 0);
+      const holding = sentLanes([one]).filter((lane) => lane.items.length > 0);
       const lane = {
         waiting: "Waiting",
         running: "Running",
-        "in-review": "Todo",
+        "in-review": null,
         done: "Done",
         failed: "Waiting",
         stopped: "Waiting",
-        rejected: "Todo",
+        rejected: null,
         withdrawn: null,
       }[status];
       expect([status, holding.map((one) => one.name)]).toEqual([status, lane ? [lane] : []]);
+    }
+  });
+
+  it("move a task from Running to Waiting while the other person's run waits for them", () => {
+    for (const needs of ["input", "permission", "proof"] as const) {
+      const lanes = sentLanes([mine("it", { status: "running", needs })]);
+      expect(lanes.map((lane) => lane.items.length)).toEqual([1, 0, 0]);
     }
   });
 });
@@ -130,7 +117,6 @@ describe("a sent card's time (unit S21)", () => {
           mine("Broken", { status: "failed", result: result({ usage }) }),
           mine("Halted", { status: "stopped", result: result({ usage }) }),
           mine("Waits", { status: "waiting" }),
-          rejected("Back", "Which one?"),
         ],
       }),
     );
@@ -141,12 +127,12 @@ describe("a sent card's time (unit S21)", () => {
     expect(factsOf("Going")).toHaveLength(1);
     expect(card("Going").querySelector(".fact .clock")?.textContent).toMatch(/^03:0[1-5]$/);
     expect(factsOf("Shipped")).toContain("45 s");
-    for (const title of ["Broken", "Halted", "Waits", "Back"]) expect(factsOf(title)).toEqual([]);
+    for (const title of ["Broken", "Halted", "Waits"]) expect(factsOf(title)).toEqual([]);
   });
 });
 
-describe("a sent card's second line", () => {
-  it("says what matters for each status", () => {
+describe("a sent card's second line (unit S26)", () => {
+  it("says what matters for each status; why it waits with them, in their name", () => {
     const done = { text: "The thing is done.", proofs: [] };
     const ended = result({ costUsd: 0.4, model: null });
     const failedEvent = {
@@ -155,18 +141,30 @@ describe("a sent card's second line", () => {
       kind: "failed" as const,
       text: "The base image is not published yet.",
     };
+    const returned = {
+      at: "2026-12-02T10:07:00.000Z",
+      by: ash.id,
+      kind: "returned" as const,
+      text: "Name the flags.",
+    };
     const lines: [Task, string][] = [
-      [rejected("a", "Which bucket? There are three."), "Which bucket? There are three."],
       [mine("b", { status: "done", result: ended }), "Added GET /health."],
       [
         mine("c", { status: "failed", events: [failedEvent] }),
-        "The base image is not published yet.",
+        "Bob's run failed: The base image is not published yet.",
       ],
       [mine("d", { status: "waiting", done }), "The thing is done."],
       [mine("e", { status: "running", done }), "The thing is done."],
-      [mine("f", { status: "stopped", done }), "Stopped"],
+      [mine("f", { status: "stopped", done }), "Bob's run was stopped"],
+      [mine("g", { status: "running", needs: "input", done }), "Bob's run has a question"],
+      [mine("h", { status: "running", needs: "permission", done }), "Bob's run needs a permission"],
+      [mine("i", { status: "running", needs: "proof", done }), "Bob's run needs an artifact"],
+      [
+        mine("j", { status: "running", needs: "input", done, events: [returned] }),
+        "You asked Bob for changes: Name the flags.",
+      ],
     ];
-    for (const [sent, line] of lines) expect(sentLine(sent)).toBe(line);
+    for (const [sent, line] of lines) expect(sentLine(sent, "Bob")).toBe(line);
   });
 });
 
@@ -183,12 +181,12 @@ describe("Sent", () => {
     expect(screen.queryByRole("button", { name: "New task" })).toBeNull();
     expect(document.querySelector(".new")).toBeNull();
     expect(screen.getAllByRole("region").map((lane) => lane.getAttribute("aria-label"))).toEqual([
-      "Todo",
       "Waiting",
       "Running",
       "Done",
     ]);
-    expect(screen.getAllByText("No tasks")).toHaveLength(4);
+    expect(screen.getAllByText("No tasks")).toHaveLength(3);
+    expect(document.body.textContent).not.toMatch(/Todo|Paused/);
   });
 
   it("opens the task box for a new task from Send a task, with its heading", () => {
@@ -205,29 +203,20 @@ describe("Sent", () => {
     expect(heading.nextElementSibling?.querySelector('[role="radiogroup"]')).not.toBeNull();
   });
 
-  it("opens a sent-back card to revise it, and any other to look at it", () => {
-    fakeDesk({});
+  it("holds no task sent back to me and none for my review: those are in the inbox (unit S26)", () => {
     const back = rejected("Move the cron jobs", "Which queue?");
-    const waiting = mine("Audit the bucket rules");
-    act(() => useDesk.setState({ sent: [back, waiting] }));
+    const review = mine("Look at it", { status: "in-review", review: true, result: result() });
+    act(() => useDesk.setState({ sent: [back, review, mine("Audit the bucket rules")] }));
     render(<Sent />);
-    const lane = screen.getByRole("region", { name: "Todo" });
-    expect(lane.querySelector(".head .mark")).not.toBeNull();
-    // Under the "Sent back" head line, with the spot-back tile and the reason.
-    const group = within(lane).getByRole("region", { name: "Sent back" });
-    expect(group.querySelector(".group-head")?.textContent).toBe("Sent back1");
-    const card = within(group).getByRole("button", { name: /Move the cron jobs/ });
-    expect(card.querySelector(".state")?.getAttribute("aria-label")).toBe("sent back");
-    expect(card.querySelector(".state .spot-back")).not.toBeNull();
-    expect(card.querySelector(".two")?.textContent).toBe("Which queue?");
+    expect(screen.queryByRole("button", { name: /Move the cron jobs/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Look at it/ })).toBeNull();
+    expect(screen.getByRole("button", { name: /Audit the bucket rules/ })).toBeTruthy();
+  });
 
-    fireEvent.click(screen.getByRole("button", { name: /Move the cron jobs/ }));
-    const revise = screen.getByRole("dialog", { name: "Move the cron jobs" });
-    expect(revise.className).toContain("revise");
-    expect(within(revise).getByText("Which queue?")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Send again" })).toBeTruthy();
-    fireEvent.keyDown(document, { key: "Escape" });
-
+  it("opens a card to look at it", () => {
+    fakeDesk({});
+    act(() => useDesk.setState({ sent: [mine("Audit the bucket rules")] }));
+    render(<Sent />);
     fireEvent.click(screen.getByRole("button", { name: /Audit the bucket rules/ }));
     expect(screen.getByRole("dialog", { name: "Audit the bucket rules" }).className).toContain(
       "look",
@@ -260,11 +249,16 @@ describe("Sent", () => {
     expect(localStorage.getItem("spot.view.dashboard")).toBe("list");
   });
 
-  it("says on a running card's tile that its run needs its receiver, with no spot (S21; S23 fix)", () => {
+  it("moves a card from Running to Waiting while the other person's run waits for them: the awaiting tile, and why (unit S26)", () => {
     const running = mine("Speed up the search page", { status: "running", needs: null });
     act(() => useDesk.setState({ sent: [running] }));
     render(<Sent />);
-    expect(screen.getByRole("img", { name: "running" }).querySelector(".dot")).toBeNull();
+    const runningLane = () => screen.getByRole("region", { name: "Running" });
+    const waitingLane = () => screen.getByRole("region", { name: "Waiting" });
+    expect(titlesIn(runningLane())).toEqual(["Speed up the search page"]);
+    const tile = screen.getByRole("img", { name: "Running" });
+    expect(tile.className).toBe("state running");
+    expect(tile.querySelectorAll(".dots b")).toHaveLength(3);
 
     act(() =>
       useDesk.getState().putTask({
@@ -273,10 +267,23 @@ describe("Sent", () => {
         updatedAt: "2026-12-02T13:00:00.000Z",
       }),
     );
-    const tile = screen.getByRole("img", { name: "running: needs input" });
-    // The spot means "this needs you": the run needs its receiver, not me.
-    expect(tile.querySelector(".dot")).toBeNull();
-    expect(tile.querySelectorAll(".dots b")).toHaveLength(3);
+    expect(titlesIn(runningLane())).toEqual([]);
+    const card = within(waitingLane()).getByRole("button", { name: /Speed up the search page/ });
+    expect(card.querySelector(".state")?.getAttribute("aria-label")).toBe("Awaiting");
+    expect(card.querySelector(".state")?.className).toBe("state awaiting");
+    expect(card.querySelector(".two")?.textContent).toBe("Bob's run has a question");
+    // No clock while their run waits.
+    expect(card.querySelector(".clock")).toBeNull();
+
+    // Answered over there, it runs again.
+    act(() =>
+      useDesk.getState().putTask({
+        ...running,
+        needs: null,
+        updatedAt: "2026-12-02T13:05:00.000Z",
+      }),
+    );
+    expect(titlesIn(runningLane())).toEqual(["Speed up the search page"]);
   });
 
   it("closes the box of a task withdrawn", () => {
@@ -369,7 +376,7 @@ describe("a task passed on, on Sent", () => {
     ]);
   });
 
-  it("the box of a task sent back after it was passed on shows 'via' too (revise)", () => {
+  it("the box of a task sent back after it was passed on shows 'via' too (revise, from the inbox)", () => {
     const back = mine("Rewrite the importer", {
       to: bob.id,
       via: [lady.id],
@@ -377,7 +384,7 @@ describe("a task passed on, on Sent", () => {
       events: [{ at: "2026-12-02T10:05:00.000Z", by: bob.id, kind: "rejected", text: "Not mine." }],
     });
     act(() => useDesk.setState({ sent: [back] }));
-    render(<Sent />);
+    render(<Inbox />);
     fireEvent.click(screen.getByRole("button", { name: /Rewrite the importer/ }));
     const box = screen.getByRole("dialog", { name: "Rewrite the importer" });
     expect(box.className).toContain("revise");
@@ -415,14 +422,13 @@ describe("Sent's badges", () => {
           going,
           mine("Halted", { status: "stopped", result: result() }),
           mine("Broken", { status: "failed", result: result() }),
-          rejected("Back", "Which one?"),
         ],
       }),
     );
     render(<Sent />);
     expect(badgeOn("Shipped")?.getAttribute("aria-label")).toBe("Done");
     expect(badgeOn("Shipped")?.classList.contains("lands")).toBe(false);
-    for (const title of ["Going", "Halted", "Broken", "Back"]) expect(badgeOn(title)).toBeNull();
+    for (const title of ["Going", "Halted", "Broken"]) expect(badgeOn(title)).toBeNull();
     expect(document.querySelector(".badge.not-done, .badge.stopped")).toBeNull();
 
     act(() =>
@@ -439,17 +445,17 @@ describe("Sent's badges", () => {
     // The same on List's rows.
     fireEvent.click(screen.getByRole("button", { name: "List" }));
     expect(badgeOn("Shipped")?.className).toBe("badge done");
-    for (const title of ["Halted", "Broken", "Back"]) expect(badgeOn(title)).toBeNull();
+    for (const title of ["Halted", "Broken"]) expect(badgeOn(title)).toBeNull();
   });
 });
 
-describe("a run failed or stopped over there, on Sent (unit S21)", () => {
+describe("a run failed or stopped over there, on Sent (units S21, S26)", () => {
   beforeEach(() => {
     resetDesk(ash);
     localStorage.clear();
   });
 
-  it("waits with its receiver: the failed tile and the error, or the stopped tile", () => {
+  it("waits with its receiver: the failed tile and why in their name, or the awaiting tile", () => {
     const failed = mine("Broken", {
       status: "failed",
       events: [
@@ -463,10 +469,12 @@ describe("a run failed or stopped over there, on Sent (unit S21)", () => {
     const lane = screen.getByRole("region", { name: "Waiting" });
     expect(titlesIn(lane)).toEqual(["Broken", "Halted", "Waits"]);
     const broken = within(lane).getByRole("button", { name: /Broken/ });
-    expect(broken.querySelector(".state")?.getAttribute("aria-label")).toBe("failed");
-    expect(broken.querySelector(".two")?.textContent).toBe("No such bucket.");
+    expect(broken.querySelector(".state")?.getAttribute("aria-label")).toBe("Failed");
+    expect(broken.querySelector(".two")?.textContent).toBe("Bob's run failed: No such bucket.");
     const halted = within(lane).getByRole("button", { name: /Halted/ });
-    expect(halted.querySelector(".state")?.getAttribute("aria-label")).toBe("stopped");
-    expect(halted.querySelector(".two")?.textContent).toBe("Stopped");
+    expect(halted.querySelector(".state")?.getAttribute("aria-label")).toBe("Awaiting");
+    expect(halted.querySelector(".two")?.textContent).toBe("Bob's run was stopped");
+    const waits = within(lane).getByRole("button", { name: /Waits/ });
+    expect(waits.querySelector(".state")?.getAttribute("aria-label")).toBe("Awaiting");
   });
 });

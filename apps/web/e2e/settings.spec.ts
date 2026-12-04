@@ -74,7 +74,7 @@ test("Tally: added by its path, its tile and screen; a task run shows on it; swi
   const title = "Count the plugin tasks";
   await compose(ash, { to: "Bob", title, done: "They are counted." });
   await run(bob, title);
-  await expect(card(ash, title).getByRole("img", { name: "done", exact: true })).toBeVisible();
+  await expect(card(ash, title).locator(".state")).toHaveAttribute("aria-label", "Done");
 
   await tile.click();
   await expect(bob).toHaveURL(/#\/plugin\/tally$/);
@@ -156,7 +156,7 @@ test("the permission chosen in Settings is on the chip of a task box opened afte
   await chooseFolder(ash, box);
   await box.getByRole("button", { name: "Run" }).click();
   await expect(box).toBeHidden();
-  await expect(ash.locator(".task.empty").getByText("No tasks")).toBeVisible();
+  await expect(ash.getByRole("region", { name: "Requests" }).locator(".queue-none")).toBeVisible();
 
   // Back to edits, for the tests after this one.
   await rail(ash).getByRole("link", { name: "Settings" }).click();

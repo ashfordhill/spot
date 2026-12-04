@@ -132,11 +132,11 @@ export async function buildDesk(options: DeskOptions): Promise<FastifyInstance> 
   // ── what the screens are told ─────────────────────────────────────────────
 
   /**
-   * The todo set (unit S21) counted: the whole of it for the rail's spot, its "Paused or failed"
-   * group, and the tasks I sent that came back to me (To review and Sent back, unit S22).
+   * The todo set (unit S21) counted: everything in the Inbox, both columns (unit S26: only the
+   * Inbox has a count; nothing else needs me).
    */
   const signalsOf = (me: string): Signals => {
-    if (!config) return { inbox: 0, dashboard: 0, sent: 0 };
+    if (!config) return { inbox: 0 };
     const set = todo({
       me,
       tasks: mirror.tasks(),
@@ -144,11 +144,7 @@ export async function buildDesk(options: DeskOptions): Promise<FastifyInstance> 
       handled: store.handled().map((record) => record.taskId),
       complete: mirror.connected,
     });
-    return {
-      inbox: todoCount(set),
-      dashboard: set.paused.length,
-      sent: set.review.length + set["sent-back"].length,
-    };
+    return { inbox: todoCount(set) };
   };
 
   const state = (): DeskState => {
