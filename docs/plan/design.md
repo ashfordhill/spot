@@ -244,6 +244,11 @@ Home folder: `SPOT_HUB_HOME`, default `~/.spot-hub`. Port `SPOT_HUB_PORT`, defau
 Invite: one code for the whole hub. `SPOT_INVITE` if set, otherwise made on first start, kept in
 `hub.json` and printed when the hub starts.
 
+Seed mode (unit S23): started with `SPOT_SEED=1`, which only `pnpm demo` sets, the hub takes a
+request's `x-spot-at: <ISO time>` header as "now" for whatever that request stamps (a person's
+joining, a task's times, its events, a file); a time that is not one is a 400. Without seed mode
+the header is ignored. It exists so the demo's examples have a believable history.
+
 Tables: `people(id, name, name_key UNIQUE, avatar, token_hash, joined_at)`,
 `tasks(id, from_id, to_id, status, body, updated_at)` where `body` is the whole task as JSON, and
 `files(id, name, size, mime, by_id, created_at)`.
@@ -445,7 +450,10 @@ requests from `<SPOT_HOME>/fake-pr-state`). Details are in the brief for unit S3
 `[hold]` (S10), are in `docs/guide.md`. A mark may also be given as the run's model
 (`"model": "hold"`), leaving the prompt as written (S11); its summary is The Definition of Done's
 text. Several marks give one to each turn, in the order written, then the turns are done (S17:
-`[ask] [fail] [deny]`, or the model `"ask,fail,deny"`).
+`[ask] [fail] [deny]`, or the model `"ask,fail,deny"`). A mark may give its words (S23):
+`[ask: …]`, `[deny: Tool input]`, `[fail: …]`, and for the done turn `[summary: …]`, `[file: …]`
+(the name of the file handed back) and `[link: …]`; as the model they are written as in a prompt
+(`"[ask: …] [file: notes.md]"`). Its model is `demo-1` (S23: "fake" no longer shows on a receipt).
 
 The scripted agent has two ways (S18), `fakeAgent({ acted })`:
 
@@ -501,6 +509,15 @@ Where the tokens come from, as seen with the real commands on 2026-12-03:
 - Codex (0.173.0): `turn.completed` has `usage` with `input_tokens` (the cached ones are part of
   it) and `output_tokens`, the thread's totals, carried over a resume. Codex gives no cost.
 - The scripted agent: 1200 in and 300 out for each turn.
+
+Pretend figures (unit S23, seed mode only: a desk started with `SPOT_SEED=1`): `execute` may carry
+`pretend: { workMs, tokensIn, tokensOut, costUsd }` for the scripted agent (400 for any other
+agent, or without seed mode), and `x-spot-at` gives each move its time. Such a run keeps its own
+clock (`RunMemo.seed`): each turn begins at the time its request gave (or when the turn before
+ended, if later); the pretend turns share the pretend work by their lines, and each one's lines,
+and the messages said during it, are spread evenly over its share, the last at its end; a stop
+ends its turn when it was given. Its `workMs`, tokens and cost are the pretend figures, plus what
+any later turn given for real measures. The hub is told each move at the run's own times.
 
 ### What the agent is told
 
@@ -619,7 +636,11 @@ question. Later questions resume the same session. The transcript is kept in `as
 ## 8. The screens
 
 Follow `design/mockup.html` for the current screen examples and `design/tokens.css` for the
-palette and typography. The app's routes are `#/inbox`, `#/dashboard`, `#/run/<id>`, `#/sent`,
+palette and typography. Where each state of a task shows, from both people's sides (screen, lane,
+inbox group, tile, badge, time, what pressing opens, what each can do next), what lights the spot
+and what the receipt holds: [the rules on one page](../rules.md) (unit S23). The functions that say
+where a state belongs are `@spot/core`'s (`packages/core/src/places.ts` and `todo.ts`): the
+screens and the demo's examples' test both use them. The app's routes are `#/inbox`, `#/dashboard`, `#/run/<id>`, `#/sent`,
 `#/settings` and `#/plugin/<id>`. It opens on `#/inbox`, or on `#/settings` when the desk has
 not joined a hub.
 
@@ -1127,32 +1148,28 @@ view reads.
 - `pnpm hub`: the hub. `pnpm desk`: a desk. `pnpm dev`: hub, desk and the Vite server (4520,
   passing `/api`, `/plugins` and `/spot-client.js` on to the desk).
 - `pnpm demo`: builds the web app, then starts one hub and two desks with homes under
-  `.spot-dev/` (ports 4500, 4510, 4511), joined as Ash and Bob. Each start begins from fresh homes
-  (it deletes `.spot-dev/hub`, `ash` and `bob`, nothing else) and fills them with examples
-  (`tools/examples.mjs`): Priya and Mo join the hub; Ash has tasks waiting (one, "Bump the SDK to
-  4.2", Mo sent to Priya and Priya passed on to Ash, so "via" shows from the start), a run in every state
-  and Sent in every status; Bob has runs, Sent and a task waiting. The examples run with the
-  scripted agent (`SPOT_SCRIPTED_AGENT=1`) in small projects in `.spot-dev/work/`, and nothing goes
-  outside 127.0.0.1; each desk's own agent stays Claude Code, so a task the person runs uses the
+  `.spot-dev/` (ports 4500, 4510, 4511), joined as Ash and Bob, all three in seed mode
+  (`SPOT_SEED=1`, sections 5 and 7). Each start begins from fresh homes (it deletes
+  `.spot-dev/hub`, `ash` and `bob`, nothing else) and fills them with examples
+  (`tools/examples.mjs`, rewritten in S23): one small shop with three repositories (`shop-web`,
+  `billing`, `feed-service`, small projects in `.spot-dev/work/`, saved as both desks' folders) and
+  four people, Ash (backend), Bob (frontend), Priya (data and payments) and Mo (operations); Priya
+  and Mo join the hub directly. The tasks are the small things a team asks for in chat: every
+  prompt names its folder, every Definition of Done can be checked, and the texts the brief gives
+  (a question, a refusal, an error, a summary, a file's name, a link) are said word for word, given
+  to the scripted agent as marks with words in the run's model (section 7). Each request gives its
+  own time: the history is spread over the two working days before the demo, in working hours, in
+  order, and the tasks that wait arrived this morning; each run has pretend figures. Every group
+  of the inbox and every lane of both boards holds something on both desks. The two held runs
+  start when the demo starts, so their clocks count from then. Nothing goes outside 127.0.0.1:
+  links are on the made-up hosts `shop-web.example.test` and `git.example.test`, never fetched, and
+  no example that runs asks for a pull request. Both desks' scripted agent acts
+  (`SPOT_SCRIPTED_ACTING=1`); the seeding drives the routes at 20 ms a line, then gives both desks
+  back their 350 ms. Each desk's own agent stays Claude Code, so a task the person runs uses the
   real agent. `--keep` keeps the last homes and adds nothing; `--empty` starts fresh with nothing
-  in them; `--fake` makes the scripted agent each desk's agent. Since S11 Bob's desk holds every
-  state too (a run in each state, Sent in each status), both desks have the three work folders
-  saved, and the examples' prompts carry no mark (it goes as the run's model). Since S16 each
-  desk's person has also sent one task back and passed one on (Ash passes Mo's "Update the status
-  page copy" to Priya; Bob passes Priya's "Find why the login page is slow" to Mo), so both cards
-  show in the Dashboard's "Done" from the start.
-  Since S18 both desks' scripted agent acts (`SPOT_SCRIPTED_ACTING=1`, section 7), and each desk
-  has three done runs: one straight through, one with a file handed back (Ash's), and one whose
-  receipt has the full trail (the prompt run with two sentences added, a question answered, one
-  thing said while it worked, a refused push allowed: Ash's "Add rate limits to the feed API" from
-  Bob, Bob's "Retry the failed webhooks" from Ash). The failed run was told one thing first. The
-  seeding drives the desks' API as a person would, at 20 ms a line (`PUT /api/agents/fake/delay`),
-  then gives both desks back their 350 ms.
-  Since S19 each desk's person has given themselves three tasks: "Reply to Dana about the staging
-  outage" (a title alone) and "Re-run the load test after the cache fix" (with a prompt) wait last
-  in the inbox, with no Definition of Done, and "Merge the hotfix branch" was done by hand, with the
-  link https://git.example.test/shop-web/pull/482 as its artifact (made up, never fetched), so a
-  "by hand" card is in the Dashboard's "Done".
+  in them; `--fake` makes the scripted agent each desk's agent. A test
+  (`apps/desk/src/examples.test.ts`) makes the examples on the test ports and checks them against
+  the rules with the app's own placement functions.
 - Tests (`pnpm test:e2e`) start a hub and two desks of their own (not the demo) on ports 4501,
   4512 and 4513 with temporary homes and the scripted agent.
 
@@ -1555,3 +1572,34 @@ What was done (sections 2 and 4 to 8 say the whole of it):
   "returned ×2".
 - The mock: the switch (25), the In review lane (20), To review (18), the artifact row (31) and the
   review box (50, new), in both themes.
+
+### The rules on one page, and demo tasks that follow them, 2026-12-04 (unit S23)
+
+The owner, late on 2026-12-03 (their words):
+
+> "Some of these examples don't make sense, maybe try to do better demo tasks."
+> "Also not sure why 'Not done' is marked for a todo item in the dummy data. really need to have
+> better dummy data that follows the rules. let me know if any rules are unclear or I need to
+> decide"
+
+What was done:
+
+- `docs/rules.md`: for each state, from both sides, where it shows, its tile, badge and time, what
+  pressing opens and what each person can do next; the spot, artifacts, review, a task for myself,
+  the receipt; and "Not decided". Linked from the guide and section 8.
+- Where each state belongs is `@spot/core`'s (`places.ts`: the boards' lanes, badges and times),
+  used by the screens and by the examples' test.
+- Fixed where the code and the S21 brief disagreed: a sent task whose run waits for its receiver
+  shows no clock (the run is not running), and its tile has no spot (the spot is "this needs you").
+- Seed mode (`SPOT_SEED=1`, only `pnpm demo`): `x-spot-at` gives a request's time at the hub and
+  the desks; `pretend` figures for a scripted run, its lines and inputs spread between its start
+  and end (sections 5 and 7).
+- The scripted agent's marks may give their words; its model is `demo-1`.
+- `tools/examples.mjs` rewritten: a shop's two working days, the 24 examples of the brief on Ash's
+  desk and Bob's side of them, plus Ash's "Add a dark mode to the docs site", Bob's own "Ask Mo
+  for the new staging URL" and Priya's "Show the refund status on the order page" (needs input).
+- `apps/desk/src/examples.test.ts`: the examples made on the test ports in seed mode and checked
+  against the rules: the counts, each thing's place, badges, clocks and times, artifacts, review,
+  who can read what, the receipts' inputs in order, and no "[", "fake", "scripted" or "lorem".
+- Read as the owner will: a runbook is a document; a message that says what is wrong is fixed, not
+  repeated as done; a run that fails in its own words counts no tests first.

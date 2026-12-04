@@ -37,31 +37,22 @@ Open both addresses (two windows side by side). Ctrl+C stops all three.
 the repository (Git leaves it out): `hub/` is the hub's home, `ash/` and `bob/` the desks'. Each
 start deletes those three folders (nothing else in `.spot-dev/`), starts everything again and
 fills it with examples (`tools/examples.mjs`), so there is something to look at without writing
-tasks first:
+tasks first.
 
-- Two more people, Priya and Mo, join the hub (they have no desk).
-- Ash's inbox: three tasks waiting, from Bob, Priya and Mo (one with an attachment). Mo's, "Bump
-  the SDK to 4.2", went to Priya first: Priya passed it on to Ash, so it shows "via Priya". Then two
-  of Ash's own, from "You": "Reply to Dana about the staging outage" (a title alone) and "Re-run
-  the load test after the cache fix" (with a prompt), neither with a Definition of Done yet.
-- Ash's Dashboard: a run in every state: needs input, needs a permission, waiting for an artifact,
-  running, done, done with a file handed back (its receipt has Ash's line to Mo), failed, stopped.
-  Two more are done: one that went straight through, and "Add rate limits to the feed API", whose
-  receipt has the full trail: the prompt run with two sentences added, a question answered, one
-  thing said while it worked and a refused push allowed. The failed run was told one thing first.
-- Ash's Sent: a task sent back with a reason, two waiting, one running, two done (one is Bob's full
-  trail, "Retry the failed webhooks"), one failed.
-- Bob's desk, every state too: one task waiting in the inbox, and the same two of Bob's own; a run
-  in every state on the
-  Dashboard, with a full trail of its own among the two done; on Sent a task sent back, one
-  waiting, two running (one needing Ash), two done (one is Ash's full trail), one failed, one
-  stopped.
-- On each Dashboard's "Done", a task that desk's person sent back and one they passed on: Ash sent
-  Bob's "Clean up the old feature flags" back and passed Mo's "Update the status page copy" to
-  Priya; Bob sent Ash's "Audit the S3 bucket rules" back and passed Priya's "Find why the login
-  page is slow" to Mo. And on each, "Merge the hotfix branch", a task of that person's own done by
-  hand, with the link https://git.example.test/shop-web/pull/482 as its artifact (made up, never
-  opened by Spot).
+**The demo's people and what to try first** (unit S23). A small shop with three repositories
+(`shop-web`, `billing`, `feed-service`): Ash (you, the first desk; backend: billing and
+feed-service), Bob (the second desk; frontend: shop-web), Priya (data and payments) and Mo
+(operations), who have no desk. Ash's inbox: five new tasks from this morning, five runs that
+wait for Ash, one to review, one sent back. Try first: answer "Rename the billing feature flags
+to the new scheme"; allow or refuse what "Backfill the currency column on orders" wants to run;
+sign off "Show the delivery estimate on the cart page"; open the receipt of "Write the release
+notes for 3.1" (Dashboard, Done: the full trail); in Bob's window, sign off "Add a health
+endpoint to feed-service". Both desks fill every place a task can be; [the rules](rules.md) say
+why each is where it is.
+
+**The demo's history is made, not real.** The hub and the desks are started in seed mode
+(`SPOT_SEED=1`, which only `pnpm demo` sets): the examples give each request its own time and each
+run made-up figures (worked time, tokens, cost), so the two days before the demo look lived in.
 
 The examples run with the scripted agent in three small projects made in `.spot-dev/work/`
 (`shop-web`, `billing`, `feed-service`), saved as both desks' folders; nothing is sent outside this
@@ -98,6 +89,9 @@ node tools/seed-demo.mjs --home /tmp/spot-look    # in a second terminal
 ```
 
 ### The screens
+
+Where each state shows, from both sides, what lights the spot and what the receipt holds:
+[the rules on one page](rules.md) (unit S23).
 
 Each screen begins with a small bar across the page: its name, and its controls at the right.
 What is under the bar fills the window, at any size.
@@ -357,6 +351,7 @@ Everyone who joins needs the invite code. Stop the hub with Ctrl+C.
 | `SPOT_HUB_PORT` | `4500` | The port. |
 | `SPOT_HUB_HOST` | `127.0.0.1` | The address to listen on. Use `0.0.0.0` to let other machines reach it. |
 | `SPOT_INVITE` | made on first start | The invite code. When it is not set, the hub makes one on first start and keeps it in `hub.json`. |
+| `SPOT_SEED` | unset | `1`: seed mode (unit S23), for the demo's examples alone: a request's `x-spot-at` header is the time of what it stamps. Only `pnpm demo` sets it. |
 
 To try a hub without touching `~/.spot-hub`, give it a folder of its own:
 
@@ -428,6 +423,7 @@ with Ctrl+C.
 | `SPOT_FAKE_AGENT` | unset | `1` adds the scripted agent and reads pull requests from `<SPOT_HOME>/fake-pr-state` instead of asking `gh` (below). |
 | `SPOT_FAKE_DELAY` | `30` (`350` acting) | The scripted agent's time between steps, in ms. |
 | `SPOT_SCRIPTED_ACTING` | unset | `1`: the scripted agent acts (its lines made from the task, 350 ms apart; unit S18). The demo sets it. |
+| `SPOT_SEED` | unset | `1`: seed mode (unit S23), for the demo's examples alone: a request's `x-spot-at` header is the time of what it does (passed on to the hub), and a run of the scripted agent may be started with pretend figures. Only `pnpm demo` sets it. |
 
 To try a desk without touching `~/.spot`, give it a folder of its own. Two desks on one machine
 need a port and a folder each:
@@ -636,6 +632,12 @@ model, part them with commas (`"model": "ask,fail,deny"`). Turns past the marks 
 | `[slow]` | says "Working…" for a while (200 steps of ten times the delay), then is done |
 | `[noproof]` | says it is done but hands back no artifact (waiting for an artifact) |
 | `[hold]` | says its two lines ("Looking at the task.", "Read README.md"), then never ends until the run is stopped; it says "Heard: …" for what it is told |
+
+A mark may give its words (unit S23; the demo's examples give their texts word for word this
+way): `[ask: the question]`, `[deny: Tool input]` (the tool refused), `[fail: why]`; and for the
+turn that is done, `[summary: what it did]`, `[file: the name of the file it hands back]`,
+`[link: the address it gives]`. As the model, write them as in a prompt:
+`"model": "[ask: Rename them there too?] [file: notes.md]"`. Its model is `demo-1`.
 
 `SPOT_FAKE_DELAY` is the time between its steps (30 ms). This is its plain way: short and fixed,
 for the tests.

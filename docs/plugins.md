@@ -134,6 +134,15 @@ noted; an empty body counts as none. Errors are `{ "error": string }`:
 
 Other answers from the hub (401, 413) are passed on as they came.
 
+**Seed mode** (unit S23) is for the demo's examples alone: a desk (and a hub) started with
+`SPOT_SEED=1`, which only `pnpm demo` sets. Then a request may carry the header
+`x-spot-at: <ISO time>`: the desk uses it as "now" for what that request does (a run's start and
+end, its inputs and log lines, and every move it passes on to the hub, which stamps the task with
+it); a time that is not one is a 400. And `execute` may carry `pretend: { workMs, tokensIn,
+tokensOut, costUsd }` for the scripted agent, recorded in place of what the run measures, with its
+log lines and inputs spread between its start and its end. Without seed mode the header is ignored
+and `pretend` is a 400. A plugin has no use for either.
+
 | Route | Body | Returns |
 | --- | --- | --- |
 | `GET /api/state` | | `{ me: Person \| null, hub: { url: string \| null, connected: boolean }, people: Person[], signals: { inbox, dashboard, sent }, handled: Handled[] }` |
@@ -156,7 +165,7 @@ Other answers from the hub (401, 413) are passed on as they came.
 | `GET /api/handled` | | `Handled[]`: the tasks I sent back, passed on or did by hand, newest first |
 | `POST /api/files?name=<name>` | raw bytes (any content type, at most 25 MB) | `FileRef`, from the hub |
 | `GET /api/files/:id` | | the bytes, with the hub's content type |
-| `POST /api/tasks/:id/execute` | `{ prompt, folder, agent?, model?, permission? }` | `Run`: the task runs (below) |
+| `POST /api/tasks/:id/execute` | `{ prompt, folder, agent?, model?, permission?, pretend? }` | `Run`: the task runs (below; `pretend` in seed mode only) |
 | `GET /api/runs` | | `Run[]`, newest first |
 | `GET /api/runs/:id` | | `Run` |
 | `GET /api/runs/:id/log?after=<seq>` | | `LogLine[]` with `seq` above `after` (default 0), in order |
