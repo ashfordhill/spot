@@ -255,6 +255,21 @@ describe("the acted way's later turns", () => {
     expect(next.end.finalText).toContain("SPOT: done");
   });
 
+  it("says what began the turn first, then what it is told meanwhile; its test count never goes down", async () => {
+    const agent = acted({ delayMs: 2 });
+    const first = await turn(agent, { model: "ask,deny" });
+    const session = agent.start(options({ prompt: "main", resume: first.id, model: "ask,deny" }));
+    session.send("Log each key that gets a 429.");
+    const lines = said(await collect(session));
+    expect(lines.slice(0, 2)).toEqual([
+      "text: Using main.",
+      "text: Noted: Log each key that gets a 429.",
+    ]);
+    const counts = lines.flatMap((line) => /^out: (\d+) passed$/.exec(line)?.[1] ?? []).map(Number);
+    expect(counts.length).toBeGreaterThan(1);
+    expect(counts).toEqual([...counts].sort((a, b) => a - b));
+  });
+
   it("after an answer, a [deny] that comes next is refused", async () => {
     const agent = acted();
     const first = await turn(agent, { model: "ask,deny" });

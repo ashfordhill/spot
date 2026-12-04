@@ -114,8 +114,9 @@ type Acting = {
   /** The tool refused at its last [deny], and the question of its last [ask]. */
   refused: Refusal | null;
   asked: QuestionKind | null;
-  /** Tests added so far (the check's count goes up by them). */
+  /** Tests added so far (the check's count goes up by them), and the most it has said pass. */
   extra: number;
+  passing: number;
   /** What it left out because it was refused, for its summary. */
   leftOut: string | null;
   handedBack: boolean;
@@ -300,25 +301,27 @@ export function fakeAgent(options: FakeOptions = {}): FakeAgent {
         let said = 0;
         try {
           /** Says one line, then waits; what it was told first is taken in. */
-          const emit = async function* (line: Step): AsyncGenerator<AgentEvent> {
-            yield* takeIn();
-            if (stopped) return;
-            yield line;
-            keep(acting, line);
+          /** Says one line, then waits. */
+          const one = async function* (line: Step): AsyncGenerator<AgentEvent> {
+            yield keep(acting, line);
             said += 1;
             await wait(delay());
+          };
+          /**
+           * Says one line; what it was told first is taken in, once the turn has said its first
+           * line (which answers what began the turn).
+           */
+          const emit = async function* (line: Step): AsyncGenerator<AgentEvent> {
+            if (said > 0) yield* takeIn();
+            if (stopped) return;
+            yield* one(line);
           };
           /** What it was told while it works: a question answered, a message carried out. */
           const takeIn = async function* (): AsyncGenerator<AgentEvent> {
             while (heard.length > 0 && !stopped) {
-              const message = heard.shift() ?? "";
-              const lines = told(acting, message);
-              for (const line of lines) {
+              for (const line of told(acting, heard.shift() ?? "")) {
                 if (stopped) return;
-                yield line;
-                keep(acting, line);
-                said += 1;
-                await wait(delay());
+                yield* one(line);
               }
             }
           };
@@ -488,14 +491,25 @@ function actingOf(start: StartOptions, ending: Ending | null): Acting {
     refused: null,
     asked: null,
     extra: 0,
+    passing: 0,
     leftOut: null,
     handedBack: false,
   };
 }
 
-/** Keeps what a line says it did: files read and changed, and where it is in the work. */
-function keep(acting: Acting, line: Step): void {
-  if (line.type !== "tool") return;
+/**
+ * Keeps what a line says it did (files read and changed, where it is in the work), and gives the
+ * line to say: a count of tests passing never goes down (the lines of a turn are made before what
+ * it is told meanwhile adds a test).
+ */
+function keep(acting: Acting, line: Step): Step {
+  const count = line.type === "out" ? /^(\d+) passed$/.exec(line.text) : null;
+  if (count) {
+    const passing = Math.max(Number(count[1]), acting.passing);
+    acting.passing = passing;
+    return { ...line, text: `${passing} passed` };
+  }
+  if (line.type !== "tool") return line;
   const [name = "", ...rest] = line.text.split(" ");
   const what = rest.join(" ");
   const shown = isAbsolute(what) ? basename(what) : what;
@@ -519,6 +533,7 @@ function keep(acting: Acting, line: Step): void {
   } else if (name === "Grep") {
     acting.stage = `looking for ${what}`;
   }
+  return line;
 }
 
 /** What it says when told something: an answer to a question, or the message carried out. */
