@@ -10,7 +10,8 @@
  * <home>), starts everything, and fills it with examples (tools/examples.mjs): tasks waiting, runs
  * in every state, tasks sent in every status, run by the scripted agent in the small projects of
  * <home>/work. --keep keeps the last homes as they are and adds nothing; --empty starts from fresh
- * homes with no examples. Both desks always have the scripted agent (SPOT_SCRIPTED_AGENT=1), but
+ * homes with no examples. Both desks always have the scripted agent (SPOT_SCRIPTED_AGENT=1), in its
+ * acted way (SPOT_SCRIPTED_ACTING=1: a run's log, chat and receipt worth reading; unit S18), but
  * their own agent stays Claude Code: a task you run uses the real agent. --fake makes the scripted
  * agent each desk's agent (SPOT_FAKE_AGENT=1: pull requests are read from <home>/<desk>/fake-pr-state).
  * It prints the two addresses, and Ctrl-C stops everything it started.
@@ -153,6 +154,8 @@ try {
         SPOT_HOME: person.home,
         SPOT_PORT: String(person.port),
         SPOT_SCRIPTED_AGENT: "1",
+        // The scripted agent acts like an agent at work (unit S18), with or without --fake.
+        SPOT_SCRIPTED_ACTING: "1",
         ...(values.fake ? { SPOT_FAKE_AGENT: "1" } : {}),
       },
       /^Spot desk on /,

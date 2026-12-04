@@ -8,12 +8,13 @@
  *   work            a folder holding shop-web, billing and feed-service: the runs' folders.
  *
  * Each desk holds every state. Ash ends with 3 tasks waiting in the inbox (one, "Bump the SDK to
- * 4.2", Mo sent to Priya and Priya passed on to Ash); 8 runs (needs input,
+ * 4.2", Mo sent to Priya and Priya passed on to Ash); 9 runs (needs input,
  * needs a permission, waiting for a proof, running, done, done with a file handed back and a note
- * to Mo on its receipt, failed, stopped); and on Sent one task sent back, two waiting, one running, one done and one failed. Bob
- * ends with 1 task waiting in the inbox; 7 runs (needs input, needs a permission, waiting for a
- * proof, running, done, failed, stopped); and on Sent one task sent back, one waiting, two running
- * (one needing Ash), one done, one failed and one stopped. Each desk's person has sent one task
+ * to Mo on its receipt, done with the full trail, failed, stopped); and on Sent one task sent back,
+ * two waiting, one running, two done and one failed. Bob
+ * ends with 1 task waiting in the inbox; 8 runs (needs input, needs a permission, waiting for a
+ * proof, running, done, done with the full trail, failed, stopped); and on Sent one task sent back,
+ * one waiting, two running (one needing Ash), two done, one failed and one stopped. Each desk's person has sent one task
  * back and passed one on (Ash "Clean up the old feature flags" and "Update the status page copy",
  * to Priya; Bob "Audit the S3 bucket rules" and "Find why the login page is slow", to Mo), so the
  * Dashboard's Done holds a "Sent back" and a "Forwarded to" card from the start (unit S16). Both
@@ -24,14 +25,48 @@
  * that tells the scripted agent how a run goes is given as the run's model, so every prompt reads
  * as it was written. Each state asked for is waited for (60 s at most); one that does not come
  * throws, saying which.
+ *
+ * The demo's scripted agent acts (unit S18: SPOT_SCRIPTED_ACTING=1), so the runs have logs and
+ * receipts worth reading, made by really driving each desk's API (say, permit, stop). Each desk has
+ * a done run that went straight through ("Add the health endpoint", "Bump the node image to 24"),
+ * one whose receipt shows a full trail (Ash: Bob's "Add rate limits to the feed API"; Bob: Ash's
+ * "Retry the failed webhooks"): the prompt run with two sentences added to it, a question answered,
+ * a word said while it ran and a refused tool allowed; and each failed run was told one thing before
+ * it failed. Its lines would come 350 ms apart: the seeding sets each desk's scripted agent to
+ * 20 ms (`PUT /api/agents/fake/delay`) for its own runs, slower for a moment where something is
+ * said while a run works, and gives the desks back their own pace when it ends.
  */
 import { join } from "node:path";
 import { call, until } from "./seed-lib.mjs";
 
 const WAIT = 60_000;
+/** The scripted agent's time between lines while the seeding runs its examples (ms). */
+const QUICK = 20;
+/** While something is said to a run as it works: time enough for it to be heard mid-turn. */
+const WATCHABLE = 300;
+
+/** The answer to each kind of question the scripted agent asks (acting.ts, `questionOf`). */
+export function answerTo(question) {
+  const branch = /a new branch called ([\w.-]+)\?/.exec(question ?? "")?.[1];
+  if (branch) return `a new branch called ${branch}`;
+  if (/behind a flag/.test(question ?? "")) return "no flag: replace it outright";
+  if (/Which of the two/.test(question ?? "")) return "the first one; the other is no longer used";
+  return "a changed test: it checks what we are replacing";
+}
 
 export async function seedExamples({ hubUrl, invite, ash, bob, work }) {
   const desks = { Ash: ash, Bob: bob };
+  /** Sets a desk's scripted agent's time between lines; null gives it back its own. */
+  const pace = (url, ms) => call(url, "/api/agents/fake/delay", { method: "PUT", body: { ms } });
+  for (const url of Object.values(desks)) await pace(url, QUICK);
+  try {
+    return await seedAll({ hubUrl, invite, ash, bob, work, desks, pace });
+  } finally {
+    for (const url of Object.values(desks)) await pace(url, null).catch(() => {});
+  }
+}
+
+async function seedAll({ hubUrl, invite, ash, bob, work, desks, pace }) {
   const me = {};
   for (const [name, url] of Object.entries(desks)) {
     me[name] = (await call(url, "/api/state")).me;
@@ -79,11 +114,11 @@ export async function seedExamples({ hubUrl, invite, ash, bob, work }) {
    * `who` runs the task with the scripted agent, in one of the work folders. The mark (ask, deny,
    * noproof, hold, fail; none: done) goes as the model, so the prompt stays as it was written.
    */
-  const execute = (who, task, where, mark = null, permission = "edits") =>
+  const execute = (who, task, where, mark = null, permission = "edits", prompt = task.prompt) =>
     call(desks[who], `/api/tasks/${task.id}/execute`, {
       method: "POST",
       body: {
-        prompt: task.prompt,
+        prompt,
         folder: folder(where),
         agent: "fake",
         ...(mark ? { model: mark } : {}),
@@ -99,6 +134,45 @@ export async function seedExamples({ hubUrl, invite, ash, bob, work }) {
       (now) => now.state === state,
       WAIT,
     );
+  const say = (who, run, text) =>
+    call(desks[who], `/api/runs/${run.id}/say`, { method: "POST", body: { text } });
+
+  /**
+   * `start` sets a run going (and gives it); `who` says `text` to it as it works. The desk's agent
+   * is slowed for the moment it takes, so the words arrive mid-turn (a message), not after the
+   * turn has ended.
+   */
+  async function sayWhileItWorks(who, text, start) {
+    await pace(desks[who], WATCHABLE);
+    try {
+      const run = await start();
+      const now = await runOf(who, run);
+      if (now.state !== "running") throw new Error(`"${run.title}" was ${now.state}, not running.`);
+      await say(who, run, text);
+      return run;
+    } finally {
+      await pace(desks[who], QUICK);
+    }
+  }
+
+  /**
+   * The full trail (unit S18): the run asks (answered), works (told one thing meanwhile), is
+   * refused a tool (allowed), and is done.
+   */
+  async function fullTrail(who, run, message) {
+    const asked = await reach(who, run, "needs-input");
+    await sayWhileItWorks(who, message, async () => {
+      await say(who, run, answerTo(asked.question));
+      return run;
+    });
+    await reach(who, run, "needs-permission");
+    await call(desks[who], `/api/runs/${run.id}/permit`, {
+      method: "POST",
+      body: { allow: true },
+    });
+    await reach(who, run, "done");
+  }
+
   /** A [hold] run has said its two lines: it is working, and will be until stopped. */
   const working = (who, run) =>
     until(
@@ -229,16 +303,22 @@ export async function seedExamples({ hubUrl, invite, ash, bob, work }) {
     },
     "shop-web",
   );
-  const failed = await runOnAsh(
-    "Bob",
-    {
-      title: "Make the search page twice as fast",
-      done: "The search page loads in half the time it takes now.",
-      prompt:
-        "The search page takes about two seconds to load. Find out where the time goes and make it twice as fast.",
-    },
-    "shop-web",
-    "fail",
+  // Told one thing as it worked, before it failed.
+  const failed = await sayWhileItWorks(
+    "Ash",
+    "The slow part is probably the facet counts; look there first.",
+    () =>
+      runOnAsh(
+        "Bob",
+        {
+          title: "Make the search page twice as fast",
+          done: "The search page loads in half the time it takes now.",
+          prompt:
+            "The search page takes about two seconds to load. Find out where the time goes and make it twice as fast.",
+        },
+        "shop-web",
+        "fail",
+      ),
   );
   const stopped = await runOnAsh(
     "Bob",
@@ -275,6 +355,29 @@ export async function seedExamples({ hubUrl, invite, ash, bob, work }) {
   await call(ash, `/api/runs/${stopped.id}/stop`, { method: "POST" });
   await reach("Ash", stopped, "stopped");
 
+  // The full trail (unit S18): Ash ran Bob's task with two sentences added to the prompt, answered
+  // its question, said one thing while it worked and allowed the tool it was refused.
+  const trail = await send("Bob", "Ash", {
+    title: "Add rate limits to the feed API",
+    done: "Every route under /feed answers 429 past 60 calls a minute for one key, and the tests show it.",
+    prompt:
+      "The feed API has no rate limits, and one client can starve the rest. Add a limit for each API key on every route under /feed.",
+  });
+  const trailRun = await execute(
+    "Ash",
+    trail,
+    "feed-service",
+    "ask,deny",
+    "edits",
+    `${trail.prompt} Keep the counters in the Redis client we already have. Put the limit in the config, not in the code.`,
+  );
+  ashRuns.push(trailRun);
+  await fullTrail(
+    "Ash",
+    trailRun,
+    "Log each key that gets a 429, so we can see who hits the limit.",
+  );
+
   // ── What Ash sends: one of each on Ash's Sent; Bob's desk runs three ────────
 
   const seenByAsh = (task, status) =>
@@ -305,9 +408,16 @@ export async function seedExamples({ hubUrl, invite, ash, bob, work }) {
   });
 
   const bobRuns = [];
-  async function runOnBob(task, where, mark, status) {
+  /** `said`: what Bob tells the run as it works. */
+  async function runOnBob(task, where, mark, status, said = null) {
     const sent = await send("Ash", "Bob", task);
-    bobRuns.push(await execute("Bob", sent, where, mark));
+    const go = async () => {
+      const run = await execute("Bob", sent, where, mark);
+      bobRuns.push(run);
+      return run;
+    };
+    if (said) await sayWhileItWorks("Bob", said, go);
+    else await go();
     await seenByAsh(sent, status);
   }
   await runOnBob(
@@ -341,7 +451,28 @@ export async function seedExamples({ hubUrl, invite, ash, bob, work }) {
     "shop-web",
     "fail",
     "failed",
+    "Start with the cold index; the warm one is fine.",
   );
+
+  // The full trail on Bob's desk: Ash's task, run with two sentences added, answered, told one
+  // thing, allowed.
+  const webhooks = await send("Ash", "Bob", {
+    title: "Retry the failed webhooks",
+    done: "A webhook that fails is sent again three times, a minute apart, and the tests show it.",
+    prompt:
+      "Webhooks that fail are dropped today, and customers miss their events. Send each one again when it fails.",
+  });
+  const webhooksRun = await execute(
+    "Bob",
+    webhooks,
+    "feed-service",
+    "ask,deny",
+    "edits",
+    `${webhooks.prompt} Keep the retries in the jobs queue, not in memory. Stop after the third try and log it.`,
+  );
+  bobRuns.push(webhooksRun);
+  await fullTrail("Bob", webhooksRun, "Leave the old webhook sender in place until this ships.");
+  await seenByAsh(webhooks, "done");
 
   await send("Ash", "Bob", {
     title: "Add a dark mode to the docs site",

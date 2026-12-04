@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Handled, Run, Task } from "@spot/core";
+import type { Handled, Receipt, Run, Task } from "@spot/core";
 import { buildHub } from "@spot/hub";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -11,7 +11,8 @@ import { buildDesk } from "./app.ts";
 
 /*
  * The demo's examples (tools/examples.mjs), made on a hub and two desks of their own on the test
- * ports (4501, 4512, 4513), with the scripted agent: no network, no real agent.
+ * ports (4501, 4512, 4513), with the scripted agent in its acted way, as the demo has it (unit
+ * S18): no network, no real agent.
  */
 
 const INVITE = "spot-examples-invite";
@@ -28,7 +29,7 @@ async function desk(name: string, port: number): Promise<void> {
     home: join(root, name.toLowerCase()),
     webDist: join(root, "no-screens"),
     hubRetryMs: 100,
-    agents: [fakeAgent({ delayMs: 5 })],
+    agents: [fakeAgent({ delayMs: 5, acted: true })],
     // No example asks for a pull request; a checker that would say so if one did.
     proofs: { checkPullRequest: async () => "CLOSED" },
   });
@@ -41,6 +42,9 @@ async function desk(name: string, port: number): Promise<void> {
   });
   expect(joined.statusCode).toBe(200);
 }
+
+/** The two examples whose receipt shows the full trail (unit S18). */
+const trails = ["Add rate limits to the feed API", "Retry the failed webhooks"];
 
 const get = async <T>(base: string, path: string): Promise<T> =>
   (await fetch(`${base}${path}`)).json() as Promise<T>;
@@ -91,20 +95,20 @@ describe("the demo's examples", () => {
     expect(inbox[0]?.via).toEqual([]);
   });
 
-  it("give Ash a run in each of the seven states, and a second done one with a file handed back", async () => {
+  it("give Ash a run in each of the seven states, a second done one with a file handed back and a third with the full trail", async () => {
     const runs = await get<Run[]>(ashUrl, "/api/runs");
     expect(count(runs.map((run) => run.state))).toEqual({
       "needs-input": 1,
       "needs-permission": 1,
       "needs-proof": 1,
       running: 1,
-      done: 2,
+      done: 3,
       failed: 1,
       stopped: 1,
     });
     const handedBack = runs.find((run) => run.title === "Write the release notes for 3.1");
     expect(handedBack?.proofs).toEqual([
-      { kind: "file", value: expect.any(String), ok: true, name: "result.txt" },
+      { kind: "file", value: expect.any(String), ok: true, name: "release-notes.md" },
     ]);
     // Its receipt has Ash's line to Mo, and the numbers the scripted agent gives.
     const task = await get<Task>(ashUrl, `/api/tasks/${handedBack?.taskId}`);
@@ -131,7 +135,10 @@ describe("the demo's examples", () => {
       );
       for (const task of tasks) {
         expect(task.prompt).not.toMatch(/\[\w+\]/);
-        expect(task.runPrompt).toBe(task.prompt);
+        expect(task.runPrompt).not.toMatch(/\[\w+\]/);
+        // The full trail's prompt was run with two sentences added (unit S18); the rest as sent.
+        if (trails.includes(task.title)) expect(task.runPrompt?.startsWith(task.prompt)).toBe(true);
+        else expect(task.runPrompt).toBe(task.prompt);
       }
       for (const run of runs.filter((r) => r.state === "done" || r.state === "needs-proof")) {
         const task = tasks.find((t) => t.id === run.taskId);
@@ -155,12 +162,13 @@ describe("the demo's examples", () => {
 
   it("give Ash's Sent one task in each of sent back, waiting, running, done and failed", async () => {
     const sent = await get<Task[]>(ashUrl, "/api/tasks?box=sent");
-    // The second waiting one is the task Ash sent Bob for his inbox.
+    // The second waiting one is the task Ash sent Bob for his inbox; the second done one is Bob's
+    // full trail.
     expect(count(sent.map((task) => task.status))).toEqual({
       rejected: 1,
       waiting: 2,
       running: 1,
-      done: 1,
+      done: 2,
       failed: 1,
     });
     const back = sent.find((task) => task.status === "rejected");
@@ -179,7 +187,7 @@ describe("the demo's examples", () => {
       "needs-permission": 1,
       "needs-proof": 1,
       running: 1,
-      done: 1,
+      done: 2,
       failed: 1,
       stopped: 1,
     });
@@ -188,7 +196,7 @@ describe("the demo's examples", () => {
       rejected: 1,
       waiting: 1,
       running: 2,
-      done: 1,
+      done: 2,
       failed: 1,
       stopped: 1,
     });
@@ -217,6 +225,50 @@ describe("the demo's examples", () => {
         [back, "sent-back", null],
       ]);
       expect(byWhat[1]?.reason).toBeTruthy();
+    }
+  });
+
+  it("give each desk a run whose receipt shows the full trail, the same from both desks (unit S18)", async () => {
+    for (const [receiver, sender, title] of [
+      [ashUrl, bobUrl, trails[0]],
+      [bobUrl, ashUrl, trails[1]],
+    ] as const) {
+      const run = (await get<Run[]>(receiver, "/api/runs")).find((r) => r.title === title);
+      expect(run?.state).toBe("done");
+      const receipt = await get<Receipt>(receiver, `/api/tasks/${run?.taskId}/receipt`);
+      // The prompt as run is the prompt as sent with two sentences added.
+      expect(receipt.prompts.run.text).not.toBe(receipt.prompts.sent.text);
+      expect(receipt.prompts.run.text.startsWith(receipt.prompts.sent.text)).toBe(true);
+      const added = receipt.prompts.run.text.slice(receipt.prompts.sent.text.length).trim();
+      expect(added.split(/(?<=\.)\s+/)).toHaveLength(2);
+      // One answer with its question, one message said while it worked, one allow; in that order.
+      expect(receipt.inputs.map((input) => input.kind)).toEqual(["answer", "message", "allow"]);
+      const [answer, message, allow] = receipt.inputs;
+      expect(answer?.about).toMatch(/\?$/);
+      expect(answer?.text).toBeTruthy();
+      expect(message?.about).toBeNull();
+      expect(allow?.about).toMatch(/^(Bash|Write) /);
+      expect(receipt.status).toBe("done");
+      expect(receipt.usage.turns).toBe(3);
+      // The sender reads the same receipt.
+      expect(await get<Receipt>(sender, `/api/tasks/${run?.taskId}/receipt`)).toEqual(receipt);
+      // Its log shows the answer used, the message taken in, and the tool run once allowed.
+      const log = await get<{ kind: string; text: string }[]>(receiver, `/api/runs/${run?.id}/log`);
+      const texts = log.map((line) => line.text);
+      expect(texts).toContain(`Using ${answer?.text}.`);
+      expect(texts).toContain(`Noted: ${message?.text.replace(/\.$/, "")}.`);
+      expect(log.filter((line) => line.kind === "tool").map((line) => line.text)).toContain(
+        allow?.about,
+      );
+      expect(log.some((line) => line.kind === "out")).toBe(true);
+    }
+  });
+
+  it("tell each failed example one thing before it failed (unit S18)", async () => {
+    for (const base of [ashUrl, bobUrl]) {
+      const failed = (await get<Run[]>(base, "/api/runs")).find((run) => run.state === "failed");
+      expect(failed?.inputs.map((input) => input.kind)).toEqual(["message"]);
+      expect(failed?.error).toMatch(/^The (tests|docs check) cannot pass/);
     }
   });
 });
