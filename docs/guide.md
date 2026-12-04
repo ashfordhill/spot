@@ -75,7 +75,7 @@ from the task and what you type, the same each time for the same task. It takes 
 while it works, answers a question ending in "?" with the files it named, and lists in the ask
 panel what the task leaves unsaid. It calls no model, runs no command, sends nothing anywhere and
 changes nothing in the folder: its files are made up, all but one it hands back. To use it for a
-task of your own, choose "Scripted agent" on the task box's agent chip.
+task of your own, choose "Demo agent" on the task box's agent chip (it comes last; unit S21).
 
 | Option | Default | What |
 | --- | --- | --- |
@@ -102,40 +102,51 @@ node tools/seed-demo.mjs --home /tmp/spot-look    # in a second terminal
 Each screen begins with a small bar across the page: its name, and its controls at the right.
 What is under the bar fills the window, at any size.
 
-- **Inbox**: the number waiting next to the name. Each task is a card of two lines: the title and
-  the sender, then The Definition of Done, the proofs it asks for, a paperclip with the number of
-  attachments, and under Received the day and time it reached you in your own time ("Dec 3, 2:05
-  PM": when it was sent or sent again, or passed to you). Pressing a card opens it. With nothing
-  waiting it says "No tasks". A card can be dragged onto a face to pass the task on (below). Above
-  the cards, always there, the quick line: a task for yourself (below).
-- **Dashboard**: your runs in three lanes, always shown: Needs you (input, a permission, a proof,
-  and a run that failed: you can say something to start it again; the spot beside the lane when
-  it holds anything), Running, Done (done and stopped runs, and the tasks you sent back, passed
-  on or did by hand, newest first). A run whose task came back to your inbox, or was sent back or
-  withdrawn, leaves the board.
-- **Sent**: what you sent, in four lanes: Sent back, Waiting (a task whose run failed is here
-  too: it waits for its receiver), Running, Done (done and stopped). "Send a task" on the bar opens
-  the box to write one.
+- **Inbox**: everything that needs you (unit S21), its number next to the name, in one table in
+  groups, each under a head line with its name and count, oldest first, and only when it holds
+  something:
+  - *New*: the tasks waiting for you, from others or from yourself: the title and the sender, then
+    The Definition of Done, the proofs it asks for, a paperclip with the number of attachments,
+    and under Received the day and time it reached you in your own time ("Dec 3, 2:05 PM": when it
+    was sent or sent again, or passed to you). Pressing one opens it. A card can be dragged onto a
+    face to pass the task on (below).
+  - *Paused or failed*: your runs that cannot go on without you: a question, a permission, an
+    artifact still missing ("Waiting for an artifact"), a failure (its error), or stopped; the
+    latest run of each task, while the task is still with you. Under Since, when it came to that.
+    Pressing one opens the run: say something to start it again.
+  - *Sent back*: the tasks you sent that came back, with the reason, who sent it back and when.
+    Pressing one opens it to be revised and sent again.
+
+  With nothing at all it says "No tasks". Above the table, always there, the quick line: a task for
+  yourself (below). The spot in the rail is on Inbox alone, while anything is here.
+- **Dashboard**: three lanes, always shown: Todo (the inbox's groups as cards, under the same head
+  lines; each opens what its inbox row opens), Running (your running runs), Done (done runs, and
+  the tasks you did by hand, sent back or passed on, newest first). A stopped run is in Todo, not
+  Done. A run whose task came back to your inbox, or was sent back or withdrawn, leaves the board.
+- **Sent**: what you sent, in four lanes: Todo (sent back to you), Waiting (with its receiver; a
+  task whose run failed or was stopped over there is here too, with the failed or stopped tile: it
+  waits for its receiver), Running, Done (done only). "Send a task" on the bar opens the box to
+  write one.
 - **Settings**: three columns on a wide window (You, Theme and Hub; Agent; Folders and Plugins),
   two on a middling one (You, Theme, Hub and Agent; Folders and Plugins), one on a narrow one.
 
 The Dashboard and Sent each have a view switch on the bar, and each keeps its own choice:
 **Large** (the default: the lanes side by side filling the window, each card with the person at
-its top right, face and name, then what matters for its state, the agent, the cost, the time and
-its badge), **Thumbnails** (a square with the state and the face for each; the title and the name
+its top right, face and name, then what matters for its state, the cost, the time and, in Done,
+its badge; no agent's name: the run's screen and the receipt say it), **Thumbnails** (a square with the state and the face for each; the title and the name
 show when the pointer rests on it) and **List** (one list, a row each, the columns in line, the
 badge last). An empty lane says "No tasks".
 
-A card shows a time only while running (how long since it started, kept current) and once done or
-stopped (how long the agent worked); a card that waits, needs you or failed shows none, nor does a
-task done by hand. A task sent back twice or more says so in a dim chip, "sent back ×2", on its
+A card shows a time only while running, a clock counting each second since it started ("02:41",
+"1:02:41" from an hour on; the run's screen has the same clock in its head), and once done (how long
+the agent worked, "4 min"); a card in Todo or Waiting shows none, nor does a task done by hand. A task sent back twice or more says so in a dim chip, "sent back ×2", on its
 Large card (after the other facts) and its List row (before the second line).
 
-**A task you sent back or passed on** stays on your Dashboard, in Done, with the send-back or the
-forward arrow, the sender, your reason (for a send-back) and its badge. Pressing it opens a small
-box that says what you did and when, to whom, and why; nothing can be done in it. Your desk keeps
-this record itself (the hub no longer lets you read a task you passed on); it goes when the task
-comes back to your inbox.
+**A task you sent back or passed on** stays on your Dashboard, in Done, with the spot-back or the
+spot-forward icon (the spot with an arrow turning back, or going on), the sender, your reason (for
+a send-back) and its badge. Pressing it opens a small box that says what you did and when, to
+whom, and why; nothing can be done in it. Your desk keeps this record itself (the hub no longer
+lets you read a task you passed on); it goes when the task comes back to your inbox.
 
 **A task for yourself.** Type it in the quick line at the top of the inbox ("A task for myself")
 and press Enter or the plus: it is added with that title, from "You", at the bottom of the list,
@@ -159,8 +170,9 @@ numbers would be.
 
 ### Following a run in the screens
 
-Pressing ▶ on a task in the inbox runs it. The run is on the Dashboard (the spot comes on the
-Dashboard tile while one needs you) and opens at `#/run/<id>`: the log as it is written, what was
+Pressing ▶ on a task in the inbox runs it. The run is on the Dashboard, in Running with its clock
+(when it needs you it is in Todo, and in the inbox under Paused or failed, where the spot on Inbox
+counts it) and opens at `#/run/<id>`: the log as it is written, what was
 refused (✓ allows, ✕ refuses), the proofs (check again, done by hand), the field to say something
 to the agent (Enter sends, Shift+Enter makes a new line) and stop. Before running, the “Ask my agent”
 button in the task box asks your own agent about the task, in the folder chosen; "use" puts an
@@ -191,23 +203,22 @@ entry has who gave it and when; a long text scrolls inside its entry. On a windo
 copies the whole receipt as JSON (the check shows it was copied); another tool can fetch the same
 from `GET /api/tasks/<id>/receipt` on either desk (see docs/plugins.md).
 
-**The outcome badge.** One badge, the same wherever it shows (a Large card, a List row, the
-receipt, beside The Definition of Done): **Done** (mint) only when the task was actually done;
-**Not done** (red) while a run waits for a proof; **Stopped** (paper); **Sent back** (pink) and
-**Forwarded to** with the person's face and name (sky) on what you handled. A failed card has
-none: its red tile and its lane say it. The receipt's day and time read "Dec 3, 2026, 2:05 PM".
+**The outcome badge.** One badge, the same wherever it shows, in Done lanes and on receipts only
+(a Large card, a List row, the receipt): **Done** (mint) only when the task was actually done;
+**Sent back** (pink) and **Forwarded to** with the person's face and name (sky), each with its spot
+icon, on what you handled. A card in Todo or Waiting has none: its tile and its lane say it. The receipt's day and time read "Dec 3, 2026, 2:05 PM".
 
 **Passing a task on.** A task in your inbox that someone else should do can be passed on instead
 of run or sent back: it stays the sender's, only who has it changes. Drag its card with the mouse:
 right after "Inbox", the bar says "pass to" and shows the faces of everyone who may get it (not
 you, not its sender), each named under it; drop the card on one (it lights as the card comes over
-it). Or open it and press the forward arrow, then a face (on a narrow window this is the easier
-way). The card leaves your inbox at once and lands in theirs; if the hub says no, it comes back
-with the hub's words above the cards. Nothing is asked, and there is no undo: the person who got it
+it). Or open it and press the spot-forward button ("Pass it on"), then a face (on a narrow window
+this is the easier way). The card leaves your inbox at once and lands in theirs; if the hub says
+no, it comes back with the hub's words above the cards. Nothing is asked, and there is no undo: the person who got it
 can pass it back. A run you made of it before (one that failed, then was sent back and revised)
 stays yours: the next person does not see its receipt, your note or the files you handed back.
 Who passed a task on shows wherever it does: "via" and their faces in the box,
-and a small forward arrow (its tooltip names them) on the inbox card and on the sender's card in
+and the small spot-forward icon (its tooltip names them) on the inbox card and on the sender's card in
 Sent, which shows the person it is with now.
 
 With `--fake`, a mark at the end of the prompt decides how the scripted agent's run goes (see
@@ -491,7 +502,7 @@ turn carries the agent's session on.
 | --- | --- | --- | --- |
 | Claude Code | `claude-code` | `claude` on `PATH`, signed in | Yes, with 2.1.332 (below) |
 | Codex | `codex` | `codex` on `PATH`, signed in | Yes, with codex-cli 0.172.0: one run (below) |
-| The scripted agent | `fake` | `SPOT_SCRIPTED_AGENT=1` or `SPOT_FAKE_AGENT=1` | Every test; the demo's examples |
+| The scripted agent, shown as "Demo agent" and listed last (S21) | `fake` | `SPOT_SCRIPTED_AGENT=1` or `SPOT_FAKE_AGENT=1` | Every test; the demo's examples |
 
 `GET /api/agents` says which are installed (`ok`), their version and the models they can be set
 to: Claude Code's `opus`, `sonnet`, `haiku`, `fable`; Codex's are read from its own list
@@ -557,7 +568,8 @@ most, and a run 500 inputs at most (the receipt then says the rest were not kept
 
 ### The scripted agent
 
-`SPOT_SCRIPTED_AGENT=1 pnpm desk` adds `fake`, which runs no model: it follows marks in the
+`SPOT_SCRIPTED_AGENT=1 pnpm desk` adds `fake`, shown as "Demo agent" (last in every list of
+agents), which runs no model: it follows marks in the
 prompt and otherwise does the task, handing back the proofs The Definition of Done asks for, with
 The Definition of Done's text as its summary. Each turn costs $0.01 and 1200 tokens in, 300 out. A mark decides how the run's first turn ends; put it at
 the end of the prompt, on a line of its own, or give it as the model (`"model": "hold"` in the

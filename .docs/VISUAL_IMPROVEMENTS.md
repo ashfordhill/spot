@@ -539,3 +539,11 @@ Sent with a passed task: Priya's face and the forward arrow, still in Waiting.
 ![Dark: the Dashboard with a card done by hand](visual/2026-12-04-s19-dashboard.png)
 
 ![Dark: a receipt with Sent back and Follow-ups](visual/2026-12-04-s19-receipt.png)
+
+![Dark: the inbox with its three groups, New, Paused or failed and Sent back](visual/2026-12-04-s21-inbox.png)
+
+![Dark: the Dashboard, Todo by group, Running with its clock, Done](visual/2026-12-04-s21-dashboard.png)
+
+![Dark: Sent, Todo, Waiting with a stopped run, Running, Done](visual/2026-12-04-s21-sent.png)
+
+![Dark: the two spot icons large, spot-back and spot-forward](visual/2026-12-04-s21-icons.png)

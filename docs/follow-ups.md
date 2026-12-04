@@ -486,3 +486,57 @@ there; it could stand in the cost's place.
 failure or a send-back counts only the run that ended last, since a new run clears the result.
 `sentBack` counts every send-back the task ever had. Keeping the inputs of earlier runs would let
 the receipt count them all.
+
+## 66. "To review" is a place only (unit S21)
+
+The todo set's groups are New, Paused or failed and Sent back; `TODO_GROUPS` in
+`packages/core/src/todo.ts` and the screens leave a commented place for S22's "To review" between
+the second and the last, and Sent's "Todo" lane holds only what was sent back until then. Nothing
+of reviewing was built.
+
+## 67. In Thumbnails the face covers the spot-back icon's spot (unit S21)
+
+A Thumbnails square puts the person's face over the lower right corner of its state tile; the
+spot-back icon's spot is at its lower right, so on a sent-back square the spot is hidden and only
+the arrow shows (spot-forward's spot, at the left, stays seen). The square's `title` and
+`aria-label` still say it. The face could sit at the lower left for that tile, or the tile could
+be drawn a little larger there.
+
+## 68. Before the hub answers, a paused run whose task is not known counts (unit S21)
+
+The rule keeps a paused or failed run in the todo set while its task is still with me. Until the
+desk has the hub's whole list (the web app: until the hub says it is connected), a run whose task
+is not known is taken as still with me unless the desk's own record says I sent it back, passed it
+on or did it by hand. A run whose task the sender withdrew while my desk was away shows in "Paused
+or failed" until the hub is reached again.
+
+## 69. Each group is oldest first, the Dashboard's "Todo" too (unit S21)
+
+The brief gives the groups' order, not the order inside one. The inbox kept its oldest first, and
+the Dashboard's "Todo" lane follows the inbox (the old "Needs you" was newest first). "Since" for a
+paused run is `Run.since`, so a run that asked a second question moves down.
+
+## 70. Runs kept before S21 have no `since` (unit S21)
+
+A run stored before `since` was added reads its `endedAt`, else its `startedAt`. A run that was in
+needs-input or needs-permission from before shows its start under "Since", not when it asked.
+
+## 71. Results written before S21 say "Scripted agent" (unit S21)
+
+The agent's shown name is copied into a task's result when the run ends. Results the hub kept from
+before keep the old name, "Scripted agent", in their receipts; new ones say "Demo agent". The
+examples are made again on each `pnpm demo`, so only a kept home (`--keep`) shows the old name.
+
+## 72. The spot icons at 16px (unit S21)
+
+Both icons were looked at at 16 and 24px in both themes. At 16px (the badges, "via", a passed-on
+card) the 5px spot is about 3.3px across and still reads; under 16px it would not. The icons are not
+used smaller.
+
+## 73. A timing test in the desk can fail on a busy machine (unit S21)
+
+`apps/desk/src/runs.test.ts`, "adds up the time each turn worked", failed once in this unit under a
+full `pnpm check` and passed on every run after. It measures real time around two timed turns and a
+one-second wait, with bounds of a few tenths of a second (`workMs` under 1000, start to end over
+1300). On a machine busy with the other test files those bounds can be missed; wider ones, or a
+fake clock, would end it.
