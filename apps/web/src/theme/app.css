@@ -2427,7 +2427,8 @@ main.plugin .view {
   color: var(--danger);
 }
 .badge.forwarded {
-  padding-right: 10px;
+  gap: 6px;
+  padding: 3px 8px 3px 10px;
   background: var(--sky);
   color: var(--info);
 }
@@ -2633,7 +2634,7 @@ main.plugin .view {
    line, cut with "…". */
 .person-unit {
   flex: none;
-  width: 58px;
+  width: 52px;
   margin: -2px -6px -2px -2px;
   display: flex;
   flex-direction: column;
@@ -2642,8 +2643,8 @@ main.plugin .view {
   min-width: 0;
 }
 .person-unit .face {
-  width: 32px;
-  height: 32px;
+  width: 30px;
+  height: 30px;
 }
 .person-unit .name {
   max-width: 100%;
@@ -2656,10 +2657,10 @@ main.plugin .view {
 
 /* List: the outcome badge in a column of its own, last; a forwarded one's name gives way. */
 .card.strip {
-  grid-template-columns: 30px minmax(0, 3fr) minmax(0, 2fr) 130px 110px 56px 52px 190px;
+  grid-template-columns: 30px minmax(0, 3fr) minmax(0, 2fr) 130px 110px 56px 52px 198px;
 }
 .card.strip.sent {
-  grid-template-columns: 30px minmax(0, 3fr) minmax(0, 2fr) 130px 56px 52px 190px;
+  grid-template-columns: 30px minmax(0, 3fr) minmax(0, 2fr) 130px 56px 52px 198px;
 }
 .card.strip .outcome {
   min-width: 0;
@@ -2670,7 +2671,7 @@ main.plugin .view {
 @container board (width < 1100px) {
   .card.strip,
   .card.strip.sent {
-    grid-template-columns: 30px minmax(0, 3fr) minmax(0, 2fr) 110px 56px 52px 176px;
+    grid-template-columns: 30px minmax(0, 3fr) minmax(0, 2fr) 100px 56px 52px 198px;
   }
   .card.strip .runner {
     display: none;
@@ -2679,14 +2680,14 @@ main.plugin .view {
 @container board (width < 720px) {
   .card.strip,
   .card.strip.sent {
-    grid-template-columns: 30px minmax(0, 1fr) auto 43px;
+    grid-template-columns: 30px minmax(0, 1fr) auto 52px;
     grid-template-areas:
       "state title title age"
       ". summary summary summary"
       ". person outcome cost";
   }
-  .card.strip.sent {
-    grid-template-columns: 30px minmax(0, 1fr) auto 43px;
+  .card.strip .age {
+    text-align: right;
   }
   .card.strip .runner {
     display: none;

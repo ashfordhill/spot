@@ -437,3 +437,17 @@ Sent with a passed task: Priya's face and the forward arrow, still in Waiting.
 ![Light: Inbox](visual/2026-12-03-s15-light-inbox.png)
 
 ![Light: Dashboard](visual/2026-12-03-s15-light-dashboard.png)
+
+![Dark: Dashboard, Large](visual/2026-12-03-s16-dashboard-large.png)
+
+![Dark: Dashboard, Thumbnails](visual/2026-12-03-s16-dashboard-thumbnails.png)
+
+![Dark: Dashboard, List](visual/2026-12-03-s16-dashboard-list.png)
+
+![Dark: Sent, Large](visual/2026-12-03-s16-sent-large.png)
+
+![Dark: Inbox](visual/2026-12-03-s16-inbox.png)
+
+![Dark: the box of a sent-back card](visual/2026-12-03-s16-sent-back-box.png)
+
+![Faces](visual/2026-12-03-s16-faces.png)
