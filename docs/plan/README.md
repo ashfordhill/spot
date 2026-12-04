@@ -27,7 +27,8 @@
 | S16 | What the boards and the inbox say: "Done", failed in "Needs you", sent back and forwarded, the larger badge, names with faces, times |
 | S17 | The receipt as a pop-up, with the prompts and every input given to the agent; the receipt as JSON |
 | S18 | The demo's scripted agent made semi-functional: its words, its outputs, the chat |
-| S19 | Review of S15 to S18 by use |
+| S19 | Tasks for myself (a quick line in the inbox), finishing a task by hand, counts of send-backs and follow-ups |
+| S20 | Review of S15 to S19 by use |
 
 Read before the plan was written: the owner's request and sketch, and Munkee's tooling files.
 Nothing was built or run beforehand except `design/mockup.html`, which was opened and looked at.

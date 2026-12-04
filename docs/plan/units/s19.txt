@@ -1,84 +1,120 @@
-UNIT S19: review of S15 to S18 by use
+UNIT S19: tasks for myself, finishing by hand, and the counts
 
-Units S15 to S18 answered the owner's feedback of the evening of 2026-12-03. Here is that message
-whole (their words):
+The owner, on the evening of 2026-12-03, about why Spot exists (their words):
 
-  "Alrighty, I think the app is looking a little too generic again and we should have a dark
-  theme by default. 'Finished' should be 'done' so we don't need 'Done' badge. if something is
-  error'd, it should be in the 'needs you' column. The assigner icon should also have the
-  assigner name. The receipt looks a little awkward, maybe it could be a button you can pop-up
-  instead of a longass box in the finished task. I would say, for tasks that are sent off, the
-  receipt can include the initial prompts and any other user inputs from their agents. It doesn't
-  need the agent replies, just the inputs maybe? that way there's an audit trail of the executed
-  work and it could also be scraped by another tool for room for improvements. If a task was sent
-  back or forwarded, it should go into the finished column, for the assignee anyway. Maybe instead
-  of the 'done' badge (which should be larger) it should show like 'sent back' or 'forwarded to
-  [badge/name]' when its in the finished column and done is only used when it was actually done.
-  Also not sure why there's minutes/timers on non-running and non-finished tasks...that should not
-  be the case. The badge/assigner and name should be together, not their icon and name at the
-  bottom. Inbox received column should show date and time received (no year, just month, day,
-  hour, minute and AM/PM), not whatever the hell is there right now. even though it's a demo I
-  think the agent text and outputs and chatbox should be semi-functional since I want to explore
-  the whole 'reviewing the prompt that was done' thing."
+  "Teams will often have questions from random people asking for things. Sometimes they are quick
+  answers that can be replied to but other times it might turn into a 'let me look at this'.
+  Because Jira tickets are tedious to create [...], for tasks that take like an hour or less,
+  they can pile up in Teams chats. on top of that I need to look at tickets on my Jira board,
+  remember to come back to my pull request comments and do merging or more testing. Spot should
+  also have self-assignment to help keep track of this stuff. It's not a LARGE amount of work and
+  the work itself still needs reviewing/human effort yes, but it feels like it's pulling in all
+  directions. [...] At the end of the day, why write Jira tickets when we could be writing
+  prompts."
+  And: "keep metrics like 'how many times did this have to get sent back? I have to send back a
+  lot of things..' and now you have more data for metrics. maybe the assigner needs to write
+  better definitions of done. maybe the assignee needs to prompt better."
 
-Read the four briefs (docs/plan/units/s15.txt to s18.txt) and their handoff entries. You wrote
-none of that code. Your job is to use the result as the owner will, sentence by sentence of the
-message above, find what is wrong or would disappoint, and fix it.
+So: a person must be able to put a task in their own inbox in a few seconds, some of those tasks
+are done by the person and not by an agent, and each task keeps count of how often it was sent
+back and how much the agent had to be told.
+
+Units S15 to S18 came just before you: read their handoff entries. Everything you make must be
+right in both themes (dark by default, light), with tokens, at 1440x900, 1100x700 and 420x800. The
+decisions below are made; do not reopen them.
 
 The owner's demo runs on ports 4500, 4510 and 4511 from another copy of the repository. Leave it.
 Use your own: pnpm demo --ports 4530,4531,4532 --home /tmp/spot-s19
 README.md is modified and .docs/readme/ is new in the working tree: both are the owner's own
 unfinished work. Do not change, stage or commit either.
 
-1. The owner's message, sentence by sentence. For each thing asked, write in
-   docs/plan/look-review-4.md: the owner's words, "done", "partly" or "not done", the picture that
-   shows it (dark theme, 1440x900), and what you fixed. Be strict: "done" means the owner would
-   not have to say it again.
+--- 1. A task for myself ---
 
-2. The code of S16 and S17 (git log from the commit before S16's first to S18's last): the
-   handled records (made, removed, kept across a restart; nothing of another person's task can be
-   read through them); the inputs (recorded at every moment, in order, within their limits; who
-   may read the receipt route; cleared with the result after a pass; a run started again keeps
-   them); old stored rows of every changed table. Look for a way to read or change what you should
-   not be able to. Fix what you find, with a test for each.
+1.1 The rules. A task may have the same person as sender and receiver (from = to). Check the hub,
+  @spot/core and the desk for anything that refuses it and allow it. For such a task:
+  - It is in my inbox, like any waiting task. It is not on my Sent board in any lane, and it does
+    not light Sent's spot.
+  - The Definition of Done may be empty while the task only waits in my own inbox. It is needed,
+    as for every task, before the task is run by an agent or passed to someone else: the task box
+    then asks for it (the run and pass buttons are off, with the field marked, until it is
+    written). The hub refuses a start or a pass of a task whose Definition of Done is empty. For a
+    task sent to someone else nothing changes: it is required at sending.
+  - I can run it, finish it by hand (2), pass it on, or remove it. There is no "send back" for a
+    task of my own: the task box shows a remove button in its place (the withdraw move, which the
+    sender already has for a waiting task), and asks once ("Remove this task?") before it does.
+  - Passed on, it becomes an ordinary task from me to that person; `via` stays empty (I am its
+    sender, not someone it went through).
+  - Nobody else can read it. Tests for each rule.
 
-3. By use, by mouse in a real browser, in the dark theme at 1920x1080, 1440x900, 1100x700 and
-   420x800, and once through every screen in the light theme at 1440x900. Screenshot and look at
-   each picture.
-   a. The dark theme. Is every text easy to read on its fill? Anything light-on-light or
-      dark-on-dark, any leftover of the light theme's colours (a white panel, a pale grey line, a
-      soft shadow), any hand cursor, any orange that does not mean "needs you"? Does it have the
-      first look's character (compare with the pictures 2026-12-03-reviewed-*.png and the first
-      look's mock, `git show 4f0139c:design/mockup.html`) while keeping the redesign's layout?
-      Would the owner still call it "generic"? Say plainly what you think and why.
-   b. The light theme is the redesign as it was at commit f8dc0cb apart from what S16 to S18
-      added: compare with the pictures 2026-12-03-workspace-*.png.
-   c. The theme switch: at once, remembered, no flash on reload, plugin pages follow (Tally).
-   d. The boards: every state in its lane on both desks; sent back and forwarded cards appear in
-      "Done" the moment I do it and go when the task returns; the badge for each case; no badge
-      and no time where there should be none; names with faces everywhere; running time counts
-      up; the inbox's Received column in the form asked.
-   e. The receipt: the button in both places; the pop-up from both people; every kind of input
-      shows; a prompt of 300 lines; a title of 120 characters; 420x800; Escape; "Copy as JSON"
-      gives valid JSON that matches the route's.
-   f. The demo's agent: the six things listed in s18.txt section 4, each by mouse.
-   g. Try to break it: send back and pass on the same task in two tabs at once; a desk restarted
-      mid-run then the receipt; a task passed round three people then its handled cards on each
-      desk; 14 people on the hub; a run with 500 inputs.
+1.2 The quick line. At the top of the inbox's list, always there, one line to type in: an input as
+  wide as the list with the placeholder "A task for myself" and, at its right end, the plus
+  button. Enter or the button adds a task to my inbox with that title and nothing else, and the
+  input is empty again and keeps the keyboard, so several can be typed one after another.
+  - Pasting several lines (a message copied from a chat): the first line that is not empty becomes
+    the title (cut to 120 characters, the rest of that line going to the top of the prompt) and
+    the other lines become the prompt, as pasted. The task is added at once, as with Enter.
+  - An empty line adds nothing.
+  - The new task appears at the bottom of the list (oldest first, as the inbox is), and the list
+    scrolls to show it.
+  In the inbox's table such a task shows "You" with my own face in the "From" column.
 
-4. With the real agent, Claude Code with the haiku model, once: a task run with permission "ask"
-   in a folder under /tmp, during which you answer a question or say something, and allow one
-   refused tool. Is the receipt's trail right and in order, and does the sender see the same? Is
-   the JSON right? Put the pictures in the record.
+1.3 In the new-task box (the "Send a task" button on Sent), I am among the people to choose from,
+  first, named "You". Choosing myself makes The Definition of Done's field optional and the send
+  button reads as before.
 
-5. Fix what you find, in the code and in design/mockup.html together, in both themes, with tests
-   where behaviour changes. Do not add controls, screens or settings. A matter of taste that
-   could go either way is not yours to settle: make two pictures (A as it is, B the other way) in
-   .docs/visual/ and add the question to docs/plan/look-questions.md, answerable in one word.
+--- 2. Finishing by hand ---
 
-6. Records: replace pictures of S15 to S18 in .docs/VISUAL_IMPROVEMENTS.md that your fixes made
-   stale (same file names); add new ones under today's date heading. docs/morning.md gets, at the
-   top, a section "After your evening feedback": what changed, in the owner's order, one line
-   each, each line ending with its picture's file name; then how to try the demo's agent in three
-   lines; then what was tried with a real agent and what was not. docs/follow-ups.md for what you
-   left. Your entry at the end of docs/handoff.md. All checks in AGENTS.md pass.
+Some tasks are done by the person: a merge, a reply, a test by hand.
+  - In the task box opened from the inbox, for any waiting task (from myself or from someone
+    else), beside the run button: a round paper button with the check icon, `title` and
+    `aria-label` "Done by hand". Pressing it shows a one-line field in the place the "Why?" slot
+    takes, with the placeholder "What you did (optional)" and its arrow button; Enter or the
+    button finishes the task.
+  - Hub: POST /tasks/:id/done-by-hand { summary } : the receiver only, only while the task waits;
+    it sets the status done with a result that says so: `agent` "" and a new `byHand: true` on the
+    result (old results read false), the summary as typed ("" allowed), no usage, no cost, the
+    proofs asked for listed as not checked. The Definition of Done may be empty for this move only
+    on a task of my own. Desk: POST /api/tasks/:id/done-by-hand. Add both to design sections 5 and
+    6 and to docs/plugins.md.
+  - On my Dashboard it is a card in "Done" with the outcome badge "Done" and, on its last line,
+    the words "by hand" where a run's card names its agent. It has no run behind it: pressing it
+    opens the small read-only box S16 made for sent-back and forwarded cards, saying what I did
+    and when. (Keep it in the desk's own record, as S16 keeps those.)
+  - The sender sees it on Sent in "Done" like any done task; its receipt shows "Done by hand" in
+    place of the agent, model, time, turns and token lines, and the summary.
+
+--- 3. The counts ---
+
+Each task counts two things, from what the hub already keeps:
+  - Sent back: how many "rejected" events it has.
+  - Follow-ups: how many inputs its last run needed after the prompt (S17's `inputs`: the
+    messages, answers, permissions settled and proofs accepted by hand; a "stop" is not one).
+  Where they show, to the two people who can already see the task, and to nobody else:
+  - The receipt's numbers get two lines, "Sent back" and "Follow-ups", each a number (0 shows as
+    0). The receipt's JSON gets `sentBack` and `followUps`.
+  - A Large card and a List row show a small chip "sent back ×2" when the count is 2 or more,
+    in the dim style of the other chips. Nothing for 0 or 1, and no chip for follow-ups.
+  Nothing is added up across tasks or people in this unit: no totals, no charts, no new screen.
+
+--- 4. Tests and records ---
+
+- Unit tests: the rules of 1.1 at the hub and in @spot/core; the quick line (Enter, the button,
+  an empty line, a paste of several lines, a first line over 120 characters); "You" in the
+  new-task box; done by hand at the hub (who, when, the result's shape, an old result reads
+  byHand false) and on the screens; the counts after two send-backs and three inputs.
+- Mouse tests: type two tasks into the quick line and see both in the inbox and neither on Sent;
+  paste a three-line message; finish one by hand and find it in "Done" with "by hand"; run the
+  other with the scripted agent after writing its Definition of Done; pass a task of my own to
+  Bob and find it in Bob's inbox from me.
+- tools/examples.mjs: each desk gets two tasks of its person's own in the inbox (one with only a
+  title, "Reply to Dana about the staging outage"; one with a prompt, "Re-run the load test after
+  the cache fix") and one finished by hand in "Done" ("Merge the hotfix branch").
+- design/mockup.html: the inbox with the quick line and a task from "You"; the task box of a task
+  of my own (remove in place of send back, "Done by hand"); both themes.
+- Look at it by mouse in both themes at the three sizes. Record under today's date heading in
+  .docs/VISUAL_IMPROVEMENTS.md (files .docs/visual/<today>-s19-<name>.png, 1440x900, dark): the
+  inbox with the quick line; the task box of my own task; the Dashboard with a "by hand" card; a
+  receipt with the two counts.
+- docs/plan/design.md and docs/guide.md say what now exists; design section 12 gets the owner's
+  words above and one line for each thing done. docs/follow-ups.md for what you left. Your entry
+  at the end of docs/handoff.md. All checks in AGENTS.md pass.
