@@ -557,3 +557,15 @@ Sent with a passed task: Priya's face and the forward arrow, still in Waiting.
 ![Dark: the review box, Send back and Sign off](visual/2026-12-04-s22-review-box.png)
 
 ![Dark: a run waiting for an artifact, with a link typed](visual/2026-12-04-s22-artifact-link.png)
+
+![Dark: Ash's inbox with the demo's new examples (unit S23)](visual/2026-12-04-s23-ash-inbox.png)
+
+![Dark: Ash's Dashboard](visual/2026-12-04-s23-ash-dashboard.png)
+
+![Dark: Ash's Sent](visual/2026-12-04-s23-ash-sent.png)
+
+![Dark: the run of "Write the release notes for 3.1"](visual/2026-12-04-s23-release-notes-run.png)
+
+![Dark: its receipt, the full trail](visual/2026-12-04-s23-release-notes-receipt.png)
+
+![Dark: Bob's inbox](visual/2026-12-04-s23-bob-inbox.png)

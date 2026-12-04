@@ -587,3 +587,40 @@ At 1100x700 the run's head holds the chips, the Receipt button and "In review by
 so a long title is cut with "…" earlier than on a running run (its whole text shows when the
 pointer rests on it). The head could put the chips on a line of their own when room is short, as it
 does under 960px.
+
+## 81. The rules' "Not decided" list waits for the owner (unit S23)
+
+`docs/rules.md` ends with what the code does that no one chose: a failed or stopped task can be
+sent back at the hub but not from a screen; the sender cannot withdraw a failed or stopped task;
+the sender's card of a run that waits for its receiver says so only in its tile's label; the line
+to the sender may be written on a failed or stopped run; a withdrawn task leaves no trace with its
+receiver; the inbox's "Sent back" date column is headed "Received"; the order of Running and of
+Sent's lanes. Each needs the owner's word, then the code and the page follow it.
+
+## 82. A seeded run's first ending keeps the time it was told (unit S23)
+
+A seeded run with pretend figures works out its times again at each turn's end: the pretend work
+is shared among its pretend turns by their lines. A run with more than one ending (example 17:
+done, returned, done again) told the hub its first ending at the end of the whole pretend work; once
+the second turn has ended, the run's own log puts the first turn's end earlier. The hub's event and
+the log then differ by a minute or two. Nothing shows both side by side; a fix would give each
+pretend turn its own share up front (a `pretend` per turn).
+
+## 83. "This morning" before the morning (unit S23)
+
+The tasks that wait arrived "this morning": from 08:30, ten minutes apart, when the demo starts
+after about 10:15; before that, in the hour before the demo starts, which at night is not a working
+hour. The two days before are the two working days before (a Monday's are the Thursday and Friday).
+
+## 84. The acted agent still names code files for some tasks (unit S23)
+
+The scripted agent's acted way (S18) works on `src/<name>.ts` and runs `pnpm test` unless the title
+names a document (docs, notes, readme, changelog, copy, guide, wiki, runbook). "Bump the Node image
+to 24 in shop-web" so edits `src/node-image.ts`, not the Dockerfile. Its lines fit the task's words
+but not always its kind of work; a few more kinds (an image, a migration, a query) would fix most.
+
+## 85. Ash's Sent "Waiting" holds three (unit S23)
+
+The brief lists 21 and 22 in Ash's "Waiting"; it also asks for a task from Ash waiting in Bob's
+"New" ("Add a dark mode to the docs site"), which is then waiting on Ash's Sent too. The examples'
+test counts three there.
