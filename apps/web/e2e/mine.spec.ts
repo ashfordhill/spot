@@ -4,10 +4,10 @@ import { card, chooseFolder, open, spotOn } from "./helpers.ts";
 
 /*
  * Tasks for myself, done by hand (unit S19), by mouse. Ash types two tasks into the quick line
- * and pastes a third of three lines: all in her inbox from "You", none on Sent. She finishes one
- * by hand (a link as its artifact): it is in her Dashboard's Done, "by hand". She writes the
- * Definition of Done of another and runs it with the scripted agent. She passes the pasted one to
- * Bob, who finds it in his inbox from Ash and does it by hand: Ash's Sent has it in Done, and its
+ * and pastes a third of three lines: all in Ash's inbox from "You", none on Sent. One is finished
+ * by hand (a link as its artifact): it is in Ash's Dashboard's Done, "by hand". Another gets its
+ * Definition of Done written and is run with the scripted agent. The pasted one is passed to Bob,
+ * who finds it in Bob's inbox from Ash and does it by hand: Ash's Sent has it in Done, and its
  * receipt says "Done by hand". A fourth is removed, asked once. Every test leaves both inboxes
  * empty and nothing sent back.
  */
@@ -145,7 +145,7 @@ test("another is run with the scripted agent once its Definition of Done is writ
   ).toBeVisible({ timeout: 20_000 });
 });
 
-test("one passed to Bob is in his inbox from me; done by hand there, my Sent has it in Done, and its receipt says so", async () => {
+test("one passed to Bob is in Bob's inbox from me; done by hand there, my Sent has it in Done, and its receipt says so", async () => {
   await ash.getByRole("link", { name: "Inbox" }).click();
   await card(ash, load).click();
   const box = ash.getByRole("dialog", { name: load });
@@ -161,13 +161,13 @@ test("one passed to Bob is in his inbox from me; done by hand there, my Sent has
   await expect(got.locator(".who .name")).toHaveText("Ash");
   await expect(got.locator(".passed")).toHaveCount(0);
   await got.click();
-  const his = bob.getByRole("dialog", { name: load });
-  await expect(his.getByText("p95 is under 200 ms.")).toBeVisible();
-  await expect(his.getByRole("button", { name: "Send back" })).toBeVisible();
-  await his.getByRole("button", { name: "Done by hand" }).click();
-  await his.getByPlaceholder("A link to what you did").fill(link);
-  await his.getByPlaceholder("A link to what you did").press("Enter");
-  await expect(his).toBeHidden();
+  const bobs = bob.getByRole("dialog", { name: load });
+  await expect(bobs.getByText("p95 is under 200 ms.")).toBeVisible();
+  await expect(bobs.getByRole("button", { name: "Send back" })).toBeVisible();
+  await bobs.getByRole("button", { name: "Done by hand" }).click();
+  await bobs.getByPlaceholder("A link to what you did").fill(link);
+  await bobs.getByPlaceholder("A link to what you did").press("Enter");
+  await expect(bobs).toBeHidden();
 
   await ash.getByRole("link", { name: "Sent" }).click();
   const done = ash.getByRole("region", { name: "Done" });
