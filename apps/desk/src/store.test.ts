@@ -49,6 +49,8 @@ describe("a run kept before unit S12", () => {
       usage: { workMs: 0, turns: 0, tokensIn: null, tokensOut: null },
       // Kept before inputs were (unit S17): none, and none cut.
       inputs: [],
+      // Kept before unit S21: it came to its state when it ended.
+      since: "2026-12-02T10:15:00.000Z",
     });
     expect(record?.memo).toMatchObject({ inputsCut: false, handed: [] });
   });

@@ -267,7 +267,7 @@ describe("a run", () => {
       costUsd: 0.01,
       model: "fake-1",
       usage: done.usage,
-      agent: "Scripted agent",
+      agent: "Demo agent",
       startedAt: done.startedAt,
       endedAt: done.endedAt,
       note: "",
@@ -408,6 +408,47 @@ describe("a run", () => {
       expect(t.status).toBe("done");
       expect(t.events.map((e) => e.kind)).toEqual(["sent", "started", "failed", "started", "done"]);
     });
+  });
+
+  it("a stopped run needs me (unit S21): it is in the todo set the rail counts; its since says when it stopped", async () => {
+    const task = await send();
+    const run = await execute(task, "", { model: "hold" });
+    expect(run.since).toBe(run.startedAt);
+    const signals = async () =>
+      (await call(bob.desk, "GET", "/api/state")).json<DeskState>().signals;
+    expect(await signals()).toEqual({ inbox: 0, dashboard: 0, sent: 0 });
+    await eventually(async () => expect((await logOf(run.id)).length).toBeGreaterThanOrEqual(1));
+
+    const stopped = (await call(bob.desk, "POST", `/api/runs/${run.id}/stop`)).json<Run>();
+    expect(stopped.state).toBe("stopped");
+    expect(stopped.since).toBe(stopped.endedAt);
+    expect(Date.parse(stopped.since)).toBeGreaterThanOrEqual(Date.parse(run.since));
+    await eventually(async () =>
+      expect(await signals()).toEqual({ inbox: 1, dashboard: 1, sent: 0 }),
+    );
+
+    // Sent back from there: no longer with Bob, so in no group of his; in Ash's "Sent back".
+    await call(bob.desk, "POST", `/api/tasks/${task.id}/reject`, { reason: "Not now." });
+    await eventually(async () =>
+      expect(await signals()).toEqual({ inbox: 0, dashboard: 0, sent: 0 }),
+    );
+    await eventually(async () => {
+      const ashes = (await call(ash.desk, "GET", "/api/state")).json<DeskState>().signals;
+      expect(ashes).toEqual({ inbox: 1, dashboard: 0, sent: 1 });
+    });
+  });
+
+  it("a run's since moves when its state does (unit S21)", async () => {
+    const task = await send();
+    const run = await execute(task, "Do it. [ask]");
+    const asking = await reach(run.id, "needs-input");
+    expect(Date.parse(asking.since)).toBeGreaterThanOrEqual(Date.parse(run.startedAt));
+    expect(asking.endedAt).toBeNull();
+    await pause(20);
+    expect((await say(run.id, "Use main.")).statusCode).toBe(204);
+    const done = await reach(run.id, "done");
+    expect(done.since).toBe(done.endedAt);
+    expect(Date.parse(done.since)).toBeGreaterThan(Date.parse(asking.since));
   });
 
   it("a failed run needs me only while its task stands failed: not sent back, revised or passed on", async () => {
@@ -774,7 +815,7 @@ describe("the agents", () => {
       expect(agents.map((a) => a.id)).toEqual(["claude-code", "codex", "fake"]);
       expect(agents.find((a) => a.id === "fake")).toEqual({
         id: "fake",
-        name: "Scripted agent",
+        name: "Demo agent",
         ok: true,
         version: "1.0.0",
         reason: null,
@@ -1320,7 +1361,7 @@ describe("what a run measures", () => {
       costUsd: null,
       model: "fake-1",
       usage: stopped.usage,
-      agent: "Scripted agent",
+      agent: "Demo agent",
       startedAt: stopped.startedAt,
       endedAt: stopped.endedAt,
       note: "",
@@ -1342,7 +1383,7 @@ describe("what a run measures", () => {
       costUsd: 0.01,
       model: "fake-1",
       usage: failed.usage,
-      agent: "Scripted agent",
+      agent: "Demo agent",
       startedAt: failed.startedAt,
       endedAt: failed.endedAt,
       note: "",
@@ -1621,7 +1662,7 @@ describe("the receipt through the desk", () => {
       },
       inputs: [{ kind: "answer", text: "Use main.", about: "Which branch should I use?" }],
       inputsCut: false,
-      agent: "Scripted agent",
+      agent: "Demo agent",
       model: "fake-1",
     });
     expect((await receipt(ash, task.id)).json()).toEqual(body);
@@ -1652,7 +1693,7 @@ describe("the receipt through the desk", () => {
       startedAt: done.startedAt,
       endedAt: done.endedAt,
       prompts: { run: { by: bob.me.id, text: "Do it. [ask]" } },
-      agent: "Scripted agent",
+      agent: "Demo agent",
       usage: done.usage,
       files: [],
       note: "",

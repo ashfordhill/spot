@@ -117,7 +117,7 @@ describe("the demo's examples", () => {
     const task = await get<Task>(ashUrl, `/api/tasks/${handedBack?.taskId}`);
     expect(task.result).toMatchObject({
       note: "Notes are in the file. The upgrade guide still needs a human.",
-      agent: "Scripted agent",
+      agent: "Demo agent",
       usage: { turns: 1, tokensIn: 1200, tokensOut: 300 },
     });
     expect(runs.find((run) => run.state === "needs-permission")?.permission).toBe("ask");
@@ -211,7 +211,9 @@ describe("the demo's examples", () => {
       "input",
     );
     const state = await get<{ signals: Record<string, number> }>(bobUrl, "/api/state");
-    expect(state.signals).toEqual({ inbox: 3, dashboard: 4, sent: 1 });
+    // The todo set (unit S21): three waiting, five runs paused or failed (needs input, permission
+    // or proof, failed, stopped), one sent back.
+    expect(state.signals).toEqual({ inbox: 9, dashboard: 5, sent: 1 });
   });
 
   it("give each desk two tasks of its own waiting and one done by hand, none of them on Sent (unit S19)", async () => {

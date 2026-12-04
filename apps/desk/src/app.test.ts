@@ -247,7 +247,8 @@ describe("the life of a task, seen from two desks", () => {
       const [sent] = await box(ash, "sent");
       expect(sent?.status).toBe("rejected");
       expect(sent?.events.at(-1)).toMatchObject({ kind: "rejected", by: bob.me.id, text: reason });
-      expect((await state(ash)).signals).toEqual({ inbox: 0, dashboard: 0, sent: 1 });
+      // It is in A's todo set (unit S21): the rail's spot on Inbox counts it.
+      expect((await state(ash)).signals).toEqual({ inbox: 1, dashboard: 0, sent: 1 });
     });
     expect((await state(bob)).signals.inbox).toBe(0);
 
@@ -260,7 +261,7 @@ describe("the life of a task, seen from two desks", () => {
       status: "waiting",
       title: "Add rate limits to feed-service",
     });
-    expect((await state(ash)).signals.sent).toBe(0);
+    expect((await state(ash)).signals).toEqual({ inbox: 0, dashboard: 0, sent: 0 });
     await eventually(async () => {
       const inbox = await box(bob, "inbox");
       expect(ids(inbox)).toEqual([task.id]);

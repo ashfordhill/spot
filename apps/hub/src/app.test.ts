@@ -315,7 +315,7 @@ describe("the life of a task", () => {
       summary: "The tests would not run.",
       costUsd: 0.03,
       usage: { workMs: 9_000, turns: 1, tokensIn: 1200, tokensOut: 300 },
-      agent: "Scripted agent",
+      agent: "Demo agent",
     });
     // A failed run has a result too: no summary (the reason is the event's), the numbers.
     expect(failed.json()).toMatchObject({
@@ -325,7 +325,7 @@ describe("the life of a task", () => {
         proofs: [],
         costUsd: 0.03,
         usage: { workMs: 9_000, turns: 1, tokensIn: 1200, tokensOut: 300 },
-        agent: "Scripted agent",
+        agent: "Demo agent",
         note: "",
       },
     });

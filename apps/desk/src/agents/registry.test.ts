@@ -3,7 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { deskChecker } from "../proofs.ts";
-import { builtInAgents } from "./registry.ts";
+import { AgentRegistry, builtInAgents } from "./registry.ts";
+import type { AgentAdapter } from "./types.ts";
 
 /*
  * Which agents a desk has of its own, and how it reads pull requests. SPOT_SCRIPTED_AGENT=1 adds
@@ -36,6 +37,31 @@ describe("the built-in agents", () => {
       "codex",
       "fake",
     ]);
+  });
+});
+
+describe("the list of agents (unit S21)", () => {
+  const plugin: AgentAdapter = {
+    id: "plugin-agent",
+    name: "A plugin's agent",
+    check: async () => ({ ok: true, version: "1", reason: null }),
+    models: () => [],
+    start: () => {
+      throw new Error("not started here");
+    },
+  };
+
+  it("names the scripted agent Demo agent, and lists it last, after an agent a plugin adds", async () => {
+    const registry = new AgentRegistry(builtInAgents({ SPOT_SCRIPTED_AGENT: "1" }));
+    registry.register(plugin);
+    expect(registry.list().map((agent) => agent.id)).toEqual([
+      "claude-code",
+      "codex",
+      "plugin-agent",
+      "fake",
+    ]);
+    const info = await registry.info();
+    expect(info.at(-1)).toMatchObject({ id: "fake", name: "Demo agent" });
   });
 });
 

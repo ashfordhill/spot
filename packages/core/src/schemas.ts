@@ -402,7 +402,7 @@ export type RunState = z.infer<typeof RunState>;
 export const Denied = z.object({ tool: z.string(), input: z.string() });
 export type Denied = z.infer<typeof Denied>;
 
-export const Run = z.object({
+const RunShape = z.object({
   id,
   taskId: id,
   title: z.string(),
@@ -427,7 +427,18 @@ export const Run = z.object({
   inputs: z.array(Input).default([]),
   startedAt: time,
   endedAt: time.nullable(),
+  /** When the run came to its state (unit S21): the inbox's "Since" for a run that waits for me. */
+  since: time,
 });
+
+/** A run kept before unit S21 reads with `since` its end, or its start while it has none. */
+const sinceOfOld = (body: unknown): unknown => {
+  if (typeof body !== "object" || body === null || "since" in body) return body;
+  const run = body as { startedAt?: unknown; endedAt?: unknown };
+  return { ...body, since: run.endedAt ?? run.startedAt };
+};
+
+export const Run = z.preprocess(sinceOfOld, RunShape);
 export type Run = z.infer<typeof Run>;
 
 /**
@@ -519,12 +530,16 @@ export type PluginAddBody = z.infer<typeof PluginAddBody>;
 export const PluginPatchBody = z.object({ enabled: z.boolean() });
 export type PluginPatchBody = z.infer<typeof PluginPatchBody>;
 
+/**
+ * How much needs me (unit S21: the todo set, `todo` in todo.ts). The rail shows the spot on Inbox
+ * alone, while `inbox` is above zero.
+ */
 export const Signals = z.object({
-  /** Waiting tasks sent to me, my own among them. */
+  /** The size of my todo set: everything that needs me. */
   inbox: z.number().int().nonnegative(),
-  /** My runs in needs-input, needs-permission, needs-proof or failed. */
+  /** Its "Paused or failed" group: my runs that cannot go on without me. */
   dashboard: z.number().int().nonnegative(),
-  /** Tasks I sent someone else that are rejected. */
+  /** Its "Sent back" group: tasks I sent that were sent back to me. */
   sent: z.number().int().nonnegative(),
 });
 export type Signals = z.infer<typeof Signals>;

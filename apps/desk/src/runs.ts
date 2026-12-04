@@ -66,10 +66,6 @@ export type DeskContext = {
   hub(): HubClient;
   /** The task as the desk knows it, or as the hub gives it. */
   task(id: string): Promise<Task>;
-  /** The task as the desk knows it now, without asking the hub. */
-  known(id: string): Task | null;
-  /** Whether the desk has the hub's list of my tasks: a task it does not know is not mine. */
-  linked(): boolean;
   /** Keeps a task the hub answered with. */
   took(task: Task): Task;
   personName(id: string): string;
@@ -211,7 +207,12 @@ export class Runs {
     // A run marked running has lost its agent: the desk stopped while it worked.
     for (const record of ctx.store.runs()) {
       if (record.run.state !== "running") continue;
-      record.run = { ...record.run, state: "needs-input", question: CLOSED_QUESTION };
+      record.run = {
+        ...record.run,
+        state: "needs-input",
+        question: CLOSED_QUESTION,
+        since: new Date().toISOString(),
+      };
       record.memo = { ...record.memo, synced: false };
       ctx.store.putRun(record);
       this.line(record.run.id, "note", CLOSED_QUESTION);
@@ -233,27 +234,6 @@ export class Runs {
   log(id: string, after: number): LogLine[] {
     this.record(id);
     return this.ctx.store.log(id, after);
-  }
-
-  /**
-   * My runs that need me: the latest run of each task in a needs-* state, or failed while its task
-   * still stands with me as that run left it (failed, or running while the hub is yet to hear it
-   * failed): not once it is sent back, revised, withdrawn or passed on. A task the desk does not
-   * know while it has the hub's list is no longer mine; one it cannot know yet counts.
-   */
-  signal(): number {
-    let count = 0;
-    for (const run of this.latest()) {
-      if (needs[run.state]) count += 1;
-      else if (run.state === "failed") {
-        const task = this.ctx.known(run.taskId);
-        const stands = task
-          ? task.status === "failed" || task.status === "running"
-          : !this.ctx.linked();
-        if (stands) count += 1;
-      }
-    }
-    return count;
   }
 
   // ── moves ─────────────────────────────────────────────────────────────────
@@ -296,6 +276,7 @@ export class Runs {
     if (this.closing) throw new HttpError(503, "The desk is closing.");
     const started = ctx.took(await ctx.hub().start(task.id, { runPrompt: body.prompt }));
 
+    const startedAt = new Date().toISOString();
     const run: Run = {
       id: randomUUID(),
       taskId: task.id,
@@ -314,8 +295,9 @@ export class Runs {
       costUsd: null,
       usage: noUsage(),
       inputs: [],
-      startedAt: new Date().toISOString(),
+      startedAt,
       endedAt: null,
+      since: startedAt,
     };
     const record: RunRecord = {
       run,
@@ -755,13 +737,17 @@ export class Runs {
   /** Puts the run in a state, keeps it, tells the screens and then the hub. */
   private settle(record: RunRecord, change: Partial<Run> & { state: RunState }): Run {
     const end = finished(change.state);
+    const now = new Date().toISOString();
+    // When it came to this state (unit S21); the same state settled again keeps its time.
+    const since = change.state === record.run.state ? record.run.since : now;
     record.run = {
       ...record.run,
       question: null,
       denied: [],
       error: null,
       ...change,
-      endedAt: end ? new Date().toISOString() : null,
+      endedAt: end ? now : null,
+      since,
     };
     record.memo = { ...record.memo, synced: false };
     this.save(record);

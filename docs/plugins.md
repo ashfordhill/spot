@@ -183,9 +183,14 @@ manifest is `PluginManifest` there.
 
 Notes:
 
-- `signals`: `inbox` is the waiting tasks sent to me (my own among them); `sent` is the tasks I
-  sent that came back (`rejected`; a task of my own never does); `dashboard` is my runs that need
-  me.
+- `signals` (unit S21) count my todo set, everything that needs me (`todo` in
+  `packages/core/src/todo.ts`, the one rule the screens use too): `inbox` is the whole set (the
+  rail's one spot shows on Inbox while it is above zero); `dashboard` is its "Paused or failed"
+  group, my runs that cannot go on without me; `sent` is its "Sent back" group, the tasks I sent
+  that came back (`rejected`; a task of my own never does). The set's groups: "New", the tasks
+  `waiting` sent to me (my own among them); "Paused or failed", the latest run of each task that is
+  `needs-input`, `needs-permission`, `needs-proof`, `failed` or `stopped` while its task is still
+  with me (running, failed or stopped, sent to me); "Sent back".
 - A task of my own (unit S19): `POST /api/tasks` with `to` my own id. It is in my inbox and not on
   Sent. Its `done.text` may be "" while it waits; it is needed (409, from the hub) before it is run
   (`execute`) or passed on, and I write it with `revise` (I am its sender). There is no send-back
@@ -347,9 +352,11 @@ show which are missing), `done`, `failed` (its `error` says why) or `stopped`.
 - When the desk starts and finds a run marked `running`, its agent is gone: the run becomes
   `needs-input` with the question "Spot was closed while this was running. Say something to
   carry on."
-- `signals.dashboard` counts the latest run of each task that is in a `needs-*` state, or
-  `failed` while its task still stands failed with me (not once it has been sent back, revised,
-  withdrawn or passed on).
+- A run's `since` (unit S21) is when it came to its `state` (the inbox's "Since"); a run kept
+  before reads its `endedAt`, else its `startedAt`.
+- `signals.dashboard` counts the latest run of each task that is in a `needs-*` state, `failed` or
+  `stopped` (unit S21) while its task still stands with me (not once it has been sent back,
+  revised, withdrawn or passed on).
 
 ### Asking my agent
 
@@ -362,9 +369,9 @@ with the task: `me` (the question), then `agent` (the answer, `open` while it is
 ### Agents
 
 `GET /api/agents` lists `claude-code` (Claude Code) and `codex` (Codex), with `ok: false` and a
-`reason` when one is not installed, the scripted agent `fake` when the desk was started with
-`SPOT_SCRIPTED_AGENT=1` or `SPOT_FAKE_AGENT=1`, and the agents plugins registered. `models` are the names its model can be
-set to.
+`reason` when one is not installed, the agents plugins registered, and last the scripted agent
+`fake`, named "Demo agent" (unit S21), when the desk was started with `SPOT_SCRIPTED_AGENT=1` or
+`SPOT_FAKE_AGENT=1`. `models` are the names its model can be set to.
 
 ### Plugins
 

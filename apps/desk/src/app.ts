@@ -21,7 +21,10 @@ import {
   SayBody,
   SendBody,
   SettingsPatch,
+  type Signals,
   type Task,
+  todo,
+  todoCount,
   UploadQuery,
 } from "@spot/core";
 import Fastify, { type FastifyError, type FastifyInstance } from "fastify";
@@ -112,17 +115,26 @@ export async function buildDesk(options: DeskOptions): Promise<FastifyInstance> 
 
   // ── what the screens are told ─────────────────────────────────────────────
 
+  /** The todo set (unit S21) counted: the whole of it for the rail's spot, and two of its groups. */
+  const signalsOf = (me: string): Signals => {
+    if (!config) return { inbox: 0, dashboard: 0, sent: 0 };
+    const set = todo({
+      me,
+      tasks: mirror.tasks(),
+      runs: runs.list(),
+      handled: store.handled().map((record) => record.taskId),
+      complete: mirror.connected,
+    });
+    return { inbox: todoCount(set), dashboard: set.paused.length, sent: set["sent-back"].length };
+  };
+
   const state = (): DeskState => {
     const me = config?.me.id ?? "";
     return {
       me: config?.me ?? null,
       hub: { url: config?.hubUrl ?? null, connected: mirror.connected },
       people: mirror.people(),
-      signals: {
-        inbox: config ? mirror.inbox(me).length : 0,
-        dashboard: runs.signal(),
-        sent: config ? mirror.sent(me).filter((task) => task.status === "rejected").length : 0,
-      },
+      signals: signalsOf(me),
       handled: config ? store.handled() : [],
     };
   };
@@ -199,8 +211,6 @@ export async function buildDesk(options: DeskOptions): Promise<FastifyInstance> 
     },
     hub,
     task: async (id) => mirror.task(id) ?? took(await hub().task(id)),
-    known: (id) => mirror.task(id),
-    linked: () => mirror.connected,
     took,
     personName: (id) =>
       mirror.person(id)?.name ?? (config?.me.id === id ? config.me.name : "someone"),

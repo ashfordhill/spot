@@ -158,7 +158,8 @@ export function fakeAgent(options: FakeOptions = {}): FakeAgent {
 
   return {
     id: "fake",
-    name: "Scripted agent",
+    // Shown as "Demo agent" (unit S21); its id stays "fake".
+    name: "Demo agent",
     check: async () => ({ ok: true, version: "1.0.0", reason: null }),
     models: () => [FAKE_MODEL],
     running: () => live,
