@@ -267,6 +267,9 @@ The sender's box on a failed task shows the receipt (what it took) but not why i
 on the card's second line and in the receiver's log only. The box could show the `failed` event's
 text in a red-edged slip above the receipt, as the run's screen shows `run.error`.
 
+Done in unit S17: the box's Summary shows a failed run's reason (the `failed` event's text), with
+the Receipt button beside its heading.
+
 ## 32. Names in the "pass to" row
 
 The faces in the bar are named under them (a `title` does not show while a card is dragged); a name
@@ -278,6 +281,8 @@ them, would make the row taller than the bar: it overhangs the bar now by 8px ea
 In the sender's box the receipt keeps its 360px and stands in the middle, under slots as wide as
 the box (514px). Wide, its labels and numbers would be far apart; as it is, it reads as a slip of
 its own. Left as the redesign drew it.
+
+No longer applies (unit S17): the receipt is not drawn in the box; it opens as a pop-up of its own.
 
 ## 35. The theme before joining (unit S15)
 
@@ -359,3 +364,36 @@ The view switch is one bordered group. Settings' Theme and the permission are se
 themes (the light theme's layout, which S16b keeps): in the dark the chosen one is `--accent-soft`
 with light words and the others dim, as the brief has it, but they are not joined into one group.
 Joining them would change the layout in both themes.
+
+## 48. The receipt of an older run of a task (unit S17)
+
+The hub keeps one result for a task, its latest run's, so the receipt is the task's. A run's screen
+shows the Receipt button only on the task's latest run: an older run (a plugin that executed the
+task again) has no receipt of its own to open. `GET /api/tasks/:id/receipt` could take a run id and
+build the receipt from that run, as the receiver's desk already does when the hub is away.
+
+## 49. A receipt asked while the hub has missed this desk's last finish (unit S17)
+
+The desk's receipt route waits until the hub has been told how this desk's run ended, then asks the
+hub. If telling it failed (the hub was away a moment) and the hub is back before the desk's link
+says so, the hub answers with the result it has, which may be an earlier run's or none (404). The
+run's log has the `error` line, and the desk tells the hub again when its link is back. The route
+could answer from the desk's own run while that run is not yet told.
+
+## 50. Inputs only from the desk's own moves (unit S17)
+
+`Input.by` lets the type hold a plugin's inputs, but nothing adds one: a plugin moves a run through
+the same routes (`say`, `permit`, `done`, `stop`), which record the desk's person as `by`. The hub
+checks an input's shape, not that `by` is the task's receiver.
+
+## 51. "Copy as JSON" says it only with its icon (unit S17)
+
+The button shows a check for a second; a screen reader hears nothing. A polite live region saying
+"Copied" would tell it, which the brief left out ("nothing else is added"). Like every box, the
+receipt does not hold the keyboard inside it (Tab can reach the page behind).
+
+## 52. A stranger's 403 on the receipt route (unit S17)
+
+The brief gives the receipt route 403 for anyone who is neither of a task's people; every other task
+route answers them 404, so as not to say the task exists. Ids are random UUIDs, so little is told,
+but the two could be made the same.

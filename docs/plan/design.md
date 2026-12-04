@@ -80,10 +80,14 @@ type Proof = { kind: ProofKind; value: string; ok: boolean;        // value: a U
   name?: string };                                                 // a file handed back: its name (S12)
 type Usage = { workMs: number; turns: number;                     // whole numbers, none below zero (S12)
   tokensIn: number | null; tokensOut: number | null };             // null: the agent reports none
+type InputKind = "message" | "answer" | "allow" | "refuse" | "by-hand" | "stop";   // unit S17
+type Input = { at: string; by: string; kind: InputKind;           // by: the person who gave it
+  text: string; about: string | null };                            // each 0..20000 (longer is cut, " …")
 type TaskResult = { summary: string; proofs: Proof[]; costUsd: number | null; model: string | null;
   usage: Usage; agent: string;                                     // agent: its name as shown, "Claude Code"
   startedAt: string; endedAt: string;                              // the run's
-  note: string };                                                  // the receiver's line: 0..200, one line
+  note: string;                                                    // the receiver's line: 0..200, one line
+  inputs: Input[]; inputsCut: boolean };                           // what the receiver gave the agent (S17)
 
 type TaskStatus = "waiting" | "rejected" | "withdrawn" | "running" | "done" | "failed" | "stopped";
 type Need = "input" | "permission" | "proof";
@@ -117,6 +121,39 @@ the agent's for done and "" otherwise (a failed run's reason stays the `failed` 
 defaults), and the hub fills an old result's `startedAt` and `endedAt` from the task's last
 `started` event and its last change. A task kept before S13 reads with `via` [].
 
+**Inputs** (unit S17). An input is something the person gave the agent during a run; the agent's
+own words are not kept (they stay in the receiver's log), but for the question an answer answers.
+`message`: what they typed while it ran, or to start a failed or stopped run again (`about` null).
+`answer`: what they typed while the run waited for input; `about` is the agent's question, whole.
+`allow`, `refuse`: a permission settled; `text` ""; `about` what was asked for, one line for each
+thing as the run's screen shows it (the tool and its input). `by-hand`: a proof accepted by hand;
+`text` ""; `about` the proofs that had not held, one a line ("a merged pull request"), or null.
+`stop`: the run stopped by the person; `text` "", `about` null. `text` and `about` keep 20,000
+characters each (longer is cut, with " …" at the end); a run keeps 500 inputs (later ones are
+dropped and the result says `inputsCut: true`). The first prompt is not an input: it is the task's
+`runPrompt`. Runs and results kept before S17 read with `inputs` [] and `inputsCut` false. They are
+read by whoever reads the result (the sender and the person the task is with); a pass clears them
+with the result.
+
+**The receipt as data** (unit S17; `Receipt` in `packages/core/src/receipt.ts`): what the receipt
+shows, as one JSON document, built from the task and its result.
+
+```ts
+type GivenPrompt = { at: string; by: string; text: string };
+type Receipt = {
+  task: { id: string; title: string; from: string; to: string; via: string[];
+          done: { text: string; proofs: ProofKind[] } };
+  status: "done" | "failed" | "stopped";                          // how the run ended
+  startedAt: string; endedAt: string;
+  prompts: { sent: GivenPrompt;    // the task's prompt, by the sender, at the last "sent" or "revised"
+             run: GivenPrompt };   // runPrompt, by the receiver, at the "started" event of the run
+  inputs: Input[]; inputsCut: boolean;
+  agent: string; model: string | null; usage: Usage; costUsd: number | null;
+  proofs: Proof[]; files: FileRef[];                                // files: the files handed back
+  summary: string; note: string;
+};
+```
+
 A task passed on (unit S13) stays the sender's: only who it is with (`to`) changes, and the one
 who passed it is added to the end of `via`. What a run of the one who passed it left on the task
 before (a run that failed, then was sent back and revised) does not go with it to the next person:
@@ -134,7 +171,7 @@ they are.
 | reject | receiver | waiting, failed, stopped | rejected | reason required (1..2000); event `rejected` with the reason as text |
 | start | receiver | waiting, failed, stopped | running | sets `runPrompt`; event `started` |
 | progress | receiver | running | running | sets `needs` and `costUsd`; no event |
-| finish | receiver | running | done, failed, stopped | sets `result` (every outcome, with the run's usage, agent and times; `note` ""), the event text (failed: the reason); clears `needs` |
+| finish | receiver | running | done, failed, stopped | sets `result` (every outcome, with the run's usage, agent, times and inputs; `note` ""), the event text (failed: the reason); clears `needs` |
 | note | receiver | done, failed, stopped | (the same) | sets `result.note` (0..200, one line; "" takes it away); no event; refused when the task has no result |
 | pass | receiver | waiting | waiting | input `{ to }`: not the receiver, not the sender (the hub: someone on the hub); sets `to`, adds the receiver to `via`, sets `result`, `runPrompt` and `costUsd` to null (S14: an earlier run was the one who passed it's); event `passed` with the new receiver's id as text. The same person may get it again later |
 
@@ -158,8 +195,9 @@ Tables: `people(id, name, name_key UNIQUE, avatar, token_hash, joined_at)`,
 
 Every route but `POST /join` needs `Authorization: Bearer <token>`. A token is 32 random bytes in
 hex; the hub stores its SHA-256. Errors are `{ error: string }` with 400 (bad input), 401, 403 (not
-your task, or a move the table forbids), 404, 409 (name taken; a note before the run has ended; a
-pass of a task that is not waiting).
+your task, or a move the table forbids; a receipt for anyone but its two people), 404 (a receipt
+before any run of the task has ended), 409 (name taken; a note before the run has ended; a pass of a
+task that is not waiting).
 
 | Route | Body | Returns |
 | --- | --- | --- |
@@ -175,8 +213,9 @@ pass of a task that is not waiting).
 | `POST /tasks/:id/reject` | `{ reason }` | `Task` |
 | `POST /tasks/:id/start` | `{ runPrompt }` | `Task` |
 | `POST /tasks/:id/progress` | `{ needs, costUsd }` | `Task` |
-| `POST /tasks/:id/finish` | `{ outcome: "done" \| "failed" \| "stopped", summary, proofs, costUsd, model, usage, agent, startedAt, endedAt }` | `Task`; a file proof's `name` is the hub's record of the file |
+| `POST /tasks/:id/finish` | `{ outcome: "done" \| "failed" \| "stopped", summary, proofs, costUsd, model, usage, agent, startedAt, endedAt, inputs, inputsCut }` | `Task`; a file proof's `name` is the hub's record of the file; `inputs` 500 at most (S17) |
 | `PUT /tasks/:id/note` | `{ note }` | `Task`: the receiver only (403 for the sender, 404 for anyone else), once the task is done, failed or stopped (409 otherwise) |
+| `GET /tasks/:id/receipt` | | `Receipt` (S17): for the sender and the person the task is with (403 for anyone else; 404 for no such task, and while it has no result); `files` are the hub's records of the files handed back |
 | `POST /tasks/:id/pass` | `{ to }` | `Task`: the receiver only (403 for the sender, 404 for anyone else, the one who passed it included), while it waits (409 otherwise); 400 for a `to` that is the receiver, the sender or nobody on the hub |
 | `POST /files?name=<name>` | raw bytes, at most 25 MB | `FileRef` |
 | `GET /files/:id` | | the bytes; allowed for the uploader and for both people of any task that lists the file in `files` or in `result.proofs` (its two people now: a task passed on is no longer the one who passed it, so its files are not either) |
@@ -228,6 +267,7 @@ Errors are `{ error: string }`. All bodies are JSON unless noted.
 | `POST /api/tasks/:id/withdraw` | | `Task` |
 | `POST /api/tasks/:id/reject` | `{ reason }` | `Task`; the desk keeps a `Handled` of it (S16) |
 | `PUT /api/tasks/:id/note` | `{ note }` | `Task` (passed on to the hub) |
+| `GET /api/tasks/:id/receipt` | | `Receipt` (S17): passed on to the hub once the hub has been told how this desk's run of the task ended; the receiver's desk answers from its own run when the hub cannot be reached |
 | `POST /api/tasks/:id/pass` | `{ to }` | `Task` (passed on to the hub); the task leaves this desk's memory, since it is no longer mine; the desk keeps a `Handled` of it (S16) |
 | `GET /api/handled` | | `Handled[]`: the tasks I sent back or passed on, newest first (S16); also in the state |
 | `POST /api/tasks/:id/execute` | `{ prompt, folder, agent, model, permission }` | `Run` |
@@ -264,6 +304,7 @@ type Run = {
   denied: { tool: string; input: string }[];        // set in needs-permission
   proofs: Proof[]; summary: string | null; error: string | null;
   costUsd: number | null; usage: Usage;             // usage: what the run measured (section 7)
+  inputs: Input[];                                  // what the person gave the agent, in order (S17)
   startedAt: string; endedAt: string | null;
 };
 type LogLine = { seq: number; at: string; kind: "agent" | "tool" | "me" | "note" | "ask" | "error"; text: string };
@@ -318,7 +359,8 @@ registered only when `SPOT_SCRIPTED_AGENT=1` or `SPOT_FAKE_AGENT=1`; the second 
 requests from `<SPOT_HOME>/fake-pr-state`). Details are in the brief for unit S3; its marks, with
 `[hold]` (S10), are in `docs/guide.md`. A mark may also be given as the run's model
 (`"model": "hold"`), leaving the prompt as written (S11); its summary is The Definition of Done's
-text.
+text. Several marks give one to each turn, in the order written, then the turns are done (S17:
+`[ask] [fail] [deny]`, or the model `"ask,fail,deny"`).
 
 ### What a run measures
 
@@ -389,6 +431,12 @@ message and the lines after it:
    with the prompt, start the agent in the folder with `extraDirs` = the two task folders.
 2. While it works: `text` and `tool` events become log lines; `say` writes a `me` line and calls
    `send`.
+
+   The person's moves are kept as the run's `inputs` (S17), in order, as they are made: `say` (a
+   `message`, or an `answer` with the run's question while it is `needs-input`), `permit` (`allow`
+   or `refuse`, with the refused tools and inputs), done by hand (`by-hand`, with the proofs that
+   had not held) and `stop` (`stop`). A run started again after it failed or was stopped keeps them
+   and adds to them.
 3. At `turn-end`, in this order:
    - `error` set: state `failed`, hub `finish failed`.
    - `denied` not empty: state `needs-permission`, hub `progress { needs: "permission" }`.
@@ -402,7 +450,7 @@ message and the lines after it:
      summary, proofs, cost and model. Something missing: state `needs-proof`, hub
      `progress { needs: "proof" }`.
    Every `finish` (done, failed, stopped) also carries the run's proofs as far as they were
-   checked, its `usage`, the agent's name as shown and its start and end.
+   checked, its `usage`, the agent's name as shown, its start and end, and its `inputs` (S17).
 4. `stop`: kill the agent, state `stopped`, hub `finish stopped`.
 5. `say` on a run that is `failed`, `stopped`, `needs-input` or `needs-proof` resumes the agent's
    session with that text and puts the run back to `running` (the hub gets `start` again if the
@@ -526,7 +574,7 @@ Pressing the shade or Escape closes the dialog. One component serves four uses:
 | receive | an inbox card | title and Definition of Done read-only; prompt can be edited | red-tinted ✕ (send back), neutral ↪ (pass it on, S13), the chips, indigo ▶ (run) |
 | compose | "Send a task" on Sent's bar | the heading "Send a task" at the top left; all can be edited; a row of faces to choose who it is for | indigo ▶ (send); it is dull and does nothing until there is a receiver, a title and a Definition of Done |
 | revise | a rejected card on Sent | all can be edited; the reason it came back is shown at the top on a red-edged slip | bin (withdraw) on the left, indigo ▶ (send again) |
-| look | any other card on Sent | read-only; shows `runPrompt` when it differs from the prompt, the summary with the pull request and link chips when done, and the receipt once the run has ended (S12) | none (withdraw while it is `waiting`) |
+| look | any other card on Sent | read-only; shows `runPrompt` when it differs from the prompt; once the run has ended the summary (done: the agent's, with the pull request and link chips; failed: the reason it failed; else "No summary" in the dim colour) with the Receipt button beside its heading (S17) | none (withdraw while it is `waiting`) |
 
 - Attachments: rounded squares with the file name under each. Pressing one opens it in a new tab. In
   compose and revise a dashed tile with a `+` adds files (a file picker; dropping files on the
@@ -620,32 +668,56 @@ the badge and the day and time), and under "Why?" my reason. State tiles:
 | done | mint | check |
 
 **A run.** As drawn: back, state tile, title, folder chip, model chip, cost chip (coin and dollars
-to two places; left out when the agent gives no cost), the sender's face with the name beside it
-(S16), stop (while it can be stopped). The white log follows the bottom unless the person has scrolled up. The text uses plain
+to two places; left out when the agent gives no cost), the Receipt button once the run has ended
+and it is its task's latest run (S17), the sender's face with the name beside it (S16), stop (while
+it can be stopped). The white log follows the bottom unless the person has scrolled up. The text uses plain
 agent lines, muted tool lines with a `›`, neutral user bubbles, tinted question panels, italic
 notes and red errors. In `needs-permission` a tinted panel lists what was refused with ✓ (allow) and ✕
 (refuse) buttons. On the right, in a column as wide as the receipt (360px) where the window has
 room (290px at least; it scrolls when it holds more than fits): The Definition of Done with one row for each proof (yellow tile
 while missing, mint when met; a met pull request or link opens in a new tab; "check again" and
-"done by hand" as icon buttons while in `needs-proof`, with the Not done badge beside them), then the prompt that was run, then the receipt once the run has ended (S12, below),
-then the summary when done. While the run is going nothing more shows: the chips at the top say
+"done by hand" as icon buttons while in `needs-proof`, with the Not done badge beside them), then the prompt that was run, then the summary when done (the receipt is not drawn here
+since S17: the button in the head opens it). While the run is going nothing more shows: the chips at the top say
 its cost. The field at the bottom sends with the button or with Enter (Shift+Enter makes a new
 line); it is hidden on a `done` run.
 
-**The receipt and outcome badge** (mock screens 29 to 32). After a run ends, the same receipt
-appears to the receiver under the Prompt section and to the sender in the task box. Its white
-card has light dividers and aligned labels and values. It shows the title, completion time,
-agent and model when given, elapsed work and total time, turns, token totals, proof results,
-handed-back files and cost. Proof or file sections appear when there is something to show. A time
-under a second reads "<1 s"; a cost above zero that two places would show as "$0.00" reads
-"<$0.01", here, on the cards and on the run's cost chip (S14).
-Each handed-back file opens from its receipt row. The receiver can leave or edit a note for the
-sender. The sender sees that note under the receiver's name.
+**The receipt** (S12; a pop-up since S17, mock screens 29, 30, 14, 41 and 42). Once a run has
+ended, one button opens it, the icon `IconReceipt` and the word "Receipt": on a run's screen in the
+head with the chips for folder, agent and cost; in the box opened from Sent beside the summary's
+heading. Cards on the boards have no button of their own (the card, then "Receipt"). Both people see
+the same receipt, the receipt as data (`GET /api/tasks/:id/receipt`), but for the note's field.
+
+It opens over the screen the way the task box does: a box in the middle on the shade (over the box
+from Sent, the lighter second shade), closed by its close button (`IconX`, "Close"), by Escape and by
+pressing the shade. Up to 760px wide and the window less 48px high, its body scrolling inside; on a
+window narrower than 700px it fills the window. Its head: "Receipt", then at the right one icon
+button, `IconCopy`, `title` and `aria-label` "Copy as JSON", which copies the receipt's JSON (indented
+by two spaces) and shows a check for a second, and the close button. Its body has two parts, side by
+side when the box is at least 640px wide, otherwise one under the other:
+
+- *The numbers* (300px): the title, the day and time it ended, agent and model when given, the time
+  worked and from start to end, turns, token totals, the proofs (a check or a cross), the files
+  handed back (each opens from its row), the cost and the outcome badge (Done or Stopped; still,
+  as it is opened, not come), and the receiver's note: the receiver's field ("A line for <sender>",
+  Enter or the arrow; the edit tile changes it) while the task's result is theirs to write on, else
+  the note under "from <receiver>". Proof or file rows appear when there is something to show. A
+  time under a second reads "<1 s"; a cost above zero that two places would show as "$0.00" reads
+  "<$0.01", here, on the cards and on the run's cost chip (S14). Light lines part its blocks; its
+  lines are in the mono font in the dark theme.
+- *What the agent was given* (its caption), in order of time. Each entry has a head line (the kind
+  in words, the person's small face (20px) and name, the day and time with the year) and then its
+  words in a well, kept as typed (line breaks kept, the mono font, scrolling inside the entry past
+  12 lines): "Prompt as sent" (the sender's prompt; "No prompt" in the dim colour when empty),
+  "Prompt as run" (the receiver's; when it is the same text as the one sent the two are one entry,
+  "Prompt, run as sent", with the sender and the time it was sent), "Said", "Answered" (the agent's
+  question in the dim colour, then the answer), "Allowed" and "Refused" (what was asked for),
+  "Accepted by hand" (the proofs that had not held), "Stopped" (no words). Nothing more when there
+  are no inputs; when `inputsCut`, a last dim line: "More than 500 inputs: the rest were not kept."
 
 **The outcome badge** (S16; question 5 answered: the badge, larger). One part wherever it shows:
-Large cards, List rows (a column of its own), the receipt (beside the cost), the run's Definition
-of Done (beside "check again" and "done by hand"). Its words are at 14px, with room around them to
-match; in the dark theme a flat pill, the state's pastel with `--ink` words in the body font at
+Large cards, List rows (a column of its own), the receipt (beside the cost; still, since S17: it
+is opened, not come), the run's Definition of Done (beside "check again" and "done by hand"). Its
+words are at 14px, with room around them to match; in the dark theme a flat pill, the state's pastel with `--ink` words in the body font at
 weight 600, no outline (S16b), in the light the redesign's pill in the title font; never turned.
 When it comes while the screen is open it lands once: in the dark it grows from 0.9 to its size in
 150ms, in the light it comes down; with reduced motion, not at all.
@@ -726,7 +798,7 @@ gone). The mark at the top of the rail is the theme's own: `spot.svg` (the spot)
 | Use | Icon |
 | --- | --- |
 | open a task | `IconEdit` |
-| send back, refuse, remove | `IconX` |
+| send back, refuse, remove; close the receipt (S17) | `IconX` |
 | run, send | `IconPlayerPlayFilled` |
 | send back (confirm) | `IconArrowBackUp` |
 | pass it on; a task passed on (S13) | `IconArrowForwardUp` |
@@ -745,6 +817,7 @@ gone). The mark at the top of the rail is the theme's own: `spot.svg` (the spot)
 | check, allow | `IconCheck` |
 | a proof that held, did not (the receipt) | `IconCheck`, `IconX` |
 | save the note, change the note (the receipt) | `IconArrowUp`, `IconEdit` |
+| open the receipt; copy it as JSON (S17) | `IconReceipt`, `IconCopy` |
 | check again | `IconRefresh` |
 | waiting | `IconHourglassEmpty` |
 | failed | `IconAlertTriangle` |
@@ -1017,3 +1090,31 @@ Grotesk for headings, IBM Plex Sans for the rest), its character kept to the spo
 state and the faint dots; the sticker look (Lilita One and Nunito, ink outlines, hard shadows, pastel
 cards, the sketch icons on tiles, buttons that sink, turned stamps, the solid shade) is gone and is
 not to come back. The light theme, the layout, the words and the behaviour are as they were.
+
+### The receipt as a pop-up, with what the agent was given, 2026-12-03 (unit S17)
+
+The owner, that evening:
+
+> "The receipt looks a little awkward, maybe it could be a button you can pop-up instead of a
+> longass box in the finished task. I would say, for tasks that are sent off, the receipt can
+> include the initial prompts and any other user inputs from their agents. It doesn't need the
+> agent replies, just the inputs maybe? that way there's an audit trail of the executed work and
+> it could also be scraped by another tool for room for improvements."
+> "I want to explore the whole 'reviewing the prompt that was done' thing."
+
+What was done (sections 4 to 8 say the whole of it):
+
+- The inputs: a run keeps what the person gave its agent, in order (`Run.inputs`): what they said,
+  their answers with the question, permissions allowed or refused, a proof accepted by hand, a stop;
+  not the agent's words. 20,000 characters a text, 500 a run (then `inputsCut`).
+- The hub gets them with the result whenever a run ends; a run started again keeps them; whoever
+  reads the result reads them; a pass clears them with it.
+- The receipt as data: `GET /tasks/:id/receipt` on the hub and `GET /api/tasks/:id/receipt` on the
+  desk (the receiver's own run when the hub is away), `Receipt` in core: the task, the prompt as sent
+  and as run, the inputs, the numbers, the files handed back, the summary and the note.
+- A button in place of the box: "Receipt" on a run's screen among its chips, and beside the
+  summary's heading in the box from Sent; the long receipt is gone from both.
+- The pop-up: the numbers beside what the agent was given (one under the other when narrow; the
+  whole window under 700px), the same for both people; "Copy as JSON" in its head.
+- The scripted agent gives each turn the next of several marks, so one test run can ask, fail and be
+  refused.

@@ -125,17 +125,29 @@ refused (✓ allows, ✕ refuses), the proofs (check again, done by hand), the f
 to the agent (Enter sends, Shift+Enter makes a new line) and stop. Before running, the “Ask my agent”
 button in the task box asks your own agent about the task, in the folder chosen; "use" puts an
 answer under the prompt. On Sent, a task sent back opens to be revised and sent again; any other
-opens to look at it: the prompt as it was run, the summary, and once its run has ended the receipt.
+opens to look at it: the prompt as it was run, and once its run has ended the summary (for a failed
+run, the reason it failed) with the Receipt button beside its heading.
 
-**The receipt.** When a run ends, the receiver can read its receipt on the run screen. The sender
-can open the same receipt from Sent. It
-says which agent and model did it, the time the agent worked (time spent waiting for you is not
-in it), the time from start to end, the turns, the tokens in and out, each proof with a check or a
-cross, each file handed back (press it to open it) and the cost. A "-" is something the agent did
-not report (Codex gives no cost). A time under a second reads "<1 s"; a cost under half a cent
-(a short run of a small model) reads "<$0.01". Once the run has ended, the person who ran it can write the
-sender one line at the bottom of it ("A line for …", Enter or the arrow; the edit tile changes
-it); the sender reads it under "from …".
+**The receipt.** When a run ends, a **Receipt** button comes: on the run screen among the chips at
+the top (folder, agent, cost), and in the box the sender opens from Sent, beside "Summary". It
+opens the receipt over the screen; its close button, Escape or a press on the shade closes it. Both
+people see the same one. On the left, the numbers: which agent and model did it, the time the agent
+worked (time spent waiting for you is not in it), the time from start to end, the turns, the tokens
+in and out, each proof with a check or a cross, each file handed back (press it to open it), the
+cost and the outcome badge. A "-" is something the agent did not report (Codex gives no cost). A
+time under a second reads "<1 s"; a cost under half a cent (a short run of a small model) reads
+"<$0.01". The person who ran it can write the sender one line at the bottom of the numbers ("A line
+for …", Enter or the arrow; the edit tile changes it); the sender reads it under "from …".
+
+On the right, **what the agent was given**, in order: the prompt as the sender sent it and the
+prompt as it was run (one entry, "Prompt, run as sent", when it was not changed), then everything
+the person running it gave the agent on the way: what they said ("Said"), their answers to its
+questions with the question above in grey ("Answered"), permissions allowed or refused, a proof
+accepted by hand, a stop. The agent's own words are not in it (they stay in the run's log). Each
+entry has who gave it and when; a long text scrolls inside its entry. On a window narrower than
+700px the receipt fills the window, the numbers above the rest. The button at the top right
+copies the whole receipt as JSON (the check shows it was copied); another tool can fetch the same
+from `GET /api/tasks/<id>/receipt` on either desk (see docs/plugins.md).
 
 **The outcome badge.** One badge, the same wherever it shows (a Large card, a List row, the
 receipt, beside The Definition of Done): **Done** (mint) only when the task was actually done;
@@ -405,6 +417,9 @@ curl -s -X POST $BOB/api/tasks/<task id>/pass -H 'content-type: application/json
 curl -s -X PUT $BOB/api/tasks/<task id>/note -H 'content-type: application/json' \
   -d '{"note":"Notes are in the file. The upgrade guide still needs a human."}'
 
+# The receipt as data, from either desk: the numbers, both prompts and what Bob gave his agent.
+curl -s $ASH/api/tasks/<task id>/receipt
+
 # Settings, and the folders under a folder (for the folder picker).
 curl -s $ASH/api/settings
 curl -s -X PATCH $ASH/api/settings -H 'content-type: application/json' \
@@ -479,15 +494,28 @@ are the agent's own totals for the run: Claude Code's from the `modelUsage` of i
 Codex's from the `usage` of `turn.completed` (already a running total), the scripted agent's 1200
 in and 300 out a turn. The hub is given all of it when the run ends, done, failed or stopped.
 
+### What you gave the agent
+
+A run also keeps what you gave its agent while it ran, in order (`Run.inputs`, unit S17): what you
+said (while it worked, or to start it again after it failed or was stopped), your answers to its
+questions with each question, the permissions you allowed or refused (the tool and its input), a
+proof accepted by hand (the proofs that had not held) and a stop. The agent's replies are not kept
+there. The hub is given them with the result whenever the run ends, so the sender sees them on the
+receipt; a run started again keeps what it had and adds to it. Each text keeps 20,000 characters at
+most, and a run 500 inputs at most (the receipt then says the rest were not kept).
+
 ### The scripted agent
 
 `SPOT_SCRIPTED_AGENT=1 pnpm desk` adds `fake`, which runs no model: it follows marks in the
 prompt and otherwise does the task, handing back the proofs The Definition of Done asks for, with
-The Definition of Done's text as its summary. Each turn costs $0.01 and 1200 tokens in, 300 out. A mark is read on the run's first turn only; put it at
+The Definition of Done's text as its summary. Each turn costs $0.01 and 1200 tokens in, 300 out. A mark decides how the run's first turn ends; put it at
 the end of the prompt, on a line of its own, or give it as the model (`"model": "hold"` in the
-execute body), which leaves the prompt as it was written (the demo's examples do this):
+execute body), which leaves the prompt as it was written (the demo's examples do this). Several
+marks give one to each turn, in the order written (unit S17): `[ask] [fail] [deny]` asks, then
+(after the answer) fails, then (said again) is refused a push, then (allowed) is done; as the
+model, part them with commas (`"model": "ask,fail,deny"`). Turns past the marks are done:
 
-| Mark | The first turn |
+| Mark | The turn |
 | --- | --- |
 | `[ask]` | ends asking "Which branch should I use?" (needs input) |
 | `[deny]` | is refused `Bash git push` (needs a permission) |

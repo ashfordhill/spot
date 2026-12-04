@@ -1495,3 +1495,131 @@ For the next person
   folder picker's pictures. A `pgrep -f` pattern written into your own command line matches your own
   shell (keep it in a script file).
 - Open: follow-ups 13 to 47 (45 to 47 are mine).
+
+## 2026-12-03 · S17: the receipt as a pop-up, with the prompts and every input given to the agent
+
+What changed
+- The inputs and the receipt as data (`0d216b3`). `@spot/core`: `InputKind`, `Input`,
+  `MAX_INPUT_TEXT` (20,000), `MAX_INPUTS` (500), `cutInputText` (longer is cut with " …", a
+  two-unit character never split), `addInput` (past 500 it drops the input and says `cut`);
+  `Run.inputs`, `TaskResult.inputs`/`inputsCut`, `FinishBody.inputs` (500 at most)/`inputsCut`, all
+  zod defaults, so old runs and results read [] and false; `apply("finish")` carries them.
+  `receipt.ts`: `Receipt` (the brief's shape), `GivenPrompt`, `receiptOf(task, result, files,
+  status?)`, `outcomeOf`, `handedBackIds`. The desk (`runs.ts`, `given()`): an input at `say`
+  (`answer` with the run's question while `needs-input`, else `message`), `permit` (`allow`/`refuse`,
+  `about` one "tool input" line for each thing refused), done by hand (`by-hand`, `about` the asked
+  proofs not met, one a line, as `proofNames` says them, or null) and `stop`; `finish` carries them
+  and `memo.inputsCut`; `memo.handed` keeps the `FileRef`s of the files handed back. The hub: `GET
+  /tasks/:id/receipt`. The desk: `GET /api/tasks/:id/receipt` (`HubClient.receipt`,
+  `Runs.settled`, `Runs.ownReceipt`). The scripted agent (`fake.ts`, `marksOf`): several marks give
+  one to each turn in the order written, and the model may name several, parted by commas.
+- The screens (`f0885d6`). `parts/Receipt.tsx`: the old `Receipt` is now `Numbers` (region "The
+  numbers"); `billOf`, `givenEntries`, `Given` (region "What the agent was given"), `ReceiptButton`,
+  `receiptJson`, `Reader`, `ReceiptBox` (the pop-up: fetches `api.receipt`, "Copy as JSON", Close).
+  `Run.tsx`: the receipt and its badge are out of the right column; the button sits in `.run-meta`
+  after the cost chip, on the task's latest run once it has ended; the note's field is in the
+  pop-up. `TaskBox.tsx` (look): the receipt is out; the Summary slot shows whenever the task has a
+  result, its caption holding the button. `app.css`: the button, the box (760px, window less 48px,
+  container `receipt`, side by side from 596px of inside = a 640px box, the whole window under
+  700px), the entries, a lighter shade over a box (`.box ~ .shade`); `design/dark.css` (and the
+  copy): the same lighter shade in the dark.
+- The mock (`b858876`): screens 29 (the button with the chips; the long receipt out; Summary in),
+  30 and 14 (the button beside the summary's heading; the receipt out of 30), new 41 (the pop-up over
+  a run: prompt as sent, a different prompt as run, an answer, a message, an allow, the note field)
+  and 42 (the sender's side at 420px), symbols `receipt` and `copy`; photographed in both themes.
+- Docs: design sections 4 (Input, the result, the receipt as data), 5 and 6 (both routes, the
+  finish body, `Run.inputs`), 7 (when inputs are kept; several marks), 8 (the button, the pop-up,
+  the look box's Summary, the icons `IconReceipt`, `IconCopy`, `IconX` to close) and 12 (the owner's
+  words, one line for each thing done); the guide (the receipt, what you gave the agent, the
+  marks, the curl line); `docs/plugins.md` (the route with an example of the JSON, `result.inputs`,
+  `Run.inputs`, 403/404); follow-ups 31 and 33 marked, 48 to 52 added; four pictures under 2026-12-03
+  (`2026-12-03-s17-*.png`).
+- No dependency added: `IconReceipt` and `IconCopy` are in @tabler/icons-react 3.46.0.
+
+How it was checked
+- `pnpm check`: Biome clean, type checks, 617 unit tests (587 before). New: core (the six kinds,
+  the 20,000 cut and its " …", a surrogate pair at the cut, 500 then `cut`, a finish over 500
+  refused, an old run's [] , the receipt's whole shape, the prompt as last sent after a revise, the
+  run's prompt at its first start when started again, the hub's clock ahead, `outcomeOf`, empty
+  prompts); hub (inputs carried for done, failed and stopped, bad kind / 20,001 / 501 refused,
+  read by sender and receiver, a stranger 404 on the task; the receipt's whole JSON with a file
+  handed back and a note, the same for both, 403 for anyone else, 404 before an end and for no task,
+  401; a pass clears the run before and its inputs, the passer 403; an old `hub.db` row's result and
+  receipt); desk (an answer with its question; a message while running and a stop; allow and
+  refuse with "Bash git push"; done by hand with "a merged pull request\na link"; through a failure,
+  in order, the hub given them at the failure and at the end; a 25,000-character question cut;
+  500 then dropped with `inputsCut` on the hub; the receipt through both desks, a stranger 403; with
+  the hub away the receiver's own receipt, the sender's 502, and the hub's once back; an old run
+  reads `inputs` [] and its memo `inputsCut` false); the scripted agent's marks in turn and by
+  model; web (the button among the chips only once ended and only on the latest run; the pop-up's
+  numbers, still badge, failed with none, stopped Stopped; Not done leaving and the button coming
+  when done by hand; the note written in the pop-up and read when not writable; every entry kind
+  with its person, face and time; the merged prompt entry; "No prompt"; the cut line; Escape, the
+  shade and Close; Copy as JSON copies the receipt's JSON with two spaces and shows the check for a
+  second; a desk error said; the Sent box's Summary with the button, the failed reason, "No
+  summary", none while waiting or running; Escape closes the receipt and leaves the box). The desk
+  and hub suites passed two more times in a row after that.
+- `pnpm test:e2e`: 29 passed (28 before), twice. `receipt.spec.ts` now opens the receipt by its
+  button (closed by the shade, Escape and Close) and reads the numbers there; new: a run with
+  `[ask] [fail] [deny]` answered, said to again and allowed by mouse to done; Ash's receipt and
+  Bob's (from Sent) show the prompt and the three in order with their people; the JSON from both
+  desks' route holds them.
+- `pnpm --filter @spot/web build`: built.
+- By mouse in Chromium on my demo (`pnpm demo --fake --ports 4530,4531,4532 --home /tmp/spot-s17`,
+  `HOME` of my own) with a 120-character title and a 300-line prompt, Ash answering, saying and
+  allowing by mouse and writing Bob a line: the run's screen, Ash's pop-up (and scrolled to its end),
+  Bob's Sent box and pop-up, Bob's failed and stopped boxes and their receipts, in both themes at
+  1440×900, 1100×700 and 420×800, every picture looked at. Measured: the box 760px wide, columns
+  300px and 384–394px, the window less 48px at most (836px at 900); at 420 it fills the window and
+  the parts stack; no sideways scroll. The prompt's well scrolls after 12 lines. "Copy as JSON" put
+  the route's JSON, two-space indented, on the real clipboard; the check went back to the copy icon
+  after a second. The cursor is the arrow on the button, copy and close; Tab shows the 2px ring on
+  Close; the shade closes it. No console error. The mock's 14, 29, 30, 41 and 42 photographed in
+  both themes. Everything I started is stopped; only the owner's demo is on 4500, 4510 and 4511.
+
+Decided here (the brief said nothing)
+- `inputsCut` lives in the desk's run memo, not in `Run` (the brief gives `Run` `inputs` only); the
+  desk's own receipt reads it from there.
+- `answer` only while the run is `needs-input` (its `question` is the `about`, Spot's own restart
+  question included); said in `needs-permission` or `needs-proof` it is a `message`. `by-hand`
+  names the proofs asked for and not met in `proofNames`' words ("a merged pull request"), or null
+  when none was missing; the `allow`/`refuse` lines are "<tool> <input>", as the screen shows them.
+- `prompts.run.at` is the "started" event of the result's run: the last start of this round (since
+  the last send, revise or pass) at or before the result's `startedAt`, else the round's first; a run
+  started again after failing keeps its first. `status` is the task's last done, failed or stopped
+  event (the receiver's own receipt: the run's state). `files` are the hub's records of the files
+  handed back (`FileRef`); on the receiver's own receipt, the ones it uploaded.
+- The hub's receipt route answers 404 for no such task and 403 for a task that exists but is not
+  the asker's, as the brief says (follow-up 52); the desk waits for its hub queue of the task's
+  latest run before asking, so a receipt asked as a run ends is that run's.
+- The pop-up's head is "Receipt", then "Copy as JSON" and Close (`IconX`, "Close"): the brief needs
+  a close button and names no icon. The heading of the box from Sent's Summary is shown whenever the
+  task has a result: done its summary (and link chips), failed the reason it failed (follow-up 31),
+  else "No summary" dim. The button there is pulled into the caption's line (-6px), so the slot
+  does not grow.
+- The run's screen shows the button only on the task's latest run (the receipt is the task's,
+  follow-up 48). The note's field shows while the task's result may be written on (`allowed(task,
+  me, "note")`); otherwise the receiver reads it under "from <me>".
+- The badge in the pop-up never lands (it is opened, nothing came); the run's screen no longer shows
+  Done anywhere but the state tile and the boards (Not done still lands beside the proofs).
+- The merged prompt entry shows the sender and the time it was sent; "No prompt" counts a prompt of
+  white space as empty. Each entry's person is a 20px face (`Face tiny`) and name; the time is the
+  record form with the year.
+- The numbers part keeps its paper (`--panel` in the dark, white in the light) inside the box;
+  the entries' words are `.well` (inset) in the mono font in both themes.
+- A second shade over a box is the lighter one in both themes (`.box ~ .shade`), as over the folder
+  picker.
+
+For the next person
+- `0d216b3` alone does not pass the web app's type check (its test maker lacked `inputs`);
+  `f0885d6` does. Every check passes at the last commit.
+- My scripts are in `/tmp/s17/drive/` (`lib.mjs`, `setup.mjs` a run answered, said to and allowed
+  by mouse with a 120-character title and a 300-line prompt, `shoot.mjs <theme> <w> <h>` the run,
+  both pop-ups and the Sent box, `check.mjs` copy/cursor/focus/shade, `boxes.mjs` failed and stopped,
+  `mock.mjs <theme> <numbers…>`), `/tmp/s17/stop.sh` stops only my demo; shots in `/tmp/s17/shots/`.
+- The scripted agent's marks now go one to each turn: `[ask] [fail] [deny]` (or the model
+  `"ask,fail,deny"`) asks, fails, then is refused; S18 may keep or replace this.
+- `receipt.spec.ts` runs third by name; it leaves Ash's inbox empty and three done runs on her
+  Dashboard. Its third test's title is "Cut the branch for version two" (a title that is no other
+  spec's title's prefix: `card()` matches names as a pattern).
+- Open: follow-ups 13 to 52 (48 to 52 are mine; 31 and 33 are answered).

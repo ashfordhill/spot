@@ -116,10 +116,11 @@ The desk answers on `http://127.0.0.1:<SPOT_PORT>` (4510 by default), and only t
 noted; an empty body counts as none. Errors are `{ "error": string }`:
 
 - 400: the body, query or path is not right (the message says what).
-- 403: the hub refused the move (not yours, or not allowed in the task's status), the request
+- 403: the hub refused the move (not yours, or not allowed in the task's status) or a receipt
+  (not one of its two people), the request
   came from a page that is not on this machine, a plugin's file path leads out of its folder, or
   a plugin of the plugins folder was to be removed.
-- 404: no such task, run, file or route.
+- 404: no such task, run, file or route; a task with no receipt yet (no run of it has ended).
 - 409: `{ "error": "not joined" }` from the me, tasks, files and ask routes before the desk has
   joined a hub; `already joined` from `POST /api/join` after; a name that is taken; a run move
   its state does not allow (below); a question while the last is still being answered; a plugin
@@ -143,6 +144,7 @@ Other answers from the hub (401, 413) are passed on as they came.
 | `POST /api/tasks/:id/withdraw` | | `Task` |
 | `POST /api/tasks/:id/reject` | `{ reason }` | `Task`; the desk keeps a `Handled` of it |
 | `PUT /api/tasks/:id/note` | `{ note }` | `Task`: the receiver's one line on the result, once the run has ended |
+| `GET /api/tasks/:id/receipt` | | `Receipt`: the receipt as data (below), once a run of the task has ended |
 | `POST /api/tasks/:id/pass` | `{ to }` | `Task`: passed on to someone else while it waits; no longer mine; the desk keeps a `Handled` of it |
 | `GET /api/handled` | | `Handled[]`: the tasks I sent back or passed on, newest first |
 | `POST /api/files?name=<name>` | raw bytes (any content type, at most 25 MB) | `FileRef`, from the hub |
@@ -216,7 +218,52 @@ Notes:
 - A task's `result` is set when its run ends, whatever the ending: `summary` (the agent's, for
   `done`; "" otherwise), `proofs` (as far as they were checked; a file handed back has its `name`),
   `costUsd`, `model`, `usage` (below), `agent` (the agent's name as shown, "Claude Code"),
-  `startedAt`, `endedAt` and `note`.
+  `startedAt`, `endedAt`, `note`, and (unit S17) `inputs` and `inputsCut`: what the receiver gave
+  the agent during the run (below). The sender and the person the task is with read it; a pass
+  clears it, its inputs with it.
+- `GET /api/tasks/:id/receipt` (unit S17): the receipt as data, for the sender and the person the
+  task is with (403 for anyone else, from the hub), once a run of the task has ended (404 before).
+  The desk asks the hub, once the hub has been told how this desk's run of the task ended; the
+  receiver's desk answers from its own run when the hub cannot be reached (the sender's gives the
+  502). It is the hub's `GET /tasks/:id/receipt`, the same for both people:
+
+  ```json
+  {
+    "task": { "id": "5a5b…", "title": "Tag the 2.8 release", "from": "6f15…", "to": "f2ab…",
+              "via": [], "done": { "text": "The release is tagged and pushed.", "proofs": [] } },
+    "status": "done",
+    "startedAt": "2026-12-03T19:51:00.000Z",
+    "endedAt": "2026-12-03T20:05:00.000Z",
+    "prompts": {
+      "sent": { "at": "2026-12-03T19:40:00.000Z", "by": "6f15…", "text": "Tag the 2.8 release." },
+      "run": { "at": "2026-12-03T19:51:00.000Z", "by": "f2ab…",
+               "text": "Tag the 2.8 release from main, then push the tag." }
+    },
+    "inputs": [
+      { "at": "2026-12-03T19:55:00.000Z", "by": "f2ab…", "kind": "answer",
+        "text": "Use main.", "about": "Which branch should I use?" },
+      { "at": "2026-12-03T19:58:00.000Z", "by": "f2ab…", "kind": "message",
+        "text": "Sign the tag.", "about": null },
+      { "at": "2026-12-03T20:01:00.000Z", "by": "f2ab…", "kind": "allow",
+        "text": "", "about": "Bash git push origin v2.8.0" }
+    ],
+    "inputsCut": false,
+    "agent": "Claude Code",
+    "model": "claude-haiku-5-5",
+    "usage": { "workMs": 72000, "turns": 3, "tokensIn": 48210, "tokensOut": 2115 },
+    "costUsd": 0.06,
+    "proofs": [],
+    "files": [],
+    "summary": "Tagged v2.8.0 on main and pushed it.",
+    "note": "Signed with the release key."
+  }
+  ```
+
+  `status` is how the run ended (`done`, `failed`, `stopped`). `prompts.sent` is the task's prompt
+  as the sender last sent it (by the sender, at the last `sent` or `revised` event); `prompts.run`
+  is the prompt the receiver ran (`runPrompt`, by the receiver, when the run started). `inputs` are
+  in order (below); `files` are the files handed back (`FileRef`); the rest is the result's. The
+  schema is `Receipt` in `packages/core/src/receipt.ts`.
 - `GET /api/folders`: `under` defaults to the home folder; a relative path is read from the home
   folder. `folders` holds names (not paths) of the folders inside it, sorted by name, without files
   and without names that begin with a dot. `parent` is null at the top. A path that is not a
@@ -252,10 +299,21 @@ show which are missing), `done`, `failed` (its `error` says why) or `stopped`.
   agent's totals for the run (null when it reports none; Codex gives no cost but does give
   tokens).
 - The hub is told each change: the task's `needs` while the run waits for me, and its outcome,
-  summary, proofs, cost, model, usage, the agent's name and the times when it ends (done, failed
-  or stopped). `say`, `stop`, `permit`, `check` and `done` answer
+  summary, proofs, cost, model, usage, the agent's name, the times and the inputs when it ends
+  (done, failed or stopped). `say`, `stop`, `permit`, `check` and `done` answer
   once the hub has been told (or could not be: the run's log then has an `error` line, and the
   desk tells it again when its link with the hub is back).
+- A run's `inputs` (unit S17) are what I gave the agent during it, in order, each `{ at, by, kind,
+  text, about }` (`by`: me): `message` (what I said while it worked, or to start a failed or
+  stopped run again; `about` null), `answer` (what I said while it waited for input; `about` is
+  its question, whole), `allow` and `refuse` (`text` ""; `about` what was asked for, one line for
+  each thing: the tool and its input), `by-hand` (done by hand; `text` ""; `about` the proofs that
+  had not held, one a line, or null), `stop` (`text` "", `about` null). `text` and `about` keep
+  20,000 characters at most (longer is cut, with " …" at the end); a run keeps 500 inputs at most
+  (later ones are dropped, and the result says `inputsCut: true`). A run started again after it
+  failed or was stopped keeps its inputs and adds to them. The agent's own words are not kept
+  there (they stay in the log), nor is the first prompt (it is the task's `runPrompt`). The hub
+  gets them with the result whenever the run ends. Runs kept before read as [].
 - Log lines (`LogLine`): `agent` (its words), `tool` (a tool and what it was given, one line),
   `me` (what I said), `note` (what Spot did: allowed, refused, handed back, stopped), `ask` (the
   agent's question), `error`.

@@ -515,3 +515,11 @@ Sent with a passed task: Priya's face and the forward arrow, still in Waiting.
 ![Dark: Dashboard, empty](visual/2026-12-03-s16b-empty-dashboard.png)
 
 ![Dark: Sent, empty](visual/2026-12-03-s16b-empty-sent.png)
+
+![Dark: a done run's screen with the Receipt button](visual/2026-12-03-s17-run-button.png)
+
+![Dark: the receipt, from the receiver's side](visual/2026-12-03-s17-receipt-receiver.png)
+
+![Dark: the receipt, from the sender's side](visual/2026-12-03-s17-receipt-sender.png)
+
+![Dark: the receipt at 420×800](visual/2026-12-03-s17-receipt-420.png)
