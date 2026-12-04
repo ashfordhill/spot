@@ -737,6 +737,8 @@ describe("the scripted agent's marks (unit S17: one for each turn)", () => {
   it("are read in the order written; the model is one when the message has none", () => {
     expect(marksOf("Tag it. [ask] then [deny] and [fail]", null)).toEqual(["ask", "deny", "fail"]);
     expect(marksOf("Read [README.md] first.", "hold")).toEqual(["hold"]);
+    expect(marksOf("No marks.", "ask,fail, deny")).toEqual(["ask", "fail", "deny"]);
+    expect(marksOf("No marks.", "ask,fake-1")).toEqual([]);
     expect(marksOf("No marks.", "fake-1")).toEqual([]);
     expect(marksOf("No marks.", null)).toEqual([]);
   });

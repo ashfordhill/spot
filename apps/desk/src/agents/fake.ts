@@ -14,7 +14,7 @@ import type { AgentAdapter, AgentEvent, AgentSession, Refusal, StartOptions } fr
  * is told, until it is stopped. The mark may also be given as the model (`model: "hold"`), so the
  * prompt reads as it was written (the demo's examples do this). A message with several marks gives
  * one to each turn, in the order written (unit S17: "[ask] [deny]" asks, then is refused, then is
- * done). Every turn past its marks, and a first turn with none, is done, with the proofs the
+ * done); a model may name several too, parted by commas ("ask,deny"). Every turn past its marks, and a first turn with none, is done, with the proofs the
  * message asks for; its summary is The Definition of Done's text, as met. With permission "read"
  * (asking) it answers "You asked: <the last line of the message>".
  */
@@ -34,13 +34,17 @@ type Memory = { first: string; marks: string[]; turns: number; cost: number };
 
 const MARKS = ["hold", "ask", "deny", "fail", "crash", "silent", "noproof", "slow"];
 
-/** The marks of the first message, in the order written; else the model, when it is one. */
+/**
+ * The marks of the first message, in the order written; else the model's, when it names marks
+ * ("hold", or several parted by commas: "ask,deny").
+ */
 export function marksOf(message: string, model: string | null): string[] {
   const written = [...message.matchAll(/\[([a-z]+)\]/g)]
     .map((found) => found[1] ?? "")
     .filter((name) => MARKS.includes(name));
   if (written.length > 0) return written;
-  return model !== null && MARKS.includes(model) ? [model] : [];
+  const named = (model ?? "").split(",").map((name) => name.trim());
+  return named.every((name) => MARKS.includes(name)) ? named : [];
 }
 
 const ASK = "I need to know one thing.\nSPOT: ask\nQUESTION: Which branch should I use?";

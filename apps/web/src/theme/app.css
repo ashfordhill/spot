@@ -2731,3 +2731,139 @@ main.plugin .view {
   font: 550 13px var(--font-body);
   color: var(--text-dim);
 }
+
+/* ── the receipt as a pop-up (unit S17) ───────────────────────────────────── */
+
+/* The button that opens it: a chip with its icon and the word; in the Sent box, at the right of
+   the summary's heading. */
+.cap .receipt-button {
+  margin: -6px 0 -6px auto;
+}
+.slot .text.none {
+  color: var(--text-dim);
+}
+/* A box over a box (the receipt over the Sent box): the second shade is lighter. */
+.box ~ .shade {
+  background: rgba(13, 10, 28, 0.24);
+}
+
+/* In the middle on the shade: up to 760px wide and the window less 48px high, its body scrolling
+   inside; the whole window under 700px (below). */
+.box.receipt-box {
+  width: min(760px, calc(100vw - 32px));
+  max-height: calc(100dvh - 48px);
+  container: receipt / inline-size;
+}
+.receipt-box .top {
+  flex-wrap: nowrap;
+}
+.receipt-box .top h2 {
+  flex: 1 1 auto;
+}
+.receipt-box .parts {
+  gap: 20px;
+}
+.receipt-box .receipt {
+  max-width: none;
+  align-self: stretch;
+}
+/* The numbers (300px) and what the agent was given side by side when the box is 640px wide or
+   more (its inside: 640px less its padding), else one under the other. */
+@container receipt (width >= 596px) {
+  .receipt-box .parts {
+    display: grid;
+    grid-template-columns: 300px minmax(0, 1fr);
+    align-items: start;
+  }
+}
+
+/* What the agent was given: each entry a head line, then its words as typed in a well. */
+.given {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.given .cap {
+  margin: 0;
+}
+.given .entries {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.given .entry {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.given .head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  font: 600 13px var(--font-body);
+  color: var(--text);
+}
+.given .head .by {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-weight: 500;
+  color: var(--text-dim);
+}
+.given .head .by .name {
+  max-width: 160px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.given .head time {
+  margin-left: auto;
+  font: 500 12px var(--font-body);
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+/* Kept as typed, in the mono font; past 12 lines it scrolls inside the entry. */
+.given .words {
+  margin: 0;
+  padding: 9px 12px;
+  border-radius: 8px;
+  font: 400 13px / 1.5 var(--font-mono);
+  max-height: calc(12 * 1.5em + 18px);
+  overflow-y: auto;
+  box-sizing: border-box;
+}
+.given .words p {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+/* An answer: first the agent's question, dim, then the answer. */
+.given .words .asked {
+  margin-bottom: 6px;
+  color: var(--text-dim);
+}
+.given .words .none,
+.given .cut {
+  color: var(--text-dim);
+}
+.given .cut {
+  margin: 0;
+  font: 400 13px var(--font-body);
+}
+
+@media (max-width: 699px) {
+  .box.receipt-box {
+    inset: 0;
+    width: auto;
+    max-height: none;
+    transform: none;
+    border-radius: 0;
+  }
+}

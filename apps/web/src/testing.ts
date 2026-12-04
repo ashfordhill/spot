@@ -3,6 +3,7 @@ import {
   noUsage,
   type Person,
   type PluginInfo,
+  type Receipt,
   type Run,
   type Task,
   type TaskResult,
@@ -79,6 +80,7 @@ export const run = (more: Partial<Run> = {}): Run => {
     error: null,
     costUsd: null,
     usage: noUsage(),
+    inputs: [],
     startedAt: at,
     endedAt: null,
     ...more,
@@ -96,6 +98,8 @@ export const result = (more: Partial<TaskResult> = {}): TaskResult => ({
   startedAt: "2026-12-03T13:51:00.000Z",
   endedAt: "2026-12-03T14:05:00.000Z",
   note: "",
+  inputs: [],
+  inputsCut: false,
   ...more,
 });
 
@@ -153,3 +157,37 @@ export function fakeDesk(answers: Record<string, Answer>): Call[] {
   );
   return calls;
 }
+
+/** A receipt as the desk gives it (unit S17): a done run of Bob's task, by Claude Code. */
+export const receipt = (more: Partial<Receipt> = {}): Receipt => ({
+  task: {
+    id: "t-run",
+    title: "Fix the flaky checkout test",
+    from: bob.id,
+    to: ash.id,
+    via: [],
+    done: { text: "It passes 50 runs in a row.", proofs: [] },
+  },
+  status: "done",
+  startedAt: "2026-12-03T13:51:00.000Z",
+  endedAt: "2026-12-03T14:05:00.000Z",
+  prompts: {
+    sent: { at: "2026-12-03T13:40:00.000Z", by: bob.id, text: "It fails one run in ten." },
+    run: {
+      at: "2026-12-03T13:51:00.000Z",
+      by: ash.id,
+      text: "It fails one run in ten. Look at the clock.",
+    },
+  },
+  inputs: [],
+  inputsCut: false,
+  agent: "Claude Code",
+  model: "haiku",
+  usage: { workMs: 72_000, turns: 3, tokensIn: 48_210, tokensOut: 2_115 },
+  costUsd: 0.06,
+  proofs: [],
+  files: [],
+  summary: "Fixed.",
+  note: "",
+  ...more,
+});

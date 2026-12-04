@@ -11,6 +11,7 @@ import type {
   Permission,
   Person,
   PluginInfo,
+  Receipt,
   Run,
   Settings,
   SettingsPatch,
@@ -94,6 +95,8 @@ export const api = {
   /** The receiver's one line to the sender, once the run has ended ("" takes it away). */
   note: (taskId: string, note: string) =>
     call<Task>("PUT", `/api/tasks/${id(taskId)}/note`, { note }),
+  /** The receipt as data (unit S17): the hub's, or the receiver's own run's when the hub is away. */
+  receipt: (taskId: string) => call<Receipt>("GET", `/api/tasks/${id(taskId)}/receipt`),
   execute: (taskId: string, body: ExecuteInput) =>
     call<Run>("POST", `/api/tasks/${id(taskId)}/execute`, body),
   runs: () => call<Run[]>("GET", "/api/runs"),

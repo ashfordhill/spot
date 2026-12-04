@@ -1,8 +1,8 @@
 import type { LogLine, Run } from "@spot/core";
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useDesk } from "../store.ts";
-import { ash, bob, fakeDesk, resetDesk, run, task } from "../testing.ts";
+import { ash, bob, fakeDesk, receipt, resetDesk, result, run, task } from "../testing.ts";
 import { RunScreen } from "./Run.tsx";
 
 const line = (seq: number, kind: LogLine["kind"], text: string): LogLine => ({
@@ -308,107 +308,108 @@ describe("a run", () => {
   });
 });
 
-describe("a run's receipt and stamps", () => {
+describe("a run's receipt (unit S17: a button and a pop-up) and badges", () => {
   beforeEach(() => resetDesk(ash));
 
-  const local = (hours: number, minutes: number) =>
-    new Date(2026, 11, 3, hours, minutes).toISOString();
   const measured = {
     agent: "claude-code",
     model: "haiku",
     costUsd: 0.06,
     usage: { workMs: 72_000, turns: 3, tokensIn: 48_210, tokensOut: 2_115 },
-    startedAt: local(13, 51),
-    endedAt: local(14, 5),
+    startedAt: "2026-12-03T13:51:00.000Z",
+    endedAt: "2026-12-03T14:05:00.000Z",
   };
-  const agents = {
-    "GET /api/agents": [
-      { id: "claude-code", name: "Claude Code", ok: true, version: "2", reason: null, models: [] },
-    ],
-  };
-  const receipt = () => screen.queryByRole("region", { name: "Receipt" });
-  const lineOf = (label: string) =>
-    [...(receipt()?.querySelectorAll(".line") ?? [])]
+  const opener = () => screen.queryByRole("button", { name: "Receipt" });
+  const dialog = () => screen.queryByRole("dialog", { name: "Receipt" });
+  const lineOf = (box: HTMLElement, label: string) =>
+    [...box.querySelectorAll(".line")]
       .find((line) => line.querySelector(".k")?.textContent === label)
       ?.querySelector(".v")?.textContent;
 
-  it("a done run: the receipt under the Prompt slip, its numbers, and DONE beside its cost", async () => {
-    show(
-      {
-        ...measured,
-        state: "done",
-        summary: "The tests pass 50 runs in a row.",
-        proofs: [{ kind: "file", value: "f-1", ok: true, name: "notes.md" }],
-      },
+  it("a done run: no receipt on the screen, the button among the chips; it opens the pop-up", async () => {
+    const { calls } = show(
+      { ...measured, state: "done", summary: "The tests pass 50 runs in a row." },
       [],
-      agents,
+      { "GET /api/tasks/t-run/receipt": receipt() },
     );
-    const slip = await screen.findByRole("region", { name: "Receipt" });
-    const side = slip.closest(".side") as HTMLElement;
-    const parts = [...side.children].map(
-      (child) => child.querySelector(".cap")?.textContent ?? child.getAttribute("aria-label"),
-    );
-    expect(parts).toEqual(["The Definition of Done", "Prompt", "Receipt", "Summary"]);
-    await waitFor(() => expect(lineOf("Agent")).toBe("Claude Code"));
-    expect(lineOf("Model")).toBe("haiku");
-    expect(lineOf("Worked")).toBe("1 min 12 s");
-    expect(lineOf("Start to end")).toBe("14 min");
-    expect(lineOf("Turns")).toBe("3");
-    expect(lineOf("Tokens in")).toBe("48,210");
-    expect(lineOf("Tokens out")).toBe("2,115");
-    expect(lineOf("Cost")).toBe("$0.06");
-    expect(slip.querySelector(".when")?.textContent).toBe("Dec 3, 2026, 2:05 PM");
-    const stamp = within(slip).getByRole("img", { name: "Done" });
-    // It was done when the screen opened: it does not move.
-    expect(stamp.classList.contains("lands")).toBe(false);
-    expect(screen.queryByRole("img", { name: "Not done" })).toBeNull();
+    const side = document.querySelector(".side") as HTMLElement;
+    const parts = [...side.children].map((child) => child.querySelector(".cap")?.textContent);
+    expect(parts).toEqual(["The Definition of Done", "Prompt", "Summary"]);
+    expect(screen.queryByRole("region", { name: "The numbers" })).toBeNull();
+    const button = opener() as HTMLElement;
+    // In the head, with the chips for folder, agent and cost: its icon and the word.
+    expect(button.closest(".run-meta")).not.toBeNull();
+    expect(button.textContent).toBe("Receipt");
+    expect(button.querySelector("svg")).not.toBeNull();
+
+    fireEvent.click(button);
+    const box = await screen.findByRole("dialog", { name: "Receipt" });
+    await waitFor(() => expect(lineOf(box, "Agent")).toBe("Claude Code"));
+    expect(calls.some((c) => c.path === "/api/tasks/t-run/receipt")).toBe(true);
+    expect(lineOf(box, "Worked")).toBe("1 min 12 s");
+    expect(lineOf(box, "Cost")).toBe("$0.06");
+    // The outcome badge, still: it was opened, nothing came.
+    const badge = within(box).getByRole("img", { name: "Done" });
+    expect(badge.classList.contains("lands")).toBe(false);
+    expect(within(box).getByRole("region", { name: "What the agent was given" })).toBeTruthy();
   });
 
-  it("while it runs or waits for me there is no receipt; waiting for a proof, NOT DONE on The Definition of Done", async () => {
+  it("while it runs or waits for me there is no button; waiting for a proof, Not done on The Definition of Done", () => {
     show({ ...measured, state: "running", endedAt: null });
-    expect(receipt()).toBeNull();
+    expect(opener()).toBeNull();
     expect(screen.queryByRole("img", { name: "Not done" })).toBeNull();
 
     for (const state of ["needs-input", "needs-permission"] as const) {
       act(() => useDesk.getState().putRun(run({ id: "r1", taskId: "t-run", state })));
-      expect(receipt()).toBeNull();
+      expect(opener()).toBeNull();
       expect(screen.queryByRole("img", { name: "Not done" })).toBeNull();
     }
 
     act(() => useDesk.getState().putRun(run({ id: "r1", taskId: "t-run", state: "needs-proof" })));
-    const stamp = screen.getByRole("img", { name: "Not done" });
-    // Over the slip's lower right corner, beside check again and done by hand.
-    expect(stamp.closest(".checks")).not.toBeNull();
-    expect(stamp.closest(".slot")?.querySelector(".cap")?.textContent).toBe(
+    const badge = screen.getByRole("img", { name: "Not done" });
+    // Beside check again and done by hand.
+    expect(badge.closest(".checks")).not.toBeNull();
+    expect(badge.closest(".slot")?.querySelector(".cap")?.textContent).toBe(
       "The Definition of Done",
     );
     // It came while the screen was open: it lands.
-    expect(stamp.classList.contains("lands")).toBe(true);
-    expect(receipt()).toBeNull();
-  });
+    expect(badge.classList.contains("lands")).toBe(true);
+    expect(opener()).toBeNull();
 
-  it("failed and stopped runs have the receipt too: failed with no badge, stopped with Stopped", () => {
-    show({ ...measured, state: "failed", error: "The tests cannot pass." });
-    expect(receipt()).not.toBeNull();
-    expect(screen.queryByRole("img", { name: "Done" })).toBeNull();
-    expect(receipt()?.querySelector(".badge")).toBeNull();
-    act(() =>
-      useDesk.getState().putRun(run({ ...measured, id: "r1", taskId: "t-run", state: "stopped" })),
-    );
-    expect(receipt()).not.toBeNull();
-    expect(screen.queryByRole("img", { name: /done/i })).toBeNull();
-    const stopped = within(receipt() as HTMLElement).getByRole("img", { name: "Stopped" });
-    expect(stopped.closest(".total")).not.toBeNull();
-  });
-
-  it("DONE lands when the run turns done while the screen is open", () => {
-    show({ ...measured, state: "running", endedAt: null });
+    // Done by hand while the screen is open: Not done goes, the button comes.
     act(() =>
       useDesk.getState().putRun(run({ ...measured, id: "r1", taskId: "t-run", state: "done" })),
     );
-    const stamp = screen.getByRole("img", { name: "Done" });
-    expect(stamp.closest(".receipt")).not.toBeNull();
-    expect(stamp.classList.contains("lands")).toBe(true);
+    expect(screen.queryByRole("img", { name: "Not done" })).toBeNull();
+    expect(opener()).not.toBeNull();
+  });
+
+  it("failed and stopped runs have the button too: failed with no badge, stopped with Stopped", async () => {
+    show({ ...measured, state: "failed", error: "The tests cannot pass." }, [], {
+      "GET /api/tasks/t-run/receipt": receipt({ status: "failed", summary: "" }),
+    });
+    fireEvent.click(opener() as HTMLElement);
+    const failed = await screen.findByRole("region", { name: "The numbers" });
+    expect(failed.querySelector(".badge")).toBeNull();
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(dialog()).toBeNull();
+
+    fakeDesk({ "GET /api/tasks/t-run/receipt": receipt({ status: "stopped", summary: "" }) });
+    act(() =>
+      useDesk.getState().putRun(run({ ...measured, id: "r1", taskId: "t-run", state: "stopped" })),
+    );
+    fireEvent.click(opener() as HTMLElement);
+    const stopped = await screen.findByRole("img", { name: "Stopped" });
+    expect(stopped.closest(".total")).not.toBeNull();
+  });
+
+  it("an older run of the task has no button: the receipt is the task's latest run's", () => {
+    const later = run({ id: "r2", taskId: "t-run", state: "running" });
+    const mine = run({ ...measured, id: "r1", taskId: "t-run", state: "done" });
+    useDesk.setState({ runs: [later, mine], tasks: { "t-run": theTask() } });
+    fakeDesk({ "GET /api/runs/r1/log?after=0": [] });
+    render(<RunScreen id="r1" />);
+    expect(opener()).toBeNull();
   });
 });
 
@@ -422,37 +423,26 @@ describe("the receipt's note on a run", () => {
       to: ash.id,
       title: "Fix the flaky checkout test",
       status,
-      result:
-        status === "done"
-          ? {
-              summary: "Fixed.",
-              proofs: [],
-              costUsd: 0.06,
-              model: "haiku",
-              usage: { workMs: 72_000, turns: 3, tokensIn: 48_210, tokensOut: 2_115 },
-              agent: "Scripted agent",
-              startedAt: "2026-12-03T13:51:00.000Z",
-              endedAt: "2026-12-03T14:05:00.000Z",
-              note,
-            }
-          : null,
+      result: status === "done" ? result({ note }) : null,
     });
 
-  function open(status: "done" | "running", runs: ReturnType<typeof run>[] = []) {
+  function open(status: "done" | "running", note = "") {
     const mine = run({ id: "r1", taskId: "t-run", state: "done", endedAt: "2026-12-03T14:05:00Z" });
-    useDesk.setState({ runs: [...runs, mine], tasks: { "t-run": ended(status) } });
+    useDesk.setState({ runs: [mine], tasks: { "t-run": ended(status, note) } });
     const calls = fakeDesk({
       "GET /api/runs/r1/log?after=0": [],
+      "GET /api/tasks/t-run/receipt": receipt({ note }),
       "PUT /api/tasks/t-run/note": (body: unknown) =>
         ended("done", (body as { note: string }).note),
     });
     render(<RunScreen id="r1" />);
+    fireEvent.click(screen.getByRole("button", { name: "Receipt" }));
     return calls;
   }
 
-  it("the receiver writes a line for the sender once the task has ended; Enter puts it on the task", async () => {
+  it("the receiver writes a line for the sender in the pop-up; Enter puts it on the task", async () => {
     const calls = open("done");
-    const field = screen.getByLabelText("A line for Bob");
+    const field = await screen.findByLabelText("A line for Bob");
     fireEvent.change(field, { target: { value: "Notes are in the file." } });
     fireEvent.keyDown(field, { key: "Enter" });
     const said = await screen.findByText("Notes are in the file.");
@@ -462,22 +452,17 @@ describe("the receipt's note on a run", () => {
     ]);
     expect(useDesk.getState().tasks["t-run"]?.result?.note).toBe("Notes are in the file.");
     expect(screen.getByRole("button", { name: "Change the note" })).toBeTruthy();
+    // Escape in the field does not close the pop-up while the note is being changed.
+    fireEvent.click(screen.getByRole("button", { name: "Change the note" }));
+    fireEvent.keyDown(screen.getByLabelText("A line for Bob"), { key: "Escape" });
+    expect(screen.getByRole("dialog", { name: "Receipt" })).toBeTruthy();
   });
 
-  it("no field until the hub has the task ended, nor on an older run of the task", () => {
-    open("running");
-    expect(screen.getByRole("region", { name: "Receipt" })).toBeTruthy();
+  it("no field once the task has moved on: the note is read, from me", async () => {
+    open("running", "Notes are in the file.");
+    const numbers = await screen.findByRole("region", { name: "The numbers" });
     expect(screen.queryByLabelText("A line for Bob")).toBeNull();
-    cleanup();
-
-    // A later run of the same task speaks for it.
-    const later = run({
-      id: "r2",
-      taskId: "t-run",
-      state: "done",
-      startedAt: "2026-12-04T10:00:00.000Z",
-    });
-    open("done", [later]);
-    expect(screen.queryByLabelText("A line for Bob")).toBeNull();
+    expect(numbers.querySelector(".by")?.textContent).toBe("from Ash");
+    expect(numbers.querySelector(".said")?.textContent).toBe("Notes are in the file.");
   });
 });

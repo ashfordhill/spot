@@ -28,7 +28,6 @@ import {
 } from "@tabler/icons-react";
 import { useEffect, useRef, useState } from "react";
 import { api, type ReviseInput } from "../api.ts";
-import { taskBadge, useLanding } from "../parts/Badge.tsx";
 import { Box } from "../parts/Box.tsx";
 import { Chip } from "../parts/Chip.tsx";
 import { AddDiamond, Diamond } from "../parts/Diamond.tsx";
@@ -37,7 +36,7 @@ import { FolderPicker } from "../parts/FolderPicker.tsx";
 import { I } from "../parts/Icon.tsx";
 import { passTargets, usePeople, Via } from "../parts/Passed.tsx";
 import { ProofInside, proofChip, proofChips, proofHref } from "../parts/Proofs.tsx";
-import { Receipt } from "../parts/Receipt.tsx";
+import { ReceiptBox, ReceiptButton } from "../parts/Receipt.tsx";
 import { RoundButton } from "../parts/RoundButton.tsx";
 import { Slip } from "../parts/Slip.tsx";
 import { Slot } from "../parts/Slot.tsx";
@@ -54,9 +53,9 @@ import { useDesk, usePerson } from "../store.ts";
  *            sends it.
  *   revise:  from a sent-back card on Sent. The reason at the top; everything can be edited; the
  *            bin withdraws it, ▶ sends it again.
- *   look:    from any other card on Sent. Read-only: the prompt as run, the summary when done, and
- *            the receipt once its run has ended (done, failed or stopped): what it took, the files
- *            handed back, the receiver's line; the bin withdraws it while it waits.
+ *   look:    from any other card on Sent. Read-only: the prompt as run; once its run has ended
+ *            (done, failed or stopped) the summary, with the button that opens the receipt beside
+ *            its heading (unit S17); the bin withdraws it while it waits.
  * Every use but compose shows, after the person, who passed the task on ("via" and their faces).
  */
 
@@ -794,18 +793,28 @@ function ProofLink({ proof }: { proof: Proof }) {
 const ended = (status: Task["status"]) =>
   status === "done" || status === "failed" || status === "stopped";
 
+/**
+ * What the summary says: the agent's for a done run, the reason a failed one gave (as its card
+ * says), else nothing.
+ */
+function summaryOf(task: Task): string {
+  if (task.status === "done") return task.result?.summary ?? "";
+  if (task.status === "failed") {
+    return task.events.findLast((event) => event.kind === "failed")?.text ?? "";
+  }
+  return "";
+}
+
 function Look({ task, onClose }: { task: Task; onClose: () => void }) {
   const receiver = usePerson(task.to);
-  const landing = useLanding();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [receipt, setReceipt] = useState(false);
   const asRun = task.runPrompt !== null && task.runPrompt !== task.prompt ? task.runPrompt : null;
   const result = ended(task.status) ? task.result : null;
   // The files handed back are the receipt's lines; the pull request and link open from here.
   const opened = (result?.proofs ?? []).filter((proof) => proof.kind !== "file");
-  const summary = task.status === "done" && result && (result.summary !== "" || opened.length > 0);
-  const badge = taskBadge(task);
-  const lands = landing.lands(task.id, badge);
+  const summary = summaryOf(task);
   return (
     <Box label={task.title} className="look" onClose={onClose}>
       <Top title={task.title} word="to" person={receiver} via={task.via} />
@@ -822,9 +831,17 @@ function Look({ task, onClose }: { task: Task; onClose: () => void }) {
             <p className="text">{asRun}</p>
           </Slot>
         )}
-        {summary && (
-          <Slot caption="Summary">
-            {result.summary && <p className="text">{result.summary}</p>}
+        {result && (
+          <Slot
+            caption={
+              <>
+                <span>Summary</span>
+                <ReceiptButton onPress={() => setReceipt(true)} />
+              </>
+            }
+            className="summary"
+          >
+            {summary !== "" && <p className="text">{summary}</p>}
             {opened.length > 0 && (
               <div className="proofs">
                 {opened.map((proof) => (
@@ -832,20 +849,17 @@ function Look({ task, onClose }: { task: Task; onClose: () => void }) {
                 ))}
               </div>
             )}
+            {summary === "" && opened.length === 0 && <p className="text none">No summary</p>}
           </Slot>
         )}
-        {result && (
-          <Receipt
-            bill={{ title: task.title, ...result }}
-            badge={
-              badge === "done" || badge === "stopped"
-                ? { kind: badge, lands, onLanded: () => landing.landed(task.id, badge) }
-                : null
-            }
-            note={{ side: "sender", from: receiver?.name ?? "the receiver", note: result.note }}
-          />
-        )}
       </div>
+      {receipt && (
+        <ReceiptBox
+          taskId={task.id}
+          reader={{ side: "sender", from: receiver?.name ?? "the receiver" }}
+          onClose={() => setReceipt(false)}
+        />
+      )}
       {error && <Slip>{error}</Slip>}
       {task.status === "waiting" && (
         <div className="acts">

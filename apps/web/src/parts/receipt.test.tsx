@@ -1,11 +1,11 @@
 import { noUsage } from "@spot/core";
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
-import { describe, expect, it, vi } from "vitest";
-import { bob as bobPerson } from "../testing.ts";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ash, bob, fakeDesk, receipt, resetDesk } from "../testing.ts";
 import { duration, thousands, when } from "./ago.ts";
 import { Badge, type BadgeKind, runBadge, taskBadge, useLanding } from "./Badge.tsx";
-import { type Bill, costOf, Receipt, receiptLines } from "./Receipt.tsx";
+import { type Bill, costOf, Numbers, type Reader, ReceiptBox, receiptLines } from "./Receipt.tsx";
 
 /* The receipt (its lines, formats and note) and the outcome badge (when it shows, when it lands). */
 
@@ -73,10 +73,10 @@ describe("the receipt's formats", () => {
   });
 });
 
-describe("the receipt", () => {
+describe("the receipt's numbers", () => {
   it("for a full result: the title, the end, each line, the proofs, the files, the cost", () => {
-    render(<Receipt bill={full} />);
-    const receipt = screen.getByRole("region", { name: "Receipt" });
+    render(<Numbers bill={full} />);
+    const receipt = screen.getByRole("region", { name: "The numbers" });
     // The title as plain words: the screen it stands in has it as its heading already.
     expect(within(receipt).queryByRole("heading")).toBeNull();
     expect(receipt.querySelector(".what")?.textContent).toBe("Write the release notes for 3.1");
@@ -123,8 +123,8 @@ describe("the receipt", () => {
       { label: "Tokens in", value: "-" },
       { label: "Tokens out", value: "-" },
     ]);
-    render(<Receipt bill={{ ...full, proofs: [], costUsd: null }} />);
-    const receipt = screen.getByRole("region", { name: "Receipt" });
+    render(<Numbers bill={{ ...full, proofs: [], costUsd: null }} />);
+    const receipt = screen.getByRole("region", { name: "The numbers" });
     expect(read(receipt).at(-1)).toEqual(["Cost", "-"]);
     // No proofs, no files: their block is left out, with its rule.
     expect(receipt.querySelectorAll(".rule")).toHaveLength(2);
@@ -142,18 +142,18 @@ describe("the receipt", () => {
       { label: "Tokens out", value: "-" },
     ]);
     // A file handed back before files had names in their proofs.
-    render(<Receipt bill={{ ...full, proofs: [{ kind: "file", value: "f-9", ok: true }] }} />);
+    render(<Numbers bill={{ ...full, proofs: [{ kind: "file", value: "f-9", ok: true }] }} />);
     expect(screen.getByRole("link", { name: "a file" }).getAttribute("href")).toBe(
       "/api/files/f-9",
     );
   });
 
   it("has the outcome badge beside the cost when it is given one: Done, or Stopped", () => {
-    const { rerender } = render(<Receipt bill={full} badge={{ kind: "done", lands: false }} />);
+    const { rerender } = render(<Numbers bill={full} badge={{ kind: "done", lands: false }} />);
     const badge = screen.getByRole("img", { name: "Done" });
     expect(badge.closest(".total")).not.toBeNull();
     expect(badge.className).toBe("badge done");
-    rerender(<Receipt bill={full} badge={{ kind: "stopped", lands: false }} />);
+    rerender(<Numbers bill={full} badge={{ kind: "stopped", lands: false }} />);
     expect(screen.getByRole("img", { name: "Stopped" }).className).toBe("badge stopped");
   });
 });
@@ -161,7 +161,7 @@ describe("the receipt", () => {
 describe("the receipt's note", () => {
   it("the receiver, with no note: a field for the sender, saved with Enter", async () => {
     const onSave = vi.fn(async () => {});
-    render(<Receipt bill={full} note={{ side: "receiver", to: "Mo", note: "", onSave }} />);
+    render(<Numbers bill={full} note={{ side: "receiver", to: "Mo", note: "", onSave }} />);
     const field = screen.getByLabelText("A line for Mo") as HTMLInputElement;
     expect(field.placeholder).toBe("A line for Mo");
     expect(field.maxLength).toBe(200);
@@ -178,7 +178,7 @@ describe("the receipt's note", () => {
     function Holder() {
       const [note, setNote] = useState("");
       return (
-        <Receipt
+        <Numbers
           bill={full}
           note={{ side: "receiver", to: "Mo", note, onSave: async (text) => setNote(text) }}
         />
@@ -205,7 +205,7 @@ describe("the receipt's note", () => {
     const onSave = vi.fn(async () => {
       throw new Error("A note is written once the run has ended: it is running.");
     });
-    render(<Receipt bill={full} note={{ side: "receiver", to: "Mo", note: "", onSave }} />);
+    render(<Numbers bill={full} note={{ side: "receiver", to: "Mo", note: "", onSave }} />);
     const field = screen.getByLabelText("A line for Mo") as HTMLInputElement;
     fireEvent.change(field, { target: { value: "Too soon." } });
     fireEvent.keyDown(field, { key: "Enter" });
@@ -215,18 +215,18 @@ describe("the receipt's note", () => {
 
   it("the sender: the note under the words from <receiver>; nothing when there is none", () => {
     const { rerender } = render(
-      <Receipt
+      <Numbers
         bill={full}
         note={{ side: "sender", from: "Ash", note: "Notes are in the file." }}
       />,
     );
-    const receipt = screen.getByRole("region", { name: "Receipt" });
+    const receipt = screen.getByRole("region", { name: "The numbers" });
     expect(receipt.querySelector(".by")?.textContent).toBe("from Ash");
     expect(receipt.querySelector(".said")?.textContent).toBe("Notes are in the file.");
     expect(within(receipt).queryByRole("textbox")).toBeNull();
     expect(within(receipt).queryByRole("button")).toBeNull();
 
-    rerender(<Receipt bill={full} note={{ side: "sender", from: "Ash", note: "" }} />);
+    rerender(<Numbers bill={full} note={{ side: "sender", from: "Ash", note: "" }} />);
     expect(receipt.querySelector(".by")).toBeNull();
     expect(receipt.querySelector(".said")).toBeNull();
   });
@@ -278,7 +278,7 @@ describe("the outcome badge", () => {
       expect(badge.textContent).toBe(words);
       expect(badge.getAttribute("title")).toBe(words);
     }
-    rerender(<Badge kind="forwarded" to={bobPerson} />);
+    rerender(<Badge kind="forwarded" to={bob} />);
     const passed = screen.getByRole("img", { name: "Forwarded to Bob" });
     expect(passed.className).toBe("badge forwarded");
     expect(passed.querySelector(".words")?.textContent).toBe("Forwarded to");
@@ -314,5 +314,210 @@ describe("the outcome badge", () => {
     });
     rerender(<Screen kind="done" />);
     expect(screen.getByRole("img", { name: "Done" }).classList.contains("lands")).toBe(false);
+  });
+});
+
+describe("the receipt's pop-up (unit S17)", () => {
+  beforeEach(() => resetDesk(ash));
+
+  /** The receipt of a run Ash ran for Bob: a prompt changed, an answer, a message, an allow… */
+  const given = receipt({
+    inputs: [
+      {
+        at: local(14, 1),
+        by: ash.id,
+        kind: "answer",
+        text: "Use main.",
+        about: "Which branch should I use?",
+      },
+      { at: local(14, 2), by: ash.id, kind: "message", text: "Also the coupon test.", about: null },
+      { at: local(14, 3), by: ash.id, kind: "allow", text: "", about: "Bash git push" },
+      {
+        at: local(14, 4),
+        by: ash.id,
+        kind: "refuse",
+        text: "",
+        about: "Bash rm -rf dist\nWrite x",
+      },
+      { at: local(14, 4), by: ash.id, kind: "by-hand", text: "", about: "a merged pull request" },
+      { at: local(14, 5), by: ash.id, kind: "stop", text: "", about: null },
+    ],
+  });
+
+  function open(found = given, reader: Reader | null = { side: "sender", from: "Ash" }) {
+    const calls = fakeDesk({ "GET /api/tasks/t-run/receipt": found });
+    const onClose = vi.fn();
+    render(<ReceiptBox taskId="t-run" reader={reader} onClose={onClose} />);
+    return { calls, onClose };
+  }
+  const entries = async () => {
+    const part = await screen.findByRole("region", { name: "What the agent was given" });
+    return [...part.querySelectorAll(".entry")].map((entry) => ({
+      head: entry.querySelector(".kind")?.textContent,
+      by: entry.querySelector(".by .name")?.textContent,
+      at: entry.querySelector("time")?.textContent,
+      asked: entry.querySelector(".asked")?.textContent ?? null,
+      words: entry.querySelector(".words p:last-child")?.textContent ?? null,
+    }));
+  };
+
+  it("what the agent was given, in order: the two prompts, then each input in words", async () => {
+    open();
+    expect(await entries()).toEqual([
+      {
+        head: "Prompt as sent",
+        by: "Bob",
+        at: when(given.prompts.sent.at, true),
+        asked: null,
+        words: "It fails one run in ten.",
+      },
+      {
+        head: "Prompt as run",
+        by: "Ash",
+        at: when(given.prompts.run.at, true),
+        asked: null,
+        words: "It fails one run in ten. Look at the clock.",
+      },
+      {
+        head: "Answered",
+        by: "Ash",
+        at: "Dec 3, 2026, 2:01 PM",
+        asked: "Which branch should I use?",
+        words: "Use main.",
+      },
+      {
+        head: "Said",
+        by: "Ash",
+        at: "Dec 3, 2026, 2:02 PM",
+        asked: null,
+        words: "Also the coupon test.",
+      },
+      {
+        head: "Allowed",
+        by: "Ash",
+        at: "Dec 3, 2026, 2:03 PM",
+        asked: null,
+        words: "Bash git push",
+      },
+      {
+        head: "Refused",
+        by: "Ash",
+        at: "Dec 3, 2026, 2:04 PM",
+        asked: null,
+        words: "Bash rm -rf dist\nWrite x",
+      },
+      {
+        head: "Accepted by hand",
+        by: "Ash",
+        at: "Dec 3, 2026, 2:04 PM",
+        asked: null,
+        words: "a merged pull request",
+      },
+      // A stop gives no words.
+      { head: "Stopped", by: "Ash", at: "Dec 3, 2026, 2:05 PM", asked: null, words: null },
+    ]);
+    // Each person's small face.
+    const part = screen.getByRole("region", { name: "What the agent was given" });
+    expect(part.querySelectorAll(".entry .by .face.tiny")).toHaveLength(8);
+    // No cut line.
+    expect(part.querySelector(".cut")).toBeNull();
+    // The numbers beside it: the title and its lines.
+    const numbers = screen.getByRole("region", { name: "The numbers" });
+    expect(numbers.querySelector(".what")?.textContent).toBe("Fix the flaky checkout test");
+    expect(within(numbers).getByRole("img", { name: "Done" })).toBeTruthy();
+  });
+
+  it("one entry when the prompt was run as sent; No prompt when it is empty; no inputs, no more", async () => {
+    const sentAt = "2026-12-03T13:40:00.000Z";
+    const same = receipt({
+      prompts: {
+        sent: { at: sentAt, by: bob.id, text: "Fix it." },
+        run: { at: "2026-12-03T13:51:00.000Z", by: ash.id, text: "Fix it." },
+      },
+    });
+    open(same);
+    expect(await entries()).toEqual([
+      {
+        head: "Prompt, run as sent",
+        by: "Bob",
+        at: when(sentAt, true),
+        asked: null,
+        words: "Fix it.",
+      },
+    ]);
+    cleanup();
+
+    open(
+      receipt({
+        prompts: {
+          sent: { at: sentAt, by: bob.id, text: "" },
+          run: { at: "2026-12-03T13:51:00.000Z", by: ash.id, text: "" },
+        },
+      }),
+    );
+    const [empty] = await entries();
+    expect(empty).toMatchObject({ head: "Prompt, run as sent", words: "No prompt" });
+    const none = screen.getByText("No prompt");
+    expect(none.className).toBe("none");
+  });
+
+  it("past 500 inputs, a last dim line says the rest were not kept", async () => {
+    open(receipt({ inputsCut: true }));
+    const part = await screen.findByRole("region", { name: "What the agent was given" });
+    expect(part.lastElementChild?.textContent).toBe(
+      "More than 500 inputs: the rest were not kept.",
+    );
+    expect(part.lastElementChild?.className).toBe("cut");
+  });
+
+  it("closes by Escape, by the shade and by its close button", async () => {
+    const { onClose } = open();
+    await screen.findByRole("region", { name: "The numbers" });
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(onClose).toHaveBeenCalledTimes(1);
+    fireEvent.click(document.querySelector(".shade") as HTMLElement);
+    expect(onClose).toHaveBeenCalledTimes(2);
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(onClose).toHaveBeenCalledTimes(3);
+  });
+
+  it("Copy as JSON copies the receipt's JSON, indented by two spaces, and shows a check for a second", async () => {
+    const writeText = vi.fn(async (_text: string) => {});
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    open();
+    const copy = screen.getByRole("button", { name: "Copy as JSON" }) as HTMLButtonElement;
+    expect(copy.title).toBe("Copy as JSON");
+    await screen.findByRole("region", { name: "The numbers" });
+    const icon = () => copy.querySelector("svg")?.getAttribute("class") ?? "";
+    expect(icon()).toContain("copy");
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      fireEvent.click(copy);
+      await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
+      const text = writeText.mock.calls[0]?.[0] ?? "";
+      expect(text).toBe(JSON.stringify(given, null, 2));
+      expect(JSON.parse(text)).toEqual(given);
+      await waitFor(() => expect(icon()).toContain("check"));
+      act(() => vi.advanceTimersByTime(1000));
+      await waitFor(() => expect(icon()).toContain("copy"));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("the receiver writes the note in it; what the desk could not give is said", async () => {
+    const onSave = vi.fn(async () => {});
+    open(given, { side: "receiver", to: "Bob", onSave });
+    const field = await screen.findByLabelText("A line for Bob");
+    fireEvent.change(field, { target: { value: "Rebuilt first." } });
+    fireEvent.keyDown(field, { key: "Enter" });
+    await waitFor(() => expect(onSave).toHaveBeenCalledWith("Rebuilt first."));
+    expect((await screen.findByText("Rebuilt first.")).closest(".said")).not.toBeNull();
+    cleanup();
+
+    fakeDesk({});
+    render(<ReceiptBox taskId="t-gone" reader={null} onClose={() => {}} />);
+    expect((await screen.findByRole("alert")).textContent).toContain("nothing for");
+    expect(screen.getByRole("button", { name: "Copy as JSON" })).toHaveProperty("disabled", true);
   });
 });

@@ -1,13 +1,16 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import { ASH, BOB } from "./desks.ts";
 import { card, chooseFolder, compose, open } from "./helpers.ts";
 
 /*
- * The receipt and the stamp (unit S12), by mouse. Bob sends Ash tasks; Ash runs them with the
- * scripted agent. A done run's receipt on Ash's run screen, with its numbers and DONE; Ash writes
- * Bob a line on it; Bob opens the task on Sent and sees the same receipt with the line. A run with
- * [noproof] shows NOT DONE; done by hand, DONE comes down on its receipt. Each test leaves Ash's
- * inbox empty, no run of Ash's waiting for her, and nothing of Bob's sent back.
+ * The receipt (units S12 and S17), by mouse. Bob sends Ash tasks; Ash runs them with the scripted
+ * agent. A done run's screen has the Receipt button among its chips; it opens the receipt over the
+ * screen: its numbers, Done, and what the agent was given. Ash writes Bob a line on it; Bob opens
+ * the task on Sent, then its receipt, and sees the same with the line. A run with [noproof] shows Not
+ * done; done by hand, the button comes and the receipt says Done. A run with a question answered, a
+ * message said and a permission allowed: both people see those three under the prompt, and the
+ * desk's JSON holds them. Each test leaves Ash's inbox empty, no run of Ash's waiting for her, and
+ * nothing of Bob's sent back.
  */
 
 test.describe.configure({ mode: "serial" });
@@ -42,7 +45,27 @@ async function runAndOpen(title: string) {
 const lineValue = (receipt: ReturnType<Page["getByRole"]>, label: string) =>
   receipt.locator(".line", { has: receipt.page().locator(`.k:text-is("${label}")`) }).locator(".v");
 
-test("a done run's receipt: its numbers and DONE; a line for the sender, seen on Sent with the same receipt", async () => {
+/** Opens the receipt from the button on the page or in the box; its pop-up. */
+async function openReceipt(page: Page, from: Locator = page.getByRole("main")) {
+  await from.getByRole("button", { name: "Receipt", exact: true }).click();
+  const box = page.getByRole("dialog", { name: "Receipt" });
+  await expect(box.getByRole("region", { name: "The numbers" })).toBeVisible();
+  return box;
+}
+
+/** Bob opens his sent task's box on Sent, then its receipt. */
+async function bobsReceipt(title: string) {
+  await bob.getByRole("link", { name: "Sent" }).click();
+  await card(bob, title).click();
+  const look = bob.getByRole("dialog", { name: title });
+  return { look, receipt: await openReceipt(bob, look) };
+}
+
+/** What the agent was given, entry by entry: the kind in words and the words. */
+const given = (box: Locator) =>
+  box.getByRole("region", { name: "What the agent was given" }).locator(".entry");
+
+test("a done run: the Receipt button opens its numbers and Done; a line for the sender, seen from Sent", async () => {
   const title = "Write the release notes";
   await compose(bob, {
     to: "Ash",
@@ -52,46 +75,52 @@ test("a done run's receipt: its numbers and DONE; a line for the sender, seen on
   });
   await runAndOpen(title);
 
-  // The receipt, under the Prompt slip, once the run is done.
-  const receipt = ash.getByRole("region", { name: "Receipt" });
-  await expect(receipt).toBeVisible();
-  await expect(receipt.locator(".what")).toHaveText(title);
-  await expect(lineValue(receipt, "Agent")).toHaveText("Scripted agent");
-  await expect(lineValue(receipt, "Model")).toHaveText("fake-1");
-  await expect(lineValue(receipt, "Turns")).toHaveText("1");
-  await expect(lineValue(receipt, "Tokens in")).toHaveText("1,200");
-  await expect(lineValue(receipt, "Tokens out")).toHaveText("300");
-  await expect(lineValue(receipt, "Cost")).toHaveText("$0.01");
+  // No receipt on the screen: a button among the chips, which opens it over the screen.
+  await expect(ash.getByRole("region", { name: "The numbers" })).toHaveCount(0);
+  const chips = ash.locator(".run-meta");
+  await expect(chips.getByRole("button", { name: "Receipt", exact: true })).toBeVisible();
+  const box = await openReceipt(ash);
+  const numbers = box.getByRole("region", { name: "The numbers" });
+  await expect(numbers.locator(".what")).toHaveText(title);
+  await expect(lineValue(numbers, "Agent")).toHaveText("Scripted agent");
+  await expect(lineValue(numbers, "Model")).toHaveText("fake-1");
+  await expect(lineValue(numbers, "Turns")).toHaveText("1");
+  await expect(lineValue(numbers, "Tokens in")).toHaveText("1,200");
+  await expect(lineValue(numbers, "Tokens out")).toHaveText("300");
+  await expect(lineValue(numbers, "Cost")).toHaveText("$0.01");
   // The scripted agent's turn takes under a second, which reads "<1 s", never "0 s".
-  await expect(lineValue(receipt, "Worked")).toHaveText(/^(<1|\d+) s$/);
-  await expect(lineValue(receipt, "Start to end")).not.toHaveText("0 s");
-  await expect(receipt.getByRole("img", { name: "Done", exact: true })).toBeVisible();
-  const side = ash.locator(".side > *");
-  await expect(side.nth(1)).toContainText("Prompt");
-  await expect(side.nth(2)).toHaveAttribute("aria-label", "Receipt");
+  await expect(lineValue(numbers, "Worked")).toHaveText(/^(<1|\d+) s$/);
+  await expect(lineValue(numbers, "Start to end")).not.toHaveText("0 s");
+  await expect(numbers.getByRole("img", { name: "Done", exact: true })).toBeVisible();
+  // Run as sent: one entry for the prompt, and nothing more was given.
+  await expect(given(box)).toHaveCount(1);
+  await expect(given(box).locator(".kind")).toHaveText("Prompt, run as sent");
+  await expect(given(box).locator(".words")).toHaveText("Group them into features and fixes.");
 
   // Ash writes Bob a line, and presses the arrow.
-  const field = receipt.getByLabel("A line for Bob");
+  const field = numbers.getByLabel("A line for Bob");
   await field.click();
   await field.pressSequentially("Notes are in the file. The upgrade guide still needs a human.");
-  await receipt.getByRole("button", { name: "Save the note" }).click();
-  await expect(receipt.locator(".said")).toHaveText(
+  await numbers.getByRole("button", { name: "Save the note" }).click();
+  await expect(numbers.locator(".said")).toHaveText(
     "Notes are in the file. The upgrade guide still needs a human.",
   );
   await expect(field).toHaveCount(0);
-  await expect(receipt.getByRole("button", { name: "Change the note" })).toBeVisible();
+  await expect(numbers.getByRole("button", { name: "Change the note" })).toBeVisible();
+  const labels = ["Agent", "Model", "Turns", "Tokens in", "Tokens out", "Cost"];
+  const hers: string[] = [];
+  for (const label of labels) hers.push((await lineValue(numbers, label).textContent()) ?? "");
+  // The shade closes it.
+  await ash.mouse.click(8, 8);
+  await expect(box).toBeHidden();
 
-  // Bob opens the task on Sent: the same receipt, the line under "from Ash".
+  // Bob opens the task on Sent, then its receipt: the same numbers, the line under "from Ash".
   await bob.getByRole("link", { name: "Sent" }).click();
   await expect(card(bob, title).getByRole("img", { name: "Done", exact: true })).toBeVisible();
-  await card(bob, title).click();
-  const look = bob.getByRole("dialog", { name: title });
-  const his = look.getByRole("region", { name: "Receipt" });
-  await his.scrollIntoViewIfNeeded();
-  for (const label of ["Agent", "Model", "Worked", "Turns", "Tokens in", "Tokens out", "Cost"]) {
-    await expect(lineValue(his, label)).toHaveText(
-      (await lineValue(receipt, label).textContent()) ?? "",
-    );
+  const { look, receipt } = await bobsReceipt(title);
+  const his = receipt.getByRole("region", { name: "The numbers" });
+  for (const [i, label] of labels.entries()) {
+    await expect(lineValue(his, label)).toHaveText(hers[i] ?? "");
   }
   await expect(his.getByRole("img", { name: "Done", exact: true })).toBeVisible();
   await expect(his.locator(".by")).toHaveText("from Ash");
@@ -99,10 +128,15 @@ test("a done run's receipt: its numbers and DONE; a line for the sender, seen on
     "Notes are in the file. The upgrade guide still needs a human.",
   );
   await expect(his.getByRole("textbox")).toHaveCount(0);
-  await look.press("Escape");
+  // Escape closes the receipt, then the box.
+  await bob.keyboard.press("Escape");
+  await expect(receipt).toBeHidden();
+  await expect(look).toBeVisible();
+  await bob.keyboard.press("Escape");
+  await expect(look).toBeHidden();
 });
 
-test("a run with [noproof] shows NOT DONE on The Definition of Done; done by hand, DONE comes down on its receipt", async () => {
+test("a run with [noproof] shows Not done; done by hand, the button comes and its receipt says Done", async () => {
   const title = "Hand back the on-call notes";
   await compose(bob, {
     to: "Ash",
@@ -117,18 +151,103 @@ test("a run with [noproof] shows NOT DONE on The Definition of Done; done by han
   await expect(notDone).toBeVisible();
   const slot = ash.locator(".side .slot", { hasText: "The Definition of Done" });
   await expect(slot.getByRole("img", { name: "Not done", exact: true })).toBeVisible();
-  await expect(ash.getByRole("region", { name: "Receipt" })).toHaveCount(0);
+  await expect(ash.getByRole("button", { name: "Receipt", exact: true })).toHaveCount(0);
 
   // Bob's card says it too, in Large.
   await bob.getByRole("link", { name: "Sent" }).click();
   await expect(card(bob, title).getByRole("img", { name: "Not done", exact: true })).toBeVisible();
 
   await ash.getByRole("button", { name: "Done by hand" }).click();
-  const receipt = ash.getByRole("region", { name: "Receipt" });
-  const done = receipt.getByRole("img", { name: "Done", exact: true });
-  await expect(done).toBeVisible();
-  // It came while the screen was open: it came down (the class stays; the animation ran once).
-  await expect(done).toHaveClass(/\blands\b/);
   await expect(notDone).toHaveCount(0);
+  const box = await openReceipt(ash);
+  await expect(box.getByRole("img", { name: "Done", exact: true })).toBeVisible();
+  // Accepted by hand: the proof that had not held.
+  const last = given(box).last();
+  await expect(last.locator(".kind")).toHaveText("Accepted by hand");
+  await expect(last.locator(".words")).toHaveText("a file handed back");
+  await box.getByRole("button", { name: "Close" }).click();
+  await expect(box).toBeHidden();
   await expect(card(bob, title).getByRole("img", { name: "Done", exact: true })).toBeVisible();
+});
+
+test("a question answered, a message said, a permission allowed: both see them under the prompt; the JSON holds them", async () => {
+  const title = "Cut the branch for version two";
+  const prompt = "Push the release branch. [ask] [fail] [deny]";
+  await compose(bob, { to: "Ash", title, done: "The release branch is pushed.", prompt });
+  await runAndOpen(title);
+  const field = ash.getByLabel("Say something to the agent");
+  const say = async (text: string) => {
+    await field.click();
+    await field.fill(text);
+    await ash.getByRole("button", { name: "Say", exact: true }).click();
+    await expect(field).toHaveValue("");
+  };
+
+  // The question, answered.
+  await expect(ash.locator(".log .ask")).toHaveText("Which branch should I use?");
+  await say("Use main.");
+  // It fails; a word starts it again.
+  await expect(ash.locator(".bar").getByRole("img", { name: "failed", exact: true })).toBeVisible();
+  await say("Try once more, from main.");
+  // The push is refused; allowed.
+  const refused = ash.locator(".log .refused");
+  await expect(refused).toContainText("git push");
+  await refused.getByRole("button", { name: "Allow" }).click();
+  await expect(ash.locator(".bar").getByRole("img", { name: "done", exact: true })).toBeVisible();
+
+  const expected = [
+    ["Prompt, run as sent", prompt],
+    ["Answered", "Which branch should I use?Use main."],
+    ["Said", "Try once more, from main."],
+    ["Allowed", "Bash git push"],
+  ];
+  const read = async (box: Locator) => {
+    const entries = given(box);
+    await expect(entries).toHaveCount(expected.length);
+    const seen: string[][] = [];
+    for (let i = 0; i < expected.length; i++) {
+      const entry = entries.nth(i);
+      seen.push([
+        (await entry.locator(".kind").textContent()) ?? "",
+        (await entry.locator(".words").textContent()) ?? "",
+      ]);
+      await expect(entry.locator(".by")).toHaveText(i === 0 ? "Bob" : "Ash");
+    }
+    return seen;
+  };
+  const mine = await openReceipt(ash);
+  expect(await read(mine)).toEqual(expected);
+  await expect(mine.locator(".entry .asked")).toHaveText("Which branch should I use?");
+  await ash.keyboard.press("Escape");
+
+  const { look, receipt } = await bobsReceipt(title);
+  expect(await read(receipt)).toEqual(expected);
+  await bob.keyboard.press("Escape");
+  await bob.keyboard.press("Escape");
+  await expect(look).toBeHidden();
+
+  // The receipt as data, from Ash's desk: the three, in order, with the prompts.
+  const sent = await (await bob.request.get(`${BOB}/api/tasks?box=sent`)).json();
+  const task = (sent as { id: string; title: string }[]).find((t) => t.title === title);
+  const res = await ash.request.get(`${ASH}/api/tasks/${task?.id}/receipt`);
+  expect(res.status()).toBe(200);
+  const json = await res.json();
+  expect(json.prompts.sent.text).toBe(prompt);
+  expect(json.prompts.run.text).toBe(prompt);
+  expect(json.inputs.map((input: { kind: string }) => input.kind)).toEqual([
+    "answer",
+    "message",
+    "allow",
+  ]);
+  expect(json.inputs[0]).toMatchObject({
+    text: "Use main.",
+    about: "Which branch should I use?",
+  });
+  expect(json.inputs[1]).toMatchObject({ text: "Try once more, from main.", about: null });
+  expect(json.inputs[2]).toMatchObject({ text: "", about: "Bash git push" });
+  expect(json.inputsCut).toBe(false);
+  // Bob's desk gives the same.
+  expect(await (await bob.request.get(`${BOB}/api/tasks/${task?.id}/receipt`)).json()).toEqual(
+    json,
+  );
 });

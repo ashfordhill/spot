@@ -22,14 +22,13 @@ import {
 } from "@tabler/icons-react";
 import { memo, type ReactNode, useEffect, useState } from "react";
 import { api } from "../api.ts";
-import { useAgentNames } from "../parts/agents.ts";
 import { money } from "../parts/ago.ts";
 import { Badge, type Landing, runBadge, useLanding } from "../parts/Badge.tsx";
 import { Chip } from "../parts/Chip.tsx";
 import { Face } from "../parts/Face.tsx";
 import { I } from "../parts/Icon.tsx";
 import { proofChip, proofHref, proofRows } from "../parts/Proofs.tsx";
-import { type NoteSide, Receipt } from "../parts/Receipt.tsx";
+import { type Reader, ReceiptBox, ReceiptButton } from "../parts/Receipt.tsx";
 import { RoundButton } from "../parts/RoundButton.tsx";
 import { Slip } from "../parts/Slip.tsx";
 import { Slot } from "../parts/Slot.tsx";
@@ -39,12 +38,12 @@ import { useDesk, usePerson } from "../store.ts";
 
 /*
  * A run (design section 8, "A run"; the mock's screen 4). The bar: back, the state tile, the
- * title, the folder, model and cost chips, the sender's face and stop. The log well, which loads
- * the lines there are and then follows the event stream, keeping to the bottom unless the person
- * has scrolled up. On the right: The Definition of Done with a row for each proof (and NOT DONE
- * stamped on it while a proof is awaited), the prompt that was run, the receipt once the run has
- * ended (with DONE when done, and my line to the sender), the summary when done, the error when
- * failed. At the bottom, the field to say something to the agent; it is hidden on a done run.
+ * title, the folder, model and cost chips, the button that opens the receipt once the run has
+ * ended (unit S17), the sender's face and stop. The log well, which loads the lines there are and
+ * then follows the event stream, keeping to the bottom unless the person has scrolled up. On the
+ * right: The Definition of Done with a row for each proof (and the Not done badge while a proof is
+ * awaited), the prompt that was run, the summary when done, the error when failed. At the bottom,
+ * the field to say something to the agent; it is hidden on a done run.
  */
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -160,14 +159,10 @@ type SideProps = {
   run: Run;
   task: Task | null;
   moves: Moves;
-  /** The agent's name as shown. */
-  agent: string;
   landing: Landing;
-  /** My line to the sender on the receipt, when I may write it. */
-  note: NoteSide | null;
 };
 
-function Side({ run, task, moves, agent, landing, note }: SideProps) {
+function Side({ run, task, moves, landing }: SideProps) {
   const kinds = task?.done.proofs ?? [...new Set(run.proofs.map((proof) => proof.kind))];
   const rows = proofRows(kinds, run.proofs);
   const prompt = task ? (task.runPrompt ?? task.prompt) : "";
@@ -214,26 +209,6 @@ function Side({ run, task, moves, agent, landing, note }: SideProps) {
         <Slot caption="Prompt">
           <p className="text">{prompt}</p>
         </Slot>
-      )}
-      {over(run.state) && (
-        <Receipt
-          bill={{
-            title: run.title,
-            startedAt: run.startedAt,
-            endedAt: run.endedAt,
-            agent,
-            model: run.model,
-            usage: run.usage,
-            proofs: run.proofs,
-            costUsd: run.costUsd,
-          }}
-          badge={
-            badge === "done" || badge === "stopped"
-              ? { kind: badge, lands, onLanded: landed }
-              : null
-          }
-          note={note}
-        />
       )}
       {run.state === "done" && run.summary && (
         <Slot caption="Summary">
@@ -292,8 +267,9 @@ export function RunScreen({ id }: { id: string }) {
   const latest = useDesk((desk) =>
     run ? desk.runs.find((r) => r.taskId === run.taskId)?.id === run.id : false,
   );
-  const agentName = useAgentNames();
+  const myName = useDesk((desk) => desk.state?.me?.name ?? "me");
   const landing = useLanding();
+  const [receipt, setReceipt] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -352,17 +328,18 @@ export function RunScreen({ id }: { id: string }) {
     check: () => void move(() => api.check(run.id)),
     byHand: () => void move(() => api.doneByHand(run.id)),
   };
-  const note: NoteSide | null =
-    task && me && latest && allowed(task, me, "note")
+  // My line to the sender, on the receipt: written while the task's result is this run's; read
+  // only once the task has moved on.
+  const reader: Reader =
+    task && me && allowed(task, me, "note")
       ? {
           side: "receiver",
           to: sender?.name ?? "the sender",
-          note: task.result?.note ?? "",
           onSave: async (text) => {
             useDesk.getState().putTask(await api.note(task.id, text));
           },
         }
-      : null;
+      : { side: "sender", from: myName };
 
   return (
     <>
@@ -387,6 +364,8 @@ export function RunScreen({ id }: { id: string }) {
               <span>{money(run.costUsd)}</span>
             </Chip>
           )}
+          {/* The receipt is the task's: its latest run's, once that has ended. */}
+          {over(run.state) && latest && <ReceiptButton onPress={() => setReceipt(true)} />}
           {sender && (
             <span className="sender" title={sender.name}>
               <Face avatar={sender.avatar} small />
@@ -421,16 +400,12 @@ export function RunScreen({ id }: { id: string }) {
             ) : null
           }
         />
-        <Side
-          run={run}
-          task={task}
-          moves={moves}
-          agent={agentName(run.agent)}
-          landing={landing}
-          note={note}
-        />
+        <Side run={run} task={task} moves={moves} landing={landing} />
       </div>
       {error && <Slip>{error}</Slip>}
+      {receipt && (
+        <ReceiptBox taskId={run.taskId} reader={reader} onClose={() => setReceipt(false)} />
+      )}
       {run.state !== "done" && (
         <Say
           busy={busy}

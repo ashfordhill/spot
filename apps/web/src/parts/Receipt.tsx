@@ -1,16 +1,34 @@
-import type { Proof, Usage } from "@spot/core";
-import { IconArrowUp, IconCheck, IconEdit, IconPaperclip, IconX } from "@tabler/icons-react";
-import { useState } from "react";
+import type { InputKind, Proof, Receipt, Usage } from "@spot/core";
+import {
+  IconArrowUp,
+  IconCheck,
+  IconCopy,
+  IconEdit,
+  IconPaperclip,
+  IconReceipt,
+  IconX,
+} from "@tabler/icons-react";
+import { useEffect, useId, useState } from "react";
 import { api } from "../api.ts";
+import { usePerson } from "../store.ts";
 import { duration, money, thousands, when } from "./ago.ts";
 import { Badge, type BadgeKind } from "./Badge.tsx";
+import { Box } from "./Box.tsx";
+import { Face } from "./Face.tsx";
 import { I } from "./Icon.tsx";
 import { proofChip, proofChips } from "./Proofs.tsx";
+import { Slip } from "./Slip.tsx";
 
 /*
- * Both people see the run's receipt after it ends. The receipt shows usage, proofs, returned
- * files, cost, and the receiver's note.
+ * The receipt (units S12 and S17): both people see it once a run has ended, as a pop-up a button
+ * opens ("Receipt", on a run's screen and in the box opened from Sent). It is the receipt as data
+ * (`GET /api/tasks/:id/receipt`), drawn in two parts: the numbers (what the run took, the proofs,
+ * the files handed back, the cost, the outcome badge and the receiver's note) and what the agent
+ * was given (the prompt as sent and as run, then every input the receiver gave it, in order). Its
+ * head copies the whole of it as JSON.
  */
+
+const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 /** What a receipt is made of: a run's, or a task's result. */
 export type Bill = {
@@ -80,7 +98,7 @@ export type NoteSide =
     }
   | { side: "sender"; from: string; note: string };
 
-type ReceiptProps = {
+type NumbersProps = {
   bill: Bill;
   /** The outcome badge beside the cost (Done, Stopped), and whether it comes down now. */
   badge?: { kind: BadgeKind; lands: boolean; onLanded?: () => void } | null;
@@ -181,11 +199,12 @@ function Write({ to, note, onSave }: Extract<NoteSide, { side: "receiver" }>) {
   );
 }
 
-export function Receipt({ bill, badge = null, note = null }: ReceiptProps) {
+/** The numbers: what the run took, the proofs, the files handed back, the cost and the note. */
+export function Numbers({ bill, badge = null, note = null }: NumbersProps) {
   const proofs = proofLines(bill.proofs);
   const files = handedBack(bill.proofs);
   return (
-    <section className="receipt" aria-label="Receipt">
+    <section className="receipt" aria-label="The numbers">
       <div className="paper">
         <p className="what" title={bill.title}>
           {bill.title}
@@ -247,5 +266,250 @@ export function Receipt({ bill, badge = null, note = null }: ReceiptProps) {
         )}
       </div>
     </section>
+  );
+}
+
+/** The numbers of the receipt as data. */
+export const billOf = (receipt: Receipt): Bill => ({
+  title: receipt.task.title,
+  startedAt: receipt.startedAt,
+  endedAt: receipt.endedAt,
+  agent: receipt.agent,
+  model: receipt.model,
+  usage: receipt.usage,
+  proofs: receipt.proofs,
+  costUsd: receipt.costUsd,
+});
+
+// ── what the agent was given ────────────────────────────────────────────────
+
+/** One entry: its head (the kind in words, the person, the day and time), then the words given. */
+export type GivenEntry = {
+  key: string;
+  head: string;
+  by: string;
+  at: string;
+  /** For an answer, the agent's question, shown dim before it. */
+  asked: string | null;
+  /** The words as typed, or what was asked for; null when there are none (a stop). */
+  text: string | null;
+};
+
+const inputHeads: Record<InputKind, string> = {
+  message: "Said",
+  answer: "Answered",
+  allow: "Allowed",
+  refuse: "Refused",
+  "by-hand": "Accepted by hand",
+  stop: "Stopped",
+};
+
+/**
+ * The entries, in order of time: the prompt as sent and as run (one entry, "Prompt, run as sent",
+ * when the receiver ran it as it was sent), then each input.
+ */
+export function givenEntries(receipt: Receipt): GivenEntry[] {
+  const { sent, run } = receipt.prompts;
+  const prompt = (key: string, head: string, given: typeof sent): GivenEntry => ({
+    key,
+    head,
+    by: given.by,
+    at: given.at,
+    asked: null,
+    text: given.text,
+  });
+  const entries =
+    sent.text === run.text
+      ? [prompt("prompt", "Prompt, run as sent", sent)]
+      : [prompt("sent", "Prompt as sent", sent), prompt("run", "Prompt as run", run)];
+  receipt.inputs.forEach((input, i) => {
+    const typed = input.kind === "message" || input.kind === "answer";
+    entries.push({
+      key: `input-${i}`,
+      head: inputHeads[input.kind],
+      by: input.by,
+      at: input.at,
+      asked: input.kind === "answer" ? input.about : null,
+      text: input.kind === "stop" ? null : typed ? input.text : input.about,
+    });
+  });
+  return entries;
+}
+
+function Entry({ entry, prompt }: { entry: GivenEntry; prompt: boolean }) {
+  const person = usePerson(entry.by);
+  return (
+    <li className="entry">
+      <div className="head">
+        <span className="kind">{entry.head}</span>
+        {person && (
+          <span className="by" title={person.name}>
+            <Face avatar={person.avatar} tiny />
+            <span className="name">{person.name}</span>
+          </span>
+        )}
+        <time dateTime={entry.at}>{when(entry.at, true)}</time>
+      </div>
+      {entry.text !== null && (
+        <div className="words well">
+          {entry.asked !== null && <p className="asked">{entry.asked}</p>}
+          {prompt && entry.text.trim() === "" ? (
+            <p className="none">No prompt</p>
+          ) : (
+            <p>{entry.text}</p>
+          )}
+        </div>
+      )}
+    </li>
+  );
+}
+
+/** What the agent was given: the prompts, then the inputs; a dim line when some were not kept. */
+export function Given({ receipt }: { receipt: Receipt }) {
+  const head = useId();
+  return (
+    <section className="given" aria-labelledby={head}>
+      <h3 id={head} className="cap">
+        What the agent was given
+      </h3>
+      <ol className="entries">
+        {givenEntries(receipt).map((entry) => (
+          <Entry key={entry.key} entry={entry} prompt={!entry.key.startsWith("input-")} />
+        ))}
+      </ol>
+      {receipt.inputsCut && <p className="cut">More than 500 inputs: the rest were not kept.</p>}
+    </section>
+  );
+}
+
+// ── the button and the pop-up ───────────────────────────────────────────────
+
+/** The button that opens the receipt: its icon and the word. */
+export function ReceiptButton({ onPress }: { onPress: () => void }) {
+  return (
+    <button type="button" className="chip press receipt-button" onClick={onPress}>
+      <I of={IconReceipt} />
+      <span>Receipt</span>
+    </button>
+  );
+}
+
+/** The receipt's JSON as it is copied: indented by two spaces. */
+export const receiptJson = (receipt: Receipt): string => JSON.stringify(receipt, null, 2);
+
+/** Who reads the receipt: the receiver, who may write the note, or the sender, who reads it. */
+export type Reader =
+  | {
+      side: "receiver";
+      /** The sender's name, for the note's placeholder. */
+      to: string;
+      /** Saves the note; throws with what went wrong. */
+      onSave: (note: string) => Promise<void>;
+    }
+  | { side: "sender"; from: string };
+
+type ReceiptBoxProps = {
+  taskId: string;
+  /** null: the note is not shown. */
+  reader: Reader | null;
+  onClose: () => void;
+};
+
+/**
+ * The receipt over the screen: a box in the middle on the shade, closed by its button, Escape or
+ * the shade. Up to 760px wide and the window less 48px high, its body scrolling; the whole window
+ * under 700px. The numbers and what the agent was given stand side by side in a box 640px wide or
+ * more, else one under the other.
+ */
+export function ReceiptBox({ taskId, reader, onClose }: ReceiptBoxProps) {
+  const [receipt, setReceipt] = useState<Receipt | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    let live = true;
+    api.receipt(taskId).then(
+      (found) => {
+        if (live) setReceipt(found);
+      },
+      (e) => {
+        if (live) setError(message(e));
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, [taskId]);
+
+  // The check shows for a second.
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(false), 1000);
+    return () => clearTimeout(timer);
+  }, [copied]);
+
+  const copy = async () => {
+    if (!receipt) return;
+    try {
+      await navigator.clipboard.writeText(receiptJson(receipt));
+      setCopied(true);
+    } catch (e) {
+      setError(`The receipt could not be copied: ${message(e)}`);
+    }
+  };
+
+  const note: NoteSide | null =
+    receipt && reader
+      ? reader.side === "receiver"
+        ? {
+            side: "receiver",
+            to: reader.to,
+            note: receipt.note,
+            onSave: async (text) => {
+              await reader.onSave(text);
+              setReceipt((now) => now && { ...now, note: text });
+            },
+          }
+        : { side: "sender", from: reader.from, note: receipt.note }
+      : null;
+  const badge: BadgeKind | null =
+    receipt?.status === "done" ? "done" : receipt?.status === "stopped" ? "stopped" : null;
+
+  return (
+    <Box label="Receipt" className="receipt-box" onClose={onClose}>
+      <div className="top">
+        <h2>Receipt</h2>
+        <button
+          type="button"
+          className="sq small sticker press"
+          title="Copy as JSON"
+          aria-label="Copy as JSON"
+          disabled={!receipt}
+          onClick={() => void copy()}
+        >
+          <I of={copied ? IconCheck : IconCopy} />
+        </button>
+        <button
+          type="button"
+          className="sq small sticker press"
+          title="Close"
+          aria-label="Close"
+          onClick={onClose}
+        >
+          <I of={IconX} />
+        </button>
+      </div>
+      {error && <Slip>{error}</Slip>}
+      {receipt && (
+        <div className="middle parts">
+          <Numbers
+            bill={billOf(receipt)}
+            badge={badge ? { kind: badge, lands: false } : null}
+            note={note}
+          />
+          <Given receipt={receipt} />
+        </div>
+      )}
+    </Box>
   );
 }

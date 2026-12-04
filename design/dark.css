@@ -103,7 +103,8 @@
 [data-theme="dark"] .shade {
   background: color-mix(in srgb, var(--desk) 70%, transparent);
 }
-[data-theme="dark"] .shade:has(+ .picker) {
+[data-theme="dark"] .shade:has(+ .picker),
+[data-theme="dark"] .box ~ .shade {
   background: color-mix(in srgb, var(--desk) 40%, transparent);
 }
 [data-theme="dark"] .asker {
