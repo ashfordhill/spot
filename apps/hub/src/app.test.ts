@@ -1167,6 +1167,20 @@ describe("an artifact always (unit S22)", () => {
     expect(ok.statusCode).toBe(200);
   });
 
+  it("keeps no artifact as held that does not hold, beside one that does", async () => {
+    const res = await finish([
+      LINK,
+      { kind: "link", value: "javascript:alert(1)", ok: true },
+      { kind: "pr-merged", value: "none", ok: true },
+    ]);
+    expect(res.statusCode).toBe(200);
+    expect(res.json<Task>().result?.proofs).toEqual([
+      LINK,
+      { kind: "link", value: "javascript:alert(1)", ok: false },
+      { kind: "pr-merged", value: "none", ok: false },
+    ]);
+  });
+
   it("a failed or stopped run needs none", async () => {
     const failed = await call(lady, "POST", `${url}/finish`, { outcome: "failed", summary: "No." });
     expect(failed.statusCode).toBe(200);

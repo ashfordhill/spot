@@ -8,6 +8,7 @@ import {
   allowed,
   anyArtifact,
   apply,
+  artifactHolds,
   DoneByHandBody,
   defaultAvatar,
   doneRefusal,
@@ -295,7 +296,9 @@ export async function buildHub(options: HubOptions): Promise<FastifyInstance> {
     move("finish", (request) => {
       const body = parse(FinishBody, request.body);
       // A file handed back as proof is one the receiver uploaded; its name is the hub's record.
-      const proofs = body.proofs.map((proof) => {
+      // One said to hold that does not (a link or pull request of no address) is kept as not held.
+      const proofs = body.proofs.map((given) => {
+        const proof = { ...given, ok: artifactHolds(given) };
         if (proof.kind !== "file" || proof.value === "") return proof;
         const [file] = uploadedBy(request.me.id, [proof.value]);
         return { ...proof, name: file?.name ?? proof.name };
