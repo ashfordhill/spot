@@ -15,7 +15,8 @@
       "!runs/**",
       "!.spot-dev/**",
       "!apps/web/src/theme/tokens.css",
-      "!apps/web/src/icons/*.svg"
+      "!apps/web/src/theme/dark.css",
+      "!apps/web/src/icons/**/*.svg"
     ]
   },
   "formatter": {

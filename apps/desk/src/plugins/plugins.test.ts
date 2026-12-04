@@ -11,7 +11,7 @@ import { request } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import {
   type AgentInfo,
   avatarSvg,
@@ -696,7 +696,7 @@ describe("a plugin's files", () => {
 });
 
 describe("for a plugin's page", () => {
-  it("serves /spot-client.js and the shared design stylesheet", async () => {
+  it("serves /spot-client.js and the shared design stylesheet, with the dark theme's fonts", async () => {
     const desk = await newDesk();
     const client = await desk.inject({ url: "/spot-client.js" });
     expect(client.statusCode).toBe(200);
@@ -706,7 +706,47 @@ describe("for a plugin's page", () => {
     const tokens = await desk.inject({ url: "/spot-tokens.css" });
     expect(tokens.statusCode).toBe(200);
     expect(tokens.headers["content-type"]).toContain("text/css");
-    expect(tokens.body).toBe(readFileSync(tokensFile, "utf8"));
+    expect(tokens.body.endsWith(readFileSync(tokensFile, "utf8"))).toBe(true);
+    expect(tokens.body).toContain('font-family: "Lilita One";');
+    expect(tokens.body).toContain('font-family: "Nunito Variable";');
+    expect(tokens.body).toContain("data:font/woff2;base64,");
+  });
+
+  it("the client puts the person's theme on the page, and follows a change", async () => {
+    // A page of the desk's own: the theme is in its localStorage (shared with the screens).
+    const stored = new Map<string, string>();
+    const heard: Array<(event: { key: string | null }) => void> = [];
+    const root = { dataset: {} as Record<string, string> };
+    const page: Record<string, unknown> = {
+      document: { documentElement: root },
+      localStorage: { getItem: (key: string) => stored.get(key) ?? null },
+      addEventListener: (name: string, fn: (event: { key: string | null }) => void) => {
+        if (name === "storage") heard.push(fn);
+      },
+    };
+    const before = Object.fromEntries(
+      Object.keys(page).map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)]),
+    );
+    for (const [name, value] of Object.entries(page)) {
+      Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
+    }
+    const change = (theme: string) => {
+      stored.set("spot.theme", theme);
+      for (const fn of heard) fn({ key: "spot.theme" });
+    };
+    try {
+      await import(`${pathToFileURL(clientFile).href}?theme`);
+      expect(root.dataset.theme).toBe("dark");
+      change("light");
+      expect(root.dataset.theme).toBe("light");
+      change("sepia");
+      expect(root.dataset.theme).toBe("dark");
+    } finally {
+      for (const [name, descriptor] of Object.entries(before)) {
+        if (descriptor) Object.defineProperty(globalThis, name, descriptor);
+        else delete (globalThis as Record<string, unknown>)[name];
+      }
+    }
   });
 
   it("the client's methods, its event stream and its faces", async () => {

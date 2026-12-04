@@ -62,14 +62,21 @@ const pageInset = (page: Page) =>
     .locator(".app")
     .evaluate((app) => Number.parseFloat(getComputedStyle(app).getPropertyValue("--page-inset")));
 
+/** Where the rail's place ends: its right edge and the margin it keeps (the dark theme's rail
+    stands 14px clear of the window's edges, in the same place). */
+const railEnd = (page: Page) =>
+  page.locator("nav.rail").evaluate((rail) => {
+    const box = rail.getBoundingClientRect();
+    return box.right + Number.parseFloat(getComputedStyle(rail).marginRight);
+  });
+
 /** The bar spans the page area between the left and right page insets. */
 async function barSpansThePage(page: Page, width: number) {
-  const rail = await page.locator("nav.rail").boundingBox();
   const bar = await page.locator(".topbar").boundingBox();
-  expect(rail && bar).toBeTruthy();
-  if (!rail || !bar) return;
+  expect(bar).toBeTruthy();
+  if (!bar) return;
   const inset = await pageInset(page);
-  expect(Math.round(bar.x)).toBe(Math.round(rail.x + rail.width + inset));
+  expect(Math.round(bar.x)).toBe(Math.round((await railEnd(page)) + inset));
   expect(Math.round(bar.x + bar.width)).toBe(width - inset);
 }
 

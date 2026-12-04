@@ -15,10 +15,12 @@ import {
   IconDice5,
   IconFolder,
   IconLock,
+  IconMoon,
   IconPencil,
   IconPlus,
   IconPuzzle,
   IconRobot,
+  IconSun,
   IconX,
   type TablerIcon,
 } from "@tabler/icons-react";
@@ -30,13 +32,14 @@ import { FolderPicker, short } from "../parts/FolderPicker.tsx";
 import { I } from "../parts/Icon.tsx";
 import { Slip } from "../parts/Slip.tsx";
 import { useDesk } from "../store.ts";
+import { setTheme, type Theme, useTheme } from "../theme/theme.ts";
 
 /*
  * Settings (design section 8): the bar, then the wells: You (the face, the name, the colour, a new
- * face), Hub (the address and whether it is reached), Agent (which agent, its model, the
- * permission), Folders (the saved folders) and Plugins; in three columns (You, Hub; Agent;
- * Folders, Plugins) when the page area is 1300px wide or more, in two (You, Hub, Agent; Folders,
- * Plugins) from 860px, in one otherwise. Before joining, only the Hub well shows, with the
+ * face), Theme (dark or light, kept in this browser), Hub (the address and whether it is reached),
+ * Agent (which agent, its model, the permission), Folders (the saved folders) and Plugins; in three
+ * columns (You, Theme, Hub; Agent; Folders, Plugins) when the page area is 1300px wide or more, in
+ * two (You, Theme, Hub, Agent; Folders, Plugins) from 860px, in one otherwise. Before joining, only the Hub well shows, with the
  * address, invite and name fields and the join button.
  */
 
@@ -120,6 +123,7 @@ function Joined() {
     <div className="wells cols">
       <div className="col a">
         <You />
+        <ThemeWell />
         <Hub />
       </div>
       <div className="col b">
@@ -233,6 +237,33 @@ function You() {
         </div>
       </div>
       {error && <Slip>{error}</Slip>}
+    </Well>
+  );
+}
+
+// ── Theme ───────────────────────────────────────────────────────────────────
+
+const themes: { id: Theme; label: string; icon: TablerIcon }[] = [
+  { id: "dark", label: "Dark", icon: IconMoon },
+  { id: "light", label: "Light", icon: IconSun },
+];
+
+/** Dark or light: shown at once, remembered in this browser (localStorage `spot.theme`). */
+function ThemeWell() {
+  const theme = useTheme();
+  return (
+    <Well title="Theme">
+      <div className="perms" role="radiogroup" aria-label="Theme">
+        {themes.map(({ id, label, icon }) => (
+          <Choice
+            key={id}
+            label={label}
+            icon={icon}
+            on={theme === id}
+            onPress={() => setTheme(id)}
+          />
+        ))}
+      </div>
     </Well>
   );
 }
@@ -382,9 +413,9 @@ function Agent({ settings, agents, patch, error }: AgentProps) {
           <span id="permission-caption">Permission</span>
           <div className="perms" role="radiogroup" aria-labelledby="permission-caption">
             {permissions.map(({ id, icon }) => (
-              <PermissionChip
+              <Choice
                 key={id}
-                id={id}
+                label={id}
                 icon={icon}
                 on={settings?.permission === id}
                 onPress={() => void patch({ permission: id })}
@@ -398,18 +429,19 @@ function Agent({ settings, agents, patch, error }: AgentProps) {
   );
 }
 
-type PermissionChipProps = { id: Permission; icon: TablerIcon; on: boolean; onPress: () => void };
+type ChoiceProps = { label: string; icon: TablerIcon; on: boolean; onPress: () => void };
 
-function PermissionChip({ id, icon, on, onPress }: PermissionChipProps) {
+/** One of a few choices (the permission, the theme): a chip with its icon alone. */
+function Choice({ label, icon, on, onPress }: ChoiceProps) {
   return (
-    // biome-ignore lint/a11y/useSemanticElements: a chip to press, one of three, as in the task box.
+    // biome-ignore lint/a11y/useSemanticElements: a chip to press, one of a few, as in the task box.
     <button
       type="button"
       role="radio"
       aria-checked={on}
       className={on ? "chip sky press" : "chip press"}
-      title={id}
-      aria-label={id}
+      title={label}
+      aria-label={label}
       onClick={onPress}
     >
       <I of={icon} />

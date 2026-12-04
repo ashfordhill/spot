@@ -1,0 +1,53 @@
+import { expect, type Page, test } from "@playwright/test";
+import { ASH } from "./desks.ts";
+import { open } from "./helpers.ts";
+
+/*
+ * The two themes, by mouse (unit S15): the app opens dark; Light in Settings shows at once, with
+ * no reload, and a reload keeps it. A page of its own (a new context) starts with nothing stored.
+ */
+
+const background = (page: Page) =>
+  page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+const theme = (page: Page) => page.evaluate(() => document.documentElement.dataset.theme);
+
+test("the app is dark by default; Light, chosen in Settings, shows at once and stays over a reload", async ({
+  browser,
+}) => {
+  const page = await open(browser, `${ASH}/#/inbox`);
+  const rail = page.getByRole("navigation", { name: "Screens" });
+  await expect(page.getByRole("heading", { level: 1, name: "Inbox" })).toBeVisible();
+  expect(await theme(page)).toBe("dark");
+  expect(await background(page)).toBe("rgb(29, 25, 51)"); // --desk, dark
+  // The rail's icons sit on their light tiles in the dark.
+  await expect(rail.locator(".mark")).toHaveCount(4);
+
+  await rail.getByRole("link", { name: "Settings" }).click();
+  const choice = page.getByRole("radiogroup", { name: "Theme" });
+  await expect(choice.getByRole("radio", { name: "Dark" })).toHaveAttribute("aria-checked", "true");
+  const loads: string[] = [];
+  page.on("load", () => loads.push(page.url()));
+  await choice.getByRole("radio", { name: "Light" }).click();
+  expect(await theme(page)).toBe("light");
+  expect(await background(page)).toBe("rgb(246, 247, 251)"); // --desk, light
+  await expect(choice.getByRole("radio", { name: "Light" })).toHaveAttribute(
+    "aria-checked",
+    "true",
+  );
+  await expect(rail.locator(".mark")).toHaveCount(0);
+  expect(loads).toEqual([]);
+
+  await page.reload();
+  await expect(page.getByRole("heading", { level: 1, name: "Settings" })).toBeVisible();
+  expect(await theme(page)).toBe("light");
+  expect(await background(page)).toBe("rgb(246, 247, 251)");
+  await expect(
+    page.getByRole("radiogroup", { name: "Theme" }).getByRole("radio", { name: "Light" }),
+  ).toHaveAttribute("aria-checked", "true");
+
+  // And back, by mouse.
+  await page.getByRole("radio", { name: "Dark" }).click();
+  expect(await theme(page)).toBe("dark");
+  expect(await background(page)).toBe("rgb(29, 25, 51)");
+  await page.context().close();
+});

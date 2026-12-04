@@ -1,5 +1,82 @@
-/* Shared by the desk, its plugin pages and the offline design mock. */
+/*
+ * Spot's look, in two themes. Shared by the desk, its plugin pages and the offline design mock; the
+ * web app copies this file unchanged to apps/web/src/theme/tokens.css.
+ *
+ * `<html data-theme="dark">` or `"light"`; anything but "light" is dark, the default.
+ *
+ * Dark (the default) is the first look's skin: two families of surface, and nothing else.
+ *   stickers: one solid pastel fill, the ink outline, ink text, the hard ink shadow with no blur.
+ *             Cards, the task box, tiles, buttons, chips, badges, faces.
+ *   wells:    a dark fill with a dim line and light text. The desk, the page heads, the inbox's
+ *             table, lanes, the log, Settings' sections, the shade behind a box.
+ * Every surface is one solid colour: no see-through fill, no gradient but the desk's dots, no blur,
+ * no soft shadow. Orange (--spot) means "this needs you" and is used for nothing else. The keyboard's
+ * place is the lilac line on the dark, ink inside a sticker.
+ *
+ * Light is the redesigned workspace of 2026-12-03: white task surfaces, slate text, an indigo accent,
+ * a navy rail and the system's type.
+ */
 :root {
+  color-scheme: dark;
+
+  /* ink and the dark desk */
+  --ink: #16131f;
+  --desk: #1d1933;
+  --desk-dot: #2b2550;
+  --well: #141126;
+  --panel: #2a2352;
+  --rail: #3b3271;
+  --line: #a998f5;
+  --line-dim: #5d5399;
+  --text: #f1edff;
+  --text-dim: #aaa3d0;
+  --hand: #463a9c; /* the written words "from" and "to" on a card */
+
+  /* stickers */
+  --card: #a9b9ee;
+  --card-up: #bfcbf7;
+  --card-dim: #7c88bd;
+  --paper: #fff6ea;
+  --mint: #b2f2bb;
+  --spot: #ff9a1f;
+  --red: #fa5252;
+  --yellow: #ffe58a;
+  --sky: #a5d8ff;
+  --lilac: #d0bfff;
+  --pink: #ffc9c9;
+  --peach: #ffd8a8;
+  --aqua: #99e9f2;
+
+  /* the names the light theme added, in the dark */
+  --accent: #a998f5;
+  --accent-hover: #bfb2ff;
+  --accent-soft: #2a2352;
+  --on-accent: #16131f;
+  --rail-text: #f1edff;
+  --rail-muted: #c9c2ee;
+  --rail-hover: #463c85;
+  --rail-active: #2a2352;
+  /* Words on the dark; on a pastel sticker the words are --ink. */
+  --success: #b2f2bb;
+  --danger: #ff8a8a;
+  --warning: #ffe58a;
+  --info: #a5d8ff;
+
+  /* shape */
+  --edge: 2.5px;
+  --r-tile: 16px;
+  --r-card: 22px;
+  --r-box: 28px;
+  --drop: 0 4px 0 var(--ink);
+  --drop-small: 0 2px 0 var(--ink);
+
+  /* type */
+  --font-title: "Lilita One", "Nunito Variable", system-ui, sans-serif;
+  --font-body: "Nunito Variable", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
+}
+
+:root[data-theme="light"] {
   color-scheme: light;
 
   --desk: #f6f7fb;
@@ -55,6 +132,8 @@
   --font-mono: ui-monospace, "SFMono-Regular", Consolas, monospace;
 }
 
+/* ── both themes ─────────────────────────────────────────────────────────────── */
+
 html,
 body {
   height: 100%;
@@ -68,13 +147,6 @@ body {
 
 * {
   scrollbar-width: thin;
-  scrollbar-color: #aeb6c5 transparent;
-}
-
-.sticker {
-  border: var(--edge) solid var(--line-dim);
-  box-shadow: var(--drop-small);
-  color: var(--ink);
 }
 
 .well {
@@ -83,19 +155,9 @@ body {
   color: var(--text);
 }
 
+/* The cursor stays an arrow over anything that can be pressed. */
 .press {
   cursor: default;
-  transition: background-color 120ms, border-color 120ms, box-shadow 120ms;
-}
-
-.press:enabled:hover,
-a.press:hover {
-  border-color: var(--text-dim);
-}
-
-:focus-visible {
-  outline: 2px solid var(--line);
-  outline-offset: 2px;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -105,4 +167,95 @@ a.press:hover {
     animation: none !important;
     transition: none !important;
   }
+}
+
+/* ── light ───────────────────────────────────────────────────────────────────── */
+
+:where([data-theme="light"]),
+:where([data-theme="light"]) * {
+  scrollbar-color: #aeb6c5 transparent;
+}
+
+:where([data-theme="light"]) .sticker {
+  border: var(--edge) solid var(--line-dim);
+  box-shadow: var(--drop-small);
+  color: var(--ink);
+}
+
+:where([data-theme="light"]) .press {
+  transition:
+    background-color 120ms,
+    border-color 120ms,
+    box-shadow 120ms;
+}
+
+:where([data-theme="light"]) .press:enabled:hover,
+:where([data-theme="light"]) a.press:hover {
+  border-color: var(--text-dim);
+}
+
+:where([data-theme="light"]) :focus-visible {
+  outline: 2px solid var(--line);
+  outline-offset: 2px;
+}
+
+/* ── dark: anything but light ────────────────────────────────────────────────── */
+
+/* The desk: dots on the dark, a little heavier type. */
+:where(:root:not([data-theme="light"])),
+:where(:root:not([data-theme="light"])) body {
+  background-image: radial-gradient(var(--desk-dot) 1.6px, transparent 1.7px);
+  background-size: 22px 22px;
+}
+:where(:root:not([data-theme="light"])) body {
+  font-weight: 600;
+}
+/* Lilita has one weight: never a drawn-in bold. */
+:where(:root:not([data-theme="light"])) {
+  font-synthesis-weight: none;
+}
+
+/* Scroll bars: thin, a solid thumb on no track; the dim line on the dark, ink on a sticker. */
+:where(:root:not([data-theme="light"])),
+:where(:root:not([data-theme="light"])) * {
+  scrollbar-color: var(--line-dim) transparent;
+}
+
+/* A sticker: give it a fill of its own. */
+:where(:root:not([data-theme="light"])) .sticker {
+  border: var(--edge) solid var(--ink);
+  box-shadow: var(--drop);
+  color: var(--ink);
+  scrollbar-color: var(--ink) transparent;
+}
+
+:where(:root:not([data-theme="light"])) .well {
+  border-width: 2px;
+}
+
+/* Anything that can be pressed moves down onto its shadow. */
+:where(:root:not([data-theme="light"])) .press {
+  transition:
+    transform 80ms,
+    box-shadow 80ms,
+    background-color 80ms;
+}
+:where(:root:not([data-theme="light"])) .press:enabled:hover,
+:where(:root:not([data-theme="light"])) a.press:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 5px 0 var(--ink);
+}
+:where(:root:not([data-theme="light"])) .press:enabled:active,
+:where(:root:not([data-theme="light"])) a.press:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 var(--ink);
+}
+
+/* The keyboard's place: the lilac line on the dark, ink inside a sticker. Never orange. */
+:where(:root:not([data-theme="light"])) :focus-visible {
+  outline: 3px solid var(--line);
+  outline-offset: 2px;
+}
+:where(:root:not([data-theme="light"])) .sticker :focus-visible {
+  outline-color: var(--ink);
 }

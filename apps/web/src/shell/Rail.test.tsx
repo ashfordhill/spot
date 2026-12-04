@@ -1,13 +1,55 @@
 import { act, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import darkInbox from "../icons/dark/inbox.svg?raw";
+import darkSpot from "../icons/dark/spot.svg?raw";
+import lightInbox from "../icons/light/inbox.svg?raw";
+import lightSpot from "../icons/light/spot.svg?raw";
 import { pluginInfo } from "../testing.ts";
+import { setTheme, THEME_KEY } from "../theme/theme.ts";
 import { BEAT_MS, Rail, tiled } from "./Rail.tsx";
 
 const signals = (inbox: number, dashboard: number, sent: number) => ({ inbox, dashboard, sent });
 const spotOn = (label: string) => screen.getByRole("link", { name: label }).querySelector(".dot");
 
+/** What an <svg> draws: its view box and each shape with its attributes. */
+const drawing = (svg: Element | null | undefined) =>
+  svg
+    ? [
+        svg.getAttribute("viewBox"),
+        ...[...svg.querySelectorAll("*")].map((shape) =>
+          [
+            shape.tagName.toLowerCase(),
+            ...[...shape.attributes].map((a) => `${a.name}=${a.value}`),
+          ].join(" "),
+        ),
+      ]
+    : null;
+const file = (text: string) =>
+  drawing(new DOMParser().parseFromString(text, "image/svg+xml").documentElement);
+
 describe("the rail", () => {
-  afterEach(() => vi.useRealTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+    localStorage.removeItem(THEME_KEY);
+    delete document.documentElement.dataset.theme;
+  });
+
+  it("shows the icons of the theme: dark, the owner's on their tiles with the spot on them; light, the line icons", () => {
+    setTheme("dark");
+    const { container } = render(<Rail screen="inbox" signals={signals(1, 0, 0)} />);
+    const brand = () => drawing(container.querySelector(".rail-brand svg"));
+    const inbox = () => screen.getByRole("link", { name: "Inbox" });
+    expect(brand()).toEqual(file(darkSpot));
+    expect(drawing(inbox().querySelector(".mark svg"))).toEqual(file(darkInbox));
+    expect(inbox().querySelector(".mark .dot")).not.toBeNull();
+    expect(screen.getAllByRole("link").every((link) => link.querySelector(".mark"))).toBe(true);
+
+    act(() => setTheme("light"));
+    expect(brand()).toEqual(file(lightSpot));
+    expect(inbox().querySelector(".mark")).toBeNull();
+    expect(drawing(inbox().querySelector(":scope > svg"))).toEqual(file(lightInbox));
+    expect(inbox().querySelector(":scope > .dot")).not.toBeNull();
+  });
 
   it("has Inbox, Dashboard and Sent, then Settings, and marks the screen you are on", () => {
     render(<Rail screen="sent" signals={signals(0, 0, 0)} />);

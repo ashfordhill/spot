@@ -10,9 +10,36 @@
  * desk's message and `status` when it refuses. `on` follows the desk's event stream and returns a
  * function that stops it. `tokens` is the address of Spot's tokens stylesheet. `face(avatar)`
  * draws a person's face as the screens do: the inside of a 40×40 <svg>.
+ *
+ * Importing it puts the person's theme on the page (`<html data-theme>`, which the tokens read)
+ * and keeps it there when the person changes it: the screens remember it in localStorage
+ * `spot.theme`, which this page shares; anything but "light" is dark.
  */
 
 const desk = (path) => new URL(path, import.meta.url);
+
+// ── the theme ────────────────────────────────────────────────────────────────
+
+function chosenTheme() {
+  try {
+    return globalThis.localStorage?.getItem("spot.theme") === "light" ? "light" : "dark";
+  } catch {
+    return "dark";
+  }
+}
+
+function showTheme() {
+  const root = globalThis.document?.documentElement;
+  const theme = chosenTheme();
+  if (root && root.dataset.theme !== theme) root.dataset.theme = theme;
+}
+
+if (globalThis.document && globalThis.addEventListener) {
+  showTheme();
+  globalThis.addEventListener("storage", (event) => {
+    if (event.key === "spot.theme" || event.key === null) showTheme();
+  });
+}
 
 async function call(method, path, body) {
   const res = await fetch(desk(path), {

@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { beforeEach, describe, expect, it } from "vitest";
 import { useDesk } from "../store.ts";
 import { ash, bob, deskState, fakeDesk, lady, pluginInfo, resetDesk } from "../testing.ts";
+import { THEME_KEY } from "../theme/theme.ts";
 import { Settings } from "./Settings.tsx";
 
 const saved = (more: Partial<SettingsShape> = {}): SettingsShape => ({
@@ -81,24 +82,56 @@ describe("Settings before joining", () => {
 describe("Settings, joined", () => {
   beforeEach(() => resetDesk(ash));
 
-  it("begins with its bar, then has the five wells in order, in three groups for the columns", async () => {
+  it("begins with its bar, then has the six wells in order, in three groups for the columns", async () => {
     desk();
     render(<Settings />);
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Settings");
     expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
       "You",
+      "Theme",
       "Hub",
       "Agent",
       "Folders",
       "Plugins",
     ]);
-    // You and Hub; Agent; Folders and Plugins: app.css stands them in three columns from a page
-    // area of 1300px, in two from 860px (the first two groups one under the other), in one below.
+    // You, Theme and Hub; Agent; Folders and Plugins: app.css stands them in three columns from a
+    // page area of 1300px, in two from 860px (the first two groups one under the other), in one below.
     const columns = [...document.querySelectorAll(".wells.cols > .col")];
     expect(columns.map((col) => [...col.querySelectorAll("h2")].map((h) => h.textContent))).toEqual(
-      [["You", "Hub"], ["Agent"], ["Folders", "Plugins"]],
+      [["You", "Theme", "Hub"], ["Agent"], ["Folders", "Plugins"]],
     );
     await screen.findByRole("radio", { name: "Claude Code" });
+  });
+
+  it("Theme: Dark or Light, the one shown checked; a choice shows at once and is remembered", async () => {
+    localStorage.removeItem(THEME_KEY);
+    document.documentElement.dataset.theme = "dark";
+    const calls = desk();
+    render(<Settings />);
+    const theme = within(well("Theme"));
+    const dark = theme.getByRole("radio", { name: "Dark" });
+    const light = theme.getByRole("radio", { name: "Light" });
+    // The control Settings has for a choice of a few: the permission's chips, each icon titled.
+    expect(theme.getByRole("radiogroup", { name: "Theme" }).className).toBe("perms");
+    expect(dark.className).toBe("chip sky press");
+    expect(dark.getAttribute("title")).toBe("Dark");
+    expect(dark.getAttribute("aria-checked")).toBe("true");
+    expect(light.getAttribute("aria-checked")).toBe("false");
+
+    fireEvent.click(light);
+    expect(document.documentElement.dataset.theme).toBe("light");
+    expect(localStorage.getItem(THEME_KEY)).toBe("light");
+    expect(light.getAttribute("aria-checked")).toBe("true");
+    expect(dark.getAttribute("aria-checked")).toBe("false");
+
+    fireEvent.click(dark);
+    expect(document.documentElement.dataset.theme).toBe("dark");
+    expect(localStorage.getItem(THEME_KEY)).toBe("dark");
+    expect(dark.getAttribute("aria-checked")).toBe("true");
+    // Kept in this browser: nothing goes to the desk.
+    expect(calls.filter((call) => call.method !== "GET")).toEqual([]);
+    await screen.findByRole("radio", { name: "Claude Code" });
+    localStorage.removeItem(THEME_KEY);
   });
 
   it("You: the face, the name saved when left, a colour, and the dice for a new face", async () => {

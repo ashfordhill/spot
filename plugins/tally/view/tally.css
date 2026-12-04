@@ -85,3 +85,55 @@ h1 {
     padding: 18px 14px;
   }
 }
+
+/*
+ * The dark theme (Spot's default; <html data-theme> is put on this page by /spot-client.js): the
+ * head is a well, as Spot's own screens have; each card a --card sticker with ink words; the count
+ * on a paper chip, the dollars on a mint one.
+ */
+[data-theme="dark"] h1 {
+  padding: 14px 18px;
+  background: var(--panel);
+  border: 2px solid var(--line-dim);
+  border-radius: var(--r-tile);
+  font: 400 30px / 1.15 var(--font-title);
+  letter-spacing: 0.4px;
+}
+[data-theme="dark"] .tally {
+  color: var(--ink);
+}
+[data-theme="dark"] .tally.empty {
+  background: var(--well);
+  border: 2px dashed var(--line-dim);
+  box-shadow: none;
+  color: var(--text-dim);
+}
+[data-theme="dark"] .face {
+  border: 2px solid var(--ink);
+  box-sizing: border-box;
+}
+[data-theme="dark"] .name {
+  font: 400 18px / 1.3 var(--font-title);
+  letter-spacing: 0.3px;
+}
+[data-theme="dark"] .chip,
+[data-theme="dark"] .chip.mint {
+  padding: 1px 8px;
+  border-radius: 8px;
+  background: var(--paper);
+  border: 2px solid var(--ink);
+  color: var(--ink);
+  font: 800 12px var(--font-body);
+}
+[data-theme="dark"] .chip.mint {
+  background: var(--mint);
+}
+[data-theme="dark"] .i {
+  stroke-width: 2.4;
+}
+[data-theme="dark"] .slip.bad {
+  background: var(--paper);
+  border: var(--edge) solid var(--red);
+  color: var(--ink);
+  font-weight: 700;
+}
