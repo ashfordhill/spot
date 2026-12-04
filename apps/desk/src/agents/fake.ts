@@ -394,10 +394,11 @@ export function fakeAgent(options: FakeOptions = {}): FakeAgent {
           };
           /**
            * Says one line; what it was told first is taken in, once the turn has said its first
-           * line (which answers what began the turn).
+           * line (which answers what began the turn), and never between a tool and what it gave
+           * back (unit S23).
            */
           const emit = async function* (line: Step): AsyncGenerator<AgentEvent> {
-            if (said > 0) yield* takeIn();
+            if (said > 0 && line.type !== "out") yield* takeIn();
             if (stopped) return;
             yield* one(line);
           };

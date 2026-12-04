@@ -459,6 +459,16 @@ describe("what it is told, said back (unit S23)", () => {
     expect(carryOut(plan, "try the index", 1, false)).toHaveLength(2);
   });
 
+  it("takes in what it is told between lines, never between a tool and what it gave back", async () => {
+    const agent = acted({ delayMs: 3 });
+    const session = agent.start(options());
+    session.send("Use the staging bucket instead.");
+    const lines = said(await collect(session));
+    lines.forEach((line, i) => {
+      if (line.startsWith("out: ")) expect(lines[i - 1], lines.join("\n")).toMatch(/^tool: /);
+    });
+  });
+
   it("a turn that fails in its mark's words counts no tests for what it is told", async () => {
     const agent = acted({ delayMs: 2 });
     const session = agent.start(options({ model: "[fail: Could not finish: 2 of 14 fail.]" }));
