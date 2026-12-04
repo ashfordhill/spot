@@ -9,6 +9,7 @@ import {
   defaultAvatar,
   type FileRef,
   FinishBody,
+  handedBackIds,
   JoinBody,
   NoteBody,
   PassBody,
@@ -18,6 +19,7 @@ import {
   passRefusal,
   RejectBody,
   ReviseBody,
+  receiptOf,
   SendBody,
   StartBody,
   type Task,
@@ -260,6 +262,24 @@ export async function buildHub(options: HubOptions): Promise<FastifyInstance> {
       return { ...body, proofs };
     }),
   );
+
+  // The receipt as data (unit S17): for the sender and the person the task is with, as the task's
+  // result is; anyone else is refused. 404 while the task has no result.
+  app.get<WithId>("/tasks/:id/receipt", async (request) => {
+    const task = store.task(request.params.id);
+    if (!task) throw new HttpError(404, "There is no such task.");
+    const me = request.me.id;
+    if (task.from !== me && task.to !== me) {
+      throw new HttpError(403, "Only the sender and the person the task is with read its receipt.");
+    }
+    if (!task.result)
+      throw new HttpError(404, "The task has no receipt yet: no run of it has ended.");
+    const files = handedBackIds(task.result.proofs).flatMap((id) => {
+      const found = store.file(id);
+      return found ? [found.file] : [];
+    });
+    return receiptOf(task, task.result, files);
+  });
 
   // The receiver's one line to the sender, once the run has ended (design section 5).
   app.put<WithId>("/tasks/:id/note", async (request) => {

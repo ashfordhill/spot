@@ -2,18 +2,25 @@ import { randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { basename, extname, isAbsolute, join, resolve } from "node:path";
 import {
+  addInput,
   allowed,
   buildRunPrompt,
   type ExecuteBody,
   FileName,
+  type FileRef,
+  handedBackIds,
+  type InputKind,
   type LogKind,
   type LogLine,
   type Need,
   noUsage,
+  type Outcome,
   type ProofKind,
   parseReport,
+  type Receipt,
   type Run,
   type RunState,
+  receiptOf,
   type Settings,
   type Task,
 } from "@spot/core";
@@ -40,6 +47,10 @@ import type { RunMemo, RunRecord, Store } from "./store.ts";
  * agent: a turn handed to the agent adds one to `turns`, and the time from handing it over until its
  * `turn-end` arrives (or it is stopped) is added to `workMs`; time spent waiting for the person is
  * not. The tokens are the agent's own totals, as its last `turn-end` gave them.
+ *
+ * What the person gives the agent during a run is kept with it, in order (`Run.inputs`, unit S17):
+ * what they say (an answer when the run waited for input, its question with it), a permission
+ * allowed or refused, a run done by hand, a stop. The hub gets them with every `finish`.
  */
 
 /** What the run manager and the asking need from the desk. */
@@ -298,6 +309,7 @@ export class Runs {
       error: null,
       costUsd: null,
       usage: noUsage(),
+      inputs: [],
       startedAt: new Date().toISOString(),
       endedAt: null,
     };
@@ -313,6 +325,8 @@ export class Runs {
         extraDirs: [inDir, outDir],
         named: null,
         synced: true,
+        inputsCut: false,
+        handed: [],
       },
     };
     this.save(record);
@@ -327,12 +341,17 @@ export class Runs {
       if (state === "done") throw new HttpError(409, "The run is done.");
       const turn = this.turns.get(id);
       if (state === "running" && turn && !turn.stopped) {
+        this.given(record, "message", text, null);
+        this.save(record);
         this.line(id, "me", text);
         if (turn.ended) turn.held.push(text);
         else turn.session.send(text);
         return;
       }
       if (state === "failed" || state === "stopped") await this.mayStartAgain(record);
+      // Said to a run waiting for input, it answers the run's question, which is kept with it.
+      if (state === "needs-input") this.given(record, "answer", text, record.run.question ?? "");
+      else this.given(record, "message", text, null);
       this.line(id, "me", text);
       await this.resume(record, text);
       await this.told(id);
@@ -352,6 +371,7 @@ export class Runs {
         this.turns.delete(id);
         this.worked(record, turn);
       }
+      this.given(record, "stop", "", null);
       this.line(id, "note", "Stopped.");
       const run = this.settle(record, { state: "stopped" });
       await this.told(id);
@@ -366,6 +386,9 @@ export class Runs {
         throw new HttpError(409, "The run is not waiting for a permission.");
       }
       const tools = [...new Set(record.run.denied.map((denied) => denied.tool))];
+      // What was asked for, one line for each thing, as the run's screen shows it.
+      const asked = record.run.denied.map((denied) => `${denied.tool} ${denied.input}`);
+      this.given(record, allow ? "allow" : "refuse", "", asked.join("\n"));
       this.line(id, "note", `${allow ? "Allowed" : "Refused"}: ${tools.join(", ")}.`);
       const memo = allow ? { allow: [...new Set([...record.memo.allow, ...tools])] } : {};
       const run = await this.resume(record, allow ? ALLOWED_TEXT : REFUSED_TEXT, memo);
@@ -393,12 +416,56 @@ export class Runs {
       if (state !== "needs-proof" && state !== "needs-input") {
         throw new HttpError(409, "Only a run waiting for a proof or for you can be done by hand.");
       }
+      // The proofs that had not held: asked for, and not met.
+      const unheld = record.memo.kinds
+        .filter((kind) => !record.run.proofs.some((proof) => proof.kind === kind && proof.ok))
+        .map((kind) => proofNames[kind]);
+      this.given(record, "by-hand", "", unheld.length > 0 ? unheld.join("\n") : null);
       this.line(id, "note", "Done by hand.");
       const summary = record.run.summary ?? "Done by hand.";
       const run = this.settle(record, { state: "done", summary });
       await this.told(id);
       return run;
     });
+  }
+
+  /** Kept when the hub has been told what the task's latest run is now (or could not be). */
+  async settled(taskId: string): Promise<void> {
+    const latest = this.latest().find((run) => run.taskId === taskId);
+    if (latest) await this.told(latest.id);
+  }
+
+  /**
+   * The receipt of the task's latest run as this desk alone knows it, once the run has ended: for
+   * when the hub cannot be reached. Null when there is none.
+   */
+  ownReceipt(task: Task): Receipt | null {
+    const latest = this.latest().find((run) => run.taskId === task.id);
+    const record = latest ? this.ctx.store.run(latest.id) : null;
+    if (!record || !finished(record.run.state)) return null;
+    const { run, memo } = record;
+    const status = run.state as Outcome;
+    // The note is on the hub's result of this run, when the hub has it.
+    const note = task.result?.startedAt === run.startedAt ? task.result.note : "";
+    const handed = handedBackIds(run.proofs);
+    return receiptOf(
+      { ...task, runPrompt: memo.prompt },
+      {
+        summary: status === "done" ? (run.summary ?? "") : "",
+        proofs: run.proofs,
+        costUsd: run.costUsd,
+        model: run.model,
+        usage: run.usage,
+        agent: this.ctx.agents.get(run.agent)?.name ?? run.agent,
+        startedAt: run.startedAt,
+        endedAt: run.endedAt ?? run.startedAt,
+        note,
+        inputs: run.inputs,
+        inputsCut: memo.inputsCut,
+      },
+      memo.handed.filter((file) => handed.includes(file.id)),
+      status,
+    );
   }
 
   /** Runs whose hub moves failed are told again (the link with the hub is back). */
@@ -603,16 +670,17 @@ export class Runs {
     const { run, memo } = record;
     const named: Named = memo.named ?? { prs: [], files: [], links: [] };
     const { outDir } = taskFolders(this.ctx.home, run.taskId);
+    const handed: FileRef[] = [];
     const proofs = await checkProofs(memo.kinds, named, run.proofs, {
       checker: this.ctx.checker,
       folder: run.folder,
       roots: [run.folder, outDir],
-      upload: (path) => this.upload(run.id, path),
+      upload: (path) => this.upload(run.id, path, handed),
       note: (text) => this.line(run.id, "note", text),
     });
     if (this.closing) return run;
     const fresh = this.record(run.id);
-    fresh.memo = memo;
+    fresh.memo = { ...memo, handed: [...memo.handed, ...handed] };
     fresh.run = { ...fresh.run, costUsd: run.costUsd, usage: run.usage };
     const missing = proofs.filter((proof) => !proof.ok).map((proof) => proofNames[proof.kind]);
     if (missing.length === 0) return this.settle(fresh, { state: "done", proofs, summary });
@@ -622,8 +690,12 @@ export class Runs {
     return this.settle(fresh, { state: "needs-proof", proofs, summary });
   }
 
-  /** Hands a file back: uploads it to the hub. Its file id and name, or null. */
-  private async upload(id: string, path: string): Promise<{ id: string; name: string } | null> {
+  /** Hands a file back: uploads it to the hub and adds it to `handed`. Its id and name, or null. */
+  private async upload(
+    id: string,
+    path: string,
+    handed: FileRef[],
+  ): Promise<{ id: string; name: string } | null> {
     const name = basename(path);
     try {
       const bytes = readFileSync(path);
@@ -632,6 +704,7 @@ export class Runs {
         return null;
       }
       const file = await this.ctx.hub().upload(name, bytes, mimeOf(name, bytes));
+      handed.push(file);
       this.line(id, "note", `Handed back: ${name}.`);
       return { id: file.id, name: file.name };
     } catch (error) {
@@ -764,11 +837,21 @@ export class Runs {
         agent: ctx.agents.get(run.agent)?.name ?? run.agent,
         startedAt: run.startedAt,
         endedAt: run.endedAt,
+        inputs: run.inputs,
+        inputsCut: memo.inputsCut,
       }),
     );
   }
 
   // ── keeping ───────────────────────────────────────────────────────────────
+
+  /** Keeps what the person gave the agent at the end of the run's inputs (500 at most). */
+  private given(record: RunRecord, kind: InputKind, text: string, about: string | null): void {
+    const input = { at: new Date().toISOString(), by: this.ctx.me(), kind, text, about };
+    const kept = addInput(record.run.inputs, record.memo.inputsCut, input);
+    record.run = { ...record.run, inputs: kept.inputs };
+    record.memo = { ...record.memo, inputsCut: kept.cut };
+  }
 
   /** Adds a turn's working time to the run, once: from being handed over to its end, or now. */
   private worked(record: RunRecord, turn: Turn): void {

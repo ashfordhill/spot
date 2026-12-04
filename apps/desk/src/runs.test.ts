@@ -18,6 +18,7 @@ import {
   type FileRef,
   type LogLine,
   type Person,
+  Receipt,
   type Run,
   type RunState,
   type Task,
@@ -38,6 +39,7 @@ import {
   REFUSED_TEXT,
   taskFolders,
 } from "./runs.ts";
+import { Store } from "./store.ts";
 
 /*
  * Runs, proofs and asking, through the desk's API: a real hub, real desks, and the scripted agent
@@ -269,6 +271,8 @@ describe("a run", () => {
       startedAt: done.startedAt,
       endedAt: done.endedAt,
       note: "",
+      inputs: [],
+      inputsCut: false,
     });
     expect(seenBySender.needs).toBeNull();
 
@@ -1319,6 +1323,8 @@ describe("what a run measures", () => {
       startedAt: stopped.startedAt,
       endedAt: stopped.endedAt,
       note: "",
+      inputs: [{ at: expect.any(String), by: bob.me.id, kind: "stop", text: "", about: null }],
+      inputsCut: false,
     });
   });
 
@@ -1338,6 +1344,8 @@ describe("what a run measures", () => {
       startedAt: failed.startedAt,
       endedAt: failed.endedAt,
       note: "",
+      inputs: [],
+      inputsCut: false,
     });
     expect(seen.events.at(-1)).toMatchObject({ kind: "failed", text: "The tests cannot pass." });
   });
@@ -1431,5 +1439,236 @@ describe("the note", () => {
     expectError(await note(ash, task.id, "From the sender."), 403);
     expectError(await note(bob, task.id, "x".repeat(201)), 400);
     expectError(await note(bob, task.id, "one\ntwo"), 400);
+  });
+});
+
+// ── what the person gave the agent, and the receipt (unit S17) ──────────────
+
+describe("the inputs: what the person gave the agent", () => {
+  const permit = (id: string, allow: boolean) =>
+    call(bob.desk, "POST", `/api/runs/${id}/permit`, { allow });
+  const kinds = (run: Run) => run.inputs.map((input) => input.kind);
+
+  it("an answer keeps the question; the hub gets the inputs when the run is done", async () => {
+    const task = await send();
+    const run = await execute(task, "Do it. [ask]");
+    await reach(run.id, "needs-input");
+    expect((await say(run.id, "Use main.")).statusCode).toBe(204);
+    const done = await reach(run.id, "done");
+    expect(done.inputs).toEqual([
+      {
+        at: expect.any(String),
+        by: bob.me.id,
+        kind: "answer",
+        text: "Use main.",
+        about: "Which branch should I use?",
+      },
+    ]);
+    const seen = await senderSees(task.id, (t) => expect(t.status).toBe("done"));
+    expect(seen.result?.inputs).toEqual(done.inputs);
+    expect(seen.result?.inputsCut).toBe(false);
+  });
+
+  it("a message said while it runs; a stop; the hub gets both when it is stopped", async () => {
+    const task = await send();
+    const run = await execute(task, "", { model: "hold" });
+    await eventually(async () => expect((await logOf(run.id)).length).toBeGreaterThanOrEqual(2));
+    expect((await say(run.id, "Also check the coupon test.")).statusCode).toBe(204);
+    await eventually(async () =>
+      expect((await logOf(run.id)).map((line) => line.text)).toContain(
+        "Heard: Also check the coupon test.",
+      ),
+    );
+    await call(bob.desk, "POST", `/api/runs/${run.id}/stop`);
+    const stopped = await getRun(bob, run.id);
+    expect(stopped.inputs.map((input) => [input.kind, input.text, input.about])).toEqual([
+      ["message", "Also check the coupon test.", null],
+      ["stop", "", null],
+    ]);
+    const seen = await senderSees(task.id, (t) => expect(t.status).toBe("stopped"));
+    expect(seen.result?.inputs).toEqual(stopped.inputs);
+  });
+
+  it("a permission allowed and one refused: what was asked for, as the run's screen shows it", async () => {
+    const allowed = await execute(await send(), "Push it. [deny]");
+    await reach(allowed.id, "needs-permission");
+    await permit(allowed.id, true);
+    const one = await reach(allowed.id, "done");
+    expect(one.inputs).toEqual([
+      { at: expect.any(String), by: bob.me.id, kind: "allow", text: "", about: "Bash git push" },
+    ]);
+
+    const refused = await execute(await send(), "Push it. [deny]");
+    await reach(refused.id, "needs-permission");
+    await permit(refused.id, false);
+    const two = await reach(refused.id, "done");
+    expect(two.inputs.map((input) => [input.kind, input.about])).toEqual([
+      ["refuse", "Bash git push"],
+    ]);
+  });
+
+  it("done by hand: the proofs that had not held", async () => {
+    const task = await send(["pr-merged", "link"]);
+    const run = await execute(task, "Merge it. [noproof]");
+    await reach(run.id, "needs-proof");
+    await call(bob.desk, "POST", `/api/runs/${run.id}/done`);
+    const done = await reach(run.id, "done");
+    expect(done.inputs).toEqual([
+      {
+        at: expect.any(String),
+        by: bob.me.id,
+        kind: "by-hand",
+        text: "",
+        about: "a merged pull request\na link",
+      },
+    ]);
+    const seen = await senderSees(task.id, (t) => expect(t.status).toBe("done"));
+    expect(seen.result?.inputs).toEqual(done.inputs);
+  });
+
+  it("in order, through a failure: a run started again keeps what it had and adds to it", async () => {
+    const task = await send(["link"]);
+    // The scripted agent asks, is refused, fails, then is done without the link.
+    const run = await execute(task, "Do it. [ask] [deny] [fail] [noproof]");
+    await reach(run.id, "needs-input");
+    await say(run.id, "Use main.");
+    await reach(run.id, "needs-permission");
+    await permit(run.id, false);
+    const failed = await reach(run.id, "failed");
+    expect(kinds(failed)).toEqual(["answer", "refuse"]);
+    // The hub had them with the failure.
+    const first = await senderSees(task.id, (t) => expect(t.status).toBe("failed"));
+    expect(first.result?.inputs).toEqual(failed.inputs);
+
+    // Said to start it again: a message; then done by hand.
+    expect((await say(run.id, "Try once more, from main.")).statusCode).toBe(204);
+    await reach(run.id, "needs-proof");
+    await call(bob.desk, "POST", `/api/runs/${run.id}/done`);
+    const done = await reach(run.id, "done");
+    expect(kinds(done)).toEqual(["answer", "refuse", "message", "by-hand"]);
+    expect(done.inputs[2]).toMatchObject({ text: "Try once more, from main.", about: null });
+    expect(done.inputs[3]).toMatchObject({ about: "a link" });
+    const times = done.inputs.map((input) => Date.parse(input.at));
+    expect([...times].sort((a, b) => a - b)).toEqual(times);
+    const seen = await senderSees(task.id, (t) => expect(t.status).toBe("done"));
+    expect(seen.result?.inputs).toEqual(done.inputs);
+  });
+
+  it("keeps 20,000 characters of a question; past 500 inputs the rest are dropped", async () => {
+    const question = `Which of these? ${"q".repeat(25_000)}`;
+    const carl = await joined("Carl", { agents: [recorded, reporting("asker", question)] });
+    const task = await sendTo(carl);
+    const res = await call(carl.desk, "POST", `/api/tasks/${task.id}/execute`, {
+      prompt: "",
+      folder: work,
+      agent: "asker",
+    });
+    const run = res.json<Run>();
+    await reach(run.id, "needs-input", carl);
+    await call(carl.desk, "POST", `/api/runs/${run.id}/say`, { text: "The first." });
+    const asked = await reach(run.id, "needs-input", carl);
+    const about = asked.inputs[0]?.about ?? "";
+    expect(about).toHaveLength(20_000);
+    expect(about.endsWith("q …")).toBe(true);
+
+    // 499 more, as if said before: one more fills it, the next is dropped and the run says so.
+    const store = new Store(carl.home);
+    const record = store.run(run.id);
+    if (!record) throw new Error("no run");
+    const filler = { ...asked.inputs[0], kind: "message" as const, text: "x", about: null };
+    record.run = { ...record.run, inputs: [...asked.inputs, ...Array(499).fill(filler)] };
+    store.putRun(record);
+    store.close();
+    await call(carl.desk, "POST", `/api/runs/${run.id}/say`, { text: "The 501st." });
+    await reach(run.id, "needs-input", carl);
+    await call(carl.desk, "POST", `/api/runs/${run.id}/stop`);
+    const stopped = await reach(run.id, "stopped", carl);
+    expect(stopped.inputs).toHaveLength(500);
+    expect(stopped.inputs.at(-1)?.text).toBe("x");
+    const seen = await senderSees(task.id, (t) => expect(t.status).toBe("stopped"));
+    expect(seen.result?.inputs).toHaveLength(500);
+    expect(seen.result?.inputsCut).toBe(true);
+  });
+});
+
+describe("the receipt through the desk", () => {
+  const receipt = (who: Who, taskId: string) =>
+    call(who.desk, "GET", `/api/tasks/${taskId}/receipt`);
+
+  it("is the hub's: the same for the sender's desk and the receiver's, with the inputs", async () => {
+    const task = await send([], { prompt: "Tag the release." });
+    expectError(await receipt(ash, task.id), 404);
+    const run = await execute(task, "Tag the release, from main. [ask]");
+    await reach(run.id, "needs-input");
+    expectError(await receipt(bob, task.id), 404);
+    await say(run.id, "Use main.");
+    await reach(run.id, "done");
+
+    // Asked as soon as the run has ended, the receiver's desk waits for the hub to be told.
+    const mine = await receipt(bob, task.id);
+    expect(mine.statusCode).toBe(200);
+    const body = mine.json<Receipt>();
+    expect(Receipt.parse(body)).toEqual(body);
+    expect(body).toMatchObject({
+      task: { id: task.id, from: ash.me.id, to: bob.me.id },
+      status: "done",
+      prompts: {
+        sent: { by: ash.me.id, text: "Tag the release." },
+        run: { by: bob.me.id, text: "Tag the release, from main. [ask]" },
+      },
+      inputs: [{ kind: "answer", text: "Use main.", about: "Which branch should I use?" }],
+      inputsCut: false,
+      agent: "Scripted agent",
+      model: "fake-1",
+    });
+    expect((await receipt(ash, task.id)).json()).toEqual(body);
+    // Carl, who is neither, is refused by the hub.
+    const carl = await joined("Carl");
+    expectError(await receipt(carl, task.id), 403);
+  });
+
+  it("with the hub away: the receiver's desk answers from its own run; the sender's cannot", async () => {
+    const task = await send(["file"]);
+    const run = await execute(task, "Do it. [ask]");
+    await reach(run.id, "needs-input");
+    await senderSees(task.id, (t) => expect(t.needs).toBe("input"));
+    const away = await hubAway();
+    await say(run.id, "Use main.");
+    // The file cannot be handed back while the hub is away: the run waits for it; done by hand.
+    await reach(run.id, "needs-proof");
+    await call(bob.desk, "POST", `/api/runs/${run.id}/done`);
+    const done = await reach(run.id, "done");
+
+    const own = await receipt(bob, task.id);
+    expect(own.statusCode).toBe(200);
+    const body = own.json<Receipt>();
+    expect(Receipt.parse(body)).toEqual(body);
+    expect(body).toMatchObject({
+      task: { id: task.id, title: task.title, from: ash.me.id, to: bob.me.id },
+      status: "done",
+      startedAt: done.startedAt,
+      endedAt: done.endedAt,
+      prompts: { run: { by: bob.me.id, text: "Do it. [ask]" } },
+      agent: "Scripted agent",
+      usage: done.usage,
+      files: [],
+      note: "",
+    });
+    expect(body.inputs.map((input) => input.kind)).toEqual(["answer", "by-hand"]);
+    expectError(await receipt(ash, task.id), 502);
+
+    // Back: the hub has it all, and answers.
+    await away.back();
+    await senderSees(task.id, (t) => expect(t.status).toBe("done"));
+    const hubs = (await receipt(ash, task.id)).json<Receipt>();
+    expect(hubs.inputs).toEqual(body.inputs);
+  });
+
+  it("with the hub away and no run of mine ended, the hub's 502 is passed on", async () => {
+    const task = await send();
+    const run = await execute(task, "Do it. [ask]");
+    await reach(run.id, "needs-input");
+    await hubAway();
+    expectError(await receipt(bob, task.id), 502);
   });
 });

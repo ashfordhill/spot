@@ -8,6 +8,7 @@ import {
   type PatchMeBody,
   Person,
   type ProgressBody,
+  type Receipt,
   type RejectBody,
   type ReviseBody,
   type SendBody,
@@ -62,6 +63,7 @@ export class HubClient {
   pass = (id: string, body: PassBody) => this.move(id, "pass", body);
   note = (id: string, body: NoteBody) =>
     this.call<Task>("PUT", `/tasks/${encodeURIComponent(id)}/note`, body);
+  receipt = (id: string) => this.call<Receipt>("GET", `/tasks/${encodeURIComponent(id)}/receipt`);
 
   /** `POST /files?name=`: the bytes as they are, with their own content type. */
   async upload(name: string, bytes: Uint8Array, mime: string): Promise<FileRef> {

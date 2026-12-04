@@ -339,6 +339,8 @@ describe("the life of a task", () => {
       startedAt: restarted,
       endedAt: stopped.updatedAt,
       note: "",
+      inputs: [],
+      inputsCut: false,
     });
     expect(stopped.events.map((e) => e.kind)).toEqual([
       "sent",
@@ -637,6 +639,160 @@ describe("pass, after a run that went before", () => {
   });
 });
 
+describe("the inputs and the receipt (unit S17)", () => {
+  let bob: Who;
+  let lady: Who;
+  let key: Who;
+  let task: Task;
+  let url: string;
+  const at = (minute: number) => `2026-12-03T14:${String(minute).padStart(2, "0")}:00.000Z`;
+  const inputs = () => [
+    {
+      at: at(2),
+      by: lady.person.id,
+      kind: "answer",
+      text: "Use main.",
+      about: "Which branch should I use?",
+    },
+    { at: at(3), by: lady.person.id, kind: "allow", text: "", about: "Bash git push" },
+  ];
+  beforeEach(async () => {
+    bob = await joinHub("BobBobber");
+    lady = await joinHub("Lady Allady");
+    key = await joinHub("Keymaster99");
+    task = await send(bob, lady, { prompt: "Push the release branch." });
+    url = `/tasks/${task.id}`;
+  });
+
+  const finish = async (more: object = {}) => {
+    await call(lady, "POST", `${url}/start`, {
+      runPrompt: "Push the release branch, then tag it.",
+    });
+    const res = await call(lady, "POST", `${url}/finish`, {
+      outcome: "done",
+      summary: "Pushed and tagged.",
+      inputs: inputs(),
+      ...more,
+    });
+    expect(res.statusCode).toBe(200);
+    return res.json<Task>();
+  };
+
+  it("a finish carries the inputs to the result, for done, failed and stopped", async () => {
+    for (const outcome of ["done", "failed", "stopped"] as const) {
+      const one = await send(bob, lady);
+      await call(lady, "POST", `/tasks/${one.id}/start`, { runPrompt: "" });
+      await call(lady, "POST", `/tasks/${one.id}/finish`, {
+        outcome,
+        summary: "Why.",
+        inputs: inputs(),
+        inputsCut: outcome === "stopped",
+      });
+      const read = (await call(bob, "GET", `/tasks/${one.id}`)).json<Task>();
+      expect(read.result?.inputs).toEqual(inputs());
+      expect(read.result?.inputsCut).toBe(outcome === "stopped");
+    }
+  });
+
+  it("an input that is not one is refused (400), as are more than 500", async () => {
+    await call(lady, "POST", `${url}/start`, { runPrompt: "" });
+    const bad = [{ ...inputs()[0], kind: "shout" }];
+    expectError(await call(lady, "POST", `${url}/finish`, { outcome: "done", inputs: bad }), 400);
+    const long = [{ ...inputs()[0], text: "x".repeat(20_001) }];
+    expectError(await call(lady, "POST", `${url}/finish`, { outcome: "done", inputs: long }), 400);
+    const many = Array.from({ length: 501 }, () => inputs()[1]);
+    expectError(await call(lady, "POST", `${url}/finish`, { outcome: "done", inputs: many }), 400);
+  });
+
+  it("the inputs are read by whoever reads the result: the sender and the receiver", async () => {
+    await finish();
+    for (const who of [bob, lady]) {
+      expect((await call(who, "GET", url)).json<Task>().result?.inputs).toEqual(inputs());
+    }
+    expectError(await call(key, "GET", url), 404);
+    expect((await call(key, "GET", "/tasks")).json<Task[]>()).toEqual([]);
+  });
+
+  it("the receipt: the task, both prompts, the inputs, the numbers and the files handed back", async () => {
+    const notes = await upload(lady, "notes.md", Buffer.from("# Notes"), "text/markdown");
+    const done = await finish({
+      proofs: [{ kind: "file", value: notes.id, ok: true }],
+      costUsd: 0.06,
+      model: "haiku",
+      agent: "Claude Code",
+    });
+    await call(lady, "PUT", `${url}/note`, { note: "Tagged as 2.8." });
+    const res = await call(bob, "GET", `${url}/receipt`);
+    expect(res.statusCode).toBe(200);
+    const sent = done.events.find((event) => event.kind === "sent");
+    const started = done.events.find((event) => event.kind === "started");
+    expect(res.json()).toEqual({
+      task: {
+        id: task.id,
+        title: task.title,
+        from: bob.person.id,
+        to: lady.person.id,
+        via: [],
+        done: task.done,
+      },
+      status: "done",
+      startedAt: done.result?.startedAt,
+      endedAt: done.result?.endedAt,
+      prompts: {
+        sent: { at: sent?.at, by: bob.person.id, text: "Push the release branch." },
+        run: {
+          at: started?.at,
+          by: lady.person.id,
+          text: "Push the release branch, then tag it.",
+        },
+      },
+      inputs: inputs(),
+      inputsCut: false,
+      agent: "Claude Code",
+      model: "haiku",
+      usage: { workMs: 0, turns: 0, tokensIn: null, tokensOut: null },
+      costUsd: 0.06,
+      proofs: [{ kind: "file", value: notes.id, ok: true, name: "notes.md" }],
+      files: [notes],
+      summary: "Pushed and tagged.",
+      note: "Tagged as 2.8.",
+    });
+    // The receiver reads the same.
+    expect((await call(lady, "GET", `${url}/receipt`)).json()).toEqual(res.json());
+  });
+
+  it("is refused to anyone else (403); 404 before any run has ended and for no task", async () => {
+    expectError(await call(bob, "GET", `${url}/receipt`), 404);
+    await call(lady, "POST", `${url}/start`, { runPrompt: "" });
+    expectError(await call(lady, "GET", `${url}/receipt`), 404);
+    await call(lady, "POST", `${url}/finish`, { outcome: "done", inputs: inputs() });
+    expectError(await call(key, "GET", `${url}/receipt`), 403);
+    expectError(await call(bob, "GET", `/tasks/${randomUUID()}/receipt`), 404);
+    expectError(await call(null, "GET", `${url}/receipt`), 401);
+  });
+
+  it("after a pass the run before is cleared, its inputs with it", async () => {
+    await call(lady, "POST", `${url}/start`, { runPrompt: "" });
+    await call(lady, "POST", `${url}/finish`, {
+      outcome: "failed",
+      summary: "No.",
+      inputs: inputs(),
+    });
+    expect((await call(bob, "GET", `${url}/receipt`)).statusCode).toBe(200);
+    await call(lady, "POST", `${url}/reject`, { reason: "Not like this." });
+    await call(bob, "POST", `${url}/revise`, taskBody(lady, { title: "Again" }));
+    expect((await call(lady, "POST", `${url}/pass`, { to: key.person.id })).statusCode).toBe(200);
+
+    const seen = (await call(key, "GET", url)).json<Task>();
+    expect(seen.result).toBeNull();
+    expect(JSON.stringify(seen)).not.toContain("Which branch should I use?");
+    expectError(await call(key, "GET", `${url}/receipt`), 404);
+    expectError(await call(bob, "GET", `${url}/receipt`), 404);
+    // The one who passed it on is no longer one of its people.
+    expectError(await call(lady, "GET", `${url}/receipt`), 403);
+  });
+});
+
 describe("tasks kept before unit S12", () => {
   it("an old done task still loads: no usage, agent or note; the times of its events", async () => {
     const bob = await joinHub("BobBobber");
@@ -683,8 +839,15 @@ describe("tasks kept before unit S12", () => {
       startedAt: at(1),
       endedAt: at(15),
       note: "",
+      // Kept before inputs were (unit S17): none.
+      inputs: [],
+      inputsCut: false,
     });
     expect((await call(lady, "GET", "/tasks")).json<Task[]>()[0]?.result?.agent).toBe("");
+    // Its receipt reads too.
+    const receipt = await call(bob, "GET", `/tasks/${old.id}/receipt`);
+    expect(receipt.statusCode).toBe(200);
+    expect(receipt.json()).toMatchObject({ status: "done", inputs: [], inputsCut: false });
     // Kept before passing existed (unit S13): nobody passed it on.
     expect(read.via).toEqual([]);
     // And a note can be written on it.

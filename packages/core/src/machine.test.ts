@@ -37,6 +37,8 @@ const ENDED: Task["result"] = {
   startedAt: THEN,
   endedAt: THEN,
   note: "",
+  inputs: [],
+  inputsCut: false,
 };
 
 function taskIn(status: TaskStatus, overrides: Partial<Task> = {}): Task {
@@ -90,6 +92,16 @@ const inputs: { [A in Action]: ActionInput[A] } = {
     agent: "Claude Code",
     startedAt: "2026-12-02T11:51:00.000Z",
     endedAt: "2026-12-02T11:59:30.000Z",
+    inputs: [
+      {
+        at: "2026-12-02T11:55:00.000Z",
+        by: RECEIVER,
+        kind: "message",
+        text: "Add tests.",
+        about: null,
+      },
+    ],
+    inputsCut: false,
   },
   note: { note: "  Notes are in the file.  " },
   pass: { to: STRANGER },
@@ -213,6 +225,8 @@ describe("the task state machine", () => {
         startedAt: "2026-12-02T11:51:00.000Z",
         endedAt: "2026-12-02T11:59:30.000Z",
         note: "",
+        inputs: inputs.finish.inputs,
+        inputsCut: false,
       },
     });
     expect(done.events.at(-1)?.text).toBe("");
@@ -239,6 +253,8 @@ describe("the task state machine", () => {
         startedAt: "2026-12-02T11:51:00.000Z",
         endedAt: "2026-12-02T11:59:30.000Z",
         note: "",
+        inputs: inputs.finish.inputs,
+        inputsCut: false,
       });
       // The reason stays the event's text.
       expect(ended.events.at(-1)).toMatchObject({
@@ -367,6 +383,8 @@ describe("the task state machine", () => {
           startedAt: NOW,
           endedAt: NOW,
           note: "For the sender only.",
+          inputs: [{ at: NOW, by: RECEIVER, kind: "stop", text: "", about: null }],
+          inputsCut: false,
         },
       });
       const after = apply(before, RECEIVER, "pass", { to: NEXT }, NOW);

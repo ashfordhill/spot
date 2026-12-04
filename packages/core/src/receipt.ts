@@ -1,0 +1,140 @@
+import { z } from "zod";
+import {
+  FileRef,
+  Input,
+  Outcome,
+  Proof,
+  ProofKind,
+  type Task,
+  type TaskEvent,
+  type TaskResult,
+  Usage,
+} from "./schemas.ts";
+
+/*
+ * The receipt as data (unit S17): everything the receipt's pop-up shows, as one JSON document a
+ * person can copy and another tool can fetch (`GET /tasks/:id/receipt` on the hub, `GET
+ * /api/tasks/:id/receipt` on the desk). The hub builds it from the task and its result; the
+ * receiver's desk builds the same from its own run when the hub cannot be reached.
+ */
+
+const id = z.string().min(1);
+const time = z.string().min(1);
+
+/** A prompt as it was given: by whom, when, and its words as written. */
+export const GivenPrompt = z.object({ at: time, by: id, text: z.string() });
+export type GivenPrompt = z.infer<typeof GivenPrompt>;
+
+export const Receipt = z.object({
+  task: z.object({
+    id,
+    title: z.string(),
+    from: id,
+    to: id,
+    via: z.array(id),
+    done: z.object({ text: z.string(), proofs: z.array(ProofKind) }),
+  }),
+  /** How the run ended. */
+  status: Outcome,
+  startedAt: time,
+  endedAt: time,
+  prompts: z.object({
+    /** The prompt as the sender last sent it: by the sender, at the last "sent" or "revised". */
+    sent: GivenPrompt,
+    /** The prompt the receiver ran: by the receiver, when it started. */
+    run: GivenPrompt,
+  }),
+  /** What the receiver gave the agent during the run, in order. */
+  inputs: z.array(Input),
+  /** More than 500 inputs: the rest were not kept. */
+  inputsCut: z.boolean(),
+  /** The agent's name as shown. */
+  agent: z.string(),
+  model: z.string().nullable(),
+  usage: Usage,
+  costUsd: z.number().nonnegative().nullable(),
+  proofs: z.array(Proof),
+  /** The files handed back. */
+  files: z.array(FileRef),
+  summary: z.string(),
+  /** The receiver's line to the sender. */
+  note: z.string(),
+});
+export type Receipt = z.infer<typeof Receipt>;
+
+const outcomes: readonly string[] = Outcome.options;
+
+/** How the task's run last ended: its last done, failed or stopped event. */
+export function outcomeOf(task: Task): Outcome {
+  const ended = task.events.findLast((event) => outcomes.includes(event.kind));
+  if (ended) return ended.kind as Outcome;
+  return outcomes.includes(task.status) ? (task.status as Outcome) : "stopped";
+}
+
+/** The ids of the files handed back, in the order of the result's proofs. */
+export function handedBackIds(proofs: readonly Proof[]): string[] {
+  const ids = proofs
+    .filter((proof) => proof.kind === "file" && proof.ok && proof.value !== "")
+    .map((proof) => proof.value);
+  return [...new Set(ids)];
+}
+
+/** The "started" event of the run the result is of. */
+function startedEvent(task: Task, result: TaskResult): TaskEvent | undefined {
+  // This round with this receiver begins at the last send, revise or pass.
+  const begun = task.events.findLastIndex(
+    (event) => event.kind === "sent" || event.kind === "revised" || event.kind === "passed",
+  );
+  const starts = task.events.slice(begun + 1).filter((event) => event.kind === "started");
+  // The run's own start (one started again after failing keeps its first); with the hub's clock
+  // ahead of the desk's, the round's first.
+  const ran = Date.parse(result.startedAt);
+  return starts.findLast((event) => Date.parse(event.at) <= ran) ?? starts[0];
+}
+
+/**
+ * The receipt of the task's result. `files` are the files handed back, as the hub keeps them;
+ * `status` how the run ended (by default the task's last ending). `prompts.sent` is the task's
+ * prompt at its last "sent" or "revised" event; `prompts.run` the prompt the receiver ran, at the
+ * "started" event of the result's run.
+ */
+export function receiptOf(
+  task: Task,
+  result: TaskResult,
+  files: FileRef[],
+  status: Outcome = outcomeOf(task),
+): Receipt {
+  const sent = task.events.findLast((event) => event.kind === "sent" || event.kind === "revised");
+  const started = startedEvent(task, result);
+  return {
+    task: {
+      id: task.id,
+      title: task.title,
+      from: task.from,
+      to: task.to,
+      via: task.via,
+      done: { text: task.done.text, proofs: task.done.proofs },
+    },
+    status,
+    startedAt: result.startedAt,
+    endedAt: result.endedAt,
+    prompts: {
+      sent: { at: sent?.at ?? task.createdAt, by: task.from, text: task.prompt },
+      run: {
+        at: started?.at ?? result.startedAt,
+        by: started?.by ?? task.to,
+        text: task.runPrompt ?? task.prompt,
+      },
+    },
+    inputs: result.inputs,
+    inputsCut: result.inputsCut,
+    agent: result.agent,
+    model: result.model,
+    usage: result.usage,
+    costUsd: result.costUsd,
+    proofs: result.proofs,
+    files,
+    summary: result.summary,
+    note: result.note,
+  };
+}

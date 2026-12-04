@@ -47,7 +47,10 @@ describe("a run kept before unit S12", () => {
     expect(record?.run).toEqual({
       ...old,
       usage: { workMs: 0, turns: 0, tokensIn: null, tokensOut: null },
+      // Kept before inputs were (unit S17): none, and none cut.
+      inputs: [],
     });
+    expect(record?.memo).toMatchObject({ inputsCut: false, handed: [] });
   });
 });
 

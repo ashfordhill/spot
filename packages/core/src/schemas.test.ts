@@ -90,6 +90,8 @@ describe("what a run measures, kept before and after unit S12", () => {
       usage: { workMs: 0, turns: 0, tokensIn: null, tokensOut: null },
       agent: "",
       note: "",
+      inputs: [],
+      inputsCut: false,
     });
   });
 
@@ -104,6 +106,8 @@ describe("what a run measures, kept before and after unit S12", () => {
       agent: "",
       startedAt: null,
       endedAt: null,
+      inputs: [],
+      inputsCut: false,
     });
   });
 

@@ -15,7 +15,7 @@ import {
   turnTokens,
 } from "./claude-code.ts";
 import { codex, codexArgs, parseCodexLines, unwrap } from "./codex.ts";
-import { fakeAgent, summaryOf } from "./fake.ts";
+import { fakeAgent, marksOf, summaryOf } from "./fake.ts";
 import type { AgentEvent, AgentSession, StartOptions } from "./types.ts";
 
 /*
@@ -730,5 +730,36 @@ describe("the scripted agent's tokens", () => {
     expect(await ends(agent.start({ ...base, prompt: "Again.", resume: id }))).toEqual([
       expect.objectContaining({ tokensIn: 2400, tokensOut: 600, costUsd: 0.02 }),
     ]);
+  });
+});
+
+describe("the scripted agent's marks (unit S17: one for each turn)", () => {
+  it("are read in the order written; the model is one when the message has none", () => {
+    expect(marksOf("Tag it. [ask] then [deny] and [fail]", null)).toEqual(["ask", "deny", "fail"]);
+    expect(marksOf("Read [README.md] first.", "hold")).toEqual(["hold"]);
+    expect(marksOf("No marks.", "fake-1")).toEqual([]);
+    expect(marksOf("No marks.", null)).toEqual([]);
+  });
+
+  it("give one turn each, then the turns are done", async () => {
+    const agent = fakeAgent({ delayMs: 0 });
+    const end = async (session: AgentSession) => {
+      const events = await collect(session);
+      const id = events.find((event) => event.type === "session");
+      const last = events.findLast((event) => event.type === "turn-end");
+      return {
+        id: id?.type === "session" ? id.id : "",
+        text: last?.type === "turn-end" ? last.finalText : "",
+        denied: last?.type === "turn-end" ? last.denied : [],
+      };
+    };
+    const first = await end(agent.start({ ...base, prompt: "Push it. [ask] [deny]" }));
+    expect(first.text).toContain("SPOT: ask");
+    const second = await end(agent.start({ ...base, prompt: "Use main.", resume: first.id }));
+    expect(second.denied).toEqual([{ tool: "Bash", input: "git push" }]);
+    const third = await end(
+      agent.start({ ...base, prompt: "You may.", resume: first.id, allow: ["Bash"] }),
+    );
+    expect(third.text).toContain("SPOT: done");
   });
 });

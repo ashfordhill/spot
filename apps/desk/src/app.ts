@@ -388,6 +388,23 @@ export async function buildDesk(options: DeskOptions): Promise<FastifyInstance> 
       took(await hub().note(request.params.id, parse(NoteBody, request.body))),
     );
 
+    // The receipt as data (unit S17): passed on to the hub, once the hub has been told how this
+    // desk's run of the task ended. The receiver's desk answers from its own run when the hub
+    // cannot be reached.
+    joined.get<WithId>("/api/tasks/:id/receipt", async (request) => {
+      const id = request.params.id;
+      await runs.settled(id);
+      try {
+        return await hub().receipt(id);
+      } catch (error) {
+        if (!(error instanceof HttpError) || error.status !== 502) throw error;
+        const task = mirror.task(id);
+        const own = task ? runs.ownReceipt(task) : null;
+        if (!own) throw error;
+        return own;
+      }
+    });
+
     joined.post<WithId>("/api/tasks/:id/execute", async (request) =>
       runs.execute(request.params.id, parse(ExecuteBody, request.body)),
     );

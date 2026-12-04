@@ -95,11 +95,73 @@ export const Note = z
   // Any line break, the Unicode ones too (U+0085, U+2028, U+2029), and vertical tab and form feed.
   .refine((note) => !/[\n\v\f\r\u0085\u2028\u2029]/.test(note), "A note is one line.");
 
+// ── what a person gave the agent during a run (unit S17) ────────────────────
+
+/**
+ * - "message": what the person typed to the agent while it ran, or to start a failed or stopped run
+ *   again. `about` null.
+ * - "answer": what they typed when the run waited for input; `about` is the agent's question, whole.
+ * - "allow", "refuse": a permission settled; `text` ""; `about` what was asked for, one line for
+ *   each thing (the tool and its input).
+ * - "by-hand": a proof accepted by hand; `text` ""; `about` the proofs that had not held.
+ * - "stop": the run stopped by the person; `text` "", `about` null.
+ */
+export const InputKind = z.enum(["message", "answer", "allow", "refuse", "by-hand", "stop"]);
+export type InputKind = z.infer<typeof InputKind>;
+
+/** The most characters an input's `text` or `about` keeps: longer is cut, with " …" at its end. */
+export const MAX_INPUT_TEXT = 20_000;
+/** The most inputs a run keeps: later ones are dropped, and the result says `inputsCut`. */
+export const MAX_INPUTS = 500;
+
+/**
+ * Something a person gave the agent during a run (unit S17). The agent's own words are not kept,
+ * but for the question an answer answers. `by` is the person who gave it: the receiver.
+ */
+export const Input = z.object({
+  at: time,
+  by: id,
+  kind: InputKind,
+  text: z.string().max(MAX_INPUT_TEXT),
+  about: z.string().max(MAX_INPUT_TEXT).nullable(),
+});
+export type Input = z.infer<typeof Input>;
+
+/** The text as an input keeps it: at most 20,000 characters, cut with " …" at the end. */
+export function cutInputText(text: string): string {
+  if (text.length <= MAX_INPUT_TEXT) return text;
+  let end = MAX_INPUT_TEXT - 2;
+  // A character made of two code units is not split.
+  const last = text.charCodeAt(end - 1);
+  if (last >= 0xd800 && last <= 0xdbff) end -= 1;
+  return `${text.slice(0, end)} …`;
+}
+
+/**
+ * The inputs with one more at the end, its text and `about` cut to the limit; past 500 it is
+ * dropped and `cut` becomes true.
+ */
+export function addInput(
+  inputs: readonly Input[],
+  cut: boolean,
+  input: Input,
+): { inputs: Input[]; cut: boolean } {
+  if (inputs.length >= MAX_INPUTS) return { inputs: [...inputs], cut: true };
+  const kept: Input = {
+    ...input,
+    text: cutInputText(input.text),
+    about: input.about === null ? null : cutInputText(input.about),
+  };
+  return { inputs: [...inputs, kept], cut };
+}
+
 /**
  * A task's result: set when its run ends, done, failed or stopped (the summary is "" but for done).
  * `agent` is the agent's name as shown ("Claude Code"); `note` is "" until the receiver writes one.
- * Results kept before unit S12 read with no usage, agent "" and note "" (and the times of the
- * task's events, filled in by the hub's store).
+ * `inputs` are what the receiver gave the agent during the run, in order (unit S17); `inputsCut`
+ * says some were dropped past 500. Results kept before unit S12 read with no usage, agent "" and
+ * note "" (and the times of the task's events, filled in by the hub's store); before unit S17,
+ * with no inputs.
  */
 export const TaskResult = z.object({
   summary: z.string(),
@@ -111,6 +173,8 @@ export const TaskResult = z.object({
   startedAt: time,
   endedAt: time,
   note: z.string().max(200).default(""),
+  inputs: z.array(Input).default([]),
+  inputsCut: z.boolean().default(false),
 });
 export type TaskResult = z.infer<typeof TaskResult>;
 
@@ -239,6 +303,7 @@ export type Outcome = z.infer<typeof Outcome>;
 /**
  * `summary` is the done summary, or the reason a run failed (the event's text). `usage`, `agent`
  * and the times are the run's; times left out are the task's start and the moment of finishing.
+ * `inputs` and `inputsCut`: what the receiver gave the agent during the run (unit S17).
  */
 export const FinishBody = z.object({
   outcome: Outcome,
@@ -250,6 +315,8 @@ export const FinishBody = z.object({
   agent: z.string().max(200).default(""),
   startedAt: time.nullable().default(null),
   endedAt: time.nullable().default(null),
+  inputs: z.array(Input).max(MAX_INPUTS).default([]),
+  inputsCut: z.boolean().default(false),
 });
 export type FinishBody = z.infer<typeof FinishBody>;
 
@@ -309,6 +376,8 @@ export const Run = z.object({
   costUsd: cost,
   /** Runs kept before unit S12 read with no usage. */
   usage: Usage.default(noUsage),
+  /** What the person gave the agent, in order (unit S17); runs kept before then read as []. */
+  inputs: z.array(Input).default([]),
   startedAt: time,
   endedAt: time.nullable(),
 });

@@ -1,6 +1,7 @@
 import type {
   DefinitionOfDone,
   FileRef,
+  Input,
   Need,
   Outcome,
   Proof,
@@ -66,6 +67,10 @@ export type ActionInput = {
     startedAt: string | null;
     /** null: now. */
     endedAt: string | null;
+    /** What the receiver gave the agent during the run, in order (unit S17). */
+    inputs: Input[];
+    /** Some inputs were dropped, past 500. */
+    inputsCut: boolean;
   };
   note: { note: string };
   /** The person it goes to now: on the hub, not the one passing it, not its sender. */
@@ -208,6 +213,8 @@ export function apply<A extends Action>(
         startedAt: i.startedAt ?? lastStart(task),
         endedAt: i.endedAt ?? now,
         note: "",
+        inputs: i.inputs,
+        inputsCut: i.inputsCut,
       };
       next.events.push(event(i.outcome, i.outcome === "done" ? "" : i.summary));
       break;
@@ -225,8 +232,8 @@ export function apply<A extends Action>(
       next.to = to;
       next.via = [...task.via, personId];
       // A run that went before (one that failed, then was sent back and revised) was the one who
-      // passed it on's: its result (their note to the sender, the files they handed back), the
-      // prompt they ran and its cost do not go to the next person.
+      // passed it on's: its result (their note to the sender, the files they handed back, what
+      // they gave their agent), the prompt they ran and its cost do not go to the next person.
       next.result = null;
       next.runPrompt = null;
       next.costUsd = null;

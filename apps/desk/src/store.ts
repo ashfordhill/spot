@@ -4,6 +4,7 @@ import { DatabaseSync } from "node:sqlite";
 import {
   type AskLine,
   defaultSettings,
+  type FileRef,
   Handled,
   type LogKind,
   type LogLine,
@@ -99,6 +100,10 @@ export type RunMemo = {
   named: Named | null;
   /** False while the hub has not been told the run's latest state. */
   synced: boolean;
+  /** Inputs were dropped, past 500 (unit S17). */
+  inputsCut: boolean;
+  /** The files handed back, as the hub keeps them: for the receipt when the hub is away. */
+  handed: FileRef[];
 };
 
 export type RunRecord = { run: Run; session: string | null; memo: RunMemo };
@@ -337,6 +342,8 @@ function toRecord(row: Record<string, unknown>): RunRecord {
       extraDirs: memo.extraDirs ?? [],
       named: memo.named ?? null,
       synced: memo.synced ?? true,
+      inputsCut: memo.inputsCut ?? false,
+      handed: memo.handed ?? [],
     },
   };
 }

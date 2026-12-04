@@ -12,10 +12,11 @@ import type { AgentAdapter, AgentEvent, AgentSession, Refusal, StartOptions } fr
  * message decides how the turn ends ([ask], [deny], [fail], [crash], [silent], [slow], [noproof]),
  * or that it does not end: [hold] says its two lines and then waits, saying "Heard: …" for what it
  * is told, until it is stopped. The mark may also be given as the model (`model: "hold"`), so the
- * prompt reads as it was written (the demo's examples do this). Every other turn, and a first turn
- * with no mark, is done, with the proofs the message asks for; its summary is The Definition of
- * Done's text, as met. With permission "read" (asking) it answers "You asked: <the last line of the
- * message>".
+ * prompt reads as it was written (the demo's examples do this). A message with several marks gives
+ * one to each turn, in the order written (unit S17: "[ask] [deny]" asks, then is refused, then is
+ * done). Every turn past its marks, and a first turn with none, is done, with the proofs the
+ * message asks for; its summary is The Definition of Done's text, as met. With permission "read"
+ * (asking) it answers "You asked: <the last line of the message>".
  */
 
 export const FAKE_MODEL = "fake-1";
@@ -28,7 +29,19 @@ export type FakeAgent = AgentAdapter & {
   running(): number;
 };
 
-type Memory = { first: string; turns: number; cost: number };
+/** `marks`: the mark of each turn, in order. */
+type Memory = { first: string; marks: string[]; turns: number; cost: number };
+
+const MARKS = ["hold", "ask", "deny", "fail", "crash", "silent", "noproof", "slow"];
+
+/** The marks of the first message, in the order written; else the model, when it is one. */
+export function marksOf(message: string, model: string | null): string[] {
+  const written = [...message.matchAll(/\[([a-z]+)\]/g)]
+    .map((found) => found[1] ?? "")
+    .filter((name) => MARKS.includes(name));
+  if (written.length > 0) return written;
+  return model !== null && MARKS.includes(model) ? [model] : [];
+}
 
 const ASK = "I need to know one thing.\nSPOT: ask\nQUESTION: Which branch should I use?";
 const DENIED: Refusal[] = [{ tool: "Bash", input: "git push" }];
@@ -52,12 +65,14 @@ export function fakeAgent(options: { delayMs?: number } = {}): FakeAgent {
       if (!id || !memory) {
         // A session it never saw (say, from before the desk started again) carries on as done.
         id ??= `fake-${randomUUID()}`;
-        memory = { first: start.prompt, turns: start.resume ? 1 : 0, cost: 0 };
+        const marks = start.resume ? [] : marksOf(start.prompt, start.model);
+        memory = { first: start.prompt, marks, turns: start.resume ? 1 : 0, cost: 0 };
         sessions.set(id, memory);
       }
       const sessionId = id;
       const mem = memory;
-      const firstTurn = mem.turns === 0;
+      /** This turn's mark, if it has one. */
+      const turnMark = mem.marks[mem.turns] ?? null;
       mem.turns += 1;
       mem.cost = Math.round((mem.cost + 0.01) * 100) / 100;
 
@@ -111,8 +126,7 @@ export function fakeAgent(options: { delayMs?: number } = {}): FakeAgent {
           });
 
           let last: AgentEvent;
-          const mark = (name: string) =>
-            firstTurn && !read && (mem.first.includes(`[${name}]`) || start.model === name);
+          const mark = (name: string) => !read && turnMark === name;
           if (mark("hold")) {
             // Its two lines are said; the turn never ends, and only a stop takes it away.
             while (!stopped) {
