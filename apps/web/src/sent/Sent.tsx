@@ -25,7 +25,8 @@ import { reasonOf, TaskBox } from "../taskbox/TaskBox.tsx";
  *   "Waiting": tasks that wait with their receiver, and those whose run failed or was stopped over
  *              there: they are with the receiver, who must act (the failed or stopped tile; for a
  *              failure, the error).
- *   "Running": running, with the clock since its last start.
+ *   "Running": running, with the clock since its last start; none while its run waits for its
+ *              receiver (an answer, a permission, an artifact: it is not running).
  *   "Done":    done only, newest first by when each ended, with the Done badge.
  * The bar has the view switch and "Send a task", which opens the task box to write a new one. A
  * sent-back card opens the box to revise it; a card to review, the review box (unit S22: sign it

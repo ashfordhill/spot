@@ -1001,7 +1001,7 @@ sender's face:
 | --- | --- | --- |
 | waiting | yellow | hourglass |
 | rejected | paper | spot-back (S21) |
-| running | sky | the hopping dots (with a small spot on the tile when `needs` is set) |
+| running | sky | the hopping dots (when `needs` is set, its label says what: no spot, S23) |
 | done | mint | check |
 | in-review (S22) | sky | the eye with a check |
 | failed, stopped | red, paper | warning triangle, filled square |

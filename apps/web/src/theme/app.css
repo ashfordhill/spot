@@ -1470,18 +1470,6 @@ a.sq:hover {
   }
 }
 
-/* The small spot on a running tile whose run needs its receiver. */
-.state {
-  position: relative;
-}
-.state .dot {
-  top: -3px;
-  right: -3px;
-  width: 9px;
-  height: 9px;
-  border: 1px solid var(--card);
-}
-
 @container board (width < 720px) {
   .card.strip {
     height: auto;

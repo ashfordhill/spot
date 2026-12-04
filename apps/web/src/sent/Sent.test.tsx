@@ -260,7 +260,7 @@ describe("Sent", () => {
     expect(localStorage.getItem("spot.view.dashboard")).toBe("list");
   });
 
-  it("puts the small spot on a running card's tile while its run needs its receiver", () => {
+  it("says on a running card's tile that its run needs its receiver, with no spot (S21; S23 fix)", () => {
     const running = mine("Speed up the search page", { status: "running", needs: null });
     act(() => useDesk.setState({ sent: [running] }));
     render(<Sent />);
@@ -274,7 +274,8 @@ describe("Sent", () => {
       }),
     );
     const tile = screen.getByRole("img", { name: "running: needs input" });
-    expect(tile.querySelector(".dot")).not.toBeNull();
+    // The spot means "this needs you": the run needs its receiver, not me.
+    expect(tile.querySelector(".dot")).toBeNull();
     expect(tile.querySelectorAll(".dots b")).toHaveLength(3);
   });
 

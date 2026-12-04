@@ -95,7 +95,10 @@ const needWords: Record<Need, string> = {
   proof: "an artifact",
 };
 
-/** A sent task's tile, by its status. A running task that needs its receiver has a small spot. */
+/**
+ * A sent task's tile, by its status. A running task that needs its receiver says so in its label;
+ * it has no spot (unit S21: the spot means "this needs you", and it needs the receiver; S23 fix).
+ */
 export function TaskTile({ status, needs = null }: { status: TaskStatus; needs?: Need | null }) {
   switch (status) {
     case "waiting":
@@ -110,7 +113,6 @@ export function TaskTile({ status, needs = null }: { status: TaskStatus; needs?:
       return (
         <StateTile tone="going" label={needs ? `running: needs ${needWords[needs]}` : "running"}>
           <Dots />
-          {needs && <span className="dot" />}
         </StateTile>
       );
     case "in-review":
