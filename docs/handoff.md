@@ -1816,3 +1816,89 @@ For the next person
 - S22 (an artifact always) can build on `DoneByHandBody`: the by-hand artifact is already the held
   proof of the result.
 - Open: follow-ups 13 to 65 (59 to 65 are mine).
+
+## 2026-12-04 · S21: one list of what needs me ("Todo")
+
+What changed
+- Core and desk (`14b46df`). `packages/core/src/todo.ts` (new): `todo({me, tasks, runs, handled,
+  complete})` gives the groups "New" (waiting to me, my own among them), "Paused or failed" (the
+  latest run of a task in needs-input, needs-permission, needs-proof, failed or stopped, while the
+  task is still with me: `stillWithMe`) and "Sent back" (sent by me to someone else, rejected),
+  each oldest first; `TODO_GROUPS` names them, with a commented place for S22's "To review";
+  `todoCount`, `todoItems`, `latestRuns`, `receivedAt`, `PAUSED`. `todo.test.ts` puts every task
+  status and every run state through it. `schemas.ts`: `Run.since`, when the run came to its state
+  (`z.preprocess` gives a run kept before its `endedAt`, else its `startedAt`); `Signals`
+  described as the todo set. Desk: `runs.ts` sets `since` on every change of state; `app.ts`
+  counts `signals` with `todo` (`inbox` the whole set, `dashboard` "Paused or failed", now with
+  stopped, `sent` "Sent back"; `complete` is the mirror's `connected`); the scripted agent is
+  named "Demo agent" (id `fake`) and the registry lists it last. `docs/plugins.md` says all of it.
+- The screens, the icons and the mock (`9781e6a`). `store.ts` has `useTodo()` (the same rule; the
+  hub's `connected` as `complete`). Inbox: one table, a head line per group that holds anything
+  (name and count, then From and Received or Since), "Everything that needs you.", the count the
+  set's size, the quick line on top; a Paused or failed row has the run's tile, what matters
+  ("Waiting for an artifact", "Stopped", the question, what was refused, the error), the task's
+  sender and Since, and opens the run; a Sent back row has the spot-back tile, the reason, who sent
+  it back and when, and opens revise. Rail: the spot on Inbox alone. Dashboard: Todo (the set
+  under the same heads, in all three views), Running, Done (done, by hand, sent back, forwarded; no
+  stopped run). Sent (`sentLanes`): Todo (rejected), Waiting (with failed and stopped, the error
+  for a failure), Running, Done (done only). `parts/Clock.tsx` (new): `clock(ms)` gives "02:41" and
+  "1:02:41"; `<Clock since>` reads one module-wide one-second timer through
+  `useSyncExternalStore`, started by the first clock and stopped by the last (`ticking()` says how
+  many), on running cards, rows and the run's head. Gone: the "Not done" and "Stopped" badges (the
+  badge now only in Done lanes and on receipts; the receipt's only "Done"), the agent chip and
+  column on both boards, `parts/agents.ts`, `useNow` and `runningFor`. `design/icons/spot-back.svg`
+  and `spot-forward.svg` (24 grid, 2px round strokes, a 5px spot in `--spot`, the arrow in
+  `currentColor`), copied to `apps/web/src/icons/` and inlined (`SpotBack`, `SpotForward`, with
+  the classes `spot-back` and `spot-forward`): the sent-back and forwarded tiles, the two badges,
+  the task box's send-back and pass-on buttons, beside "via", on a passed-on card; the Tabler back
+  and forward arrows are no longer used. CSS in `app.css` (S21 section) and `dark.css` (both
+  copies, `.badge.stopped` gone). The mock: screens 18, 20 to 24, 28, 32 and 35 changed, 48 (a
+  running run's clock) and 49 (the two icons, 16 and 24px, both themes) new, in both themes.
+  Unit tests: `clock.test.tsx` (new, fake timers), and `Inbox`, `Dashboard`, `Sent`, `Rail`,
+  `Run`, `TaskBox`, `pass`, `receipt`, `parts` and `theme` tests changed.
+- The mouse specs (`6fb837b`): those that named "Needs you", "Not done" or the agent chip read the
+  new lanes; the three new flows are in `runs.spec.ts` (the [ask] run under "Paused or failed",
+  opening its run, the spot on Inbox and none on Dashboard or Sent on all three screens; the
+  [slow] run's clock counting, then stopped, its card from Running to Todo) and `tasks.spec.ts` (a
+  task sent back: the spot-back tile and the spot on Inbox).
+- Records (`200583d`): design sections 2, 6, 7, 8 and 12 (the owner's words and a line for each
+  thing done), the guide, follow-ups 66 to 73, four dark pictures at 1440x900 under 2026-12-04.
+
+How it was checked
+- `pnpm check`: 783 tests pass (755 before the unit). `pnpm test:e2e`: 35 pass, run on the final
+  tree. `pnpm --filter @spot/web build`: passes. `pnpm format`: no fixes.
+- By mouse (Playwright clicks) in my own demo (`pnpm demo --fake --ports 4530,4531,4532 --home
+  /tmp/spot-s21`; `--fake` so nothing was spent), both themes at 1440x900, 1100x700 and 420x800:
+  the inbox's groups, a paused row opening its run, a sent-back row opening revise, the task box's
+  send back, the Dashboard and Sent in Large, Thumbnails and List, a running card's clock and the
+  run head's clock counting. Stopping a run (Running to Todo) was driven by mouse in the e2e spec,
+  not in the demo. The two icons looked at at 16 and 24px in both themes in the mock's screen 49.
+- The mock looked at in both themes (screenshots of each changed screen).
+
+What I decided
+- The three new mouse flows went into the specs that already drove those runs ([ask], [slow], a
+  send back) rather than new ones: the count stays 35. A stopped run in e2e is started again by
+  saying something, so the later specs find an empty "Paused or failed".
+- Sent back's third column is headed "Received" (when it came back), New's too; "Since" for
+  Paused or failed. Groups are oldest first everywhere, the Dashboard's Todo too (follow-up 69).
+- The New tile is the edit icon on the paper tile, as the sent-back and forwarded tiles are.
+- `complete` (the tasks known are the hub's whole list) is the desk mirror's `connected`, and in
+  the web the hub's `connected` (follow-up 68).
+- "Since" is `Run.since`; the clock counts from `startedAt` (a sent task from its last `started`
+  event).
+- A by-hand card keeps "by hand" where the time would be (no agent name on cards now).
+- `signals.dashboard` and `signals.sent` stay, as counts of the two groups, so plugins reading
+  them keep working; the rail reads `inbox` alone.
+- Sent's stopped card says "Stopped" on its second line, as the Dashboard's does.
+- The receipt's badge is "Done" or none (a stopped or failed run's receipt has none).
+
+For the next person
+- My scripts are in `/tmp/s21/drive/`: `look.mjs` and `mouse.mjs` (the views and the clicks;
+  `THEME` and `SIZE` choose), `record.mjs` (the four pictures), `icons-large.mjs`, `mock_shots.mjs`
+  (the mock's screens) and the Python scripts that edited the mock. They drive the demo on 4530 to
+  4532.
+- S22 adds "To review": put it in `TODO_GROUPS` and `Todo` between "paused" and "sent-back"; the
+  inbox, the Dashboard's Todo, Sent's Todo and the desk's signals all read the rule, so the screens
+  need only the row and what it opens. S22 also adds "In review" before "Done" on the Dashboard.
+- Run Biome only through `pnpm format` and `pnpm lint`: without the config it reformats the repo.
+- Open: follow-ups 13 to 73 (66 to 73 are mine).
