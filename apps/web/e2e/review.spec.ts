@@ -70,6 +70,9 @@ test("review before done: sent back with a reason, the run asks Ash with it; sig
   await expect(spotOn(ash, "Inbox")).toHaveCount(0);
   // Its run says by whom.
   await reviewed.click();
+  await expect(
+    ash.locator(".bar").getByRole("img", { name: "in review", exact: true }),
+  ).toBeVisible();
   await expect(ash.locator(".run-meta .sender")).toHaveText("In review byBob");
   await ash.getByRole("link", { name: "Back" }).click();
 
@@ -97,7 +100,10 @@ test("review before done: sent back with a reason, the run asks Ash with it; sig
   const field = ash.getByLabel("Say something to the agent");
   await expect(field).toHaveValue(reason);
   await ash.getByRole("button", { name: "Say", exact: true }).click();
-  await expect(ash.locator(".bar").getByRole("img", { name: "done", exact: true })).toBeVisible();
+  // Done again, it is in review again: the bar has the review tile, the head says by whom.
+  await expect(
+    ash.locator(".bar").getByRole("img", { name: "in review", exact: true }),
+  ).toBeVisible();
   await expect(ash.locator(".run-meta .sender")).toHaveText("In review byBob");
   await ash.getByRole("link", { name: "Back" }).click();
   await expect(reviewed).toBeVisible();
