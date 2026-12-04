@@ -1623,3 +1623,91 @@ For the next person
   Dashboard. Its third test's title is "Cut the branch for version two" (a title that is no other
   spec's title's prefix: `card()` matches names as a pattern).
 - Open: follow-ups 13 to 52 (48 to 52 are mine; 31 and 33 are answered).
+
+## 2026-12-04 · S18: the demo's agent made semi-functional
+
+What changed
+- The scripted agent's acted way (`63a9516`). `fakeAgent({ acted })`, default false; the registry
+  gives `acted: true` when `SPOT_SCRIPTED_ACTING=1`. The plain way is as it was (its own tests in the
+  new `fake.test.ts` check its lines word for word). `apps/desk/src/agents/acting.ts` holds the
+  words as pure functions: `readBrief` reads the task back from the run's message (title, sender,
+  prompt, The Definition of Done, proofs, attachments, out folder, an ask's question); `planOf`
+  makes the names from the title (`src/<name>.ts` and its test with `pnpm test`, or
+  `docs/<name>.md` with `pnpm docs:check` for a document), seeded by `mulberry32(fnv1a(title))`;
+  the first turn's parts (`restate`, `lookAround`, `planLine`, `promptAlso`, `work`), the endings
+  (`closing`, the four questions, `refusalOf`, `failReason`), the later turns' words (`using`,
+  `noted`, `carryOut`, `whereIAm`, `insteadOf`, `allowedOutput`), the five checks (`checkNoPrompt`,
+  `checkNoFolder`, `checkProofsUnmentioned`, `checkUncheckableDone`, `checkVagueWords`, with
+  `missing` and `checksText`) and the ask panel's answer (`askKind`, `askFirstLine`, `askAnswer`).
+  `fake.ts`: `actedTurn` says them 350 ms apart (`ACTED_DELAY`; `SPOT_FAKE_DELAY` and `delayMs`
+  win), keeps what each line did (files read and changed, where it is), takes in what it is told,
+  holds (`HOLD_MS` 20 s, `HOLD_LINES` 150, `holdMs` for tests) and `pace(ms | null)`.
+  `AgentEvent` `out` and `LogKind` `"out"` (`runs.ts` logs it); `.log .out` in `app.css` (under its
+  tool line's words, `--text-dim`, 12px, mono like the log) and in the mock's screen 4; `PUT
+  /api/agents/fake/delay` (`DelayBody`) in `app.ts`, `docs/plugins.md`.
+- The examples (`355ed08`). `tools/demo.mjs` sets `SPOT_SCRIPTED_ACTING=1` for both desks, with
+  and without `--fake`. `tools/examples.mjs` paces both desks to 20 ms, seeds, and gives them back
+  their own pace in a `finally`. Each desk gets a full trail: Ash's "Add rate limits to the feed
+  API" from Bob and Bob's "Retry the failed webhooks" from Ash, run with the model `ask,deny` and
+  two sentences added to the prompt; the question is answered (`answerTo`), one thing is said while
+  it works, the refused push is allowed. Each failed run is told one thing first. Ash's Dashboard
+  has nine runs (three done: straight through, the file handed back with the note, the full
+  trail), Bob's eight; both Sent boxes have two done. `examples.test.ts` runs the seeding acted and
+  checks the full trail's receipt from both desks.
+- Two fixes found in my own demo (`203a09c`, `aeb009f`): a later turn says what began it before
+  what it was told meanwhile; a test count never goes down; a first turn carries out a message only
+  once it has said what it will change (a question is answered at once).
+- Records (`f9f604a`): the guide (the demo's agent in six lines; the acted way under "The scripted
+  agent"; `SPOT_SCRIPTED_ACTING` in the table; the examples' list), the design (section 6: the
+  route and `out`; section 7: the two ways; section 10: the examples; section 12: the owner's words
+  and a line for each thing done), follow-ups 53 to 58, three dark pictures at 1440x900 under
+  2026-12-04 in `.docs/VISUAL_IMPROVEMENTS.md`.
+
+How it was checked
+- `pnpm check`: 663 tests pass (617 before the unit). `pnpm test:e2e`: 29 pass.
+  `pnpm --filter @spot/web build`: passes. `pnpm format`: nothing to fix.
+- By mouse (Playwright, clicks and typing) in my own demo, `--ports 4530,4531,4532 --home
+  /tmp/spot-s18`, dark: (a) the running example took "use the staging bucket instead" in 255 ms
+  ("Noted: …", an Edit of the file it named, "Done in …", a test run); (b) "what have you changed so
+  far?" got the files it read and changed, where it is and what is left; (c) the needs-input run,
+  answered, went to done, and its receipt shows the question with the answer under the prompt; (d)
+  the needs-permission run, allowed, ran the push, showed its output and was done; (e) Bob sent Ash
+  a task with a prompt, Ash chose the Scripted agent, asked "what is unclear here?" ("reads clearly
+  … Nothing is missing that I can see."), added a sentence, ran it and said something while it
+  worked; the receipt is the same from both desks (prompt as sent, as run, said); (f) the same with
+  no prompt: the ask panel listed five things missing, "how long?" named five steps, the receipt
+  says "No prompt" as sent and the written one as run. The light theme looked at too: the log's
+  `out` lines and the full trail's receipt.
+
+What I decided
+- The seeding's pace: a desk route (`PUT /api/agents/fake/delay`), not an option per run: the
+  examples start their runs through the execute route as a person does, and the owner's own later
+  turns on those runs then go at 350 ms. To say something while a seeded run works, the seeding
+  paces the desk to 300 ms for that moment and checks the run is running before it says it.
+- The full trail on both desks, with the marks given as the model (`ask,deny`), so the prompts read
+  as written; the failed runs' message is said while they work.
+- Names: the verb and small words of the title left out; a document's title (notes, docs, guide …)
+  gives `docs/<name>.md`, checked by `pnpm docs:check`; the test is named after The Definition of
+  Done's first clause (60 characters at most); the file handed back is `<name>.md` for a document,
+  `<name>-notes.md` otherwise.
+- Tool lines as Claude Code's look (`Read`, `Grep "<word>"`, `Edit`, `Write`, `Bash <command>`);
+  outputs: the README's first line (`# <folder>`), "N matches in M files", a file's first line
+  (`export function <camel>(options) {`), "N passed", "1 failed: <test>", a push's `* [new branch]`.
+- A first turn over 14 lines drops, in order, a look-around line, the "prompt also says" line, the
+  failed test run.
+- The `out` line: under its tool's words (indented past the chevron), dim, 12px, mono in both
+  themes; no new colour.
+- The pictures are dated 2026-12-04: the work went past midnight, and AGENTS.md files a picture
+  under its own date.
+
+For the next person
+- My scripts are in `/tmp/s18/drive/` (`lib.mjs`, `abcd.mjs` checks a to d, `ef.mjs <e|f>
+  [theme]`, `shoot.mjs <theme>` the pictures); `/tmp/s18/start.sh` and `/tmp/s18/stop.sh` start and
+  stop only my demo (HOME is `/tmp/s18/home`, which has `projects/feed-service` for the folder
+  picker); `/tmp/s18/show.ts` prints acted turns of five tasks.
+- The words are in `acting.ts`; what a turn says and when is `actedTurn` in `fake.ts`. The acted
+  way's memory of a session (files named, where it is, what was refused) lives in the desk's
+  process (follow-up 57).
+- A new question kind needs an answer in `answerTo` (`tools/examples.mjs`, follow-up 56). S22 (an
+  artifact always) will need the acted way's done report to hand one back.
+- Open: follow-ups 13 to 58 (53 to 58 are mine).
