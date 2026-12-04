@@ -311,6 +311,11 @@
 [data-theme="dark"] .task .ago {
   font: 700 12px var(--font-body);
 }
+@container inbox (width < 490px) {
+  [data-theme="dark"] .task .ago {
+    font-size: 11px;
+  }
+}
 [data-theme="dark"] .task .who {
   color: var(--text);
   font: 700 13px var(--font-body);
@@ -678,6 +683,11 @@
   font: 400 28px / 1.2 var(--font-title);
   letter-spacing: 0.3px;
 }
+@media (max-width: 960px) {
+  [data-theme="dark"] .runview .bar h2 {
+    font-size: 22px;
+  }
+}
 [data-theme="dark"] .sq.stop {
   background: var(--red);
   color: var(--ink);
@@ -724,6 +734,9 @@
 [data-theme="dark"] .talk {
   border-radius: 20px;
   font: 600 14px / 1.5 var(--font-body);
+}
+[data-theme="dark"] .asker .say textarea.field {
+  font-size: 14px;
 }
 [data-theme="dark"] .talk .me {
   background: var(--lilac);
