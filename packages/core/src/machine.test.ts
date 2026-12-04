@@ -161,7 +161,13 @@ const table: Row[] = [
   },
   { action: "progress", who: "receiver", from: ["running"], to: "running", event: null },
   { action: "finish", who: "receiver", from: ["running"], to: "done", event: "done" },
-  { action: "note", who: "receiver", from: ["done", "failed", "stopped"], to: "done", event: null },
+  {
+    action: "note",
+    who: "receiver",
+    from: ["done", "failed", "stopped", "in-review"],
+    to: "done",
+    event: null,
+  },
   { action: "pass", who: "receiver", from: ["waiting"], to: "waiting", event: "passed" },
   { action: "done-by-hand", who: "receiver", from: ["waiting"], to: "done", event: "done" },
   // Unit S22: the sender's two moves on work in review.
@@ -440,8 +446,8 @@ describe("the task state machine", () => {
     }
 
     it("covers every status, action and person outside the table", () => {
-      // 12 actions × 8 statuses × 3 people, less the 19 allowed rows.
-      expect(cases).toHaveLength(19);
+      // 12 actions × 8 statuses × 3 people, less the 20 allowed rows.
+      expect(cases).toHaveLength(20);
       expect(forbidden).toHaveLength(12 * 8 * 3 - cases.length);
     });
 
@@ -727,12 +733,12 @@ describe("review before done (unit S22)", () => {
     expect(allowed(back, RECEIVER, "start")).toBe(true);
   });
 
-  it("nothing else may be done to a task in review", () => {
+  it("nothing else may be done to a task in review but its receiver's note", () => {
     const task = review("in-review");
     for (const action of actions) {
       if (action === "sign-off" || action === "return") continue;
       expect(allowed(task, SENDER, action)).toBe(false);
-      expect(allowed(task, RECEIVER, action)).toBe(false);
+      expect(allowed(task, RECEIVER, action)).toBe(action === "note");
     }
   });
 

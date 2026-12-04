@@ -1235,6 +1235,17 @@ describe("review before done (unit S22)", () => {
     expect(off.json<Task>().review).toBe(false);
   });
 
+  it("a note: the receiver writes the sender a line while the work is in review", async () => {
+    const url = await inReview();
+    const res = await call(lady, "PUT", `${url}/note`, { note: "The date is in UTC." });
+    expect(res.statusCode).toBe(200);
+    expect(res.json<Task>()).toMatchObject({
+      status: "in-review",
+      result: { note: "The date is in UTC." },
+    });
+    expectError(await call(bob, "PUT", `${url}/note`, { note: "From the sender." }), 403);
+  });
+
   it("sign-off: the sender, only while in review; the task is done", async () => {
     const url = await inReview();
     expectError(await call(lady, "POST", `${url}/sign-off`), 403);
@@ -1292,13 +1303,12 @@ describe("review before done (unit S22)", () => {
     expect(inbox.find((t) => t.id === task.id)?.status).toBe("waiting");
   });
 
-  it("nothing else can be done to a task in review: no pass, no withdraw, no send-back, no note", async () => {
+  it("nothing else can be done to a task in review: no pass, no withdraw, no send-back, no start", async () => {
     const url = await inReview();
     expectError(await call(lady, "POST", `${url}/pass`, { to: key.person.id }), 409);
     expectError(await call(bob, "POST", `${url}/withdraw`), 403);
     expectError(await call(lady, "POST", `${url}/reject`, { reason: "No." }), 403);
     expectError(await call(lady, "POST", `${url}/start`, { runPrompt: "" }), 403);
-    expectError(await call(lady, "PUT", `${url}/note`, { note: "A line." }), 409);
     expectError(await call(lady, "POST", `${url}/finish`, LINK_DONE), 403);
     expect((await call(bob, "GET", url)).json<Task>().status).toBe("in-review");
   });
