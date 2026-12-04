@@ -2,7 +2,7 @@ import type { Proof, Usage } from "@spot/core";
 import { IconArrowUp, IconCheck, IconEdit, IconPaperclip, IconX } from "@tabler/icons-react";
 import { useState } from "react";
 import { api } from "../api.ts";
-import { dayAndTime, duration, thousands } from "./ago.ts";
+import { dayAndTime, duration, money, thousands } from "./ago.ts";
 import { I } from "./Icon.tsx";
 import { proofChip, proofChips } from "./Proofs.tsx";
 import { Stamp } from "./Stamp.tsx";
@@ -64,9 +64,9 @@ export function handedBack(proofs: Proof[]): { id: string; name: string }[] {
     .map((proof) => ({ id: proof.value, name: proof.name || "a file" }));
 }
 
-/** The cost as the receipt says it: "$0.06", or "-" when the agent gives none. */
+/** The cost as the receipt says it: "$0.06" ("<$0.01" under half a cent), "-" when none is given. */
 export const costOf = (costUsd: number | null): string =>
-  costUsd === null ? NONE : `$${costUsd.toFixed(2)}`;
+  costUsd === null ? NONE : money(costUsd);
 
 /** The receipt's note: the receiver may write it, the sender reads it. */
 export type NoteSide =

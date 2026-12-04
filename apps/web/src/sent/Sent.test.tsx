@@ -239,7 +239,11 @@ describe("a task passed on, on Sent", () => {
     fireEvent.click(screen.getByRole("button", { name: /Rewrite the importer/ }));
     const box = screen.getByRole("dialog", { name: "Rewrite the importer" });
     const top = box.querySelector(".top") as HTMLElement;
-    expect([...top.children].map((child) => child.className)).toEqual(["", "from", "who", "via"]);
+    // The title, then the person and those it went through, together (under a long title they
+    // go to a line of their own as one).
+    expect([...top.children].map((child) => child.className)).toEqual(["", "whom"]);
+    const whom = top.querySelector(".whom") as HTMLElement;
+    expect([...whom.children].map((child) => child.className)).toEqual(["from", "who", "via"]);
     expect(top.querySelector(".who .name")?.textContent).toBe("Bob");
     expect([...top.querySelectorAll(".via .one")].map((one) => one.getAttribute("title"))).toEqual([
       "Lady Allady",

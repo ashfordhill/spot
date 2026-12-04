@@ -120,7 +120,8 @@ const EDGE = 40;
 const STEP = 12;
 
 /**
- * At the bar's right while a card is dragged: "pass to", then the faces it may be dropped on. More
+ * In the bar while a card is dragged, right after the screen's name (the nearest the bar comes to
+ * the cards): "pass to", then the faces it may be dropped on, each with its name under it. More
  * than fit scroll sideways; held near either end of the row, the card scrolls it.
  */
 function PassTo({ people, over, onOver, onPass }: PassToProps) {
@@ -165,6 +166,8 @@ function PassTo({ people, over, onOver, onPass }: PassToProps) {
             }}
           >
             <Face avatar={person.avatar} mini />
+            {/* A title does not show while something is dragged: the name is under the face. */}
+            <span className="name">{person.name}</span>
           </span>
         ))}
       </div>

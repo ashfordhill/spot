@@ -78,9 +78,12 @@ function Top({ title, word, person, via }: TopProps) {
   return (
     <div className="top">
       <h2>{title}</h2>
-      <span className="from">{word}</span>
-      <Who person={person} />
-      <Via via={via} />
+      {/* The person and who it went through stay together: under a long title, on a line of their own. */}
+      <div className="whom">
+        <span className="from">{word}</span>
+        <Who person={person} />
+        <Via via={via} />
+      </div>
     </div>
   );
 }
@@ -245,9 +248,8 @@ type PassRowProps = {
 /** Pass to: the faces of everyone who may get the task, each with its name under it. */
 function PassRow({ people, onPass, height }: PassRowProps) {
   return (
-    <Slot className="prompt passing" height={height}>
+    <Slot caption="Pass to" className="prompt passing" height={height}>
       <div className="passrow">
-        <span className="from">pass to</span>
         <div className="people">
           {people.map((person) => (
             <button
@@ -730,8 +732,10 @@ function Revise({ task, onClose }: { task: Task; onClose: () => void }) {
     <Box label={task.title} className="revise" onClose={onClose} onDropFiles={tools.add}>
       <div className="top">
         <p className="slip bad reason">{reasonOf(task)}</p>
-        <Who person={receiver} />
-        <Via via={task.via} />
+        <div className="whom">
+          <Who person={receiver} />
+          <Via via={task.via} />
+        </div>
       </div>
       <div className="middle">
         <DraftFields tools={tools} />

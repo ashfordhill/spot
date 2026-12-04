@@ -59,6 +59,10 @@ describe("passing a task on", () => {
     const faces = [...passto.querySelectorAll(".at")];
     expect(faces.map((face) => face.getAttribute("title"))).toEqual(["Bob", "Mo"]);
     expect(faces.every((face) => face.querySelector(".face.mini"))).toBe(true);
+    // A title does not show mid-drag: each name is written under its face.
+    expect(faces.map((face) => face.querySelector(".name")?.textContent)).toEqual(["Bob", "Mo"]);
+    // Right after the screen's name, before anything else in the bar.
+    expect(passto.previousElementSibling?.className).toBe("heading");
     // The card being moved goes dim.
     expect(lifted.className).toContain("lifted");
 
@@ -217,7 +221,9 @@ describe("passing a task on", () => {
     expect(arrow.getAttribute("title")).toBe("Passed on by Lady Allady, Bob");
     expect(arrow.className).toBe("passed");
     expect(arrow.parentElement?.className).toBe("who");
-    expect(arrow.previousElementSibling?.className).toBe("name");
+    // Right after the face, before the name, as on Sent's List: a long name cannot push it away.
+    expect(arrow.previousElementSibling?.className).toBe("face");
+    expect(arrow.nextElementSibling?.className).toBe("name");
     expect(arrow.querySelector("svg.tabler-icon-arrow-forward-up")).not.toBeNull();
     expect(card("Fix the test").querySelector(".passed")).toBeNull();
   });
@@ -264,7 +270,8 @@ describe("passing a task on from the box", () => {
     expect(passOn.getAttribute("aria-pressed")).toBe("true");
     expect(within(box).queryByLabelText("Prompt")).toBeNull();
     const row = box.querySelector(".slot.passing .passrow") as HTMLElement;
-    expect(row.querySelector(".from")?.textContent).toBe("pass to");
+    // Captioned as the slots of the box are ("Prompt", "Why?").
+    expect(box.querySelector(".slot.passing > .cap")?.textContent).toBe("Pass to");
     const picks = [...row.querySelectorAll("button.pick")];
     expect(picks.map((pick) => pick.querySelector(".name")?.textContent)).toEqual(["Bob", "Mo"]);
     expect(picks.map((pick) => pick.getAttribute("title"))).toEqual(["Bob", "Mo"]);

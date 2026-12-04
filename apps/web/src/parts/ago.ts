@@ -22,16 +22,24 @@ export function useNow(ms = 30_000): number {
   return now;
 }
 
+/**
+ * A cost to two places, "$0.42"; one above zero that two places would show as "$0.00" (a short
+ * run of a small model) is "<$0.01", so it never reads as free.
+ */
+export const money = (cost: number): string =>
+  cost > 0 && cost < 0.005 ? "<$0.01" : `$${cost.toFixed(2)}`;
+
 /** "$0.42", or null when there is no cost or it is not above zero. */
 export const dollars = (cost: number | null): string | null =>
-  cost !== null && cost > 0 ? `$${cost.toFixed(2)}` : null;
+  cost !== null && cost > 0 ? money(cost) : null;
 
 /**
- * A length of time as a receipt says it: "45 s", "1 min 12 s" (seconds shown under ten minutes),
- * "14 min", "2 h 5 min". Rounded to the second; nothing below zero.
+ * A length of time as a receipt says it: "<1 s" under a second, then "45 s", "1 min 12 s" (seconds
+ * shown under ten minutes), "14 min", "2 h 5 min". Rounded to the second; nothing below zero.
  */
 export function duration(ms: number): string {
-  const seconds = Math.max(0, Math.round(ms / 1000));
+  if (!(ms >= 1000)) return "<1 s";
+  const seconds = Math.round(ms / 1000);
   if (seconds < 60) return `${seconds} s`;
   const minutes = Math.floor(seconds / 60);
   const rest = seconds % 60;

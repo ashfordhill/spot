@@ -33,8 +33,12 @@ const read = (receipt: HTMLElement) =>
 
 describe("the receipt's formats", () => {
   it("says a length of time in seconds, minutes and hours", () => {
-    expect(duration(0)).toBe("0 s");
-    expect(duration(400)).toBe("0 s");
+    // Under a second (the scripted agent's turns) never reads as nothing at all.
+    expect(duration(0)).toBe("<1 s");
+    expect(duration(400)).toBe("<1 s");
+    expect(duration(999)).toBe("<1 s");
+    expect(duration(1000)).toBe("1 s");
+    expect(duration(1499)).toBe("1 s");
     expect(duration(45_000)).toBe("45 s");
     expect(duration(59_600)).toBe("1 min");
     expect(duration(72_000)).toBe("1 min 12 s");
@@ -43,7 +47,7 @@ describe("the receipt's formats", () => {
     expect(duration(14 * 60_000)).toBe("14 min");
     expect(duration(60 * 60_000)).toBe("1 h");
     expect(duration(125 * 60_000)).toBe("2 h 5 min");
-    expect(duration(-5)).toBe("0 s");
+    expect(duration(-5)).toBe("<1 s");
   });
 
   it("puts thousands commas in numbers", () => {
@@ -63,6 +67,7 @@ describe("the receipt's formats", () => {
   it("says the cost to the cent, or - when the agent gives none", () => {
     expect(costOf(0.06)).toBe("$0.06");
     expect(costOf(0)).toBe("$0.00");
+    expect(costOf(0.0034)).toBe("<$0.01");
     expect(costOf(null)).toBe("-");
   });
 });

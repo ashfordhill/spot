@@ -589,8 +589,22 @@ svg.i {
 .box .top {
   flex: none;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  gap: 10px 12px;
+}
+/* The person and those it went through: beside the title while both fit, else on a line of their
+   own under it, at the right. */
+.box .top .whom {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  margin-left: auto;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px 12px;
 }
 /* What lies between the top and the buttons scrolls when the box is taller than the window. */
 .box .middle {
@@ -602,7 +616,7 @@ svg.i {
   gap: 16px;
 }
 .box .top h2 {
-  flex: 1;
+  flex: 1 1 260px;
   min-width: 0;
   margin: 0;
   font: 650 22px var(--font-title);
@@ -611,7 +625,7 @@ svg.i {
 }
 .box .top .who {
   width: auto;
-  max-width: 120px;
+  max-width: 180px;
   min-width: 0;
   flex: 0 1 auto;
   flex-direction: row;
@@ -1599,9 +1613,11 @@ a.sq:hover {
   stroke-width: 3;
 }
 
+/* As wide as the receipt (360px) where the window has room for it, so an ended run's column
+   (The Definition of Done, the prompt, the receipt, the summary) needs less scrolling. */
 .side {
   flex: none;
-  width: 290px;
+  width: clamp(290px, 25vw, 360px);
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -1828,7 +1844,7 @@ a.proofrow:hover span:last-child {
 /* ── revise: why it came back ──────────────────────────────────────────────── */
 
 .top .reason {
-  flex: 1;
+  flex: 1 1 260px;
   min-width: 0;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
@@ -2374,7 +2390,7 @@ main.plugin .view {
   background: var(--paper);
   border: 1px solid var(--line-dim);
   color: var(--ink);
-  font: 600 14px var(--font-body);
+  font: 450 14px var(--font-body);
   box-sizing: border-box;
   outline: none;
 }
@@ -2393,7 +2409,6 @@ main.plugin .view {
 .receipt .round.tiny .i {
   width: 18px;
   height: 18px;
-  stroke-width: 3;
 }
 .receipt .slip.bad {
   font-size: 13px;
@@ -2474,20 +2489,36 @@ main.plugin .view {
 .face.mini {
   width: 32px;
   height: 32px;
-  border-width: 2px;
 }
 .face.mini svg {
   width: 21px;
   height: 21px;
 }
-/* While an inbox card is dragged: at the bar's right, "pass to" in the hand (the line's colour, as
-   --hand does not read on the dark) and the faces; more than fit scroll sideways inside the bar. */
+/* While an inbox card is dragged: right after the screen's name (the nearest the bar is to the
+   cards), "pass to" and the faces, each named under it; they take the rest of the bar's line and
+   never a line of their own, so nothing under the pointer moves. More than fit scroll sideways. */
 .topbar .passto {
-  margin-left: auto;
+  flex: 1 1 0;
   min-width: 0;
+  /* The row overhangs the bar's line a little above and below (a lit face's ring, the scrollbar),
+     so the bar is no taller while it shows. */
+  margin-block: -8px;
   display: flex;
   align-items: center;
   gap: 10px;
+}
+/* On a narrow window there is no room beside the name: the row covers the bar while a card is held,
+   at the bar's own height, so still nothing under the pointer moves. */
+@media (max-width: 700px) {
+  .topbar:has(.passto) {
+    position: relative;
+  }
+  .topbar .passto {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    background: var(--desk);
+  }
 }
 .passto .word {
   flex: none;
@@ -2496,7 +2527,7 @@ main.plugin .view {
 }
 .passto .faces {
   min-width: 0;
-  height: 48px;
+  height: 76px;
   display: flex;
   align-items: center;
   gap: 4px;
@@ -2504,27 +2535,44 @@ main.plugin .view {
   overflow-y: hidden;
   padding: 0 4px;
 }
-/* Each face has room to grow in, so its neighbours do not move. */
+/* Each face has room to grow in, so its neighbours do not move; the name under it. */
 .passto .at {
   flex: none;
-  width: 44px;
-  height: 46px;
-  display: grid;
-  place-items: center;
+  width: 64px;
+  height: 64px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+}
+.passto .at .name {
+  max-width: 100%;
+  font: 600 11px / 1.2 var(--font-body);
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
 }
 .passto .face {
   transition:
     width 80ms,
     height 80ms;
 }
+.passto .face,
 .passto .face svg {
   pointer-events: none;
 }
-/* The face under the dragged card: 40px, a mint ring outside its ink outline. */
+/* The face under the dragged card: 40px, with the focus ring; its name in the accent. */
 .passto .at.over .face {
   width: 40px;
   height: 40px;
-  box-shadow: 0 0 0 3px var(--mint);
+  outline: 2px solid var(--line);
+  outline-offset: 2px;
+}
+.passto .at.over .name {
+  color: var(--accent);
 }
 .passto .at.over .face svg {
   width: 26px;
@@ -2555,19 +2603,18 @@ main.plugin .view {
 .card .one .passed {
   margin-left: -4px;
 }
-/* In the box, after the person: "via" and the faces of those it went through. */
+/* In the box, after the person: "via" and the faces of those it went through, in rows when many. */
 .top .via {
   flex: 0 1 auto;
   display: flex;
   align-items: center;
   gap: 8px;
   min-width: 0;
-  max-width: 26%;
 }
 .via .ones {
   display: flex;
+  flex-wrap: wrap;
   gap: 2px;
-  overflow-x: auto;
 }
 .via .one {
   flex: none;
@@ -2583,17 +2630,10 @@ main.plugin .view {
   background: var(--accent-soft);
   color: var(--accent);
 }
-/* The row of faces, in the place of the prompt (as Why? takes it to send back). */
-.slot.prompt.passing {
-  flex-direction: row;
-  align-items: center;
-}
+/* The row of faces, in the place of the prompt (as Why? takes it to send back), under its caption. */
 .passrow {
-  flex: 1;
   min-width: 0;
   display: flex;
-  align-items: center;
-  gap: 12px;
 }
 .passrow .people {
   flex: 1;

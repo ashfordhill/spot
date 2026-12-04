@@ -86,7 +86,7 @@ svg.i.fill{fill:currentColor}
 .log .tool{color:var(--text-dim)}.log .tool::before{content:"› ";color:var(--line)}
 .log .me{align-self:flex-end;margin:6px 0;padding:6px 12px;border-radius:8px;background:var(--well);color:var(--ink);font:550 13px var(--font-body)}
 .log .ask{margin:8px 0;padding:10px 12px;border-radius:8px;background:var(--yellow);color:var(--ink);font:550 14px/1.4 var(--font-body);display:flex;gap:10px;align-items:center}
-.side{flex:none;width:290px;display:flex;flex-direction:column;gap:12px}
+.side{flex:none;width:clamp(290px,25cqi,360px);display:flex;flex-direction:column;gap:12px}
 .side .slot{font-size:14px;line-height:1.4}
 .proofrow{display:flex;align-items:center;gap:8px;font:800 12px var(--font-body);margin-top:8px}
 .say{display:flex;gap:10px;align-items:center}
@@ -286,45 +286,54 @@ svg.i.fill{fill:currentColor}
 
 /* Run receipt and outcome badge. */
 .receipt{position:relative;flex:none;width:100%;max-width:360px;color:var(--ink);align-self:center}
-.receipt .paper{display:flex;flex-direction:column;gap:6px;padding:14px 16px;background:var(--card);border:1px solid var(--line-dim);border-radius:10px;font:400 13px/1.45 var(--font-body)}
-.receipt .what{margin:0;font:650 15px/1.3 var(--font-title)}
-.receipt .when{color:color-mix(in srgb,var(--ink) 70%,var(--paper))}
+.receipt .paper{display:flex;flex-direction:column;gap:5px;padding:16px;background:var(--paper);border:1px solid var(--line-dim);border-radius:10px;font:500 13px/1.5 var(--font-body)}
+.receipt .what{margin:0;font:650 16px/1.25 var(--font-title)}
+.receipt .when{color:var(--text-dim);font-size:12px}
 .receipt .rule{margin:5px 0;border-top:1px solid var(--line-dim)}
 .receipt .line{display:flex;align-items:baseline;gap:6px;min-width:0;white-space:nowrap}
 .receipt .line .k{color:var(--text-dim);flex:none;display:inline-flex;align-items:center;gap:6px}
 .receipt .line .lead{flex:1;min-width:10px}
 .receipt .line .v{flex:none;max-width:62%;overflow:hidden;text-overflow:ellipsis;display:inline-flex;align-items:center}
 .receipt .line .i{width:16px;height:16px;align-self:center}
+.receipt .held{color:var(--success)}.receipt .unheld{color:var(--danger)}
 .receipt .handed .k{min-width:0;overflow:hidden}
 .receipt .handed .k span{overflow:hidden;text-overflow:ellipsis}
 .receipt .total{display:flex;align-items:center;gap:8px}
-.receipt .total .line{flex:1;font:650 16px var(--font-title)}
+.receipt .total .line{flex:1;font:650 15px var(--font-title)}
+.receipt .total .k{color:var(--text)}
 .receipt .write{display:flex;align-items:center;gap:8px;margin-top:4px}
-.receipt .write .in{flex:1;min-width:0;height:34px;padding:0 10px;border-radius:10px;background:var(--paper);border:2px solid var(--ink);font:600 14px var(--font-body);color:color-mix(in srgb,var(--ink) 60%,var(--paper));display:flex;align-items:center;box-sizing:border-box}
-.receipt .round.tiny{width:34px;height:34px;border-width:2px;box-shadow:var(--drop-small)}.receipt .round.tiny .i{width:18px;height:18px;stroke-width:3}
-.receipt .said{display:flex;align-items:flex-start;gap:8px;margin-top:4px;font:italic 600 14px/1.4 var(--font-body)}
+.receipt .write .in{flex:1;min-width:0;height:34px;padding:0 10px;border-radius:10px;background:var(--paper);border:1px solid var(--line-dim);font:450 14px var(--font-body);color:var(--text-dim);display:flex;align-items:center;box-sizing:border-box}
+.receipt .round.tiny{width:34px;height:34px;border:1px solid var(--line-dim)}.receipt .round.tiny .i{width:18px;height:18px}
+.receipt .round.tiny.dull{background:var(--well);color:var(--text-dim)}
+.receipt .said{display:flex;align-items:flex-start;gap:8px;margin-top:4px;font:450 14px/1.4 var(--font-body)}
+.receipt .said .sq.small{width:30px;height:30px;border:1px solid var(--line-dim);border-radius:8px;background:var(--card);display:grid;place-items:center;box-shadow:none}.receipt .said .sq.small .i{width:16px;height:16px}
 .receipt .said p{flex:1;margin:0}
-.receipt .by{margin-top:4px;font:550 13px var(--font-title);color:var(--text-dim)}
+.receipt .by{margin-top:6px;font:600 13px var(--font-body);color:var(--text-dim)}
 
 .stamp{flex:none;display:inline-grid;place-items:center;background:var(--mint);color:var(--success);border-radius:999px;padding:4px 8px;font:650 12px/1.2 var(--font-body);white-space:nowrap}
 .stamp.not{background:var(--red);color:var(--danger)}
 .stamp.small{font-size:11px}
 .checks{align-items:center}
 .checks .stamp{margin:0 0 0 auto}
-.side.room{padding-right:18px;margin-right:-18px}
 .card .tail{display:flex;align-items:center;gap:6px;min-width:0}
 .card .tail .facts{flex:1;min-width:0}
 .card .tail .stamp{margin:0 0 0 auto}
 
 /* added with pass it on (unit S13): the receiver passes a waiting task to someone else, by dragging its card onto a face in
    the bar or from the box; wherever a task's people show, the ones it went through show too */
-.face.mini{width:32px;height:32px;border-width:2px}.face.mini svg{width:21px;height:21px}
-.topbar .passto{grid-column:3;grid-row:1/span 2;justify-self:end;min-width:0;display:flex;align-items:center;gap:10px}
-.passto .word{flex:none;font:650 14px var(--font-title);color:var(--text-dim)}
-.passto .faces{min-width:0;height:48px;display:flex;align-items:center;gap:4px;overflow-x:auto;overflow-y:hidden;padding:0 4px}
-.passto .at{flex:none;width:44px;height:46px;display:grid;place-items:center}
+.face.mini{width:32px;height:32px}.face.mini svg{width:21px;height:21px}
+/* the bar as the app lays it out: the heading (name, count, description), then what follows it */
+.topbar.flexbar{display:flex;align-items:center;gap:12px 20px}
+.topbar.flexbar .heading-line{display:flex;align-items:center;gap:10px}
+.topbar.flexbar .subtitle{margin:6px 0 0;padding:0}
+/* while a card is dragged: right after the heading, "pass to" and the faces, each named under it */
+.topbar .passto{flex:1 1 0;min-width:0;margin-block:-8px;display:flex;align-items:center;gap:10px}
+.passto .word{flex:none;font:650 13px var(--font-body);color:var(--text-dim)}
+.passto .faces{min-width:0;height:76px;display:flex;align-items:center;gap:4px;overflow-x:auto;overflow-y:hidden;padding:0 4px}
+.passto .at{flex:none;width:64px;height:64px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
+.passto .at .name{max-width:100%;font:600 11px/1.2 var(--font-body);color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .passto .face{transition:width 80ms,height 80ms}
-.passto .at.over .face{width:40px;height:40px;box-shadow:0 0 0 3px var(--accent-soft)}.passto .at.over .face svg{width:26px;height:26px}
+.passto .at.over .face{width:40px;height:40px;outline:2px solid var(--line);outline-offset:2px}.passto .at.over .face svg{width:26px;height:26px}.passto .at.over .name{color:var(--accent)}
 .task.card.lifted{--under:var(--card-dim);background:var(--card-dim)}
 .cursor{position:absolute;width:20px;height:26px;pointer-events:none}
 .who{position:relative}
@@ -332,13 +341,27 @@ svg.i.fill{fill:currentColor}
 .passed{flex:none;display:inline-grid;place-items:center;color:var(--ink)}.passed .i{width:16px;height:16px}
 .round.paper{background:var(--paper)}
 .round.down,.round[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent)}
-.slot.prompt.passing,.slot.passing{min-height:170px;display:flex;align-items:center;box-sizing:border-box}
-.passrow{flex:1;display:flex;align-items:center;gap:12px}
+.slot.prompt.passing,.slot.passing{min-height:170px;box-sizing:border-box}
+.passrow{display:flex}
 .passrow .people{flex:1}
-.top .via{flex:none;display:flex;align-items:center;gap:8px;align-self:flex-start;margin-top:12px}
-.via .ones{display:flex;gap:2px}
+/* the box's top: the person and those it went through stay together, under a long title */
+.box .top{flex-wrap:wrap;row-gap:10px}
+.box .top h2{flex:1 1 260px}
+.box .top .whom{flex:0 1 auto;min-width:0;max-width:100%;margin-left:auto;display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:8px 12px}
+.top .via{flex:0 1 auto;display:flex;align-items:center;gap:8px;min-width:0}
+.via .ones{display:flex;flex-wrap:wrap;gap:2px}
 .card .one .passed{margin-left:-4px}
 .card.strip .person .passed .i{width:16px;height:16px}
+/* added with the review of S12 and S13 (unit S14): a question for the owner, the Done stamp. A is the
+   badge as the app has it; B, drawn here only, is a rubber stamp in the redesign's own green and
+   type, larger, turned a few degrees, its outline doubled. */
+.qframe{width:860px;margin:0 auto;padding:28px;border:1px solid var(--line-dim);border-radius:14px;background:var(--desk);display:flex;align-items:flex-start;gap:28px;box-sizing:border-box}
+.qframe .lane{flex:none;width:340px}
+.qframe .receipt{flex:none;width:360px;align-self:flex-start}
+.stamp-b{flex:none;display:inline-grid;place-items:center;padding:2px 9px;border:2px solid var(--success);border-radius:7px;background:var(--mint);color:var(--success);font:800 12px/1.2 var(--font-title);letter-spacing:.14em;text-transform:uppercase;white-space:nowrap;transform:rotate(-8deg);box-shadow:inset 0 0 0 2px var(--mint),inset 0 0 0 3px var(--success)}
+.stamp-b.large{padding:5px 16px;border-width:3px;border-radius:10px;font-size:26px;box-shadow:inset 0 0 0 3px var(--mint),inset 0 0 0 5px var(--success)}
+.card .tail .stamp-b{margin:0 2px 0 auto}
+.receipt .total .stamp-b.large{margin:6px 0 6px 4px}
 @container screen (width < 960px) {
   .runview{overflow:auto;padding:20px}
   .runview .bar{flex-wrap:wrap}
@@ -963,7 +986,7 @@ svg.i.fill{fill:currentColor}
         <div>The notes are written: 9 features and 14 fixes. The upgrade guide is not mine to write.</div>
         <div class="note">Handed back: release-notes.md.</div>
       </div>
-      <div class="side room">
+      <div class="side">
         <div class="slot"><div class="cap">The Definition of Done</div>The release notes for 3.1 are handed back as a file.
           <div class="proofrow"><span class="state mini ok"><svg class="i"><use href="#clip"/></svg></span></div>
         </div>
@@ -980,11 +1003,11 @@ svg.i.fill{fill:currentColor}
           <div class="line"><span class="k">Tokens in</span><span class="lead"></span><span class="v">48,210</span></div>
           <div class="line"><span class="k">Tokens out</span><span class="lead"></span><span class="v">2,115</span></div>
           <div class="rule"></div>
-          <div class="line"><span class="k"><svg class="i"><use href="#clip"/></svg>file</span><span class="lead"></span><span class="v"><svg class="i"><use href="#check"/></svg></span></div>
+          <div class="line"><span class="k"><svg class="i"><use href="#clip"/></svg>file</span><span class="lead"></span><span class="v held"><svg class="i"><use href="#check"/></svg></span></div>
           <div class="line handed"><span class="k"><svg class="i"><use href="#clip"/></svg><span>release-notes.md</span></span></div>
           <div class="rule"></div>
           <div class="total"><div class="line"><span class="k">Cost</span><span class="lead"></span><span class="v">$0.06</span></div><span class="stamp">Done</span></div>
-          <div class="write"><span class="in">A line for Mo</span><span class="round go sticker press tiny" title="Save note" aria-label="Save note"><svg class="i"><use href="#up"/></svg></span></div>
+          <div class="write"><span class="in">A line for Mo</span><span class="round tiny dull" title="Save the note" aria-label="Save the note"><svg class="i"><use href="#up"/></svg></span></div>
         </div></div>
       </div>
     </div>
@@ -1004,7 +1027,7 @@ svg.i.fill{fill:currentColor}
   <div class="main wide"><div class="page board"><header class="topbar"><h1>Sent</h1><p class="subtitle">Track the tasks you’ve sent to your team.</p><div class="tools"><div class="views"><span class="view on" title="Large" aria-label="Large"><svg class="i"><use href="#v-large"/></svg></span><span class="view" title="Thumbnails" aria-label="Thumbnails"><svg class="i"><use href="#v-thumbs"/></svg></span><span class="view" title="List" aria-label="List"><svg class="i"><use href="#v-list"/></svg></span></div><span class="send sticker press"><svg class="i"><use href="#plus"/></svg>Send a task</span></div></header><div class="lanes" style="--n:4"><section class="lane"><div class="head" style="--status:var(--warning)">Sent back</div><div class="none">No tasks</div></section><section class="lane"><div class="head" style="--status:var(--text-dim)"><span class="mark"></span>Waiting</div><div class="none">No tasks</div></section><section class="lane"><div class="head" style="--status:var(--accent)"><span class="mark"></span>Running</div><div class="none">No tasks</div></section><section class="lane"><div class="head" style="--status:var(--success)"><span class="mark"></span>Finished<span class="count">1</span></div><div class="cards"><div class="card large sticker press"><div class="one"><div class="state bad"><svg class="i"><use href="#warn"/></svg></div><span class="title">Speed up the search page</span><div class="face small" style="background:var(--lilac)"><svg><use href="#f1"/></svg></div></div><div class="two">The tests cannot pass: the index is rebuilt on every request.</div><div class="facts"><span class="fact name">Bob</span><span class="fact">$0.40</span><span class="fact">1 h</span></div></div></div></section></div></div></div>
   <div class="shade"></div>
   <div class="box sticker">
-    <div class="top"><h2>Speed up the search page</h2><span class="from">to</span><div class="who"><div class="face" style="background:var(--lilac)"><svg><use href="#f1"/></svg></div>Bob</div></div>
+    <div class="top"><h2>Speed up the search page</h2><div class="whom"><span class="from">to</span><div class="who"><div class="face" style="background:var(--lilac)"><svg><use href="#f1"/></svg></div>Bob</div></div></div>
     <div class="middle">
       <div class="slot"><div class="cap">The Definition of Done</div>The search page loads in under a second, even with a cold index.<div class="proofs"><span class="chip sky"><svg class="i"><use href="#pr"/></svg>open</span></div></div>
       <div class="slot"><div class="cap">Prompt</div>The search page is slow when the index is cold. Make it load in under a second.</div>
@@ -1020,7 +1043,7 @@ svg.i.fill{fill:currentColor}
           <div class="line"><span class="k">Tokens in</span><span class="lead"></span><span class="v">112,804</span></div>
           <div class="line"><span class="k">Tokens out</span><span class="lead"></span><span class="v">6,920</span></div>
           <div class="rule"></div>
-          <div class="line"><span class="k"><svg class="i"><use href="#pr"/></svg>pull request open</span><span class="lead"></span><span class="v"><svg class="i"><use href="#x"/></svg></span></div>
+          <div class="line"><span class="k"><svg class="i"><use href="#pr"/></svg>pull request open</span><span class="lead"></span><span class="v unheld"><svg class="i"><use href="#x"/></svg></span></div>
           <div class="rule"></div>
           <div class="total"><div class="line"><span class="k">Cost</span><span class="lead"></span><span class="v">$0.40</span></div></div>
           <span class="by">from Bob</span>
@@ -1058,7 +1081,7 @@ svg.i.fill{fill:currentColor}
         <div>The pull request is open: github.com/shop/billing/pull/212</div>
         <div class="note">Waiting for a proof: a merged pull request.</div>
       </div>
-      <div class="side room">
+      <div class="side">
         <div class="slot"><div class="cap">The Definition of Done</div>No flag has its old name; the pull request is merged and the docs page is linked.
           <div class="proofrow"><span class="state mini wait"><svg class="i"><use href="#merge"/></svg></span>merged</div>
           <div class="proofrow"><span class="state mini ok"><svg class="i"><use href="#link"/></svg></span></div>
@@ -1094,8 +1117,8 @@ svg.i.fill{fill:currentColor}
     <div class="tile sticker press" title="Sent" aria-label="Sent"><svg><use href="#r-sent"/></svg><span>Sent</span></div>
     <div class="tile sticker press quiet" title="Settings" aria-label="Settings"><svg><use href="#r-set"/></svg><span>Settings</span></div>
   </nav>
-  <div class="main wide"><div class="page inbox"><header class="topbar"><h1>Inbox</h1><p class="subtitle">Review tasks sent to your agent.</p><span class="pill" title="3 waiting">3</span><div class="passto"><span class="word">pass to</span><div class="faces"><span class="at over" title="Bob"><div class="face mini" style="background:var(--lilac)"><svg><use href="#f1"/></svg></div></span><span class="at" title="Mo"><div class="face mini" style="background:var(--pink)"><svg><use href="#f3"/></svg></div></span></div></div></header><div class="panel"><div class="queue-head"><span>Task</span><span>From</span><span>Received</span></div><div class="task two-lines card sticker press"><div class="queue-task"><span class="state paper"><svg class="i"><use href="#edit"/></svg></span><div class="lines"><h3>Fix the flaky checkout test</h3><div class="sub"><span class="two">The checkout test passes 50 runs in a row and a pull request is open.</span></div><div class="sub details"><span class="chip sky"><svg class="i"><use href="#pr"/></svg>open</span><span class="clip"><svg class="i"><use href="#clip"/></svg>1</span></div></div></div><div class="who"><div class="face" style="background:var(--lilac)"><svg><use href="#f1"/></svg></div>Bob</div><div class="queue-time">12 min<svg class="i"><use href="#chevron"/></svg></div></div><div class="task two-lines card sticker lifted"><div class="queue-task"><span class="state paper"><svg class="i"><use href="#edit"/></svg></span><div class="lines"><h3>Write the migration for orders</h3><div class="sub"><span class="two">The migration runs up and down on a copy of production data.</span></div><div class="sub details"></div></div></div><div class="who"><div class="face" style="background:var(--yellow)"><svg><use href="#f2"/></svg></div>Priya</div><div class="queue-time">8 min<svg class="i"><use href="#chevron"/></svg></div></div><div class="task two-lines card sticker press"><div class="queue-task"><span class="state paper"><svg class="i"><use href="#edit"/></svg></span><div class="lines"><h3>Bump the SDK to 4.2</h3><div class="sub"><span class="two">Everything builds and the changelog has a line.</span></div><div class="sub details"><span class="chip sky"><svg class="i"><use href="#merge"/></svg>merged</span></div></div></div><div class="who"><div class="face" style="background:var(--pink)"><svg><use href="#f3"/></svg></div>Mo<span class="passed" title="Passed on by Priya"><svg class="i"><use href="#fwd"/></svg></span></div><div class="queue-time">now<svg class="i"><use href="#chevron"/></svg></div></div></div></div></div>
-  <svg class="cursor" style="right:38px;top:45px"><use href="#arrow-cursor"/></svg>
+  <div class="main wide"><div class="page inbox"><header class="topbar flexbar"><div class="heading"><div class="heading-line"><h1>Inbox</h1><span class="pill" title="3 waiting">3</span></div><p class="subtitle">Review tasks sent to your agent.</p></div><div class="passto"><span class="word">pass to</span><div class="faces"><span class="at over" title="Bob"><div class="face mini" style="background:var(--lilac)"><svg><use href="#f1"/></svg></div><span class="name">Bob</span></span><span class="at" title="Mo"><div class="face mini" style="background:var(--pink)"><svg><use href="#f3"/></svg></div><span class="name">Mo</span></span><span class="at" title="Lady Allady"><div class="face mini" style="background:var(--yellow)"><svg><use href="#f2"/></svg></div><span class="name">Lady Allady</span></span></div></div></header><div class="panel"><div class="queue-head"><span>Task</span><span>From</span><span>Received</span></div><div class="task two-lines card sticker press"><div class="queue-task"><span class="state paper"><svg class="i"><use href="#edit"/></svg></span><div class="lines"><h3>Fix the flaky checkout test</h3><div class="sub"><span class="two">The checkout test passes 50 runs in a row and a pull request is open.</span></div><div class="sub details"><span class="chip sky"><svg class="i"><use href="#pr"/></svg>open</span><span class="clip"><svg class="i"><use href="#clip"/></svg>1</span></div></div></div><div class="who"><div class="face" style="background:var(--lilac)"><svg><use href="#f1"/></svg></div>Bob</div><div class="queue-time">12 min<svg class="i"><use href="#chevron"/></svg></div></div><div class="task two-lines card sticker lifted"><div class="queue-task"><span class="state paper"><svg class="i"><use href="#edit"/></svg></span><div class="lines"><h3>Write the migration for orders</h3><div class="sub"><span class="two">The migration runs up and down on a copy of production data.</span></div><div class="sub details"></div></div></div><div class="who"><div class="face" style="background:var(--yellow)"><svg><use href="#f2"/></svg></div>Priya</div><div class="queue-time">8 min<svg class="i"><use href="#chevron"/></svg></div></div><div class="task two-lines card sticker press"><div class="queue-task"><span class="state paper"><svg class="i"><use href="#edit"/></svg></span><div class="lines"><h3>Bump the SDK to 4.2</h3><div class="sub"><span class="two">Everything builds and the changelog has a line.</span></div><div class="sub details"><span class="chip sky"><svg class="i"><use href="#merge"/></svg>merged</span></div></div></div><div class="who"><div class="face" style="background:var(--pink)"><svg><use href="#f3"/></svg></div><span class="passed" title="Passed on by Priya"><svg class="i"><use href="#fwd"/></svg></span>Mo</div><div class="queue-time">now<svg class="i"><use href="#chevron"/></svg></div></div></div></div></div>
+  <svg class="cursor" style="left:606px;top:50px"><use href="#arrow-cursor"/></svg>
 </div>
 
 <!-- ───────────── 34 · The task box with the pass row ───────────── -->
@@ -1111,10 +1134,10 @@ svg.i.fill{fill:currentColor}
   <div class="main wide"><div class="page inbox"><header class="topbar"><h1>Inbox</h1><p class="subtitle">Review tasks sent to your agent.</p><span class="pill">3</span></header><div class="panel"><div class="queue-head"><span>Task</span><span>From</span><span>Received</span></div><div class="task two-lines card sticker"></div><div class="task two-lines card sticker"></div><div class="task two-lines card sticker"></div></div></div></div>
   <div class="shade"></div>
   <div class="box sticker">
-    <div class="top"><h2>Bump the SDK to 4.2</h2><span class="from">from</span><div class="who"><div class="face" style="background:var(--pink)"><svg><use href="#f3"/></svg></div>Mo</div><div class="via"><span class="from">via</span><span class="ones"><span title="Priya"><div class="face mini" style="background:var(--yellow)"><svg><use href="#f2"/></svg></div></span></span></div></div>
+    <div class="top"><h2>Bump the SDK to 4.2</h2><div class="whom"><span class="from">from</span><div class="who"><div class="face" style="background:var(--pink)"><svg><use href="#f3"/></svg></div>Mo</div><div class="via"><span class="from">via</span><span class="ones"><span title="Priya"><div class="face mini" style="background:var(--yellow)"><svg><use href="#f2"/></svg></div></span></span></div></div></div>
     <div class="middle">
       <div class="slot"><div class="cap">The Definition of Done</div>Everything builds and the changelog has a line.<div class="proofs"><span class="chip sky"><svg class="i"><use href="#merge"/></svg>merged</span></div></div>
-      <div class="slot passing"><div class="passrow"><span class="from">pass to</span><div class="people"><div class="pick press"><div class="face" style="background:var(--lilac)"><svg><use href="#f1"/></svg></div>Bob</div><div class="pick press"><div class="face" style="background:var(--yellow)"><svg><use href="#f2"/></svg></div>Priya</div></div></div></div>
+      <div class="slot passing"><div class="cap">Pass to</div><div class="passrow"><div class="people"><div class="pick press"><div class="face" style="background:var(--lilac)"><svg><use href="#f1"/></svg></div>Bob</div><div class="pick press"><div class="face" style="background:var(--yellow)"><svg><use href="#f2"/></svg></div>Priya</div></div></div></div>
     </div>
     <div class="acts">
       <div class="round no sticker press" title="Send back" aria-label="Send back"><svg class="i"><use href="#x"/></svg></div>
@@ -1152,13 +1175,60 @@ svg.i.fill{fill:currentColor}
   <div class="main wide"><div class="page board"><header class="topbar"><h1>Sent</h1><p class="subtitle">Track the tasks you’ve sent to your team.</p><div class="tools"><div class="views"><span class="view on" title="Large" aria-label="Large"><svg class="i"><use href="#v-large"/></svg></span><span class="view" title="Thumbnails" aria-label="Thumbnails"><svg class="i"><use href="#v-thumbs"/></svg></span><span class="view" title="List" aria-label="List"><svg class="i"><use href="#v-list"/></svg></span></div><span class="send sticker press"><svg class="i"><use href="#plus"/></svg>Send a task</span></div></header><div class="lanes" style="--n:4"><section class="lane"><div class="head" style="--status:var(--warning)"><span class="mark"></span>Sent back<span class="count">1</span></div><div class="cards"><div class="card large sticker press"><div class="one"><div class="state bad"><svg class="i"><use href="#back"/></svg></div><span class="title">Audit the S3 bucket rules</span><div class="face small" style="background:var(--lilac)"><svg><use href="#f1"/></svg></div></div><div class="two">Which bucket? There are three.</div><div class="facts"><span class="fact name">Bob</span><span class="fact">4 min</span></div></div></div></section><section class="lane"><div class="head" style="--status:var(--text-dim)"><span class="mark"></span>Waiting<span class="count">1</span></div><div class="cards"><div class="card large sticker press"><div class="one"><div class="state wait"><svg class="i"><use href="#glass"/></svg></div><span class="title">Rewrite the importer in Go</span><div class="face small" style="background:var(--yellow)"><svg><use href="#f2"/></svg></div></div><div class="two">The importer is written in Go and reads every file the old one read.</div><div class="facts"><span class="fact name">Priya</span><span class="fact">6 min</span></div></div></div></section><section class="lane"><div class="head" style="--status:var(--accent)"><span class="mark"></span>Running<span class="count">1</span></div><div class="cards"><div class="card large sticker press"><div class="one"><div class="state going"><span class="dots"><b></b><b></b><b></b></span></div><span class="title">Make every route under /feed answer in 200 ms</span><div class="face small" style="background:var(--lilac)"><svg><use href="#f1"/></svg></div></div><div class="two">Every route under /feed answers in 200 ms at the 95th percentile.</div><div class="facts"><span class="fact name">Bob</span><span class="fact">$0.12</span><span class="fact">5 min</span></div></div></div></section><section class="lane"><div class="head" style="--status:var(--success)"><span class="mark"></span>Finished<span class="count">2</span></div><div class="cards"><div class="card large sticker press"><div class="one"><div class="state bad"><svg class="i"><use href="#warn"/></svg></div><span class="title">Speed up the search page</span><div class="face small" style="background:var(--lilac)"><svg><use href="#f1"/></svg></div></div><div class="two">The tests cannot pass.</div><div class="facts"><span class="fact name">Bob</span><span class="fact">$0.40</span><span class="fact">1 h</span></div></div><div class="card large sticker press over"><div class="one"><div class="state ok"><svg class="i"><use href="#check"/></svg></div><span class="title">Bump the node image to 24</span><div class="face small" style="background:var(--lilac)"><svg><use href="#f1"/></svg></div></div><div class="two">The image is on node 24 and the build is green.</div><div class="facts"><span class="fact name">Bob</span><span class="fact">$0.18</span><span class="fact">2 h</span></div></div></div></section></div></div></div>
   <div class="shade"></div>
   <div class="box sticker">
-    <div class="top"><h2>Rewrite the importer in Go</h2><span class="from">to</span><div class="who"><div class="face" style="background:var(--lilac)"><svg><use href="#f1"/></svg></div>Bob</div><div class="via"><span class="from">via</span><span class="ones"><span title="Priya"><div class="face mini" style="background:var(--yellow)"><svg><use href="#f2"/></svg></div></span></span></div></div>
+    <div class="top"><h2>Rewrite the importer in Go</h2><div class="whom"><span class="from">to</span><div class="who"><div class="face" style="background:var(--lilac)"><svg><use href="#f1"/></svg></div>Bob</div><div class="via"><span class="from">via</span><span class="ones"><span title="Priya"><div class="face mini" style="background:var(--yellow)"><svg><use href="#f2"/></svg></div></span></span></div></div></div>
     <div class="middle">
       <div class="slot"><div class="cap">The Definition of Done</div>The importer is written in Go and reads every file the old one read.<div class="proofs"><span class="chip sky"><svg class="i"><use href="#pr"/></svg>open</span></div></div>
       <div class="slot"><div class="cap">Prompt</div>The importer in tools/import is slow and hard to change. Rewrite it in Go with the same flags.</div>
     </div>
     <div class="acts"><div class="round no sticker press" title="Withdraw task" aria-label="Withdraw task"><svg class="i"><use href="#trash"/></svg></div><div class="mid"></div></div>
   </div>
+</div>
+
+<!-- ───────────── 37 and 38 · A question for the owner: the Done stamp (unit S14) ───────────── -->
+<div class="label">37 · Question (docs/plan/look-questions.md) · A: the Done badge as it is, on a done card and on the receipt</div>
+<div class="qframe" id="question-stamp-a"><section class="lane"><div class="head" style="--status:var(--success)"><span class="mark"></span>Finished<span class="count">1</span></div><div class="cards"><div class="card large sticker press over"><div class="one"><div class="state ok"><svg class="i"><use href="#check"/></svg></div><span class="title">Write the release notes for 3.1</span><div class="face small" style="background:var(--pink)"><svg><use href="#f3"/></svg></div></div><div class="two">The notes for 3.1 are in release-notes.md, handed back.</div><div class="tail"><div class="facts"><span class="fact name">Mo</span><span class="fact name">Claude Code</span><span class="fact">$0.06</span><span class="fact">2 min</span></div><span class="stamp small">Done</span></div></div></div></section>
+  <div class="receipt"><div class="paper">
+          <p class="what">Write the release notes for 3.1</p>
+          <div class="when">3 Dec 2026, 14:05</div>
+          <div class="rule"></div>
+          <div class="line"><span class="k">Agent</span><span class="lead"></span><span class="v">Claude Code</span></div>
+          <div class="line"><span class="k">Model</span><span class="lead"></span><span class="v">haiku</span></div>
+          <div class="line"><span class="k">Worked</span><span class="lead"></span><span class="v">1 min 12 s</span></div>
+          <div class="line"><span class="k">Start to end</span><span class="lead"></span><span class="v">14 min</span></div>
+          <div class="line"><span class="k">Turns</span><span class="lead"></span><span class="v">3</span></div>
+          <div class="line"><span class="k">Tokens in</span><span class="lead"></span><span class="v">48,210</span></div>
+          <div class="line"><span class="k">Tokens out</span><span class="lead"></span><span class="v">2,115</span></div>
+          <div class="rule"></div>
+          <div class="line"><span class="k"><svg class="i"><use href="#clip"/></svg>file</span><span class="lead"></span><span class="v held"><svg class="i"><use href="#check"/></svg></span></div>
+          <div class="line handed"><span class="k"><svg class="i"><use href="#clip"/></svg><span>release-notes.md</span></span></div>
+          <div class="rule"></div>
+          <div class="total"><div class="line"><span class="k">Cost</span><span class="lead"></span><span class="v">$0.06</span></div><span class="stamp">Done</span></div>
+          <span class="by">from Ash</span>
+          <div class="said"><p>Notes are in the file. The upgrade guide still needs a human.</p></div>
+        </div></div>
+</div>
+
+<div class="label">38 · Question (docs/plan/look-questions.md) · B: a Done stamp, larger and turned, in the redesign's green (drawn in the mock only)</div>
+<div class="qframe" id="question-stamp-b"><section class="lane"><div class="head" style="--status:var(--success)"><span class="mark"></span>Finished<span class="count">1</span></div><div class="cards"><div class="card large sticker press over"><div class="one"><div class="state ok"><svg class="i"><use href="#check"/></svg></div><span class="title">Write the release notes for 3.1</span><div class="face small" style="background:var(--pink)"><svg><use href="#f3"/></svg></div></div><div class="two">The notes for 3.1 are in release-notes.md, handed back.</div><div class="tail"><div class="facts"><span class="fact name">Mo</span><span class="fact name">Claude Code</span><span class="fact">$0.06</span><span class="fact">2 min</span></div><span class="stamp-b small">Done</span></div></div></div></section>
+  <div class="receipt"><div class="paper">
+          <p class="what">Write the release notes for 3.1</p>
+          <div class="when">3 Dec 2026, 14:05</div>
+          <div class="rule"></div>
+          <div class="line"><span class="k">Agent</span><span class="lead"></span><span class="v">Claude Code</span></div>
+          <div class="line"><span class="k">Model</span><span class="lead"></span><span class="v">haiku</span></div>
+          <div class="line"><span class="k">Worked</span><span class="lead"></span><span class="v">1 min 12 s</span></div>
+          <div class="line"><span class="k">Start to end</span><span class="lead"></span><span class="v">14 min</span></div>
+          <div class="line"><span class="k">Turns</span><span class="lead"></span><span class="v">3</span></div>
+          <div class="line"><span class="k">Tokens in</span><span class="lead"></span><span class="v">48,210</span></div>
+          <div class="line"><span class="k">Tokens out</span><span class="lead"></span><span class="v">2,115</span></div>
+          <div class="rule"></div>
+          <div class="line"><span class="k"><svg class="i"><use href="#clip"/></svg>file</span><span class="lead"></span><span class="v held"><svg class="i"><use href="#check"/></svg></span></div>
+          <div class="line handed"><span class="k"><svg class="i"><use href="#clip"/></svg><span>release-notes.md</span></span></div>
+          <div class="rule"></div>
+          <div class="total"><div class="line"><span class="k">Cost</span><span class="lead"></span><span class="v">$0.06</span></div><span class="stamp-b large">Done</span></div>
+          <span class="by">from Ash</span>
+          <div class="said"><p>Notes are in the file. The upgrade guide still needs a human.</p></div>
+        </div></div>
 </div>
 
 </body>

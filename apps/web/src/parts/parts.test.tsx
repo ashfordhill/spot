@@ -33,6 +33,9 @@ describe("the cost", () => {
   it("is dollars to two places when above zero, and nothing otherwise", () => {
     expect(dollars(0.4211)).toBe("$0.42");
     expect(dollars(0.005)).toBe("$0.01");
+    // A real cost under half a cent (Claude Code with haiku: $0.0034) is not "$0.00".
+    expect(dollars(0.0034)).toBe("<$0.01");
+    expect(dollars(0.0049)).toBe("<$0.01");
     expect(dollars(12)).toBe("$12.00");
     expect(dollars(0)).toBeNull();
     expect(dollars(null)).toBeNull();

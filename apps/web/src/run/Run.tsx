@@ -23,6 +23,7 @@ import {
 import { memo, type ReactNode, useEffect, useState } from "react";
 import { api } from "../api.ts";
 import { useAgentNames } from "../parts/agents.ts";
+import { money } from "../parts/ago.ts";
 import { Chip } from "../parts/Chip.tsx";
 import { Face } from "../parts/Face.tsx";
 import { I } from "../parts/Icon.tsx";
@@ -377,9 +378,9 @@ export function RunScreen({ id }: { id: string }) {
             <span>{run.model ?? run.agent}</span>
           </Chip>
           {run.costUsd !== null && (
-            <Chip tone="mint" label={`Cost: $${run.costUsd.toFixed(2)}`}>
+            <Chip tone="mint" label={`Cost: ${money(run.costUsd)}`}>
               <I of={IconCoin} />
-              <span>${run.costUsd.toFixed(2)}</span>
+              <span>{money(run.costUsd)}</span>
             </Chip>
           )}
           {sender && <Face avatar={sender.avatar} small />}

@@ -449,8 +449,12 @@ opens the task box. The empty queue says "No tasks" and "Tasks sent to you land 
 **Passing a task on** (S13, the mock's screens 33 to 36). An inbox card can be picked up with the
 mouse (HTML drag and drop; the cursor stays the arrow) when anyone may get it: everyone on the hub
 but me and the task's sender, in the order the new-task box lists people. While it is dragged the
-card uses a muted fill and the header shows "pass to" alongside the target faces. Each target
-has its name as `title`. The face under the card grows and gains a focus ring. Dropping it there passes the task;
+card uses a muted fill and the header shows, right after the screen's name (the nearest the header
+comes to the cards), "pass to" and the target faces, each with its name under it (a `title` does
+not show while something is dragged) and as its `title`. The face under the card grows and gains
+the focus ring, its name in indigo. The row never makes the header taller, so nothing under the
+pointer moves; in the compact layout it covers the header's name while the card is held (S14).
+Dropping it there passes the task;
 anywhere else does nothing. More faces than fit scroll sideways inside the bar; the card held within
 40px of either end of the row scrolls it. The faces go when the drag ends, or when the card's task
 leaves the inbox meanwhile. The card leaves at once; a pass the hub refuses puts it back, and its
@@ -481,12 +485,13 @@ Pressing the shade or Escape closes the dialog. One component serves four uses:
   arrow that is dull until a reason is written; ✕ again goes back.
 - Pass it on (S13): beside ✕ a neutral button of the same size, `IconArrowForwardUp`,
   "Pass it on" (shown only when anyone may get it). Pressed, it stays pressed in and the slot under
-  The Definition of Done (the prompt's, the size it has) holds "pass to" and the
+  The Definition of Done (the prompt's, the size it has) holds the caption "Pass to" and the
   faces as the new-task box has them, each with its name under it; pressing one passes the task and
   closes the box. Pressing the button again puts the row away. ✕ and ↪ each put the other's slot
   away; ▶ runs as before.
-- Via (S13): in every use with a task, after the person, "via" in the hand style and the small faces
-  (32px) of the people in `via`, in order, each with its name as `title`.
+- Via (S13): in every use with a task, after the person, "via" and the small faces (32px) of the
+  people in `via`, in order, each with its name as `title`. The person and "via" stay together:
+  beside the title while both fit, else on a line of their own under it, at the right (S14).
 - The ask panel: a second box attached to the right edge of the task box, 360px wide, a well with
   the transcript and a field at the bottom. Each agent answer has a small "use" arrow that puts
   that answer into the prompt slot.
@@ -535,7 +540,8 @@ to two places; left out when the agent gives no cost), the sender's face, stop (
 stopped). The white log follows the bottom unless the person has scrolled up. The text uses plain
 agent lines, muted tool lines with a `›`, neutral user bubbles, tinted question panels, italic
 notes and red errors. In `needs-permission` a tinted panel lists what was refused with ✓ (allow) and ✕
-(refuse) buttons. On the right: The Definition of Done with one row for each proof (yellow tile
+(refuse) buttons. On the right, in a column as wide as the receipt (360px) where the window has
+room (290px at least; it scrolls when it holds more than fits): The Definition of Done with one row for each proof (yellow tile
 while missing, mint when met; a met pull request or link opens in a new tab; "check again" and
 "done by hand" as icon buttons while in `needs-proof`, with the Not done badge beside them), then the prompt that was run, then the receipt once the run has ended (S12, below),
 then the summary when done. While the run is going nothing more shows: the chips at the top say
@@ -546,7 +552,9 @@ line); it is hidden on a `done` run.
 appears to the receiver under the Prompt section and to the sender in the task box. Its white
 card has light dividers and aligned labels and values. It shows the title, completion time,
 agent and model when given, elapsed work and total time, turns, token totals, proof results,
-handed-back files and cost. Proof or file sections appear when there is something to show.
+handed-back files and cost. Proof or file sections appear when there is something to show. A time
+under a second reads "<1 s"; a cost above zero that two places would show as "$0.00" reads
+"<$0.01", here, on the cards and on the run's cost chip (S14).
 Each handed-back file opens from its receipt row. The receiver can leave or edit a note for the
 sender. The sender sees that note under the receiver's name.
 

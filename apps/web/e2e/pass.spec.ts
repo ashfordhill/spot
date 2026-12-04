@@ -71,6 +71,10 @@ test("a card dragged onto Bob's face in the bar is passed to Bob", async () => {
   await expect(passto.locator(".word")).toHaveText("pass to");
   await expect(passto.locator(".at")).toHaveCount(1);
   const bobFace = passto.locator('.at[title="Bob"]');
+  // Named under the face (a title does not show mid-drag); the bar keeps its height, so the cards
+  // under the pointer do not move.
+  await expect(bobFace.locator(".name")).toHaveText("Bob");
+  expect((await lifted.boundingBox())?.y).toBe(from.y);
   const at = await bobFace.boundingBox();
   if (!at) throw new Error("no face");
   await ash.mouse.move(at.x + at.width / 2, at.y + at.height / 2, { steps: 12 });
@@ -101,7 +105,7 @@ test("the box's button passes one on: Bob passes it back to Ash", async () => {
   const title = "Pass the migration on";
   const box = bob.getByRole("dialog", { name: title });
   await box.getByRole("button", { name: "Pass it on" }).click();
-  await expect(box.locator(".passrow .from")).toHaveText("pass to");
+  await expect(box.locator(".slot.passing > .cap")).toHaveText("Pass to");
   // Everyone but Bob and Cleo, the sender: Ash may get it again.
   await expect(box.locator(".passrow .pick")).toHaveCount(1);
   await box.getByRole("button", { name: "Pass it to Ash" }).click();

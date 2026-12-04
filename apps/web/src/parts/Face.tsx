@@ -19,14 +19,17 @@ export function Face({ avatar, mini = false, small = false, large = false }: Fac
   );
 }
 
-/** A face with the name under it; `children` (the small forward arrow) sit after the face. */
+/**
+ * A face with the name beside it; `children` (the small forward arrow) sit right after the face,
+ * before the name, so a name on two lines never pushes them away.
+ */
 export function Who({ person, children }: { person: Person | null; children?: ReactNode }) {
   if (!person) return <span className="who" />;
   return (
     <span className="who">
       <Face avatar={person.avatar} />
-      <span className="name">{person.name}</span>
       {children}
+      <span className="name">{person.name}</span>
     </span>
   );
 }
