@@ -6,16 +6,20 @@ import {
   type ActionInput,
   allowed,
   apply,
+  DoneByHandBody,
   defaultAvatar,
+  doneRefusal,
   type FileRef,
   FinishBody,
   handedBackIds,
   JoinBody,
   NoteBody,
+  ownTask,
   PassBody,
   PatchMeBody,
   type Person,
   ProgressBody,
+  type Proof,
   passRefusal,
   RejectBody,
   ReviseBody,
@@ -203,6 +207,9 @@ export async function buildHub(options: HubOptions): Promise<FastifyInstance> {
     const body = parse(SendBody, request.body);
     const me = request.me;
     if (!store.person(body.to)) throw new HttpError(400, "There is nobody with that id here.");
+    // The Definition of Done may be left empty only on a task to myself (unit S19).
+    const refused = doneRefusal(body, "send", me.id, body.to);
+    if (refused) throw new HttpError(400, refused);
     const files = uploadedBy(me.id, body.fileIds);
     const input = { id: randomUUID(), ...body, files };
     return save(apply(null, me.id, "send", input, now()));
@@ -216,20 +223,26 @@ export async function buildHub(options: HubOptions): Promise<FastifyInstance> {
   const move =
     <A extends Exclude<Action, "send">>(
       action: A,
-      read: (request: FastifyRequest<WithId>) => ActionInput[A],
+      read: (request: FastifyRequest<WithId>, task: Task) => ActionInput[A],
     ) =>
     async (request: FastifyRequest<WithId>): Promise<Task> => {
       const task = taskOf(request, request.params.id);
+      if (action === "reject" && ownTask(task)) {
+        throw new HttpError(403, "A task of your own is not sent back: remove it instead.");
+      }
       if (!allowed(task, request.me.id, action)) {
         throw new HttpError(403, `You cannot ${action} this task: it is ${task.status}.`);
       }
-      return save(apply(task, request.me.id, action, read(request), now()));
+      return save(apply(task, request.me.id, action, read(request, task), now()));
     };
 
   app.post<WithId>(
     "/tasks/:id/revise",
-    move("revise", (request) => {
+    move("revise", (request, task) => {
       const { fileIds, ...body } = parse(ReviseBody, request.body);
+      // A task for someone else keeps its Definition of Done; one of my own may leave it empty.
+      const refused = doneRefusal(body, "revise", task.from, task.to);
+      if (refused) throw new HttpError(400, refused);
       return { ...body, files: uploadedBy(request.me.id, fileIds) };
     }),
   );
@@ -243,7 +256,12 @@ export async function buildHub(options: HubOptions): Promise<FastifyInstance> {
   );
   app.post<WithId>(
     "/tasks/:id/start",
-    move("start", (request) => parse(StartBody, request.body)),
+    move("start", (request, task) => {
+      // A task of my own is run only once its Definition of Done is written (unit S19).
+      const refused = doneRefusal(task, "start", task.from, task.to);
+      if (refused) throw new HttpError(409, refused);
+      return parse(StartBody, request.body);
+    }),
   );
   app.post<WithId>(
     "/tasks/:id/progress",
@@ -305,11 +323,38 @@ export async function buildHub(options: HubOptions): Promise<FastifyInstance> {
     if (!allowed(task, me, "pass")) {
       throw new HttpError(409, `A task is passed on while it waits: it is ${task.status}.`);
     }
+    const missing = doneRefusal(task, "pass", task.from, task.to);
+    if (missing) throw new HttpError(409, missing);
     const { to } = parse(PassBody, request.body);
     const refused = passRefusal(task, me, to);
     if (refused) throw new HttpError(400, refused);
     if (!store.person(to)) throw new HttpError(400, "There is nobody with that id here.");
     return save(apply(task, me, "pass", { to }, now()), me);
+  });
+
+  // The receiver finishes a waiting task by hand (unit S19): a merge, a reply, a test by hand. No
+  // run: the result says so, with the artifact given (a link, or a file they uploaded) as held.
+  app.post<WithId>("/tasks/:id/done-by-hand", async (request) => {
+    const task = taskOf(request, request.params.id);
+    const me = request.me.id;
+    if (task.to !== me) {
+      throw new HttpError(403, "Only the person the task is with finishes it by hand.");
+    }
+    if (!allowed(task, me, "done-by-hand")) {
+      throw new HttpError(409, `A task is finished by hand while it waits: it is ${task.status}.`);
+    }
+    const missing = doneRefusal(task, "done-by-hand", task.from, task.to);
+    if (missing) throw new HttpError(409, missing);
+    const body = parse(DoneByHandBody, request.body);
+    let artifact: Proof;
+    if (body.link !== undefined) {
+      artifact = { kind: "link", value: body.link, ok: true };
+    } else {
+      const [file] = uploadedBy(me, [body.fileId ?? ""]);
+      if (!file) throw new HttpError(400, "Give one artifact: a link or a file, not both.");
+      artifact = { kind: "file", value: file.id, ok: true, name: file.name };
+    }
+    return save(apply(task, me, "done-by-hand", { summary: body.summary, artifact }, now()));
   });
 
   // ── files ─────────────────────────────────────────────────────────────────

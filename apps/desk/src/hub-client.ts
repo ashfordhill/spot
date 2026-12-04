@@ -1,4 +1,5 @@
 import {
+  type DoneByHandBody,
   type FileRef,
   type FinishBody,
   type JoinBody,
@@ -61,6 +62,7 @@ export class HubClient {
   progress = (id: string, body: ProgressBody) => this.move(id, "progress", body);
   finish = (id: string, body: FinishBody) => this.move(id, "finish", body);
   pass = (id: string, body: PassBody) => this.move(id, "pass", body);
+  doneByHand = (id: string, body: DoneByHandBody) => this.move(id, "done-by-hand", body);
   note = (id: string, body: NoteBody) =>
     this.call<Task>("PUT", `/tasks/${encodeURIComponent(id)}/note`, body);
   receipt = (id: string) => this.call<Receipt>("GET", `/tasks/${encodeURIComponent(id)}/receipt`);

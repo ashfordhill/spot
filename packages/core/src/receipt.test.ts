@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { outcomeOf, Receipt, receiptOf } from "./receipt.ts";
+import { followUpCount, outcomeOf, Receipt, receiptOf, sentBackCount } from "./receipt.ts";
 import {
   addInput,
   cutInputText,
@@ -106,6 +106,7 @@ const RESULT: TaskResult = {
   note: "Notes are in the file.",
   inputs: [input("Use main.", "answer", "Which branch should I use?")],
   inputsCut: false,
+  byHand: false,
 };
 
 function doneTask(more: Partial<Task> = {}): Task {
@@ -176,6 +177,10 @@ describe("the receipt as data (unit S17)", () => {
       files: FILES,
       summary: "GET /health answers 200 with the version.",
       note: "Notes are in the file.",
+      byHand: false,
+      // One "rejected" event; one answer.
+      sentBack: 1,
+      followUps: 1,
     });
   });
 
@@ -188,12 +193,66 @@ describe("the receipt as data (unit S17)", () => {
 
   it("with the hub's clock ahead, the run's prompt is from the round's first start", () => {
     const ahead = { ...RESULT, startedAt: "2026-12-03T13:59:00.000Z" };
-    expect(receiptOf(doneTask(), ahead, []).prompts.run.at).toBe("2026-12-03T14:00:00.000Z");
+    expect(receiptOf(doneTask(), ahead, []).prompts.run?.at).toBe("2026-12-03T14:00:00.000Z");
   });
 
   it("a prompt left empty is kept empty", () => {
     const receipt = receiptOf(doneTask({ prompt: "", runPrompt: "" }), RESULT, []);
     expect(receipt.prompts.sent.text).toBe("");
-    expect(receipt.prompts.run.text).toBe("");
+    expect(receipt.prompts.run?.text).toBe("");
+  });
+});
+
+describe("the counts (unit S19)", () => {
+  const back = (at: string) => ({ at, by: RECEIVER, kind: "rejected" as const, text: "Again." });
+  const revised = (at: string) => ({ at, by: SENDER, kind: "revised" as const, text: "" });
+
+  it("sent back counts the rejected events; follow-ups the inputs but a stop", () => {
+    const task = doneTask({
+      events: [
+        { at: "2026-12-03T13:00:00.000Z", by: SENDER, kind: "sent", text: "" },
+        back("2026-12-03T13:01:00.000Z"),
+        revised("2026-12-03T13:02:00.000Z"),
+        back("2026-12-03T13:03:00.000Z"),
+        revised("2026-12-03T13:04:00.000Z"),
+        { at: "2026-12-03T14:00:00.000Z", by: RECEIVER, kind: "started", text: "" },
+        { at: "2026-12-03T14:14:00.000Z", by: RECEIVER, kind: "done", text: "" },
+      ],
+    });
+    const result: TaskResult = {
+      ...RESULT,
+      inputs: [
+        input("Use main.", "answer", "Which branch should I use?"),
+        input("Keep the old flag.", "message", null),
+        input("", "allow", "Bash git push"),
+        input("", "stop", null),
+      ],
+    };
+    expect(sentBackCount(task)).toBe(2);
+    expect(followUpCount(result)).toBe(3);
+    expect(receiptOf(task, result, [])).toMatchObject({ sentBack: 2, followUps: 3 });
+    // None is 0.
+    const plain = doneTask({ events: doneTask().events.filter((e) => e.kind !== "rejected") });
+    expect(receiptOf(plain, { ...RESULT, inputs: [] }, [])).toMatchObject({
+      sentBack: 0,
+      followUps: 0,
+    });
+  });
+
+  it("a task done by hand: no prompt as run, no follow-ups, byHand", () => {
+    const byHand: TaskResult = {
+      ...RESULT,
+      proofs: [{ kind: "link", value: "https://git.example.test/pull/482", ok: true }],
+      costUsd: null,
+      model: null,
+      agent: "",
+      usage: { workMs: 0, turns: 0, tokensIn: null, tokensOut: null },
+      inputs: [],
+      byHand: true,
+    };
+    const receipt = receiptOf(doneTask({ runPrompt: null, result: byHand }), byHand, []);
+    expect(Receipt.parse(receipt)).toEqual(receipt);
+    expect(receipt).toMatchObject({ byHand: true, followUps: 0, status: "done" });
+    expect(receipt.prompts.run).toBeNull();
   });
 });

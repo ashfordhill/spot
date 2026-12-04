@@ -24,6 +24,9 @@ const proofLines: Record<ProofKind, string> = {
 
 export const noPrompt = "No prompt was written. Work from the title and The Definition of Done.";
 
+/** A task of my own may wait with no Definition of Done (unit S19); asking about it says so. */
+export const noDone = "None is written yet.";
+
 /** The task as the agent reads it: title, sender, prompt, The Definition of Done, attachments. */
 function taskLines(
   task: Pick<Task, "title" | "done">,
@@ -39,7 +42,7 @@ function taskLines(
     prompt === "" ? noPrompt : prompt,
     "",
     "## The Definition of Done",
-    task.done.text,
+    task.done.text.trim() === "" ? noDone : task.done.text,
     ...task.done.proofs.map((kind) => proofLines[kind]),
     "",
   ];

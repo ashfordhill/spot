@@ -24,8 +24,9 @@ import type { Named } from "./proofs.ts";
  * - `asks`: the "ask my agent" transcript of a task, numbered by `seq`; `session`, `agent` and
  *   `folder` are kept on the lines the agent wrote, so the next question carries the session on.
  * - `settings`: one row a key of `Settings`, the value as JSON.
- * - `handled` (unit S16): the tasks I sent back or passed on, one row a task (`Handled`). A
- *   `desk.db` made before has none: the table is made empty when it opens.
+ * - `handled` (unit S16): the tasks I sent back or passed on, and (unit S19) those I finished by
+ *   hand, one row a task (`Handled`; `artifact` as JSON). A `desk.db` made before has none: the
+ *   table is made empty when it opens, and one from before S19 is given its two new columns.
  */
 
 const schema = `
@@ -70,7 +71,9 @@ const schema = `
     what TEXT NOT NULL,
     to_id TEXT,
     reason TEXT,
-    at TEXT NOT NULL
+    at TEXT NOT NULL,
+    summary TEXT,
+    artifact TEXT
   );
 `;
 
@@ -79,6 +82,8 @@ const added: [table: string, column: string, definition: string][] = [
   ["runs", "memo", "TEXT NOT NULL DEFAULT '{}'"],
   ["asks", "agent", "TEXT"],
   ["asks", "folder", "TEXT"],
+  ["handled", "summary", "TEXT"],
+  ["handled", "artifact", "TEXT"],
 ];
 
 const keys = Object.keys(Settings.shape) as (keyof Settings)[];
@@ -283,9 +288,11 @@ export class Store {
   putHandled(record: Handled): void {
     this.db
       .prepare(
-        `INSERT INTO handled (task_id, title, from_id, what, to_id, reason, at) VALUES (?, ?, ?, ?, ?, ?, ?)
+        `INSERT INTO handled (task_id, title, from_id, what, to_id, reason, at, summary, artifact)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (task_id) DO UPDATE SET title = excluded.title, from_id = excluded.from_id,
-           what = excluded.what, to_id = excluded.to_id, reason = excluded.reason, at = excluded.at`,
+           what = excluded.what, to_id = excluded.to_id, reason = excluded.reason, at = excluded.at,
+           summary = excluded.summary, artifact = excluded.artifact`,
       )
       .run(
         record.taskId,
@@ -295,10 +302,15 @@ export class Store {
         record.to,
         record.reason,
         record.at,
+        record.summary,
+        record.artifact === null ? null : JSON.stringify(record.artifact),
       );
   }
 
-  /** Every task I sent back or passed on, newest first. A row that no longer reads is left out. */
+  /**
+   * Every task I sent back, passed on or finished by hand, newest first. A row that no longer reads
+   * is left out.
+   */
   handled(): Handled[] {
     return this.db
       .prepare("SELECT * FROM handled ORDER BY at DESC, rowid DESC")
@@ -311,6 +323,8 @@ export class Store {
           what: row.what,
           to: row.to_id ?? null,
           reason: row.reason ?? null,
+          summary: row.summary ?? null,
+          artifact: typeof row.artifact === "string" ? readJson(row.artifact) : null,
           at: row.at,
         });
         return record.success ? [record.data] : [];
@@ -325,6 +339,15 @@ export class Store {
   /** Lines left open when the desk last stopped are closed: nobody is writing them now. */
   closeOpenAsks(): void {
     this.db.exec("UPDATE asks SET open = 0 WHERE open = 1");
+  }
+}
+
+/** JSON kept in a column, or null when it no longer reads. */
+function readJson(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
   }
 }
 

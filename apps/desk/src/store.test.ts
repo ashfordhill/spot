@@ -79,6 +79,8 @@ describe("handled: the tasks I sent back or passed on (unit S16)", () => {
       what: "sent-back" as const,
       to: null,
       reason: "Which flags? Name them.",
+      summary: null,
+      artifact: null,
       at: "2026-12-03T14:05:00.000Z",
     };
     const passed = {
@@ -88,6 +90,8 @@ describe("handled: the tasks I sent back or passed on (unit S16)", () => {
       what: "forwarded" as const,
       to: "priya",
       reason: null,
+      summary: null,
+      artifact: null,
       at: "2026-12-03T15:00:00.000Z",
     };
     store.putHandled(back);
@@ -112,6 +116,50 @@ describe("handled: the tasks I sent back or passed on (unit S16)", () => {
     expect(again.dropHandled("t-1")).toBe(true);
     expect(again.dropHandled("t-1")).toBe(false);
     expect(again.handled()).toEqual([passed]);
+    again.close();
+  });
+});
+
+describe("handled: a task I finished by hand (unit S19)", () => {
+  it("a desk.db from unit S16 gets the two new columns; its records read with none", () => {
+    const db = new DatabaseSync(join(home, "desk.db"));
+    db.exec(`
+      CREATE TABLE handled (task_id TEXT PRIMARY KEY, title TEXT NOT NULL, from_id TEXT NOT NULL,
+        what TEXT NOT NULL, to_id TEXT, reason TEXT, at TEXT NOT NULL);
+      INSERT INTO handled VALUES ('t-1', 'Clean up the flags', 'bob', 'sent-back', NULL,
+        'Which flags?', '2026-12-03T14:05:00.000Z');
+    `);
+    db.close();
+
+    const store = new Store(home);
+    expect(store.handled()).toEqual([
+      {
+        taskId: "t-1",
+        title: "Clean up the flags",
+        from: "bob",
+        what: "sent-back",
+        to: null,
+        reason: "Which flags?",
+        summary: null,
+        artifact: null,
+        at: "2026-12-03T14:05:00.000Z",
+      },
+    ]);
+    const byHand = {
+      taskId: "t-2",
+      title: "Merge the hotfix branch",
+      from: "ash",
+      what: "by-hand" as const,
+      to: null,
+      reason: null,
+      summary: "Merged after the checks passed.",
+      artifact: { kind: "link" as const, value: "https://git.example.test/pull/482", ok: true },
+      at: "2026-12-03T16:00:00.000Z",
+    };
+    store.putHandled(byHand);
+    store.close();
+    const again = new Store(home);
+    expect(again.handled()[0]).toEqual(byHand);
     again.close();
   });
 });

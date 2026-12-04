@@ -7,6 +7,7 @@ import {
   DelayBody,
   DeskJoinBody,
   type DeskState,
+  DoneByHandBody,
   ExecuteBody,
   NoteBody,
   PassBody,
@@ -152,8 +153,9 @@ export async function buildDesk(options: DeskOptions): Promise<FastifyInstance> 
   };
 
   /**
-   * Keeps the record of my send-back or pass (unit S16) from the hub's answer, then the task: the
-   * screens hear of the task leaving my inbox and of its card on my Dashboard together.
+   * Keeps the record of my send-back or pass (unit S16), or of a task I finished by hand (unit
+   * S19), from the hub's answer, then the task: the screens hear of the task leaving my inbox and
+   * of its card on my Dashboard together.
    */
   const handledNow = (task: Task): Task => {
     const record = config ? handledOf(task, config.me.id) : null;
@@ -387,6 +389,12 @@ export async function buildDesk(options: DeskOptions): Promise<FastifyInstance> 
     // own record of it (unit S16): the hub no longer lets me read it.
     joined.post<WithId>("/api/tasks/:id/pass", async (request) =>
       handledNow(await hub().pass(request.params.id, parse(PassBody, request.body))),
+    );
+
+    // The receiver finishes a waiting task by hand (unit S19), with a link or a file: passed on to
+    // the hub. The desk keeps its own record of it, for my Dashboard: the task has no run.
+    joined.post<WithId>("/api/tasks/:id/done-by-hand", async (request) =>
+      handledNow(await hub().doneByHand(request.params.id, parse(DoneByHandBody, request.body))),
     );
 
     // The receiver's one line to the sender once the run has ended: passed on to the hub.

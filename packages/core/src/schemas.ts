@@ -29,8 +29,13 @@ export type Person = z.infer<typeof Person>;
 export const ProofKind = z.enum(["pr-open", "pr-merged", "file", "link"]);
 export type ProofKind = z.infer<typeof ProofKind>;
 
+/**
+ * What it means for the task to be finished: 0..2000 characters and the proofs asked for. It is
+ * required for a task sent to someone else; on a task of my own (from = to, unit S19) it may be
+ * empty while the task only waits in my inbox, and is written before it is run or passed on.
+ */
 export const DefinitionOfDone = z.object({
-  text: z.string().trim().min(1).max(2000),
+  text: z.string().trim().max(2000),
   proofs: z
     .array(ProofKind)
     .refine((kinds) => new Set(kinds).size === kinds.length, "Each proof may be asked for once."),
@@ -175,6 +180,8 @@ export const TaskResult = z.object({
   note: z.string().max(200).default(""),
   inputs: z.array(Input).default([]),
   inputsCut: z.boolean().default(false),
+  /** Finished by hand by the receiver, with no run (unit S19); results kept before read false. */
+  byHand: z.boolean().default(false),
 });
 export type TaskResult = z.infer<typeof TaskResult>;
 
@@ -237,14 +244,16 @@ export type Task = z.infer<typeof Task>;
 
 // ── what I did with a task that is no longer mine (unit S16) ─────────────────
 
-export const HandledWhat = z.enum(["sent-back", "forwarded"]);
+export const HandledWhat = z.enum(["sent-back", "forwarded", "by-hand"]);
 export type HandledWhat = z.infer<typeof HandledWhat>;
 
 /**
- * The desk's own record of a task I sent back or passed on (unit S16), so it stays on my
- * Dashboard: the hub no longer lets me read a task I passed on. `to`: who I passed it to (null for
- * a send-back); `reason`: why I sent it back (null for a pass); `at`: when I did it. It goes when
- * the task comes back into my inbox.
+ * The desk's own record of a task I sent back or passed on (unit S16), or finished by hand (unit
+ * S19), so it stays on my Dashboard: the hub no longer lets me read a task I passed on, and a task
+ * done by hand has no run. `to`: who I passed it to (null otherwise); `reason`: why I sent it back
+ * (null otherwise); `summary` and `artifact`: what I did by hand, and the link or file that shows it
+ * (null otherwise; records kept before read null); `at`: when I did it. It goes when the task comes
+ * back into my inbox.
  */
 export const Handled = z.object({
   taskId: id,
@@ -253,6 +262,8 @@ export const Handled = z.object({
   what: HandledWhat,
   to: id.nullable(),
   reason: z.string().nullable(),
+  summary: z.string().nullable().default(null),
+  artifact: Proof.nullable().default(null),
   at: time,
 });
 export type Handled = z.infer<typeof Handled>;
@@ -271,11 +282,18 @@ export type PatchMeBody = z.infer<typeof PatchMeBody>;
 
 const fileIds = z.array(id).max(100).default([]);
 
+/** No Definition of Done written: a task of my own may wait so (unit S19). */
+const noDone = (): DefinitionOfDone => ({ text: "", proofs: [] });
+
+/**
+ * `done` may be left out, or its text empty, only for a task to myself (unit S19): the hub
+ * refuses that for anyone else.
+ */
 export const SendBody = z.object({
   to: id,
   title: Title,
   prompt: Prompt.default(""),
-  done: DefinitionOfDone,
+  done: DefinitionOfDone.default(noDone),
   fileIds,
 });
 export type SendBody = z.infer<typeof SendBody>;
@@ -283,7 +301,7 @@ export type SendBody = z.infer<typeof SendBody>;
 export const ReviseBody = z.object({
   title: Title,
   prompt: Prompt.default(""),
-  done: DefinitionOfDone,
+  done: DefinitionOfDone.default(noDone),
   fileIds,
 });
 export type ReviseBody = z.infer<typeof ReviseBody>;
@@ -323,6 +341,35 @@ export type FinishBody = z.infer<typeof FinishBody>;
 /** `POST /tasks/:id/pass` (and the desk's `POST /api/tasks/:id/pass`): who it goes to now. */
 export const PassBody = z.object({ to: id });
 export type PassBody = z.infer<typeof PassBody>;
+
+/** An address of what was done: http or https, well formed. */
+export const Link = z
+  .string()
+  .trim()
+  .pipe(
+    z.url({
+      protocol: /^https?$/,
+      hostname: z.regexes.hostname,
+      error: "A link is an http:// or https:// address.",
+    }),
+  );
+
+/**
+ * `POST /tasks/:id/done-by-hand` (and the desk's `POST /api/tasks/:id/done-by-hand`; unit S19):
+ * what the receiver did, and the artifact that shows it: exactly one of a link and a file they
+ * uploaded.
+ */
+export const DoneByHandBody = z
+  .object({
+    summary: z.string().trim().max(2000).default(""),
+    link: Link.optional(),
+    fileId: id.optional(),
+  })
+  .refine(
+    (body) => (body.link === undefined) !== (body.fileId === undefined),
+    "Give one artifact: a link or a file, not both.",
+  );
+export type DoneByHandBody = z.infer<typeof DoneByHandBody>;
 
 /** `PUT /tasks/:id/note` (and the desk's `PUT /api/tasks/:id/note`). */
 export const NoteBody = z.object({ note: Note });
@@ -473,11 +520,11 @@ export const PluginPatchBody = z.object({ enabled: z.boolean() });
 export type PluginPatchBody = z.infer<typeof PluginPatchBody>;
 
 export const Signals = z.object({
-  /** Waiting tasks sent to me. */
+  /** Waiting tasks sent to me, my own among them. */
   inbox: z.number().int().nonnegative(),
   /** My runs in needs-input, needs-permission, needs-proof or failed. */
   dashboard: z.number().int().nonnegative(),
-  /** Tasks I sent that are rejected. */
+  /** Tasks I sent someone else that are rejected. */
   sent: z.number().int().nonnegative(),
 });
 export type Signals = z.infer<typeof Signals>;

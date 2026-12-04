@@ -5,7 +5,11 @@ import {
   actions,
   allowed,
   apply,
+  DONE_MISSING,
+  DONE_REQUIRED,
+  doneRefusal,
   ForbiddenMove,
+  ownTask,
   passRefusal,
 } from "./machine.ts";
 import {
@@ -39,6 +43,7 @@ const ENDED: Task["result"] = {
   note: "",
   inputs: [],
   inputsCut: false,
+  byHand: false,
 };
 
 function taskIn(status: TaskStatus, overrides: Partial<Task> = {}): Task {
@@ -105,6 +110,10 @@ const inputs: { [A in Action]: ActionInput[A] } = {
   },
   note: { note: "  Notes are in the file.  " },
   pass: { to: STRANGER },
+  "done-by-hand": {
+    summary: "  Merged it.  ",
+    artifact: { kind: "link", value: "https://git.example.test/pull/1", ok: true },
+  },
 };
 
 type Row = {
@@ -149,6 +158,7 @@ const table: Row[] = [
   { action: "finish", who: "receiver", from: ["running"], to: "done", event: "done" },
   { action: "note", who: "receiver", from: ["done", "failed", "stopped"], to: "done", event: null },
   { action: "pass", who: "receiver", from: ["waiting"], to: "waiting", event: "passed" },
+  { action: "done-by-hand", who: "receiver", from: ["waiting"], to: "done", event: "done" },
 ];
 
 const cases = table.flatMap((row) => row.from.map((status) => ({ ...row, status })));
@@ -227,6 +237,7 @@ describe("the task state machine", () => {
         note: "",
         inputs: inputs.finish.inputs,
         inputsCut: false,
+        byHand: false,
       },
     });
     expect(done.events.at(-1)?.text).toBe("");
@@ -255,6 +266,7 @@ describe("the task state machine", () => {
         note: "",
         inputs: inputs.finish.inputs,
         inputsCut: false,
+        byHand: false,
       });
       // The reason stays the event's text.
       expect(ended.events.at(-1)).toMatchObject({
@@ -385,6 +397,7 @@ describe("the task state machine", () => {
           note: "For the sender only.",
           inputs: [{ at: NOW, by: RECEIVER, kind: "stop", text: "", about: null }],
           inputsCut: false,
+          byHand: false,
         },
       });
       const after = apply(before, RECEIVER, "pass", { to: NEXT }, NOW);
@@ -418,9 +431,9 @@ describe("the task state machine", () => {
     }
 
     it("covers every status, action and person outside the table", () => {
-      // 9 actions × 7 statuses × 3 people, less the 16 allowed rows.
-      expect(cases).toHaveLength(16);
-      expect(forbidden).toHaveLength(9 * 7 * 3 - cases.length);
+      // 10 actions × 7 statuses × 3 people, less the 17 allowed rows.
+      expect(cases).toHaveLength(17);
+      expect(forbidden).toHaveLength(10 * 7 * 3 - cases.length);
     });
 
     it.each(forbidden)("$action by the $who on a $status task is refused", (move) => {
@@ -448,5 +461,135 @@ describe("the task state machine", () => {
     expect(allowed(self, SENDER, "revise")).toBe(true);
     expect(allowed(self, SENDER, "start")).toBe(true);
     expect(allowed(self, RECEIVER, "start")).toBe(false);
+  });
+});
+
+describe("done by hand (unit S19)", () => {
+  it("the receiver finishes a waiting task: done, a result that says so, no run's numbers", () => {
+    const before = taskIn("waiting", { runPrompt: null });
+    const after = apply(before, RECEIVER, "done-by-hand", inputs["done-by-hand"], NOW);
+    expect(after).toMatchObject({ status: "done", needs: null, costUsd: null, runPrompt: null });
+    expect(after.result).toEqual({
+      summary: "Merged it.",
+      proofs: [{ kind: "link", value: "https://git.example.test/pull/1", ok: true }],
+      costUsd: null,
+      model: null,
+      usage: { workMs: 0, turns: 0, tokensIn: null, tokensOut: null },
+      agent: "",
+      startedAt: NOW,
+      endedAt: NOW,
+      note: "",
+      inputs: [],
+      inputsCut: false,
+      byHand: true,
+    });
+    expect(after.events.at(-1)).toEqual({ at: NOW, by: RECEIVER, kind: "done", text: "" });
+    // The summary may be empty; the receiver may write the sender a line on it afterwards.
+    const quiet = apply(
+      before,
+      RECEIVER,
+      "done-by-hand",
+      { ...inputs["done-by-hand"], summary: "" },
+      NOW,
+    );
+    expect(quiet.result?.summary).toBe("");
+    expect(allowed(quiet, RECEIVER, "note")).toBe(true);
+  });
+
+  it("only the receiver, only while it waits", () => {
+    for (const status of statuses) {
+      const task = taskIn(status);
+      expect(allowed(task, RECEIVER, "done-by-hand")).toBe(status === "waiting");
+      expect(allowed(task, SENDER, "done-by-hand")).toBe(false);
+      expect(allowed(task, STRANGER, "done-by-hand")).toBe(false);
+    }
+  });
+
+  it("a result kept before reads byHand false", () => {
+    const { byHand: _left, ...old } = ENDED as NonNullable<Task["result"]>;
+    const read = TaskSchema.parse(taskIn("done", { result: old as never }));
+    expect(read.result?.byHand).toBe(false);
+  });
+});
+
+describe("a task of my own (unit S19)", () => {
+  const ME = SENDER;
+  const BOB = "person-bob";
+  const quick = (overrides: Partial<Task> = {}) =>
+    taskIn("waiting", { to: ME, done: { text: "", proofs: [] }, prompt: "", ...overrides });
+
+  it("may be sent with no Definition of Done; anyone else's may not", () => {
+    const send = { ...inputs.send, to: ME, done: { text: "", proofs: [] } };
+    const mine = apply(null, ME, "send", send, NOW);
+    expect(mine).toMatchObject({ from: ME, to: ME, status: "waiting", done: { text: "" } });
+    expect(ownTask(mine)).toBe(true);
+    expect(() => apply(null, ME, "send", { ...send, to: BOB }, NOW)).toThrow(DONE_REQUIRED);
+    expect(doneRefusal({ done: { text: "  ", proofs: [] } }, "send", ME, BOB)).toBe(DONE_REQUIRED);
+    expect(doneRefusal({ done: { text: "", proofs: [] } }, "send", ME, ME)).toBeNull();
+  });
+
+  it("is not run or passed on until its Definition of Done is written", () => {
+    const task = quick();
+    // The table allows both; the empty Definition of Done refuses them.
+    expect(allowed(task, ME, "start")).toBe(true);
+    expect(allowed(task, ME, "pass")).toBe(true);
+    expect(() => apply(task, ME, "start", inputs.start, NOW)).toThrow(DONE_MISSING);
+    expect(() => apply(task, ME, "pass", { to: BOB }, NOW)).toThrow(DONE_MISSING);
+    // Written by a revise (I am its sender), it may go.
+    const written = apply(
+      task,
+      ME,
+      "revise",
+      { title: task.title, prompt: "", done: { text: "It works.", proofs: [] }, files: [] },
+      NOW,
+    );
+    expect(written.done.text).toBe("It works.");
+    expect(apply(written, ME, "start", inputs.start, NOW).status).toBe("running");
+  });
+
+  it("a revise may leave it empty; a revise of a task for someone else may not", () => {
+    const task = quick();
+    const revise = {
+      title: "Reply to Dana",
+      prompt: "",
+      done: { text: "", proofs: [] },
+      files: [],
+    };
+    expect(apply(task, ME, "revise", revise, NOW).title).toBe("Reply to Dana");
+    const theirs = taskIn("waiting");
+    expect(() => apply(theirs, SENDER, "revise", revise, NOW)).toThrow(DONE_REQUIRED);
+  });
+
+  it("has no send back: I remove it instead", () => {
+    const task = quick();
+    expect(allowed(task, ME, "reject")).toBe(false);
+    expect(() => apply(task, ME, "reject", inputs.reject, NOW)).toThrow(ForbiddenMove);
+    expect(allowed(task, ME, "withdraw")).toBe(true);
+    expect(apply(task, ME, "withdraw", {}, NOW).status).toBe("withdrawn");
+  });
+
+  it("may be done by hand with its Definition of Done empty", () => {
+    const done = apply(quick(), ME, "done-by-hand", inputs["done-by-hand"], NOW);
+    expect(done).toMatchObject({ status: "done", result: { byHand: true } });
+  });
+
+  it("passed on, becomes an ordinary task from me: via stays empty", () => {
+    const task = quick({ done: { text: "The load test passes.", proofs: [] } });
+    const passed = apply(task, ME, "pass", { to: BOB }, NOW);
+    expect(passed).toMatchObject({ from: ME, to: BOB, via: [], status: "waiting" });
+    expect(passed.events.at(-1)).toMatchObject({ kind: "passed", by: ME, text: BOB });
+    expect(ownTask(passed)).toBe(false);
+    // Bob has the receiver's moves, sending back among them; I have the sender's.
+    expect(allowed(passed, BOB, "reject")).toBe(true);
+    expect(allowed(passed, ME, "withdraw")).toBe(true);
+    expect(allowed(passed, ME, "start")).toBe(false);
+  });
+
+  it("nobody else may make a move on it", () => {
+    const task = quick({ done: { text: "It works.", proofs: [] } });
+    for (const action of actions) {
+      if (action === "send") continue;
+      expect(allowed(task, STRANGER, action)).toBe(false);
+    }
   });
 });

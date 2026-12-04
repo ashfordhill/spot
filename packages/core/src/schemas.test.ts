@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
+  DoneByHandBody,
   FinishBody,
+  Handled,
   NoteBody,
   PluginInfo,
   PluginManifest,
   Run,
+  SendBody,
   TaskResult,
   Usage,
 } from "./schemas.ts";
@@ -92,6 +95,8 @@ describe("what a run measures, kept before and after unit S12", () => {
       note: "",
       inputs: [],
       inputsCut: false,
+      // Not done by hand (unit S19).
+      byHand: false,
     });
   });
 
@@ -129,5 +134,61 @@ describe("what a run measures, kept before and after unit S12", () => {
     }
     expect(NoteBody.safeParse({ note: "one\ttab, two words" }).success).toBe(true);
     expect(NoteBody.safeParse({}).success).toBe(false);
+  });
+});
+
+describe("unit S19: a task of my own and done by hand", () => {
+  it("a send may leave out The Definition of Done (the hub decides whether it may)", () => {
+    expect(SendBody.parse({ to: "me", title: "Reply to Dana" })).toEqual({
+      to: "me",
+      title: "Reply to Dana",
+      prompt: "",
+      done: { text: "", proofs: [] },
+      fileIds: [],
+    });
+  });
+
+  it("done by hand takes a summary and exactly one of a link and a file", () => {
+    const link = "https://git.example.test/shop-web/pull/482";
+    expect(DoneByHandBody.parse({ link })).toEqual({ summary: "", link });
+    expect(DoneByHandBody.parse({ summary: "  Merged.  ", fileId: "file-1" })).toEqual({
+      summary: "Merged.",
+      fileId: "file-1",
+    });
+    expect(DoneByHandBody.safeParse({ summary: "Merged." }).success).toBe(false);
+    expect(DoneByHandBody.safeParse({ link, fileId: "file-1" }).success).toBe(false);
+    expect(DoneByHandBody.safeParse({ link, summary: "x".repeat(2001) }).success).toBe(false);
+  });
+
+  it("a link is a well-formed http or https address", () => {
+    for (const good of [
+      "https://git.example.test/shop-web/pull/482",
+      "http://localhost:3000/build/7",
+      "http://10.0.0.5/report",
+    ]) {
+      expect(DoneByHandBody.safeParse({ link: good }).success, good).toBe(true);
+    }
+    for (const bad of [
+      "git.example.test/pull/1",
+      "ftp://example.com/x",
+      "https://",
+      "javascript:alert(1)",
+      "http://exa mple.com",
+    ]) {
+      expect(DoneByHandBody.safeParse({ link: bad }).success, bad).toBe(false);
+    }
+  });
+
+  it("a record kept before reads with no summary and no artifact", () => {
+    const old = {
+      taskId: "task-1",
+      title: "Clean up the old flags",
+      from: "person-bob",
+      what: "sent-back",
+      to: null,
+      reason: "Not mine.",
+      at: "2026-12-03T14:00:00.000Z",
+    };
+    expect(Handled.parse(old)).toEqual({ ...old, summary: null, artifact: null });
   });
 });

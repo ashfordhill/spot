@@ -194,6 +194,16 @@ describe("buildAskPrompt", () => {
     expect(text).not.toContain("## Attachments");
     expect(text.endsWith(`${askLead}\n\nWhere are the docs?`)).toBe(true);
   });
+
+  it("says when no Definition of Done is written yet (a task of my own, unit S19)", () => {
+    const text = buildAskPrompt({
+      task: { title: "Reply to Dana", prompt: "", done: { text: "", proofs: [] } },
+      senderName: "Ash",
+      attachmentPaths: [],
+      question: "What would you check?",
+    });
+    expect(text).toContain("## The Definition of Done\nNone is written yet.\n");
+  });
 });
 
 describe("withoutReport", () => {

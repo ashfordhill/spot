@@ -116,15 +116,16 @@ The desk answers on `http://127.0.0.1:<SPOT_PORT>` (4510 by default), and only t
 noted; an empty body counts as none. Errors are `{ "error": string }`:
 
 - 400: the body, query or path is not right (the message says what).
-- 403: the hub refused the move (not yours, or not allowed in the task's status) or a receipt
-  (not one of its two people), the request
+- 403: the hub refused the move (not yours, or not allowed in the task's status; a send-back of a
+  task of my own) or a receipt (not one of its two people), the request
   came from a page that is not on this machine, a plugin's file path leads out of its folder, or
   a plugin of the plugins folder was to be removed.
 - 404: no such task, run, file or route; a task with no receipt yet (no run of it has ended).
 - 409: `{ "error": "not joined" }` from the me, tasks, files and ask routes before the desk has
   joined a hub; `already joined` from `POST /api/join` after; a name that is taken; a run move
   its state does not allow (below); a question while the last is still being answered; a plugin
-  folder that is listed already; a note on a task whose run has not ended.
+  folder that is listed already; a note on a task whose run has not ended; a run, pass or done by
+  hand of a task whose Definition of Done is empty (unit S19; passed on from the hub).
 - 502: the hub cannot be reached, or did not answer in time.
 - 503: the desk is closing: `execute` and `ask` start no agent then.
 
@@ -136,7 +137,7 @@ Other answers from the hub (401, 413) are passed on as they came.
 | `POST /api/join` | `{ hubUrl, invite, name, avatar? }` | the state |
 | `PATCH /api/me` | `{ name?, avatar? }` | `Person` |
 | `GET /api/tasks?box=inbox` | | tasks sent to me that are `waiting`, oldest first |
-| `GET /api/tasks?box=sent` | | tasks I sent, except `withdrawn`, newest first |
+| `GET /api/tasks?box=sent` | | tasks I sent to someone else, except `withdrawn`, newest first (a task of my own is in the inbox only) |
 | `GET /api/tasks` | | every task I sent or received, newest first |
 | `GET /api/tasks/:id` | | `Task` |
 | `POST /api/tasks` | `{ to, title, prompt?, done, fileIds? }` | `Task` |
@@ -146,7 +147,8 @@ Other answers from the hub (401, 413) are passed on as they came.
 | `PUT /api/tasks/:id/note` | `{ note }` | `Task`: the receiver's one line on the result, once the run has ended |
 | `GET /api/tasks/:id/receipt` | | `Receipt`: the receipt as data (below), once a run of the task has ended |
 | `POST /api/tasks/:id/pass` | `{ to }` | `Task`: passed on to someone else while it waits; no longer mine; the desk keeps a `Handled` of it |
-| `GET /api/handled` | | `Handled[]`: the tasks I sent back or passed on, newest first |
+| `POST /api/tasks/:id/done-by-hand` | `{ summary, link?, fileId? }` | `Task`: done by hand while it waits, with a link or a file as its artifact; the desk keeps a `Handled` of it (unit S19) |
+| `GET /api/handled` | | `Handled[]`: the tasks I sent back, passed on or did by hand, newest first |
 | `POST /api/files?name=<name>` | raw bytes (any content type, at most 25 MB) | `FileRef`, from the hub |
 | `GET /api/files/:id` | | the bytes, with the hub's content type |
 | `POST /api/tasks/:id/execute` | `{ prompt, folder, agent?, model?, permission? }` | `Run`: the task runs (below) |
@@ -181,8 +183,14 @@ manifest is `PluginManifest` there.
 
 Notes:
 
-- `signals`: `inbox` is the waiting tasks sent to me; `sent` is the tasks I sent that came back
-  (`rejected`); `dashboard` is my runs that need me.
+- `signals`: `inbox` is the waiting tasks sent to me (my own among them); `sent` is the tasks I
+  sent that came back (`rejected`; a task of my own never does); `dashboard` is my runs that need
+  me.
+- A task of my own (unit S19): `POST /api/tasks` with `to` my own id. It is in my inbox and not on
+  Sent. Its `done.text` may be "" while it waits; it is needed (409, from the hub) before it is run
+  (`execute`) or passed on, and I write it with `revise` (I am its sender). There is no send-back
+  (`reject` is 403): `withdraw` removes it. Passed on, it is an ordinary task from me, `via` [].
+  A task sent or revised to someone else with an empty `done.text` is 400.
 - Tasks are kept in the desk's memory and follow the hub's event stream, so the boxes answer at
   once, and from what the desk last knew while the hub cannot be reached.
 - `POST /api/join`: `hubUrl` is `http://` or `https://`; a trailing slash is dropped. `avatar` may
@@ -207,21 +215,33 @@ Notes:
   `waiting`, 400 for a `to` that is me, the sender or nobody on the hub (passed on from the hub).
   The same person may get it again later. A plugin passes a task with
   `spot.api("POST", "/api/tasks/<id>/pass", { to })`.
-- `GET /api/handled` (unit S16): the desk's own record of each task I sent back or passed on, so it
-  can still be shown once the hub no longer lets me read it: `{ taskId, title, from, what, to,
-  reason, at }`, where `from` is the task's sender, `what` is `"sent-back"` or `"forwarded"`, `to`
-  is who I passed it to (null for a send-back), `reason` my reason (null for a pass) and `at` when
-  I did it. Newest first; one for each task (a later send-back or pass of the same task takes the
-  place of the first). A record is made when the hub answers my `reject` or `pass` through this
-  desk, and goes when the task comes back into my inbox (revised and sent again, or passed back to
-  me). The same list is the state's `handled`, so a `state` event tells of each change. Kept in
+- `POST /api/tasks/:id/done-by-hand` (unit S19): the person a waiting task is with finishes it
+  without running it. `summary` (0..2000 characters, may be left out) says what was done; exactly
+  one of `link` (an `http://` or `https://` address) and `fileId` (a file uploaded first with
+  `POST /api/files`) is the artifact that shows it (400 for none, both, or one that is not good).
+  The task becomes `done` with `result.byHand` true, the artifact as its one proof (held; a file
+  with its name), `agent` "", no model, no usage, no cost, `startedAt` and `endedAt` now, and an
+  event `done` with text "". 403 for the sender, 409 when it is not `waiting` or its Definition of
+  Done is empty (but a task of my own may be done by hand without one), passed on from the hub. A
+  plugin uses `spot.api("POST", "/api/tasks/<id>/done-by-hand", { summary, link })`.
+- `GET /api/handled` (unit S16): the desk's own record of each task I sent back, passed on or did
+  by hand (S19), so it can still be shown once the hub no longer lets me read it: `{ taskId, title,
+  from, what, to, reason, summary, artifact, at }`, where `from` is the task's sender, `what` is
+  `"sent-back"`, `"forwarded"` or `"by-hand"`, `to` is who I passed it to (null otherwise),
+  `reason` my reason (null but for a send-back), `summary` and `artifact` what I did and the
+  artifact (a `Proof`; both null but for one done by hand) and `at` when I did it. Newest first;
+  one for each task (a later send-back or pass of the same task takes the place of the first). A
+  record is made when the hub answers my `reject`, `pass` or `done-by-hand` through this desk (a
+  pass of a task of my own makes none: it is on Sent), and goes when the task comes back into my
+  inbox (revised and sent again, or passed back to me). The same list is the state's `handled`, so a `state` event tells of each change. Kept in
   `desk.db`; a desk from before has none. A plugin reads it with `spot.api("GET", "/api/handled")`.
 - A task's `result` is set when its run ends, whatever the ending: `summary` (the agent's, for
   `done`; "" otherwise), `proofs` (as far as they were checked; a file handed back has its `name`),
   `costUsd`, `model`, `usage` (below), `agent` (the agent's name as shown, "Claude Code"),
   `startedAt`, `endedAt`, `note`, and (unit S17) `inputs` and `inputsCut`: what the receiver gave
-  the agent during the run (below). The sender and the person the task is with read it; a pass
-  clears it, its inputs with it.
+  the agent during the run (below), and (unit S19) `byHand`: true when it was done by hand, false
+  for a run's (and for a result kept before). The sender and the person the task is with read it; a
+  pass clears it, its inputs with it.
 - `GET /api/tasks/:id/receipt` (unit S17): the receipt as data, for the sender and the person the
   task is with (403 for anyone else, from the hub), once a run of the task has ended (404 before).
   The desk asks the hub, once the hub has been told how this desk's run of the task ended; the
@@ -256,15 +276,20 @@ Notes:
     "proofs": [],
     "files": [],
     "summary": "Tagged v2.8.0 on main and pushed it.",
-    "note": "Signed with the release key."
+    "note": "Signed with the release key.",
+    "byHand": false,
+    "sentBack": 0,
+    "followUps": 3
   }
   ```
 
   `status` is how the run ended (`done`, `failed`, `stopped`). `prompts.sent` is the task's prompt
   as the sender last sent it (by the sender, at the last `sent` or `revised` event); `prompts.run`
-  is the prompt the receiver ran (`runPrompt`, by the receiver, when the run started). `inputs` are
-  in order (below); `files` are the files handed back (`FileRef`); the rest is the result's. The
-  schema is `Receipt` in `packages/core/src/receipt.ts`.
+  is the prompt the receiver ran (`runPrompt`, by the receiver, when the run started), or null when
+  the task was done by hand (unit S19). `inputs` are in order (below); `files` are the files handed
+  back (`FileRef`); the rest is the result's. The counts (unit S19): `sentBack` is how many times
+  the task was sent back (its `rejected` events), `followUps` the inputs of the last run but `stop`.
+  `byHand` is the result's. The schema is `Receipt` in `packages/core/src/receipt.ts`.
 - `GET /api/folders`: `under` defaults to the home folder; a relative path is read from the home
   folder. `folders` holds names (not paths) of the folders inside it, sorted by name, without files
   and without names that begin with a dot. `parent` is null at the top. A path that is not a

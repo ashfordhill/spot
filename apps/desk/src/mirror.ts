@@ -39,9 +39,14 @@ export class Mirror {
       .sort(byCreated);
   }
 
-  /** Tasks I sent, except withdrawn ones, newest first. */
+  /**
+   * Tasks I sent someone else, except withdrawn ones, newest first. A task of my own (unit S19) is
+   * in my inbox, not here.
+   */
   sent(me: string): Task[] {
-    return this.tasks().filter((task) => task.from === me && task.status !== "withdrawn");
+    return this.tasks().filter(
+      (task) => task.from === me && task.to !== me && task.status !== "withdrawn",
+    );
   }
 
   /** Puts everyone in place of the people known. */

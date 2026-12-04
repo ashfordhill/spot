@@ -5,6 +5,7 @@ import {
   addInput,
   allowed,
   buildRunPrompt,
+  doneRefusal,
   type ExecuteBody,
   FileName,
   type FileRef,
@@ -272,6 +273,9 @@ export class Runs {
     if (!allowed(task, ctx.me(), "start")) {
       throw new HttpError(403, `You cannot run a task that is ${task.status}.`);
     }
+    // A task of my own is run once its Definition of Done is written (unit S19).
+    const missing = doneRefusal(task, "start", task.from, task.to);
+    if (missing) throw new HttpError(409, missing);
     const folder = existingFolder(body.folder);
     const agent = body.agent ?? settings.agent;
     await ctx.agents.ready(agent);
@@ -462,6 +466,7 @@ export class Runs {
         note,
         inputs: run.inputs,
         inputsCut: memo.inputsCut,
+        byHand: false,
       },
       memo.handed.filter((file) => handed.includes(file.id)),
       status,

@@ -45,6 +45,8 @@ async function desk(name: string, port: number): Promise<void> {
 
 /** The two examples whose receipt shows the full trail (unit S18). */
 const trails = ["Add rate limits to the feed API", "Retry the failed webhooks"];
+/** The two tasks each person gave themselves, waiting in their inbox (unit S19). */
+const own = ["Reply to Dana about the staging outage", "Re-run the load test after the cache fix"];
 
 const get = async <T>(base: string, path: string): Promise<T> =>
   (await fetch(`${base}${path}`)).json() as Promise<T>;
@@ -76,12 +78,13 @@ afterAll(async () => {
 });
 
 describe("the demo's examples", () => {
-  it("give Ash three tasks waiting, oldest first", async () => {
+  it("give Ash five tasks waiting, oldest first, the last two Ash's own", async () => {
     const inbox = await get<Task[]>(ashUrl, "/api/tasks?box=inbox");
     expect(inbox.map((task) => task.title)).toEqual([
       "Fix the flaky checkout test",
       "Write the migration for orders",
       "Bump the SDK to 4.2",
+      ...own,
     ]);
     expect(inbox[0]?.files.map((file) => file.name)).toEqual(["failing-run.log"]);
     expect(inbox[1]?.prompt).toBe("");
@@ -178,9 +181,9 @@ describe("the demo's examples", () => {
     });
   });
 
-  it("give Bob every state too: one task waiting, a run in each of the seven states, Sent in each status", async () => {
+  it("give Bob every state too: one task waiting and two of Bob's own, a run in each of the seven states, Sent in each status", async () => {
     const inbox = await get<Task[]>(bobUrl, "/api/tasks?box=inbox");
-    expect(inbox.map((task) => task.title)).toEqual(["Add a dark mode to the docs site"]);
+    expect(inbox.map((task) => task.title)).toEqual(["Add a dark mode to the docs site", ...own]);
     const runs = await get<Run[]>(bobUrl, "/api/runs");
     expect(count(runs.map((run) => run.state))).toEqual({
       "needs-input": 1,
@@ -208,7 +211,35 @@ describe("the demo's examples", () => {
       "input",
     );
     const state = await get<{ signals: Record<string, number> }>(bobUrl, "/api/state");
-    expect(state.signals).toEqual({ inbox: 1, dashboard: 4, sent: 1 });
+    expect(state.signals).toEqual({ inbox: 3, dashboard: 4, sent: 1 });
+  });
+
+  it("give each desk two tasks of its own waiting and one done by hand, none of them on Sent (unit S19)", async () => {
+    for (const url of [ashUrl, bobUrl]) {
+      const { me } = await get<{ me: { id: string } }>(url, "/api/state");
+      const inbox = await get<Task[]>(url, "/api/tasks?box=inbox");
+      const mine = inbox.filter((task) => task.from === me.id);
+      expect(mine.map((task) => [task.title, task.to, task.done.text])).toEqual([
+        [own[0], me.id, ""],
+        [own[1], me.id, ""],
+      ]);
+      expect(mine[0]?.prompt).toBe("");
+      expect(mine[1]?.prompt).toMatch(/^The cache fix is merged\./);
+      const sent = await get<Task[]>(url, "/api/tasks?box=sent");
+      expect(sent.some((task) => task.to === me.id)).toBe(false);
+
+      const handled = await get<Handled[]>(url, "/api/handled");
+      const hand = handled.find((h) => h.what === "by-hand");
+      expect(hand).toMatchObject({
+        title: "Merge the hotfix branch",
+        from: me.id,
+        artifact: { kind: "link", value: "https://git.example.test/shop-web/pull/482", ok: true },
+      });
+      expect(hand?.summary).toBeTruthy();
+      const done = await get<Task>(url, `/api/tasks/${hand?.taskId}`);
+      expect(done.status).toBe("done");
+      expect(done.result?.byHand).toBe(true);
+    }
   });
 
   it("give each desk one task its person sent back and one they passed on (unit S16)", async () => {
@@ -221,10 +252,11 @@ describe("the demo's examples", () => {
       const handled = await get<Handled[]>(url, "/api/handled");
       const byWhat = [...handled].sort((a, b) => a.what.localeCompare(b.what));
       expect(byWhat.map((h) => [h.title, h.what, named(h.to)])).toEqual([
+        ["Merge the hotfix branch", "by-hand", null],
         [passed, "forwarded", to],
         [back, "sent-back", null],
       ]);
-      expect(byWhat[1]?.reason).toBeTruthy();
+      expect(byWhat[2]?.reason).toBeTruthy();
     }
   });
 
@@ -237,9 +269,10 @@ describe("the demo's examples", () => {
       expect(run?.state).toBe("done");
       const receipt = await get<Receipt>(receiver, `/api/tasks/${run?.taskId}/receipt`);
       // The prompt as run is the prompt as sent with two sentences added.
-      expect(receipt.prompts.run.text).not.toBe(receipt.prompts.sent.text);
-      expect(receipt.prompts.run.text.startsWith(receipt.prompts.sent.text)).toBe(true);
-      const added = receipt.prompts.run.text.slice(receipt.prompts.sent.text.length).trim();
+      const asRun = receipt.prompts.run?.text ?? "";
+      expect(asRun).not.toBe(receipt.prompts.sent.text);
+      expect(asRun.startsWith(receipt.prompts.sent.text)).toBe(true);
+      const added = asRun.slice(receipt.prompts.sent.text.length).trim();
       expect(added.split(/(?<=\.)\s+/)).toHaveLength(2);
       // One answer with its question, one message said while it worked, one allow; in that order.
       expect(receipt.inputs.map((input) => input.kind)).toEqual(["answer", "message", "allow"]);

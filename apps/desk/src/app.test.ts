@@ -583,6 +583,8 @@ describe("handled: the tasks I sent back or passed on (unit S16)", () => {
       what: "sent-back",
       to: null,
       reason: "Which routes? Name them.",
+      summary: null,
+      artifact: null,
       at,
     };
     expect(await handled(ash)).toEqual([record]);
@@ -619,6 +621,8 @@ describe("handled: the tasks I sent back or passed on (unit S16)", () => {
         what: "forwarded",
         to: bob.me.id,
         reason: null,
+        summary: null,
+        artifact: null,
         at,
       },
     ]);
@@ -664,6 +668,119 @@ describe("handled: the tasks I sent back or passed on (unit S16)", () => {
     const desk = await newDesk();
     expect((await call(desk, "GET", "/api/handled")).json()).toEqual([]);
     expect((await call(desk, "GET", "/api/state")).json<DeskState>().handled).toEqual([]);
+  });
+});
+
+describe("a task of my own, and done by hand (unit S19)", () => {
+  const handled = async (who: Who) =>
+    (await call(who.desk, "GET", "/api/handled")).json<DeskState["handled"]>();
+  const link = "https://git.example.test/shop-web/pull/482";
+
+  it("is in my inbox, not in my Sent, and lights neither Sent's spot nor anyone else's", async () => {
+    const ash = await joined("Ash");
+    const bob = await joined("Bob");
+    const res = await call(ash.desk, "POST", "/api/tasks", {
+      to: ash.me.id,
+      title: "Reply to Dana about the staging outage",
+    });
+    expect(res.statusCode).toBe(200);
+    const task = res.json<Task>();
+    expect(task).toMatchObject({ from: ash.me.id, to: ash.me.id, done: { text: "" } });
+    expect(ids(await box(ash, "inbox"))).toEqual([task.id]);
+    expect(await box(ash, "sent")).toEqual([]);
+    await eventually(async () =>
+      expect((await state(ash)).signals).toMatchObject({ inbox: 1, sent: 0 }),
+    );
+    // Bob's desk never hears of it.
+    expectError(await call(bob.desk, "GET", `/api/tasks/${task.id}`), 404);
+    expect(await box(bob, "inbox")).toEqual([]);
+  });
+
+  it("is not run while its Definition of Done is empty (409); the hub's refusals are passed on", async () => {
+    const ash = await joined("Ash");
+    const bob = await joined("Bob");
+    const task = (
+      await call(ash.desk, "POST", "/api/tasks", { to: ash.me.id, title: "Re-run the load test" })
+    ).json<Task>();
+    const url = `/api/tasks/${task.id}`;
+    expectError(await call(ash.desk, "POST", `${url}/execute`, { prompt: "", folder: root }), 409);
+    expectError(await call(ash.desk, "POST", `${url}/pass`, { to: bob.me.id }), 409);
+    expectError(await call(ash.desk, "POST", `${url}/reject`, { reason: "No." }), 403);
+    // Removed: withdrawn, out of the inbox.
+    const removed = await call(ash.desk, "POST", `${url}/withdraw`);
+    expect(removed.json<Task>().status).toBe("withdrawn");
+    expect(await box(ash, "inbox")).toEqual([]);
+    expect(await handled(ash)).toEqual([]);
+  });
+
+  it("passed on to Bob, it is in Bob's inbox from me and on my Sent; no record of it", async () => {
+    const ash = await joined("Ash");
+    const bob = await joined("Bob");
+    const task = (
+      await call(ash.desk, "POST", "/api/tasks", {
+        to: ash.me.id,
+        title: "Re-run the load test after the cache fix",
+        done: { text: "The load test passes at 500 requests a second.", proofs: [] },
+      })
+    ).json<Task>();
+    const res = await call(ash.desk, "POST", `/api/tasks/${task.id}/pass`, { to: bob.me.id });
+    expect(res.statusCode).toBe(200);
+    expect(res.json<Task>()).toMatchObject({ from: ash.me.id, to: bob.me.id, via: [] });
+    await eventually(async () => {
+      const [got] = await box(bob, "inbox");
+      expect(got).toMatchObject({ id: task.id, from: ash.me.id, via: [] });
+    });
+    expect(ids(await box(ash, "sent"))).toEqual([task.id]);
+    expect(await box(ash, "inbox")).toEqual([]);
+    expect(await handled(ash)).toEqual([]);
+  });
+
+  it("done by hand: the task is done, the desk keeps what I did, and the sender sees it done", async () => {
+    const ash = await joined("Ash");
+    const bob = await joined("Bob");
+    const task = await send(bob, ash, { title: "Merge the hotfix branch" });
+    await eventually(async () => expect(ids(await box(ash, "inbox"))).toEqual([task.id]));
+    const res = await call(ash.desk, "POST", `/api/tasks/${task.id}/done-by-hand`, {
+      summary: "Merged after the checks passed.",
+      link,
+    });
+    expect(res.statusCode).toBe(200);
+    const done = res.json<Task>();
+    expect(done).toMatchObject({ status: "done", result: { byHand: true, agent: "" } });
+    expect(await box(ash, "inbox")).toEqual([]);
+    const record = {
+      taskId: task.id,
+      title: "Merge the hotfix branch",
+      from: bob.me.id,
+      what: "by-hand",
+      to: null,
+      reason: null,
+      summary: "Merged after the checks passed.",
+      artifact: { kind: "link", value: link, ok: true },
+      at: done.events.at(-1)?.at,
+    };
+    expect(await handled(ash)).toEqual([record]);
+    expect((await state(ash)).handled).toEqual([record]);
+    await eventually(async () => {
+      const [seen] = await box(bob, "sent");
+      expect(seen).toMatchObject({ id: task.id, status: "done", result: { byHand: true } });
+    });
+    // Bob's receipt says so, through his desk.
+    const receipt = await call(bob.desk, "GET", `/api/tasks/${task.id}/receipt`);
+    expect(receipt.json()).toMatchObject({ byHand: true, sentBack: 0, followUps: 0 });
+  });
+
+  it("done by hand: the hub's refusals are passed on and nothing is kept", async () => {
+    const ash = await joined("Ash");
+    const bob = await joined("Bob");
+    const task = await send(bob, ash);
+    await eventually(async () => expect(ids(await box(ash, "inbox"))).toEqual([task.id]));
+    const url = `/api/tasks/${task.id}/done-by-hand`;
+    expectError(await call(ash.desk, "POST", url, { summary: "Did it." }), 400);
+    expectError(await call(ash.desk, "POST", url, { link: "not a link" }), 400);
+    expectError(await call(bob.desk, "POST", url, { link }), 403);
+    expect(await handled(ash)).toEqual([]);
+    expect(ids(await box(ash, "inbox"))).toEqual([task.id]);
   });
 });
 

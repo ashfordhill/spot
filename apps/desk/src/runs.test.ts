@@ -273,6 +273,7 @@ describe("a run", () => {
       note: "",
       inputs: [],
       inputsCut: false,
+      byHand: false,
     });
     expect(seenBySender.needs).toBeNull();
 
@@ -1325,6 +1326,7 @@ describe("what a run measures", () => {
       note: "",
       inputs: [{ at: expect.any(String), by: bob.me.id, kind: "stop", text: "", about: null }],
       inputsCut: false,
+      byHand: false,
     });
   });
 
@@ -1346,6 +1348,7 @@ describe("what a run measures", () => {
       note: "",
       inputs: [],
       inputsCut: false,
+      byHand: false,
     });
     expect(seen.events.at(-1)).toMatchObject({ kind: "failed", text: "The tests cannot pass." });
   });

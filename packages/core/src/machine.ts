@@ -10,6 +10,7 @@ import type {
   TaskStatus,
   Usage,
 } from "./schemas.ts";
+import { noUsage } from "./schemas.ts";
 
 /*
  * What may happen to a task (design section 4). `allowed` answers whether a person may make a
@@ -25,7 +26,8 @@ export type Action =
   | "progress"
   | "finish"
   | "note"
-  | "pass";
+  | "pass"
+  | "done-by-hand";
 export const actions: readonly Action[] = [
   "send",
   "revise",
@@ -36,6 +38,7 @@ export const actions: readonly Action[] = [
   "finish",
   "note",
   "pass",
+  "done-by-hand",
 ];
 
 export type ActionInput = {
@@ -75,6 +78,11 @@ export type ActionInput = {
   note: { note: string };
   /** The person it goes to now: on the hub, not the one passing it, not its sender. */
   pass: { to: string };
+  /**
+   * Finished by the person, not by an agent (unit S19): what they did ("" allowed) and the
+   * artifact that shows it, a link or a file, as held.
+   */
+  "done-by-hand": { summary: string; artifact: Proof };
 };
 
 type Rule = { who: "sender" | "receiver"; from: readonly TaskStatus[] };
@@ -89,6 +97,7 @@ const rules: Record<Exclude<Action, "send">, Rule> = {
   finish: { who: "receiver", from: ["running"] },
   note: { who: "receiver", from: ["done", "failed", "stopped"] },
   pass: { who: "receiver", from: ["waiting"] },
+  "done-by-hand": { who: "receiver", from: ["waiting"] },
 };
 
 /** Thrown by `apply` on a move the table forbids. */
@@ -109,9 +118,23 @@ export function passRefusal(task: Task, personId: string, to: string): string | 
   return null;
 }
 
+/** A task of my own (unit S19): I sent it to myself. */
+export const ownTask = (task: Pick<Task, "from" | "to">): boolean => task.from === task.to;
+
+/** Is The Definition of Done still to be written? Only a task of my own may wait so (unit S19). */
+export const doneMissing = (task: Pick<Task, "done">): boolean => task.done.text.trim() === "";
+
+/** Why a start or a pass is refused while The Definition of Done is empty. */
+export const DONE_MISSING =
+  "Write The Definition of Done first: a task is run or passed on only with one.";
+
+/** Why a task for someone else is refused without The Definition of Done. */
+export const DONE_REQUIRED = "The Definition of Done is required for a task sent to someone else.";
+
 /**
  * May `personId` make this move? `task` is null for `send`: anyone may send a new task, and a
- * task that exists can never be sent again.
+ * task that exists can never be sent again. A task of my own is never sent back (unit S19): I
+ * remove it (withdraw) instead.
  */
 export function allowed(task: Task | null, personId: string, action: Action): boolean {
   if (action === "send") return task === null;
@@ -120,7 +143,27 @@ export function allowed(task: Task | null, personId: string, action: Action): bo
   const person = rule.who === "sender" ? task.from : task.to;
   // A note is written on the result: a task ended before results were kept has none.
   if (action === "note" && task.result === null) return false;
+  if (action === "reject" && ownTask(task)) return false;
   return person === personId && rule.from.includes(task.status);
+}
+
+/**
+ * Why the move cannot be made while The Definition of Done is empty, or null when it can (unit
+ * S19): a start and a pass need it; a send or a revise needs it unless the task is my own; done
+ * by hand needs it unless the task is my own. `to` is the receiver (for a send, the one it goes to).
+ */
+export function doneRefusal(
+  done: Pick<Task, "done">,
+  action: Action,
+  from: string,
+  to: string,
+): string | null {
+  if (!doneMissing(done)) return null;
+  if (action === "start" || action === "pass") return DONE_MISSING;
+  if ((action === "send" || action === "revise" || action === "done-by-hand") && from !== to) {
+    return DONE_REQUIRED;
+  }
+  return null;
 }
 
 /** Makes the move and returns the changed task (the one given is left alone). */
@@ -141,6 +184,8 @@ export function apply<A extends Action>(
 
   if (action === "send" || task === null) {
     const i = input as ActionInput["send"];
+    const refused = doneRefusal(i, "send", personId, i.to);
+    if (refused) throw new Error(refused);
     return {
       id: i.id,
       from: personId,
@@ -161,6 +206,13 @@ export function apply<A extends Action>(
     };
   }
 
+  const refused = doneRefusal(
+    action === "revise" ? (input as ActionInput["revise"]) : task,
+    action,
+    task.from,
+    task.to,
+  );
+  if (refused) throw new Error(refused);
   const next: Task = { ...task, events: [...task.events], updatedAt: now };
   switch (action) {
     case "revise": {
@@ -215,6 +267,7 @@ export function apply<A extends Action>(
         note: "",
         inputs: i.inputs,
         inputsCut: i.inputsCut,
+        byHand: false,
       };
       next.events.push(event(i.outcome, i.outcome === "done" ? "" : i.summary));
       break;
@@ -230,7 +283,9 @@ export function apply<A extends Action>(
       const refused = passRefusal(task, personId, to);
       if (refused) throw new Error(refused);
       next.to = to;
-      next.via = [...task.via, personId];
+      // A task of my own passed on becomes an ordinary task from me (unit S19): I am its sender,
+      // not someone it went through.
+      next.via = ownTask(task) ? task.via : [...task.via, personId];
       // A run that went before (one that failed, then was sent back and revised) was the one who
       // passed it on's: its result (their note to the sender, the files they handed back, what
       // they gave their agent), the prompt they ran and its cost do not go to the next person.
@@ -238,6 +293,29 @@ export function apply<A extends Action>(
       next.runPrompt = null;
       next.costUsd = null;
       next.events.push(event("passed", to));
+      break;
+    }
+    case "done-by-hand": {
+      // No run: no usage, no cost, no agent; the artifact given is the result's one proof.
+      const i = input as ActionInput["done-by-hand"];
+      next.status = "done";
+      next.needs = null;
+      next.costUsd = null;
+      next.result = {
+        summary: i.summary.trim(),
+        proofs: [i.artifact],
+        costUsd: null,
+        model: null,
+        usage: noUsage(),
+        agent: "",
+        startedAt: now,
+        endedAt: now,
+        note: "",
+        inputs: [],
+        inputsCut: false,
+        byHand: true,
+      };
+      next.events.push(event("done"));
       break;
     }
   }

@@ -41,8 +41,8 @@ export const Receipt = z.object({
   prompts: z.object({
     /** The prompt as the sender last sent it: by the sender, at the last "sent" or "revised". */
     sent: GivenPrompt,
-    /** The prompt the receiver ran: by the receiver, when it started. */
-    run: GivenPrompt,
+    /** The prompt the receiver ran: by the receiver, when it started. Null: done by hand, no run. */
+    run: GivenPrompt.nullable(),
   }),
   /** What the receiver gave the agent during the run, in order. */
   inputs: z.array(Input),
@@ -59,6 +59,12 @@ export const Receipt = z.object({
   summary: z.string(),
   /** The receiver's line to the sender. */
   note: z.string(),
+  /** Finished by the receiver by hand (unit S19): no run, no agent. */
+  byHand: z.boolean(),
+  /** How many times the task was sent back (unit S19). */
+  sentBack: z.number().int().nonnegative(),
+  /** How many inputs its last run needed after the prompt; a stop is not one (unit S19). */
+  followUps: z.number().int().nonnegative(),
 });
 export type Receipt = z.infer<typeof Receipt>;
 
@@ -70,6 +76,17 @@ export function outcomeOf(task: Task): Outcome {
   if (ended) return ended.kind as Outcome;
   return outcomes.includes(task.status) ? (task.status as Outcome) : "stopped";
 }
+
+/** How many times the task was sent back: its "rejected" events (unit S19). */
+export const sentBackCount = (task: Pick<Task, "events">): number =>
+  task.events.filter((event) => event.kind === "rejected").length;
+
+/**
+ * How many inputs the run needed after the prompt (unit S19): what was said and answered, the
+ * permissions settled, the proofs accepted by hand; a stop is not one.
+ */
+export const followUpCount = (result: Pick<TaskResult, "inputs"> | null): number =>
+  (result?.inputs ?? []).filter((input) => input.kind !== "stop").length;
 
 /** The ids of the files handed back, in the order of the result's proofs. */
 export function handedBackIds(proofs: readonly Proof[]): string[] {
@@ -96,7 +113,8 @@ function startedEvent(task: Task, result: TaskResult): TaskEvent | undefined {
  * The receipt of the task's result. `files` are the files handed back, as the hub keeps them;
  * `status` how the run ended (by default the task's last ending). `prompts.sent` is the task's
  * prompt at its last "sent" or "revised" event; `prompts.run` the prompt the receiver ran, at the
- * "started" event of the result's run.
+ * "started" event of the result's run, or null for a task done by hand. `sentBack` and `followUps`
+ * are the task's counts (unit S19).
  */
 export function receiptOf(
   task: Task,
@@ -120,11 +138,13 @@ export function receiptOf(
     endedAt: result.endedAt,
     prompts: {
       sent: { at: sent?.at ?? task.createdAt, by: task.from, text: task.prompt },
-      run: {
-        at: started?.at ?? result.startedAt,
-        by: started?.by ?? task.to,
-        text: task.runPrompt ?? task.prompt,
-      },
+      run: result.byHand
+        ? null
+        : {
+            at: started?.at ?? result.startedAt,
+            by: started?.by ?? task.to,
+            text: task.runPrompt ?? task.prompt,
+          },
     },
     inputs: result.inputs,
     inputsCut: result.inputsCut,
@@ -136,5 +156,8 @@ export function receiptOf(
     files,
     summary: result.summary,
     note: result.note,
+    byHand: result.byHand,
+    sentBack: sentBackCount(task),
+    followUps: followUpCount(result),
   };
 }

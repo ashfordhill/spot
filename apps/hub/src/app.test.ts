@@ -4,7 +4,14 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { defaultAvatar, type FileRef, type JoinResult, type Person, type Task } from "@spot/core";
+import {
+  defaultAvatar,
+  type FileRef,
+  type JoinResult,
+  type Person,
+  type Receipt,
+  type Task,
+} from "@spot/core";
 import type { FastifyInstance } from "fastify";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { buildHub, MAX_FILE_BYTES, readInvite } from "./app.ts";
@@ -341,6 +348,7 @@ describe("the life of a task", () => {
       note: "",
       inputs: [],
       inputsCut: false,
+      byHand: false,
     });
     expect(stopped.events.map((e) => e.kind)).toEqual([
       "sent",
@@ -756,6 +764,9 @@ describe("the inputs and the receipt (unit S17)", () => {
       files: [notes],
       summary: "Pushed and tagged.",
       note: "Tagged as 2.8.",
+      byHand: false,
+      sentBack: 0,
+      followUps: 2,
     });
     // The receiver reads the same.
     expect((await call(lady, "GET", `${url}/receipt`)).json()).toEqual(res.json());
@@ -790,6 +801,265 @@ describe("the inputs and the receipt (unit S17)", () => {
     expectError(await call(bob, "GET", `${url}/receipt`), 404);
     // The one who passed it on is no longer one of its people.
     expectError(await call(lady, "GET", `${url}/receipt`), 403);
+  });
+});
+
+describe("a task of my own (unit S19)", () => {
+  let ash: Who;
+  let bob: Who;
+  let key: Who;
+  beforeEach(async () => {
+    ash = await joinHub("Ash");
+    bob = await joinHub("BobBobber");
+    key = await joinHub("Keymaster99");
+  });
+
+  /** A task of Ash's own, with a title and nothing else. */
+  const mine = async (more: object = {}): Promise<Task> => {
+    const res = await call(ash, "POST", "/tasks", {
+      to: ash.person.id,
+      title: "Reply to Dana about the staging outage",
+      ...more,
+    });
+    expect(res.statusCode).toBe(200);
+    return res.json<Task>();
+  };
+  const written = { text: "The load test passes at 500 requests a second.", proofs: [] };
+
+  it("is sent with a title alone; The Definition of Done stays empty", async () => {
+    const task = await mine();
+    expect(task).toMatchObject({
+      from: ash.person.id,
+      to: ash.person.id,
+      status: "waiting",
+      prompt: "",
+      done: { text: "", proofs: [] },
+      via: [],
+    });
+    // In my list once.
+    const listed = (await call(ash, "GET", "/tasks")).json<Task[]>();
+    expect(listed.map((t) => t.id)).toEqual([task.id]);
+  });
+
+  it("a task for someone else still needs The Definition of Done (400)", async () => {
+    const res = await call(ash, "POST", "/tasks", {
+      to: bob.person.id,
+      title: "Reply to Dana",
+      done: { text: "  ", proofs: [] },
+    });
+    expectError(res, 400);
+    expectError(await call(ash, "POST", "/tasks", { to: bob.person.id, title: "Reply" }), 400);
+  });
+
+  it("is not started or passed on while its Definition of Done is empty (409)", async () => {
+    const task = await mine();
+    const url = `/tasks/${task.id}`;
+    expectError(await call(ash, "POST", `${url}/start`, { runPrompt: "" }), 409);
+    expectError(await call(ash, "POST", `${url}/pass`, { to: bob.person.id }), 409);
+    expect((await call(ash, "GET", url)).json<Task>().status).toBe("waiting");
+    // Written by a revise, it may run.
+    const revise = { title: task.title, prompt: "", done: written, fileIds: [] };
+    expect((await call(ash, "POST", `${url}/revise`, revise)).statusCode).toBe(200);
+    const started = await call(ash, "POST", `${url}/start`, { runPrompt: "Run it." });
+    expect(started.statusCode).toBe(200);
+    expect(started.json<Task>().status).toBe("running");
+  });
+
+  it("a revise may leave it empty; a task for someone else's may not", async () => {
+    const task = await mine();
+    const empty = { title: "Reply to Dana", prompt: "", done: { text: "", proofs: [] } };
+    expect((await call(ash, "POST", `/tasks/${task.id}/revise`, empty)).statusCode).toBe(200);
+    const theirs = await send(ash, bob);
+    expectError(await call(ash, "POST", `/tasks/${theirs.id}/revise`, empty), 400);
+  });
+
+  it("has no send back (403); it is removed with withdraw", async () => {
+    const task = await mine();
+    const url = `/tasks/${task.id}`;
+    expectError(await call(ash, "POST", `${url}/reject`, { reason: "Not now." }), 403);
+    const removed = await call(ash, "POST", `${url}/withdraw`);
+    expect(removed.json<Task>().status).toBe("withdrawn");
+  });
+
+  it("passed on, it is an ordinary task from me to them: via stays empty", async () => {
+    const task = await mine({ done: written, prompt: "Use the k6 script." });
+    const res = await call(ash, "POST", `/tasks/${task.id}/pass`, { to: bob.person.id });
+    expect(res.statusCode).toBe(200);
+    const passed = res.json<Task>();
+    expect(passed).toMatchObject({ from: ash.person.id, to: bob.person.id, via: [] });
+    // Bob has it from Ash, and may send it back as any task; Ash may revise and withdraw it.
+    expect((await call(bob, "GET", `/tasks/${task.id}`)).json<Task>().from).toBe(ash.person.id);
+    const back = await call(bob, "POST", `/tasks/${task.id}/reject`, { reason: "Not this week." });
+    expect(back.json<Task>().status).toBe("rejected");
+  });
+
+  it("nobody else can read it, its receipt or its files", async () => {
+    const file = await upload(ash, "notes.md", Buffer.from("# Notes"), "text/markdown");
+    const task = await mine({ fileIds: [file.id] });
+    expectError(await call(bob, "GET", `/tasks/${task.id}`), 404);
+    expect((await call(bob, "GET", "/tasks")).json<Task[]>()).toEqual([]);
+    expectError(await call(key, "GET", `/files/${file.id}`), 403);
+    for (const move of ["withdraw", "revise", "done-by-hand", "pass"]) {
+      expectError(await call(bob, "POST", `/tasks/${task.id}/${move}`, {}), 404);
+    }
+    await call(ash, "POST", `/tasks/${task.id}/done-by-hand`, { link: "https://example.test/1" });
+    expectError(await call(bob, "GET", `/tasks/${task.id}/receipt`), 403);
+  });
+});
+
+describe("done by hand (unit S19)", () => {
+  let bob: Who;
+  let lady: Who;
+  let key: Who;
+  let task: Task;
+  let url: string;
+  const link = "https://git.example.test/shop-web/pull/482";
+  beforeEach(async () => {
+    bob = await joinHub("BobBobber");
+    lady = await joinHub("Lady Allady");
+    key = await joinHub("Keymaster99");
+    task = await send(bob, lady, { prompt: "Merge the hotfix branch." });
+    url = `/tasks/${task.id}`;
+  });
+
+  it("the receiver finishes a waiting task: done, by hand, the link as held", async () => {
+    const res = await call(lady, "POST", `${url}/done-by-hand`, { summary: " Merged it. ", link });
+    expect(res.statusCode).toBe(200);
+    const done = res.json<Task>();
+    expect(done).toMatchObject({ status: "done", needs: null, costUsd: null, runPrompt: null });
+    expect(done.result).toEqual({
+      summary: "Merged it.",
+      proofs: [{ kind: "link", value: link, ok: true }],
+      costUsd: null,
+      model: null,
+      usage: { workMs: 0, turns: 0, tokensIn: null, tokensOut: null },
+      agent: "",
+      startedAt: done.updatedAt,
+      endedAt: done.updatedAt,
+      note: "",
+      inputs: [],
+      inputsCut: false,
+      byHand: true,
+    });
+    expect(done.events.at(-1)).toMatchObject({ kind: "done", by: lady.person.id });
+    // The sender reads the same.
+    expect((await call(bob, "GET", url)).json<Task>().result?.byHand).toBe(true);
+  });
+
+  it("a file instead: one the receiver uploaded, named, and readable by the sender", async () => {
+    const file = await upload(lady, "steps.md", Buffer.from("1. merged"), "text/markdown");
+    const res = await call(lady, "POST", `${url}/done-by-hand`, { fileId: file.id });
+    expect(res.statusCode).toBe(200);
+    expect(res.json<Task>().result?.proofs).toEqual([
+      { kind: "file", value: file.id, ok: true, name: "steps.md" },
+    ]);
+    expect((await call(bob, "GET", `/files/${file.id}`)).statusCode).toBe(200);
+    expectError(await call(key, "GET", `/files/${file.id}`), 403);
+  });
+
+  it("is the receiver's alone: 403 for the sender, 404 for anyone else", async () => {
+    expectError(await call(bob, "POST", `${url}/done-by-hand`, { link }), 403);
+    expectError(await call(key, "POST", `${url}/done-by-hand`, { link }), 404);
+    expect((await call(bob, "GET", url)).json<Task>().status).toBe("waiting");
+  });
+
+  it("only while the task waits (409)", async () => {
+    await call(lady, "POST", `${url}/start`, { runPrompt: "" });
+    expectError(await call(lady, "POST", `${url}/done-by-hand`, { link }), 409);
+    await call(lady, "POST", `${url}/finish`, { outcome: "failed", summary: "No." });
+    expectError(await call(lady, "POST", `${url}/done-by-hand`, { link }), 409);
+    await call(lady, "POST", `${url}/reject`, { reason: "Not mine." });
+    expectError(await call(lady, "POST", `${url}/done-by-hand`, { link }), 409);
+  });
+
+  it("400 unless exactly one of a good link and a file of mine is given", async () => {
+    const theirs = await upload(bob, "theirs.md", Buffer.from("x"));
+    const mineFile = await upload(lady, "mine.md", Buffer.from("x"));
+    for (const body of [
+      {},
+      { summary: "Merged." },
+      { link: "git.example.test/pull/1" },
+      { link: "ftp://git.example.test/pull/1" },
+      { link, fileId: mineFile.id },
+      { fileId: theirs.id },
+      { fileId: randomUUID() },
+      { link, summary: "x".repeat(2001) },
+    ]) {
+      expectError(await call(lady, "POST", `${url}/done-by-hand`, body), 400);
+    }
+    expect((await call(lady, "GET", url)).json<Task>().status).toBe("waiting");
+  });
+
+  it("the receipt says done by hand, with no prompt as run; the counts are there", async () => {
+    await call(lady, "POST", `${url}/reject`, { reason: "Which branch?" });
+    await call(bob, "POST", `${url}/revise`, taskBody(lady, { prompt: "The hotfix branch." }));
+    await call(lady, "POST", `${url}/reject`, { reason: "It has conflicts." });
+    await call(bob, "POST", `${url}/revise`, taskBody(lady, { prompt: "Rebased it." }));
+    await call(lady, "POST", `${url}/done-by-hand`, { link, summary: "Merged." });
+    const receipt = (await call(bob, "GET", `${url}/receipt`)).json<Receipt>();
+    expect(receipt).toMatchObject({
+      status: "done",
+      byHand: true,
+      agent: "",
+      model: null,
+      costUsd: null,
+      summary: "Merged.",
+      proofs: [{ kind: "link", value: link, ok: true }],
+      sentBack: 2,
+      followUps: 0,
+      inputs: [],
+    });
+    expect(receipt.prompts.run).toBeNull();
+    expect(receipt.prompts.sent.text).toBe("Rebased it.");
+    expect((await call(lady, "GET", `${url}/receipt`)).json()).toEqual(receipt);
+  });
+
+  it("an old result read from the store says byHand false", async () => {
+    await call(lady, "POST", `${url}/start`, { runPrompt: "" });
+    await call(lady, "POST", `${url}/finish`, { outcome: "done", summary: "Done." });
+    await hub.close();
+    const db = new DatabaseSync(join(home, "hub.db"));
+    const row = db.prepare("SELECT body FROM tasks WHERE id = ?").get(task.id) as { body: string };
+    const body = JSON.parse(row.body) as Task;
+    delete (body.result as Partial<NonNullable<Task["result"]>>).byHand;
+    db.prepare("UPDATE tasks SET body = ? WHERE id = ?").run(JSON.stringify(body), task.id);
+    db.close();
+    hub = await buildHub({ home, invite: INVITE });
+    const read = (await call(bob, "GET", url)).json<Task>();
+    expect(read.result?.byHand).toBe(false);
+    expect((await call(bob, "GET", `${url}/receipt`)).json<Receipt>().byHand).toBe(false);
+  });
+});
+
+describe("the counts (unit S19)", () => {
+  it("after two send-backs and three inputs: sentBack 2, followUps 3 (a stop is not one)", async () => {
+    const bob = await joinHub("BobBobber");
+    const lady = await joinHub("Lady Allady");
+    const task = await send(bob, lady);
+    const url = `/tasks/${task.id}`;
+    for (const reason of ["Which repository?", "Still unclear."]) {
+      await call(lady, "POST", `${url}/reject`, { reason });
+      await call(bob, "POST", `${url}/revise`, taskBody(lady));
+    }
+    await call(lady, "POST", `${url}/start`, { runPrompt: "" });
+    const by = lady.person.id;
+    const at = "2026-12-03T14:00:00.000Z";
+    await call(lady, "POST", `${url}/finish`, {
+      outcome: "done",
+      summary: "Done.",
+      inputs: [
+        { at, by, kind: "answer", text: "main", about: "Which branch?" },
+        { at, by, kind: "message", text: "Add a test.", about: null },
+        { at, by, kind: "stop", text: "", about: null },
+        { at, by, kind: "allow", text: "", about: "Bash git push" },
+      ],
+    });
+    for (const who of [bob, lady]) {
+      expect((await call(who, "GET", `${url}/receipt`)).json<Receipt>()).toMatchObject({
+        sentBack: 2,
+        followUps: 3,
+      });
+    }
   });
 });
 
@@ -842,6 +1112,8 @@ describe("tasks kept before unit S12", () => {
       // Kept before inputs were (unit S17): none.
       inputs: [],
       inputsCut: false,
+      // Kept before unit S19: not done by hand.
+      byHand: false,
     });
     expect((await call(lady, "GET", "/tasks")).json<Task[]>()[0]?.result?.agent).toBe("");
     // Its receipt reads too.

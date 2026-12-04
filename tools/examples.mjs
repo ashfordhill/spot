@@ -7,17 +7,23 @@
  *                   (SPOT_SCRIPTED_AGENT=1); every example that runs, runs with it.
  *   work            a folder holding shop-web, billing and feed-service: the runs' folders.
  *
- * Each desk holds every state. Ash ends with 3 tasks waiting in the inbox (one, "Bump the SDK to
- * 4.2", Mo sent to Priya and Priya passed on to Ash); 9 runs (needs input,
+ * Each desk holds every state. Ash ends with 5 tasks waiting in the inbox (one, "Bump the SDK to
+ * 4.2", Mo sent to Priya and Priya passed on to Ash; the last two Ash's own); 9 runs (needs input,
  * needs a permission, waiting for a proof, running, done, done with a file handed back and a note
  * to Mo on its receipt, done with the full trail, failed, stopped); and on Sent one task sent back,
  * two waiting, one running, two done and one failed. Bob
- * ends with 1 task waiting in the inbox; 8 runs (needs input, needs a permission, waiting for a
+ * ends with 3 tasks waiting in the inbox (the last two Bob's own); 8 runs (needs input, needs a permission, waiting for a
  * proof, running, done, done with the full trail, failed, stopped); and on Sent one task sent back,
  * one waiting, two running (one needing Ash), two done, one failed and one stopped. Each desk's person has sent one task
  * back and passed one on (Ash "Clean up the old feature flags" and "Update the status page copy",
  * to Priya; Bob "Audit the S3 bucket rules" and "Find why the login page is slow", to Mo), so the
- * Dashboard's Done holds a "Sent back" and a "Forwarded to" card from the start (unit S16). Both
+ * Dashboard's Done holds a "Sent back" and a "Forwarded to" card from the start (unit S16).
+ *
+ * Each person has given themselves three tasks (unit S19): "Reply to Dana about the staging outage"
+ * (a title alone) and "Re-run the load test after the cache fix" (with a prompt) wait in the inbox,
+ * with no Definition of Done; "Merge the hotfix branch" was done by hand, its artifact the link
+ * https://git.example.test/shop-web/pull/482 (never fetched), and is a "Done" card on the
+ * Dashboard, "by hand". Both
  * desks have the three work folders saved, so a task can be run there with the real agent in two
  * presses.
  *
@@ -584,6 +590,26 @@ async function seedAll({ hubUrl, invite, ash, bob, work, desks, pace }) {
   await working("Bob", bobStopped);
   await call(bob, `/api/runs/${bobStopped.id}/stop`, { method: "POST" });
   await reach("Bob", bobStopped, "stopped");
+
+  // ── Tasks of each person's own (unit S19): two waiting, one done by hand ─────
+
+  for (const who of Object.keys(desks)) {
+    const own = (title, prompt = "") => send(who, who, { title, done: "", prompt });
+    await own("Reply to Dana about the staging outage");
+    await own(
+      "Re-run the load test after the cache fix",
+      "The cache fix is merged. Run the checkout load test against staging again, 200 users for 10 minutes as last week, and compare p95 and the error rate with that run.",
+    );
+    // Its artifact is a link that is never fetched: nothing goes outside 127.0.0.1.
+    const hotfix = await own("Merge the hotfix branch");
+    await call(desks[who], `/api/tasks/${hotfix.id}/done-by-hand`, {
+      method: "POST",
+      body: {
+        summary: "Merged it after the review; the deploy went out with it.",
+        link: "https://git.example.test/shop-web/pull/482",
+      },
+    });
+  }
 
   return { ashRuns: ashRuns.length, bobRuns: bobRuns.length };
 }
