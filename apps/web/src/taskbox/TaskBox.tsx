@@ -178,6 +178,9 @@ function AskPanel({ task, folder, agent, model, onUse }: AskProps) {
   const [error, setError] = useState<string | null>(null);
   const { ref, onScroll } = useBottom<HTMLDivElement>(lines);
   const answering = busy || lines.some((line) => line.open);
+  // Opened, the panel is for asking: the field takes the caret, and says what it is for.
+  const field = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => field.current?.focus(), []);
 
   useEffect(() => {
     useDesk
@@ -240,8 +243,10 @@ function AskPanel({ task, folder, agent, model, onUse }: AskProps) {
       {error && <Slip>{error}</Slip>}
       <div className="say">
         <textarea
+          ref={field}
           className="field well"
           rows={1}
+          placeholder="Ask my agent about it"
           aria-label="Ask my agent about it"
           value={text}
           maxLength={20000}

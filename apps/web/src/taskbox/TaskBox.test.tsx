@@ -374,6 +374,9 @@ describe("the task box: the ask panel", () => {
   it("asks in the chosen folder with the chosen agent, and fills as the answer arrives", async () => {
     const { calls, panel } = await openPanel();
     const field = screen.getByLabelText("Ask my agent about it") as HTMLTextAreaElement;
+    // Opened, it says what it is for and takes the caret.
+    expect(field.placeholder).toBe("Ask my agent about it");
+    expect(document.activeElement).toBe(field);
     fireEvent.change(field, { target: { value: "Where is the limiter?" } });
     fireEvent.keyDown(field, { key: "Enter" });
     await waitFor(() =>
