@@ -340,10 +340,14 @@ export type ProgressBody = z.infer<typeof ProgressBody>;
 export const Outcome = z.enum(["done", "failed", "stopped"]);
 export type Outcome = z.infer<typeof Outcome>;
 
+/** A time as the desk gives it: ISO, "2026-12-03T14:00:00.000Z" (an offset is taken too). */
+const isoTime = z.iso.datetime({ offset: true });
+
 /**
  * `summary` is the done summary, or the reason a run failed (the event's text). `usage`, `agent`
  * and the times are the run's; times left out are the task's start and the moment of finishing.
- * `inputs` and `inputsCut`: what the receiver gave the agent during the run (unit S17).
+ * `inputs` and `inputsCut`: what the receiver gave the agent during the run (unit S17). The times
+ * given, the inputs' too, are ISO times.
  */
 export const FinishBody = z.object({
   outcome: Outcome,
@@ -353,9 +357,12 @@ export const FinishBody = z.object({
   model: z.string().nullable().default(null),
   usage: Usage.default(noUsage),
   agent: z.string().max(200).default(""),
-  startedAt: time.nullable().default(null),
-  endedAt: time.nullable().default(null),
-  inputs: z.array(Input).max(MAX_INPUTS).default([]),
+  startedAt: isoTime.nullable().default(null),
+  endedAt: isoTime.nullable().default(null),
+  inputs: z
+    .array(Input.extend({ at: isoTime }))
+    .max(MAX_INPUTS)
+    .default([]),
   inputsCut: z.boolean().default(false),
 });
 export type FinishBody = z.infer<typeof FinishBody>;

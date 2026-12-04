@@ -277,7 +277,7 @@ forbids (S22).
 | `POST /tasks/:id/reject` | `{ reason }` | `Task` |
 | `POST /tasks/:id/start` | `{ runPrompt }` | `Task` |
 | `POST /tasks/:id/progress` | `{ needs, costUsd }` | `Task` |
-| `POST /tasks/:id/finish` | `{ outcome: "done" \| "failed" \| "stopped", summary, proofs, costUsd, model, usage, agent, startedAt, endedAt, inputs, inputsCut }` | `Task`; a file proof's `name` is the hub's record of the file; `inputs` 500 at most (S17); done with no artifact that holds is 422, and with `review` the task is in review (S22) |
+| `POST /tasks/:id/finish` | `{ outcome: "done" \| "failed" \| "stopped", summary, proofs, costUsd, model, usage, agent, startedAt, endedAt, inputs, inputsCut }` | `Task`; a file proof's `name` is the hub's record of the file; `inputs` 500 at most (S17); done with no artifact that holds is 422, and with `review` the task is in review (S22); its times and the inputs' are ISO times (400 otherwise, S25) |
 | `PUT /tasks/:id/note` | `{ note }` | `Task`: the receiver only (403 for the sender, 404 for anyone else), once the task is done, failed or stopped (409 otherwise) |
 | `GET /tasks/:id/receipt` | | `Receipt` (S17): for the sender and the person the task is with (403 for anyone else; 404 for no such task, and while it has no result); `files` are the hub's records of the files handed back |
 | `POST /tasks/:id/pass` | `{ to }` | `Task`: the receiver only (403 for the sender, 404 for anyone else, the one who passed it included), while it waits (409 otherwise); 400 for a `to` that is the receiver, the sender or nobody on the hub |

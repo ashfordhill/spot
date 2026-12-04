@@ -745,6 +745,16 @@ describe("the inputs and the receipt (unit S17)", () => {
     expectError(await call(lady, "POST", `${url}/finish`, { outcome: "done", inputs: long }), 400);
     const many = Array.from({ length: 501 }, () => inputs()[1]);
     expectError(await call(lady, "POST", `${url}/finish`, { outcome: "done", inputs: many }), 400);
+    // Times are ISO times: the run's, and each input's.
+    const done = { outcome: "done", proofs: [LINK] };
+    for (const body of [
+      { ...done, startedAt: "garbage" },
+      { ...done, endedAt: "yesterday" },
+      { ...done, inputs: [{ ...inputs()[0], at: "soon" }] },
+    ]) {
+      expectError(await call(lady, "POST", `${url}/finish`, body), 400);
+    }
+    expect((await call(bob, "GET", url)).json<Task>().status).toBe("running");
   });
 
   it("the inputs are read by whoever reads the result: the sender and the receiver", async () => {
