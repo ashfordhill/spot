@@ -2657,10 +2657,10 @@ main.plugin .view {
 
 /* List: the outcome badge in a column of its own, last; a forwarded one's name gives way. */
 .card.strip {
-  grid-template-columns: 30px minmax(0, 3fr) minmax(0, 2fr) 130px 110px 56px 52px 198px;
+  grid-template-columns: 30px minmax(0, 3fr) minmax(0, 2fr) 130px 110px 56px 66px 198px;
 }
 .card.strip.sent {
-  grid-template-columns: 30px minmax(0, 3fr) minmax(0, 2fr) 130px 56px 52px 198px;
+  grid-template-columns: 30px minmax(0, 3fr) minmax(0, 2fr) 130px 56px 66px 198px;
 }
 .card.strip .outcome {
   min-width: 0;
@@ -2671,7 +2671,7 @@ main.plugin .view {
 @container board (width < 1100px) {
   .card.strip,
   .card.strip.sent {
-    grid-template-columns: 30px minmax(0, 3fr) minmax(0, 2fr) 100px 56px 52px 198px;
+    grid-template-columns: 30px minmax(0, 3fr) minmax(0, 2fr) 100px 56px 66px 198px;
   }
   .card.strip .runner {
     display: none;
@@ -2680,7 +2680,7 @@ main.plugin .view {
 @container board (width < 720px) {
   .card.strip,
   .card.strip.sent {
-    grid-template-columns: 30px minmax(0, 1fr) auto 52px;
+    grid-template-columns: 30px minmax(0, 1fr) auto 70px;
     grid-template-areas:
       "state title title age"
       ". summary summary summary"
