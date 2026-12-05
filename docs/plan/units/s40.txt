@@ -62,15 +62,20 @@ spot-demo-*): leave its folder, its ports and its containers alone.
 
 --- 2. The demo's examples, made as the Create page makes a Spot ---
 
-This session's reading of "the dummy data doesn't have the latest Spot creation format": an
-example opened in its box should have every part the Create page (S39) asks for, filled as a
-person fills it today. Of the forty examples in tools/examples.mjs about half have no
-Definition of Done, twenty-five ask for no artifact, one has a file attached and five ask for
-review before done.
+Asked what they meant by "the dummy data doesn't have the latest Spot creation format", the
+owner said: "I mean an opened spot should have like..the needed artifact type shouldn't it?" So:
+an example opened in its box shows what it needs, and with it every other part the Create page
+(S39) asks for, filled as a person fills it today. Of the forty examples in tools/examples.mjs
+twenty-five ask for no artifact, about half have no Definition of Done, one has a file attached
+and five ask for review before done.
 
-- Every example Spot has a title, a Definition of Done, a prompt, and names what it needs: one
-  kind of artifact at least. Across them: each of Spot's own kinds (File, Link, Email) and both
-  of GitHub's, several times each.
+- Every example Spot names what it needs, one kind of artifact at least, and its opened box
+  shows it ("Needs:" and the chip), in whatever state the Spot is: waiting, running, done, sent
+  back, withdrawn, in a bin. Across the examples: each of Spot's own kinds (File, Link, Email)
+  and both of GitHub's, several times each. If a Spot can still be made with no kind at all
+  (by the Create page or by the route), say so in docs/follow-ups.md as a question for the
+  owner; do not change what the page requires.
+- Every example Spot has a title, a Definition of Done and a prompt.
 - At least six have files attached, of several types (a picture, a CSV, a PDF, a Markdown file),
   shown in the box and opened from it.
 - At least eight have "Review before done", in different places: waiting, running, handed back
@@ -87,8 +92,6 @@ review before done.
   Done, no prompt or no kind, and on fewer attachments or reviews than above.
 - By mouse: open twelve Spots across In, the Dashboard, Out and both bins; none shows an empty
   part.
-- If the owner meant the layout of an opened Spot (its box drawn as the Create page is), that
-  is not built here: write it in docs/follow-ups.md as a question for them.
 
 --- 3. GitHub from the start, Tally by choice ---
 

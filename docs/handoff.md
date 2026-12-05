@@ -3693,3 +3693,19 @@ the icon. like right-aligned in that menu option or something."
   would need a network made first. S41 may add the two-command form if it is as dependable.
 - Nothing is pushed. The repository has no remote; the owner is asked before one is made
   (its name, public or private) and before anything is published.
+
+## 2026-12-05 · The owner's answers: everything public; an opened example shows what it needs
+
+Not a unit: the session that talks with the owner. Asked whether the repository may be made on
+GitHub and pushed, and whether it and the image should be public, the owner said: "it should all
+be public." Asked what "the dummy data doesn't have the latest Spot creation format" meant: "I
+mean an opened spot should have like..the needed artifact type shouldn't it?"
+
+- `docs/plan/units/s40.txt`, section 2, says the second in the owner's words: every example
+  names what it needs and its opened box shows it. S40 had not started.
+- The history was searched before publishing: no key or token (GitHub's, Anthropic's, AWS's,
+  Slack's shapes, private keys), no file named for a secret, no private address.
+- This session made the public repository github.com/ashfordhill/spot and pushed `main`, and
+  pushes `main` again as units finish. "Never push" in AGENTS.md still holds for a unit's agent:
+  only the session that talks with the owner pushes, on their word above.
+- The repository has no LICENSE file; the owner has been told.
