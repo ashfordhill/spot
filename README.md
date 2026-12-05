@@ -56,6 +56,8 @@ I think a weakness of Linear is **feature overload**. I could see people - espec
 
 ## Spot
 
+![](.docs/readme/spot-flow.svg)
+
 - [VISUAL_IMPROVEMENTS.md](.docs/VISUAL_IMPROVEMENTS.md)
 
 ### Demo Usage
