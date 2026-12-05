@@ -839,6 +839,16 @@ menu's own (S28): a fill of `--rail-muted` mixed 35% into `--rail`, the number i
 the chip shows on the menu and on the item chosen in both themes and its number reads at 4.5:1 or
 more (`apps/web/src/theme/theme.test.ts`).
 
+**My face on Settings** (S40, the owner: "the settings menu option on the left should maybe
+include the user's icon just so it's clear who 'you' are at all times. don't add any text, just
+the icon. like right-aligned in that menu option"). Settings has my face at its right end, where
+another item has its count: 24px, drawn by `avatarSvg` (the robot ninja if that is my kind), the
+face's own colour behind it, `aria-hidden` (the item's `title` and `aria-label` stay "Settings";
+no word is added). It follows my face at once when it changes (the dice, a colour, the kind). Before
+the desk has joined there is none. In the 60px icon layout the item keeps its icon and the face,
+16px, sits on its upper right corner as a count does. The item's pressable area and its mark when
+Settings is open are as they were.
+
 **The page area.** Create, Dashboard, In, Out, Artifacts and Settings start with a page heading and any
 screen controls. Workspace headings are 30px (the title font). In, Dashboard, Out and Artifacts
 have a short description beneath the heading. Controls sit at the right when there is room.
@@ -900,10 +910,12 @@ the state's colour at 15% over `--well`, at least 56px tall, the state's icon at
   ones are kept in that browser (`spot.in.folded`). With nothing, "Nothing new.". A row has no tile
   (S38) and two lines: the title (400) and at the right the person's face and name; under it the
   chips (no line of text) and at the right a day and time in the one form ("12/05 16:10", S38),
-  whose `title` says what the time is, with "via Priya · " before it on a Spot passed to me.
+  whose `title` says what the time is, alone (S40: no "via Priya · " before it).
   - Sent to you: "Needs:" (S38; "Requested artifact:" before) and a chip for each kind it asks
     for; the sender; "Received" (sent or sent again). Pressing it opens the task box.
-  - Forwarded to you: the same, with "via"; "Received" when passed to me.
+  - Forwarded to you: the same, but the first line ends with the way it came in faces
+    (`WayFaces`, 22px: the sender, the arrow with the spot, the first to get it, the Forwarded mark
+    and so on to me) in place of the sender's face and name (S40); "Received" when passed to me.
   - Sent back to you: who sent it back; "Sent back", when. Pressing it opens the task box to
     revise it.
 - *Review* (S39; New's "To review" from S22 to S38): its head a band in `--state-review` with the
@@ -1073,9 +1085,16 @@ when its compose became the Create page, above):
   dull until there is one good link, line of text or uploaded file. Enter in any field or the arrow
   finishes the task; the box closes. Pressing the check again puts the row away. What was given is
   the artifact, of the kind the desk finds (section 6).
-- Via (S13): in every use with a task, after the person, the spot-forward icon (S21, 16px, dim),
-  "via" and the small faces (32px) of the people in `via`, in order, each with its name as `title`. The person and "via" stay together:
-  beside the title while both fit, else on a line of their own under it, at the right (S14).
+- The way (S40; "via" and the small faces from S13 to S39): a task that was passed on (`via` not
+  empty), to me or one I sent, has at its head, in every use, the way it went in faces in place of
+  "from" or "to" and the person (`WayFaces large`, `useWay` in `parts/Passed.tsx`): the sender's
+  face, the arrow with the spot (`spot-to`), the first receiver, then for each pass the Forwarded
+  mark and who got it; faces 32px, the arrow and the mark 19px; the whole way in words ("Mo sent it
+  to Priya. Priya passed it to you.") its `title` and `aria-label`, no face titled by itself. At
+  the right of the title while both fit; a way of four faces (`long`), or a window 520 wide or
+  less, under it at the left. A task nobody passed on keeps "from" or "to" and the person. The
+  same at a run's head (in the sender's place, but for "Under review by") and at the head of a
+  record's box (`recordWay`: who sent it → … → me ⤳ the one I passed it to).
 - The ask panel: a second box attached to the right edge of the task box, 360px wide, a well with
   the transcript and a field at the bottom. Each agent answer has a small "use" arrow that puts
   that answer into the prompt slot.
@@ -1184,7 +1203,8 @@ circle in `--spot`, the hook in `currentColor`. Since S32 (the owner's bk-2 and 
 mirror images: spot-back an arrow to the left that turns round and down into a hook, the spot at
 its tail, lower left; spot-forward the same to the right, the spot lower right. They are the icon of In's Forwarded and Sent back heads and Out's Forwarded lane (the tile of
 sent-back and forwarded cards and rows until S38), stand before the words in the receipt's Sent back and Forwarded badges, on the task box's send-back and
-pass-on buttons, in the way in faces (S31), on In's Forwarded and Sent back heads, and beside "via".
+pass-on buttons, in the way in faces (S31; wherever a task was passed on since S40), on In's
+Forwarded and Sent back heads.
 
 **A run.** As drawn: back, state tile, title, the clock while it runs (S21), folder chip, model
 chip, cost chip (coin and dollars to two places; left out when the agent gives no cost), the Receipt
@@ -1300,17 +1320,18 @@ Since S21 there is no "Not done" and no "Stopped" badge.
 The heading is "Out", with "What you asked of others.". Right after the title (S30), the bin: a
 quiet square button with `IconTrash` and, while it holds anything, a small quiet count; its `title`
 and `aria-label` "The bin: <n> withdrawn Spots" (S33). The view switch is at the right. My sent tasks in
-three lanes, always shown (`sentLanes`):
+two lanes, always shown, sharing the width equally, one under the other at 420 wide (`sentLanes`;
+S40, the owner: "rm the 'forwarded' section from Out. this is covered by the In page already"):
 
 - "Waiting", newest sent first: the other person has it and has not finished. Its tile says one
   thing about their work (`sentTile`; the owner: "that way it'll seem less like surveillance
   software"): nothing while they have not started it (the lane's head has the hourglass), the chip
   "In progress" once they have (S38; the Running tile before), whatever their run does (running,
   stopped, failed, waiting for their look, or the changes I asked for). No clock, no chip, no word of their run. At the right the face
-  of the person it is with.
-- "Forwarded", newest sent first: its receiver passed it on (`via` not empty), not finished. The
-  title and the way in faces (me, the first receiver, the one who has it now),
-  their words as the `title` and `aria-label`. No chip, no clock, no word of where it stands.
+  of the person it is with; for one its receiver passed on (`via` not empty; the lane "Forwarded"
+  until S40), the way in faces in its place (me, the first receiver, the Forwarded mark, … the one
+  who has it now; `taskWay`), their words as the `title` and `aria-label`; a Thumbnails square
+  keeps one face and says the way in its `title`.
 - "Done", newest first by when each ended: the title, the face.
 
 **Out's rows of faces** (S34, the owner's way A, "faces alone"; the options board of
@@ -1324,8 +1345,8 @@ three lanes, always shown (`sentLanes`):
   2px round it and a 2px ring; no names and no counts in the row: a face's `title` and
   `aria-label` say both ("Bob: 3 Spots", "Mo: 1 Spot"). The row is a group named "<lane> by
   teammate".
-- Whose face stands for a card (`outFaceOf`): in Waiting and Done the one the task was sent to, in
-  Forwarded the one who has it now; both are `to`, the face the card shows.
+- Whose face stands for a card (`outFaceOf`): the one who has it now, `to` (in Done the one who
+  did it); a task passed on counts under its way's last face.
 - Pressing a face shows only that person's cards in that lane (in the lane's order) and marks it:
   the ring in `--accent`, `aria-pressed`; the other faces are grey (`filter: grayscale`) until the
   pointer is on them. Pressing "All", or the chosen face again, brings everyone back. One person at
@@ -1357,7 +1378,7 @@ Signed off, a task is in "Done"; returned, in "Waiting". Pressing a card opens t
 | --- | --- | --- |
 | waiting | Waiting | Awaiting |
 | running (any `needs`), failed, stopped | Waiting | Running, named "In progress" |
-| any of those with `via` not empty | Forwarded | Forwarded |
+| any of those with `via` not empty | Waiting, the way in faces (S40) | Awaiting, or Running named "In progress" |
 | done | Done | Done |
 | in-review, rejected | none: In's Review, Sent back to you | Review, Sent back |
 | withdrawn | none: the bin (S30) | none |
@@ -1610,11 +1631,18 @@ from the code.
 type ExtensionManifest = { id: string;        // lowercase letters, digits and dashes; not "spot"
   name: string; version: string;
   description: string;                        // S27: one line, 0..200; "" when left out
-  icon?: string; view?: string; main?: string };   // files of its folder; none leads out of it
+  icon?: string; view?: string; main?: string;     // files of its folder; none leads out of it
+  onByDefault?: boolean };                    // S40: one Spot ships that a new desk starts with
 ```
 
 **Installed by choice** (S27). Spot ships its extensions in the repository's `extensions/` folder:
-Tally and GitHub. One Spot ships is available, not installed: a new desk has none. Settings'
+Tally and GitHub. A new desk (its home has no `desk.db` yet) starts with GitHub installed and on
+(S40, the owner: "take out Tally so it's not enabled by default (but GitHub should be enabled by
+default)"; its manifest's `onByDefault`, read for the extensions Spot ships by `firstExtensions` in
+`apps/desk/src/extensions/first.ts`, so Spot names none; written into its settings the first time
+it starts); a desk from before keeps what it has, and GitHub switched off or removed
+stays so across restarts. Every other one Spot ships, Tally among them, is available, not
+installed, until it is installed by choice. Settings'
 Extensions well (section 8) lists "Installed" and "Available" and adds one from a folder. Installing
 loads it at once; switching it off or removing it calls its `deactivate` and takes away all it
 added; removing one Spot ships puts it back under "Available" and keeps its data folder.
@@ -1833,23 +1861,33 @@ Extensions run with the person's own rights, like an editor's extension: there i
   run has pretend figures. Every group of the inbox and every lane of both boards holds something on
   both desks. The two held runs start when the demo starts, so their clocks count from then. Nothing
   goes outside 127.0.0.1: links are on the made-up hosts `shop-web.example.test` and
-  `git.example.test`, never fetched, and no example that runs asks for a pull request. Extensions
-  are installed by choice (S27): Ash's desk has Tally and GitHub, Bob's none; two waiting examples
-  ask for GitHub's kinds, carrying their labels ("Bump the payments SDK to 4.2 in billing", a merged
-  one, passed on to Ash; "Add a retry to the image upload", an open one, from Bob, whose desk draws
-  it dim). Both desks' scripted agent acts (`SPOT_SCRIPTED_ACTING=1`); the seeding drives the routes
+  `git.example.test`, never fetched, and no example that runs asks for a pull request. S40: both
+  desks start as every new desk does, with GitHub installed and on (on a made-up GitHub; Bob has a
+  made-up account of his own) and no Tally (`seed-demo` and the tests install it where they want
+  it). Every example is made as the Create page makes a Spot (`spotBody` in `tools/seed-lib.mjs`,
+  the fields the page sends: `to`, `title`, `prompt`, `done { text, proofs }`, `fileIds`,
+  `review`): a title, a Definition of Done, a prompt and at least one kind, shown with "Needs:";
+  File, Link, Email and both of GitHub's pull requests each several times (GitHub's only on Spots
+  nothing checks: waiting, sent back, passed on, or done by hand at the hub); eight with files
+  attached (a picture, a CSV, a PDF, Markdown, a log); eleven with Review before done, waiting,
+  running, in In's Review and signed off. People with no desk send each kind's label as a desk
+  would. Both desks' scripted agent acts (`SPOT_SCRIPTED_ACTING=1`); the seeding drives the routes
   at 20 ms a line, then gives both desks back their 350 ms. Each desk's own agent stays Claude Code,
   so a task the person runs uses the real agent. `--keep` keeps the last homes and adds nothing;
   `--empty` starts fresh with nothing in them; `--fake` makes the scripted agent each desk's agent.
   Before those two days, S35 adds eight weeks of tasks already ended (`tools/history.mjs`, 44
   of them, between the eight people, in each sender's manner: Ash hedges, Bob insists, Priya and
   Mo are brief), so Prompt metrics has numbers and words in every period: done by an agent or by
-  hand, sent back (some sent again), passed on, some run with a changed prompt. Ash's and Bob's
-  runs of them are made on their desks (each asks for a link, which the scripted agent's marks
-  give, so it ends done); everyone else's at the hub. A day that falls on a weekend moves to the
+  hand, sent back (some sent again), passed on, some run with a changed prompt. Each asks for one
+  kind and is finished with it (S40: a link, a pull request's address, an email's line, or a file
+  its receiver uploads at the hub); two are sent with review and signed off. Ash's and Bob's runs
+  of them are made on their desks (the scripted agent's marks give what they ask for, so each ends
+  done); everyone else's at the hub. A day that falls on a weekend moves to the
   Friday before or the Monday after.
   A test (`apps/desk/src/examples.test.ts`) makes the examples on the test ports and checks them
-  against the rules with the app's own placement functions, and the history's numbers and words.
+  against the rules with the app's own placement functions, and the history's numbers and words;
+  since S40 it also reads every example Spot from the hub and fails on one with no title,
+  Definition of Done, prompt, kind or label.
 - Tests (`pnpm test:e2e`) start a hub and two desks of their own (not the demo) on ports 4501,
   4512 and 4513 with temporary homes and the scripted agent; the hub in seed mode (S35), the desks
   not.
@@ -3054,3 +3092,43 @@ What was done (section 8 says the whole of it; `docs/rules.md`, `docs/guide.md` 
   head that folds, kept folded while the app is open; four tinted icons for a file's type
   (`design/icons/file-*.svg`); the name and the Spot two presses; at 420 the name with the Spot
   under it, the face and the time.
+
+### The way a Spot came in faces, examples as the Create page makes them, GitHub from the start, my face on Settings, Out in two lanes, 2026-12-05 (unit S40)
+
+The owner, on 2026-12-05 (their words), with a picture of the head of a Spot's box that read
+"from", Mo's face, "Mo", the Forwarded mark, "via", Priya's face
+(`.docs/visual/2026-12-05-owner-forwarded-from-via.png`):
+
+> "so like for a view in the task in an inbox or something, for forwarded, maybe make this more
+> clear? just use icons? like Priya -> Mo (fwd) -> You. Also the dummy data doesn't have the
+> latest Spot creation format for the tasks when I click of them. So maybe revise that. And take
+> out Tally so it's not enabled by default (but GitHub should be enabled by default). and the
+> settings menu option on the left should maybe include the user's icon just so it's clear who
+> 'you' are at all times. don't add any text, just the icon. like right-aligned in that menu
+> option or something."
+
+Asked what "the latest Spot creation format" meant: "I mean an opened spot should have like..the
+needed artifact type shouldn't it?" Later the same day: "rm the 'forwarded' section from Out. this
+is covered by the In page already. shove those changes in an existing plan"
+
+What was done (section 8 says the whole of it; `docs/rules.md`, `docs/guide.md` and
+`docs/extensions.md` too; the mock's screens as `design/mockup.html` lists them):
+
+- The way a passed-on Spot came is one drawing wherever the app says it (`WayFaces`, `useWay`,
+  `taskWay`, `recordWay`): the sender, the arrow with the spot, the first receiver, then the
+  Forwarded mark and who got it for each pass; the whole way in words its title and label. At the
+  head of a box, a run and a record's box, 32px faces and 19px marks in place of "from"/"to", the
+  person and "via"; at the end of the first line of In's "Forwarded to you" rows, whose time now
+  stands alone; under the title for four faces or a window 520 wide or less. `ViaWords` and `Via`
+  went; `Passed` keeps its one mark with the whole way as its title; a square's title says it.
+- Every demo example is made as the Create page makes a Spot (`spotBody`): a title, a Definition
+  of Done, a prompt and a kind at least, with files on eight and review before done on eleven;
+  the history the same; the examples' test reads each Spot from the hub.
+- A new desk starts with the extensions Spot ships whose manifest says `onByDefault` (GitHub), on;
+  Tally is installed by choice; removed or off stays so; a desk from before keeps what it has. The
+  demo's desks both have GitHub (Bob a made-up account of his own) and no Tally.
+- The menu's Settings has my face at its right end, 24px (16px on the icon's corner where the
+  menu is icons alone), following my face at once; none before joining; no word added.
+- Out has two lanes, Waiting and Done, sharing the width; a Spot its receiver passed on waits in
+  Waiting with its way in faces ("In progress" once started), counts under whoever has it now in
+  the row of faces, and goes to Done when finished. In's Forwarded is unchanged.

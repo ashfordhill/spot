@@ -823,3 +823,17 @@ Sent with a passed task: Priya's face and the forward arrow, still in Waiting.
 ![Light: Artifacts](visual/2026-12-05-s39-artifacts-light.png)
 
 ![Dark: Artifacts at 420](visual/2026-12-05-s39-artifacts-420.png)
+
+![Dark: In with a Spot forwarded to me](visual/2026-12-05-s40-in-forwarded.png)
+
+![Dark: the forwarded Spot's box](visual/2026-12-05-s40-forwarded-box.png)
+
+![Light: the forwarded Spot's box](visual/2026-12-05-s40-forwarded-box-light.png)
+
+![Dark: the forwarded Spot's box at 420](visual/2026-12-05-s40-forwarded-box-420.png)
+
+![Dark: an example with a file attached and review before done](visual/2026-12-05-s40-example-files-review.png)
+
+![Dark: the menu at 420](visual/2026-12-05-s40-menu-420.png)
+
+![Dark: Out with passed-on Spots in Waiting](visual/2026-12-05-s40-out-passed-in-waiting.png)

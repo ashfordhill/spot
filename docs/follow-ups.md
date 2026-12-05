@@ -1311,3 +1311,41 @@ The brief keeps the page's draft while the app is open (the store's `draft`), an
 empty; attachments already uploaded are left on the desk with nothing pointing at them, as the box
 left them when it was closed. Keeping the draft across a reload would be `localStorage`, and the
 uploads' ids with it.
+
+## 171. A Spot can still be made with no kind of artifact (unit S40)
+
+Every demo example now asks for one kind at least, as the owner asked ("an opened spot should
+have like..the needed artifact type shouldn't it?"). The app does not ask it of a person: the
+Create page's Send is on with no chip chosen (`readyToSend` does not look at `proofs`), and the
+hub and the desk take a Spot whose Definition of Done has no kind (`proofs` may be empty; only an
+empty Definition of Done to someone else is refused). Should Send wait for a kind, as it waits for
+a title and a Definition of Done? It is a line in `readyToSend` and one in the hub's check.
+
+## 172. A record's box shows none of the Spot's parts (unit S40)
+
+The box of a record (In's Forwarded and Sent back, the Dashboard's done by hand) shows the title,
+the way or the sender, what I did and why; not "Needs:", the Definition of Done or the prompt,
+because the desk's record does not keep them (the hub no longer lets me read a Spot I passed on).
+Keeping them would mean writing them into the record when it is made.
+
+## 173. A run's screen shows no attachments (unit S40)
+
+Eight examples now have files attached, and their boxes show them. The run's screen shows the
+Definition of Done, the prompt and what the run handed back, but not the files the Spot came with.
+
+## 174. Where the way in faces gives way (unit S40)
+
+At a run's head, a Spot in review keeps "Under review by" and the sender's face (who signs it off),
+not the way. On Out's Done, a Spot that was passed on keeps one face, the one who did it, as it did
+(the brief puts the way on cards "where another card has one face" in Waiting). A square in the
+Thumbnails view has room for one face, the one who has it now, and its title gives the whole way
+in words.
+
+## 175. GitHub is there from the start by its own word (unit S40)
+
+S27's rule is that Spot names no kind of artifact and no extension (`no-kind.test.ts`). So the
+desk does not name GitHub as the one a new desk starts with: GitHub's manifest says
+`"onByDefault": true`, and a new desk installs each extension Spot ships that says so. One added
+from a folder is never installed by it. The dim chip with "Install GitHub" now shows only on a
+desk that removed GitHub (the demo's two desks both have it; extensions.spec.ts removes it to see
+the chip).

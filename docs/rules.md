@@ -3,7 +3,9 @@
 What happens to a Spot, written from the code as it is after unit S31 (S34 adds Out's rows of
 faces; S36 the bins' Restore and In's bin; S37 "You" for me everywhere, GitHub's bin of what is
 Done, Prompt metrics that fits the window; S39 the Create page, the menu's order, In's Review
-column, Artifacts in folders), for the owner to read and correct. A Spot is what one
+column, Artifacts in folders; S40 the way a Spot came in faces wherever it was passed on, Out in
+two lanes, my face on the menu's Settings, GitHub from the start), for the owner to read and
+correct. A Spot is what one
 person sends another: on every screen and in every word a person reads it is "a Spot" (S33);
 the code, the routes and what is stored keep `task`. "The receiver" is the person a Spot was sent
 to; "the sender" is the person who sent it. A Spot for myself has me as both.
@@ -36,9 +38,13 @@ One place for each Spot (S26, S31): a Spot is on one screen at a time, in one gr
   that stopped, every kind of stop, or failed, and my runs that wait for my own look at the files
   my agent made; empty, "Nothing needs action.") and **Done** (my own done work, and nothing
   else). A lane's head: its name, and its count at the right end, 0 too.
-- **Out**: what I asked of others, three lanes: **Waiting** (not started, or started and not
-  finished, whatever its run does), **Forwarded** (its receiver passed it on, not finished) and
-  **Done**. On its bar, after the title, the bin: what I sent and withdrew (S30). Each lane can
+- **Out**: what I asked of others, two lanes side by side, sharing the width (S40, the owner: "rm
+  the 'forwarded' section from Out. this is covered by the In page already"): **Waiting** (not
+  started, or started and not finished, whatever its run does, whoever has it now: a Spot its
+  receiver passed on waits here too, with the way it went in faces) and **Done**. At 420 wide one
+  under the other. In's **Forwarded** is not Out's old lane: it lists other Spots, those that came
+  to me and that I passed on; a Spot I sent that its receiver passed on is Out's, in Waiting. On
+  its bar, after the title, the bin: what I sent and withdrew (S30). Each lane can
   show one teammate's Spots alone, by the row of faces under its head (S34, below).
 
 The menu, top to bottom (S39, the owner: "it goes Create, Dashboard, In, Out"): **Create**,
@@ -48,7 +54,13 @@ and type of the others (no banner since S32, no head "Spot" since S39): the oran
 sparkle, a new Spot, and the word "Create", with a thin line round it that the others do not
 have. Its title and label are "Create a Spot". It is a link to the Create page (`#/create`, below)
 and is lit, as the others are, while that page is open. Before joining a hub it is there and off.
-Where the menu shows icons alone, it is the dot with its sparkle, keeping its line. The pages'
+Where the menu shows icons alone, it is the dot with its sparkle, keeping its line. Settings has
+my face at its right end, where another item has its count (S40, so that it is clear at all times
+who "You" are): 24px, the robot if that is my kind, following my face as it changes; no word is
+added to the item or its title. Before joining there is none; where the menu shows icons alone it
+sits on the icon's corner, 16px, as a count does. A new desk starts with GitHub installed and on,
+so its item is under the line from the start; Tally and the others are installed by choice
+(S40). The pages'
 addresses (`#/inbox`, `#/sent`) and the code's names keep the old words; a person reads In and
 Out.
 
@@ -83,7 +95,7 @@ A Spot that I sent:
 | --- | --- |
 | its receiver has not started it | Out, Waiting |
 | started and not finished, whatever its run does | Out, Waiting |
-| its receiver passed it on, not finished | Out, Forwarded |
+| its receiver passed it on, not finished | Out, Waiting, with the way in faces (S40) |
 | handed back for my sign-off | In, Review |
 | sent back to me | In, New, "Sent back to you" |
 | done | Out, Done |
@@ -119,16 +131,28 @@ right the clock (only on a card in the Dashboard's Running), then the face. No n
 on a card: the name is the face's title and label. Chips sit on a second line under the title; a
 card with no chip is as tall as its title. A row of In's New is two lines (S38): the title, and at
 the right the face and the name; then "Needs:" or "Handed back:" and the chips, and at the right,
-level with the chips' last line, the day and time it came ("12/05 16:10"), with "via" and whom
-before it on a Spot forwarded to me ("via Priya · 12/05 08:55"). No chevron at a row's end.
+level with the chips' last line, the day and time it came ("12/05 16:10"), alone. On a Spot
+forwarded to me the first line ends with the way it came in faces in place of the sender's face
+and name (S40; "via Priya · " before the time until then). No chevron at a row's end.
 
-**The way in faces.** A forwarded row (In) and a forwarded card (Out) show three faces in one line
-at the right, in the order the Spot went: the sender, the arrow with the spot at its left (the
-Spot passed on, S38), the first receiver,
-the Forwarded mark (the spot going on: the dot is the Spot), the one who has it now. My own face
-stands for me. Passed on more than once, the faces are the sender, the first receiver and the one
-who has it now; the whole way in words is the title and label of the three together ("You sent it
-to Bob. Bob passed it to Mo. Mo passed it to Priya.").
+**The way in faces.** Wherever the app says a Spot was passed on, it draws the way it went, in
+faces and two marks, no words (S40, the owner: "just use icons? like Priya -> Mo (fwd) -> You"):
+from the left the sender's face, the arrow with the spot at its left (the Spot on its way, S38),
+the first receiver, then for each time it was passed on the Forwarded mark (the spot going on: the
+dot is the Spot) and the one who got it. The last face is who has it now; my own face stands for
+me. Passed on twice, four faces and two marks. The whole way in words is the title and label of
+the faces together ("You sent it to Bob. Bob passed it to Mo. Mo passed it to Priya."); each face
+is told apart by its place, not by a title of its own. Where it is:
+- a row of In's Forwarded (my record: the sender → me ⤳ the one I passed it to) and a row of
+  "Forwarded to you" (… ⤳ me), at the right of the title, 22px faces;
+- a card on Out's Waiting, where another card has one face;
+- the head of a Spot's box, at the right of the title, 32px faces and 19px marks, in place of
+  "from" or "to", the face, the name and "via"; the same at the head of a run and of a record's
+  box. A Spot nobody passed on keeps "from" or "to" and the person;
+- a square of the Thumbnails view has room for one face, the one who has it now: its title says
+  the whole way in words.
+Where the faces do not fit beside the title (a way of four faces; a window 520 wide or less) they
+go under it, at the left.
 
 **Out's rows of faces (S34).** Each lane of Out can be filtered by teammate, each lane by
 itself:
@@ -136,9 +160,9 @@ itself:
   who has a card in the lane, most cards first, then by name. Faces alone: no names and no counts
   in the row; a face's title and label say both ("Bob: 3 Spots"; "Mo: 1 Spot"), and "All"'s title
   says how many the lane holds ("Everyone: 7 Spots").
-- Whose face stands for a card: in "Waiting" and "Done" the one the Spot was sent to, in
-  "Forwarded" the one who has it now; in each lane the face the card shows at its right (a Spot
-  passed on and then done is the one who did it, as its Done card shows).
+- Whose face stands for a card: the one who has it now, the one the Spot was sent to unless it was
+  passed on (S40: a Spot passed on counts under its last face, in Waiting); in Done the one who
+  did it, as its card shows.
 - Pressing a face shows only that person's cards in that lane, and marks the face with the
   accent's ring; the other faces turn grey until the pointer is on them. Pressing "All", or the
   chosen face again, brings everyone back. One person at a time. "All" is chosen at the start, and
@@ -204,14 +228,15 @@ written "12/05 16:10" (month/day, the 24-hour clock, S38), with the year where i
 
 **Orders.** In's groups: oldest first. In's Forwarded and Sent back: newest first. Needs action:
 oldest first. Done: newest first, by when each ended. Running (Dashboard): latest started first.
-Out's Waiting and Forwarded: newest sent first.
+Out's Waiting: newest sent first.
 
 ## Each state, from both sides
 
 ### Waiting (sent, not started)
 
 The receiver
-- In, New, "Sent to you"; reached by a pass, "Forwarded to you" (the row says "via" and whom).
+- In, New, "Sent to you"; reached by a pass, "Forwarded to you" (the row's first line ends with
+  the way it came, in faces: S40).
 - Under the title: "Needs:" and its chips. At the right of the title the sender's face and name;
   at the right of the chips when it arrived ("12/05 16:10").
 - Pressing opens the Spot's box.
@@ -343,10 +368,11 @@ The sender
   one I passed it to). No chip and no word of where it stands now. Pressing it
   opens my desk's record of it. The hub no longer lets them read the Spot. If it comes back to
   them, it is in their New again, and the record goes.
-- The new receiver: In, New, "Forwarded to you", with "via" and whom.
-- The sender: Out, Forwarded, with the way in faces (me → the first receiver ⤳ the one who has it
-  now), until it is done; then Out, Done. A Spot of my own that I passed on is an ordinary Spot
-  from me: Out, Waiting.
+- The new receiver: In, New, "Forwarded to you", the way it came in faces at the end of the row's
+  first line and at the head of its box (S40).
+- The sender: Out, Waiting, with the way in faces (me → the first receiver ⤳ the one who has it
+  now) in place of the one face, "In progress" once it is started, until it is done; then Out,
+  Done. A Spot of my own that I passed on is an ordinary Spot from me: Out, Waiting.
 
 ### Withdrawn
 
@@ -361,8 +387,8 @@ The sender (S30)
   beside the row's own press and never inside it: an icon alone, whose title and label say where
   it goes, "Restore: sends it to Bob again", or, for one that had been sent back to me, "Restore:
   back to your In, to change and send again". One press, nothing asked: it goes back to where it
-  was before it was withdrawn, waiting with whoever had it (Out, Waiting; Forwarded when it had
-  been passed on) or sent back to me (In, New, "Sent back to you"), with nothing else changed;
+  was before it was withdrawn, waiting with whoever had it (Out, Waiting, its way in faces when it
+  had been passed on) or sent back to me (In, New, "Sent back to you"), with nothing else changed;
   the row leaves, the box stays open, the count goes down. It can be withdrawn and restored again,
   each time in its events. When the hub cannot be reached, the box says so and nothing moves.
   There is no emptying the bin.
@@ -598,7 +624,8 @@ weeks. A thread resolved on GitHub is not in it.
 
 Wherever a screen names the person whose desk it is, it says "You" ("you" inside a sentence), with
 their face (S37): In, the Dashboard, Out and its row of faces, a Spot's box, a run, the receipt,
-the bins, pass it on, the people to send to, Artifacts, Prompt metrics, Tally. My name stays where
+the bins, pass it on, the people to send to, Artifacts, Prompt metrics, Tally; my face on the
+menu's Settings (S40), with no word. My name stays where
 it is mine to change (Settings' name field), on other people's desks, in what is written to the
 agent and to the hub, and as GitHub's own login on the GitHub page.
 
@@ -650,7 +677,7 @@ Things the code does that no one chose on purpose:
   one; never while it is in review.
 - A withdrawn Spot leaves no trace with its receiver while it is in the bin; restored, it is
   simply in their New again.
-- Running on the Dashboard is latest started first, Out's Waiting and Forwarded newest sent first;
+- Running on the Dashboard is latest started first, Out's Waiting newest sent first;
   no one chose either.
 - "Accept" after my look records nothing among the receipt's Prompts; "Ask for changes" is
   recorded there as what I said.

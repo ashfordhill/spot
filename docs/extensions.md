@@ -29,8 +29,11 @@ Settings has a well called Extensions with two lists:
   (`wouldAdd`, from the last time it was on), else "Off"; so the row keeps its height and the
   switch stays under the mouse, level with the name.
 - **Available**: the extensions Spot ships (the repository's `extensions/` folder) that are not
-  installed, each with "Install". A new desk has none installed: nothing is installed but by that
-  press.
+  installed, each with "Install". A new desk (unit S40: a home with no `desk.db` yet) starts with
+  those whose manifest says `onByDefault` installed and on (GitHub, the one there from the start),
+  written into its `Settings.extensions` the first time it starts; every other one, Tally among them, is installed by that press. A desk
+  from before keeps what it has, and GitHub removed or switched off stays so when the desk starts
+  again.
 
 Below them, **Add from a folder** takes the absolute path of a folder of your own that holds a
 `spot-extension.json`, with a warning that it runs with your rights.
@@ -82,6 +85,10 @@ An extension is a folder with a `spot-extension.json`. Tally's:
   `package.json` beside its manifest holding `{ "type": "module" }` from the first time it is
   added: without it the desk may load `main` as an older kind of module, which is not imported
   afresh when it is switched on again (below), and a changed `main` waits for the desk to restart.
+- `onByDefault` (unit S40; `false` when left out): an extension Spot ships that a new desk starts
+  with, installed and on. GitHub's manifest says `"onByDefault": true`; Tally's leaves it out.
+  Read only for the extensions in Spot's own `extensions/` folder: one added from a folder is
+  never installed by it.
 
 `icon`, `view` and `main` are files of the extension, named from its folder; none may lead out of
 it, and each may be left out. Its files are served at `/extensions/<id>/<file>`

@@ -62,9 +62,9 @@ Spots; in Bob's window, sign off "Add a health endpoint to feed-service". The fi
 `cart-estimate.png`), and the scripted agent writes each as its name says. Both desks fill every
 place a Spot can be; [the rules](rules.md) say why each is where it is.
 
-**The demo's extensions** (unit S27). Ash's desk has Tally and GitHub installed; Bob's has none.
-So a Spot asking for a pull request shows on Bob's desk with a dim chip and "Install GitHub"
-(below), and Ash's menu has Tally's item under a thin line.
+**The demo's extensions** (unit S40). Both desks have GitHub, installed and on, as every new desk
+has; neither has Tally, which you install in Settings if you want it. Each desk's menu has
+GitHub's item under a thin line, on a made-up GitHub (Bob has a made-up account of his own).
 
 **The demo's history is made, not real.** The hub and the desks are started in seed mode
 (`SPOT_SEED=1`, which `pnpm demo` sets; the e2e tests start their hub so as well): the examples
@@ -153,12 +153,15 @@ motion); **Done**, the big dot with a check; **Forwarded**, the hook going on. A
     its icon, its name and its count; pressing it folds the group away or opens it again, and this
     browser remembers which are folded. Each row is two lines: the title, and at the right the
     person's face and name; then its chips, and at the right the day and time in your own time
-    ("12/03 14:05": month/day and the 24-hour clock), with "via" and whom before it for a Spot
-    passed to you ("via Priya · 12/05 08:55").
+    ("12/03 14:05": month/day and the 24-hour clock).
     - *Sent to you*: the Spots sent straight to you, from others or from yourself, with "Needs:"
       and a chip for each kind it asks for. Pressing one opens it. A row can be dragged onto a face
       to pass the Spot on (below).
-    - *Forwarded to you*: a Spot someone passed to you; the same as above.
+    - *Forwarded to you*: a Spot someone passed to you; the same as above, except that the first
+      line ends with the way it came, in faces, in place of the sender's face and name (unit
+      S40): the sender, the arrow with the orange dot, the first to get it, the spot-forward mark,
+      and so on to you. The whole way in words shows when the pointer rests on them ("Mo sent it
+      to Priya. Priya passed it to you.").
     - *Sent back to you*: a Spot you sent that came back. Pressing it opens it to be revised and
       sent again, the reason at the top.
   - **Review** (unit S39; "To review", a group of New, before; unit S22): work done on a Spot you
@@ -195,12 +198,14 @@ motion); **Done**, the big dot with a check; **Forwarded**, the hook going on. A
   icon goes round its four boxes, clockwise, a box a second (unit S32); with nothing running, or if
   your system asks for less motion, it stays on the top-left box. A run whose Spot came back to
   your In, or was sent back, passed on or withdrawn, leaves the board.
-- **Out**: what you asked of others, three lanes: **Waiting** (its receiver has it and has not
-  finished: nothing but the title and their face while they have not started, the chip "In
-  progress" once they have; nothing else of their work, no clock), **Forwarded** (its receiver
-  passed it on: the three faces, you, the arrow with the orange dot, the first receiver, the spot-forward mark, the one who has it
-  now; the whole way in words when the pointer rests on them) and **Done**. Work that came for your
-  review and a Spot sent back to you are in In, not here; so is a Spot you passed on. On the bar,
+- **Out**: what you asked of others, two lanes sharing the width (unit S40; at 420 wide one under
+  the other): **Waiting** (someone has it and has not finished: nothing but the title and their
+  face while they have not started, the chip "In progress" once they have; nothing else of their
+  work, no clock. One its receiver passed on waits here too, with the way it went in faces in
+  place of the one face: you, the arrow with the orange dot, the first receiver, the spot-forward
+  mark, the one who has it now; the whole way in words when the pointer rests on them) and
+  **Done**. Work that came for your review and a Spot sent back to you are in In, not here; so is
+  a Spot someone sent you that you passed on (In's Forwarded: other Spots than these). On the bar,
   after the title, the bin (below); the view switch is at the right. Under each lane's head, when
   more than one person has a card in it, a row of faces (unit S34): "All", then a face for each of
   them, most cards first (the pointer on a face says who and how many, "Bob: 3 Spots"). Press a
@@ -252,7 +257,10 @@ the extensions' items; at the foot Prompt metrics, Artifacts and Settings. **Cre
 like the others, the orange dot with its sparkle and the word, with a thin line round it ("Create
 a Spot" when the pointer rests on it; the dot alone, keeping its line, where the menu shows icons
 alone). It opens the **Create page** (`#/create`), and is lit while you are on it. Before you join
-a hub it is there but cannot be pressed.
+a hub it is there but cannot be pressed. **Settings** has your face at its right end (unit S40),
+where another item has its count, so that it is clear at all times who "You" are: it changes as
+soon as you change your face, and sits on the icon's corner where the menu shows icons alone.
+Before you join a hub there is none.
 
 **The Create page** (unit S39; a box over the screen before): one panel of rows, each its label at
 the left and what you fill in at the right; pressing a label puts the caret in its field. From the
@@ -450,9 +458,11 @@ you"; yours is in your In's Forwarded list; if the hub says
 no, it comes back with the hub's words above the cards. Nothing is asked, and there is no undo: the person who got it
 can pass it back. A run you made of it before (one that failed, then was sent back and revised)
 stays yours: the next person does not see its receipt, your note or the files you handed back.
-Who passed a Spot on shows wherever it does: "via" and their faces in the box and on the row of
-New, and the way in three faces on your Forwarded list and on the sender's card in Out's
-Forwarded.
+Who passed a Spot on shows wherever it does, as the way it went in faces and two marks, no words
+(unit S40): at the head of its box, at the right of the title (32px faces), in place of "from" or
+"to" and the person; at the head of its run and of your record's box; at the end of its row's
+first line under "Forwarded to you"; on your Forwarded list; and on the sender's card in Out's
+Waiting. A way of four faces (passed on twice), or a narrow window, puts them under the title.
 
 With `--fake`, a mark at the end of the prompt decides how the scripted agent's run goes (see
 "The scripted agent" below): `[ask]` asks a question, `[deny]` is refused a command, `[slow]`
@@ -529,7 +539,9 @@ kinds of artifact a Spot can ask for, agents. It is trusted code that runs with 
 use your agents, read and write your files and start programs. Install only one you would run
 yourself.
 
-Spot ships two, in the repository's `extensions/` folder, and a new desk has neither installed:
+Spot ships two, in the repository's `extensions/` folder. A new desk starts with GitHub
+installed and on (unit S40); Tally is yours to install. Removed or switched off, GitHub stays so
+when the desk starts again, and a desk from before keeps what it has:
 
 - **Tally**: a page that shows, for each person, how many Spots they sent you and what your runs
   for them cost; its item's count is every Spot sent to you.
@@ -753,8 +765,8 @@ curl -s -X POST $ASH/api/tasks/<task id>/withdraw
 curl -s -X POST $ASH/api/tasks/<task id>/restore
 
 # Bob passes a waiting task on to Lady instead (not to himself, not to Ash, who sent it). It leaves
-# his In's New and lands in hers ("Forwarded to you"); Ash's sent box has it with Lady, via Bob
-# (Out, Forwarded).
+# his In's New and lands in hers ("Forwarded to you"); Ash's sent box has it with Lady, the way
+# Ash → Bob ⤳ Lady in faces (Out, Waiting).
 curl -s -X POST $BOB/api/tasks/<task id>/pass -H 'content-type: application/json' \
   -d "{\"to\":\"$LADY_ID\"}"
 
