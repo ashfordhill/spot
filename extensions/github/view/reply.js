@@ -29,12 +29,7 @@ export const LIST_MAX = 8;
 
 const SVG = "http://www.w3.org/2000/svg";
 const PATHS = {
-  check: ["M5 12l5 5l10 -10"],
   resolve: ["M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0", "M9 12l2 2l4 -4"],
-  send: [
-    "M10 14l11 -11",
-    "M21 3l-6.5 18a.55 .55 0 0 1 -1 0l-3.5 -7l-7 -3.5a.55 .55 0 0 1 0 -1l18 -6.5",
-  ],
 };
 
 /** The @word the caret stands at the end of: `{ start, query }`, or null. */
