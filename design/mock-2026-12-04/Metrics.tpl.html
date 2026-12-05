@@ -12,33 +12,33 @@
 <style>
 @@HELMET@@
 @@OPTCSS@@
-.sp{--rest:#6c6790}
-.sp[data-theme="light"]{--rest:#8a93a6}
 .sp .fpill{display:inline-flex;align-items:center;gap:7px;height:32px;padding:0 13px;border-radius:999px;border:1px solid var(--line-dim);background:var(--paper);font:600 12.5px var(--body)}
 .sp .fpill:hover{background:var(--up)}
 .sp .fpill.on{border-color:var(--line);background:var(--accent-soft);color:var(--accent)}
-.sp .fpill.f{padding:0 13px 0 4px}
+.sp .seg .sw{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:3px;vertical-align:-1px;box-shadow:0 0 0 1px #0c0b12}
+.sp .wface{display:grid;place-items:center;width:34px;height:34px;padding:0;border-radius:50%;border:2px solid transparent;background:none;box-sizing:border-box}
+.sp .wface:hover{border-color:var(--line-dim)}
+.sp .wface.on{border-color:var(--line)}
 .box{min-width:0;background:var(--queue);border:1px solid var(--line-dim);border-radius:12px;box-sizing:border-box}
 .lbl{font:600 11px var(--body);letter-spacing:.06em;text-transform:uppercase;color:var(--text-dim)}
-.bar{display:block;height:10px;min-width:2px;border-radius:0 4px 4px 0;background:var(--rest)}
-.bar.on{background:var(--accent)}
+.bar{display:block;height:10px;min-width:2px;border-radius:0 4px 4px 0;background:var(--them)}
+.bar.me{background:var(--me)}
 .bar.z{min-width:0}
 .bar.t{height:6px;border-radius:0 3px 3px 0}
 .bar.c{height:4px;margin-top:5px;border-radius:0 2px 2px 0}
 .num{font-variant-numeric:tabular-nums}
 .who{display:inline-flex;align-items:center;gap:8px;min-width:0;font:600 13px var(--body)}
-.oth{flex:none;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--paper);border:1px solid var(--line-dim);font:700 12px/1 var(--body);color:var(--text-dim);box-sizing:border-box}
-.hd{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 10px;padding:14px 16px 10px}
+.hd{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:14px 16px 10px}
 .hd h2{margin:0;font:600 15px var(--title);letter-spacing:-0.01em}
-.hd span{color:var(--text-dim);font-size:12.5px}
+.hd .sub{color:var(--text-dim);font-size:12.5px}
 .key{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--text-dim)}
-.key i{display:block;width:14px;height:2px;border-radius:1px;background:var(--rest)}
-.key i.on{background:var(--accent)}
-.hit{fill:transparent}
-.hit:hover{fill:var(--up);fill-opacity:.5}
+.key i{display:block;width:10px;height:10px;border-radius:3px;background:var(--them)}
+.key i.me{background:var(--me)}
+.wchip{display:inline-flex;align-items:baseline;gap:7px;padding:6px 12px;border-radius:999px;border:1px solid var(--line-dim);background:var(--paper);font:600 13px var(--body)}
+.wchip b{font-weight:500;color:var(--text-dim);font-size:12px}
 </style>
 </helmet>
-<div class="sp" data-theme="{{theme}}" style="min-height: 100vh; display: flex; flex-direction: column; background-color: var(--desk); background-image: var(--grid); background-size: 24px 24px; color: var(--text); font: 400 14px/1.45 var(--body)">
+<div class="sp" data-theme="{{theme}}" style="--me: {{col.me}}; --them: {{col.them}}; --them-ink: {{col.themInk}}; min-height: 100vh; display: flex; flex-direction: column; background-color: var(--desk); background-image: var(--grid); background-size: 24px 24px; color: var(--text); font: 400 14px/1.45 var(--body)">
 <svg aria-hidden="true" style="position: absolute; width: 0; height: 0; overflow: hidden">
 @@SYMBOLS@@
 @@FACES@@
@@ -51,17 +51,22 @@
 <button type="button" class="{{c.dark}}" aria-pressed="{{p.dark}}" onClick="{{ setDark }}">Dark</button>
 <button type="button" class="{{c.light}}" aria-pressed="{{p.light}}" onClick="{{ setLight }}">Light</button>
 </span>
-<span style="display: inline-flex; align-items: center; gap: 6px">Compare people
-<button type="button" class="{{c.bars}}" aria-pressed="{{p.bars}}" onClick="{{ setBars }}">A · One measure at a time, as bars</button>
-<button type="button" class="{{c.table}}" aria-pressed="{{p.table}}" onClick="{{ setTable }}">B · Every measure at once, as a table</button>
-</span>
-<span style="display: inline-flex; align-items: center; gap: 6px">Sent back
-<button type="button" class="{{c.pairs}}" aria-pressed="{{p.pairs}}" onClick="{{ setPairs }}">1 · Who to whom, as a list</button>
-<button type="button" class="{{c.grid}}" aria-pressed="{{p.grid}}" onClick="{{ setGrid }}">2 · As a grid</button>
-</span>
 <button type="button" class="seg" onClick="{{ reset }}">Start over</button>
 </div>
-<div role="status" style="color: #ffd9a8">Every number here is made up, to show the screen. It is queued to be built with A (bars) and 1 (a list), and with everyone able to see everyone’s numbers. If you would rather have B or 2, say so before that unit starts: try them with the buttons above. The filter row inside the screen is part of the design.</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px">
+<span style="min-width: 62px">C · Colours</span>
+<sc-for list="{{ colours }}" as="o" hint-placeholder-count="6"><button type="button" class="{{o.cls}}" aria-pressed="{{o.on}}" title="{{o.title}}" onClick="{{ o.pick }}"><i class="sw" style="background: {{o.a}}"></i><i class="sw" style="background: {{o.b}}"></i>{{o.label}}</button></sc-for>
+</div>
+<sc-for list="{{ rowsOfChoices }}" as="g" hint-placeholder-count="2">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px 22px">
+<sc-for list="{{ g.sets }}" as="s" hint-placeholder-count="3">
+<span style="display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px">{{s.name}}
+<sc-for list="{{ s.opts }}" as="o" hint-placeholder-count="3"><button type="button" class="{{o.cls}}" aria-pressed="{{o.on}}" onClick="{{ o.pick }}">{{o.label}}</button></sc-for>
+</span>
+</sc-for>
+</div>
+</sc-for>
+<div role="status" style="color: #ffd9a8">{{status}}</div>
 </div>
 <div style="flex: 1; display: flex; flex-wrap: wrap; align-items: stretch">
 <nav aria-label="Screens" style="flex: 1 0 200px; display: flex; flex-direction: column; gap: 4px; padding: 22px 14px 16px; background: var(--rail); border-right: 1px solid var(--line-dim); box-sizing: border-box">
@@ -77,134 +82,105 @@
 <span class="nav"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-set"></use></svg><span>Settings</span></span>
 </nav>
 <main style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 16px; padding: 24px 28px 40px; box-sizing: border-box">
-<header style="display: flex; flex-direction: column; gap: 2px">
+<header style="display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 16px">
+<div style="flex: 1 1 320px; display: flex; flex-direction: column; gap: 2px">
 <h1 style="margin: 0; font: 600 22px/34px var(--title); letter-spacing: -0.01em">Prompt metrics</h1>
-<p style="margin: 0; color: var(--text-dim)">How prompts are working, for you and the people you work with. Numbers only: nobody’s prompts are shown here.</p>
-</header>
-<div role="group" aria-label="Filters" style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px 8px">
-<button type="button" class="{{f.everyone}}" aria-pressed="{{f.everyoneOn}}" onClick="{{ pickEveryone }}">Everyone</button>
-<button type="button" class="{{f.you}}" aria-pressed="{{f.youOn}}" onClick="{{ pickYou }}">You</button>
-<span class="lbl" style="margin: 0 2px 0 10px">You and</span>
-<sc-for list="{{ mates }}" as="m" hint-placeholder-count="3"><button type="button" class="{{m.cls}}" aria-pressed="{{m.on}}" title="{{m.title}}" onClick="{{ m.pick }}"><svg class="face" viewBox="0 0 40 40" aria-hidden="true" style="background: {{m.bg}}; width: 24px; height: 24px"><use href="{{m.face}}"></use></svg>{{m.name}}</button></sc-for>
-<span style="flex: 1"></span>
+<p style="margin: 0; color: var(--text-dim)">How prompts are working, for you and the people you work with. Counts and single words: nobody’s prompts are shown.</p>
+</div>
+<div role="group" aria-label="Period" style="display: flex; flex-wrap: wrap; gap: 8px">
 <sc-for list="{{ periods }}" as="d" hint-placeholder-count="3"><button type="button" class="{{d.cls}}" aria-pressed="{{d.on}}" onClick="{{ d.pick }}">{{d.name}}</button></sc-for>
 </div>
-<section aria-label="Key findings" style="display: flex; flex-wrap: wrap; gap: 14px">
-<sc-for list="{{ findings }}" as="k" hint-placeholder-count="3">
-<div class="box" style="flex: 1 1 300px; display: flex; flex-direction: column; gap: 12px; padding: 16px">
-<span class="lbl">{{k.kind}}</span>
-<p style="margin: 0; font: 600 15px/1.4 var(--title); letter-spacing: -0.01em">{{k.text}}</p>
-<div style="display: flex; flex-direction: column; gap: 7px; margin-top: auto">
-<sc-for list="{{ k.bars }}" as="b" hint-placeholder-count="3">
-<div title="{{b.title}}" style="display: grid; grid-template-columns: 118px minmax(0, 1fr) 46px; align-items: center; gap: 8px; font-size: 12.5px">
-<span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-dim)">{{b.name}}</span>
-<span><span class="{{b.cls}}" style="width: {{b.w}}"></span></span>
-<span class="num" style="text-align: right; font-weight: 600">{{b.val}}</span>
-</div>
-</sc-for>
-</div>
-</div>
+</header>
+<sc-if value="{{ you.isBand }}" hint-placeholder-val="{{ true }}">
+<section class="box" aria-label="You" style="display: flex; flex-wrap: wrap; align-items: center; gap: 16px 30px; padding: 18px 24px; border-left: 4px solid var(--me)">
+<span style="display: inline-flex; align-items: center; gap: 12px; padding-right: 6px"><svg class="face" viewBox="0 0 40 40" aria-hidden="true" style="background: var(--yellow); width: 44px; height: 44px"><use href="#f1"></use></svg><span style="font: 700 34px/1 var(--title); letter-spacing: -0.02em">You</span></span>
+<sc-for list="{{ you.nums }}" as="n" hint-placeholder-count="3">
+<span title="{{n.title}}" style="flex: 1 1 150px; display: flex; flex-direction: column; gap: 3px; padding-left: 30px; border-left: 1px solid var(--line-dim)"><span class="num" style="font: 600 30px/1.1 var(--title); letter-spacing: -0.02em">{{n.value}}</span><span style="font-size: 12.5px; color: var(--text-dim)">{{n.label}}</span></span>
 </sc-for>
 </section>
-<section aria-label="Totals" style="display: flex; flex-wrap: wrap; gap: 14px">
-<sc-for list="{{ tiles }}" as="s" hint-placeholder-count="6">
-<div class="box" style="flex: 1 1 150px; display: flex; flex-direction: column; gap: 3px; padding: 13px 16px">
-<span style="font-size: 12.5px; color: var(--text-dim)">{{s.label}}</span>
-<span style="display: flex; align-items: baseline; gap: 7px"><span style="font: 600 27px/1.15 var(--title); letter-spacing: -0.02em">{{s.value}}</span><sc-if value="{{ s.hasOf }}" hint-placeholder-val="{{ false }}"><span style="font-size: 12.5px; color: var(--text-dim)">{{s.of}}</span></sc-if></span>
-<span style="font-size: 12px; line-height: 16px; color: var(--text-dim)">{{s.sub}}</span>
-</div>
-</sc-for>
-</section>
-<section class="box" aria-label="By person" style="display: flex; flex-direction: column; padding-bottom: 12px">
-<div class="hd"><h2>By person</h2><span>{{byNote}}</span></div>
-<sc-if value="{{ isBars }}" hint-placeholder-val="{{ true }}">
-<div style="display: flex; flex-wrap: wrap; gap: 6px; padding: 0 16px 6px">
-<sc-for list="{{ chips }}" as="m" hint-placeholder-count="7"><button type="button" class="{{m.cls}}" aria-pressed="{{m.on}}" onClick="{{ m.pick }}">{{m.name}}</button></sc-for>
-</div>
-<p style="margin: 0; padding: 4px 16px 10px; color: var(--text-dim); font-size: 12.5px">{{measureNote}}</p>
-<sc-for list="{{ ranked }}" as="r" hint-placeholder-count="4">
-<div title="{{r.title}}" style="display: grid; grid-template-columns: 124px minmax(0, 1fr) 56px; align-items: center; gap: 12px; padding: 7px 16px">
-<span class="who"><svg class="face" viewBox="0 0 40 40" aria-hidden="true" style="background: {{r.bg}}; width: 24px; height: 24px"><use href="{{r.face}}"></use></svg>{{r.name}}</span>
-<span><span class="{{r.cls}}" style="width: {{r.w}}"></span></span>
-<span class="num" style="text-align: right; font: 600 14px var(--title)">{{r.val}}</span>
-</div>
-</sc-for>
 </sc-if>
-<sc-if value="{{ isTable }}" hint-placeholder-val="{{ false }}">
+<sc-if value="{{ you.isTiles }}" hint-placeholder-val="{{ false }}">
+<section aria-label="You" style="display: flex; flex-wrap: wrap; align-items: stretch; gap: 14px">
+<span style="display: inline-flex; align-items: center; gap: 12px; padding: 0 16px 0 2px"><svg class="face" viewBox="0 0 40 40" aria-hidden="true" style="background: var(--yellow); width: 44px; height: 44px"><use href="#f1"></use></svg><span style="font: 700 34px/1 var(--title); letter-spacing: -0.02em">You</span></span>
+<sc-for list="{{ you.nums }}" as="n" hint-placeholder-count="3">
+<div class="box" title="{{n.title}}" style="flex: 1 1 170px; display: flex; flex-direction: column; gap: 3px; padding: 13px 18px; border-top: 3px solid var(--me)"><span class="num" style="font: 600 30px/1.1 var(--title); letter-spacing: -0.02em">{{n.value}}</span><span style="font-size: 12.5px; color: var(--text-dim)">{{n.label}}</span></div>
+</sc-for>
+</section>
+</sc-if>
+<sc-if value="{{ you.isLine }}" hint-placeholder-val="{{ false }}">
+<section aria-label="You" style="display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 30px; padding: 6px 2px 16px; border-bottom: 1px solid var(--line-dim)">
+<span style="font: 700 46px/1.05 var(--title); letter-spacing: -0.03em; box-shadow: inset 0 -6px 0 var(--me)">You:</span>
+<sc-for list="{{ you.nums }}" as="n" hint-placeholder-count="3">
+<span title="{{n.title}}" style="display: inline-flex; align-items: baseline; gap: 8px"><span class="num" style="font: 600 36px/1.05 var(--title); letter-spacing: -0.02em">{{n.value}}</span><span style="font-size: 14px; color: var(--text-dim)">{{n.label}}</span></span>
+</sc-for>
+</section>
+</sc-if>
+<section class="box" aria-label="Everyone" style="display: flex; flex-direction: column; padding-bottom: 10px">
+<div class="hd"><h2>Everyone</h2><span class="sub">{{table.note}}</span>
+<sc-if value="{{ table.hasKey }}" hint-placeholder-val="{{ true }}"><span style="display: inline-flex; gap: 14px; margin-left: auto"><span class="key"><i class="me"></i>You</span><span class="key"><i></i>Everyone else</span></span></sc-if>
+</div>
 <div style="overflow-x: auto">
-<div style="display: grid; grid-template-columns: 124px repeat(7, minmax(92px, 1fr)); column-gap: 14px; min-width: 860px; padding: 0 16px">
+<div style="display: grid; grid-template-columns: 124px repeat(10, minmax(84px, 1fr)); min-width: 1040px; padding: 0 12px">
 <span></span>
-<span class="lbl" style="grid-column: span 4; padding: 4px 0 6px; border-bottom: 1px solid var(--line-dim)">When they run a Spot</span>
-<span class="lbl" style="grid-column: span 3; padding: 4px 0 6px; border-bottom: 1px solid var(--line-dim)">When they send one</span>
+<sc-for list="{{ table.groups }}" as="g" hint-placeholder-count="4"><span class="lbl" style="grid-column: span {{g.span}}; margin: 0 10px 0 8px; padding: 4px 0 6px; border-bottom: 1px solid var(--line-dim)">{{g.name}}</span></sc-for>
 <span></span>
-<sc-for list="{{ cols }}" as="h" hint-placeholder-count="7"><span title="{{h.note}}" style="padding: 8px 0 4px; font: 600 12px/15px var(--body); color: var(--text-dim)">{{h.name}}</span></sc-for>
-<sc-for list="{{ rows }}" as="r" hint-placeholder-count="4">
-<span class="who" style="padding: 9px 0; border-top: 1px solid var(--line-dim)"><svg class="face" viewBox="0 0 40 40" aria-hidden="true" style="background: {{r.bg}}; width: 24px; height: 24px"><use href="{{r.face}}"></use></svg>{{r.name}}</span>
-<sc-for list="{{ r.cells }}" as="c" hint-placeholder-count="7"><span title="{{c.title}}" style="display: flex; flex-direction: column; justify-content: center; padding: 9px 0; border-top: 1px solid var(--line-dim)"><span class="num" style="font: 600 14px var(--title)">{{c.val}}</span><span class="{{c.cls}}" style="width: {{c.w}}"></span></span></sc-for>
+<sc-for list="{{ table.cols }}" as="h" hint-placeholder-count="10"><span title="{{h.note}}" style="padding: 8px 8px 6px; font: 600 12px/15px var(--body); color: var(--text-dim)">{{h.name}}</span></sc-for>
+<sc-for list="{{ table.rows }}" as="r" hint-placeholder-count="4">
+<span class="who" style="padding: 9px 8px; {{r.edge}}; background: {{r.tint}}; border-radius: 8px 0 0 8px"><svg class="face" viewBox="0 0 40 40" aria-hidden="true" style="background: {{r.bg}}; width: 24px; height: 24px"><use href="{{r.face}}"></use></svg>{{r.name}}</span>
+<sc-for list="{{ r.cells }}" as="c" hint-placeholder-count="10"><span title="{{c.title}}" style="display: flex; flex-direction: column; justify-content: center; padding: 9px 8px; {{c.edge}}; background: {{c.fill}}"><span class="num" style="font: 600 14px var(--title)">{{c.val}}</span><sc-if value="{{ c.hasBar }}" hint-placeholder-val="{{ true }}"><span class="{{c.cls}}" style="width: {{c.w}}"></span></sc-if></span></sc-for>
 </sc-for>
 </div>
 </div>
-</sc-if>
 </section>
 <div style="display: flex; flex-wrap: wrap; align-items: stretch; gap: 14px">
-<section class="box" aria-label="Sent back" style="flex: 1 1 380px; display: flex; flex-direction: column; padding-bottom: 8px">
-<div class="hd"><h2 style="display: inline-flex; align-items: center; gap: 8px"><svg class="i b" viewBox="0 0 24 24" aria-hidden="true"><use href="#bk-2"></use></svg>Sent back</h2><span>{{back.sub}}</span><span class="num" style="margin-left: auto; color: var(--text); font: 600 15px var(--title)">{{back.total}}</span></div>
-<sc-if value="{{ isPairs }}" hint-placeholder-val="{{ true }}">
-<sc-for list="{{ back.pairs }}" as="q" hint-placeholder-count="5">
-<div title="{{q.words}}" style="display: grid; grid-template-columns: 208px minmax(0, 1fr) 28px; align-items: center; gap: 10px; padding: 7px 16px; border-top: 1px solid var(--line-dim)">
-<span class="who" style="gap: 6px">
-<sc-if value="{{ q.fromIsFace }}" hint-placeholder-val="{{ true }}"><svg class="face" viewBox="0 0 40 40" aria-hidden="true" style="background: {{q.fromBg}}; width: 22px; height: 22px"><use href="{{q.fromFace}}"></use></svg></sc-if>
-<sc-if value="{{ q.fromIsOthers }}" hint-placeholder-val="{{ false }}"><span class="oth" aria-hidden="true">+</span></sc-if>
-{{q.fromName}}
-<svg class="i s" viewBox="0 0 24 24" aria-hidden="true" style="color: var(--text-dim)"><use href="#i-arrow"></use></svg>
-<sc-if value="{{ q.toIsFace }}" hint-placeholder-val="{{ true }}"><svg class="face" viewBox="0 0 40 40" aria-hidden="true" style="background: {{q.toBg}}; width: 22px; height: 22px"><use href="{{q.toFace}}"></use></svg></sc-if>
-<sc-if value="{{ q.toIsOthers }}" hint-placeholder-val="{{ false }}"><span class="oth" aria-hidden="true">+</span></sc-if>
-{{q.toName}}
-</span>
-<span><span class="{{q.cls}}" style="width: {{q.w}}"></span></span>
-<span class="num" style="text-align: right; font: 600 14px var(--title)">{{q.n}}</span>
+<section class="box" aria-label="Most used words" style="flex: 1.6 1 460px; display: flex; flex-direction: column; padding-bottom: 16px">
+<div class="hd" style="flex-wrap: nowrap; min-height: 34px"><h2 style="flex: none">{{words.head}}</h2><span class="sub" style="flex: 1 1 0; min-width: 0">{{words.sub}}</span>
+<sc-if value="{{ words.canPick }}" hint-placeholder-val="{{ true }}"><span role="group" aria-label="Whose words" style="flex: none; display: inline-flex; gap: 4px; margin-left: auto">
+<sc-for list="{{ words.people }}" as="m" hint-placeholder-count="4"><button type="button" class="{{m.cls}}" aria-pressed="{{m.on}}" title="{{m.title}}" aria-label="{{m.title}}" onClick="{{ m.pick }}"><svg class="face" viewBox="0 0 40 40" aria-hidden="true" style="background: {{m.bg}}; width: 26px; height: 26px"><use href="{{m.face}}"></use></svg></button></sc-for>
+</span></sc-if>
 </div>
-</sc-for>
-<p style="margin: 0; padding: 8px 16px 4px; border-top: 1px solid var(--line-dim); color: var(--text-dim); font-size: 12px">The arrow runs from who sent it back to whose Spot it was.</p>
+<sc-if value="{{ words.isCloud }}" hint-placeholder-val="{{ true }}">
+<div style="flex: 1; display: flex; flex-wrap: wrap; align-items: baseline; align-content: center; justify-content: center; gap: 6px 18px; min-height: 196px; padding: 6px 26px 2px">
+<sc-for list="{{ words.cloud }}" as="w" hint-placeholder-count="26"><span title="{{w.title}}" style="font: {{w.weight}} {{w.size}}/1.15 var(--title); letter-spacing: -0.01em; white-space: nowrap; color: {{w.ink}}">{{w.text}}</span></sc-for>
+</div>
 </sc-if>
-<sc-if value="{{ isGrid }}" hint-placeholder-val="{{ false }}">
-<div style="display: grid; grid-template-columns: 112px repeat(4, minmax(40px, 1fr)); gap: 2px; align-items: center; padding: 0 16px 6px">
-<span style="font-size: 11px; line-height: 14px; color: var(--text-dim)">Sent back by, down. Whose Spot, across.</span>
-<sc-for list="{{ grid.cols }}" as="c" hint-placeholder-count="4"><span title="{{c.title}}" style="display: grid; place-items: center; padding: 4px 0"><svg class="face" viewBox="0 0 40 40" role="img" aria-label="{{c.title}}" style="background: {{c.bg}}; width: 24px; height: 24px"><use href="{{c.face}}"></use></svg></span></sc-for>
-<sc-for list="{{ grid.rows }}" as="r" hint-placeholder-count="4">
-<span class="who" style="gap: 6px"><svg class="face" viewBox="0 0 40 40" aria-hidden="true" style="background: {{r.bg}}; width: 22px; height: 22px"><use href="{{r.face}}"></use></svg>{{r.name}}</span>
-<sc-for list="{{ r.cells }}" as="c" hint-placeholder-count="4"><span class="num" title="{{c.title}}" style="display: grid; place-items: center; height: 38px; border-radius: 6px; background: {{c.bg}}; opacity: {{c.fade}}; font: 600 14px var(--title)">{{c.text}}</span></sc-for>
+<sc-if value="{{ words.isRanked }}" hint-placeholder-val="{{ false }}">
+<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 0 30px; padding: 0 16px">
+<sc-for list="{{ words.ranked }}" as="w" hint-placeholder-count="16">
+<div title="{{w.title}}" style="display: grid; grid-template-columns: 96px minmax(0, 1fr) 30px; align-items: center; gap: 10px; padding: 5px 0; font-size: 13px"><span style="font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{w.text}}</span><span><span class="{{w.cls}}" style="width: {{w.w}}"></span></span><span class="num" style="text-align: right; color: var(--text-dim)">{{w.n}}</span></div>
 </sc-for>
 </div>
 </sc-if>
-</section>
-<section class="box" aria-label="Over time" style="flex: 1.3 1 460px; display: flex; flex-direction: column; padding-bottom: 10px">
-<div class="hd"><h2>Prompts per Spot, {{trend.by}}</h2>
-<sc-if value="{{ trend.hasLegend }}" hint-placeholder-val="{{ true }}"><span style="display: inline-flex; gap: 14px; margin-left: auto"><span class="key"><i class="on"></i>{{trend.aName}}</span><span class="key"><i></i>{{trend.bName}}</span></span></sc-if>
+<sc-if value="{{ words.isChips }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-wrap: wrap; gap: 8px; padding: 2px 16px">
+<sc-for list="{{ words.chips }}" as="w" hint-placeholder-count="24"><span class="wchip" title="{{w.title}}">{{w.text}}<b class="num">{{w.n}}</b></span></sc-for>
 </div>
-<svg viewBox="0 0 600 222" role="img" aria-label="{{trend.alt}}" style="display: block; width: 100%; height: auto; padding: 0 8px; box-sizing: border-box">
-<g style="stroke: var(--line-dim); stroke-width: 1"><line x1="36" x2="500" y1="186" y2="186"></line><line x1="36" x2="500" y1="152" y2="152"></line><line x1="36" x2="500" y1="118" y2="118"></line><line x1="36" x2="500" y1="84" y2="84"></line><line x1="36" x2="500" y1="50" y2="50"></line><line x1="36" x2="500" y1="16" y2="16"></line></g>
-<g class="num" style="fill: var(--text-dim); font: 500 11px var(--body); text-anchor: end"><text x="28" y="190">0</text><text x="28" y="156">1</text><text x="28" y="122">2</text><text x="28" y="88">3</text><text x="28" y="54">4</text><text x="28" y="20">5</text></g>
-<sc-for list="{{ trend.ticks }}" as="w" hint-placeholder-count="8"><text x="{{w.x}}" y="208" style="fill: var(--text-dim); font: 500 11px var(--body); text-anchor: middle">{{w.label}}</text></sc-for>
-<sc-if value="{{ trend.hasB }}" hint-placeholder-val="{{ true }}">
-<polyline points="{{trend.b}}" style="fill: none; stroke: var(--rest); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round"></polyline>
-<circle cx="{{trend.bx}}" cy="{{trend.by2}}" r="5" style="fill: var(--rest); stroke: var(--queue); stroke-width: 2"></circle>
-<text x="510" y="{{trend.bLabelY}}" class="num" style="fill: var(--text); font: 600 12px var(--body)">{{trend.bLabel}}</text>
 </sc-if>
-<polyline points="{{trend.a}}" style="fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round"></polyline>
-<circle cx="{{trend.ax}}" cy="{{trend.ay}}" r="5" style="fill: var(--accent); stroke: var(--queue); stroke-width: 2"></circle>
-<text x="510" y="{{trend.aLabelY}}" class="num" style="fill: var(--text); font: 600 12px var(--body)">{{trend.aLabel}}</text>
-<sc-for list="{{ trend.ticks }}" as="w" hint-placeholder-count="8"><rect class="hit" x="{{w.hx}}" y="16" width="{{w.hw}}" height="170"><title>{{w.title}}</title></rect></sc-for>
-</svg>
 </section>
+<sc-if value="{{ len.show }}" hint-placeholder-val="{{ true }}">
+<section class="box" aria-label="Length of the first prompt" style="flex: 1 1 320px; display: flex; flex-direction: column; gap: 12px; padding: 16px">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px"><span class="lbl">Length of the first prompt</span><span style="display: inline-flex; gap: 14px; margin-left: auto"><span class="key"><i class="me"></i>You</span><span class="key"><i></i>Everyone else</span></span></div>
+<p style="margin: 0; font: 600 15px/1.4 var(--title); letter-spacing: -0.01em">{{len.text}}</p>
+<div style="display: flex; flex-direction: column; gap: 12px; margin-top: auto">
+<sc-for list="{{ len.rows }}" as="b" hint-placeholder-count="3">
+<div style="display: grid; grid-template-columns: 104px minmax(0, 1fr) 34px; align-items: center; column-gap: 8px; row-gap: 3px; font-size: 12.5px">
+<span style="grid-row: span 2; color: var(--text-dim)">{{b.name}}</span>
+<span title="{{b.meTitle}}"><span class="bar t me" style="width: {{b.meW}}"></span></span><span class="num" style="text-align: right; font-weight: 600">{{b.me}}</span>
+<span title="{{b.themTitle}}"><span class="bar t" style="width: {{b.themW}}"></span></span><span class="num" style="text-align: right; color: var(--text-dim)">{{b.them}}</span>
+</div>
+</sc-for>
+</div>
+<span style="font-size: 12px; color: var(--text-dim)">Prompts per Spot: fewer means the first prompt said enough.</span>
+</section>
+</sc-if>
 </div>
 </main>
 </div>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"$preview":{"width":1440,"height":1320}}'>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"$preview":{"width":1440,"height":1120}}'>
 class Component extends DCLogic {
-  state = { theme: null, scope: 'everyone', period: '30', layout: 'bars', back: 'pairs', measure: 'prompts' };
+  state = { theme: null, period: '30', colour: '1', you: '1', table: '1', words: '1', whose: '1', len: '1', who: 'you' };
 
   theme() {
     return this.state.theme ?? this.props.theme ?? 'dark';
@@ -212,31 +188,45 @@ class Component extends DCLogic {
 
   people() {
     return [
-      { id: 'you', name: 'You', whose: 'Your', face: '#f1', bg: 'var(--yellow)' },
+      { id: 'you', name: 'You', whose: 'your', face: '#f1', bg: 'var(--yellow)' },
       { id: 'bob', name: 'Bob', whose: 'Bob’s', face: '#f4', bg: 'var(--lilac)' },
       { id: 'priya', name: 'Priya', whose: 'Priya’s', face: '#f2', bg: 'var(--pink)' },
       { id: 'mo', name: 'Mo', whose: 'Mo’s', face: '#f3', bg: 'var(--aqua)' }
     ];
   }
 
-  measures() {
+  schemes() {
     return [
-      { key: 'done', name: 'Completed', kind: 'count', better: '', note: 'Spots they finished.' },
-      { key: 'prompts', name: 'Prompts per Spot', kind: 'one', better: 'low', note: 'How many prompts their agent needed for one Spot, the first included. Fewer means the first prompt said enough.' },
-      { key: 'tokens', name: 'Tokens per Spot', kind: 'k', better: 'low', note: 'The median of everything their agent read and wrote to finish one Spot.' },
-      { key: 'first', name: 'Done first try', kind: 'pct', better: 'high', note: 'Spots finished on the first prompt alone, with no follow-up.' },
-      { key: 'back', name: 'Came back', kind: 'pct', better: 'low', note: 'Of the Spots they sent, the share that was sent back with a reason: not clear enough to start.' },
-      { key: 'changed', name: 'Prompt changed', kind: 'pct', better: 'low', note: 'Of the Spots they sent, the share whose prompt the receiver changed before running it.' },
-      { key: 'fwd', name: 'Forwarded', kind: 'count', better: '', note: 'Spots they passed on to someone else.' }
+      { id: '1', name: 'Orange and blue', dark: ['#e67d1a', '#4a93ea'], light: ['#d9730d', '#257de0'], pair: true },
+      { id: '2', name: 'Violet and gold', dark: ['#9a8cf0', '#c4950f'], light: ['#4f46d8', '#b98200'], pair: true },
+      { id: '3', name: 'Teal and coral', dark: ['#1fae9c', '#e86f5e'], light: ['#0c8f84', '#d9573f'], pair: true },
+      { id: '4', name: 'Blue and gold', dark: ['#4a93ea', '#c4950f'], light: ['#257de0', '#b98200'], pair: true },
+      { id: '5', name: 'Orange, the rest grey', dark: ['#e67d1a', '#6c6790'], light: ['#d9730d', '#8a93a6'], pair: false },
+      { id: '6', name: 'Violet, the rest grey', dark: ['#9a8cf0', '#6c6790'], light: ['#4f46d8', '#8a93a6'], pair: false }
+    ];
+  }
+
+  cols() {
+    return [
+      { key: 'done', name: 'Completed', kind: 'count', note: 'Spots they finished.' },
+      { key: 'sent', name: 'Sent', kind: 'count', note: 'Spots they sent to someone else.' },
+      { key: 'spent', name: 'Tokens spent', kind: 'big', note: 'Everything their agents read and wrote, added up.' },
+      { key: 'prompts', name: 'Prompts per Spot', kind: 'one', note: 'How many prompts their agent needed for one Spot, the first included. Fewer means the first prompt said enough.' },
+      { key: 'tokens', name: 'Tokens per Spot', kind: 'k', note: 'The median of what their agent read and wrote to finish one Spot.' },
+      { key: 'first', name: 'Done first try', kind: 'pct', note: 'Spots finished on the first prompt alone, with no follow-up.' },
+      { key: 'back', name: 'Came back', kind: 'pct', note: 'Of the Spots they sent, the share that was sent back with a reason.' },
+      { key: 'changed', name: 'Prompt changed', kind: 'pct', note: 'Of the Spots they sent, the share whose prompt the receiver changed before running it.' },
+      { key: 'fwd', name: 'Forwarded', kind: 'count', note: 'Spots they passed on to someone else.' },
+      { key: 'sentback', name: 'Sent back', kind: 'count', note: 'Spots they sent back to whoever sent them.' }
     ];
   }
 
   stats() {
     const base = {
-      you: { done: 34, fwd: 3, prompts: 2.4, tokens: 64, first: 46, back: 11, changed: 18, art: [74, 41], len: [3.1, 2.3, 1.8] },
-      bob: { done: 41, fwd: 7, prompts: 3.6, tokens: 96, first: 29, back: 23, changed: 41, art: [52, 21], len: [4.4, 3.5, 2.6] },
-      priya: { done: 28, fwd: 2, prompts: 1.7, tokens: 38, first: 68, back: 6, changed: 9, art: [88, 60], len: [2.2, 1.6, 1.4] },
-      mo: { done: 19, fwd: 5, prompts: 2.9, tokens: 71, first: 41, back: 17, changed: 25, art: [63, 35], len: [3.6, 2.8, 2.2] }
+      you: { done: 34, sent: 21, spent: 2460, fwd: 3, sentback: 6, prompts: 2.4, tokens: 64, first: 46, back: 11, changed: 18, len: [3.1, 2.3, 1.8] },
+      bob: { done: 41, sent: 26, spent: 4320, fwd: 7, sentback: 3, prompts: 3.6, tokens: 96, first: 29, back: 23, changed: 41, len: [4.4, 3.5, 2.6] },
+      priya: { done: 28, sent: 15, spent: 1180, fwd: 2, sentback: 2, prompts: 1.7, tokens: 38, first: 68, back: 6, changed: 9, len: [2.2, 1.6, 1.4] },
+      mo: { done: 19, sent: 12, spent: 1490, fwd: 5, sentback: 2, prompts: 2.9, tokens: 71, first: 41, back: 17, changed: 25, len: [3.6, 2.8, 2.2] }
     };
     const period = this.state.period;
     const many = { 7: 0.24, 30: 1, all: 3.4 }[period];
@@ -247,269 +237,170 @@ class Component extends DCLogic {
       const d = drift[id];
       const one = (v) => Math.round(v * d * 10) / 10;
       out[id] = {
-        done: Math.max(1, Math.round(b.done * many)), fwd: Math.round(b.fwd * many),
+        done: Math.max(1, Math.round(b.done * many)), sent: Math.max(1, Math.round(b.sent * many)),
+        spent: Math.round(b.spent * many * d), fwd: Math.round(b.fwd * many), sentback: Math.round(b.sentback * many),
         prompts: one(b.prompts), tokens: Math.round(b.tokens * d), first: Math.round(b.first / d),
-        back: Math.round(b.back * d), changed: Math.round(b.changed * d),
-        art: b.art.map((v) => Math.min(96, Math.round(v / d))), len: b.len.map(one)
+        back: Math.round(b.back * d), changed: Math.round(b.changed * d), len: b.len.map(one)
       };
     });
-    const ids = Object.keys(out);
-    const total = ids.reduce((n, id) => n + out[id].done, 0);
-    const mean = (key) => ids.reduce((n, id) => n + out[id][key] * out[id].done, 0) / total;
-    const pair = (key, i) => ids.reduce((n, id) => n + out[id][key][i] * out[id].done, 0) / total;
-    out.team = {
-      done: total, fwd: ids.reduce((n, id) => n + out[id].fwd, 0),
-      prompts: Math.round(mean('prompts') * 10) / 10, tokens: Math.round(mean('tokens')), first: Math.round(mean('first')),
-      back: Math.round(mean('back')), changed: Math.round(mean('changed')),
-      art: [Math.round(pair('art', 0)), Math.round(pair('art', 1))], len: [0, 1, 2].map((i) => Math.round(pair('len', i) * 10) / 10)
+    return out;
+  }
+
+  phrases() {
+    return {
+      you: [['maybe', 41], ['also', 38], ['but', 36], ['just', 33], ['should', 31], ['make sure', 27], ['instead', 24], ['only', 22], ['keep', 21], ['I guess', 19], ['actually', 18], ['don’t', 17], ['for now', 16], ['like', 15], ['still', 14], ['same', 13], ['then', 12], ['small', 12], ['never', 11], ['every', 10], ['first', 10], ['before', 9], ['without', 9], ['simple', 8], ['kind of', 8], ['exactly', 7], ['already', 7], ['probably', 6], ['idk', 6], ['no need', 6]],
+      bob: [['please', 44], ['must', 39], ['ensure', 35], ['all', 31], ['also', 28], ['as well', 25], ['however', 22], ['exactly', 21], ['do not', 20], ['each', 18], ['always', 17], ['required', 16], ['then', 15], ['should', 14], ['strictly', 12], ['step by step', 12], ['first', 11], ['before', 10], ['verify', 10], ['any', 9], ['in detail', 9], ['again', 8], ['full', 8], ['thoroughly', 7], ['additionally', 6], ['entire', 6]],
+      priya: [['only', 33], ['keep', 30], ['done when', 27], ['test', 25], ['same', 22], ['small', 20], ['without', 19], ['one', 18], ['just', 16], ['existing', 15], ['leave alone', 13], ['but', 12], ['first', 11], ['exactly', 10], ['no new', 10], ['current', 9], ['single', 8], ['still', 8], ['short', 7], ['match', 7], ['as is', 6], ['minimal', 6]],
+      mo: [['quick', 29], ['try', 27], ['maybe', 24], ['something', 22], ['kind of', 20], ['also', 19], ['like', 18], ['fix', 17], ['somehow', 15], ['stuff', 14], ['if possible', 13], ['just', 13], ['later', 11], ['probably', 10], ['rough', 9], ['for now', 9], ['whatever', 8], ['should', 8], ['things', 7], ['not sure', 7], ['okay', 6]]
     };
-    return out;
   }
 
-  returns() {
-    const base = { you: { bob: 1, priya: 0, mo: 1 }, bob: { you: 3, priya: 1, mo: 0 }, priya: { you: 1, bob: 2, mo: 1 }, mo: { you: 0, bob: 2, priya: 1 } };
-    const many = { 7: 0.34, 30: 1, all: 3.4 }[this.state.period];
-    const out = {};
-    Object.keys(base).forEach((from) => {
-      out[from] = {};
-      Object.keys(base[from]).forEach((to) => { out[from][to] = Math.round(base[from][to] * many); });
-    });
-    return out;
-  }
-
-  show(kind, v) {
+  fmt(kind, v) {
+    if (kind === 'one') return v.toFixed(1);
     if (kind === 'pct') return v + '%';
     if (kind === 'k') return v + 'K';
-    if (kind === 'one') return v.toFixed(1);
-    return '' + v;
-  }
-
-  weeks() {
-    const series = {
-      you: [3.1, 2.9, 3.0, 2.7, 2.6, 2.5, 2.3, 2.4], bob: [3.9, 3.8, 3.7, 3.9, 3.6, 3.5, 3.7, 3.6],
-      priya: [2.0, 1.9, 1.9, 1.8, 1.8, 1.7, 1.6, 1.7], mo: [3.2, 3.1, 3.0, 3.1, 2.9, 3.0, 2.8, 2.9], team: [3.1, 3.0, 2.9, 3.0, 2.8, 2.8, 2.7, 2.8]
-    };
-    const frames = {
-      7: { by: 'by day', take: 7, labels: ['Nov 28', 'Nov 29', 'Nov 30', 'Dec 1', 'Dec 2', 'Dec 3', 'Dec 4'] },
-      30: { by: 'by week', take: 5, labels: ['Nov 2', 'Nov 9', 'Nov 16', 'Nov 23', 'Nov 30'] },
-      all: { by: 'by month', take: 8, labels: ['May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] }
-    };
-    const frame = frames[this.state.period];
-    const cut = {};
-    Object.keys(series).forEach((id) => { cut[id] = series[id].slice(series[id].length - frame.take); });
-    return { by: frame.by, labels: frame.labels, series: cut };
-  }
-
-  trend(scope, mate, byId, stats) {
-    const w = this.weeks();
-    Object.keys(w.series).forEach((id) => {
-      const vals = w.series[id];
-      const k = stats[id].prompts / vals[vals.length - 1];
-      w.series[id] = vals.map((v) => Math.round(v * k * 10) / 10);
-    });
-    const n = w.labels.length;
-    const step = 464 / (n - 1);
-    const xAt = (i) => Math.round((36 + i * step) * 10) / 10;
-    const yAt = (v) => Math.round((186 - v * 34) * 10) / 10;
-    const line = (vals) => vals.map((v, i) => xAt(i) + ',' + yAt(v)).join(' ');
-    const aId = scope === 'everyone' ? 'team' : 'you';
-    const bId = scope === 'everyone' ? null : scope === 'you' ? 'team' : mate;
-    const nameOf = (id) => (id === 'team' ? (scope === 'everyone' ? 'Everyone' : 'The team') : byId[id].name);
-    const a = w.series[aId];
-    const b = bId ? w.series[bId] : null;
-    const ay = yAt(a[n - 1]);
-    const by = b ? yAt(b[n - 1]) : 0;
-    let aLabelY = ay + 4;
-    let bLabelY = by + 4;
-    if (b && Math.abs(aLabelY - bLabelY) < 14) {
-      const push = (14 - Math.abs(aLabelY - bLabelY)) / 2;
-      if (aLabelY <= bLabelY) { aLabelY -= push; bLabelY += push; } else { aLabelY += push; bLabelY -= push; }
-    }
-    return {
-      by: w.by, hasLegend: !!b, hasB: !!b, aName: nameOf(aId), bName: b ? nameOf(bId) : '',
-      a: line(a), ax: xAt(n - 1), ay: ay, aLabel: nameOf(aId) + ' ' + a[n - 1].toFixed(1), aLabelY: aLabelY,
-      b: b ? line(b) : '', bx: xAt(n - 1), by2: by, bLabel: b ? nameOf(bId) + ' ' + b[n - 1].toFixed(1) : '', bLabelY: bLabelY,
-      ticks: w.labels.map((label, i) => ({
-        x: xAt(i), label: label, hx: Math.round((xAt(i) - step / 2) * 10) / 10, hw: Math.round(step * 10) / 10,
-        title: label + ': ' + nameOf(aId) + ' ' + a[i].toFixed(1) + (b ? ', ' + nameOf(bId) + ' ' + b[i].toFixed(1) : '') + ' prompts per Spot'
-      })),
-      alt: 'Prompts per Spot ' + w.by + ': ' + nameOf(aId) + ' from ' + a[0].toFixed(1) + ' to ' + a[n - 1].toFixed(1) + (b ? '; ' + nameOf(bId) + ' from ' + b[0].toFixed(1) + ' to ' + b[n - 1].toFixed(1) : '') + '.'
-    };
+    if (kind === 'big') return v >= 1000 ? (v / 1000).toFixed(1) + 'M' : v + 'K';
+    return String(v);
   }
 
   renderVals() {
     const s = this.state;
     const theme = this.theme();
     const people = this.people();
-    const byId = {};
-    people.forEach((person) => { byId[person.id] = person; });
     const stats = this.stats();
-    const measures = this.measures();
-    const scope = s.scope === 'everyone' || s.scope === 'you' ? s.scope : 'pair';
-    const mate = scope === 'pair' ? s.scope : null;
-    const lit = (id) => scope === 'everyone' || id === 'you' || id === mate;
-    const barCls = (on, extra) => 'bar' + (extra ? ' ' + extra : '') + (on ? ' on' : '');
-    const pct = (v, max) => Math.max(2, Math.round((v / max) * 100)) + '%';
-    const focus = scope === 'pair' ? mate : scope === 'you' ? 'you' : 'team';
-    const whose = focus === 'team' ? '' : byId[focus].whose;
-
-    const pill = (on, face) => 'fpill' + (face ? ' f' : '') + (on ? ' on' : '');
-    const mates = people.filter((person) => person.id !== 'you').map((person) => ({
-      name: person.name, face: person.face, bg: person.bg, on: s.scope === person.id, cls: pill(s.scope === person.id, true),
-      title: 'You and ' + person.name + ', side by side', pick: () => this.setState({ scope: person.id })
-    }));
-    const periods = [['7', 'Last 7 days'], ['30', 'Last 30 days'], ['all', 'All time']].map((d) => ({
-      name: d[1], on: s.period === d[0], cls: pill(s.period === d[0], false), pick: () => this.setState({ period: d[0] })
-    }));
-
-    // Key findings
-    const low = people.slice().sort((x, y) => stats[x.id].tokens - stats[y.id].tokens)[0];
-    const tokenText = scope === 'everyone'
-      ? low.whose + ' Spots finish on the fewest tokens: a median of ' + stats[low.id].tokens + 'K. The team’s is ' + stats.team.tokens + 'K.'
-      : scope === 'you'
-        ? 'Your Spots take a median of ' + stats.you.tokens + 'K tokens. ' + (low.id === 'you' ? 'That is the fewest of anyone.' : low.whose + ' take the fewest: ' + stats[low.id].tokens + 'K.')
-        : byId[mate].whose + ' Spots take a median of ' + stats[mate].tokens + 'K tokens. Yours take ' + stats.you.tokens + 'K.';
-    const tokenMax = Math.max.apply(null, people.map((person) => stats[person.id].tokens));
-    const st = stats[focus];
-    const lenNames = ['Under 15 words', '15 to 40 words', 'Over 40 words'];
-    const findings = [
-      {
-        kind: 'Tokens', text: tokenText,
-        bars: people.slice().sort((x, y) => stats[x.id].tokens - stats[y.id].tokens).map((person) => ({
-          name: person.name, val: stats[person.id].tokens + 'K', w: pct(stats[person.id].tokens, tokenMax),
-          cls: barCls(scope === 'everyone' ? person.id === low.id : lit(person.id), 't'), title: person.name + ': a median of ' + stats[person.id].tokens + 'K tokens a Spot'
-        }))
-      },
-      {
-        kind: 'Asking for an artifact',
-        text: (whose ? whose + ' Spots' : 'Spots') + ' that ask for an artifact are done first try ' + st.art[0] + '% of the time. Those that ask for none: ' + st.art[1] + '%.',
-        bars: [['Ask for an artifact', st.art[0]], ['Ask for none', st.art[1]]].map((row) => ({ name: row[0], val: row[1] + '%', w: pct(row[1], 100), cls: barCls(true, 't'), title: row[0] + ': done first try ' + row[1] + '% of the time' }))
-      },
-      {
-        kind: 'Length of the first prompt',
-        text: (whose ? 'For ' + (focus === 'you' ? 'you' : byId[focus].name) + ', a' : 'A') + ' first prompt of over 40 words needs ' + st.len[2].toFixed(1) + ' prompts in all. One of under 15 words needs ' + st.len[0].toFixed(1) + '.',
-        bars: st.len.map((v, i) => ({ name: lenNames[i], val: v.toFixed(1), w: pct(v, 5), cls: barCls(true, 't'), title: lenNames[i] + ': ' + v.toFixed(1) + ' prompts per Spot' }))
-      }
-    ];
-
-    // Sent back
-    const ret = this.returns();
-    const ids = people.map((person) => person.id);
-    const all = [];
-    ids.forEach((from) => ids.forEach((to) => { if (from !== to) all.push({ from: from, to: to, n: ret[from][to] }); }));
-    const everyBack = all.reduce((n, q) => n + q.n, 0);
-    const others = (id) => ({ isOthers: true, name: 'Others' });
-    const end = (id) => (id === 'others' ? { isFace: false, isOthers: true, name: 'Others', face: '', bg: 'transparent' } : { isFace: true, isOthers: false, name: byId[id].name, face: byId[id].face, bg: byId[id].bg });
-    let pairsRaw;
-    let backSub;
-    if (scope === 'everyone') {
-      pairsRaw = all.filter((q) => q.n > 0).sort((x, y) => y.n - x.n).map((q) => Object.assign({ on: true }, q));
-      backSub = 'across everyone';
-    } else if (scope === 'you') {
-      pairsRaw = all.filter((q) => q.from === 'you' || q.to === 'you').sort((x, y) => y.n - x.n).map((q) => Object.assign({ on: true }, q));
-      backSub = 'by you, and to you';
-    } else {
-      const rest = ids.filter((id) => id !== 'you' && id !== mate);
-      const sum = (list) => list.reduce((n, v) => n + v, 0);
-      pairsRaw = [
-        { from: mate, to: 'you', n: ret[mate].you, on: true },
-        { from: 'you', to: mate, n: ret.you[mate], on: true },
-        { from: 'others', to: mate, n: sum(rest.map((id) => ret[id][mate])), on: false },
-        { from: mate, to: 'others', n: sum(rest.map((id) => ret[mate][id])), on: false }
-      ];
-      backSub = 'between you and ' + byId[mate].name + ', and ' + byId[mate].name + ' with the others';
-    }
-    const pairMax = Math.max(1, Math.max.apply(null, pairsRaw.map((q) => q.n)));
-    const wordsOf = (q) => {
-      const from = q.from === 'others' ? 'Others' : byId[q.from].name;
-      const to = q.to === 'others' ? 'the others’' : q.to === 'you' ? 'your' : byId[q.to].whose;
-      return from + ' sent ' + q.n + ' of ' + to + ' Spots back';
-    };
-    const pairs = pairsRaw.map((q) => {
-      const from = end(q.from);
-      const to = end(q.to);
-      return {
-        fromIsFace: from.isFace, fromIsOthers: from.isOthers, fromName: from.name, fromFace: from.face, fromBg: from.bg,
-        toIsFace: to.isFace, toIsOthers: to.isOthers, toName: to.name, toFace: to.face, toBg: to.bg,
-        n: q.n, w: q.n === 0 ? '0%' : pct(q.n, pairMax), cls: barCls(q.on, q.n === 0 ? 'z' : ''), words: wordsOf(q)
-      };
-    });
-    const backTotal = pairsRaw.reduce((n, q) => n + q.n, 0);
-    const cellMax = Math.max(1, Math.max.apply(null, all.map((q) => q.n)));
-    const inScope = (from, to) => scope === 'everyone' || (scope === 'you' ? from === 'you' || to === 'you' : from === mate || to === mate);
-    const grid = {
-      cols: people.map((person) => ({ face: person.face, bg: person.bg, title: person.whose + ' Spots' })),
-      rows: people.map((from) => ({
-        name: from.name, face: from.face, bg: from.bg,
-        cells: people.map((to) => {
-          if (from.id === to.id) return { text: '', bg: 'transparent', fade: '1', title: '' };
-          const n = ret[from.id][to.id];
-          return {
-            text: '' + n, fade: inScope(from.id, to.id) ? '1' : '0.3',
-            bg: n === 0 ? 'var(--paper)' : 'color-mix(in srgb, var(--accent) ' + Math.round(14 + 56 * (n / cellMax)) + '%, var(--paper))',
-            title: wordsOf({ from: from.id, to: to.id, n: n })
-          };
-        })
-      }))
-    };
-
-    // Totals
-    const two = (key, kind) => (scope === 'pair' ? byId[mate].name + ': ' + this.show(kind, stats[mate][key]) : scope === 'you' ? 'The team: ' + this.show(kind, stats.team[key]) : '');
-    const span = (key, kind) => {
-      const sorted = people.slice().sort((x, y) => stats[x.id][key] - stats[y.id][key]);
-      const lo = sorted[0];
-      const hi = sorted[sorted.length - 1];
-      return 'from ' + this.show(kind, stats[lo.id][key]) + ' (' + lo.name + ') to ' + this.show(kind, stats[hi.id][key]) + ' (' + hi.name + ')';
-    };
-    const mine = scope === 'everyone' ? stats.team : stats.you;
-    const tile = (label, key, kind) => ({ label: label, value: this.show(kind, mine[key]), sub: scope === 'everyone' ? span(key, kind) : two(key, kind), of: 'you', hasOf: scope !== 'everyone' });
-    const backToYou = ids.filter((id) => id !== 'you').reduce((n, id) => n + ret[id].you, 0);
-    const backByYou = ids.filter((id) => id !== 'you').reduce((n, id) => n + ret.you[id], 0);
-    const backTile = scope === 'everyone'
-      ? { label: 'Spots sent back', value: '' + everyBack, sub: 'between any two people', of: '', hasOf: false }
-      : scope === 'you'
-        ? { label: 'Spots sent back to you', value: '' + backToYou, sub: 'You sent back: ' + backByYou, of: '', hasOf: false }
-        : { label: byId[mate].name + ' sent back to you', value: '' + ret[mate].you, sub: 'You sent back to ' + byId[mate].name + ': ' + ret.you[mate], of: '', hasOf: false };
-    const tiles = [
-      tile('Spots completed', 'done', 'count'), tile('Spots forwarded', 'fwd', 'count'), backTile,
-      tile('Prompts per Spot', 'prompts', 'one'), tile('Tokens per Spot', 'tokens', 'k'), tile('Done first try', 'first', 'pct')
-    ];
-
-    // By person
-    const measure = measures.find((m) => m.key === s.measure) || measures[1];
-    const order = ['prompts', 'tokens', 'first', 'back', 'changed', 'done', 'fwd'];
-    const chips = order.map((key) => measures.find((m) => m.key === key)).map((m) => ({ name: m.name, on: m.key === measure.key, cls: pill(m.key === measure.key, false), pick: () => this.setState({ measure: m.key }) }));
-    const maxOf = (key) => Math.max.apply(null, people.map((person) => stats[person.id][key]));
-    const ranked = people.slice().sort((x, y) => (measure.better === 'low' ? stats[x.id][measure.key] - stats[y.id][measure.key] : stats[y.id][measure.key] - stats[x.id][measure.key])).map((person) => ({
-      name: person.name, face: person.face, bg: person.bg, val: this.show(measure.kind, stats[person.id][measure.key]),
-      w: pct(stats[person.id][measure.key], measure.kind === 'pct' ? 100 : maxOf(measure.key)), cls: barCls(lit(person.id), ''),
-      title: person.name + ': ' + this.show(measure.kind, stats[person.id][measure.key]) + ' · ' + measure.name
-    }));
-    const better = measure.better === 'low' ? ' Lower is better.' : measure.better === 'high' ? ' Higher is better.' : '';
-    const rows = people.map((person) => ({
-      name: person.name, face: person.face, bg: person.bg,
-      cells: measures.map((m) => ({
-        val: this.show(m.kind, stats[person.id][m.key]), w: pct(stats[person.id][m.key], m.kind === 'pct' ? 100 : maxOf(m.key)),
-        cls: barCls(lit(person.id), 'c'), title: person.name + ': ' + this.show(m.kind, stats[person.id][m.key]) + ' · ' + m.name
-      }))
-    }));
+    const scheme = this.schemes().find((one) => one.id === s.colour);
+    const pair = scheme[theme];
     const seg = (on) => (on ? 'seg on' : 'seg');
+    const pill = (on) => (on ? 'fpill on' : 'fpill');
+    const set = (key, id) => () => this.setState({ [key]: id });
+    const opts = (letter, key, list) => list.map((label, i) => {
+      const id = String(i + 1);
+      return { label: letter + id + ' · ' + label, cls: seg(s[key] === id), on: String(s[key] === id), pick: set(key, id) };
+    });
+
+    const colours = this.schemes().map((one) => ({
+      label: 'C' + one.id + ' · ' + one.name, title: 'You in the first colour, everyone else in the second',
+      a: one[theme][0], b: one[theme][1], cls: seg(s.colour === one.id), on: String(s.colour === one.id), pick: set('colour', one.id)
+    }));
+    const rowsOfChoices = [
+      { sets: [
+        { name: 'Y · The “You” block', opts: opts('Y', 'you', ['One band', 'Three tiles', 'One line, no box']) },
+        { name: 'T · The table', opts: opts('T', 'table', ['Numbers with bars', 'Numbers alone', 'Shaded cells']) }
+      ] },
+      { sets: [
+        { name: 'W · The words', opts: opts('W', 'words', ['A cloud', 'A ranked list', 'Chips']) },
+        { name: 'P · Whose words', opts: opts('P', 'whose', ['Anyone’s: press a face', 'Yours alone']) },
+        { name: 'L · “Length of the first prompt”', opts: opts('L', 'len', ['Keep it', 'Drop it']) }
+      ] }
+    ];
+
+    const periods = [['7', 'Last 7 days'], ['30', 'Last 30 days'], ['all', 'All time']].map(([id, name]) => ({
+      name: name, cls: pill(s.period === id), on: String(s.period === id), pick: set('period', id)
+    }));
+    const span = { 7: 'in the last 7 days', 30: 'in the last 30 days', all: 'in all the time Spot has counted' }[s.period];
+
+    const me = stats.you;
+    const you = {
+      isBand: s.you === '1', isTiles: s.you === '2', isLine: s.you === '3',
+      nums: [
+        { value: this.fmt('count', me.done), label: 'Spots completed', title: 'You finished ' + me.done + ' Spots ' + span },
+        { value: this.fmt('count', me.sent), label: 'Spots sent', title: 'You sent ' + me.sent + ' Spots to others ' + span },
+        { value: this.fmt('big', me.spent), label: 'Tokens spent', title: 'Your agents read and wrote ' + this.fmt('big', me.spent) + ' tokens ' + span }
+      ]
+    };
+
+    const cols = this.cols();
+    const others = people.filter((one) => one.id !== 'you').sort((a, b) => stats[b.id].done - stats[a.id].done);
+    const order = [people[0]].concat(others);
+    const max = {};
+    cols.forEach((col) => { max[col.key] = col.kind === 'pct' ? 100 : Math.max.apply(null, order.map((one) => stats[one.id][col.key])); });
+    const bars = s.table === '1';
+    const plain = s.table === '2';
+    const shaded = s.table === '3';
+    const table = {
+      note: 'Every measure, for each person. Point at a heading for what it counts.',
+      hasKey: !plain,
+      groups: [{ name: 'In all', span: 3 }, { name: 'For each Spot they ran', span: 3 }, { name: 'Of the Spots they sent', span: 2 }, { name: 'Passed along', span: 2 }],
+      cols: cols.map((col) => ({ name: col.name, note: col.name + ': ' + col.note })),
+      rows: order.map((one, at) => {
+        const mine = one.id === 'you';
+        const ink = mine ? 'var(--me)' : 'var(--them)';
+        const line = shaded ? 'border: 1px solid var(--queue); border-radius: 6px' : at === 0 ? 'border-top: 1px solid transparent' : 'border-top: 1px solid var(--line-dim)';
+        const tint = plain && mine ? 'color-mix(in srgb, var(--me) 16%, transparent)' : 'transparent';
+        return {
+          name: one.name, face: one.face, bg: one.bg, tint: tint,
+          edge: (shaded ? 'border: 1px solid var(--queue)' : line) + (plain && mine ? '; box-shadow: inset 3px 0 0 var(--me)' : ''),
+          cells: cols.map((col, i) => {
+            const v = stats[one.id][col.key];
+            const frac = max[col.key] ? v / max[col.key] : 0;
+            return {
+              val: this.fmt(col.kind, v), title: one.name + ' · ' + col.name + ': ' + this.fmt(col.kind, v),
+              hasBar: bars, cls: 'bar c' + (mine ? ' me' : '') + (v === 0 ? ' z' : ''), w: Math.round(frac * 100) + '%',
+              edge: line + (plain && mine && i === cols.length - 1 ? '; border-radius: 0 8px 8px 0' : ''),
+              fill: shaded ? 'color-mix(in srgb, ' + ink + ' ' + Math.round(7 + frac * 30) + '%, transparent)' : tint
+            };
+          })
+        };
+      })
+    };
+
+    const canPick = s.whose === '1';
+    const whoId = canPick ? s.who : 'you';
+    const who = people.find((one) => one.id === whoId);
+    const mineWords = whoId === 'you';
+    const many = { 7: 0.3, 30: 1, all: 3.2 }[s.period];
+    const list = this.phrases()[whoId].map(([text, n]) => ({ text: text, n: Math.round(n * many) })).filter((w) => w.n >= 2);
+    const top = list[0].n;
+    const low = list[list.length - 1].n;
+    const said = (w) => '“' + w.text + '”: ' + w.n + ' times in ' + who.whose + ' prompts ' + span;
+    const strong = mineWords ? 'var(--me)' : 'var(--them-ink)';
+    const mixed = [];
+    list.forEach((w, i) => {
+      const size = Math.round(13 + ((w.n - low) / Math.max(1, top - low)) * 29);
+      const one = { text: w.text, title: said(w), size: size + 'px', weight: size >= 20 ? 600 : 500, ink: i < 5 ? strong : i < 16 ? 'var(--text)' : 'var(--text-dim)' };
+      if (i % 2 === 0) mixed.push(one); else mixed.unshift(one);
+    });
+    const words = {
+      head: mineWords ? 'Your most used words' : who.whose + ' most used words',
+      sub: 'In the prompts ' + (mineWords ? 'you' : who.name) + ' wrote, without “a”, “the” and the like.',
+      canPick: canPick,
+      people: people.map((one) => ({
+        face: one.face, bg: one.bg, cls: 'wface' + (one.id === whoId ? ' on' : ''), on: String(one.id === whoId),
+        title: (one.id === 'you' ? 'Your' : one.whose) + ' words', pick: set('who', one.id)
+      })),
+      isCloud: s.words === '1', isRanked: s.words === '2', isChips: s.words === '3',
+      cloud: mixed,
+      ranked: list.slice(0, 16).map((w) => ({ text: w.text, n: w.n, title: said(w), cls: 'bar t' + (mineWords ? ' me' : ''), w: Math.round((w.n / top) * 100) + '%' })),
+      chips: list.slice(0, 24).map((w) => ({ text: w.text, n: w.n, title: said(w) }))
+    };
+
+    const weight = others.reduce((n, one) => n + stats[one.id].done, 0);
+    const rest = [0, 1, 2].map((i) => Math.round((others.reduce((n, one) => n + stats[one.id].len[i] * stats[one.id].done, 0) / weight) * 10) / 10);
+    const scale = Math.max.apply(null, me.len.concat(rest));
+    const names = ['Under 15 words', '15 to 40 words', 'Over 40 words'];
+    const len = {
+      show: s.len === '1',
+      text: 'With a first prompt over 40 words your agent needed ' + me.len[2].toFixed(1) + ' prompts for a Spot; under 15 words, ' + me.len[0].toFixed(1) + '.',
+      rows: names.map((name, i) => ({
+        name: name, me: me.len[i].toFixed(1), them: rest[i].toFixed(1),
+        meW: Math.round((me.len[i] / scale) * 100) + '%', themW: Math.round((rest[i] / scale) * 100) + '%',
+        meTitle: 'You, ' + name.toLowerCase() + ': ' + me.len[i].toFixed(1) + ' prompts per Spot',
+        themTitle: 'Everyone else, ' + name.toLowerCase() + ': ' + rest[i].toFixed(1) + ' prompts per Spot'
+      }))
+    };
+
+    const status = 'Every number and word here is made up, to show the screen. As you asked: the people filter is gone and the period stays; the boxes are “You” alone; the table is the main part, you first and then everyone; the boxes for tokens, artifacts, sent back and the line over time are gone; a box of most used words is new. Shown now: C' + s.colour + ' · Y' + s.you + ' · T' + s.table + ' · W' + s.words + ' · P' + s.whose + ' · L' + s.len + '. Tell me the ones you want; with no word from you it is built as it opens here (C1 Y1 T1 W1 P1 L1).';
+
     return {
-      theme: theme, mates: mates, periods: periods, findings: findings, tiles: tiles,
-      f: { everyone: pill(scope === 'everyone', false), everyoneOn: scope === 'everyone', you: pill(scope === 'you', false), youOn: scope === 'you' },
-      pickEveryone: () => this.setState({ scope: 'everyone' }), pickYou: () => this.setState({ scope: 'you' }),
-      isBars: s.layout === 'bars', isTable: s.layout === 'table', isPairs: s.back === 'pairs', isGrid: s.back === 'grid',
-      byNote: scope === 'everyone' ? 'everyone, side by side' : scope === 'you' ? 'you, among the others' : 'you and ' + byId[mate].name + ', among the others',
-      chips: chips, ranked: ranked, measureNote: measure.note + better,
-      cols: measures.map((m) => ({ name: m.name, note: m.note })), rows: rows,
-      back: { pairs: pairs, total: backTotal, sub: backSub }, grid: grid,
-      trend: this.trend(scope, mate, byId, stats),
-      c: { dark: seg(theme === 'dark'), light: seg(theme === 'light'), bars: seg(s.layout === 'bars'), table: seg(s.layout === 'table'), pairs: seg(s.back === 'pairs'), grid: seg(s.back === 'grid') },
-      p: { dark: theme === 'dark', light: theme === 'light', bars: s.layout === 'bars', table: s.layout === 'table', pairs: s.back === 'pairs', grid: s.back === 'grid' },
-      setDark: () => this.setState({ theme: 'dark' }), setLight: () => this.setState({ theme: 'light' }),
-      setBars: () => this.setState({ layout: 'bars' }), setTable: () => this.setState({ layout: 'table' }),
-      setPairs: () => this.setState({ back: 'pairs' }), setGrid: () => this.setState({ back: 'grid' }),
-      reset: () => this.setState({ scope: 'everyone', period: '30', layout: 'bars', back: 'pairs', measure: 'prompts' })
+      theme: theme,
+      col: { me: pair[0], them: pair[1], themInk: scheme.pair ? pair[1] : 'var(--text)' },
+      c: { dark: seg(theme === 'dark'), light: seg(theme === 'light') },
+      p: { dark: String(theme === 'dark'), light: String(theme === 'light') },
+      setDark: () => this.setState({ theme: 'dark' }),
+      setLight: () => this.setState({ theme: 'light' }),
+      reset: () => this.setState({ theme: null, period: '30', colour: '1', you: '1', table: '1', words: '1', whose: '1', len: '1', who: 'you' }),
+      colours: colours, rowsOfChoices: rowsOfChoices, periods: periods, status: status,
+      you: you, table: table, words: words, len: len
     };
   }
 }

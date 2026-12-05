@@ -2532,3 +2532,43 @@ check` and no e2e by this session: a builder was working in the tree.
 - No dependency was added. README.md and .docs/readme/ are the owner's and were not touched.
 - Left: docs/follow-ups.md 105 to 108. The new state icons and the filter by teammate are not
   built (a later unit's).
+
+## 2026-12-04 · The owner on Prompt metrics and on the kinds of artifact: S35 rewritten, S33 added to
+
+**The owner said** (quoted whole in the two briefs):
+- Of the first mock of Prompt metrics: complementary colours for "less chaos"; no filter by
+  person, the period kept; the boxes at the top are "You" alone (Spots completed, Spots sent,
+  tokens spent); the boxes for tokens, for asking for an artifact, for "sent back" and the line
+  over time go; the main part is the table of every measure, "You, etc. everyone"; and a new
+  box, "a word cloud thing", of a person's most used words without the common ones. And: more
+  options in the mock, "especially for colors".
+- Of the box for a new Spot: Spot's own kinds of artifact on a line of their own, each
+  extension's kinds on lines beneath.
+
+**What was done.**
+- `docs/plan/units/s35.txt` is rewritten (it had not started): the route now gives numbers and
+  words; the measures gained Sent, Tokens spent and Sent back as a count, and lost the pairs
+  and the buckets over time; section 4 is a rule for the words.
+- `docs/plan/units/s33.txt` got a section 4, "Requested artifact, in lines", with its tests and
+  one picture (commit 203a13d). `docs/plan/units/s29.txt` reviews what S35 now builds.
+- The mock's Metrics board is rebuilt and published: the screen as asked, and controls for six
+  pairs of colours and three forms each of "You", the table and the words. Its source and
+  pictures are in `design/mock-2026-12-04/`.
+
+**This session's choices, not the owner's** (told to them; S35's section 6 says so too):
+- The colours: orange for me and blue for everyone else (`--me`, `--them`), the pair that adds
+  one new hue to the app. All four pairs offered pass the palette check in both themes.
+- The forms: "You" as one band, the table as numbers with thin bars, the words as a cloud, a
+  face to press for another person's words.
+- "Length of the first prompt" is kept: the owner named the boxes to remove and it was not
+  among them.
+- The rule for the words (S35's section 4): whose prompts count, what is left out, phrases, and
+  that a word must be in three of a person's prompts. The earlier brief promised "numbers only";
+  the words end that, and the follow-up for the owner says so.
+
+**How it was checked.** The board looked at in the repository's Chromium in seven settings,
+both themes. No `pnpm check` and no e2e by this session: a builder was working in the tree.
+
+**For the next person.** If the owner picks other colours or forms before S35 starts
+(`ls runs/s35.prompt.txt`), change its sections 5 and 6 and the pictures it names. The queue is
+unchanged: S31 (running), S32, S33, S34, S28, S35, S29.
