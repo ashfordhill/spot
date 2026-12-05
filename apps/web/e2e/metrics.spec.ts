@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { ASH, BOB, cleo, HUB } from "./desks.ts";
 import { go, open } from "./helpers.ts";
+import { OTHERS, thirtyPeople } from "./thirty.ts";
 
 /*
  * Prompt metrics (unit S35), by mouse, with the two desks. Bob sends Ash three Spots; Ash runs one
@@ -312,3 +313,103 @@ test("each person's cloud holds their own words: Ash's at Ash's desk, Bob's at B
   await expect.poll(() => drawn(bob)).toContain("periwinkle");
   expect(await drawn(bob)).not.toContain("marmalade");
 });
+
+/*
+ * Thirty people (unit S37): where the three boxes sit side by side, the screen is as tall as the
+ * window and never scrolls; a box's rows scroll by themselves under the columns' names; the words'
+ * box keeps its height and the cloud fits it, no word under 11px. The hub's answer is the thirty
+ * people of e2e/thirty.ts, given in place of the hub's (and its people in the desk's state, for
+ * their faces).
+ */
+for (const size of [
+  { width: 1440, height: 900, words: 260 },
+  { width: 1100, height: 700, words: Math.round(700 * 0.29) },
+]) {
+  test(`thirty people at ${size.width}×${size.height}: the page does not scroll, a box does, its columns' names stay`, async ({
+    browser,
+  }) => {
+    const context = await browser.newContext({
+      viewport: { width: size.width, height: size.height },
+    });
+    const page = await context.newPage();
+    try {
+      const state = await call<{ me: { id: string; name: string }; people: object[] }>(
+        ASH,
+        "GET",
+        "/api/state",
+      );
+      await page.route("**/api/state", (route) =>
+        route.fulfill({ json: { ...state, people: [...state.people, ...OTHERS] } }),
+      );
+      await page.route("**/api/metrics?period=*", (route) =>
+        route.fulfill({ json: thirtyPeople(state.me) }),
+      );
+      await page.goto(`${ASH}/#/metrics`);
+      const handled = page.getByRole("region", { name: "Spots handled", exact: true });
+      await expect(handled.locator("tbody tr")).toHaveCount(30);
+
+      // The page: as tall as the window, and nothing to scroll.
+      const main = page.getByRole("main");
+      const heights = await main.evaluate((element) => ({
+        scroll: element.scrollHeight,
+        client: element.clientHeight,
+        page: document.documentElement.scrollHeight,
+      }));
+      expect(heights.scroll).toBe(heights.client);
+      expect(heights.page).toBe(size.height);
+
+      // The three boxes side by side, each scrolling its own rows.
+      const boxes = page.locator(".measures");
+      const tops = await boxes.evaluateAll((all) =>
+        all.map((one) => one.getBoundingClientRect().top),
+      );
+      expect(new Set(tops).size).toBe(1);
+      for (const box of await boxes.all()) {
+        const rows = box.locator(".rows");
+        expect(await rows.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+      }
+
+      // The wheel over one box scrolls that box alone; its columns' names stay at its top.
+      const rows = handled.locator(".rows");
+      const names = handled.locator("thead th").first();
+      const before = await names.boundingBox();
+      const area = await rows.boundingBox();
+      if (!before || !area) throw new Error("the box is not drawn");
+      await page.mouse.move(area.x + area.width / 2, area.y + area.height / 2);
+      await page.mouse.wheel(0, 400);
+      await expect.poll(() => rows.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+      expect(await names.boundingBox()).toEqual(before);
+      expect(await main.evaluate((el) => el.scrollTop)).toBe(0);
+      const others = page.locator(".measures .rows");
+      expect(await others.nth(1).evaluate((el) => el.scrollTop)).toBe(0);
+      // The last row comes into sight at the bottom.
+      await page.mouse.wheel(0, 4000);
+      const last = handled.locator("tbody tr").last();
+      await expect(last).toBeInViewport();
+
+      // The words' box: its height, and every word inside it, none under 11px.
+      const words = page.getByRole("region", { name: "Your most used words", exact: true });
+      const box = await words.boundingBox();
+      expect(Math.abs((box?.height ?? 0) - size.words)).toBeLessThanOrEqual(1);
+      const room = await words.locator(".cloud-room").boundingBox();
+      const cloud = words.getByRole("img");
+      await expect(cloud.locator("text").first()).toBeVisible();
+      const drawn = await cloud.locator("text").evaluateAll((texts) =>
+        texts.map((text) => {
+          const r = text.getBoundingClientRect();
+          return { size: Number.parseFloat(getComputedStyle(text).fontSize), r };
+        }),
+      );
+      expect(drawn.length).toBeGreaterThan(0);
+      for (const { size: px, r } of drawn) {
+        expect(px).toBeGreaterThanOrEqual(11);
+        expect(r.left).toBeGreaterThanOrEqual((room?.x ?? 0) - 0.5);
+        expect(r.right).toBeLessThanOrEqual((room?.x ?? 0) + (room?.width ?? 0) + 0.5);
+        expect(r.top).toBeGreaterThanOrEqual((room?.y ?? 0) - 0.5);
+        expect(r.bottom).toBeLessThanOrEqual((room?.y ?? 0) + (room?.height ?? 0) + 0.5);
+      }
+    } finally {
+      await context.close();
+    }
+  });
+}

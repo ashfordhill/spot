@@ -225,53 +225,57 @@ function Measures({ group, rows }: { group: Group; rows: ReturnType<typeof rowsO
         <Dot />
         {group.post && <span>{group.post}</span>}
       </h2>
-      <table>
-        <colgroup>
-          <col className="who-col" />
-          {group.columns.map((column) => (
-            <col key={column.key} />
-          ))}
-        </colgroup>
-        <thead>
-          <tr>
-            <td />
+      {/* Its rows scroll by themselves, under the columns' names, where the screen is as tall as
+          the window and they do not fit (unit S37). */}
+      <div className="rows">
+        <table>
+          <colgroup>
+            <col className="who-col" />
             {group.columns.map((column) => (
-              <th
-                key={column.key}
-                scope="col"
-                title={`${column.say}: ${column.note}`}
-                aria-label={column.say}
-              >
-                {column.name}
-                {column.dot && <Dot />}
-              </th>
+              <col key={column.key} />
             ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row) => {
-            const person = people.find((one) => one.id === row.id);
-            return (
-              <tr key={row.id} className={row.mine ? "me" : undefined}>
-                <th scope="row" className="person" title={row.name}>
-                  {person ? <Face avatar={person.avatar} /> : <span className="face" />}
-                  <span className="name">{row.name}</span>
+          </colgroup>
+          <thead>
+            <tr>
+              <td />
+              {group.columns.map((column) => (
+                <th
+                  key={column.key}
+                  scope="col"
+                  title={`${column.say}: ${column.note}`}
+                  aria-label={column.say}
+                >
+                  {column.name}
+                  {column.dot && <Dot />}
                 </th>
-                {group.columns.map((column, at) => (
-                  <Cell
-                    key={column.key}
-                    who={row.name}
-                    column={column}
-                    value={row[column.key]}
-                    top={tops[at] ?? 0}
-                    mine={row.mine}
-                  />
-                ))}
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => {
+              const person = people.find((one) => one.id === row.id);
+              return (
+                <tr key={row.id} className={row.mine ? "me" : undefined}>
+                  <th scope="row" className="person" title={row.name}>
+                    {person ? <Face avatar={person.avatar} /> : <span className="face" />}
+                    <span className="name">{row.name}</span>
+                  </th>
+                  {group.columns.map((column, at) => (
+                    <Cell
+                      key={column.key}
+                      who={row.name}
+                      column={column}
+                      value={row[column.key]}
+                      top={tops[at] ?? 0}
+                      mine={row.mine}
+                    />
+                  ))}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
     </section>
   );
 }

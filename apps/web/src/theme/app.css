@@ -4125,10 +4125,22 @@ ul.artifacts .dim {
 /* ── prompt metrics (unit S35) ────────────────────────────────────────────── */
 
 /* The period at the head's right end; then You, the three boxes and the words, each a box across
-   the page. Only two colours for numbers: mine --accent, everyone else's --rest. Tabular figures. */
+   the page. Only two colours for numbers: mine --accent, everyone else's --rest. Tabular figures.
+   Where the three boxes sit side by side (the page at least 780px wide: a window from 1060px, with
+   the menu at 216px and the page's 32px at each side) the screen is as tall as the window and never
+   scrolls (unit S37): the bar, You and the words keep their height, and the boxes share what is
+   left, each scrolling its own rows. One under another, the page scrolls. */
 .page.metrics {
   container: metrics / inline-size;
   gap: 16px;
+}
+.page.metrics > :not(.metrics-measures) {
+  flex: none;
+}
+@media (min-width: 1060px) {
+  .page.metrics {
+    flex: 1 1 auto;
+  }
 }
 /* The line under the name wraps, so the period stays at the head's right end. */
 .page.metrics .topbar .heading {
@@ -4236,8 +4248,8 @@ ul.artifacts .dim {
   font-size: 12.5px;
 }
 
-/* The three boxes side by side, sharing the width by their columns (3, 2, 2), equal in height;
-   where they do not fit, one under another at full width. */
+/* The three boxes side by side, sharing the width by their columns (3, 2, 2), equal in height and
+   no taller than their rows; where they do not fit, one under another at full width. */
 .metrics-measures {
   display: flex;
   align-items: stretch;
@@ -4247,6 +4259,33 @@ ul.artifacts .dim {
   display: flex;
   flex-direction: column;
   padding: 12px 10px 8px;
+}
+/* The rows under the columns' names; where the boxes share the window's height, they scroll by
+   themselves (wheel or scrollbar), the names staying at the top. The scrollbar is thin, in the
+   theme's line colour. */
+.measures .rows {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-dim) transparent;
+}
+.measures thead > tr > * {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--panel);
+}
+@container metrics (width >= 780px) {
+  .metrics-measures {
+    flex: 0 1 auto;
+    min-height: 140px;
+  }
+  .measures {
+    min-height: 0;
+  }
+  .measures .rows {
+    flex: 0 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+  }
 }
 .measures.n3 {
   flex: 3 1 436px;
@@ -4343,11 +4382,14 @@ ul.artifacts .dim {
 .cell.z .t i {
   visibility: hidden;
 }
-/* Your most used words: the cloud, centred, shrinking to the box's width. */
+/* Your most used words: a box of a fixed height (unit S37): 260px in a window 900px tall, less in a
+   lower one, never under 170px; the cloud, centred, is laid out to fit the room under the head
+   (Words.tsx) and drawn at its own size. */
 .metrics-words {
   display: flex;
   flex-direction: column;
-  padding-bottom: 18px;
+  height: clamp(170px, 29vh, 260px);
+  padding-bottom: 12px;
 }
 .metrics-words h2 {
   margin: 0;
@@ -4360,11 +4402,17 @@ ul.artifacts .dim {
   padding: 0 16px;
   color: var(--text-dim);
 }
+.metrics-words .cloud-room {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
 .metrics-words .cloud {
   display: block;
-  max-width: calc(100% - 32px);
-  height: auto;
-  margin: 0 auto;
+  flex: none;
 }
 .cloud text {
   font-family: var(--font-title);
@@ -4373,7 +4421,7 @@ ul.artifacts .dim {
 
 /* Side by side where the page is not wide, and on a phone: the names closer in and the columns'
    names a little smaller, so each stays on one line in either theme's type. */
-@container metrics ((width >= 1128px) and (width < 1400px)) or (width < 560px) {
+@container metrics ((width >= 780px) and (width < 1400px)) or (width < 560px) {
   .measures {
     padding-inline: 8px;
   }
@@ -4398,8 +4446,28 @@ ul.artifacts .dim {
     flex-basis: 38px;
   }
 }
+/* Side by side in a page under 1128px (a window of 1100px, unit S37): the names column narrower,
+   the numbers' slot too, and a column's name on two lines where one is too short for it. */
+@container metrics (width >= 780px) and (width < 1128px) {
+  .measures {
+    padding-inline: 6px;
+  }
+  .measures .who-col {
+    width: 76px;
+  }
+  /* Every box's names as tall as two lines, so the rows of the three boxes stay level. */
+  .measures thead th {
+    height: 26px;
+    white-space: normal;
+    vertical-align: bottom;
+    line-height: 13px;
+  }
+  .cell .v {
+    flex-basis: 32px;
+  }
+}
 /* The three boxes do not fit side by side: one under another. */
-@container metrics (width < 1128px) {
+@container metrics (width < 780px) {
   .metrics-measures {
     flex-direction: column;
   }

@@ -3,10 +3,11 @@ import { join } from "node:path";
 import type { Metrics as Numbers, PersonMeasures, UsedWord } from "@spot/core";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
+import { OTHERS, thirtyPeople } from "../../e2e/thirty.ts";
 import { useDesk } from "../store.ts";
 import { ash, bob, fakeDesk, lady, resetDesk } from "../testing.ts";
 import { Cell, COLUMNS, GROUPS, Metrics, NOTHING, prompts, tokens } from "./Metrics.tsx";
-import { cloudWords, HEAD, said, TOO_FEW, Words, wordTitle } from "./Words.tsx";
+import { cloudWords, fittedWord, HEAD, said, TOO_FEW, Words, wordTitle } from "./Words.tsx";
 
 /* Prompt metrics (unit S35): the screen draws what the hub counted, for the period chosen. */
 
@@ -305,6 +306,35 @@ describe("the three boxes", () => {
   });
 });
 
+describe("thirty people (unit S37)", () => {
+  it("each box holds every row under its columns' names, in a part of its own that scrolls", async () => {
+    fakeDesk({ "GET /api/metrics?period=30d": thirtyPeople(ash) });
+    render(<Metrics />);
+    await screen.findByRole("region", { name: "You" });
+    for (const group of GROUPS) {
+      const region = box(group.say);
+      // The head of the box, then the part that scrolls: the table, its names first.
+      expect([...region.children].map((child) => child.className)).toEqual(["lbl", "rows"]);
+      const rows = region.querySelector(".rows") as HTMLElement;
+      expect(rows.children).toHaveLength(1);
+      expect(rows.querySelector("table > thead + tbody")).not.toBeNull();
+      // Me first, as "You", then the twenty-nine others by name.
+      const names = rowsOf(region).map((row) => row[0]);
+      expect(names).toHaveLength(30);
+      expect(names[0]).toBe("You");
+      expect(names.slice(1)).toEqual(
+        OTHERS.map((one) => one.name).sort((a, b) => a.localeCompare(b, "en")),
+      );
+    }
+    // The columns' names stay at the top of the part that scrolls: app.css holds them there.
+    const css = readFileSync(join(import.meta.dirname, "../theme/app.css"), "utf8");
+    expect(css).toMatch(/\.measures thead > tr > \* \{\s*position: sticky;\s*top: 0;/);
+    expect(css).toMatch(
+      /\.measures \.rows \{\s*flex: 0 1 auto;\s*min-height: 0;\s*overflow-y: auto;/,
+    );
+  });
+});
+
 describe("a cell", () => {
   const cell = (props: Parameters<typeof Cell>[0]) => {
     render(
@@ -442,6 +472,14 @@ describe("Your most used words", () => {
     expect(first?.style.fontSize).toBe("54px");
     expect(first?.style.fontWeight).toBe("600");
     expect(first?.style.fill).toBe("var(--accent)");
+  });
+
+  it("draws a fitted word at its scaled size, at 600 from 22 px (unit S37)", () => {
+    const [top] = cloudWords(thirty, false);
+    if (!top) throw new Error("no word");
+    expect(fittedWord(top, 0.5)).toMatchObject({ size: 27, weight: 600 });
+    expect(fittedWord(top, 0.4)).toMatchObject({ size: 21.6, weight: 500 });
+    expect(fittedWord(top, 1)).toEqual(top);
   });
 
   it("holds the top 18 where it is narrow, from 15 px to 54 px over them", () => {

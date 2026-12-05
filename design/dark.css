@@ -105,6 +105,10 @@
 [data-theme="dark"] .metrics-box {
   background: var(--well);
 }
+/* The columns' names stay at the top of a box's rows as they scroll (unit S37): on the box's fill. */
+[data-theme="dark"] .measures thead > tr > * {
+  background: var(--well);
+}
 
 /* ── a box over the screen ─────────────────────────────────────────────────── */
 

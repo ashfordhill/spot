@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  fitOval,
   NARROW_WORDS,
   OVAL_NARROW,
   OVAL_WIDE,
@@ -8,6 +9,7 @@ import {
   oval,
   ROOM_ABOVE,
   ROOM_SIDE,
+  SMALLEST_FIT,
 } from "./oval.ts";
 
 /** A made-up measure: each letter 0.58 of the size wide. */
@@ -117,5 +119,82 @@ describe("the oval", () => {
 
   it("places nothing for no words", () => {
     expect(oval([], measure)).toEqual({ places: [], left: 0, top: 0, width: 0, height: 0 });
+  });
+});
+
+describe("the oval fitted to its box (unit S37)", () => {
+  /** Every word's box inside the room, and no two touching. */
+  const holds = (
+    shape: ReturnType<typeof fitOval>,
+    width: number,
+    height: number,
+    words = WORDS,
+  ) => {
+    expect(shape.width).toBeLessThanOrEqual(width);
+    expect(shape.height).toBeLessThanOrEqual(height);
+    expect(shape.places).toHaveLength(shape.count);
+    shape.places.forEach((a, i) => {
+      // Each word whole: its box with its room inside the shape's box.
+      expect(a.x - a.half).toBeGreaterThanOrEqual(shape.left - 1e-9);
+      expect(a.x + a.half).toBeLessThanOrEqual(shape.left + shape.width + 1e-9);
+      expect(a.y - a.tall).toBeGreaterThanOrEqual(shape.top - 1e-9);
+      expect(a.y + a.tall).toBeLessThanOrEqual(shape.top + shape.height + 1e-9);
+      shape.places.slice(i + 1).forEach((b, j) => {
+        expect(touch(a, b), `${words[i]?.text} and ${words[i + 1 + j]?.text}`).toBe(false);
+      });
+    });
+  };
+
+  it("is the oval as it is where it fits: nothing scaled, nothing left out", () => {
+    const whole = oval(WORDS, measure);
+    const shape = fitOval(WORDS, measure, OVAL_WIDE, whole.width, whole.height);
+    expect(shape).toEqual({ ...whole, count: WORDS.length, scale: 1 });
+    expect(fitOval(WORDS, measure, OVAL_WIDE, Infinity, Infinity).scale).toBe(1);
+  });
+
+  it("scales every word down together until all are inside, whole and none touching", () => {
+    const whole = oval(WORDS, measure);
+    // A box 260px tall at 1440 wide: the words' room is about 1100 by 200.
+    for (const [width, height] of [
+      [1100, 200],
+      [760, 160],
+      [whole.width * 0.8, whole.height * 0.8],
+    ] as const) {
+      const shape = fitOval(WORDS, measure, OVAL_WIDE, width, height);
+      expect(shape.scale).toBeLessThan(1);
+      holds(shape, width, height);
+      // Scaled together: each place is the oval of the words at their sizes times the scale.
+      const scaled = WORDS.slice(0, shape.count).map((word) => ({
+        text: word.text,
+        size: word.size * shape.scale,
+      }));
+      expect(shape.places).toEqual(oval(scaled, measure, OVAL_WIDE).places);
+    }
+  });
+
+  it("never draws a word under 11px: the least used are left out first", () => {
+    const shape = fitOval(WORDS, measure, OVAL_WIDE, 520, 120);
+    expect(SMALLEST_FIT).toBe(11);
+    expect(shape.count).toBeGreaterThan(0);
+    expect(shape.count).toBeLessThan(WORDS.length);
+    // The ones shown are the most used, in order; the smallest of them is 11px or more.
+    const smallest = Math.min(...WORDS.slice(0, shape.count).map((word) => word.size));
+    expect(smallest * shape.scale).toBeGreaterThanOrEqual(SMALLEST_FIT);
+    holds(shape, 520, 120);
+    // With one more word, the smallest would have been under 11px to fit.
+    const more = fitOval(WORDS.slice(0, shape.count + 1), measure, OVAL_WIDE, 520, 120);
+    expect(more.count).toBeLessThanOrEqual(shape.count);
+  });
+
+  it("fits the narrow, nearly round shape too", () => {
+    const words = WORDS.slice(0, NARROW_WORDS);
+    const shape = fitOval(words, measure, OVAL_NARROW, 300, 170);
+    holds(shape, 300, 170, words);
+    expect(shape.scale).toBeLessThan(1);
+  });
+
+  it("shows nothing where there is no room", () => {
+    expect(fitOval(WORDS, measure, OVAL_WIDE, 10, 10)).toMatchObject({ count: 0, places: [] });
+    expect(fitOval([], measure, OVAL_WIDE, 500, 200)).toMatchObject({ count: 0, places: [] });
   });
 });

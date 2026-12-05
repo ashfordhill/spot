@@ -1,10 +1,10 @@
 import {
+  type FittedOval,
+  fitOval,
   NARROW_BOX,
   NARROW_WORDS,
   OVAL_NARROW,
   OVAL_WIDE,
-  type OvalShape,
-  oval,
   type UsedWord,
 } from "@spot/core";
 import { type RefObject, useEffect, useMemo, useRef, useState } from "react";
@@ -17,9 +17,14 @@ import { useTheme } from "../theme/theme.ts";
  * count, in the headings' type, at weight 600 from 22 px and 500 below. The top 5 in --accent, the
  * next 11 in --text, the rest in --text-dim. Core's `oval` places them; each word is measured with
  * the canvas's measureText once the fonts are in (an estimate where there is no canvas), again
- * when the theme changes its type. The picture is SVG text, centred, and shrinks to the box's
- * width. Under 700 px of room it is nearly round (stretch 1.1) and holds the top 18. Fewer than
- * five words: "Not enough prompts yet."
+ * when the theme changes its type. The picture is SVG text, centred. Under 700 px of room it is
+ * nearly round (stretch 1.1) and holds the top 18. Fewer than five words: "Not enough prompts yet."
+ *
+ * The box has a fixed height (unit S37: about 260 px in a window 900 px tall, less in a lower one,
+ * never under 170 px; app.css), and the cloud is laid out to fit the room under its head: core's
+ * `fitOval` scales every word down together until all are inside, whole, none touching, and leaves
+ * the least used out while the smallest would be under 11 px. The picture is drawn at its own size,
+ * never scaled by the page, so a word is as large as it was measured.
  */
 
 export const HEAD = "Your most used words";
@@ -34,6 +39,8 @@ const ACCENT = 5;
 const TEXT = 16;
 /** The room the picture keeps at each side of the box. */
 const SIDES = 32;
+/** The picture's own margin round the words' boxes, at each side. */
+const MARGIN = 4;
 
 export type CloudWord = UsedWord & { size: number; weight: 500 | 600; ink: string };
 
@@ -113,18 +120,28 @@ function useFontsIn(theme: string): number {
   return count;
 }
 
-/** The box's room for the picture, kept up to date; endless where it cannot be measured. */
-function useRoom(box: RefObject<HTMLElement | null>): number {
-  const [room, setRoom] = useState(Number.POSITIVE_INFINITY);
+type Room = { width: number; height: number };
+const ENDLESS: Room = { width: Number.POSITIVE_INFINITY, height: Number.POSITIVE_INFINITY };
+
+/**
+ * The room for the picture under the head, kept up to date: the width less the sides, the height
+ * as it is; endless where it cannot be measured.
+ */
+function useRoom(place: RefObject<HTMLElement | null>): Room {
+  const [room, setRoom] = useState<Room>(ENDLESS);
   useEffect(() => {
-    const element = box.current;
+    const element = place.current;
     if (!element || typeof ResizeObserver === "undefined") return;
-    const measure = () => setRoom(element.clientWidth - SIDES);
+    const measure = () => {
+      const width = element.clientWidth - SIDES;
+      const height = element.clientHeight;
+      setRoom((was) => (was.width === width && was.height === height ? was : { width, height }));
+    };
     measure();
     const resized = new ResizeObserver(measure);
     resized.observe(element);
     return () => resized.disconnect();
-  }, [box]);
+  }, [place]);
   return room;
 }
 
@@ -139,28 +156,44 @@ export function said(words: readonly UsedWord[]): string {
 export const wordTitle = (word: UsedWord, span: string): string =>
   `“${word.text}”: ${word.count} times in your prompts ${span}`;
 
-function Cloud({ words, room, span }: { words: readonly UsedWord[]; room: number; span: string }) {
+/** A word as it is drawn in the fitted cloud: its size scaled, its weight for that size. */
+export const fittedWord = (word: CloudWord, scale: number): CloudWord => {
+  const size = Math.round(word.size * scale * 10) / 10;
+  return { ...word, size, weight: size >= 22 ? 600 : 500 };
+};
+
+function Cloud({ words, room, span }: { words: readonly UsedWord[]; room: Room; span: string }) {
   const theme = useTheme();
   const fonts = useFontsIn(theme);
-  const narrow = room < NARROW_BOX;
-  const shown = useMemo(() => cloudWords(words, narrow), [words, narrow]);
+  const narrow = room.width < NARROW_BOX;
+  const sized = useMemo(() => cloudWords(words, narrow), [words, narrow]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: measured again for each theme and when the fonts come in.
-  const shape: OvalShape = useMemo(
-    () => oval(shown, measurer(), narrow ? OVAL_NARROW : OVAL_WIDE),
-    [shown, narrow, theme, fonts],
+  const shape: FittedOval = useMemo(
+    () =>
+      fitOval(
+        sized,
+        measurer(),
+        narrow ? OVAL_NARROW : OVAL_WIDE,
+        room.width - 2 * MARGIN,
+        room.height - 2 * MARGIN,
+      ),
+    [sized, narrow, room.width, room.height, theme, fonts],
   );
-  const left = Math.floor(shape.left - 4);
-  const top = Math.floor(shape.top - 4);
-  const width = Math.ceil(shape.width + 8);
-  const height = Math.ceil(shape.height + 8);
+  const shown = sized.slice(0, shape.count).map((word) => fittedWord(word, shape.scale));
+  const left = Math.floor(shape.left - MARGIN);
+  const top = Math.floor(shape.top - MARGIN);
+  const width = Math.ceil(shape.width + 2 * MARGIN);
+  const height = Math.ceil(shape.height + 2 * MARGIN);
   return (
     <svg
       className="cloud"
       viewBox={`${left} ${top} ${width} ${height}`}
+      width={width}
+      height={height}
       role="img"
       aria-label={said(words)}
-      style={{ width: `${width}px` }}
       data-shape={narrow ? "narrow" : "wide"}
+      data-scale={shape.scale.toFixed(3)}
     >
       {shown.map((word, i) => {
         const place = shape.places[i];
@@ -184,15 +217,17 @@ function Cloud({ words, room, span }: { words: readonly UsedWord[]; room: number
 }
 
 export function Words({ words, span }: { words: readonly UsedWord[]; span: string }) {
-  const box = useRef<HTMLElement>(null);
-  const room = useRoom(box);
+  const place = useRef<HTMLDivElement>(null);
+  const room = useRoom(place);
   return (
-    <section ref={box} className="metrics-box metrics-words" aria-label={HEAD}>
+    <section className="metrics-box metrics-words" aria-label={HEAD}>
       <h2>{HEAD}</h2>
       {words.length < FEWEST ? (
         <p className="too-few">{TOO_FEW}</p>
       ) : (
-        <Cloud words={words} room={room} span={span} />
+        <div ref={place} className="cloud-room">
+          <Cloud words={words} room={room} span={span} />
+        </div>
       )}
     </section>
   );

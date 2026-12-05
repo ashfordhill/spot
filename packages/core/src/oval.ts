@@ -8,6 +8,11 @@
  * starts turned 2.4 radians on from the one before. Nothing in it is random: the same words and
  * sizes always give the same places. It knows no font: it is given a way to measure a word's
  * width at a size.
+ *
+ * Fitted to its box (unit S37, `fitOval`): the box has a fixed height, so the words are laid out
+ * to fit it. All their sizes are scaled down together until the oval is inside the box, every word
+ * whole and none touching (the room above); while the smallest would be under `SMALLEST_FIT` px,
+ * the least used word is left out and the rest are tried again from their own sizes.
  */
 
 /** The oval's width over its height where there is room. */
@@ -77,4 +82,47 @@ export function oval(
   const top = Math.min(...places.map((place) => place.y - place.tall));
   const bottom = Math.max(...places.map((place) => place.y + place.tall));
   return { places, left, top, width: right - left, height: bottom - top };
+}
+
+/** The smallest a word is drawn in a fitted oval: the least used go before a word is smaller. */
+export const SMALLEST_FIT = 11;
+
+/**
+ * An oval fitted to a box: the places of the first `count` words, the box round them, and `scale`,
+ * what every size was multiplied by.
+ */
+export type FittedOval = OvalShape & { count: number; scale: number };
+
+/** How many times the scale is tried for one set of words before one word is left out. */
+const FIT_TRIES = 30;
+
+/**
+ * Lays `words` (most used first) out on the oval inside `width` × `height` px: their sizes scaled
+ * down together, never up, until the oval's box fits; while the smallest size would be under
+ * `SMALLEST_FIT`, the least used is left out. A box with no room shows no word.
+ */
+export function fitOval(
+  words: readonly OvalWord[],
+  measure: (text: string, size: number) => number,
+  stretch: number,
+  width: number,
+  height: number,
+): FittedOval {
+  for (let count = words.length; count > 0; count -= 1) {
+    const some = words.slice(0, count);
+    const least = Math.min(...some.map((word) => word.size));
+    let scale = 1;
+    for (let tries = 0; tries < FIT_TRIES; tries += 1) {
+      if (least * scale < SMALLEST_FIT) break;
+      const shape = oval(
+        some.map((word) => ({ text: word.text, size: word.size * scale })),
+        measure,
+        stretch,
+      );
+      if (shape.width <= width && shape.height <= height) return { ...shape, count, scale };
+      // Smaller by what it is over, and a little more: the spiral does not shrink quite evenly.
+      scale *= Math.min(width / shape.width, height / shape.height, 1) * 0.98;
+    }
+  }
+  return { places: [], left: 0, top: 0, width: 0, height: 0, count: 0, scale: 1 };
 }
