@@ -801,3 +801,5 @@ Sent with a passed task: Priya's face and the forward arrow, still in Waiting.
 ![Dark: Settings, You as a robot ninja](visual/2026-12-05-s38-settings-you.png)
 
 ![Dark: Prompt metrics](visual/2026-12-05-s38-metrics.png)
+
+![](visual/2026-12-05-owner-forwarded-from-via.png)
