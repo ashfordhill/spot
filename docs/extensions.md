@@ -137,8 +137,11 @@ needs go under `[data-theme="dark"]` or `[data-theme="light"]`, as Tally's do.
 
 ### The count on its item
 
-`spot.badge(count)` puts a count on the extension's item, in quiet colours; 0 takes it away. It
-never beats, and never changes In's count, its dot or the Dashboard's count: those are Spot's own. Tally counts
+`spot.badge(count)` puts a count on the extension's item, in quiet colours; 0 takes it away. The
+quiet colours are the menu's own (unit S28): a fill of `--rail-muted` mixed into `--rail`, the
+number in `--rail-text`, so it shows on the menu and on the item chosen in both themes and reads at
+4.5:1 or more. It never beats, and never changes In's count, its dot or the Dashboard's count:
+those are Spot's own. GitHub's count is the new items of its feed. Tally counts
 again whenever a Spot, a run or a person changes, and its count is every Spot sent to me:
 
 <!-- from extensions/tally/main.js -->
@@ -258,7 +261,8 @@ checked" for it. Spot's own Email, registered the same way an extension's kind i
 
 `spot.route(method, path, handler)` adds a route at `/extensions/<id>/api/<path>`. A part of the
 path written `:name` matches any one part and is given in `request.params.name`. The handler gets
-Fastify's `request` and `reply`; what it returns is the answer (an object as JSON, nothing as 204).
+Fastify's `request` and `reply`; what it returns is the answer (an object as JSON, a `Buffer` as
+its bytes with the headers set on `reply`, nothing as 204).
 An error it throws answers `{ error }` with the error's `statusCode` (500 when it has none). Tally
 adds one, and follows the desk's events:
 
@@ -349,7 +353,8 @@ else the agent's own), `extraDirs` (`[]`), `resume` (null) and `allow` (`[]`) ma
 
 `spot.home` is `<SPOT_HOME>/extension-data/<id>`, made before `activate`, and kept when the
 extension is removed. With the scripted agent (`SPOT_FAKE_AGENT=1`, the tests and the demo), GitHub
-asks nobody and reads a pull request's state from a file there:
+asks nobody and reads a pull request's state from a file there; its feed keeps what it knows there
+too (below):
 
 <!-- from extensions/github/main.js -->
 ```js
@@ -359,8 +364,12 @@ export function activate(spot) {
       ? readState(join(spot.home, "fake-pr-state"))
       : askGh(address);
   for (const kind of pullRequestKinds(state)) spot.artifacts.register(kind);
+  startFeed(spot);
 }
 ```
+
+A secret an extension keeps (GitHub's token) belongs in a file there that only the person can read
+(mode 0600), and never in a log line, an event or a route's answer.
 
 `spot.log(text)` writes a line in the desk's output as `[<id>] text`; Tally logs a count that
 failed (its `activate` above).
@@ -812,11 +821,43 @@ the tokens, so it serves both themes; in the dark one its name is at 22px in the
 Spot's own screens have it, and each card and face has the thin `--line-dim` line.
 
 **GitHub** (`extensions/github/`) adds two kinds of artifact, `github:pr-open` and
-`github:pr-merged`, and no page. An agent hands either back on a line `PR: <address>`. The check
-asks the GitHub CLI, `gh pr view <address> --json state` (9 s, under the desk's 10): an open pull
-request holds when it is open or merged, and also when gh cannot say (no gh, not signed in, another
-host), with a note saying so; a merged one holds only when it is merged. Its tests are
-`extensions/github/main.test.js`, with a stand-in `gh`.
+`github:pr-merged`, and a page: the comments on GitHub that concern me, read inside Spot (unit
+S28). An agent hands either kind back on a line `PR: <address>`. The check asks the GitHub CLI,
+`gh pr view <address> --json state` (9 s, under the desk's 10): an open pull request holds when it
+is open or merged, and also when gh cannot say (no gh, not signed in, another host), with a note
+saying so; a merged one holds only when it is merged.
+
+```
+extensions/github/
+  spot-extension.json  the manifest: its icon, its page, its main
+  github.svg           the menu item's and the chips' icon
+  main.js              the two kinds; the feed's routes; activate and deactivate
+  github.js            every call to GitHub, given the fetch it uses
+  feed.js              the feed's rules: the groups, what is new, Done, a resolved thread
+  feed-service.js      connecting, looking every minute, what is kept, what the page is told
+  store.js             its data folder: the token (0600), the account, the settings, the feed
+  made-up.js           the made-up GitHub the demo and every test read (made-up/made-up.json)
+  view/index.html      the page (with a Content-Security-Policy of its own)
+  view/github.js       the page's script
+  view/github.css      the page's own rules, on top of the tokens
+  view/safe.js         a comment made safe to show: an allow-list, built again node by node
+  README.md            connecting, and how to set up "Sign in with GitHub"
+```
+
+Its page talks to its own routes alone, at `/extensions/github/api/`, and never to GitHub:
+`GET state` (`{ connected, login, how, picture, reason, demo, device, settings }`: never a token),
+`GET feed`, `GET ways`, `POST refresh`, `POST connect/cli`, `POST connect/token` (`{ token }`),
+`POST` and `DELETE connect/device`, `POST disconnect`, `PATCH settings` (`{ repos, bots, clientId }`),
+`GET repositories`, `POST seen` and `POST done` (`{ id }`), and `GET picture?src=` (a picture
+GitHub draws, fetched by the desk from GitHub's hosts alone). Its events are `github:state` and
+`github:feed`; its count is the feed's new items. Every call to GitHub is made by its main, in the
+desk, through `github.js`: the GraphQL API at `api.github.com/graphql` (a search for each part of
+the feed, then the comments of what changed, ten at a time) and the device sign-in at
+`github.com/login/`. Its limits: two weeks back, 50 conversations in a group, 50 review requests,
+the last 30 comments of a conversation and 30 review threads of a pull request; it waits for
+GitHub's limit when it is reached. With `SPOT_FAKE_AGENT=1` it asks nobody: the GitHub it reads
+and connects to is the made-up one; with `SPOT_SEED=1` (the demo) it starts connected to the
+made-up one. Its tests are `extensions/github/*.test.js` and `apps/web/e2e/github.spec.ts`.
 
 Nothing in either is special to it: Spot's own File, Link and Email
 (`apps/desk/src/spot-artifacts/main.ts`) are registered the same way, and the test

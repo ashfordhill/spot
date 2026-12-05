@@ -1,0 +1,270 @@
+{
+  "about": "The made-up GitHub (unit S28): the demo's people and repositories. Times are from the moment the made-up GitHub was first used on a desk: \"-2d3h\" is two days and three hours before it.",
+  "host": "https://github.example.test",
+  "me": "ash",
+  "people": {
+    "ash": { "picture": "ash.svg" },
+    "bob": { "picture": "bob.svg" },
+    "priya": { "picture": "priya.svg" },
+    "mo": { "picture": "mo.svg" },
+    "shop-ci": { "picture": "shop-ci.svg", "bot": true }
+  },
+  "repositories": [
+    { "name": "shop/shop-web", "pushed": "-40m" },
+    { "name": "shop/billing", "pushed": "-2h" },
+    { "name": "shop/feed-service", "pushed": "-5h" },
+    { "name": "shop/handbook", "pushed": "-3d" },
+    { "name": "ash/notes", "pushed": "-6d" }
+  ],
+  "conversations": [
+    {
+      "id": "PR_shopweb_41",
+      "type": "pr",
+      "repo": "shop/shop-web",
+      "number": 41,
+      "title": "Cache the product list for an hour",
+      "author": "ash",
+      "state": "open",
+      "opened": "-1d6h",
+      "body": "<p dir=\"auto\">The product list is read on every page. This keeps it for an hour per store.</p>",
+      "comments": [
+        {
+          "by": "bob",
+          "at": "-5h",
+          "html": "<p dir=\"auto\">Looks good. Could the hour be a setting? Operations may want it shorter during a sale.</p>"
+        }
+      ],
+      "threads": [
+        {
+          "path": "src/catalog/cache.ts",
+          "line": 27,
+          "hunk": "@@ -20,6 +20,12 @@ export async function loadCatalog(store: Store) {\n   const key = `catalog:${store.id}`;\n-  return fetchCatalog(store);\n+  const hit = cache.get(key);\n+  if (hit) return hit;\n+  const list = await fetchCatalog(store);\n+  cache.set(key, list, { ttl: HOUR });\n+  return list;",
+          "comments": [
+            {
+              "by": "priya",
+              "at": "-3h",
+              "html": "<p dir=\"auto\">This keeps the list after a price change. Should a price change clear <code class=\"notranslate\">catalog:${store.id}</code>?</p>"
+            }
+          ]
+        },
+        {
+          "path": "src/catalog/cache.ts",
+          "line": 12,
+          "resolved": true,
+          "hunk": "@@ -8,4 +8,6 @@ import { fetchCatalog } from \"./fetch\";\n+const HOUR = 60 * 60 * 1000;\n+const cache = new Expiring<Catalog>({ expirey: HOUR });",
+          "comments": [
+            {
+              "by": "bob",
+              "at": "-20h",
+              "html": "<p dir=\"auto\">Typo: <code class=\"notranslate\">expiry</code>.</p>"
+            },
+            { "by": "ash", "at": "-19h", "html": "<p dir=\"auto\">Fixed, thanks.</p>" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "PR_shopweb_44",
+      "type": "pr",
+      "repo": "shop/shop-web",
+      "number": 44,
+      "title": "Show stock on the product page",
+      "author": "ash",
+      "state": "open",
+      "opened": "-2h",
+      "body": "<p dir=\"auto\">\"Only 3 left\" under the price when stock is under five.</p>",
+      "comments": [
+        {
+          "by": "shop-ci",
+          "at": "-1h40m",
+          "html": "<p dir=\"auto\">The preview is up: <a href=\"https://shop-web.example.test/pr-44\" rel=\"nofollow\">shop-web.example.test/pr-44</a>. Checks: 212 passed.</p>"
+        }
+      ]
+    },
+    {
+      "id": "PR_billing_18",
+      "type": "pr",
+      "repo": "shop/billing",
+      "number": 18,
+      "title": "Retry failed refunds once",
+      "author": "ash",
+      "state": "merged",
+      "opened": "-2d4h",
+      "merged": "-1d2h",
+      "body": "<p dir=\"auto\">A refund the bank refuses with a timeout is tried once more, a minute later.</p>",
+      "reviews": [
+        {
+          "by": "priya",
+          "at": "-1d4h",
+          "state": "APPROVED",
+          "html": "<p dir=\"auto\">Small and clear. Approved.</p>"
+        }
+      ],
+      "comments": [
+        {
+          "by": "priya",
+          "at": "-20h",
+          "html": "<p dir=\"auto\">Saw this was merged. The refund webhook still answers 500 while the retry is waiting, so the shop shows the refund as failed for a minute. Worth a follow-up?</p>"
+        }
+      ]
+    },
+    {
+      "id": "I_feed_7",
+      "type": "issue",
+      "repo": "shop/feed-service",
+      "number": 7,
+      "title": "The feed drops items with an empty price",
+      "author": "ash",
+      "state": "open",
+      "opened": "-3d",
+      "body": "<p dir=\"auto\">Items with no price leave the partner feed without a word in the log.</p>",
+      "comments": [
+        {
+          "by": "mo",
+          "at": "-2d",
+          "html": "<p dir=\"auto\">I can make it happen with last night's export: the importer skips the row when the price is blank.</p>"
+        },
+        {
+          "by": "ash",
+          "at": "-1d23h",
+          "html": "<p dir=\"auto\">Every blank, or only new items?</p>"
+        },
+        {
+          "by": "mo",
+          "at": "-6h",
+          "html": "<p dir=\"auto\">Every blank. The rows are in <code class=\"notranslate\">exports/2026-12-04.csv</code>, lines 118 to 131.</p>"
+        }
+      ]
+    },
+    {
+      "id": "PR_shopweb_39",
+      "type": "pr",
+      "repo": "shop/shop-web",
+      "number": 39,
+      "title": "Move the cart total into one function",
+      "author": "bob",
+      "state": "open",
+      "opened": "-2d2h",
+      "reviewers": ["ash"],
+      "body": "<p dir=\"auto\">The total was worked out in three places. Now <code class=\"notranslate\">cartTotal</code> does it.</p>",
+      "comments": [
+        {
+          "by": "ash",
+          "at": "-1d1h",
+          "html": "<p dir=\"auto\">Started reading; I will finish after lunch.</p>"
+        }
+      ],
+      "threads": [
+        {
+          "path": "src/cart/total.ts",
+          "line": 58,
+          "hunk": "@@ -51,9 +51,10 @@ export function cartTotal(cart: Cart): Money {\n   let sum = money(0);\n   for (const line of cart.lines) sum = add(sum, times(line.price, line.count));\n-  sum = add(sum, cart.shipping);\n+  // Shipping is added by the checkout.\n   return sum;",
+          "comments": [
+            {
+              "by": "ash",
+              "at": "-1d",
+              "html": "<p dir=\"auto\">Should shipping be in the total here, or added after?</p>"
+            },
+            {
+              "by": "bob",
+              "at": "-2h",
+              "html": "<p dir=\"auto\">After: the checkout adds it, so the total stays the items alone. I'll say so in a comment above the loop.</p>"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "I_billing_22",
+      "type": "issue",
+      "repo": "shop/billing",
+      "number": 22,
+      "title": "Invoices show the wrong tax for Quebec",
+      "author": "priya",
+      "state": "open",
+      "opened": "-3d2h",
+      "body": "<p dir=\"auto\">A customer in Montreal was charged 5%.</p>",
+      "comments": [
+        {
+          "by": "ash",
+          "at": "-2d",
+          "html": "<p dir=\"auto\">The rate table has QC at 5%; it should be 14.975%.</p>"
+        },
+        {
+          "by": "mo",
+          "at": "-4h",
+          "html": "<p dir=\"auto\">Right, and Ontario is wrong too. I'll fix both in one change.</p>"
+        }
+      ]
+    },
+    {
+      "id": "PR_feed_12",
+      "type": "pr",
+      "repo": "shop/feed-service",
+      "number": 12,
+      "title": "Page the export by 500 rows",
+      "author": "mo",
+      "state": "open",
+      "opened": "-1d8h",
+      "body": "<p dir=\"auto\">The export read every row at once and ran out of memory on the big stores.</p>",
+      "comments": [
+        {
+          "by": "ash",
+          "at": "-1d5h",
+          "html": "<p dir=\"auto\">Does the last page come back empty, or short?</p>"
+        },
+        {
+          "by": "mo",
+          "at": "-50m",
+          "html": "<p dir=\"auto\">Short: the loop stops when a page has fewer than 500 rows.</p>"
+        }
+      ],
+      "threads": [
+        {
+          "path": "src/export/page.ts",
+          "line": 33,
+          "outdated": true,
+          "hunk": "@@ -28,7 +28,8 @@ export async function* pages(db: Db) {\n   let from = 0;\n   while (true) {\n-    const rows = await db.rows(from, from + 500);\n+    const rows = await db.rows(from, from + 499);\n     if (rows.length === 0) return;",
+          "comments": [
+            {
+              "by": "bob",
+              "at": "-1h20m",
+              "html": "<p dir=\"auto\"><a class=\"user-mention notranslate\" data-hovercard-type=\"user\" href=\"https://github.example.test/ash\">@ash</a> didn't we have this same off-by-one in billing's export?</p>"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "I_feed_9",
+      "type": "issue",
+      "repo": "shop/feed-service",
+      "number": 9,
+      "title": "Archived items come back after a reindex",
+      "author": "mo",
+      "state": "open",
+      "opened": "-3h",
+      "body": "<p dir=\"auto\"><a class=\"user-mention notranslate\" data-hovercard-type=\"user\" href=\"https://github.example.test/ash\">@ash</a> the nightly reindex brings back items we archived last week. Is the archive flag read before or after the merge step?</p>",
+      "comments": []
+    },
+    {
+      "id": "PR_billing_20",
+      "type": "pr",
+      "repo": "shop/billing",
+      "number": 20,
+      "title": "Round tax per line, not per invoice",
+      "author": "priya",
+      "state": "open",
+      "opened": "-5h",
+      "reviewers": ["ash"],
+      "body": "<p dir=\"auto\">Rounding each line matches what the tax office prints.</p>",
+      "comments": [
+        {
+          "by": "priya",
+          "at": "-30m",
+          "html": "<p dir=\"auto\"><a class=\"user-mention notranslate\" data-hovercard-type=\"user\" href=\"https://github.example.test/ash\">@ash</a> could you check the rounding for the Canadian rates before I merge? The tests are in <code class=\"notranslate\">tax.test.ts</code>.</p>"
+        }
+      ]
+    }
+  ]
+}

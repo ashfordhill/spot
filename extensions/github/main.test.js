@@ -1,10 +1,11 @@
 import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, afterEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, describe, expect, it, onTestFinished } from "vitest";
 import {
   activate,
   askGh,
+  deactivate,
   mergedCheck,
   openCheck,
   PULL_REQUEST,
@@ -162,7 +163,15 @@ describe("its two kinds", () => {
   it("activate registers both; with SPOT_FAKE_AGENT=1 their check reads fake-pr-state in its data folder", async () => {
     const home = mkdtempSync(join(folder, "home-"));
     const registered = [];
-    activate({ home, artifacts: { register: (kind) => registered.push(kind) } });
+    activate({
+      home,
+      artifacts: { register: (kind) => registered.push(kind) },
+      route: () => {},
+      emit: () => {},
+      badge: () => {},
+      log: () => {},
+    });
+    onTestFinished(() => deactivate());
     expect(registered.map((kind) => kind.id)).toEqual(["pr-open", "pr-merged"]);
     const [open, merged] = registered;
 

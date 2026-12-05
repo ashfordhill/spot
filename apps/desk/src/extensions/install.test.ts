@@ -153,19 +153,20 @@ describe("what Spot ships, installed by choice", () => {
     expect((await install(desk, { id: "spot" })).statusCode).toBe(404);
   });
 
-  it("installing loads it at once: GitHub's two kinds; again is 409, one Spot does not ship 404", async () => {
+  it("installing loads it at once: GitHub's two kinds, its page and its routes; again is 409, one Spot does not ship 404", async () => {
     const desk = await newDesk();
     const res = await install(desk, { id: "github" });
     expect(res.statusCode, res.body).toBe(200);
+    // Its page and the routes the page uses (unit S28).
     expect(res.json<ExtensionInfo>()).toMatchObject({
       id: "github",
       shipped: true,
       installed: true,
       enabled: true,
       icon: "/extensions/github/github.svg",
-      view: null,
+      view: "/extensions/github/view/index.html",
       error: null,
-      adds: { kinds: 2, agents: 0, routes: 0 },
+      adds: { kinds: 2, agents: 0, routes: 14 },
     });
     expect((await kinds(desk)).slice(3)).toEqual([
       {
