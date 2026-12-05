@@ -221,9 +221,10 @@ kind in a theme, so no kind is louder than another and every kind reads in both 
 
 How it is used:
 
-- The box for a new Spot offers the kinds of the sender's own desk in lines (unit S33): Spot's own
-  alone on the first, then a line for each extension that brings kinds, in the order the menu lists
-  the extensions, headed by the extension's icon and name. `GET /api/artifact-kinds` lists them, in
+- The Create page (unit S39; the box for a new Spot before) offers the kinds of the sender's own
+  desk in lines (unit S33): Spot's own alone on the first, then a line for each extension that
+  brings kinds, in the order the menu lists the extensions, under a small head with the
+  extension's icon and name. `GET /api/artifact-kinds` lists them, in
   the order registered: `{ id, label, icon, hue, ask, hint, from }`, `hue` null for a kind without
   one, `from` being the extension's id or `"spot"`; a screen of its own groups them by `from` the
   same way.
@@ -515,11 +516,13 @@ Notes:
 
 - `signals` (unit S31: `{ inbox, dashboard }`; S26 to S30 had `inbox` alone, S21 to S25 also
   `sent`) counts my todo set, everything that needs me (`todo` in `packages/core/src/todo.ts`, the
-  one rule the screens use too), for the menu's two counts. `inbox` is In's "New": its groups
-  (`TODO_GROUPS`) are "Sent to you", the Spots `waiting` sent straight to me (my own among them);
-  "Forwarded to you", the same that reached me by a pass (`via` not empty); "Sent back to you", the
-  Spots I sent that came back (`rejected`); "To review", the Spots I sent that wait for my sign-off
-  (`in-review`, unit S22). `dashboard` is the Dashboard's "Needs action": the latest run of each
+  one rule the screens use too), for the menu's two counts. `inbox` is In's "New" and "Review"
+  together (unit S39; New alone before, `inCount`): New's groups (`TODO_GROUPS`) are "Sent to
+  you", the Spots `waiting` sent straight to me (my own among them); "Forwarded to you", the same
+  that reached me by a pass (`via` not empty); "Sent back to you", the Spots I sent that came back
+  (`rejected`); Review (the todo set's `review`, a column of its own since S39, "To review" under
+  New before) holds the Spots I sent that wait for my sign-off (`in-review`, unit S22). The number
+  is the same as before S39: what moved is where the screen shows a sign-off. `dashboard` is the Dashboard's "Needs action": the latest run of each
   Spot that is `needs-input`, `needs-permission`, `needs-proof`, `needs-look`, `stopped` or
   `failed` while its Spot is still with me. A desk of before S31 answers `{ inbox }` alone; read
   the missing `dashboard` as 0.

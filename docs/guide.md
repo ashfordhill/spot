@@ -55,7 +55,7 @@ of them twice), three done, from three people. Try first: open "checkout-p95.csv
 checkout p95 doubled on Tuesday" (Dashboard, Needs action), then Accept it or Ask for changes;
 answer "Rename the billing feature flags to the new scheme"; allow or refuse what "Backfill the
 currency column on orders" wants to run; sign off "Show the delivery estimate on the cart page"
-(In, To review); open the receipt of "Write the release notes for 3.1" (Dashboard, Done: the full
+(In, Review); open the receipt of "Write the release notes for 3.1" (Dashboard, Done: the full
 trail); look at the files on Artifacts; press a face in Out's Waiting to see only that person's
 Spots; in Bob's window, sign off "Add a health endpoint to feed-service". The files the examples speak of have names that say what they are
 (`runbook-api-keys.md`, `checkout-p95.csv`, `load-test-report.pdf`, `build.log`,
@@ -144,8 +144,10 @@ motion); **Done**, the big dot with a check; **Forwarded**, the hook going on. A
 `design/icons` (`spot-in`, `spot-review`, `spot-back`, `spot-failed`, `spot-awaiting`,
 `spot-running`, `spot-done`, `spot-forward`) and side by side on the mock's screen 62.
 
-- **In**: two columns side by side (one under the other on a narrow window: New, then Forwarded,
-  then Sent back), beginning right under the bar.
+- **In**: three columns side by side, beginning right under the bar (unit S39): New; Review;
+  Forwarded over Sent back, their widths 1.2 to 1 to 1. Where three do not fit (a window about
+  1100 wide), New is at the left and Review, Forwarded and Sent back one under another at the
+  right; on a narrow window one column: New, Review, Forwarded, Sent back.
   - **New**, on the left: what waits for you, in groups, oldest first, and only when it holds
     something; with nothing, "Nothing new." Each group's head is darker than its rows: a chevron,
     its icon, its name and its count; pressing it folds the group away or opens it again, and this
@@ -159,10 +161,13 @@ motion); **Done**, the big dot with a check; **Forwarded**, the hook going on. A
     - *Forwarded to you*: a Spot someone passed to you; the same as above.
     - *Sent back to you*: a Spot you sent that came back. Pressing it opens it to be revised and
       sent again, the reason at the top.
-    - *To review* (unit S22): work done on a Spot you sent with "Review before done", waiting for
-      you to sign it off: "Handed back:" and what came back. Pressing one opens the review box
-      (below).
-  - **Forwarded** and **Sent back**, on the right, one under the other, newest first: what came to
+  - **Review** (unit S39; "To review", a group of New, before; unit S22): work done on a Spot you
+    sent with "Review before done", waiting for you to sign it off, oldest first; its head a band
+    in the review colour with the dot under a magnifying glass and its count. A row: the title and
+    the person who did it; "Handed back:" and what came back, and when it came. Pressing one opens
+    the review box (below). Empty: "Nothing to review." Your own agent's work waiting for your
+    look is not here: it is the Dashboard's Needs action.
+  - **Forwarded** and **Sent back**, one under the other, newest first: what came to
     you and you passed on, or sent back. A forwarded row shows the way in three faces: who sent
     it, an arrow with the orange dot at its left, you, the spot-forward mark, the one you passed it
     to (the whole way in words
@@ -172,10 +177,10 @@ motion); **Done**, the big dot with a check; **Forwarded**, the hook going on. A
     passed on); a record goes when its Spot comes back to you. Empty: "Nothing forwarded.",
     "Nothing sent back."
 
-  In the menu, In has a count: an orange chip at the right of its name, how many things New holds
-  (on the icon's corner when the menu shows icons alone); the page's own title has no number beside
-  it (unit S38), only the bin; the In icon's dot is a ring when New is
-  empty. Under Spot's items, after a thin line, come the extensions' items (below).
+  In the menu, In has a count: an orange chip at the right of its name, how many things New and
+  Review hold together (unit S39; on the icon's corner when the menu shows icons alone); it beats
+  when either rises. The page's own title has no number beside it (unit S38), only the bin; each
+  column's head has its own count. The In icon's dot is a ring when New and Review are empty. Under Spot's items, after a thin line, come the extensions' items (below).
 - **Dashboard**: your own work, three lanes, always shown, each with its name and count at the
   head: **Running** (your running runs, with the clock), **Needs action** (your runs that stopped
   or failed, and those waiting for your own look at what your agent made, oldest first) and
@@ -203,13 +208,22 @@ motion); **Done**, the big dot with a check; **Forwarded**, the hook going on. A
   "All", to see everyone. Each lane keeps its own choice while the app is open, on other screens
   too; a reload starts at "All". When the faces do not fit, turn the mouse wheel over the row to
   move them (the page stays still until they reach the end); a faded end has more faces.
-- **Artifacts** (unit S31), at the menu's foot above Settings: every file handed back as an
-  artifact in a Spot you can read, as its sender or as one who worked on it, newest first. A row:
-  the name with a small mark for its type ("MD", "CSV", "PDF"), its size, the Spot's title, who
-  made it ("Bob, with Claude Code"; the name alone for a file handed back by hand; yours "You, with
-  Claude Code", unit S37) and when. The bar holds the title and the count alone.
-  Pressing the name opens the file in a new tab; pressing the title opens the Spot as elsewhere
-  (your run of it, your record, or its box). No folders, search, sorting or deleting. Empty: "No files yet.
+- **Artifacts** (unit S31; a file manager's details view since unit S39), at the menu's foot above
+  Settings: every file handed back as an artifact in a Spot you can read, as its sender or as one
+  who worked on it. The bar holds the title and the count alone. One panel lists them, the
+  columns' names at its head staying put while it scrolls: **Name** (an icon for the file's type,
+  tinted: a picture violet, a table green, a text or document blue, any other file grey; the name
+  in the mono type), **Spot** (its title), **Kind** ("PNG image", "CSV table", "PDF document",
+  "Markdown text", "ZIP file", "File"), **Size** ("820 B", "14 KB", "1.4 MB"; "-" when not known),
+  **From** (who made it, "Bob, with Claude Code"; the name alone for a file handed back by hand;
+  yours "You, with Claude Code", unit S37) and **Handed back** (the time, "16:40", in Today and
+  Yesterday; else the day, "12/02"). The files are in folders: Today, Yesterday, Earlier this week
+  (from Monday), Last week, then each month ("November 2026"), newest first, the newest file first
+  in each; an empty folder is not shown. Press a folder's head (the chevron, its name, its count)
+  to fold it away or open it again: all are open at first, and a folded one stays so while the app
+  is open. Pressing the name opens the file in a new tab; pressing the title opens the Spot as
+  elsewhere (your run of it, your record, or its box). On a narrow window a row is the name with
+  the Spot under it, the face and the time. No search, sorting or deleting. Empty: "No files yet.
   A file handed back as an artifact shows here."
 - **Prompt metrics** (unit S35), at the menu's foot just above Artifacts: how prompts are working,
   for you and the people you work with, in counts and single words; nobody's prompts are shown.
@@ -233,11 +247,25 @@ Wherever a screen names you, it says "You" ("you" inside a sentence), with your 
 on In, the Dashboard, Out, a Spot's box, a run, the receipt, the bins, Artifacts, Prompt metrics
 and Tally. Your name is in Settings, where you change it, and it is what others see.
 
-**Send a Spot** is the first thing in the menu, its head, on every screen (units S30, S32): there
-is no banner; the orange dot with its sparkle, then "Spot" in large type (the dot alone, its name
-"Send a Spot" when the pointer rests on it, where the menu shows icons alone). It opens the box
-for a new Spot over the screen you are on; nothing in the menu lights or changes, and closing the
-box leaves you where you were. Before you join a hub it is there but cannot be pressed.
+The menu, from the top (unit S39): **Create**, **Dashboard**, **In**, **Out**; after a thin line
+the extensions' items; at the foot Prompt metrics, Artifacts and Settings. **Create** is an item
+like the others, the orange dot with its sparkle and the word, with a thin line round it ("Create
+a Spot" when the pointer rests on it; the dot alone, keeping its line, where the menu shows icons
+alone). It opens the **Create page** (`#/create`), and is lit while you are on it. Before you join
+a hub it is there but cannot be pressed.
+
+**The Create page** (unit S39; a box over the screen before): one panel of rows, each its label at
+the left and what you fill in at the right; pressing a label puts the caret in its field. From the
+top: **To** (the faces, "You" first), **Attachments** (what is attached, each with ✕, and "+";
+files dropped on the page are attached too), **Title**, **The Definition of Done**, **Prompt**,
+**Needs** (the kinds of artifact the Spot asks for: Spot's own on the first line, then each
+extension's under a small head with its icon and name), **Review before done** (the switch), and
+at the foot **Send**. Send stays off until you have chosen someone, written a title and The
+Definition of Done (not needed for a Spot to yourself) and every file is uploaded. After Send the
+page is empty again and you are where the Spot went: Out, or In for one to yourself. What you
+typed waits for you while the app is open, if you go to another screen and come back; a reload
+starts empty. If the hub refuses or cannot be reached, the page says why and keeps what you typed.
+On a narrow window each label stands over its field and Send is as wide as the page.
 
 The Dashboard and Out each have a view switch on the bar, and each keeps its own choice:
 **Large** (the default: the lanes side by side filling the window; a card is one line, the title,
@@ -269,9 +297,10 @@ under "Sent back to you"; nothing else about it changed. You can withdraw it and
 The box of a Spot opened from the bin has the same Restore at its foot. When the hub cannot be
 reached, the box says so and nothing moves. A bin is never emptied.
 
-**A Spot for yourself.** Press "Send a Spot" in the menu and choose "You", first among the faces;
-for yourself The Definition of Done may be left empty, and "Review before done" stays off and dim
-("Not for a Spot to yourself."). Choosing "You" or anyone else moves nothing in the box. (Unit
+**A Spot for yourself.** Press "Create" in the menu and choose "You", first among the faces;
+for yourself The Definition of Done may be left empty ("optional for yourself" under its label),
+and "Review before done" stays off and dim ("Not for a Spot to yourself."). Choosing "You" or
+anyone else moves nothing on the page. (Unit
 S30 took away the Inbox's quick line and pasting a message into it.) A Spot
 of your own waits in your In, under "Sent to you", and is never on Out.
 Opened, its Definition of Done is yours to write: while it is empty it is marked, and ▶ and the
@@ -343,10 +372,11 @@ this: their card stays "In progress". The time it waits for you is not the agent
 receipt.
 
 **Review before done** (unit S22). When you send a Spot to someone else, the switch "Review before
-done" at the foot of the box, the last thing above the buttons (unit S30; off at first; "You sign off before it counts as done.") makes
+done" in the Create page's last row, just above Send (unit S39; off at first; "You sign off before
+it counts as done.") makes
 the finished work come back to you before it counts. When their run ends with its artifacts (or
 they finish it by hand) it is under review: on their Dashboard in Done with the chip "Under review"
-and your face, and in your In under "To review" (not on Out). Pressing it opens the review box: The
+and your face, and in your In's Review column (not on Out; unit S39), counted on In in the menu. Pressing it opens the review box: The
 Definition of Done, the prompt, the summary with every artifact (each opens) and the Receipt
 button. **Sign off** (the check) and it is done for you both. **Send back** (✕) asks "What should
 change?"; write it and press the send-back arrow. Their run then asks them "<your name> wants

@@ -1278,3 +1278,36 @@ leaves the name and the colours' line as they were. The mock's screen 84 draws i
 A section's head in In (Sent to you, Forwarded to you, ...) folds its rows away when pressed, kept
 in the browser (`spot.in.folded`), as the owner's K1 board did. A folded group still counts in
 New's band and the menu.
+
+## 166. Artifacts' folders stay folded while the app is open, In's sections in the browser (unit S39)
+
+The brief keeps a folded folder of Artifacts "while the app is open": it is in the store
+(`filesFolded`), and a reload opens them all again. In's sections (S38) are kept in the browser
+(`spot.in.folded`) and outlive a reload. The two differ on purpose; if the owner wants one rule, it
+is a line in either place.
+
+## 167. A week on Artifacts starts on Monday (unit S39)
+
+"Earlier this week" is from Monday to the day before yesterday and "Last week" the Monday to Sunday
+before it; Yesterday wins over both, even on a Monday. The folders' names and the months' are in
+English, as the rest of the app. A file whose time is not known is under "Earlier", last. A week
+that starts on Sunday, or a locale's own, would be a change in `folderOf` alone.
+
+## 168. Artifacts has no sorting by its columns' heads (unit S39)
+
+The listing looks like a file manager's details view, and a file manager sorts by pressing a
+column's head. The brief names no sorting (and S31's owner said "Can figure out organization
+later."), so the heads are words, not buttons, and the order is newest first in every folder.
+
+## 169. The mock's older screens keep "Send a Spot" and two columns (unit S39)
+
+Screens 85 to 91 draw the menu with Create, the Create page, In's three columns and Artifacts'
+folders. The older screens keep the menu's head "Spot", the box for a new Spot, In's two columns and
+Artifacts' flat list, as their units drew them (as in 162).
+
+## 170. What is typed on the Create page goes with a reload (unit S39)
+
+The brief keeps the page's draft while the app is open (the store's `draft`), and a reload starts
+empty; attachments already uploaded are left on the desk with nothing pointing at them, as the box
+left them when it was closed. Keeping the draft across a reload would be `localStorage`, and the
+uploads' ids with it.
