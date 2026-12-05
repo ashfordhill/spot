@@ -1,5 +1,5 @@
 UNIT S29: the GitHub extension: reply, resolve and mention in place; then a review by use of
-S26, S27, S30, S31, S32 and S28
+S26, S27, S30 to S35 and S28
 
 The owner, on 2026-12-04 (their words):
 
