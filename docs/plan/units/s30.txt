@@ -1,0 +1,145 @@
+UNIT S30: the owner's look at S26: a page that scrolls to its foot, the Inbox without the quick
+line, my prompts on the side of a run, the receipt's numbers, a bin for withdrawn tasks
+
+The owner, on the evening of 2026-12-04, after using what S26 made (their words):
+
+  "Move the send a task to the left instead of the right side. [picture] I made a purple line
+  where the scrolled content tucks under. I don't want that at all. why not the full length of
+  the page? and also remove the A Task for myself option and instead we can scoot up the main
+  bit so its height matches the Dashboard and Sent topmost heights. "You" is already an option
+  when sending a task so that's redundant anyway. And move the 'Review before done' to the bottom
+  so that switching between You and others doesn't jump the menu boxes. In the chat menu for
+  viewing a task, change the font of our sent messages (the agent font is good as-is) and when
+  [picture] a user sents a prompt, it should start to record on the side. and when clicking an
+  old prompt on that side, it should jump to that prompt in the chat (and the chat should have
+  like a 'jump to bottom' as well when it's scrolled up to a point. And thenn. yeah those prompts
+  can be part of the read receipt that's sent back to the assigner. "Follow Ups" in the Read
+  Receipt doesn't make sense. Neither does Turns, so remove those. Not sure what 'tokens in,
+  tokens out' means. I guess I would care about total tokens spent and total tokens in..? [...]
+  "Withdraw" a sent task should send it to a garbage can, which can sit next the the Send a Task
+  button."
+
+The two pictures, look at both:
+- .docs/visual/2026-12-04-owner-inbox-scroll-line.png: the Inbox. The purple line near the foot
+  is where the scrolling list is cut off, some way above the window's bottom edge.
+- .docs/visual/2026-12-04-owner-run-prompts-on-the-side.png: the side of a run's screen. Under
+  "The Definition of Done" and "Prompt", the purple box is where the new list goes and the blue
+  boxes are the prompts in it.
+
+In the same message the owner asked for new state icons and for a filter by teammate on Sent's
+lanes, and is choosing each from options. Those are a later unit's: build neither here.
+
+Units S26 (the inbox in two columns, one icon for each state) and S27 (extensions; what was a
+plugin is an extension, docs/extensions.md) came before you: read their handoff entries.
+Everything must be right in both themes, with tokens, at 1440x900, 1100x700 and 420x800. The
+decisions below are made; do not reopen them.
+
+The owner's demo runs on ports 4500, 4510 and 4511 from another copy of the repository. Leave it.
+Use your own: pnpm demo --ports 4530,4531,4532 --home /tmp/spot-s30
+README.md is modified and .docs/readme/ is new in the working tree: both are the owner's own
+unfinished work. Do not change, stage or commit either.
+
+--- 1. Every page scrolls to its foot ---
+
+- On every screen (the Inbox, the Dashboard, Sent, a run, Settings, an extension's page) the part
+  that scrolls ends at the window's bottom edge. No strip is left under it where content tucks
+  away, and its last row can be brought fully into view, with the page's usual space after it
+  inside the scroll.
+- Find why the Inbox's list ends short and mend the cause where it is, for every screen, not the
+  Inbox alone.
+
+--- 2. The Inbox without the quick line ---
+
+- The line "A task for myself" goes from the Inbox, with what it did on paste. A task for myself
+  is made with "Send a task", where "You" can be chosen, as today.
+- The two columns move up: their tops sit at the same height as the tops of the lanes on the
+  Dashboard and on Sent, at each of the three sizes.
+
+--- 3. Sent's bar ---
+
+- "Send a task" moves from the right edge to the left: it follows the page's title, on the
+  title's line. The switch between the board's views stays at the right.
+- Next to it sits the bin (section 7).
+
+--- 4. The new-task box ---
+
+- "Review before done", with its dim line, moves to the foot of the box: the last thing above
+  the buttons.
+- Choosing "You" or anyone else must move no field and must not change the box's height. So for
+  a task to myself the switch is not hidden any more (S22 hid it): it stays where it is, off and
+  dim, cannot be turned on, and its line reads "Not for a task to yourself."
+
+--- 5. A run's screen ---
+
+5.1 My own messages. In the conversation, what I sent is set in the same type as what the agent
+  says: the same face, size, weight and line height (today mine are smaller and heavier). The
+  bubble that tells mine apart stays.
+
+5.2 My prompts, on the side. Under "The Definition of Done" and "Prompt" in the side panel, a
+  list of what I sent to the agent in this run, growing as I send: each follow-up, each answer
+  to a question of its, each "wants changes" passed on. The run's first prompt is not repeated:
+  it is the "Prompt" card above.
+  - Each is a small bubble set to the right, as in the owner's picture: its first lines (three
+    at most, then an ellipsis) and its time under it. The newest is last. Nothing is shown,
+    not even a heading, until the first is sent.
+  - The list takes the room left in the panel and scrolls by itself when it is long, keeping the
+    newest in view as one is added.
+  - Pressing one scrolls the conversation to that message and marks it for a moment (a thin
+    accent outline that fades).
+  - Where the side panel is not beside the conversation (the narrow sizes), the list goes where
+    the panel's cards go.
+
+5.3 Back to the latest. When the conversation is scrolled up by more than a third of its height
+  from the end, a round button with a down arrow shows at its foot, above the field, with the
+  title and label "Jump to the latest". Pressing it goes to the end; at the end it is not shown.
+  While I am scrolled up, new messages do not pull the view down; the button then carries a
+  small accent dot.
+
+--- 6. The receipt ---
+
+- The prompts I sent are part of the receipt that goes back to the sender: under "Prompts", in
+  order, each with its time and its words in full (a long one opens with a press). The receipt
+  lists the inputs given to the agent already (S17): make this that list's prompts, complete,
+  rather than a second list beside it.
+- "Follow-ups" and "Turns" go, from the pop-up, from what it copies or saves, and from anywhere
+  else a person is shown them. The receipt's JSON stops writing them; an old receipt that has
+  them is read without them.
+- "Tokens in" and "Tokens out" become one line, "Tokens": their sum, with a title that says what
+  it is: "Everything the agent read and wrote: <in> read, <out> written." The cost stays as it
+  is. The JSON keeps both numbers.
+
+--- 7. The bin ---
+
+- A sent task that is withdrawn goes to the bin. It is in no lane and on no other screen.
+- The bin is a button with a bin icon next to "Send a task", with a small quiet count when it
+  holds anything; its title and label say "The bin: <n> withdrawn tasks". Pressing it opens a
+  pop-up, "Withdrawn": each task's title, who it was sent to and when it was withdrawn, newest
+  first; pressing one opens its box to read, as Sent opens a done task. Empty, it says "Nothing
+  withdrawn."
+- Nothing more: no putting back, no emptying. "Withdraw" keeps its place and its rules; its
+  title says "Withdraw: moves it to the bin".
+
+--- 8. Tests and records ---
+
+- Unit tests: the Inbox with no quick line; the new-task box with the switch at its foot, off
+  and fixed for "You", and the same height either way; my messages' type; the side list (none
+  before the first, each kind of prompt, the order, three lines, pressing one); the jump button
+  (when it shows, when it goes, the dot); the receipt with its prompts, without "Follow-ups" and
+  "Turns", with one "Tokens" line and its title, and an old receipt read; the bin (a withdrawn
+  task in it and nowhere else, the count, the pop-up, empty).
+- Mouse tests: on each screen at each size, scroll to the end: the scrolling part's bottom is the
+  window's bottom and the last row is whole. The columns' tops against the lanes' tops. Send a
+  follow-up in a run and see it join the side list; scroll the conversation up, press the
+  prompt, land on it; press "Jump to the latest". Withdraw a task on Sent and find it in the
+  bin, and in no lane. Switch "You" and "Bob" in the new-task box: no field moves.
+- design/mockup.html: the Inbox without the line; Sent's bar; the new-task box; a run with the
+  side list and the jump button; the receipt; the bin's pop-up; both themes.
+- Look at it by mouse in both themes at the three sizes. Record under today's date heading in
+  .docs/VISUAL_IMPROVEMENTS.md (files .docs/visual/<today>-s30-<name>.png, 1440x900, dark unless
+  said): the Inbox scrolled to its end; Sent with its bar; the new-task box for "You"; a run with
+  three prompts on the side and the jump button; the receipt; the bin.
+- docs/rules.md ("A task for myself", "Withdrawn", "The receipt"), docs/guide.md and
+  docs/plan/design.md say what now exists; design section 12 gets the owner's words above and
+  one line for each thing done. docs/extensions.md where the API's answers changed.
+  docs/follow-ups.md for what you left. Your entry at the end of docs/handoff.md. All checks in
+  AGENTS.md pass.
