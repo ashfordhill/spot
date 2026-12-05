@@ -4,6 +4,7 @@ import { join } from "node:path";
 import {
   type ArtifactFile,
   anyArtifact,
+  artifactHolds,
   type BoardItem,
   binOf,
   boardClock,
@@ -314,11 +315,13 @@ describe("the demo's examples on Ash's desk (units S23, S26, S31)", () => {
     // Unit S40: the two its receivers passed on wait in Waiting too (Out has no lane "Forwarded").
     expect(counted(ash.sentBoard)).toEqual({ Waiting: 11, Done: 3 + ASH_SENT_BEFORE });
     expect(ASH_SENT_BEFORE).toBe(15);
-    // In's bin (unit S36): one of Ash's own, removed; Out's bin is empty.
+    // In's bin (unit S36): one of Ash's own, removed; Out's bin (unit S40): one Ash withdrew.
     expect(removedOf(ash.tasks, ash.me).map((item) => item.task.title)).toEqual([
       "Tidy my notes on the cache rollout",
     ]);
-    expect(binOf(ash.tasks, ash.me)).toEqual([]);
+    expect(binOf(ash.tasks, ash.me).map((item) => item.task.title)).toEqual([
+      "Try a refund to a gift card on staging",
+    ]);
   });
 
   it("are the examples of the brief, each in its place", () => {
@@ -389,9 +392,10 @@ describe("the demo's examples on Ash's desk (units S23, S26, S31)", () => {
         ["Draw the empty state for the order history page", "awaiting"],
         ["Test the refund flow on staging before Friday's release", "in-progress"],
         ["Check the words of the new checkout error messages", "awaiting"],
-        // Passed on by their receivers (unit S40: Waiting, with their way in faces).
+        // Passed on by their receivers (unit S40: Waiting, with their way in faces); the second
+        // started by Mo, who has it now.
         ["Tidy the staging database seeds", "awaiting"],
-        ["Add rate limits to the public API", "awaiting"],
+        ["Add rate limits to the public API", "in-progress"],
       ].sort(),
     );
     expect(ash.sentBoard.map((lane) => lane.name)).toEqual(["Waiting", "Done"]);
@@ -404,11 +408,13 @@ describe("the demo's examples on Ash's desk (units S23, S26, S31)", () => {
         .reverse()
         .map((title) => [title, "done"]),
     ]);
-    // What came for my review and what was sent back to me are not on Out (unit S26).
+    // What came for my review and what was sent back to me are not on Out (unit S26); what Ash
+    // withdrew is in Out's bin alone (unit S40).
     expect(titlesAt(ash, "sent/Waiting")).not.toContain("Audit the S3 bucket policies");
+    expect(titlesAt(ash, "sent/The bin")).toEqual(["Try a refund to a gift card on staging"]);
     expect(
       [...ash.places.values()].flat().filter((place) => place.startsWith("sent/")),
-    ).toHaveLength(14 + ASH_SENT_BEFORE);
+    ).toHaveLength(15 + ASH_SENT_BEFORE);
   });
 
   it("give each lane of Out its row of faces, most cards first, one of them long (unit S34)", () => {
@@ -491,6 +497,12 @@ describe("the demo's examples on Ash's desk (units S23, S26, S31)", () => {
         ["load-test-report.pdf", "Ash", "by hand", true],
         ["build-node-24.log", "Bob", "Demo agent", true],
         ["cart-estimate.png", "Bob", "Demo agent", true],
+        // The weeks before (unit S40): the files Ash's Spots asked for, handed back at the hub.
+        ["invoice-layout-notes.md", "Femi", "Claude Code", true],
+        ["order-page-sketch.png", "Jun", "Claude Code", true],
+        ["checkout-feedback.md", "Cleo", "Claude Code", true],
+        ["sale-banner-colours.png", "Rosa", "Claude Code", true],
+        ["slow-report-query.md", "Priya", "Claude Code", true],
       ].sort(),
     );
     // Newest first.
@@ -499,9 +511,19 @@ describe("the demo's examples on Ash's desk (units S23, S26, S31)", () => {
     // Each a name with its extension; several types.
     const types = new Set(ash.files.map((file) => file.name.split(".").at(-1)));
     expect([...types].sort()).toEqual(["csv", "log", "md", "pdf", "png", "sql"]);
-    // Bob reads the files of the tasks he can read.
+    // Bob reads the files of the tasks he can read, the weeks before's too (unit S40).
     expect(bob.files.map((file) => file.name).sort()).toEqual(
-      ["build-node-24.log", "cart-estimate.png", "empty-last-page.md", "health.md"].sort(),
+      [
+        "build-node-24.log",
+        "cart-estimate.png",
+        "empty-last-page.md",
+        "health.md",
+        "checkout-browsers.csv",
+        "checkout-button-states.png",
+        "refunds-against-bank.csv",
+        "shop-error-page.png",
+        "search-on-a-phone.md",
+      ].sort(),
     );
   });
 
@@ -535,7 +557,7 @@ describe("the demo's examples on Ash's desk (units S23, S26, S31)", () => {
       if (!found) throw new Error(`no run "${title}"`);
       return found;
     };
-    // 1: twelve lines attached; 2: no prompt; 3: Mo's, passed on by Priya.
+    // 1: twelve lines attached; 2: Priya's, brief; 3: Mo's, passed on by Priya.
     const upload = task("Add a retry to the image upload");
     // The kind is carried with its label (unit S27), as Bob's desk has it (GitHub, unit S40).
     expect(upload).toMatchObject({
@@ -549,7 +571,9 @@ describe("the demo's examples on Ash's desk (units S23, S26, S31)", () => {
     const log = await (await fetch(`${ashUrl}/api/files/${upload.files[0]?.id}`)).text();
     expect(log.trimEnd().split("\n")).toHaveLength(12);
     const p95 = task("Find out why checkout p95 doubled on Tuesday");
-    expect(p95.prompt).toBe("");
+    expect(p95.prompt).toBe(
+      "Checkout p95 doubled on Tuesday afternoon and stayed there. Find out why. Only the checkout path. Hand back the figures by hour.",
+    );
     // Its run waits for Ash's own look at the figures it made (unit S31); Priya sees it started.
     expect(run("Find out why checkout p95 doubled on Tuesday")).toMatchObject({
       state: "needs-look",
@@ -559,12 +583,12 @@ describe("the demo's examples on Ash's desk (units S23, S26, S31)", () => {
     const sdk = task("Bump the payments SDK to 4.2 in billing");
     expect(named(ash, sdk.from)).toBe("Mo");
     expect(sdk.via.map((id) => named(ash, id))).toEqual(["Priya"]);
-    // 4: Ash's own, asking for an email (unit S26).
+    // 4: Ash's own, asking for an email (unit S26), with a prompt (unit S40).
     const dana = task("Reply to Dana about the staging outage");
     expect([dana.from, dana.to, dana.prompt, dana.done.proofs]).toEqual([
       ash.me,
       ash.me,
-      "",
+      expect.stringMatching(/^Dana asked what happened to staging/),
       ["email"],
     ]);
     // 6 to 10.
@@ -962,5 +986,166 @@ describe("the demo's examples follow the rules (docs/rules.md)", () => {
     }
     const bad = texts.filter((text) => /\[|fake|scripted|lorem/i.test(text));
     expect(bad).toEqual([]);
+  });
+});
+
+describe("the demo's examples, made as the Create page makes a Spot (unit S40)", () => {
+  /** Every example at the hub, the two working days' and the weeks before's, read by its people. */
+  const everySpot = async (): Promise<Task[]> => {
+    const known = new Map<string, Task>();
+    for (const token of Object.values(tokens))
+      for (const task of await get<Task[]>(hubUrl, "/tasks", token)) known.set(task.id, task);
+    return [...known.values()];
+  };
+  /** Each kind's label, as a desk has it (unit S27): Spot's own three and GitHub's two. */
+  const LABELS: Record<string, string> = {
+    file: "File",
+    link: "Link",
+    email: "Email",
+    "github:pr-open": "Pull request · open",
+    "github:pr-merged": "Pull request · merged",
+  };
+  const typeOf = (name: string) => name.split(".").at(-1) ?? "";
+
+  it("each has a title, a Definition of Done, a prompt and a kind it needs, carried with its label", async () => {
+    const all = await everySpot();
+    // The two working days' forty and more, and the weeks before.
+    expect(all.length).toBeGreaterThanOrEqual(40 + HISTORY.length);
+    const lacking = all.flatMap((task) =>
+      [
+        task.title.trim() === "" && "a title",
+        task.done.text.trim() === "" && "a Definition of Done",
+        task.prompt.trim() === "" && "a prompt",
+        task.done.proofs.length === 0 && "a kind of artifact",
+        ...task.done.proofs.map(
+          (kind) => task.done.labels?.[kind] !== LABELS[kind] && `the label of ${kind}`,
+        ),
+      ].flatMap((part) => (part ? [`"${task.title}" has no ${part}`] : [])),
+    );
+    expect(lacking).toEqual([]);
+  });
+
+  it("ask for each of Spot's kinds and both of GitHub's, several times each, in every state", async () => {
+    const all = await everySpot();
+    for (const kind of Object.keys(LABELS))
+      expect(all.filter((task) => task.done.proofs.includes(kind)).length, kind).toBeGreaterThan(2);
+    // Each state has examples, so each kind of box opens on one that says what it needs.
+    expect(new Set(all.map((task) => task.status))).toEqual(
+      new Set([
+        "waiting",
+        "running",
+        "failed",
+        "stopped",
+        "done",
+        "in-review",
+        "rejected",
+        "withdrawn",
+      ]),
+    );
+    // What came back holds for a kind it needs: "Handed back:" answers "Needs:".
+    const ended = all.filter((task) => task.status === "done" || task.status === "in-review");
+    for (const task of ended) {
+      const proofs = task.result?.proofs ?? [];
+      const answers = proofs.some((p) => artifactHolds(p) && task.done.proofs.includes(p.kind));
+      expect(answers, task.title).toBe(true);
+    }
+    // A pull request is never asked of a run of the scripted agent (the head of tools/examples.mjs).
+    const ran = new Set([...ash.runs, ...bob.runs].map((run) => run.taskId));
+    const pulls = all.filter(
+      (task) => ran.has(task.id) && task.done.proofs.some((k) => k.startsWith("github:")),
+    );
+    expect(pulls.map((task) => task.title)).toEqual([]);
+  });
+
+  it("have files attached on six at least, of several types, each opened from where its box shows it", async () => {
+    const all = await everySpot();
+    const attached = all.filter((task) => task.files.length > 0);
+    expect(attached.length).toBeGreaterThanOrEqual(6);
+    const types = new Set(attached.flatMap((task) => task.files.map((file) => typeOf(file.name))));
+    for (const type of ["png", "csv", "pdf", "md"]) expect(types.has(type), type).toBe(true);
+    // Where each is opened in a Spot's box (not a run's screen): In, Out, In's bin and Review.
+    const shown = (v: View) =>
+      v.tasks
+        .filter((task) => task.files.length > 0)
+        .map((task) => [task.title, v.places.get(task.id), task.files.map((file) => file.name)]);
+    expect(shown(ash).sort()).toEqual(
+      [
+        ["Add a retry to the image upload", ["inbox/Sent to you"], ["upload-errors.log"]],
+        [
+          "Re-run the load test after the cache fix",
+          ["inbox/Sent to you"],
+          ["load-test-report.pdf"],
+        ],
+        [
+          "Bump the payments SDK to 4.2 in billing",
+          ["inbox/Forwarded to you"],
+          ["payments-sdk-4.2-changes.md"],
+        ],
+        ["Audit the S3 bucket policies", ["inbox/Sent back to you"], ["s3-buckets.csv"]],
+        ["Show the delivery estimate on the cart page", ["inbox/Review"], ["cart-arrives-by.png"]],
+        [
+          "Draw the empty state for the order history page",
+          ["sent/Waiting"],
+          ["order-history-now.png"],
+        ],
+        ["Tidy my notes on the cache rollout", ["inbox/The bin"], ["cache-rollout-notes.md"]],
+        // On Ash's Dashboard: the run's screen.
+        [
+          "Add a health endpoint to feed-service",
+          ["dashboard/Done"],
+          ["load-balancer-health-check.md"],
+        ],
+      ].sort(),
+    );
+    expect(shown(bob).find(([title]) => title === "Add a health endpoint to feed-service")).toEqual(
+      [
+        "Add a health endpoint to feed-service",
+        ["inbox/Review"],
+        ["load-balancer-health-check.md"],
+      ],
+    );
+    // Each opens from the desk as what its name says.
+    const TYPES: Record<string, string> = {
+      png: "image/png",
+      pdf: "application/pdf",
+      csv: "text/csv",
+      md: "text/markdown",
+      log: "text/plain",
+    };
+    for (const [url, v] of [
+      [ashUrl, ash],
+      [bobUrl, bob],
+    ] as const)
+      for (const file of v.tasks.flatMap((task) => task.files)) {
+        const res = await fetch(`${url}/api/files/${file.id}`);
+        expect(res.status, file.name).toBe(200);
+        expect(res.headers.get("content-type"), file.name).toContain(TYPES[typeOf(file.name)]);
+        const body = Buffer.from(await res.arrayBuffer());
+        if (typeOf(file.name) === "png")
+          expect([...body.subarray(0, 4)], file.name).toEqual([0x89, 0x50, 0x4e, 0x47]);
+        else if (typeOf(file.name) === "pdf")
+          expect(body.subarray(0, 5).toString(), file.name).toBe("%PDF-");
+        else expect(body.toString().trim().length, file.name).toBeGreaterThan(20);
+      }
+  });
+
+  it("ask for review on eight at least: waiting, running, handed back for sign-off, signed off", async () => {
+    const all = await everySpot();
+    const reviewed = all.filter((task) => task.review);
+    expect(reviewed.length).toBeGreaterThanOrEqual(8);
+    const where = (task: Task) =>
+      task.status === "done" && task.events.at(-1)?.kind === "signed-off"
+        ? "signed off"
+        : task.status;
+    expect(new Set(reviewed.map(where))).toEqual(
+      new Set(["waiting", "running", "in-review", "signed off"]),
+    );
+    // Handed back for my sign-off: In's Review, on both desks.
+    expect(ash.set.review.map((item) => item.task.title)).toEqual([
+      "Show the delivery estimate on the cart page",
+    ]);
+    expect(bob.set.review.map((item) => item.task.title)).toEqual([
+      "Add a health endpoint to feed-service",
+    ]);
   });
 });

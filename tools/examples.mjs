@@ -7,8 +7,8 @@
  *                   it directly (no desk).
  *   ash, bob        the addresses of the two desks, joined already. Both have the scripted agent
  *                   (SPOT_SCRIPTED_AGENT=1) in its acted way; every example that runs, runs with it.
- *                   Ash's has the GitHub and Tally extensions installed (tools/demo.mjs); Bob's has
- *                   none, so the pull request Bob asks Ash for is drawn from the label it carries.
+ *                   Both start as every new desk does (unit S40): the GitHub extension installed and
+ *                   on, nothing else, so both draw GitHub's kinds as their own.
  *   work            a folder holding shop-web, billing and feed-service: the runs' folders.
  *   now             when the demo starts (default: now); the history is laid out before it.
  *
@@ -29,8 +29,8 @@
  * summary, a file's name, a link), are given to the scripted agent as its model: marks such as
  * "[ask: …]" (apps/desk/src/agents/fake.ts), so every prompt reads as it was written. Nothing goes
  * outside 127.0.0.1: links are on the made-up hosts shop-web.example.test and git.example.test and
- * are never fetched, and no example that runs asks for a pull request. Each state asked for is
- * waited for (60 s at most); one that does not come throws, saying which.
+ * are never fetched, no example that runs asks for a pull request, and every file is made here.
+ * Each state asked for is waited for (60 s at most); one that does not come throws, saying which.
  *
  * Its lines would come 350 ms apart: the seeding sets each desk's scripted agent to 20 ms (`PUT
  * /api/agents/fake/delay`), slower for a moment where something is said while a run works, and
@@ -45,6 +45,19 @@
  *
  * Unit S36: one task of Ash's own was removed, so In's bin has something to restore.
  *
+ * Unit S40: every example is made as the Create page makes a Spot (`spotBody`, tools/seed-lib.mjs:
+ * the fields the page sends, each filled): a title, The Definition of Done, a prompt and at least
+ * one kind of artifact it needs, so that any of them opened shows "Needs:" and its chips, whatever
+ * its state. Across them, each of Spot's own kinds (File, Link, Email) and GitHub's two (Pull
+ * request · open, Pull request · merged), several times each. A pull request is asked for only where
+ * nothing has to check one: a Spot that waits, was sent back, passed on or withdrawn, or one done by
+ * hand at the hub with its pull request's address; every example that runs asks for Spot's own
+ * kinds, which the scripted agent's marks give. Eight have files attached (a log, a PDF, a CSV,
+ * Markdown and pictures), each where a box shows them; eleven have Review before done: waiting,
+ * running, handed back for its sender's sign-off (In's Review, on both desks) and signed off. One
+ * Spot of Ash's is in Out's bin, withdrawn; one its receiver passed on is started by whoever has it
+ * now.
+ *
  * Unit S35: before the two working days, eight weeks of history (tools/history.mjs), for Prompt
  * metrics: Spots between the people, finished with their receipts, some sent back, some passed on,
  * some run with a changed prompt, each person asking in their own manner. Priya, Mo and the four
@@ -55,7 +68,7 @@
  */
 import { join } from "node:path";
 import { HISTORY_DAYS, pastOf, seedHistory } from "./history.mjs";
-import { call, until } from "./seed-lib.mjs";
+import { call, fileOf, LABELS, pdfOf, spotBody, until } from "./seed-lib.mjs";
 
 const WAIT = 60_000;
 /** The scripted agent's time between lines while the seeding runs its examples (ms). */
@@ -141,31 +154,6 @@ function uploadLog(at) {
   ].join("\n");
 }
 
-/** A one-page PDF with the lines in Helvetica (a report done by hand, unit S31). */
-function pdfOf(lines) {
-  const safe = (line) => line.replace(/[\\()]/g, (c) => `\\${c}`);
-  const text = lines.map((line, i) => `BT /F1 11 Tf 56 ${780 - i * 18} Td (${safe(line)}) Tj ET`);
-  const stream = text.join("\n");
-  const objects = [
-    "<< /Type /Catalog /Pages 2 0 R >>",
-    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>",
-    `<< /Length ${Buffer.byteLength(stream)} >>\nstream\n${stream}\nendstream`,
-    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
-  ];
-  let out = "%PDF-1.4\n";
-  const offsets = [];
-  objects.forEach((body, i) => {
-    offsets.push(Buffer.byteLength(out));
-    out += `${i + 1} 0 obj\n${body}\nendobj\n`;
-  });
-  const xref = Buffer.byteLength(out);
-  out += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
-  for (const offset of offsets) out += `${String(offset).padStart(10, "0")} 00000 n \n`;
-  out += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
-  return Buffer.from(out, "latin1");
-}
-
 export async function seedExamples({ hubUrl, invite, ash, bob, work, now = new Date() }) {
   const desks = { Ash: ash, Bob: bob };
   /** Sets a desk's scripted agent's time between lines; null gives it back its own. */
@@ -233,22 +221,38 @@ async function seedAll({ hubUrl, invite, work, desks, pace, times, past }) {
       WAIT,
     );
 
-  /** `from` sends `to` a task at `at`; it is waited for in the receiver's inbox. */
-  async function send(
-    from,
-    to,
-    at,
-    { title, done = "", proofs = [], labels, prompt = "", ...more },
-  ) {
-    // A kind of artifact is carried with its label (unit S27): a desk without the kind, or a person
-    // with no desk, still draws its chip.
-    const text = { text: done, proofs, ...(labels ? { labels } : {}) };
-    const body = { to: idOf(to), title, prompt, done: text, ...more };
+  /**
+   * `from` sends `to` a Spot at `at`, as the Create page makes one (unit S40, `spotBody`): its
+   * title, The Definition of Done (`done`) with the kinds it needs (`proofs`), its prompt, the files
+   * attached (`fileIds`) and Review before done (`review`). Someone with no desk sends at the hub
+   * each kind with its label, as a desk does (unit S27). It is waited for in the receiver's inbox.
+   */
+  async function send(from, to, at, spot) {
+    const body = spotBody(idOf(to), spot, { labelled: !desks[from] });
     const task = desks[from]
       ? await call(desks[from], "/api/tasks", { method: "POST", body, at })
       : await call(hubUrl, "/tasks", { method: "POST", body, token: direct[from].token, at });
     if (desks[to]) await inBox(to, "inbox", task);
     return task;
+  }
+
+  /**
+   * `who` uploads a file named `name` holding `lines` (its kind as its name says), through their
+   * desk or at the hub, at `at`; gives its id, to attach or to hand back (units S31, S40).
+   */
+  async function upload(who, name, lines, at) {
+    const { raw, type } = fileOf(name, lines);
+    const query = `files?name=${encodeURIComponent(name)}`;
+    const file = desks[who]
+      ? await call(desks[who], `/api/${query}`, { method: "POST", raw, type, at })
+      : await call(hubUrl, `/${query}`, {
+          method: "POST",
+          raw,
+          type,
+          token: direct[who].token,
+          at,
+        });
+    return file.id;
   }
 
   const runs = { Ash: 0, Bob: 0 };
@@ -347,7 +351,17 @@ async function seedAll({ hubUrl, invite, work, desks, pace, times, past }) {
 
   // ── The weeks before (unit S35) ───────────────────────────────────────────
 
-  await seedHistory({ past, send, move, execute, reach, idOf });
+  await seedHistory({
+    past,
+    send,
+    move,
+    execute,
+    reach,
+    hubHas,
+    upload,
+    labelled: (who) => !desks[who],
+    idOf,
+  });
 
   // ── Two days before ───────────────────────────────────────────────────────
 
@@ -399,11 +413,12 @@ async function seedAll({ hubUrl, invite, work, desks, pace, times, past }) {
     at: d1(11, 2),
   });
 
-  // 16 Done, straight through.
+  // 16 Done, straight through; Priya asked to see the migration first, and signed it off (unit S40).
   const index = await send("Priya", "Ash", d1(10, 20), {
     title: "Add an index on orders.created_at",
     done: "A migration adds an index on orders.created_at without locking the table, and runs up and down cleanly.",
     proofs: ["file"],
+    review: true,
     prompt:
       "The orders report in billing filters on created_at and scans the whole table every night. Write a migration that adds an index on orders.created_at, built concurrently so it does not lock the table. Hand back the migration file.",
   });
@@ -415,11 +430,15 @@ async function seedAll({ hubUrl, invite, work, desks, pace, times, past }) {
       "[file: 2026_12_02_orders_created_at.sql] [summary: The migration builds the index concurrently and drops it on the way down; both ran cleanly on a copy of orders.]",
   });
   await looked("Ash", indexRun, d1(11, 25));
+  await hubHas("Ash", index, "in-review");
+  await move("Priya", index, "sign-off", {}, d1(11, 50));
+  await hubHas("Ash", index, "done");
 
   // 19 Sent back by Ash.
   const flags = await send("Bob", "Ash", d1(11, 40), {
     title: "Clean up the old feature flags",
     done: "No flag that has been on for everyone for a month is left in billing or feed-service, and their tests pass.",
+    proofs: ["github:pr-merged"],
     prompt:
       "Some feature flags have been on for everyone for months and only make the code harder to read. Take the dead ones out of billing and feed-service, and leave anything that is still being rolled out.",
   });
@@ -436,16 +455,18 @@ async function seedAll({ hubUrl, invite, work, desks, pace, times, past }) {
   const copy = await send("Mo", "Ash", d1(13, 50), {
     title: "Update the status page copy for Sunday's maintenance",
     done: "The status page's notice gives Sunday's window, start and end, and says in one sentence what customers will notice.",
+    proofs: ["github:pr-merged"],
     prompt:
       "On Sunday from 06:00 to 08:00 we move the orders database, and checkout will be slow. Update the maintenance notice in feed-service (status/notices.yml) with the window and one plain sentence on what customers will notice.",
   });
   await move("Ash", copy, "pass", { to: idOf("Priya") }, d1(14, 10));
 
-  // 24 Done on Bob's desk (Ash's Sent).
+  // 24 Done on Bob's desk (Ash's Sent), after Ash's review: Ash signed it off (unit S40).
   const node = await send("Ash", "Bob", d1(14, 30), {
     title: "Bump the Node image to 24 in shop-web",
     done: "shop-web's Docker image is on node:24-slim, the build is green, and the build log is handed back.",
     proofs: ["file"],
+    review: true,
     prompt:
       "shop-web's Dockerfile is still on node:20. Move it to node:24-slim, fix whatever the build complains about, and hand back the build log.",
   });
@@ -457,6 +478,8 @@ async function seedAll({ hubUrl, invite, work, desks, pace, times, past }) {
       "[file: build-node-24.log] [summary: The image is on node:24-slim; the build is green after one change to the lockfile.]",
   });
   await looked("Bob", nodeRun, d1(15, 20));
+  await inBox("Ash", "sent", node, (t) => t.status === "in-review");
+  await move("Ash", node, "sign-off", {}, d1(15, 28));
   await inBox("Ash", "sent", node, (t) => t.status === "done");
 
   // 17 Done after one return: Bob returned it, Ash sent that on to the agent, Bob signed off.
@@ -490,9 +513,10 @@ async function seedAll({ hubUrl, invite, work, desks, pace, times, past }) {
   // 9 Failed: Ash said one thing while it ran.
   const search = await send("Bob", "Ash", d2(9, 50), {
     title: "Make the product search endpoint twice as fast",
-    done: "GET /search in feed-service is at least twice as fast at p95 on the search benchmark, and the search tests pass.",
+    done: "GET /search in feed-service is at least twice as fast at p95 on the search benchmark, the search tests pass, and the benchmark's figures before and after are handed back.",
+    proofs: ["file"],
     prompt:
-      "GET /search in feed-service takes about 900 ms at p95 on the search benchmark, most of it in the products query. Make it at least twice as fast without changing what it returns.",
+      "GET /search in feed-service takes about 900 ms at p95 on the search benchmark, most of it in the products query. Make it at least twice as fast without changing what it returns. Hand back the benchmark's figures before and after as search-benchmark.csv.",
   });
   const searchRun = await sayWhileItWorks(
     "Ash",
@@ -504,7 +528,7 @@ async function seedAll({ hubUrl, invite, work, desks, pace, times, past }) {
         at: d2(11, 0),
         pretend: figures(315_000),
         marks:
-          "[fail: Could not finish: 2 of 14 search tests fail after the index change (search.sort.test.ts).]",
+          "[fail: Could not finish: 2 of 14 search tests fail after the index change (search.sort.test.ts).] [file: search-benchmark.csv]",
       }),
   );
   await reach("Ash", searchRun, "failed");
@@ -518,22 +542,39 @@ async function seedAll({ hubUrl, invite, work, desks, pace, times, past }) {
       "We rotate the payment provider's API keys every quarter, and each time someone has to remember how. Write it down as a runbook from what billing does: where the keys live, the order to change them in, and how to check nothing broke. Hand it back as runbook-api-keys.md.",
   });
 
-  // 21 Waits with Priya.
+  // 21 Waits with Priya; Ash will look at it before it counts as done (unit S40).
   await send("Ash", "Priya", d2(11, 0), {
     title: "Rewrite the CSV importer to read rows as a stream",
     done: "The importer in billing reads a 2 GB CSV in under 200 MB of memory, with the same output, and its tests pass.",
+    proofs: ["github:pr-open"],
+    review: true,
     prompt:
       "The CSV importer in billing reads the whole file into memory and fell over on last month's 2 GB export. Rewrite it to read the rows as a stream, with the same flags and the same output.",
   });
 
-  // 14 In review: Ash's run ended; it waits for Bob (in Bob's inbox, under Review).
+  // 14 In review: Ash's run ended; it waits for Bob (in Bob's inbox, under Review). Bob attached
+  // what the load balancer expects (unit S40).
+  const lbCheck = await upload(
+    "Bob",
+    "load-balancer-health-check.md",
+    [
+      "# What the new load balancer asks of a health check",
+      "",
+      "- Path: GET /health, every 10 seconds, from 10.0.4.0/24.",
+      "- Healthy: 200 within 2 seconds, three times in a row.",
+      "- Unhealthy: anything else, twice in a row; the host is taken out until it is healthy again.",
+      "- The body is logged but not read: keep it small, JSON.",
+    ],
+    d2(11, 25),
+  );
   const health = await send("Bob", "Ash", d2(11, 30), {
     title: "Add a health endpoint to feed-service",
     done: "GET /health in feed-service answers 200 with the version and whether the queue is reachable, and health.md says what each field means.",
     proofs: ["file"],
     review: true,
+    fileIds: [lbCheck],
     prompt:
-      "The new load balancer in front of feed-service needs a health check. Add GET /health next to /ready, answering 200 with the version and whether the queue is reachable. Write what each field means in health.md and hand it back.",
+      "The new load balancer in front of feed-service needs a health check; what it asks of one is attached. Add GET /health next to /ready, answering 200 with the version and whether the queue is reachable. Write what each field means in health.md and hand it back.",
   });
   const healthRun = await execute("Ash", health, {
     where: "feed-service",
@@ -549,50 +590,57 @@ async function seedAll({ hubUrl, invite, work, desks, pace, times, past }) {
   // tile).
   const react = await send("Ash", "Bob", d2(13, 0), {
     title: "Move shop-web to React 19",
-    done: "shop-web builds and its tests pass on React 19, and the legacy pages still render.",
+    done: "shop-web builds and its tests pass on React 19, the legacy pages still render, and the build log is handed back.",
+    proofs: ["file"],
     prompt:
-      "The rest of our front ends are on React 19 now. Move shop-web to it and fix what the build complains about; the pages under src/legacy/ must keep working.",
+      "The rest of our front ends are on React 19 now. Move shop-web to it and fix what the build complains about; the pages under src/legacy/ must keep working. Hand back the build log.",
   });
   const reactRun = await execute("Bob", react, {
     where: "shop-web",
     at: d2(14, 0),
     pretend: figures(240_000),
-    marks: "[fail: Could not finish: the build fails in three class components under src/legacy/.]",
+    marks:
+      "[fail: Could not finish: the build fails in three class components under src/legacy/.] [file: build-react-19.log]",
   });
   await reach("Bob", reactRun, "failed");
 
   // Bob's run that needs input: Priya's task on Bob's desk.
   const refund = await send("Priya", "Bob", d2(13, 40), {
     title: "Show the refund status on the order page",
-    done: "An order with a refund shows the refund's status and amount on the order page, and the order page tests pass.",
+    done: "An order with a refund shows the refund's status and amount on the order page, the order page tests pass, and there is a preview to look at.",
+    proofs: ["link"],
     prompt:
-      "Once an order is refunded, the order page in shop-web still only says Paid, and customers write to support to ask. Show the refund's status and amount under the payment line, from the refund field the orders API already returns.",
+      "Once an order is refunded, the order page in shop-web still only says Paid, and customers write to support to ask. Show the refund's status and amount under the payment line, from the refund field the orders API already returns. Send me the preview's link.",
   });
   const refundRun = await execute("Bob", refund, {
     where: "shop-web",
     at: d2(16, 20),
     pretend: figures(110_000),
     marks:
-      "[ask: The orders API also returns partial refunds. Show those as Partly refunded with the amount, or only show full refunds?]",
+      "[ask: The orders API also returns partial refunds. Show those as Partly refunded with the amount, or only show full refunds?] [link: https://shop-web.example.test/preview/order-refund]",
   });
   await reach("Bob", refundRun, "needs-input");
 
   // 7 Needs a permission: run asking first; the agent was refused a tool.
   const backfill = await send("Priya", "Ash", d2(14, 0), {
     title: "Backfill the currency column on orders",
-    done: "Every order on staging has its currency set from its shop's currency, and a count shows none left without one.",
+    done: "Every order on staging has its currency set from its shop's currency, and Priya has the count by email, showing none left without one.",
+    proofs: ["email"],
     prompt:
-      "The new currency column on orders is empty for every order before last week. Write a script in billing that fills it from each order's shop, run it against staging, and check the count. Don't touch production.",
+      "The new currency column on orders is empty for every order before last week. Write a script in billing that fills it from each order's shop, run it against staging, and email me the count. Don't touch production.",
   });
 
-  // 11 For Ash's review (Ash's inbox, Review): Bob's desk ran it to the end.
+  // 11 For Ash's review (Ash's inbox, Review): Bob's desk ran it to the end. Jun's drawing of the
+  // cart is attached (unit S40).
+  const drawing = await upload("Ash", "cart-arrives-by.png", [], d2(14, 25));
   const eta = await send("Ash", "Bob", d2(14, 30), {
     title: "Show the delivery estimate on the cart page",
     done: "The cart page shows the delivery estimate under the total when the shipping service gives one, and nothing when it does not.",
     proofs: ["link", "file"],
     review: true,
+    fileIds: [drawing],
     prompt:
-      "The shipping service now returns an estimated delivery date with each quote. In shop-web, show it on the cart page under the total, as 'Arrives by' and the date, and show nothing when a quote has no estimate. Hand back a link to the preview and a picture of the cart, cart-estimate.png.",
+      "The shipping service now returns an estimated delivery date with each quote. In shop-web, show it on the cart page under the total, as 'Arrives by' and the date, as in Jun's drawing (attached), and show nothing when a quote has no estimate. Hand back a link to the preview and a picture of the cart, cart-estimate.png.",
   });
   const etaRun = await execute("Bob", eta, {
     where: "shop-web",
@@ -608,16 +656,32 @@ async function seedAll({ hubUrl, invite, work, desks, pace, times, past }) {
   const rename = await send("Bob", "Ash", d2(15, 0), {
     title: "Rename the billing feature flags to the new scheme",
     done: "Every billing flag follows billing.<area>.<flag>, no old name is left in billing, and billing's tests pass.",
+    proofs: ["link"],
     prompt:
-      "In billing, rename the feature flags to the new scheme, billing.<area>.<flag>, as listed in docs/flags.md. Change the code, the defaults file and the tests together.",
+      "In billing, rename the feature flags to the new scheme, billing.<area>.<flag>, as listed in docs/flags.md. Change the code, the defaults file and the tests together, and send me the link to the branch.",
   });
 
-  // 12 Sent back by Bob.
+  // 12 Sent back by Bob. The buckets are attached (unit S40).
+  const buckets = await upload(
+    "Ash",
+    "s3-buckets.csv",
+    [
+      "bucket,used_by,created",
+      "shop-web-assets,product pictures,2023-04-11",
+      "shop-web-uploads,sellers' photos,2023-04-11",
+      "shop-web-exports,the admin's reports,2024-09-02",
+      "shop-web-static,the docs site,2025-01-20",
+      "shop-web-old-assets,nothing since the move,2022-06-30",
+    ],
+    d2(15, 25),
+  );
   const audit = await send("Ash", "Bob", d2(15, 30), {
     title: "Audit the S3 bucket policies",
     done: "Every bucket policy is listed with who can read and who can write, and any that allows public access is marked.",
+    proofs: ["file"],
+    fileIds: [buckets],
     prompt:
-      "List the S3 bucket policies behind shop-web's assets and say which of them let in more than they should. Nothing needs changing yet: a list in a reply is enough.",
+      "List the S3 bucket policies behind shop-web's assets (the buckets are in the attached s3-buckets.csv) and say which of them let in more than they should. Nothing needs changing yet: hand back the list as a file.",
   });
   await move(
     "Bob",
@@ -642,7 +706,7 @@ async function seedAll({ hubUrl, invite, work, desks, pace, times, past }) {
     at: d2(16, 30),
     pretend: figures(90_000),
     marks:
-      "[ask: Two of the flags (billing.new_invoice and billing.tax_v2) are also read by shop-web. Rename them there too, or keep the old names as aliases?]",
+      "[ask: Two of the flags (billing.new_invoice and billing.tax_v2) are also read by shop-web. Rename them there too, or keep the old names as aliases?] [link: https://git.example.test/shop/billing/compare/flag-names]",
   });
   await reach("Ash", renameRun, "needs-input");
   const backfillRun = await execute("Ash", backfill, {
@@ -654,29 +718,43 @@ async function seedAll({ hubUrl, invite, work, desks, pace, times, past }) {
   });
   await reach("Ash", backfillRun, "needs-permission");
 
-  // 3 Mo sent it to Priya; Priya passes it on to Ash this morning.
+  // 3 Mo sent it to Priya; Priya passes it on to Ash this morning. Mo attached what 4.2 changes.
+  const changes = await upload(
+    "Mo",
+    "payments-sdk-4.2-changes.md",
+    [
+      "# Payments SDK 4.2: what changes for us",
+      "",
+      "- Retries: a 503 from the provider is retried with a growing wait (the bug we keep hitting).",
+      "- Breaking: `charge()` takes the amount in cents, not as a decimal.",
+      '- Breaking: `RefundError` is now `PaymentError` with `kind: "refund"`.',
+      "- Node 20 or later.",
+    ],
+    d2(16, 48),
+  );
   const sdk = await send("Mo", "Priya", d2(16, 50), {
     title: "Bump the payments SDK to 4.2 in billing",
     done: "billing builds on 4.2, its tests pass and the changelog has a line.",
-    // GitHub's (unit S27): Ash's desk has the extension; Mo, who has no desk, gives its label.
+    // GitHub's (unit S27): Mo, who has no desk, gives its label, as a desk would.
     proofs: ["github:pr-merged"],
-    labels: { "github:pr-merged": "Pull request · merged" },
+    fileIds: [changes],
     prompt:
-      "The payments SDK 4.2 is out and fixes the retry bug we keep hitting in billing. Bump it in billing, fix whatever the new version breaks, and add a line to the changelog.",
+      "The payments SDK 4.2 is out and fixes the retry bug we keep hitting in billing. Bump it in billing, fix whatever the new version breaks (what changes is attached), and add a line to the changelog.",
   });
 
   // 10 Stopped by Ash after four minutes.
   const nightly = await send("Priya", "Ash", d2(16, 0), {
     title: "Move the nightly report job onto the queue",
-    done: "The nightly revenue report runs from the jobs queue at 02:00, and no cron entry for it is left.",
+    done: "The nightly revenue report runs from the jobs queue at 02:00, no cron entry for it is left, and Priya has the link to the change.",
+    proofs: ["link"],
     prompt:
-      "In billing, the nightly revenue report still runs from cron on the old box. Move it onto the jobs queue with the same 02:00 schedule, and take the cron entry out.",
+      "In billing, the nightly revenue report still runs from cron on the old box. Move it onto the jobs queue with the same 02:00 schedule, and take the cron entry out. Send me the link to the change.",
   });
   const nightlyRun = await execute("Ash", nightly, {
     where: "billing",
     at: d2(17, 0),
     pretend: figures(240_000),
-    marks: "hold",
+    marks: "[hold] [link: https://git.example.test/shop/billing/compare/nightly-on-queue]",
   });
   await working("Ash", nightlyRun);
   await call(desks.Ash, `/api/runs/${nightlyRun.id}/stop`, { method: "POST", at: d2(17, 4) });
@@ -685,6 +763,10 @@ async function seedAll({ hubUrl, invite, work, desks, pace, times, past }) {
   // 18 Done by hand: a task of Ash's own.
   const hotfix = await send("Ash", "Ash", d2(9, 35), {
     title: "Merge the hotfix for the login redirect",
+    done: "The hotfix is merged into shop-web, and signing in on staging brings you back to the page you came from.",
+    proofs: ["link"],
+    prompt:
+      "Bob has reviewed the hotfix for the login redirect (shop-web, pull request 482). Merge it once its build is green, and check on staging that signing in brings you back to the page you came from.",
   });
   await move(
     "Ash",
@@ -697,10 +779,29 @@ async function seedAll({ hubUrl, invite, work, desks, pace, times, past }) {
     d2(10, 10),
   );
 
-  // Unit S36: a task of Ash's own, removed later that day: In's bin has something to restore.
+  // Unit S36: a task of Ash's own, removed later that day: In's bin has something to restore. The
+  // notes are attached (unit S40).
+  const rough = await upload(
+    "Ash",
+    "cache-rollout-notes.md",
+    [
+      "# Cache rollout, rough notes",
+      "",
+      "- 14:40 staging back, cache on for 10% of carts",
+      "- 13:55 cache's disk full on staging, staging down",
+      "- 11:20 cache on for staging only",
+      "- 16:10 50% of carts, p95 on checkout 1,100 ms (was 1,840)",
+      "- TODO: logs roll over daily now, check on Friday",
+    ],
+    d2(11, 12),
+  );
   const rolloutNotes = await send("Ash", "Ash", d2(11, 15), {
     title: "Tidy my notes on the cache rollout",
     done: "The notes are one page, in the order things happened.",
+    proofs: ["file"],
+    fileIds: [rough],
+    prompt:
+      "My notes on the cache rollout are attached, in the order I wrote them down. Make them one page, in the order things happened, with the times, and hand it back as cache-rollout.md.",
   });
   await move("Ash", rolloutNotes, "withdraw", undefined, d2(16, 5));
 
@@ -708,6 +809,7 @@ async function seedAll({ hubUrl, invite, work, desks, pace, times, past }) {
   const german = await send("Bob", "Ash", d2(9, 20), {
     title: "Translate the onboarding emails to German",
     done: "The four onboarding emails read naturally in German, and the German shop sends them.",
+    proofs: ["github:pr-open"],
     prompt:
       "We open the German shop next month. Translate the four onboarding emails in shop-web/emails into German and add them under de/, so German sign-ups get them.",
   });
@@ -717,6 +819,7 @@ async function seedAll({ hubUrl, invite, work, desks, pace, times, past }) {
   const vat = await send("Priya", "Ash", d2(10, 0), {
     title: "Check the VAT rounding on invoices",
     done: "Every invoice line rounds VAT the way the tax office asks, and a test covers the half-cent cases.",
+    proofs: ["github:pr-open"],
     prompt:
       "A customer says the VAT on their invoice is a cent off. Check how billing rounds VAT on each line and on the total, and fix it if it is wrong.",
   });
@@ -733,6 +836,8 @@ async function seedAll({ hubUrl, invite, work, desks, pace, times, past }) {
     title: "Share last week's checkout load test report",
     done: "Priya has last week's checkout load test report, with p95 and the error rate.",
     proofs: ["file"],
+    prompt:
+      "The payments review is tomorrow and I need last week's checkout load test report. The PDF as it is. Only p95 and the error rate matter.",
   });
   const pdf = await call(desks.Ash, "/api/files?name=load-test-report.pdf", {
     method: "POST",
@@ -753,38 +858,44 @@ async function seedAll({ hubUrl, invite, work, desks, pace, times, past }) {
     d2(10, 52),
   );
 
-  // Two of Ash's that their receivers passed on, for Out's Forwarded: Bob to Mo, then Mo to Priya.
+  // Two of Ash's that their receivers passed on, in Out's Waiting with their way (unit S40): Bob to
+  // Mo, then Mo to Priya.
   const seeds = await send("Ash", "Bob", d2(11, 10), {
     title: "Tidy the staging database seeds",
     done: "The staging seeds load in under a minute, with no customer's real data in them.",
+    proofs: ["github:pr-open"],
     prompt:
       "The staging seeds take ten minutes to load and still hold a few real addresses. Cut them down to what the tests need, and take out anything real.",
   });
   await move("Bob", seeds, "pass", { to: idOf("Mo") }, d2(11, 40));
   await move("Mo", seeds, "pass", { to: idOf("Priya") }, d2(12, 5));
-  // Priya to Mo.
+  // Priya to Mo, who started it (unit S40): In progress beside its way.
   const limits = await send("Ash", "Priya", d2(12, 10), {
     title: "Add rate limits to the public API",
     done: "Every public API route answers 429 past 60 calls a minute from one key, with a Retry-After header.",
+    proofs: ["github:pr-merged"],
     prompt:
       "Someone ran a scraper against the public API last night. Add a limit of 60 calls a minute per key to every public route, answering 429 with a Retry-After header past it.",
   });
   await move("Priya", limits, "pass", { to: idOf("Mo") }, d2(12, 40));
+  await move("Mo", limits, "start", { runPrompt: limits.prompt }, d2(13, 20));
 
   // Out's rows of faces (unit S34): Ash's Waiting holds the cards of seven people (Bob's three,
   // Priya's, and one each for Mo, Cleo, Femi, Jun and Rosa), more than a narrow window shows, so its
   // row moves; Done holds three people's (Bob's, and Priya's and Mo's, each done by hand).
-  const linkOf = (value) => ({
-    kind: "link",
+  /** A link handed back by hand at the hub, of the kind `kind` (Link, or a GitHub pull request). */
+  const linkOf = (value, kind = "link") => ({
+    kind,
     value,
     ok: true,
     ask: "link",
-    label: "Link",
+    label: LABELS[kind],
     checked: true,
   });
   const refunds = await send("Ash", "Priya", d1(16, 30), {
     title: "Export November's refund totals for the accountant",
     done: "The accountant has November's refunds, by day and by payment method, from the billing database.",
+    proofs: ["link"],
     prompt:
       "The accountant asked for November's refund totals before the month is closed. Take them from billing's refunds table, by day and by payment method, and put them where the accountant can open them.",
   });
@@ -800,9 +911,10 @@ async function seedAll({ hubUrl, invite, work, desks, pace, times, past }) {
   );
   const tls = await send("Ash", "Mo", d1(17, 25), {
     title: "Renew the staging TLS certificate",
-    done: "staging.shop-web.example.test serves a certificate valid for at least 60 more days.",
+    done: "staging.shop-web.example.test serves a certificate valid for at least 60 more days, and the renewal job's fix is merged.",
+    proofs: ["github:pr-merged"],
     prompt:
-      "The certificate on staging runs out on Friday and the renewal job failed last time. Renew it, and check the job so it renews by itself next time.",
+      "The certificate on staging runs out on Friday and the renewal job failed last time. Renew it, and fix the job so it renews by itself next time.",
   });
   await move(
     "Mo",
@@ -810,13 +922,14 @@ async function seedAll({ hubUrl, invite, work, desks, pace, times, past }) {
     "done-by-hand",
     {
       summary: "Renewed for 90 days; the renewal job had lost its DNS token, which is back.",
-      artifact: linkOf("https://git.example.test/shop/infra/commit/4e1c9a2"),
+      artifact: linkOf("https://git.example.test/shop/infra/pull/214", "github:pr-merged"),
     },
     d2(8, 55),
   );
   await send("Ash", "Mo", d2(15, 50), {
     title: "Raise the disk alert on feed-service to 85%",
     done: "The disk alert for the feed-service hosts fires at 85% full, and a test alert reached the on-call channel.",
+    proofs: ["github:pr-merged"],
     prompt:
       "The feed-service hosts alert at 70% full, which pages someone every night when the logs roll over. Raise it to 85%, and send a test alert to be sure it still reaches on-call.",
   });
@@ -827,25 +940,40 @@ async function seedAll({ hubUrl, invite, work, desks, pace, times, past }) {
     prompt:
       "The cart page will show a delivery estimate from next week. Write the help centre's page for it: where the estimate comes from, why it can change, and who to ask when a parcel is late.",
   });
+  const blank = await upload("Ash", "order-history-now.png", [], d2(16, 22));
   await send("Ash", "Jun", d2(16, 25), {
     title: "Draw the empty state for the order history page",
     done: "A picture of the order history page with no orders yet, in the light and the dark look, as order-history-empty.png.",
     proofs: ["file"],
+    fileIds: [blank],
     prompt:
-      "A new customer's order history page is a blank table. Draw what it should show instead: a line saying there are no orders yet, and a way back to the shop.",
+      "A new customer's order history page is a blank table (a picture of it now is attached). Draw what it should show instead: a line saying there are no orders yet, and a way back to the shop.",
   });
+  // Unit S40: Out's bin has something to restore: Ash withdrew the gift card's refund when the whole
+  // refund flow went to Femi in one Spot.
+  const giftCard = await send("Ash", "Femi", d2(16, 30), {
+    title: "Try a refund to a gift card on staging",
+    done: "A refund to a gift card was tried on staging, and Ash has the card's balance before and after by email.",
+    proofs: ["email"],
+    prompt:
+      "Refunds to gift cards were broken last month. Try one on staging with a test card, and email me the card's balance before and after.",
+  });
+  await move("Ash", giftCard, "withdraw", undefined, d2(16, 36));
   const refundTest = await send("Ash", "Femi", d2(16, 40), {
     title: "Test the refund flow on staging before Friday's release",
-    done: "Every refund path on the release checklist was tried on staging, with what passed and what did not.",
+    done: "Every refund path on the release checklist was tried on staging, with what passed and what did not, in a file.",
+    proofs: ["file"],
+    review: true,
     prompt:
-      "Friday's release changes how refunds are booked in billing. Go through the refund paths on the release checklist on staging (full, partial, to a gift card) and note what passed and what did not.",
+      "Friday's release changes how refunds are booked in billing. Go through the refund paths on the release checklist on staging (full, partial, to a gift card) and note what passed and what did not. Hand back your notes as a file.",
   });
   await move("Femi", refundTest, "start", { runPrompt: refundTest.prompt }, d2(17, 10));
   await send("Ash", "Rosa", d2(17, 15), {
     title: "Check the words of the new checkout error messages",
-    done: "Each checkout error message says in plain words what went wrong and what to do next.",
+    done: "Each checkout error message says in plain words what went wrong and what to do next, and Ash has the new words by email.",
+    proofs: ["email"],
     prompt:
-      "Billing's checkout has six new error messages, written by developers. Read them as a customer would, and rewrite any that do not say what to do next.",
+      "Billing's checkout has six new error messages, written by developers. Read them as a customer would, and rewrite any that do not say what to do next. Email me the new words; I will put them in.",
   });
 
   // ── This morning ───────────────────────────────────────────────────────────
@@ -859,20 +987,21 @@ async function seedAll({ hubUrl, invite, work, desks, pace, times, past }) {
   await send("Bob", "Ash", after(morning(0), MINUTE), {
     title: "Add a retry to the image upload",
     done: "A failed upload is retried up to three times with a growing wait, and the upload tests pass.",
-    // Bob's desk has not installed GitHub (unit S27): the task carries the kind's label.
+    // GitHub's (unit S27): Bob's desk has it from the start (unit S40) and gives its label.
     proofs: ["github:pr-open"],
-    labels: { "github:pr-open": "Pull request · open" },
     review: true,
     prompt:
       "Uploads to the image store in feed-service fail now and then with a 503, and the seller's photo is lost; this morning's log is attached. Retry a failed upload up to three times, waiting longer each time, and leave every other error as it is.",
     fileIds: [log.id],
   });
-  // 2 No prompt. Ash's agent has done it and handed back its figures: it waits for Ash's own look
-  // (unit S31).
+  // 2 Priya's, brief. Ash's agent has done it and handed back its figures: it waits for Ash's own
+  // look (unit S31).
   const p95 = await send("Priya", "Ash", morning(1), {
     title: "Find out why checkout p95 doubled on Tuesday",
     done: "A short write-up names the cause and includes the query or graph that shows it.",
     proofs: ["file"],
+    prompt:
+      "Checkout p95 doubled on Tuesday afternoon and stayed there. Find out why. Only the checkout path. Hand back the figures by hour.",
   });
   const p95Run = await execute("Ash", p95, {
     where: "feed-service",
@@ -890,40 +1019,62 @@ async function seedAll({ hubUrl, invite, work, desks, pace, times, past }) {
     title: "Reply to Dana about the staging outage",
     done: "Dana has a reply saying what broke on staging, when it was fixed and what changed so it does not happen again.",
     proofs: ["email"],
+    prompt:
+      "Dana asked what happened to staging on Tuesday. Write her a short reply: the cache's disk filled up at 13:55, staging was back at 14:40, and the cache's logs now roll over daily so the disk does not fill again. A few lines, from the ops address.",
   });
   await send("Ash", "Ash", morning(4), {
     title: "Re-run the load test after the cache fix",
-    done: "Today's load test report is attached.",
+    done: "Today's load test report is handed back, with p95 and the error rate next to last week's.",
     proofs: ["file"],
+    // Last week's report, attached (unit S40): the one Ash gave Priya.
+    fileIds: [pdf.id],
     prompt:
-      "The cache fix is merged in feed-service. Run the checkout load test in feed-service/load against staging again, 200 users for 10 minutes as last week, and hand back the new report with p95 and the error rate next to last week's load-test-report.pdf.",
+      "The cache fix is merged in feed-service. Run the checkout load test in feed-service/load against staging again, 200 users for 10 minutes as last week, and hand back the new report with p95 and the error rate next to last week's load-test-report.pdf (attached).",
   });
 
   // 13 Running on Ash's desk: held, started now, so its clock counts from the demo's start.
   const proxy = await send("Bob", "Ash", morning(5), {
     title: "Cut the image proxy's cold start",
-    done: "After a deploy, the image proxy in feed-service answers its first request in under 300 ms.",
+    done: "After a deploy, the image proxy in feed-service answers its first request in under 300 ms, and the times before and after are handed back.",
+    proofs: ["file"],
+    review: true,
     prompt:
-      "After each deploy the image proxy in feed-service takes about 4 seconds to answer its first request, because it loads every resize preset up front. Make the first request fast, lazily or otherwise, and measure before and after.",
+      "After each deploy the image proxy in feed-service takes about 4 seconds to answer its first request, because it loads every resize preset up front. Make the first request fast, lazily or otherwise, and measure before and after. Hand back the times as proxy-cold-start.csv.",
   });
   // 23 Running on Bob's desk, held too.
   const feed = await send("Ash", "Bob", morning(6), {
     title: "Make every /feed route answer within 200 ms",
-    done: "Every /feed route the shop-web home page calls answers within 200 ms at p95 on staging.",
+    done: "Every /feed route the shop-web home page calls answers within 200 ms at p95 on staging, as the staging dashboard shows.",
+    proofs: ["link"],
+    review: true,
     prompt:
-      "The shop-web home page calls every /feed route on load, and some take over a second. Find the slow ones from the shop-web side first (caching, fewer calls) and get each to answer within 200 ms.",
+      "The shop-web home page calls every /feed route on load, and some take over a second. Find the slow ones from the shop-web side first (caching, fewer calls) and get each to answer within 200 ms. Send me the link to the staging dashboard that shows it.",
   });
-  // Bob's desk: one from Ash waiting in New, and one of Bob's own, a title alone.
+  // Bob's desk: one from Ash waiting in New, for Ash's review, and one of Bob's own.
   await send("Ash", "Bob", morning(7), {
     title: "Add a dark mode to the docs site",
     done: "Every page of the docs site follows the reader's dark setting, and code blocks stay readable in it.",
+    proofs: ["github:pr-open"],
+    review: true,
     prompt:
       "The docs site in shop-web/docs is white only, and people reading at night have asked for a dark mode. Follow the system setting, with no switch for now.",
   });
-  await send("Bob", "Bob", morning(8), { title: "Ask Mo for the new staging URL" });
+  await send("Bob", "Bob", morning(8), {
+    title: "Ask Mo for the new staging URL",
+    done: "Mo has been asked by email, and shop-web's staging settings and README have the new URL.",
+    proofs: ["email"],
+    prompt:
+      "Staging moved last week and the old URL answers 404. Email Mo for the new one, then put it in shop-web's .env.staging and the README.",
+  });
 
-  const proxyRun = await execute("Ash", proxy, { where: "feed-service", marks: "hold" });
-  const feedRun = await execute("Bob", feed, { where: "shop-web", marks: "hold" });
+  const proxyRun = await execute("Ash", proxy, {
+    where: "feed-service",
+    marks: "[hold] [file: proxy-cold-start.csv]",
+  });
+  const feedRun = await execute("Bob", feed, {
+    where: "shop-web",
+    marks: "[hold] [link: https://shop-web.example.test/admin/metrics/feed]",
+  });
   await working("Ash", proxyRun);
   await working("Bob", feedRun);
   await reach("Ash", proxyRun, "running");

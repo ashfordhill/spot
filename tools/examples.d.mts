@@ -5,9 +5,9 @@ export type ExampleOptions = {
   hubUrl: string;
   /** The hub's invite code: Priya and Mo join with it. */
   invite: string;
-  /** Ash's desk's address, joined already, with the Tally and GitHub extensions installed. */
+  /** Ash's desk's address, joined already, with GitHub installed and on, as a new desk starts. */
   ash: string;
-  /** Bob's desk's address, joined already. */
+  /** Bob's desk's address, joined already, as Ash's. */
   bob: string;
   /** A folder holding shop-web, billing and feed-service. */
   work: string;
@@ -26,6 +26,6 @@ export function timesOf(now?: Date): {
 export function seedExamples(options: ExampleOptions): Promise<{
   ashRuns: number;
   bobRuns: number;
-  /** The hub tokens of Priya and Mo, who have no desk. */
-  tokens: { Priya: string; Mo: string };
+  /** The hub tokens of everyone with no desk: Priya, Mo and the four teammates. */
+  tokens: Record<string, string>;
 }>;

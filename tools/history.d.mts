@@ -7,6 +7,12 @@ export type HistorySpot = {
   to: string;
   title: string;
   done: string;
+  /** The kind of artifact it needs (unit S40): "file", "link", "email" or one of GitHub's. */
+  needs: string;
+  /** What was handed back for it: an address, an email's line ("who | subject"), a file's name. */
+  handed: string;
+  /** Sent with Review before done, and signed off. */
+  review?: boolean;
   prompt: string;
   desk?: boolean;
   changed?: string;
