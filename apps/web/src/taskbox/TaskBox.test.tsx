@@ -176,7 +176,7 @@ describe("the task box: compose", () => {
 
   it("offers File, Link and Email alone on a new desk; with GitHub's kinds, the two pull-request kinds too (unit S27)", () => {
     const { unmount } = render(<TaskBox use="compose" onClose={() => {}} />);
-    const picker = () => screen.getByRole("group", { name: "Requested artifact" });
+    const picker = () => screen.getByRole("group", { name: "Needs" });
     const offered = () =>
       within(picker())
         .getAllByRole("button")
@@ -339,9 +339,9 @@ describe("the task box: receive", () => {
     expect(screen.getByRole("link", { name: "trace.png" }).getAttribute("target")).toBe("_blank");
     expect(screen.getByText("It passes 50 runs in a row.")).toBeTruthy();
     // The kinds asked for, labelled, as chips (unit S26).
-    const asked = screen.getByText("Requested artifact:").parentElement as HTMLElement;
+    const asked = screen.getByText("Needs:").parentElement as HTMLElement;
     expect([...asked.children].map((child) => child.textContent)).toEqual([
-      "Requested artifact:",
+      "Needs:",
       "Pull request · open",
     ]);
     expect((screen.getByLabelText("Prompt") as HTMLTextAreaElement).value).toBe(
@@ -453,7 +453,7 @@ describe("the task box: a kind this desk does not have (unit S27)", () => {
         labels: { "github:pr-merged": "Pull request · merged" },
       },
     });
-  const requested = () => screen.getByText("Requested artifact:").parentElement as HTMLElement;
+  const requested = () => screen.getByText("Needs:").parentElement as HTMLElement;
   const chipOf = (label: string) =>
     [...requested().querySelectorAll(".chip")].find((chip) => chip.textContent === label);
 
@@ -461,7 +461,7 @@ describe("the task box: a kind this desk does not have (unit S27)", () => {
     fakeDesk({ "GET /api/settings": settings, "GET /api/agents": agents });
     render(<TaskBox use="receive" task={asking()} onClose={() => {}} />);
     const merged = chipOf("Pull request · merged");
-    expect(merged?.className).toBe("chip unknown");
+    expect(merged?.className).toBe("chip kind unknown");
     expect(merged?.getAttribute("title")).toBe("From an extension this desk does not have");
     expect(merged?.querySelector("svg")?.getAttribute("class")).toContain("tabler-icon-puzzle");
     expect(merged?.querySelector(".kind-icon")).toBeNull();
@@ -510,7 +510,7 @@ describe("the task box: a kind this desk does not have (unit S27)", () => {
     });
     const mine = { ...asking(), from: ash.id, to: ash.id };
     render(<TaskBox use="receive" task={mine} onClose={() => {}} />);
-    const picker = screen.getByRole("group", { name: "Requested artifact" });
+    const picker = screen.getByRole("group", { name: "Needs" });
     const line = picker.querySelector(".unknown-line") as HTMLElement;
     expect(line.textContent).toContain("Pull request · merged");
     const install = within(line).getByRole("button", { name: "Install GitHub" });
@@ -527,7 +527,7 @@ describe("the task box: a kind this desk does not have (unit S27)", () => {
     useDesk.setState({ extensions: [github({ installed: true, enabled: false })] });
     fakeDesk({ "GET /api/settings": settings, "GET /api/agents": agents });
     render(<TaskBox use="receive" task={asking()} onClose={() => {}} />);
-    expect(chipOf("Pull request · merged")?.className).toBe("chip unknown");
+    expect(chipOf("Pull request · merged")?.className).toBe("chip kind unknown");
     expect(within(requested()).queryByRole("button", { name: /^Install/ })).toBeNull();
   });
 });

@@ -121,7 +121,7 @@ test("choosing You or Bob in the new-task box moves no field; for You the switch
     box.getByLabel("Title"),
     box.locator(".files"),
     box.getByLabel("The Definition of Done"),
-    box.getByRole("group", { name: "Requested artifact" }),
+    box.getByRole("group", { name: "Needs" }),
     box.getByLabel("Prompt"),
     box.getByRole("switch", { name: "Review before done" }),
     box.getByRole("button", { name: "Send" }),

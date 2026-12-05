@@ -26,6 +26,7 @@ describe("the copies of design/", () => {
     // (the menu has no banner since S32; nothing else that carries Spot's mark changed).
     // Unit S36: Restore, an arrow turning back on itself, on each row of a bin.
     // Unit S35: Prompt metrics, at the menu's foot, a line rising over its base (the mock's i-chart).
+    // Unit S38: the first arrow of a forwarded Spot's way carries the dot at its left (spot-to).
     expect(icons.sort()).toEqual([
       "artifacts.svg",
       "dashboard.svg",
@@ -43,6 +44,7 @@ describe("the copies of design/", () => {
       "spot-out.svg",
       "spot-review.svg",
       "spot-running.svg",
+      "spot-to.svg",
       "spot.svg",
     ]);
     for (const name of icons) {
@@ -84,15 +86,49 @@ describe("tokens.css", () => {
   });
 
   // The dark theme is calm (unit S16b): thin lines, no hard shadow, the new type.
-  it("gives the dark theme thin lines, no hard shadow, Space Grotesk and IBM Plex Sans", () => {
+  it("gives the dark theme thin lines, no hard shadow, Space Grotesk for its titles", () => {
     const dark = block(":root");
     expect(dark).toContain("--edge: 1px;");
     expect(dark).toContain("--drop: none;");
     expect(dark).toContain("--drop-small: none;");
     expect(dark).toContain("--float: 0 16px 48px #00000073;");
     expect(dark).toContain('--font-title: "Space Grotesk Variable"');
-    expect(dark).toContain('--font-body: "IBM Plex Sans"');
-    expect(tokens).not.toMatch(/Lilita|Nunito/);
+    expect(tokens).not.toMatch(/Lilita|Nunito|IBM Plex/);
+  });
+
+  // Unit S38 (the owner's F4): the content in Figtree in both themes; the menu, a screen's large
+  // title and a column's head keep each theme's own title type.
+  it("sets the content in Figtree in both themes, the titles in each theme's own", () => {
+    const dark = block(":root");
+    const light = block(':root[data-theme="light"]');
+    expect(dark).toContain('--font-body: "Figtree Variable", system-ui, sans-serif;');
+    expect(light).toContain('--font-body: "Figtree Variable", system-ui, sans-serif;');
+    expect(light).toContain(
+      '--font-title: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;',
+    );
+  });
+
+  // Unit S38: a column's head is a band of its state's colour (H3); a section's head is darker than
+  // its rows (K1); a kind's icon is drawn in one ink on the square of its colour (C3).
+  it("has the states' colours, the section's head and the ink on a kind, in both themes", () => {
+    const dark = block(":root");
+    const light = block(':root[data-theme="light"]');
+    const both: [string, string, string][] = [
+      ["--state-new", "#92e4d1", "#087970"],
+      ["--state-review", "#9ccdf5", "#2f6fca"],
+      ["--state-forwarded", "#c9bbf7", "#6b5bd6"],
+      ["--state-back", "#f1b8c4", "#c2497a"],
+      ["--state-running", "#93dde4", "#1d8a96"],
+      ["--state-action", "#f08a8f", "#c8323c"],
+      ["--state-done", "#a8e6b4", "#2b8a4e"],
+      ["--state-waiting", "#f1d98c", "#a47a10"],
+      ["--section-head", "#0b0a12", "#e8ecf3"],
+      ["--on-kind", "#15131f", "#ffffff"],
+    ];
+    for (const [name, inDark, inLight] of both) {
+      expect(dark, name).toContain(`${name}: ${inDark};`);
+      expect(light, name).toContain(`${name}: ${inLight};`);
+    }
   });
 });
 

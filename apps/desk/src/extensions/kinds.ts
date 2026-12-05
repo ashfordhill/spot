@@ -48,6 +48,11 @@ export type ArtifactKind = {
   label: string;
   /** A file of the extension (an SVG), served like its other files. */
   icon?: string;
+  /**
+   * Its colour, as a hue alone: 0 to 360. Spot sets the lightness and the strength, the same for
+   * every kind in a theme (unit S38), so no kind is louder than another.
+   */
+  hue?: number;
   /** What is handed back: an address, a file, or a line of text. */
   ask: ArtifactAsk;
   /** The field's dim words. */
@@ -69,6 +74,8 @@ export type Registered = {
   label: string;
   /** Its icon's address, or null. */
   icon: string | null;
+  /** Its hue, 0 to 360, or null when it has none. */
+  hue: number | null;
   ask: ArtifactAsk;
   hint: string;
   report: string;
@@ -143,6 +150,13 @@ export class ArtifactKinds {
     if (kind.icon !== undefined && typeof kind.icon !== "string") {
       throw say("icon is one of the extension's files.");
     }
+    const hue = kind.hue;
+    if (
+      hue !== undefined &&
+      (typeof hue !== "number" || !Number.isFinite(hue) || hue < 0 || hue > 360)
+    ) {
+      throw say("hue is a number from 0 to 360, or left out.");
+    }
     const id = from === "spot" ? kind.id : `${from}:${kind.id}`;
     if (this.kinds.some((one) => one.id === id)) throw say(`${id} is registered already.`);
     const registered: Registered = {
@@ -150,6 +164,7 @@ export class ArtifactKinds {
       from,
       label,
       icon: kind.icon ? icon(kind.icon) : null,
+      hue: hue ?? null,
       ask: kind.ask,
       hint: kind.hint.trim(),
       report,
@@ -183,10 +198,11 @@ export class ArtifactKinds {
 
   /** `GET /api/artifact-kinds`. */
   info(): ArtifactKindInfo[] {
-    return this.kinds.map(({ id, label, icon, ask, hint, from }) => ({
+    return this.kinds.map(({ id, label, icon, hue, ask, hint, from }) => ({
       id,
       label,
       icon,
+      hue,
       ask,
       hint,
       from,

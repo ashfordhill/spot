@@ -1,5 +1,6 @@
 import { spot } from "/spot-client.js";
 import { binBox, binButton, countBin } from "./bin.js";
+import { dayAndTime, timeOfDay } from "./clock.js";
 import { composer } from "./reply.js";
 import { safeBody } from "./safe.js";
 
@@ -131,17 +132,6 @@ const iconButton = (name, words, on, extra = {}) =>
     icon(name),
   );
 
-/** "Dec 4, 2026, 2:05 PM": Spot's form for a time on record. */
-function when(iso) {
-  return new Date(iso).toLocaleString("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  });
-}
-
 /** How long ago: "just now", "5 min ago", "3 h ago", "2 d ago". */
 export function ago(iso, now = Date.now()) {
   const minutes = Math.floor((now - Date.parse(iso)) / 60_000);
@@ -152,7 +142,8 @@ export function ago(iso, now = Date.now()) {
   return `${Math.floor(hours / 24)} d ago`;
 }
 
-const time = (iso) => el("time", { datetime: iso, title: when(iso), text: ago(iso) });
+/** "3 h ago", its whole time in its title: "12/04/2026 14:05". */
+const time = (iso) => el("time", { datetime: iso, title: dayAndTime(iso, true), text: ago(iso) });
 
 /** A face: the picture GitHub has (through the extension), else the login's first letter. */
 function face(person, size = "small") {
@@ -216,7 +207,7 @@ const drawBinButton = () => countBin(theBin, ui.feed?.bin?.length ?? 0);
 
 function openBin() {
   if (ui.bin) return;
-  ui.bin = binBox({ lines: ui.feed?.bin ?? [], onClose: closeBin, mark, icon, ago, when });
+  ui.bin = binBox({ lines: ui.feed?.bin ?? [], onClose: closeBin, mark, icon, ago });
 }
 
 function closeBin() {
@@ -347,7 +338,7 @@ function drawTrouble() {
   if (!show) return;
   line.textContent =
     trouble.kind === "limit"
-      ? `GitHub's limit is reached. Trying again at ${new Date(trouble.until).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}.`
+      ? `GitHub's limit is reached. Trying again at ${timeOfDay(trouble.until)}.`
       : "GitHub did not answer. Trying again in a minute.";
 }
 

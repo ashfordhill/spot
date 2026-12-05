@@ -2,7 +2,7 @@ import { type Browser, expect, type Locator, type Page } from "@playwright/test"
 
 /*
  * What the specs share: a page for each desk, writing a task from the menu, the counts in the menu
- * (In's and the Dashboard's) and a card's state tile.
+ * (In's and the Dashboard's), the state tile of a run's bar or a square, and a card's chips.
  */
 
 export const open = async (browser: Browser, url: string) => {
@@ -22,8 +22,17 @@ export const go = (page: Page, name: string) => menuLink(page, name).click();
 /** The count chip on a menu item: In's (New) and the Dashboard's (Needs action), none at zero. */
 export const countOn = (page: Page, tile: string) => menuLink(page, tile).locator(".count");
 
-/** A row's or card's state tile (unit S26: its state's name is its label). */
+/**
+ * The state tile of a run's bar, or of a Thumbnails square (unit S26: its state's name is its
+ * label). A card or a row has none since unit S38: its lane's or group's head says the state.
+ */
 export const tileOf = (where: Locator) => where.locator(".state").first();
+
+/**
+ * A card's chips, under its title (unit S38): what its tile said where its lane does not say it
+ * ("In progress" on Out; why it needs action on the Dashboard, "Review" then its files).
+ */
+export const chipsOf = (where: Locator) => where.locator(".chips .chip");
 
 type Listed = { id: string; installed: boolean };
 
@@ -113,8 +122,8 @@ export const card = (page: Page, title: string) =>
 const whole = (text: string) => new RegExp(`^${text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`);
 
 /**
- * A row or card by its whole title, all of it: its tile, title, chips and face (unit S31: a card
- * on the Dashboard and Out is a frame whose open button is `card`; a row of In is the button).
+ * A row or card by its whole title, all of it: its title, chips and face (unit S31: a card on the
+ * Dashboard and Out is a frame whose open button is `card`; a row of In is the button).
  */
 export const cardOf = (where: Page | Locator, title: string) => {
   const page = "page" in where ? where.page() : where;

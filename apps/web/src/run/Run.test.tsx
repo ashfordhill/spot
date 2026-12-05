@@ -154,7 +154,7 @@ describe("a run", () => {
     expect(screen.queryByRole("img", { name: /^Cost/ })).toBeNull();
   });
 
-  it("has a row for each artifact asked for: yellow while missing, mint when met, a met one opening", async () => {
+  it("has a row for each artifact asked for: its kind's chip, neutral (unit S38), its state in a word, a met one opening", async () => {
     withGithubKinds();
     const proofs = [
       {
@@ -178,8 +178,8 @@ describe("a run", () => {
     ]);
     expect(rows.map((row) => row.lastElementChild?.textContent)).toEqual(["missing", "met"]);
     expect(rows.map((row) => row.querySelector(".chip")?.className)).toEqual([
-      "chip yellow",
-      "chip mint press",
+      "chip kind",
+      "chip kind press",
     ]);
     const met = rows[1]?.querySelector("a.chip");
     expect(rows[0]?.querySelector("a")).toBeNull();
@@ -216,7 +216,7 @@ describe("a run", () => {
     });
     const rows = () => [...document.querySelectorAll(".side .proofrow")];
     const merged = rows()[0]?.querySelector(".chip");
-    expect(merged?.className).toBe("chip unknown");
+    expect(merged?.className).toBe("chip kind unknown");
     expect(merged?.textContent).toBe("Pull request · merged");
     expect(merged?.getAttribute("title")).toBe("From an extension this desk does not have");
     expect(merged?.querySelector("svg")?.getAttribute("class")).toContain("tabler-icon-puzzle");
@@ -239,7 +239,7 @@ describe("a run", () => {
     // Once the desk's kinds have it: drawn as any kind, missing, and nothing to install.
     act(() => withGithubKinds());
     const now = rows()[0]?.querySelector(".chip");
-    expect(now?.className).toBe("chip yellow");
+    expect(now?.className).toBe("chip kind");
     expect(now?.querySelector(".kind-icon")?.getAttribute("style")).toContain(
       "/extensions/github/github.svg",
     );
@@ -438,20 +438,20 @@ describe("Under review, and what the task asks for (unit S31)", () => {
     expect(document.querySelector(".bar .sender .by")).toBeNull();
   });
 
-  it("ends The Definition of Done with Requested artifact: and the chips of what the task asks for", () => {
+  it("ends The Definition of Done with Needs: and the chips of what the task asks for", () => {
     withGithubKinds();
     show({ state: "running" });
     const card = doneCard();
     const row = card.lastElementChild as HTMLElement;
     expect(row.className).toBe("artifacts-row");
-    expect(row.querySelector(".artifacts-label")?.textContent).toBe("Requested artifact:");
+    expect(row.querySelector(".artifacts-label")?.textContent).toBe("Needs:");
     expect([...row.querySelectorAll(".chip")].map((chip) => chip.textContent)).toEqual([
       "Pull request · merged",
       "Link",
     ]);
   });
 
-  it("has no Requested artifact: when the task asks for none", () => {
+  it("has no Needs: when the task asks for none", () => {
     show({ state: "running" });
     act(() =>
       useDesk.setState({
@@ -459,7 +459,7 @@ describe("Under review, and what the task asks for (unit S31)", () => {
       }),
     );
     expect(doneCard().querySelector(".artifacts-row")).toBeNull();
-    expect(screen.queryByText("Requested artifact:")).toBeNull();
+    expect(screen.queryByText("Needs:")).toBeNull();
   });
 });
 
@@ -500,7 +500,15 @@ describe("my own look at what my agent made (unit S31)", () => {
       "/api/files/file-8",
     ]);
     expect(chips.every((chip) => chip.getAttribute("target") === "_blank")).toBe(true);
-    expect(chips.map((chip) => chip.className)).toEqual(["chip file press", "chip file press"]);
+    // File's chips (unit S38): its mark on File's colour.
+    expect(chips.map((chip) => chip.className)).toEqual([
+      "chip kind file press",
+      "chip kind file press",
+    ]);
+    expect(chips.map((chip) => chip.querySelector(".kind-square")?.getAttribute("style"))).toEqual([
+      "--hue: 262;",
+      "--hue: 262;",
+    ]);
     expect(section.querySelector(".kept")?.textContent).toBe("Kept under Artifacts.");
   });
 

@@ -715,6 +715,19 @@ describe("writing to GitHub (unit S29)", () => {
     expect(world.made.sent).toEqual([]);
   });
 
+  it("at GitHub's limit, says when to try again on the 24-hour clock (unit S38)", async () => {
+    const { service, world } = await connected();
+    world.mode = "limit";
+    // 16:10 where the test runs: the time is said in the viewer's own time zone.
+    world.reset = new Date(2026, 11, 5, 16, 10).getTime();
+    const limit = await refusalOf(service.reply("talk:I_feed_7", "On it."));
+    expect([limit.statusCode, limit.message]).toEqual([
+      429,
+      "GitHub's limit is reached. Try again at 16:10.",
+    ]);
+    expect(world.made.sent).toEqual([]);
+  });
+
   it("says why nothing can be written in the locked conversation, and sends nothing there", async () => {
     const { service, world } = await connected();
     const locked = item(service, "talk:I_billing_22");

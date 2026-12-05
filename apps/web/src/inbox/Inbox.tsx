@@ -14,12 +14,12 @@ import {
   type Task,
   type TodoItem,
 } from "@spot/core";
-import { IconChevronRight } from "@tabler/icons-react";
+import { IconChevronDown } from "@tabler/icons-react";
 import { type DragEvent, type ReactNode, useMemo, useState } from "react";
 import { api } from "../api.ts";
 import { HandledBox } from "../dashboard/HandledBox.tsx";
-import { SpotBack, SpotForward } from "../icons/index.tsx";
 import { when } from "../parts/ago.ts";
+import { Band } from "../parts/Band.tsx";
 import { Bar } from "../parts/Bar.tsx";
 import { Face, Who, you } from "../parts/Face.tsx";
 import { I } from "../parts/Icon.tsx";
@@ -27,39 +27,41 @@ import { FaceAt, WayFaces } from "../parts/Lanes.tsx";
 import { passTargets, usePeople } from "../parts/Passed.tsx";
 import { HandedBack, Requested } from "../parts/Proofs.tsx";
 import { Slip } from "../parts/Slip.tsx";
-import { StateIcon, Tile } from "../parts/StateTile.tsx";
+import { StateIcon } from "../parts/StateTile.tsx";
 import { BinBox, BinButton } from "../sent/Bin.tsx";
 import { useDesk, usePerson, useTodo } from "../store.ts";
 import { TaskBox } from "../taskbox/TaskBox.tsx";
 
 /*
  * In (design section 8; unit S31, once "Inbox"): what others sent me, and my records of what I
- * passed on or sent back. The bar with "In" and the number of things in "New"; then two columns
- * side by side (one under the other when the window is narrow: New, then Forwarded, then Sent
- * back):
- *   New (left)     what waits for me (the todo set's groups, `newGroups` in @spot/core), each with
- *                  a small head (its state's icon, its name, its count), only when it holds
- *                  something, oldest first:
- *     Sent to you        a task sent straight to me: the New tile.
- *     Forwarded to you   a task passed to me: the Forwarded tile; the row says "via" and whom.
- *     Sent back to you   a task I sent that came back: the Sent back tile. Opens the box to revise it.
- *     To review          work done on a task I sent, for my sign-off: the Review tile, "Handed back:"
- *                        and its artifacts' chips. Opens the review box.
- *                  A row: the tile, the title, the artifacts asked for ("Requested artifact:" and a
- *                  chip for each) and no line of text; at the right the sender's face and name
- *                  (and "via" and whom), the day and time it reached me ("Dec 3, 2:05 PM"); the
- *                  chevron. With nothing in it, "Nothing new."
- *   Forwarded      what I passed on (the desk's records), newest first: the Forwarded tile, the
- *   (right)        title, the way in faces: its sender → me ⤳ the one I passed it to. No chip, no
- *                  status. Pressing it opens the record's small box. "Nothing forwarded."
- *   Sent back      what I sent back, newest first: the Sent back tile, the title, the face of the
- *   (right)        one I sent it back to. Pressing it opens its small box, with my reason. "Nothing
- *                  sent back."
+ * passed on or sent back. The bar with "In" (unit S38: no number beside it, the menu has it); then
+ * two columns side by side (one under the other when the window is narrow: New, then Forwarded,
+ * then Sent back), each headed by a band in its state's colour with its icon, its name and its
+ * count (parts/Band.tsx, unit S38). No row has a tile: the head and the group's head carry it.
+ *   New (left)     what waits for me (the todo set's groups, `newGroups` in @spot/core), each a
+ *                  section that folds under its own head (the chevron, its state's icon, its name,
+ *                  its count; darker than its rows, unit S38), only when it holds something, oldest
+ *                  first:
+ *     Sent to you        a task sent straight to me.
+ *     Forwarded to you   a task passed to me; the row says "via" and whom before its time.
+ *     Sent back to you   a task I sent that came back. Opens the box to revise it.
+ *     To review          work done on a task I sent, for my sign-off: "Handed back:" and its
+ *                        artifacts' chips. Opens the review box.
+ *                  A row, in two lines (unit S38): the title, and at the right the sender's face and
+ *                  name; under it "Needs:" and a chip for each kind it asks for (or "Handed back:"
+ *                  and its chips), and at the right, level with the last line of chips, the day and
+ *                  time it reached me ("12/05 16:10"; "via Priya · " before it on one forwarded to
+ *                  me). No line of text. With nothing in it, "Nothing new."
+ *   Forwarded      what I passed on (the desk's records), newest first: the title, the way in
+ *   (right)        faces: its sender → me ⤳ the one I passed it to. No chip, no status. Pressing it
+ *                  opens the record's small box. "Nothing forwarded."
+ *   Sent back      what I sent back, newest first: the title, the face of the one I sent it back
+ *   (right)        to. Pressing it opens its small box, with my reason. "Nothing sent back."
  * A record goes from its list when its task comes back to me.
  *
- * The bar has, after "In" and its count, the bin (unit S36): the Spots of my own that I removed,
- * in no group. Its box, "Removed", is Out's bin's: each row opens the Spot to read, and Restore
- * puts it back in "New", under "Sent to you".
+ * The bar has, after "In", the bin (unit S36): the Spots of my own that I removed, in no group. Its
+ * box, "Removed", is Out's bin's: each row opens the Spot to read, and Restore puts it back in
+ * "New", under "Sent to you".
  *
  * Passing it on (unit S13): a row sent or forwarded to me can be picked up with the mouse. While it
  * is dragged the bar says "pass to" and shows the faces of everyone who may get it; dropping it on
@@ -72,30 +74,18 @@ const DRAGGED = "application/x-spot-task";
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
-/** At a row's right: the person (and "via" and whom), the day and time; then the chevron. */
-function Tail({
-  person,
-  at,
-  label,
-  children,
-}: {
-  person: Person | null;
-  at: string;
-  /** What the time is: when it reached me. */
-  label: string;
-  children?: ReactNode;
-}) {
+/**
+ * At the right of a row's second line, at its lower right corner: the day and time it reached me
+ * (unit S38: "12/05 16:10", small and dim), with "via Priya · " before it on a Spot forwarded to me.
+ */
+function When({ at, label, children }: { at: string; label: string; children?: ReactNode }) {
   return (
-    <>
-      <span className="row-end">
-        <Who person={person} />
-        {children}
-        <time className="ago" dateTime={at} title={`${label} ${when(at)}`}>
-          {when(at)}
-        </time>
-      </span>
-      <I of={IconChevronRight} className="row-arrow" />
-    </>
+    <span className="row-when">
+      {children}
+      <time className="ago" dateTime={at} title={`${label} ${when(at)}`}>
+        {when(at)}
+      </time>
+    </span>
   );
 }
 
@@ -112,16 +102,24 @@ function ViaWords({ via }: { via: string[] }) {
     ) || "someone";
   const words = `via ${via.map(name).join(", ")}`;
   return (
-    <span className="via-words" title={words}>
-      {words}
-    </span>
+    <>
+      <span className="via-words" title={words}>
+        {words}
+      </span>
+      <span className="sep" aria-hidden="true">
+        {" · "}
+      </span>
+    </>
   );
 }
 
-/** A row's title and, under it, its chips when it has any. No line of text (unit S31). */
-function Lines({ title, children }: { title: string; children?: ReactNode }) {
+/**
+ * A row's first line: the title, and at the right what goes there (the person, or the way in
+ * faces). No tile (unit S38), no line of text (unit S31).
+ */
+function First({ title, children }: { title: string; children?: ReactNode }) {
   return (
-    <span className="lines">
+    <span className="r1">
       <span className="title" title={title}>
         {title}
       </span>
@@ -162,18 +160,16 @@ function NewRow({ item, onOpen, onLift, onDrop, lifted }: RowProps) {
       onDragStart={onLift ? lift : undefined}
       onDragEnd={onDrop}
     >
-      <Tile kind={GROUP_TILES[item.group]} />
-      <Lines title={task.title}>
+      <First title={task.title}>
+        <Who person={person} />
+      </First>
+      <span className="r2">
         {fresh && <Requested done={task.done} />}
         {item.group === "review" && <HandedBack proofs={task.result?.proofs ?? []} />}
-      </Lines>
-      <Tail
-        person={person}
-        at={item.since}
-        label={item.group === "sent-back" ? "Sent back" : "Received"}
-      >
-        {item.group === "forwarded" && <ViaWords via={task.via} />}
-      </Tail>
+        <When at={item.since} label={item.group === "sent-back" ? "Sent back" : "Received"}>
+          {item.group === "forwarded" && <ViaWords via={task.via} />}
+        </When>
+      </span>
     </button>
   );
 }
@@ -198,9 +194,9 @@ function ForwardedRow({ record, onOpen }: { record: Handled; onOpen: () => void 
       data-task={record.taskId}
       onClick={onOpen}
     >
-      <Tile kind="forwarded" />
-      <Lines title={record.title} />
-      <WayFaces way={{ people: [from ?? null, mine ?? null, to ?? null], words: way.words }} />
+      <First title={record.title}>
+        <WayFaces way={{ people: [from ?? null, mine ?? null, to ?? null], words: way.words }} />
+      </First>
     </button>
   );
 }
@@ -215,22 +211,75 @@ function SentBackRow({ record, onOpen }: { record: Handled; onOpen: () => void }
       data-task={record.taskId}
       onClick={onOpen}
     >
-      <Tile kind="sent-back" />
-      <Lines title={record.title} />
-      {person ? <FaceAt person={person} /> : <span />}
+      <First title={record.title}>{person && <FaceAt person={person} />}</First>
     </button>
   );
 }
 
-/** A group's small head: its state's icon, its name, its count. */
-function GroupHead({ item, name, count }: { item: TodoItem; name: string; count: number }) {
+/**
+ * A group's small head (unit S38: a section that folds, its head darker than its rows): the
+ * chevron, its state's icon, its name, its count. Pressed, it folds the group away or opens it
+ * again; folded is remembered in this browser.
+ */
+function GroupHead({
+  item,
+  name,
+  count,
+  shut,
+  onFold,
+}: {
+  item: TodoItem;
+  name: string;
+  count: number;
+  shut: boolean;
+  onFold: () => void;
+}) {
   return (
-    <h3 className="queue-head">
-      <StateIcon kind={GROUP_TILES[item.group]} />
-      <span>{name}</span>
-      <span className="count">{count}</span>
+    <h3 className="queue-fold">
+      <button
+        type="button"
+        className="queue-head press"
+        aria-expanded={!shut}
+        title={shut ? `Unfold ${name}` : `Fold ${name}`}
+        onClick={onFold}
+      >
+        <I of={IconChevronDown} className="chevron" />
+        <StateIcon kind={GROUP_TILES[item.group]} />
+        <span>{name}</span>
+        <span className="count">{count}</span>
+      </button>
     </h3>
   );
+}
+
+/** Where In's folded groups are kept, in this browser: their keys, as a list. */
+export const FOLDED = "spot.in.folded";
+
+function keptFolds(): Set<string> {
+  try {
+    const kept: unknown = JSON.parse(localStorage.getItem(FOLDED) ?? "[]");
+    return new Set(Array.isArray(kept) ? kept.filter((one) => typeof one === "string") : []);
+  } catch {
+    return new Set();
+  }
+}
+
+/** The groups folded away, kept in this browser; and one press to fold or unfold a group. */
+function useFolds(): [Set<string>, (group: string) => void] {
+  const [folded, setFolded] = useState(keptFolds);
+  const fold = (group: string) =>
+    setFolded((now) => {
+      const next = new Set(now);
+      if (next.has(group)) next.delete(group);
+      else next.add(group);
+      try {
+        localStorage.setItem(FOLDED, JSON.stringify([...next]));
+      } catch {
+        // Folded for now, then.
+      }
+      return next;
+    });
+  return [folded, fold];
 }
 
 type PassToProps = {
@@ -301,7 +350,8 @@ function PassTo({ people, over, onOver, onPass }: PassToProps) {
   );
 }
 
-const RECORD_ICONS = { forwarded: SpotForward, "sent-back": SpotBack } as const;
+/** The state of each list of records, for its band. */
+const RECORD_STATES = { forwarded: "forwarded", "sent-back": "back" } as const;
 
 export function Inbox() {
   const set = useTodo();
@@ -316,6 +366,7 @@ export function Inbox() {
   // In's bin (unit S36): open or not, and the Spot opened from it to read.
   const [binOpen, setBinOpen] = useState(false);
   const [binnedId, setBinnedId] = useState<string | null>(null);
+  const [folded, fold] = useFolds();
   const [dragged, setDragged] = useState<Task | null>(null);
   const [over, setOver] = useState<string | null>(null);
   // Rows on their way to someone else: gone from here at once, back if the hub says no.
@@ -404,16 +455,7 @@ export function Inbox() {
       <Bar
         name="In"
         description="What others sent you."
-        badge={
-          <>
-            {count > 0 && (
-              <span className="pill" title={`${count} new`}>
-                {count}
-              </span>
-            )}
-            <BinButton kind="removed" count={bin.length} onOpen={() => setBinOpen(true)} />
-          </>
-        }
+        badge={<BinButton kind="removed" count={bin.length} onOpen={() => setBinOpen(true)} />}
         after={
           still &&
           targets.length > 0 && (
@@ -434,34 +476,40 @@ export function Inbox() {
         {refused && <Slip>{refused}</Slip>}
         <div className="inbox-columns">
           <section className="task-queue" aria-label="New">
-            <h2 className="queue-title">
-              <span>New</span>
-              <span className="count">{count}</span>
-            </h2>
-            {groups.map((group) => (
-              <section key={group.group} className="queue-group" aria-label={group.name}>
-                <GroupHead
-                  item={group.items[0] as TodoItem}
-                  name={group.name}
-                  count={group.items.length}
-                />
-                {group.items.map(row)}
-              </section>
-            ))}
+            <Band state="new" name="New" count={count} className="queue-title" />
+            {groups.map((group) => {
+              const shut = folded.has(group.group);
+              return (
+                <section
+                  key={group.group}
+                  className={shut ? "queue-group shut" : "queue-group"}
+                  aria-label={group.name}
+                >
+                  <GroupHead
+                    item={group.items[0] as TodoItem}
+                    name={group.name}
+                    count={group.items.length}
+                    shut={shut}
+                    onFold={() => fold(group.group)}
+                  />
+                  {!shut && group.items.map(row)}
+                </section>
+              );
+            })}
             {count === 0 && <p className="queue-none">{NOTHING_NEW}</p>}
           </section>
           <div className="records">
             {RECORD_LISTS.map((list, at) => {
               const items = lists[at]?.items ?? [];
-              const Icon = RECORD_ICONS[list.what];
               return (
                 <section key={list.what} className="task-queue" aria-label={list.name}>
-                  <h2 className="queue-title">
-                    <Icon className="i" />
-                    <span>{list.name}</span>
-                    <span className="count">{items.length}</span>
-                    <span className="line">{list.line}</span>
-                  </h2>
+                  <Band
+                    state={RECORD_STATES[list.what]}
+                    name={list.name}
+                    count={items.length}
+                    note={list.line}
+                    className="queue-title"
+                  />
                   {items.map((one) =>
                     one.what === "forwarded" ? (
                       <ForwardedRow

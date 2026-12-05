@@ -111,6 +111,17 @@ input[type="checkbox"] {
   border-color: var(--line);
   color: var(--accent);
 }
+/* The head's three buttons, the bin, Refresh and Settings (unit S38): 28px squares, 15px icons,
+   as the bins on In's and Out's bars. */
+.tools :is(.sq, .bin) {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+}
+.tools .sq .i {
+  width: 15px;
+  height: 15px;
+}
 
 /* A quiet button: words alone (and an icon before them), no fill until the mouse is over it. */
 .quiet {
@@ -234,8 +245,7 @@ input[type="checkbox"] {
 .connect h2,
 .settings h2 {
   margin: 0;
-  font: 650 20px / 1.25 var(--font-title);
-  letter-spacing: -0.01em;
+  font: 600 17px / 1.3 var(--font-body);
 }
 .ways {
   display: flex;
@@ -270,7 +280,7 @@ input[type="checkbox"] {
 .way h3,
 .part h3 {
   margin: 0;
-  font: 650 15px / 1.35 var(--font-title);
+  font: 600 15px / 1.35 var(--font-body);
 }
 .acts,
 .field-row,
@@ -480,20 +490,31 @@ input[type="checkbox"] {
   border-radius: 12px;
   box-shadow: var(--drop-small);
 }
+/* A column's head (unit S38): plain, as In's heads were, its name in the title type at the size of
+   In's bands, its count in a neutral pill. No state's colour: a comment is not a Spot's state. */
 .queue-title {
   margin: 0;
   display: flex;
   align-items: center;
-  gap: 8px;
-  min-height: 44px;
+  gap: 10px;
+  min-height: 52px;
   padding: 0 14px;
   background: var(--well);
-  font: 650 15px var(--font-title);
+  font: 600 16px var(--font-title);
   letter-spacing: -0.01em;
 }
 .queue-title .count {
-  color: var(--text-dim);
-  font: 500 13px var(--font-body);
+  min-width: 24px;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--paper);
+  border: 1px solid var(--line-dim);
+  box-sizing: border-box;
+  display: inline-grid;
+  place-items: center;
+  color: var(--text);
+  font: 600 12px / 1 var(--font-body);
   letter-spacing: 0;
 }
 .none {
@@ -505,7 +526,9 @@ input[type="checkbox"] {
   font: 450 13px / 1.4 var(--font-body);
 }
 
-/* A group: its head folds it (a chevron, its name, its count). */
+/* A group: its head folds it (a chevron, its name, its count). A section's head (unit S38, the
+   owner's K1): darker than its rows (--section-head), its words in dim small capitals; the rows
+   under it on the panel. */
 .group-head {
   width: 100%;
   min-height: 34px;
@@ -514,10 +537,11 @@ input[type="checkbox"] {
   display: flex;
   align-items: center;
   gap: 8px;
+  background: var(--section-head);
   color: var(--text-dim);
-  font: 650 11px var(--font-body);
+  font: 600 11px var(--font-body);
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.07em;
   box-sizing: border-box;
 }
 .group-head:hover {
@@ -573,7 +597,7 @@ input[type="checkbox"] {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font: 650 15px / 1.35 var(--font-title);
+  font: 400 14px / 1.4 var(--font-body);
 }
 .title::after {
   content: "";
@@ -629,11 +653,12 @@ input[type="checkbox"] {
   color: var(--text-dim);
   font: 600 11px / 16px var(--font-body);
 }
+/* A person's name beside their face (unit S38): 12px at 500, as on Spot's own rows. */
 .by {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  font-weight: 600;
+  font: 500 12px var(--font-body);
   color: var(--text);
 }
 .end {
@@ -736,7 +761,7 @@ input[type="checkbox"] {
 }
 .who .login {
   color: var(--text);
-  font-weight: 650;
+  font-weight: 500;
 }
 
 /* The foot of an open conversation (unit S29, view/reply.js): the field, then a row with "@" at its
@@ -908,7 +933,7 @@ input[type="checkbox"] {
 }
 .body :is(h1, h2, h3, h4, h5, h6) {
   margin: 0 0 8px;
-  font: 650 15px / 1.35 var(--font-title);
+  font: 600 15px / 1.35 var(--font-body);
 }
 
 /* A review request: one row, the title a link to GitHub. */
@@ -947,13 +972,12 @@ input[type="checkbox"] {
  * a shade, a line for each conversation put away, newest first. A line is read, not pressed. */
 .bin {
   flex: none;
-  height: 32px;
-  min-width: 32px;
-  padding: 0 7px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
+  position: relative;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  display: inline-grid;
+  place-items: center;
   border: 1px solid var(--line-dim);
   border-radius: 8px;
   background: transparent;
@@ -968,11 +992,14 @@ input[type="checkbox"] {
   color: var(--text);
 }
 .bin .i {
-  width: 17px;
-  height: 17px;
+  width: 15px;
+  height: 15px;
 }
 .bin .count {
-  font: 600 12px / 1 var(--font-body);
+  position: absolute;
+  top: -7px;
+  right: -6px;
+  font: 600 10px / 1 var(--font-body);
   font-variant-numeric: tabular-nums;
 }
 
@@ -1011,7 +1038,7 @@ input[type="checkbox"] {
   flex: 1 1 auto;
   min-width: 0;
   margin: 0;
-  font: 650 22px / 1.1 var(--font-title);
+  font: 600 22px / 1.1 var(--font-body);
 }
 .box .middle {
   flex: 0 1 auto;
@@ -1096,17 +1123,17 @@ input[type="checkbox"] {
   line-height: 34.5px;
   letter-spacing: -0.01em;
 }
-[data-theme="dark"] :is(.queue-title, .title, .way h3, .part h3, .connect h2, .settings h2) {
+[data-theme="dark"] :is(.queue-title, .way h3, .part h3, .connect h2, .settings h2) {
   font-weight: 600;
 }
 [data-theme="dark"] :is(.dim, .none, .trouble, .body, .made-up, .field) {
   font-weight: 400;
 }
 [data-theme="dark"] .queue {
-  --card: var(--well);
+  --card: var(--panel);
 }
 [data-theme="dark"] .queue-title {
-  background: var(--panel);
+  background: var(--well);
 }
 [data-theme="dark"] :is(.sq, .quiet, .go, .choice, .way-icon, .done, .mention) {
   border-radius: var(--r-tile);
@@ -1117,7 +1144,6 @@ input[type="checkbox"] {
 }
 [data-theme="dark"] .box .top h2 {
   font-weight: 600;
-  letter-spacing: -0.01em;
 }
 [data-theme="dark"] :is(.box .none, .binned time) {
   font-weight: 400;

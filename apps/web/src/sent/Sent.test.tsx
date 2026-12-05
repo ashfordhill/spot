@@ -129,6 +129,21 @@ describe("Out (unit S31)", () => {
       "Forwarded0",
       "Done0",
     ]);
+    // Each head a band of its state (unit S38): the state's icon, its name, its count in a pill; no
+    // dot, no note.
+    const heads = [...document.querySelectorAll(".lane > .band")];
+    expect(heads.map((head) => head.className)).toEqual([
+      "band waiting head",
+      "band forwarded head",
+      "band done head",
+    ]);
+    expect(
+      heads.map((head) => [...head.children].map((child) => child.getAttribute("class"))),
+    ).toEqual([
+      ["i spot-awaiting", "name", "count"],
+      ["i spot-forward", "name", "count"],
+      ["i spot-done", "name", "count"],
+    ]);
     expect(document.body.textContent).not.toMatch(/Todo|Paused|Sent|Running/);
   });
 
@@ -183,7 +198,8 @@ describe("Out (unit S31)", () => {
     fireEvent.click(screen.getByRole("button", { name: "List" }));
     const row = cardOf("Audit the bucket rules");
     expect(row.className).toBe("card sticker strip");
-    // The tile, the title, no chips, the face: no cost, no time.
+    // The title, no chips, the face: no tile (unit S38), no cost, no time.
+    expect(row.querySelector(".state")).toBeNull();
     expect(row.querySelector(".chips")?.textContent).toBe("");
     expect(row.querySelector(".end")?.textContent).toBe("");
     expect(row.querySelector(".end .face-at")?.getAttribute("aria-label")).toBe("Bob");
@@ -211,32 +227,31 @@ describe("Out (unit S31)", () => {
   });
 });
 
-describe("a card in Waiting (unit S31: one thing about their work, by its tile)", () => {
+describe("a card in Waiting (unit S31: one thing about their work; unit S38: by a chip, no tile)", () => {
   beforeEach(() => {
     resetDesk(ash);
     localStorage.clear();
   });
 
-  it("not started: the hourglass; nothing else but the title and their face", () => {
+  it("not started: nothing but the title and their face (the lane's head has the hourglass)", () => {
     act(() => useDesk.setState({ sent: [mine("Waits")] }));
     render(<Sent />);
-    const card = cardOf("Waits", screen.getByRole("region", { name: "Waiting" }));
-    const tile = card.querySelector(".state") as HTMLElement;
-    expect(tile.className).toBe("state awaiting");
-    expect(tile.getAttribute("aria-label")).toBe("Awaiting");
-    // The hourglass, the dot the sand still at the top (unit S32).
-    expect(tile.querySelector("svg")?.getAttribute("class")).toBe("i spot-awaiting");
+    const lane = screen.getByRole("region", { name: "Waiting" });
+    const card = cardOf("Waits", lane);
+    expect(card.querySelector(".state")).toBeNull();
+    // The hourglass, the dot the sand still at the top (unit S32), on the lane's head (unit S38).
+    expect(lane.querySelector(".band svg")?.getAttribute("class")).toBe("i spot-awaiting");
     expect([...card.children].map((child) => child.className)).toEqual([
       "open press",
-      "state awaiting",
       "lines",
       "face-at",
     ]);
+    expect(card.querySelector(".chips")).toBeNull();
     expect(card.querySelector(".face-at")?.getAttribute("aria-label")).toBe("Bob");
     expect(card.textContent).toBe("Waits");
   });
 
-  it("started, whatever its run does: the Running tile, named In progress; no clock, no stop, no failure, no look, no changes asked for", () => {
+  it("started, whatever its run does: the chip In progress (unit S38); no clock, no stop, no failure, no look, no changes asked for", () => {
     const returned = {
       at: "2026-12-03T12:10:00.000Z",
       by: ash.id,
@@ -269,16 +284,15 @@ describe("a card in Waiting (unit S31: one thing about their work, by its tile)"
     expect(titlesIn(lane)).toEqual(started.map((one) => one.title));
     for (const one of started) {
       const card = cardOf(one.title, lane);
-      const tile = card.querySelector(".state") as HTMLElement;
-      expect([one.title, tile.className]).toEqual([one.title, "state running"]);
-      expect(tile.getAttribute("data-kind")).toBe("in-progress");
-      expect(tile.getAttribute("aria-label")).toBe("In progress");
-      expect(tile.getAttribute("title")).toBe("In progress");
-      // The ring, the dot riding on it (unit S32): no hopping dots.
-      expect(tile.querySelector("svg")?.getAttribute("class")).toBe("i spot-running");
-      expect(tile.querySelector(".dots")).toBeNull();
-      expect(card.textContent).toBe(one.title);
-      expect(card.querySelector(".clock, .chips, .badge, .two")).toBeNull();
+      expect(card.querySelector(".state")).toBeNull();
+      const chips = card.querySelector(".chips") as HTMLElement;
+      expect([one.title, [...chips.children].map((chip) => chip.className)]).toEqual([
+        one.title,
+        ["chip"],
+      ]);
+      expect(chips.textContent).toBe("In progress");
+      expect(card.textContent).toBe(`${one.title}In progress`);
+      expect(card.querySelector(".clock, .badge, .two, .dots")).toBeNull();
     }
     expect(document.body.textContent).not.toMatch(
       /question|permission|artifact|stopped|failed|look|changes|not published/i,
@@ -290,8 +304,9 @@ describe("a card in Waiting (unit S31: one thing about their work, by its tile)"
     const waiting = mine("Speed up the search page");
     act(() => useDesk.setState({ sent: [waiting] }));
     render(<Sent />);
-    const tile = () => cardOf("Speed up the search page").querySelector(".state") as HTMLElement;
-    expect(tile().getAttribute("aria-label")).toBe("Awaiting");
+    const chip = () =>
+      cardOf("Speed up the search page").querySelector(".chips")?.textContent ?? null;
+    expect(chip()).toBeNull();
     act(() =>
       useDesk.getState().putTask({
         ...waiting,
@@ -300,7 +315,7 @@ describe("a card in Waiting (unit S31: one thing about their work, by its tile)"
         updatedAt: "2026-12-03T12:00:00.000Z",
       }),
     );
-    expect(tile().getAttribute("aria-label")).toBe("In progress");
+    expect(chip()).toBe("In progress");
     act(() =>
       useDesk.getState().putTask({
         ...waiting,
@@ -310,7 +325,7 @@ describe("a card in Waiting (unit S31: one thing about their work, by its tile)"
         updatedAt: "2026-12-03T12:01:00.000Z",
       }),
     );
-    expect(tile().getAttribute("aria-label")).toBe("In progress");
+    expect(chip()).toBe("In progress");
     expect(titlesIn(screen.getByRole("region", { name: "Waiting" }))).toEqual([
       "Speed up the search page",
     ]);
@@ -327,17 +342,15 @@ describe("Forwarded (unit S31)", () => {
 
   const wayOf = (card: HTMLElement) => card.querySelector(".way") as HTMLElement;
 
-  it("a card: the Forwarded tile, the title, and the way in three faces: me, an arrow, the one I sent it to, the Forwarded mark, the one who has it now", () => {
+  it("a card: the title, and the way in three faces: me, the arrow with the spot, the one I sent it to, the Forwarded mark, the one who has it now", () => {
     const passed = mine("Rewrite the importer", { to: lady.id, via: [bob.id] });
     act(() => useDesk.setState({ sent: [passed] }));
     render(<Sent />);
     const lane = screen.getByRole("region", { name: "Forwarded" });
     const card = cardOf("Rewrite the importer", lane);
-    expect(card.querySelector(".state")?.getAttribute("aria-label")).toBe("Forwarded");
-    expect(card.querySelector(".state")?.className).toBe("state forwarded");
+    expect(card.querySelector(".state")).toBeNull();
     expect([...card.children].map((child) => child.className)).toEqual([
       "open press",
-      "state forwarded",
       "lines",
       "way",
     ]);
@@ -349,7 +362,8 @@ describe("Forwarded (unit S31)", () => {
     const parts = [...way.children].map((child) => child.getAttribute("class") ?? "");
     expect(parts).toHaveLength(5);
     expect(parts[0]).toBe("face tiny");
-    expect(parts[1]).toContain("tabler-icon-arrow-right");
+    // The first arrow carries the spot at its left (unit S38, spot-to).
+    expect(parts[1]).toBe("i arrow spot-to");
     expect(parts[2]).toBe("face tiny");
     expect(parts[3]).toContain("mark");
     expect(parts[4]).toBe("face tiny");
@@ -408,7 +422,7 @@ describe("Forwarded (unit S31)", () => {
     );
     expect(titlesIn(screen.getByRole("region", { name: "Forwarded" }))).toEqual([]);
     const done = cardOf("Rewrite the importer", screen.getByRole("region", { name: "Done" }));
-    expect(done.querySelector(".state")?.getAttribute("aria-label")).toBe("Done");
+    expect(done.querySelector(".state")).toBeNull();
     expect(done.querySelector(".way")).toBeNull();
     expect(done.querySelector(".face-at")?.getAttribute("aria-label")).toBe("Lady Allady");
   });
@@ -465,7 +479,7 @@ describe("Done on Out", () => {
     localStorage.clear();
   });
 
-  it("holds done alone, newest first: the Done tile, dimmed, no badge, no time and no cost", () => {
+  it("holds done alone, newest first: dimmed, no tile, no badge, no time and no cost", () => {
     act(() =>
       useDesk.setState({
         sent: [
@@ -480,7 +494,7 @@ describe("Done on Out", () => {
     expect(titlesIn(lane)).toEqual(["Newer", "Older"]);
     const card = cardOf("Newer", lane);
     expect(card.className).toBe("card sticker large over");
-    expect(card.querySelector(".state")?.className).toBe("state done");
+    expect(card.querySelector(".state")).toBeNull();
     expect(card.textContent).toBe("Newer");
     expect(document.querySelector(".badge, .fact")).toBeNull();
   });

@@ -58,7 +58,8 @@ describe("the inbox without the quick line (unit S30)", () => {
     const group = screen.getByRole("region", { name: "Sent to you" });
     const row = within(group).getByRole("button", { name: /Tidy the notes/ });
     expect(row.querySelector(".who .name")?.textContent).toBe("You");
-    expect(row.querySelector(".state")?.getAttribute("aria-label")).toBe("New");
+    // No tile on the row (unit S38): the group's head says it.
+    expect(row.querySelector(".state")).toBeNull();
     expect(screen.queryByRole("region", { name: "To review" })).toBeNull();
   });
 

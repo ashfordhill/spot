@@ -1,39 +1,52 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
-import { dollars, when } from "./ago.ts";
+import { dollars, timeOfDay, when } from "./ago.ts";
 import { keptView, useView, type ViewScreen, ViewSwitch } from "./ViewSwitch.tsx";
 
 /* The day and time, how long a run has been going, the cost, and the view switch. */
 
-describe("the day and time (unit S16)", () => {
+describe("the day and time (unit S16; written 12/05 16:10 since unit S38)", () => {
   /** A time of the viewer's own day, so the test reads the same in every time zone. */
   const local = (month: number, day: number, hours: number, minutes: number) =>
     new Date(2026, month, day, hours, minutes).toISOString();
 
-  it("is month, day, hour, minute and AM or PM, with no year", () => {
-    expect(when(local(11, 3, 14, 5))).toBe("Dec 3, 2:05 PM");
-    expect(when(local(0, 21, 9, 30))).toBe("Jan 21, 9:30 AM");
+  it("is the month and the day, then the hour and the minute, each two figures, no year", () => {
+    expect(when(local(11, 5, 16, 10))).toBe("12/05 16:10");
+    expect(when(local(11, 3, 14, 5))).toBe("12/03 14:05");
   });
 
-  it("reads midnight as 12 AM and noon as 12 PM", () => {
-    expect(when(local(11, 3, 0, 0))).toBe("Dec 3, 12:00 AM");
-    expect(when(local(11, 3, 0, 59))).toBe("Dec 3, 12:59 AM");
-    expect(when(local(11, 3, 12, 0))).toBe("Dec 3, 12:00 PM");
-    expect(when(local(11, 3, 23, 59))).toBe("Dec 3, 11:59 PM");
+  it("writes a morning and an afternoon on the 24-hour clock", () => {
+    expect(when(local(11, 5, 9, 5))).toBe("12/05 09:05");
+    expect(when(local(11, 5, 16, 10))).toBe("12/05 16:10");
+    expect(when(local(11, 5, 23, 59))).toBe("12/05 23:59");
   });
 
-  it("has a single-digit day and hour as they are, and the minutes always two", () => {
-    expect(when(local(4, 7, 3, 4))).toBe("May 7, 3:04 AM");
+  it("reads midnight as 00:00 and noon as 12:00", () => {
+    expect(when(local(11, 3, 0, 0))).toBe("12/03 00:00");
+    expect(when(local(11, 3, 0, 59))).toBe("12/03 00:59");
+    expect(when(local(11, 3, 12, 0))).toBe("12/03 12:00");
   });
 
-  it("puts the year after the day for the receipt", () => {
-    expect(when(local(11, 3, 14, 5), true)).toBe("Dec 3, 2026, 2:05 PM");
-    expect(when(new Date(2027, 0, 9, 0, 3).toISOString(), true)).toBe("Jan 9, 2027, 12:03 AM");
+  it("writes a day and a month of one figure with two", () => {
+    expect(when(local(4, 7, 3, 4))).toBe("05/07 03:04");
+    expect(when(local(0, 1, 8, 0))).toBe("01/01 08:00");
+  });
+
+  it("puts the year after the day where it is asked for", () => {
+    expect(when(local(11, 5, 16, 10), true)).toBe("12/05/2026 16:10");
+    expect(when(new Date(2027, 0, 9, 0, 3).toISOString(), true)).toBe("01/09/2027 00:03");
   });
 
   it("is empty for a time that cannot be read", () => {
     expect(when("not a time")).toBe("");
     expect(when("not a time", true)).toBe("");
+  });
+
+  it("says a time of day alone the same way", () => {
+    expect(timeOfDay(new Date(2026, 11, 5, 9, 5))).toBe("09:05");
+    expect(timeOfDay(new Date(2026, 11, 5, 16, 10))).toBe("16:10");
+    expect(timeOfDay(new Date(2026, 11, 5, 0, 0))).toBe("00:00");
+    expect(timeOfDay(new Date(2026, 11, 5, 12, 0))).toBe("12:00");
   });
 });
 

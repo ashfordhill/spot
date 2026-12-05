@@ -32,7 +32,6 @@ const mark = (type, state) => {
   return span;
 };
 const ago = () => "3 h ago";
-const when = (iso) => `when ${iso}`;
 
 const LINES = [
   {
@@ -47,7 +46,8 @@ const LINES = [
     ref: "shop-web#41",
     file: "src/catalog/cache.ts",
     at: "2026-12-05T09:00:00.000Z",
-    doneAt: "2026-12-05T11:00:00.000Z",
+    // 11:42 on December 5 where the test runs: the title is in the viewer's own time zone.
+    doneAt: new Date(2026, 11, 5, 11, 42).toISOString(),
   },
   {
     id: "talk:I_billing_22",
@@ -67,7 +67,7 @@ const LINES = [
 
 function open(lines = LINES) {
   let closed = 0;
-  const box = binBox({ lines, onClose: () => closed++, mark, icon, ago, when, doc });
+  const box = binBox({ lines, onClose: () => closed++, mark, icon, ago, doc });
   const dialog = doc.querySelector('[role="dialog"]');
   return { box, dialog, closed: () => closed };
 }
@@ -109,9 +109,7 @@ describe("the box", () => {
     );
     expect(thread.querySelector(".ref").textContent).toBe("shop-web#41 · cache.ts");
     expect(thread.querySelector("time").textContent).toBe("3 h ago");
-    expect(thread.querySelector("time").getAttribute("title")).toBe(
-      "Done when 2026-12-05T11:00:00.000Z",
-    );
+    expect(thread.querySelector("time").getAttribute("title")).toBe("Done 12/05 11:42");
     expect(issue.querySelector(".mark").getAttribute("aria-label")).toBe("Issue");
     expect(issue.querySelector(".ref").textContent).toBe("billing#22");
     // A mark kept before S37: no time.

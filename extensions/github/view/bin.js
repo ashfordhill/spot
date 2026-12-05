@@ -1,3 +1,5 @@
+import { dayAndTime } from "./clock.js";
+
 /*
  * GitHub's bin (unit S37; the owner: "'done' on a comment can go in the trash for the GitHub
  * Extension, no restoration though"). "Done" on a conversation puts it away here; nothing changes
@@ -16,7 +18,7 @@
  * (it is then in the feed, new) or when it is older than the feed reaches (two weeks).
  *
  * It knows the page only through what it is given: the document, and how to draw a mark, an icon
- * and a time.
+ * and how long ago. A time of day is clock.js's (unit S38): "Done 12/05 11:42".
  */
 
 /** "The bin: 3 conversations done", "The bin: 1 conversation done", "The bin: nothing done". */
@@ -73,9 +75,9 @@ export function countBin(button, count) {
 
 /**
  * One line of the box: the mark, the title, "shop-web#41 · cache.ts" and when it was put away
- * (`ago`, its whole time in the title). Nothing on it is pressed.
+ * (`ago`, its day and time in the title: "Done 12/05 11:42"). Nothing on it is pressed.
  */
-function lineOf(el, line, { mark, ago, when }) {
+function lineOf(el, line, { mark, ago }) {
   const where = line.file ? `${line.ref} · ${line.file.split("/").at(-1)}` : line.ref;
   return el(
     "li",
@@ -90,7 +92,7 @@ function lineOf(el, line, { mark, ago, when }) {
     line.doneAt
       ? el("time", {
           datetime: line.doneAt,
-          title: `Done ${when(line.doneAt)}`,
+          title: `Done ${dayAndTime(line.doneAt)}`,
           text: ago(line.doneAt),
         })
       : el("span", { class: "no-time" }),
@@ -102,7 +104,7 @@ function lineOf(el, line, { mark, ago, when }) {
  * close }`: `update(lines)` draws the lines again (the feed changed while it is open); `close()`
  * takes it away. `onClose` is called when the cross, Escape or the shade closes it.
  */
-export function binBox({ lines, onClose, mark, icon, ago, when, doc = document }) {
+export function binBox({ lines, onClose, mark, icon, ago, doc = document }) {
   const el = maker(doc);
   const shade = el("div", { class: "shade", on: () => onClose() });
   const middle = el("div", { class: "middle" });
@@ -130,7 +132,7 @@ export function binBox({ lines, onClose, mark, icon, ago, when, doc = document }
         : el(
             "ul",
             { class: "binned-list", "aria-label": BIN_NAME },
-            ...now.map((line) => lineOf(el, line, { mark, ago, when })),
+            ...now.map((line) => lineOf(el, line, { mark, ago })),
           ),
     );
   };

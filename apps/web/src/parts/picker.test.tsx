@@ -5,10 +5,10 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { useDesk } from "../store.ts";
 import { GITHUB_KINDS, github, withGithubKinds } from "../test/github.ts";
 import { ash, extensionInfo, resetDesk, SPOT_KINDS } from "../testing.ts";
-import { ArtifactPicker, ProofLink, pickLines } from "./Proofs.tsx";
+import { ArtifactPicker, ProofLink, pickLines, Requested } from "./Proofs.tsx";
 
 /*
- * "Requested artifact", in lines (unit S33; the owner: "the core ones should be on their own line
+ * "Needs" ("Requested artifact" until unit S38), in lines (unit S33; the owner: "the core ones should be on their own line
  * and additional types beneath that. Since GitHub is a plugin/extension (or will be) then just show
  * that on its own lines"): Spot's own kinds alone on the first line, a line for each extension
  * that brings kinds under it, its icon and name at its start, and last a kind the Spot asks for
@@ -39,7 +39,7 @@ function Picker({ start = [], labels }: { start?: string[]; labels?: Record<stri
   );
 }
 
-const picker = () => screen.getByRole("group", { name: "Requested artifact" });
+const picker = () => screen.getByRole("group", { name: "Needs" });
 /** Each line: its head's words, if any, then its chips' labels. */
 const lines = () =>
   [...picker().querySelectorAll(".pick-line")].map((line) => [
@@ -50,7 +50,7 @@ const kept = () => screen.getByLabelText("kept").textContent;
 const press = (name: string) =>
   fireEvent.click(within(picker()).getByRole("button", { name }) as HTMLButtonElement);
 
-describe("Requested artifact, in lines (unit S33)", () => {
+describe('Needs, the kinds in lines (unit S33; "Requested artifact" until S38)', () => {
   beforeEach(() => resetDesk(ash));
 
   it("has Spot's own kinds alone on its first line, in the desk's order, with no head", () => {
@@ -65,7 +65,7 @@ describe("Requested artifact, in lines (unit S33)", () => {
       "Email",
     ]);
     // The label stays first, above the lines.
-    expect(picker().firstElementChild?.textContent).toBe("Requested artifact");
+    expect(picker().firstElementChild?.textContent).toBe("Needs");
   });
 
   it("has a line under it for each extension that brings kinds, its icon and name first", () => {
@@ -209,5 +209,89 @@ describe("an artifact handed back, as a Spot's box shows it (S29's review)", () 
       "Email · sent to the vendor's support desk | The nightly import is fixed",
     );
     expect(chip.getAttribute("title")).toBe(chip.textContent);
+  });
+});
+
+describe("a kind's colour (unit S38, the owner's C3)", () => {
+  beforeEach(() => resetDesk(ash));
+
+  /** A kind of an extension that gives no hue. */
+  const NOTE: ArtifactKindInfo = {
+    id: "acme:note",
+    label: "Note",
+    icon: "/extensions/acme/note.svg",
+    ask: "text",
+    hint: "",
+    from: "acme",
+  };
+
+  /** Each chip of a row: its words, its classes, its square's classes and its square's style. */
+  const shown = () =>
+    [...document.querySelectorAll(".artifacts-row .chip")].map((chip) => {
+      const square = chip.querySelector(".kind-square");
+      return [
+        chip.textContent,
+        chip.className,
+        square?.getAttribute("class") ?? null,
+        square?.getAttribute("style") ?? null,
+      ];
+    });
+
+  it("puts each kind's icon on a square of its own hue: File, Link, Email, a pull request open and merged", () => {
+    withGithubKinds();
+    render(
+      <Requested
+        done={{ proofs: ["file", "link", "email", "github:pr-open", "github:pr-merged"] }}
+      />,
+    );
+    expect(shown()).toEqual([
+      ["File", "chip kind", "kind-square", "--hue: 262;"],
+      ["Link", "chip kind", "kind-square", "--hue: 195;"],
+      ["Email", "chip kind", "kind-square", "--hue: 75;"],
+      ["Pull request · open", "chip kind", "kind-square", "--hue: 150;"],
+      ["Pull request · merged", "chip kind", "kind-square", "--hue: 310;"],
+    ]);
+    // The kind's own icon inside each square; the chip itself carries no colour of its own.
+    for (const chip of document.querySelectorAll(".artifacts-row .chip")) {
+      expect(chip.querySelector(".kind-square > .kind-icon")).not.toBeNull();
+      expect(chip.getAttribute("style")).toBeNull();
+    }
+  });
+
+  it("puts a kind with no hue on a square in the dim words' colour, and a kind this desk does not have on none", () => {
+    useDesk.setState((desk) => ({ kinds: [...desk.kinds, NOTE] }));
+    render(
+      <Requested
+        done={{
+          proofs: ["acme:note", "zz:ticket"],
+          labels: { "zz:ticket": "Ticket" },
+        }}
+      />,
+    );
+    expect(shown()).toEqual([
+      ["Note", "chip kind", "kind-square plain", null],
+      ["Ticket", "chip kind unknown", null, null],
+    ]);
+    // The puzzle piece, uncoloured, for the one this desk does not have.
+    const unknown = document.querySelector(".chip.unknown") as HTMLElement;
+    expect(unknown.querySelector("svg")?.getAttribute("class")).toContain("tabler-icon-puzzle");
+  });
+
+  it("keeps the square's colour on a chip of the picker, chosen or not; a chosen one is pressed", () => {
+    render(<ArtifactPicker kinds={["link"]} onChange={() => {}} />);
+    const picker = screen.getByRole("group", { name: "Needs" });
+    const chips = within(picker).getAllByRole("button");
+    expect(
+      chips.map((chip) => [
+        chip.getAttribute("aria-label"),
+        chip.className,
+        chip.getAttribute("aria-pressed"),
+        chip.querySelector(".kind-square")?.getAttribute("style"),
+      ]),
+    ).toEqual([
+      ["File", "chip kind pick press", "false", "--hue: 262;"],
+      ["Link", "chip kind pick press", "true", "--hue: 195;"],
+      ["Email", "chip kind pick press", "false", "--hue: 75;"],
+    ]);
   });
 });

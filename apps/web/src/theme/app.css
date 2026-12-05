@@ -393,36 +393,87 @@ svg.i {
   container: queue / inline-size;
   min-width: 0;
   overflow: clip;
-  background: var(--card);
+  background: var(--panel);
   border: 1px solid var(--line-dim);
   border-radius: 12px;
   box-shadow: var(--drop-small);
 }
-.queue-title {
+/* A column's or a lane's head (unit S38, the owner's H3; parts/Band.tsx): a band in its state's
+   colour, 15% into the head's own background (--band-on: --well, the background In's columns' heads
+   and the lanes had; over the dark theme's --panel the dim note fell under 4.5:1, so every band is
+   over --well, theme/contrast.test.ts), at least 56px tall. The state's icon
+   (23px), the name in the title's type (16px, 600), the count in a pill of the state's colour at
+   24%, and at the right end the note, dim. No dot, no tile. */
+.band {
+  --state: var(--text-dim);
+  --band-on: var(--well);
   margin: 0;
   display: flex;
   align-items: center;
-  gap: 8px;
-  min-height: 44px;
+  gap: 11px;
+  min-width: 0;
+  min-height: 56px;
   padding: 0 14px;
-  background: var(--well);
+  background: color-mix(in srgb, var(--state) 15%, var(--band-on));
   color: var(--text);
-  font: 650 15px var(--font-title);
+  font: 600 16px var(--font-title);
   letter-spacing: -0.01em;
+  box-sizing: border-box;
 }
-.queue-title .count {
-  color: var(--text-dim);
-  font: 500 13px var(--font-body);
-  letter-spacing: 0;
+.band.new {
+  --state: var(--state-new);
 }
-.queue-title .i {
+.band.review {
+  --state: var(--state-review);
+}
+.band.forwarded {
+  --state: var(--state-forwarded);
+}
+.band.back {
+  --state: var(--state-back);
+}
+.band.running {
+  --state: var(--state-running);
+}
+.band.action {
+  --state: var(--state-action);
+}
+.band.done {
+  --state: var(--state-done);
+}
+.band.waiting {
+  --state: var(--state-waiting);
+}
+.band > .i {
   flex: none;
-  width: 18px;
-  height: 18px;
+  width: 23px;
+  height: 23px;
   stroke-width: 2;
 }
-/* A record list's line at the head's right end: "You passed these on". */
-.queue-title .line {
+.band .name {
+  flex: none;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.band .count {
+  flex: none;
+  min-width: 24px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--state) 24%, transparent);
+  color: var(--text);
+  font: 600 12px / 22px var(--font-body);
+  letter-spacing: 0;
+  text-align: center;
+  white-space: nowrap;
+  box-sizing: border-box;
+}
+/* A record list's note at the head's right end ("You passed these on"); cut short when there is no
+   room, its title holds it. The icon, the name and the count stay on one line. */
+.band .note {
   margin-left: auto;
   min-width: 0;
   overflow: hidden;
@@ -432,21 +483,54 @@ svg.i {
   font: 400 12.5px var(--font-body);
   letter-spacing: 0;
 }
+
+/* A section that folds (unit S38, the owner's K1): its head darker than the page (--section-head),
+   its rows lighter, on --panel. The head's words small capitals, dim, after the chevron, the
+   state's icon (In's groups) and before the count. */
+.queue-fold {
+  margin: 0;
+}
 .queue-head {
   margin: 0;
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 32px;
+  width: 100%;
+  min-height: 34px;
   padding: 0 14px;
+  border: 0;
   border-top: 1px solid var(--line-dim);
+  border-radius: 0;
+  background: var(--section-head);
   color: var(--text-dim);
-  font: 650 11px var(--font-body);
+  font: 600 11px var(--font-body);
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.07em;
+  text-align: left;
+  box-sizing: border-box;
+}
+.queue-head:hover {
+  color: var(--text);
+}
+.queue-head:focus-visible {
+  outline-offset: -2px;
+}
+.queue-head .chevron {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  stroke-width: 2;
+  transition: transform 120ms;
+}
+.queue-group.shut .queue-head .chevron {
+  transform: rotate(-90deg);
+}
+.queue-head .count {
+  font-weight: 500;
+  letter-spacing: 0;
 }
 /* A group's state icon, in the words' own colour (unit S31). */
-.queue-head .i {
+.queue-head .i:not(.chevron) {
   flex: none;
   width: 15px;
   height: 15px;
@@ -459,20 +543,23 @@ svg.i {
   border-top: 1px solid var(--line-dim);
   text-align: center;
   color: var(--text-dim);
-  font: 450 13px / 1.4 var(--font-body);
+  font: 400 13px / 1.4 var(--font-body);
 }
-/* A row: its state's tile, the title and what matters under it, at the right the person (and the
-   forward arrow when it was passed on) over the day and time, then the chevron. */
+/* A row (unit S38): no tile, no chevron; two lines. The first: the title, and at the right the
+   person's face and name (or the way in faces, or the face alone on a record). The second: the
+   chips ("Needs:" and the kinds, or "Handed back:" and what came back) and at the right, at the
+   row's lower right corner, level with the last line of chips, the day and time it reached me
+   ("via Priya · " before it on a Spot forwarded to me). A record has its first line alone. */
 .task.card {
-  display: grid;
-  grid-template-columns: 34px minmax(0, 1fr) auto 16px;
-  align-items: start;
-  gap: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
   width: 100%;
-  padding: 13px 14px;
+  padding: 12px 14px;
   border: 0;
   border-top: 1px solid var(--line-dim);
   border-radius: 0;
+  background: var(--panel);
   box-shadow: none;
   transform: none;
   text-align: left;
@@ -480,77 +567,82 @@ svg.i {
 .task.card:hover {
   background: var(--card-up);
 }
-/* A record (In's "Forwarded" and "Sent back"): the tile, the title, the faces at the right. */
-.task.card.record {
-  grid-template-columns: 34px minmax(0, 1fr) auto;
-  align-items: center;
-}
-.task.card.record .lines {
-  align-self: center;
-}
-/* "via Priya": who passed it on before it reached me. */
-.task .via-words {
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font: 500 12px var(--font-body);
-  color: var(--text-dim);
-}
 .task.card:focus-visible {
   outline-offset: -2px;
 }
-.task .lines,
-.task .sub {
-  min-width: 0;
+.task .r1 {
   display: flex;
-  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
 }
-.task .lines {
-  gap: 3px;
+.task .r1 > :not(.title) {
+  margin-left: auto;
+}
+.task.card.record .r1 {
+  align-items: center;
+}
+.task .r2 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 4px 12px;
+  min-width: 0;
+}
+/* Where the chips and the time do not fit side by side, the time goes under the chips, at the
+   right, so that "Needs:" keeps its first chip beside it. */
+.task .r2 > .artifacts-row {
+  flex: 1 1 auto;
 }
 .task .title {
-  font: 650 15px / 1.35 var(--font-title);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.task .sub {
-  gap: 6px;
-}
-.task .sub .two {
-  min-height: 0;
-  color: var(--text-dim);
-  font: 450 13px / 18px var(--font-body);
+  flex: 1;
+  min-width: 0;
+  font: 400 14px / 1.4 var(--font-body);
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   line-clamp: 2;
   overflow: hidden;
   overflow-wrap: anywhere;
-  /* Two lines, not the one a card's second line keeps to. */
-  white-space: normal;
 }
-.task .row-end {
-  min-width: 92px;
-  max-width: 150px;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 4px;
-}
-.task .ago {
-  font: 500 12px var(--font-body);
-  color: var(--text-dim);
-  white-space: nowrap;
-}
-.task .who {
-  width: auto;
+/* The time at the row's lower right: 11px, regular, dim, its figures in columns; "via Priya · "
+   before it. */
+.task .row-when {
+  flex: none;
+  margin-left: auto;
   max-width: 100%;
   min-width: 0;
+  display: inline-flex;
+  align-items: baseline;
+  color: var(--text-dim);
+  font: 400 11px / 18px var(--font-body);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+/* "via Priya": who passed it on before it reached me. */
+.task .via-words {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.task .sep {
+  white-space: pre;
+}
+.task .ago {
+  font: inherit;
+  color: inherit;
+  white-space: nowrap;
+}
+/* The person at the right of a row's first line: the face and the name, 12px at 500 (unit S38). */
+.task .who {
+  width: auto;
+  max-width: 45%;
+  min-width: 0;
   flex-direction: row;
+  align-items: center;
   gap: 7px;
-  font: 600 13px var(--font-body);
+  font: 500 12px var(--font-body);
 }
 .task .who .face {
   width: 24px;
@@ -563,76 +655,92 @@ svg.i {
   white-space: nowrap;
   text-align: left;
 }
-.task .row-arrow {
-  width: 16px;
-  height: 16px;
-  margin-top: 9px;
-  color: var(--text-dim);
-  stroke-width: 1.7;
-}
 
-/* A narrow column: the person and the time go under the lines. */
-@container queue (width < 440px) {
-  .task.card {
-    grid-template-columns: 32px minmax(0, 1fr) 16px;
-    gap: 8px 10px;
-    padding-inline: 12px;
-    grid-template-areas:
-      "state lines arrow"
-      ". end end";
-  }
-  .task.card .state {
-    grid-area: state;
-    width: 32px;
-    height: 32px;
-  }
-  .task .lines {
-    grid-area: lines;
-  }
-  .task .row-arrow {
-    grid-area: arrow;
-  }
-  .task .row-end {
-    grid-area: end;
-    max-width: none;
-    flex-direction: row;
-    justify-content: space-between;
-    align-items: center;
-  }
-  .task.card.record {
-    grid-template-columns: 32px minmax(0, 1fr) auto;
-    grid-template-areas: "state lines end";
-  }
-  .task.card.record > :is(.way, .face-at) {
-    grid-area: end;
-  }
-}
-
-/* Artifacts with a label (unit S26): "Requested artifact:" or "Handed back:", then a chip for each,
-   in one row that wraps when there are many. The picker of the new-task box, labelled the same. */
+/* Artifacts with a label (unit S26): "Needs:" (unit S38; "Requested artifact:" before) or "Handed
+   back:", then a chip for each, in one row that wraps when there are many. The picker of the box
+   for a new Spot, labelled "Needs". */
 .artifacts-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   min-width: 0;
 }
 .artifacts-label {
   color: var(--text-dim);
-  font: 600 12px var(--font-body);
+  font: 500 12px var(--font-body);
 }
-.task .artifacts-row {
-  margin-top: 2px;
+/* "Needs:" under a text or the rows above it (a Definition of Done in a box, on the run's screen):
+   16px of room above it (unit S38, the owner's "room above Needs:"). */
+.slot > .artifacts-row:not(:nth-child(2)) {
+  margin-top: 16px;
 }
-.task .artifacts-row .chip {
-  height: 24px;
-  padding: 0 8px;
-  border-radius: 8px;
+
+/* A kind of artifact as a chip (unit S38, the owner's C3 and Z2): small, neutral, its icon on a
+   square of the kind's colour. The colour is the kind's hue alone at one lightness and strength for
+   every kind in a theme, so no kind is louder than another; a kind with no hue has its square in the
+   dim words' colour, and one this desk does not have keeps the puzzle piece and no square. */
+.chip.kind {
+  height: 18px;
+  gap: 4px;
+  padding: 0 6px 0 3px;
+  border-radius: 5px;
+  font: 600 10.5px var(--font-body);
+}
+.chip.kind.unknown {
+  padding-left: 5px;
+}
+.chip.kind > .i {
+  width: 11px;
+  height: 11px;
+}
+/* The colour is made on the square, where the kind's `--hue` is set: a custom property that uses
+   another takes its value where it is declared, so made on the chip it would miss the hue. */
+.kind-square {
+  --kind: oklch(0.8 0.12 var(--hue, 0));
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 12px;
+  height: 12px;
+  border-radius: 4px;
+  background: var(--kind);
+  color: var(--on-kind);
+}
+[data-theme="light"] .kind-square {
+  --kind: oklch(0.5 0.13 var(--hue, 0));
+}
+.kind-square.plain {
+  background: var(--text-dim);
+}
+.chip .kind-square > .i,
+.chip .kind-square > .kind-icon {
+  width: 9px;
+  height: 9px;
+  stroke-width: 2.4;
+}
+/* The picker's chips are pressed (unit S38): 26px, their words 11.5px, the same square; a chosen
+   one has the accent's line round it, its square keeping its colour. A chip in a line, not a face
+   to pick (`.pick` below is the faces' tile): its width its words', the square before them. */
+.chip.kind.pick {
+  flex: none;
+  flex-direction: row;
+  width: auto;
+  height: 26px;
   gap: 5px;
+  padding: 0 10px 0 6px;
+  border: 1px solid var(--line-dim);
+  border-radius: 7px;
+  font-size: 11.5px;
 }
-.task .artifacts-row .chip .i {
-  width: 14px;
-  height: 14px;
+.chip.kind.pick:hover:not(:disabled) {
+  background: var(--card-up);
+}
+.chip.kind.pick[aria-pressed="true"] {
+  background: var(--paper);
+  color: var(--text);
+  border-color: var(--line);
+  box-shadow: inset 0 0 0 1px var(--line);
 }
 /* An extension's label is longer than Spot's own (unit S27): room for it, in a row and (unit S33)
    in the picker's lines; the row or the line wraps. */
@@ -864,7 +972,7 @@ svg.i {
   flex: 1 1 260px;
   min-width: 0;
   margin: 0;
-  font: 650 22px var(--font-title);
+  font: 600 22px var(--font-body);
   line-height: 1.1;
   overflow-wrap: anywhere;
 }
@@ -883,7 +991,7 @@ svg.i {
 .box .heading {
   flex: none;
   margin: 0;
-  font: 650 20px var(--font-title);
+  font: 600 20px var(--font-body);
   color: var(--text);
 }
 .from {
@@ -929,7 +1037,7 @@ svg.i {
   outline: none;
 }
 .slot input.title {
-  font: 650 20px var(--font-title);
+  font: 600 20px var(--font-body);
   height: 30px;
 }
 .slot textarea {
@@ -1309,7 +1417,8 @@ a.sq:hover {
   }
 }
 
-/* A lane groups cards under a status and count. */
+/* A lane groups cards under its head: a band in its state's colour across the lane's top (unit
+   S38; parts/Band.tsx), the state's icon, the name and the count in its pill. */
 .lane {
   min-width: 0;
   min-height: 0;
@@ -1317,47 +1426,17 @@ a.sq:hover {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 12px;
+  padding: 0 12px 12px;
   border: 1px solid var(--line-dim);
   border-radius: 12px;
   background: var(--well);
   box-sizing: border-box;
 }
-.lane .head {
+.lane > .band {
   flex: none;
-  margin: 0;
-  height: 22px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font: 650 13px var(--font-title);
-  color: var(--text);
-}
-.lane .head::before {
-  content: "";
-  flex: none;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--text-dim);
-  box-sizing: border-box;
-}
-.lane .head.running::before {
-  background: var(--accent);
-}
-.lane .head.done::before {
-  background: var(--success);
-}
-.lane .head .count {
-  margin-left: auto;
-  min-width: 20px;
-  padding-inline: 4px;
-  border-radius: 10px;
-  background: var(--paper);
-  color: var(--text-dim);
-  font: 650 11px / 19px var(--font-body);
-  text-align: center;
-  white-space: nowrap;
+  margin: 0 -12px;
+  border-bottom: 1px solid var(--line-dim);
+  border-radius: 11px 11px 0 0;
 }
 /* The cards, a little room left for their shadows. */
 .lane .cards {
@@ -1492,9 +1571,9 @@ a.sq:hover {
   --under: var(--card-dim);
   background: var(--card-dim);
 }
-/* Large (unit S31): one line, the state tile, the title, and at the right the clock (a running
-   run on the Dashboard) and the face, or the way in three faces; the chips, when there are any, on
-   a second line under the title. The card is a frame: one button under its words opens it, and a
+/* Large (unit S31): one line, the title, and at the right the clock (a running run on the
+   Dashboard) and the face, or the way in three faces; the chips, when there are any, on a second
+   line under the title. No state tile since unit S38 (the owner's R0): the lane's head says it. The card is a frame: one button under its words opens it, and a
    chip that opens a file of its own stands above that button. */
 .card.large {
   position: relative;
@@ -1535,11 +1614,11 @@ a.sq:hover {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding-top: 7px;
+  padding-top: 5px;
 }
 .card.large .title {
   min-width: 0;
-  font: 650 14px / 20px var(--font-title);
+  font: 400 14px / 20px var(--font-body);
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -1554,20 +1633,26 @@ a.sq:hover {
   gap: 6px;
   min-width: 0;
 }
+/* A card's chips are as small as a kind's (unit S38, the owner's Z2): 18px, their words 10.5px; a
+   chip of words alone ("Review", "In progress") the same, "Under review" with a 13px face. */
 .card .chips .chip {
-  height: 24px;
-  padding: 0 8px;
-  border-radius: 8px;
-  gap: 5px;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: 5px;
+  gap: 4px;
+  font: 600 10.5px var(--font-body);
 }
-.card .chips .chip .i {
-  width: 14px;
-  height: 14px;
+.card .chips .chip.kind {
+  padding-left: 3px;
+}
+.card .chips .chip > .i {
+  width: 11px;
+  height: 11px;
 }
 .card .chips .chip .face.tiny {
-  width: 18px;
-  height: 18px;
-  margin-left: -4px;
+  width: 13px;
+  height: 13px;
+  margin-left: -3px;
   border-width: 1px;
 }
 .card .clock {
@@ -1589,8 +1674,8 @@ a.sq:hover {
 .card.large .face-at {
   margin-top: 2px;
 }
-/* The way a task went (unit S31): three small faces, a plain arrow between the first two, the
-   Forwarded mark between the last two. */
+/* The way a task went (unit S31): three small faces, the arrow with the spot at its left between the
+   first two (unit S38, `spot-to`), the Forwarded mark between the last two. */
 .way {
   flex: none;
   display: inline-flex;
@@ -1617,8 +1702,8 @@ a.sq:hover {
   border-width: 1px;
 }
 .way .arrow {
-  width: 14px;
-  height: 14px;
+  width: 16px;
+  height: 16px;
   color: var(--text-dim);
 }
 .way .mark {
@@ -1671,8 +1756,10 @@ a.sq:hover {
   background: none;
   gap: 8px;
 }
-.lanes.list .head {
-  padding-left: 6px;
+.lanes.list .lane > .band {
+  margin: 0;
+  border: 1px solid var(--line-dim);
+  border-radius: 10px;
 }
 .lanes.list .cards {
   flex: none;
@@ -1685,11 +1772,11 @@ a.sq:hover {
   flex: none;
   width: 100%;
   height: 48px;
-  padding: 0 14px 0 9px;
+  padding: 0 14px;
   border-radius: 8px;
   position: relative;
   display: grid;
-  grid-template-columns: 30px minmax(0, 3fr) minmax(0, 2fr) auto;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr) auto;
   gap: 14px;
   align-items: center;
 }
@@ -1702,23 +1789,9 @@ a.sq:hover {
 .card.strip .clock {
   margin-top: 0;
 }
-.card.strip .state {
-  width: 30px;
-  height: 30px;
-  border-radius: 9px;
-  border-width: 1px;
-}
-.card.strip .state .i {
-  width: 17px;
-  height: 17px;
-}
-.card.strip .state .i.spot-running {
-  width: 20px;
-  height: 20px;
-}
 .card.strip .title {
   min-width: 0;
-  font: 600 14px var(--font-title);
+  font: 400 14px var(--font-body);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1802,14 +1875,11 @@ a.sq:hover {
     height: auto;
     min-height: 48px;
     padding-block: 9px;
-    grid-template-columns: 30px minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) auto;
     gap: 6px 10px;
     grid-template-areas:
-      "state title end"
-      ". chips chips";
-  }
-  .card.strip .state {
-    grid-area: state;
+      "title end"
+      "chips chips";
   }
   .card.strip .title {
     grid-area: title;
@@ -1875,7 +1945,7 @@ a.sq:hover {
   flex: 1;
   min-width: 0;
   margin: 0;
-  font: 650 24px / 1.2 var(--font-title);
+  font: 600 24px / 1.2 var(--font-body);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2561,7 +2631,7 @@ a.sq:hover {
 }
 .well.settings h2 {
   margin: 0;
-  font: 650 17px var(--font-title);
+  font: 600 17px var(--font-body);
 }
 .well.settings .line {
   margin: 0;
@@ -2633,6 +2703,22 @@ a.sq:hover {
   position: absolute;
   right: -6px;
   bottom: -2px;
+}
+/* Under the face, what it is (unit S38): a person or a robot ninja, two chips as Theme's. */
+.my-face {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+.face-kinds {
+  display: flex;
+  gap: 6px;
+}
+.face-kinds .chip {
+  height: 28px;
+  padding: 0 6px;
 }
 .mine {
   flex: 1;
@@ -2996,7 +3082,7 @@ main.extension .view {
 }
 .receipt .what {
   margin: 0;
-  font: 650 16px / 1.25 var(--font-body);
+  font: 600 16px / 1.25 var(--font-body);
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -3166,7 +3252,7 @@ main.extension .view {
   box-sizing: border-box;
   background: var(--mint);
   color: var(--success);
-  font: 650 14px / 1.2 var(--font-title);
+  font: 600 14px / 1.2 var(--font-body);
   white-space: nowrap;
 }
 .badge > .i {
@@ -3707,10 +3793,6 @@ main.extension .view {
   background: var(--sky);
   color: var(--info);
 }
-.lane .head.in-review::before {
-  background: var(--info);
-}
-
 /* Review before done: the switch at the box's foot (unit S30), the last thing above the buttons,
    its name and a dim line. For a task to myself it stays, off and dim, and cannot be pressed. */
 .review-switch {
@@ -3816,33 +3898,39 @@ ul.artifacts .dim {
 
 /* ── the bins (unit S30; In's too, and Restore, unit S36) ─────────────────── */
 
-/* On Out's bar after its title, on In's after its count: the bin, quiet, and a small quiet count
-   while it holds anything. */
+/* On Out's bar and In's, after the title (unit S38: In has no count beside its title): the bin,
+   quiet, a 28px square 20px from the title, its corners 8px, and a small quiet count over its top
+   right corner while it holds anything. */
 .bin {
   flex: none;
-  height: 32px;
-  min-width: 32px;
-  padding: 0 7px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
+  position: relative;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  display: inline-grid;
+  place-items: center;
   border: 1px solid var(--line-dim);
   border-radius: 8px;
   background: transparent;
   color: var(--text-dim);
   box-sizing: border-box;
 }
+.heading-line > .bin {
+  margin-left: 10px;
+}
 .bin:hover {
   border-color: var(--line);
   color: var(--text);
 }
 .bin .i {
-  width: 17px;
-  height: 17px;
+  width: 15px;
+  height: 15px;
 }
 .bin .count {
-  font: 600 12px / 1 var(--font-body);
+  position: absolute;
+  top: -7px;
+  right: -6px;
+  font: 600 10px / 1 var(--font-body);
   font-variant-numeric: tabular-nums;
 }
 
@@ -4028,7 +4116,7 @@ ul.artifacts .dim {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font: 600 14px var(--font-title);
+  font: 400 14px var(--font-body);
 }
 .file-name:hover .name {
   text-decoration: underline;
@@ -4219,8 +4307,7 @@ ul.artifacts .dim {
   height: 44px;
 }
 .you-name {
-  font: 700 34px / 1 var(--font-title);
-  letter-spacing: -0.02em;
+  font: 700 34px / 1 var(--font-body);
 }
 .you-numbers {
   flex: 1 1 480px;
@@ -4237,8 +4324,7 @@ ul.artifacts .dim {
   border-left: 1px solid var(--line-dim);
 }
 .metrics-you .big .value {
-  font: 600 30px / 1.1 var(--font-title);
-  letter-spacing: -0.02em;
+  font: 600 30px / 1.1 var(--font-body);
 }
 .metrics-you .big .says {
   display: inline-flex;
@@ -4363,7 +4449,7 @@ ul.artifacts .dim {
 }
 .cell .v {
   flex: 0 0 44px;
-  font: 600 14px var(--font-title);
+  font: 600 14px var(--font-body);
   text-align: right;
 }
 .cell .t {
@@ -4394,8 +4480,7 @@ ul.artifacts .dim {
 .metrics-words h2 {
   margin: 0;
   padding: 14px 16px 10px;
-  font: 600 15px var(--font-title);
-  letter-spacing: -0.01em;
+  font: 600 15px var(--font-body);
 }
 .metrics-words .too-few {
   margin: 0;
@@ -4415,8 +4500,7 @@ ul.artifacts .dim {
   flex: none;
 }
 .cloud text {
-  font-family: var(--font-title);
-  letter-spacing: -0.01em;
+  font-family: var(--font-body);
 }
 
 /* Side by side where the page is not wide, and on a phone: the names closer in and the columns'

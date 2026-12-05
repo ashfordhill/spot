@@ -76,34 +76,30 @@ export function estimate(text: string, size: number): number {
   return em * size;
 }
 
-/** The headings' type as the page has it now. */
-const titleFont = (): string =>
-  getComputedStyle(document.documentElement).getPropertyValue("--font-title").trim() ||
-  "sans-serif";
-
-/** Letter spacing of the words, in ems (as the headings). */
-const SPACING = -0.01;
+/** The content's type as the page has it now (unit S38: the words are drawn in it, Figtree). */
+const wordFont = (): string =>
+  getComputedStyle(document.documentElement).getPropertyValue("--font-body").trim() || "sans-serif";
 
 /** Measures a word as it is drawn: with the canvas once the fonts are in, else the estimate. */
 function measurer(): (text: string, size: number) => number {
   const canvas = typeof OffscreenCanvas === "undefined" ? null : new OffscreenCanvas(1, 1);
   const context = canvas?.getContext("2d") ?? null;
   if (!context) return estimate;
-  const family = titleFont();
+  const family = wordFont();
   return (text, size) => {
     context.font = `${size >= 22 ? 600 : 500} ${size}px ${family}`;
-    return context.measureText(text).width + SPACING * size * [...text].length;
+    return context.measureText(text).width;
   };
 }
 
-/** Grows by one each time the fonts of the headings' type have come in. */
+/** Grows by one each time the fonts of the words' type have come in. */
 function useFontsIn(theme: string): number {
   const [count, setCount] = useState(0);
   // biome-ignore lint/correctness/useExhaustiveDependencies: a theme's own type loads when it is chosen.
   useEffect(() => {
     if (typeof document === "undefined" || !document.fonts) return;
     let live = true;
-    const family = titleFont();
+    const family = wordFont();
     Promise.all([
       document.fonts.load(`500 15px ${family}`),
       document.fonts.load(`600 54px ${family}`),

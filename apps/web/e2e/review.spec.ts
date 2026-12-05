@@ -3,6 +3,7 @@ import { ASH, BOB } from "./desks.ts";
 import {
   card,
   cardOf,
+  chipsOf,
   chooseFolder,
   compose,
   countOn,
@@ -52,7 +53,7 @@ async function run(title: string) {
 async function bobReviews(title: string) {
   await go(bob, "In");
   const row = cardOf(region(bob, "To review"), title);
-  await expect(tileOf(row)).toHaveAttribute("aria-label", "Review");
+  await expect(row).toBeVisible();
   await expect(row.locator(".who .name")).toHaveText("Ash");
   await expect(countOn(bob, "In")).toHaveText("1");
   await row.click();
@@ -75,7 +76,7 @@ test("review before done: sent back with a reason, the run asks Ash with it; sig
   await go(ash, "Dashboard");
   await expect(region(ash, "In review")).toHaveCount(0);
   const reviewed = cardOf(region(ash, "Done"), title);
-  await expect(tileOf(reviewed)).toHaveAttribute("aria-label", "Done");
+  await expect(chipsOf(reviewed)).toHaveText(["Under review"]);
   const under = reviewed.getByRole("img", { name: "Under review by Bob" });
   await expect(under).toHaveText("Under review");
   await expect(under.locator(".face")).toBeVisible();
@@ -105,16 +106,15 @@ test("review before done: sent back with a reason, the run asks Ash with it; sig
   // On Bob's Out: Waiting, "In progress", and nothing of the changes asked for (unit S31).
   await go(bob, "Out");
   const waits = cardOf(region(bob, "Waiting"), title);
-  await expect(tileOf(waits)).toHaveAttribute("aria-label", "In progress");
+  await expect(chipsOf(waits)).toHaveText(["In progress"]);
   await expect(waits).not.toContainText(reason);
-  await expect(waits.locator(".chip, .clock")).toHaveCount(0);
+  await expect(waits.locator(".clock")).toHaveCount(0);
 
   // Ash's Dashboard: "Needs action", "Wants changes"; her run asks her what Bob wants changed;
   // the field holds his words; she sends them on.
   await expect(reviewed).toHaveCount(0);
   const paused = cardOf(region(ash, "Needs action"), title);
-  await expect(tileOf(paused)).toHaveAttribute("aria-label", "Stopped");
-  await expect(paused.locator(".chips")).toHaveText("Wants changes");
+  await expect(chipsOf(paused)).toHaveText(["Wants changes"]);
   await expect(countOn(ash, "Dashboard")).toHaveText("1");
   await card(ash, title).click();
   await expect(ash.locator(".log .ask").last()).toHaveText(`Bob wants changes: ${reason}`);
@@ -136,7 +136,7 @@ test("review before done: sent back with a reason, the run asks Ash with it; sig
 
   // Both see Done; Ash's chip goes.
   await go(bob, "Out");
-  await expect(tileOf(cardOf(region(bob, "Done"), title))).toHaveAttribute("aria-label", "Done");
+  await expect(cardOf(region(bob, "Done"), title)).toBeVisible();
   await expect(reviewed).toBeVisible();
   await expect(under).toHaveCount(0);
   await expect(reviewed.locator(".chip")).toHaveCount(0);
@@ -165,8 +165,7 @@ test("a run that hands back nothing waits for an artifact; Ash pastes a link and
 
   await go(ash, "Dashboard");
   const waiting = cardOf(region(ash, "Needs action"), title);
-  await expect(tileOf(waiting)).toHaveAttribute("aria-label", "Stopped");
-  await expect(waiting.locator(".chips")).toHaveText("Needs an artifact");
+  await expect(chipsOf(waiting)).toHaveText(["Needs an artifact"]);
   await card(ash, title).click();
 
   const accept = ash.getByRole("button", { name: "Accept" });
@@ -185,7 +184,7 @@ test("a run that hands back nothing waits for an artifact; Ash pastes a link and
 
   // Bob's Out: done, the link with it.
   await go(bob, "Out");
-  await expect(tileOf(cardOf(region(bob, "Done"), title))).toHaveAttribute("aria-label", "Done");
+  await expect(cardOf(region(bob, "Done"), title)).toBeVisible();
   await card(bob, title).click();
   const look = bob.getByRole("dialog", { name: title });
   await expect(look.getByRole("link", { name: "Link" })).toHaveAttribute(

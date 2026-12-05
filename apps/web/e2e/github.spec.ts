@@ -242,7 +242,7 @@ test("Done moves an item to the bin: read there, nothing to press; a new comment
   await expect(row.locator(".ref")).toHaveText("billing#18");
   await expect(row.getByRole("img", { name: "Pull request · merged" })).toBeVisible();
   await expect(row.locator("time")).toHaveText("just now");
-  await expect(row.locator("time")).toHaveAttribute("title", /^Done [A-Z][a-z]{2} \d+, \d{4}/);
+  await expect(row.locator("time")).toHaveAttribute("title", /^Done \d{2}\/\d{2} \d{2}:\d{2}$/);
   // A line to read: nothing on it is pressed, and nothing gives it back.
   await expect(row.locator("button, a, input")).toHaveCount(0);
   await expect(box.getByRole("button")).toHaveText([""]);

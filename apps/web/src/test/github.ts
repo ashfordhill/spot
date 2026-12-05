@@ -8,17 +8,19 @@ import { extensionInfo } from "../testing.ts";
  * Spot ships it (not installed). The screens name no kind; only the tests may.
  */
 
-const kind = (name: string, label: string): ArtifactKindInfo => ({
+const kind = (name: string, label: string, hue: number): ArtifactKindInfo => ({
   id: `github:${name}`,
   label,
   icon: "/extensions/github/github.svg",
+  hue,
   ask: "link",
   hint: "The pull request's address",
   from: "github",
 });
 
-export const PR_OPEN = kind("pr-open", "Pull request · open");
-export const PR_MERGED = kind("pr-merged", "Pull request · merged");
+/** Their colours (unit S38): open a green, merged a purple, as the extension gives them. */
+export const PR_OPEN = kind("pr-open", "Pull request · open", 150);
+export const PR_MERGED = kind("pr-merged", "Pull request · merged", 310);
 
 /** GitHub's two kinds, in the order the extension registers them. */
 export const GITHUB_KINDS: ArtifactKindInfo[] = [PR_OPEN, PR_MERGED];

@@ -5,6 +5,7 @@ import { ASH, BOB } from "./desks.ts";
 import {
   card,
   cardOf,
+  chipsOf,
   chooseFolder,
   compose,
   countOn,
@@ -16,13 +17,13 @@ import {
 } from "./helpers.ts";
 
 /*
- * Bob sends Ash tasks with the scripted agent's marks in the prompt; Ash runs them and follows
- * them on the Dashboard and the run screen, by mouse. A run that waits for her is in her
- * Dashboard's "Needs action", with the Failed tile named "Stopped" and a chip that says why, and
- * only there; only the Dashboard counts it (unit S31), while Bob's Out says only "In progress".
- * Then Out's other uses of the task box (revise, look) and the ask panel. The pull requests are
- * GitHub's kinds: both desks have the extension installed (unit S27). Every test leaves nothing new
- * on Ash's In, nothing in her "Needs action" and nothing sent back.
+ * Bob sends Ash tasks with the scripted agent's marks in the prompt; Ash runs them and follows them
+ * on the Dashboard and the run screen, by mouse. A run that waits for her is in her Dashboard's
+ * "Needs action", with a chip that says why (unit S38: no tile on a card, the lane's head has
+ * Failed's icon), and only there; only the Dashboard counts it (unit S31), while Bob's Out says
+ * only "In progress". Then Out's other uses of the task box (revise, look) and the ask panel. The
+ * pull requests are GitHub's kinds: both desks have the extension installed (unit S27). Every test
+ * leaves nothing new on Ash's In, nothing in her "Needs action" and nothing sent back.
  */
 
 test.describe.configure({ mode: "serial" });
@@ -81,12 +82,11 @@ test("[ask]: in the Dashboard's Needs action, it opens its run; only the Dashboa
   });
   await run(title);
 
-  // Unit S31: the run that asks is in Ash's Dashboard's "Needs action": the Failed tile named
-  // Stopped, the chip "Has a question", Bob's face; not on In.
+  // Unit S31: the run that asks is in Ash's Dashboard's "Needs action": the chip "Has a question"
+  // (unit S38: no tile), Bob's face; not on In.
   await go(ash, "Dashboard");
   const row = needsAction(title);
-  await expect(tileOf(row)).toHaveAttribute("aria-label", "Stopped");
-  await expect(row.locator(".chips")).toHaveText("Has a question");
+  await expect(chipsOf(row)).toHaveText(["Has a question"]);
   await expect(row.getByRole("img", { name: "Bob", exact: true })).toBeVisible();
   await expect(row).not.toContainText("Which branch");
   // The menu: the count on Dashboard, none on In or Out.
@@ -116,7 +116,7 @@ test("[ask]: in the Dashboard's Needs action, it opens its run; only the Dashboa
   await expect(countOn(ash, "Dashboard")).toHaveCount(0);
 
   await ash.getByRole("link", { name: "Back" }).click();
-  await expect(tileOf(cardOf(region(ash, "Done"), title))).toHaveAttribute("aria-label", "Done");
+  await expect(cardOf(region(ash, "Done"), title)).toBeVisible();
 });
 
 test("[deny]: Needs a permission; ✓ allows it and it is done", async () => {
@@ -125,8 +125,7 @@ test("[deny]: Needs a permission; ✓ allows it and it is done", async () => {
   await run(title);
 
   await go(ash, "Dashboard");
-  await expect(tileOf(needsAction(title))).toHaveAttribute("aria-label", "Stopped");
-  await expect(needsAction(title).locator(".chips")).toHaveText("Needs a permission");
+  await expect(chipsOf(needsAction(title))).toHaveText(["Needs a permission"]);
   await expect(countOn(ash, "Dashboard")).toHaveText("1");
 
   await openRun(title);
@@ -148,7 +147,7 @@ test("[slow]: the clock counts; saying something shows Heard; stopped, it leaves
   await go(ash, "Dashboard");
   const running = region(ash, "Running");
   const going = cardOf(running, title);
-  await expect(tileOf(going)).toHaveAttribute("aria-label", "Running");
+  await expect(going).toBeVisible();
   // The clock counts, minutes and seconds, at the right before the face; no agent's name on the
   // card, no chip.
   const clock = going.locator(".clock");
@@ -168,7 +167,7 @@ test("[slow]: the clock counts; saying something shows Heard; stopped, it leaves
   await go(bob, "Out");
   await expect(region(bob, "Running")).toHaveCount(0);
   const his = cardOf(region(bob, "Waiting"), title);
-  await expect(tileOf(his)).toHaveAttribute("aria-label", "In progress");
+  await expect(chipsOf(his)).toHaveText(["In progress"]);
   await expect(his.locator(".clock")).toHaveCount(0);
 
   await bar().getByRole("button", { name: "Stop" }).click();
@@ -177,16 +176,14 @@ test("[slow]: the clock counts; saying something shows Heard; stopped, it leaves
   // The clock stops the moment the run stops.
   await expect(ash.locator(".run-meta .clock")).toHaveCount(0);
   await ash.getByRole("link", { name: "Back" }).click();
-  // Out of Running, into "Needs action": the Failed tile named Stopped, "Stopped by you".
+  // Out of Running, into "Needs action": the chip "Stopped by you"; no tile, badge or clock.
   await expect(cardOf(running, title)).toHaveCount(0);
   const stopped = needsAction(title);
-  await expect(tileOf(stopped)).toHaveAttribute("aria-label", "Stopped");
-  await expect(tileOf(stopped)).toHaveClass(/\bfailed\b/);
-  await expect(stopped.locator(".chips")).toHaveText("Stopped by you");
-  await expect(stopped.locator(".badge, .clock")).toHaveCount(0);
+  await expect(chipsOf(stopped)).toHaveText(["Stopped by you"]);
+  await expect(stopped.locator(".state, .badge, .clock")).toHaveCount(0);
   await expect(countOn(ash, "Dashboard")).toHaveText("1");
   // Bob's Out: still Waiting, "In progress", and nothing of the stop.
-  await expect(tileOf(his)).toHaveAttribute("aria-label", "In progress");
+  await expect(chipsOf(his)).toHaveText(["In progress"]);
   await expect(his).not.toContainText("stopped");
 });
 
@@ -221,14 +218,13 @@ test("the Dashboard in its three views: a run opens from a card, a square and a 
     await expect(views).toBeVisible();
   };
 
-  // Large: a card of one line, the tile, the title, the sender's face at the right with the name
-  // as its label, no name beside it.
+  // Large: a card of one line, the title, the sender's face at the right with the name as its
+  // label, no name beside it; no tile (unit S38: the lane's head has Done's icon).
   const large = cardOf(finished, title);
   await expect(large).toHaveClass(/\blarge\b/);
   await expect(large.getByRole("img", { name: "Bob", exact: true })).toBeVisible();
   await expect(large).not.toContainText("Bob");
-  await expect(tileOf(large)).toHaveAttribute("aria-label", "Done");
-  await expect(large.locator(".badge, .chip")).toHaveCount(0);
+  await expect(large.locator(".state, .badge, .chip")).toHaveCount(0);
   const title1 = await large.locator(".title").boundingBox();
   const face = await large.locator(".face-at").boundingBox();
   if (!title1 || !face) throw new Error("A card has no title or no face.");
@@ -264,7 +260,7 @@ test("the Dashboard in its three views: a run opens from a card, a square and a 
   await expect(large).toHaveClass(/\blarge\b/);
 });
 
-test("a pull request to be merged: the yellow row; MERGED and 'check again' make it done", async () => {
+test("a pull request to be merged: missing; MERGED and 'check again' make it met and done", async () => {
   const title = "Merge the flag rename";
   await compose(bob, {
     to: "Ash",
@@ -277,17 +273,20 @@ test("a pull request to be merged: the yellow row; MERGED and 'check again' make
   await run(title);
 
   await go(ash, "Dashboard");
-  await expect(tileOf(needsAction(title))).toHaveAttribute("aria-label", "Stopped");
-  await expect(needsAction(title).locator(".chips")).toHaveText("Needs an artifact");
+  await expect(chipsOf(needsAction(title))).toHaveText(["Needs an artifact"]);
   // Bob's card waits with Ash, "In progress", and says nothing of why.
   await go(bob, "Out");
   const his = cardOf(region(bob, "Waiting"), title);
-  await expect(tileOf(his)).toHaveAttribute("aria-label", "In progress");
+  await expect(chipsOf(his)).toHaveText(["In progress"]);
   await expect(his).not.toContainText("artifact");
 
   await openRun(title);
+  // The chip is neutral, the kind's colour on its square (unit S38: no yellow, no mint); the word
+  // beside it says what it is.
   const row = ash.locator(".side .proofrow", { hasText: "Pull request · merged" });
-  await expect(row.locator(".chip")).toHaveClass(/\byellow\b/);
+  const chip = row.locator(".chip");
+  await expect(chip).toHaveClass(/^chip kind$/);
+  await expect(chip.locator(".kind-square")).toHaveAttribute("style", "--hue: 310;");
   await expect(row.locator(".said")).toHaveText("missing");
 
   // GitHub's check reads the state from its data folder on Ash's desk, with the scripted agent.
@@ -296,10 +295,11 @@ test("a pull request to be merged: the yellow row; MERGED and 'check again' make
   writeFileSync(join(data, "fake-pr-state"), "MERGED");
   await ash.getByRole("button", { name: "Check again" }).click();
   await expect(tileOf(bar())).toHaveAttribute("aria-label", "Done");
-  await expect(row.locator(".chip")).toHaveClass(/\bmint\b/);
+  await expect(chip).toHaveClass(/^chip kind( press)?$/);
+  await expect(chip.locator(".kind-square")).toHaveAttribute("style", "--hue: 310;");
   await expect(row.locator(".said")).toHaveText("met");
   await expect(ash.getByRole("button", { name: "Check again" })).toHaveCount(0);
-  await expect(tileOf(cardOf(region(bob, "Done"), title))).toHaveAttribute("aria-label", "Done");
+  await expect(cardOf(region(bob, "Done"), title)).toBeVisible();
 });
 
 test("a task sent back is revised and sent again, and is in In again", async () => {
@@ -327,11 +327,11 @@ test("a task sent back is revised and sent again, and is in In again", async () 
   await revise.getByRole("button", { name: "Send again" }).click();
   await expect(revise).toBeHidden();
   await expect(cardOf(region(bob, "New"), renamed)).toHaveCount(0);
+  // On Bob's Out: Waiting, not started, so no chip (unit S38).
   await go(bob, "Out");
-  await expect(tileOf(cardOf(region(bob, "Waiting"), renamed))).toHaveAttribute(
-    "aria-label",
-    "Awaiting",
-  );
+  const waits = cardOf(region(bob, "Waiting"), renamed);
+  await expect(waits).toBeVisible();
+  await expect(chipsOf(waits)).toHaveCount(0);
   await expect(countOn(bob, "In")).toHaveCount(0);
 
   // With Ash again, new; her record of sending it back goes.
@@ -369,7 +369,7 @@ test("a done task opened from Out shows the summary, the artifact's chip and the
   );
 
   await go(bob, "Out");
-  await expect(tileOf(cardOf(region(bob, "Done"), title))).toHaveAttribute("aria-label", "Done");
+  await expect(cardOf(region(bob, "Done"), title)).toBeVisible();
   await card(bob, title).click();
   const look = bob.getByRole("dialog", { name: title });
   await expect(look.getByText("Prompt as run")).toBeVisible();

@@ -196,12 +196,22 @@ describe("the Dashboard's lanes (unit S31: Running, Needs action, Done; my own w
       "Needs action",
       "Done",
     ]);
-    const heads = [...document.querySelectorAll(".lane .head")];
+    // Each head a band of its state (unit S38): the state's icon, its name, its count in a pill;
+    // no dot, no note.
+    const heads = [...document.querySelectorAll(".lane > .band")];
+    expect(heads.map((head) => head.className)).toEqual([
+      "band running head",
+      "band action head",
+      "band done head",
+    ]);
     expect(heads.map((head) => head.textContent)).toEqual(["Running1", "Needs action2", "Done1"]);
-    for (const head of heads) {
-      expect(head.lastElementChild?.className).toBe("count");
-      expect(head.firstElementChild?.textContent).not.toBe("");
-    }
+    expect(
+      heads.map((head) => [...head.children].map((child) => child.getAttribute("class"))),
+    ).toEqual([
+      [expect.stringMatching(/^i (still )?spot-running$/), "name", "count"],
+      ["i spot-failed", "name", "count"],
+      ["i spot-done", "name", "count"],
+    ]);
     expect(titles(screen.getByRole("region", { name: "Running" }))).toEqual(["running"]);
     expect(titles(screen.getByRole("region", { name: "Needs action" }))).toEqual([
       "failed",
@@ -248,7 +258,7 @@ describe("Needs action (unit S31)", () => {
     window.location.hash = "#/dashboard";
   });
 
-  it("holds every kind of stop and a failure, each with Failed's tile, named Stopped or Failed, and a chip that says why", () => {
+  it("holds every kind of stop and a failure, each with a chip that says why; no tile (unit S38)", () => {
     put([
       mine({ title: "asks", state: "needs-input", question: "Which branch?", since: at(1) }),
       mine({
@@ -283,14 +293,9 @@ describe("Needs action (unit S31)", () => {
     expect(titles(lane)).toEqual(expected.map(([title]) => title));
     for (const [title, name, why] of expected) {
       const card = cardOf(title, lane);
-      const tile = card.querySelector(".state") as HTMLElement;
-      // One look for a stop and a failure (unit S32): the big dot with the exclamation mark.
-      expect(tile.className).toBe("state failed");
-      expect(tile.getAttribute("data-kind")).toBe(name.toLowerCase());
-      expect(tile.getAttribute("aria-label")).toBe(name);
-      expect(tile.getAttribute("title")).toBe(name);
-      expect(tile.querySelector("svg")?.getAttribute("class")).toBe("i spot-failed");
-      expect(chipsOf(card)).toEqual([why]);
+      // The lane's head has the big dot with the exclamation mark (unit S32); the card no tile.
+      expect([title, card.querySelector(".state")]).toEqual([title, null]);
+      expect([name, chipsOf(card)]).toEqual([name, [why]]);
       // No line of text: the question, the error and the reason are the run's to say.
       expect(card.querySelector(".two")).toBeNull();
       expect(card.textContent).not.toMatch(/Which branch|The tests fail|Shorter/);
@@ -303,7 +308,7 @@ describe("Needs action (unit S31)", () => {
     expect(window.location.hash).toMatch(/^#\/run\/run-/);
   });
 
-  it("holds a run waiting for my look: the Review tile and a chip for each file, with its name, that opens it", () => {
+  it("holds a run waiting for my look: the chip Review (unit S38), then a chip for each file, with its name, that opens it", () => {
     const looking = mine({
       id: "r-look",
       title: "Write the runbook",
@@ -319,9 +324,7 @@ describe("Needs action (unit S31)", () => {
     render(<Dashboard />);
     const lane = screen.getByRole("region", { name: "Needs action" });
     const card = cardOf("Write the runbook", lane);
-    const tile = card.querySelector(".state") as HTMLElement;
-    expect(tile.className).toBe("state review");
-    expect(tile.getAttribute("aria-label")).toBe("Review");
+    expect(card.querySelector(".state")).toBeNull();
     const files = [...card.querySelectorAll(".chips a.chip")] as HTMLAnchorElement[];
     expect(files.map((chip) => chip.textContent)).toEqual([
       "runbook-api-keys.md",
@@ -335,8 +338,12 @@ describe("Needs action (unit S31)", () => {
       expect(chip.getAttribute("target")).toBe("_blank");
       expect(chip.getAttribute("title")).toBe(`Open ${chip.textContent}`);
     }
-    // No why chip, no clock, no line of text.
-    expect(chipsOf(card)).toEqual(["runbook-api-keys.md", "checkout-p95.csv"]);
+    // "Review" first, then the files, each File's chip with its square; no clock, no line of text.
+    expect(chipsOf(card)).toEqual(["Review", "runbook-api-keys.md", "checkout-p95.csv"]);
+    expect(files.map((chip) => chip.className)).toEqual([
+      "chip kind file press",
+      "chip kind file press",
+    ]);
     expect(card.querySelector(".clock")).toBeNull();
     expect(card.textContent).not.toContain("The runbook is written.");
     // The sender's face at the right.
@@ -365,7 +372,7 @@ describe("Done (unit S31)", () => {
     put([review]);
     render(<Dashboard />);
     const card = cardOf("Add the health endpoint", screen.getByRole("region", { name: "Done" }));
-    expect(card.querySelector(".state")?.className).toBe("state done");
+    expect(card.querySelector(".state")).toBeNull();
     const chip = within(card).getByRole("img", { name: "Under review by Bob" });
     expect(chip.className).toBe("chip");
     expect(chip.textContent).toBe("Under review");
@@ -420,7 +427,7 @@ describe("Done (unit S31)", () => {
     });
     render(<Dashboard />);
     const card = cardOf("Merge the hotfix branch", screen.getByRole("region", { name: "Done" }));
-    expect(card.querySelector(".state")?.getAttribute("aria-label")).toBe("Done");
+    expect(card.querySelector(".state")).toBeNull();
     expect(card.className).toContain("over");
     expect(card.textContent).not.toMatch(/Merged it|by hand/);
     expect(within(card).getByRole("img", { name: "Under review by Bob" })).toBeTruthy();
@@ -444,7 +451,7 @@ describe("a card (unit S31: a title, chips, a face)", () => {
     expect(document.querySelectorAll(".card.large")).toHaveLength(0);
   });
 
-  it("is one line: the tile, the title, and at the right the face, its name its title and label, not written beside it; no line of text, no cost, no badge", () => {
+  it("is one line: the title, and at the right the face, its name its title and label, not written beside it; no tile, no line of text, no cost, no badge", () => {
     put([
       mine({
         id: "r-42",
@@ -461,7 +468,6 @@ describe("a card (unit S31: a title, chips, a face)", () => {
     expect(card.className).toBe("card sticker large over");
     expect([...card.children].map((child) => child.className)).toEqual([
       "open press",
-      "state done",
       "lines",
       "face-at",
     ]);
@@ -538,9 +544,9 @@ describe("a card (unit S31: a title, chips, a face)", () => {
     fireEvent.click(screen.getByRole("button", { name: "List" }));
     const row = cardOf("Rename the billing flags");
     expect(row.className).toBe("card sticker strip");
+    // No tile on a row of the list (unit S38); the square of Thumbnails keeps it.
     expect([...row.children].map((child) => child.className)).toEqual([
       "open press",
-      "state running",
       "title",
       "chips",
       "end",
@@ -611,13 +617,12 @@ describe("a task I did by hand (unit S19)", () => {
       ...more,
     });
 
-  it("is a card in Done: the Done tile, the title, You at the right", () => {
+  it("is a card in Done: the title, You at the right; no tile", () => {
     useDesk.setState({ state: deskState(ash, { handled: [byHand()] }) });
     render(<Dashboard />);
     const done = screen.getByRole("region", { name: "Done" });
     const card = cardOf("Merge the hotfix branch", done);
-    expect(card.querySelector(".state")?.getAttribute("aria-label")).toBe("Done");
-    expect(card.querySelector(".state")?.className).toBe("state done");
+    expect(card.querySelector(".state")).toBeNull();
     // A task of my own: from You.
     expect(card.querySelector(".face-at")?.getAttribute("aria-label")).toBe("You");
     expect(card.textContent).toBe("Merge the hotfix branch");
@@ -634,7 +639,7 @@ describe("a task I did by hand (unit S19)", () => {
     expect(box.querySelector(".whom")?.textContent).toBe("fromBob");
     expect(within(box).getByText("I did it by hand")).toBeTruthy();
     expect(within(box).getByRole("img", { name: "Done" })).toBeTruthy();
-    expect(box.querySelector("time")?.textContent).toBe("Dec 3, 2026, 2:05 PM");
+    expect(box.querySelector("time")?.textContent).toBe("12/03/2026 14:05");
     expect(within(box).getByText("What I did")).toBeTruthy();
     expect(within(box).getByText("Merged it after the review.")).toBeTruthy();
     const artifact = within(box).getByRole("link", { name: "Link" });

@@ -23,6 +23,7 @@ export function activate(spot: Spot): void {
     id: "file",
     label: "File",
     icon: "file.svg",
+    hue: 262,
     ask: "file",
     hint: "A file that shows the work",
     report: "This Spot asks for a file: hand each one back on a line of its own, FILE: <its path>.",
@@ -33,6 +34,7 @@ export function activate(spot: Spot): void {
     id: "link",
     label: "Link",
     icon: "link.svg",
+    hue: 195,
     ask: "link",
     hint: "A link that shows the work",
     report: "This Spot asks for a link: give it on a line LINK: <address> (http or https).",
@@ -43,6 +45,7 @@ export function activate(spot: Spot): void {
     id: "email",
     label: "Email",
     icon: "email.svg",
+    hue: 75,
     ask: "text",
     hint: "Sent to",
     report:

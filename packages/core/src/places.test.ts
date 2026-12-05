@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   actionTile,
+  actionWords,
   binOf,
   boardClock,
   boardRunning,
@@ -18,6 +19,7 @@ import {
   sentLanes,
   sentTile,
   sentWay,
+  sentWords,
   TILE_NAMES,
   todoTile,
   underReview,
@@ -240,6 +242,21 @@ describe("one place for each task: a task that was sent to me (unit S31)", () =>
       "failed",
       "review",
     ]);
+    // Unit S38: no tile on a card; the lane's head has Failed's icon, and each card says why in
+    // words, first: a look, "Review" (its tile's name), before its files; the rest, their why.
+    expect(
+      (["question", "permission", "artifact", "stopped", "changes", "failed", "look"] as const).map(
+        actionWords,
+      ),
+    ).toEqual([
+      "Has a question",
+      "Needs a permission",
+      "Needs an artifact",
+      "Stopped by you",
+      "Wants changes",
+      "Failed",
+      "Review",
+    ]);
   });
 
   it("my agent is done and made a file: Dashboard, Needs action, the Review tile", () => {
@@ -305,6 +322,8 @@ describe("one place for each task: a task that I sent (unit S31)", () => {
   it("its receiver has not started it: Out, Waiting, the hourglass", () => {
     expect(where(sent())).toEqual(["sent/Waiting"]);
     expect(sentTile(sent())).toBe("awaiting");
+    // Unit S38: its lane's head has the hourglass; the card says nothing of its state.
+    expect(sentWords(sent())).toBeNull();
   });
 
   it("started and not finished, whatever its run does: Out, Waiting, In progress", () => {
@@ -320,6 +339,8 @@ describe("one place for each task: a task that I sent (unit S31)", () => {
     for (const more of states) {
       const one = sent(more);
       expect([more, where(one), sentTile(one)]).toEqual([more, ["sent/Waiting"], "in-progress"]);
+      // Unit S38: no tile on the card: the chip "In progress", the tile's name, says it.
+      expect(sentWords(one)).toBe("In progress");
     }
     // Returned for changes: the same.
     const returned = sent({
@@ -341,7 +362,10 @@ describe("one place for each task: a task that I sent (unit S31)", () => {
         ["sent/Forwarded"],
         "forwarded",
       ]);
+      // Its lane's head says Forwarded; the card says nothing more of its state.
+      expect(sentWords(passed)).toBeNull();
     }
+    expect(sentWords(sent({ status: "done" }))).toBeNull();
     expect(where(sent({ to: CLEO, via: [BOB], status: "done" }))).toEqual(["sent/Done"]);
   });
 

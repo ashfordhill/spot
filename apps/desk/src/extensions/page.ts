@@ -4,9 +4,10 @@ import { fileURLToPath } from "node:url";
 
 /*
  * What the desk serves for extensions' pages: `/spot-client.js` (the desk API for a page) and
- * `/spot-tokens.css` (Spot's look: design/tokens.css, both themes, with the dark theme's title and
- * body fonts inside it, so an extension's page that links it looks like Spot without anything
- * else; the light theme uses the system's type).
+ * `/spot-tokens.css` (Spot's look: design/tokens.css, both themes, with the fonts inside it: the
+ * dark theme's title font and the content's, Figtree, which both themes use (unit S38), so an
+ * extension's page that links it looks like Spot without anything else; the light theme's titles
+ * are in the system's type).
  */
 
 const require = createRequire(import.meta.url);
@@ -21,11 +22,11 @@ const fonts = [
     weight: "300 700",
     file: "@fontsource-variable/space-grotesk/files/space-grotesk-latin-wght-normal.woff2",
   },
-  ...["400", "500", "600"].map((weight) => ({
-    family: "IBM Plex Sans",
-    weight,
-    file: `@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-${weight}-normal.woff2`,
-  })),
+  {
+    family: "Figtree Variable",
+    weight: "300 900",
+    file: "@fontsource-variable/figtree/files/figtree-latin-wght-normal.woff2",
+  },
 ];
 
 let sheet: string | null = null;

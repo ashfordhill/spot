@@ -210,19 +210,19 @@ describe("passing a task on", () => {
     expect(bar().querySelector(".passto")).toBeNull();
   });
 
-  it('a row passed on to me is under "Forwarded to you" with the Forwarded tile and says "via" and whom (unit S31)', () => {
+  it('a row passed on to me is under "Forwarded to you" and says "via" and whom, before the time (unit S31; S38)', () => {
     const passed = task({ title: "Bump the SDK", from: mo.id, via: [lady.id, bob.id] });
     const plain = task({ title: "Fix the test", from: bob.id });
     act(() => useDesk.setState({ inbox: [passed, plain] }));
     render(<Inbox />);
     const row = card("Bump the SDK");
     expect(row.closest(".queue-group")?.getAttribute("aria-label")).toBe("Forwarded to you");
-    expect(row.querySelector(".state")?.getAttribute("aria-label")).toBe("Forwarded");
-    expect(row.querySelector(".state svg.spot-forward")).not.toBeNull();
-    // The sender's face and name, then who passed it on, then the day and time.
-    const end = row.querySelector(".row-end") as HTMLElement;
-    expect([...end.children].map((child) => child.className)).toEqual(["who", "via-words", "ago"]);
-    expect(end.querySelector(".who .name")?.textContent).toBe("Mo");
+    expect(row.querySelector(".state")).toBeNull();
+    // The sender's face and name at the right of the first line; at the right of the second, who
+    // passed it on, then the day and time (unit S38).
+    expect(row.querySelector(".r1 .who .name")?.textContent).toBe("Mo");
+    const end = row.querySelector(".r2 .row-when") as HTMLElement;
+    expect([...end.children].map((child) => child.className)).toEqual(["via-words", "sep", "ago"]);
     expect(end.querySelector(".via-words")?.textContent).toBe("via Lady Allady, Bob");
     expect(end.querySelector(".via-words")?.getAttribute("title")).toBe("via Lady Allady, Bob");
     // It can still be picked up and passed on.

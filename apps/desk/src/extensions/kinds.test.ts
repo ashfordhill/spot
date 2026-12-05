@@ -1,3 +1,4 @@
+import { ArtifactKindInfo } from "@spot/core";
 import { describe, expect, it } from "vitest";
 import { givenProof } from "../proofs.ts";
 import { ALWAYS } from "../spot-artifacts/main.ts";
@@ -36,6 +37,7 @@ describe("registering a kind", () => {
       from: "acme",
       label: "Deploy",
       icon: null,
+      hue: null,
       line: "DEPLOY",
       check: null,
     });
@@ -43,6 +45,7 @@ describe("registering a kind", () => {
       id: "acme:deploy",
       label: "Deploy",
       icon: null,
+      hue: null,
       ask: "link",
       hint: "The deploy's address",
       from: "acme",
@@ -54,6 +57,35 @@ describe("registering a kind", () => {
     const kinds = new ArtifactKinds();
     kinds.register("acme", kind({ icon: "deploy.svg", line: "SHIPPED" }), (file) => `/x/${file}`);
     expect(kinds.get("acme:deploy")).toMatchObject({ icon: "/x/deploy.svg", line: "SHIPPED" });
+  });
+
+  it("keeps its hue, 0 to 360, and gives it in the list; null when left out", () => {
+    const kinds = new ArtifactKinds();
+    kinds.register("acme", kind({ hue: 40 }));
+    kinds.register("acme", kind({ id: "red", hue: 0 }));
+    kinds.register("acme", kind({ id: "round", hue: 360 }));
+    kinds.register("acme", kind({ id: "half", hue: 212.5 }));
+    kinds.register("acme", kind({ id: "plain" }));
+    expect(kinds.get("acme:deploy")?.hue).toBe(40);
+    expect(kinds.info().map((one) => [one.id, one.hue])).toEqual([
+      ["acme:deploy", 40],
+      ["acme:red", 0],
+      ["acme:round", 360],
+      ["acme:half", 212.5],
+      ["acme:plain", null],
+    ]);
+    for (const one of kinds.info()) expect(ArtifactKindInfo.parse(one)).toEqual(one);
+  });
+
+  it("refuses a hue that is not a number from 0 to 360: no colour by name or by hex, no lightness", () => {
+    const kinds = new ArtifactKinds();
+    const words = "spot.artifacts.register: hue is a number from 0 to 360, or left out.";
+    for (const hue of ["150", "#9f0", "lime", Number.NaN, Infinity, -Infinity, -1, 361, null, {}]) {
+      expect(() => kinds.register("acme", { ...kind(), hue } as unknown as ArtifactKind)).toThrow(
+        words,
+      );
+    }
+    expect(kinds.list()).toEqual([]);
   });
 
   it("refuses the same id twice", () => {
@@ -229,6 +261,15 @@ describe("Spot's own kinds, through the same registry", () => {
       "/extensions/spot/file.svg",
       "/extensions/spot/link.svg",
       "/extensions/spot/email.svg",
+    ]);
+  });
+
+  it("each has its hue, and GitHub's two theirs", () => {
+    expect(kinds.info().map((one) => one.hue)).toEqual([262, 195, 75]);
+    const github = testKinds({ github: true }).info().slice(3);
+    expect(github.map((one) => [one.id, one.hue])).toEqual([
+      ["github:pr-open", 150],
+      ["github:pr-merged", 310],
     ]);
   });
 

@@ -12,7 +12,6 @@ import { IconPaperclip, IconPuzzle } from "@tabler/icons-react";
 import { type CSSProperties, useState } from "react";
 import { api } from "../api.ts";
 import { useDesk } from "../store.ts";
-import { Chip } from "./Chip.tsx";
 import { I } from "./Icon.tsx";
 
 /*
@@ -22,14 +21,16 @@ import { I } from "./Icon.tsx";
  *
  * The screens know no kind (unit S27): every chip is drawn from the kinds the desk has (`GET
  * /api/artifact-kinds`: Spot's own File, Link and Email, and each installed extension's), its icon
- * the kind's own SVG in the colour of the words around it. A kind a task asks for that this desk
- * does not have is drawn dim, in the label the task carries, with the puzzle piece and the title
+ * the kind's own SVG. Since unit S38 each kind has its colour (the owner's C3): its icon sits on a
+ * small square of the kind's hue, at the lightness and strength the theme gives every kind, the
+ * chip itself neutral; a kind with no hue has its square in the dim words' colour. A kind a task
+ * asks for that this desk does not have is drawn dim, uncoloured, in the label the task carries, with the puzzle piece and the title
  * "From an extension this desk does not have"; where it is one of an extension Spot ships, the
  * row of chips ends with a quiet "Install <name>" (the task box, the run's screen), and one press
  * installs it.
  *
- * Where a row or a box lists the kinds a task asks for, the list is labelled "Requested artifact:";
- * where it lists what came back, "Handed back:". A line of text handed back reads "<label> · <its
+ * Where a row or a box lists the kinds a task asks for, the list is labelled "Needs:" (unit S38;
+ * "Requested artifact:" before); where it lists what came back, "Handed back:". A line of text handed back reads "<label> · <its
  * hint> <the text>" ("Email · sent to Dana"), and where an artifact's state is shown, one nobody
  * checked says "not checked".
  */
@@ -47,6 +48,8 @@ export type KindChip = {
   /** What is handed back for it, when the desk knows. */
   ask: ArtifactAsk | null;
   hint: string;
+  /** Its colour as a hue alone, 0 to 360 (unit S38); null for none, or a kind this desk lacks. */
+  hue: number | null;
 };
 
 /** The kinds this desk has, as the desk lists them. */
@@ -61,7 +64,7 @@ export function chipOf(
   const found = kinds.find((one) => one.id === kind);
   if (found) {
     const { id, label, icon, ask, hint } = found;
-    return { id, label, icon, known: true, ask, hint };
+    return { id, label, icon, known: true, ask, hint, hue: found.hue ?? null };
   }
   return {
     id: kind,
@@ -70,6 +73,7 @@ export function chipOf(
     known: false,
     ask: null,
     hint: "",
+    hue: null,
   };
 }
 
@@ -116,11 +120,30 @@ export function KindIcon({ chip }: { chip: KindChip }) {
   return <span className="i kind-icon" aria-hidden="true" style={style} />;
 }
 
-/** A chip's icon and its words. */
+/**
+ * A kind's mark (unit S38): its icon on a square of the kind's colour, the hue it gives at the
+ * theme's one lightness and strength, the icon in `--on-kind`; a square in the dim words' colour for
+ * a kind with no hue. A kind this desk does not have keeps the puzzle piece alone, uncoloured.
+ */
+export function KindMark({ chip }: { chip: KindChip }) {
+  if (!chip.known) return <I of={IconPuzzle} />;
+  const style = chip.hue === null ? undefined : ({ "--hue": chip.hue } as CSSProperties);
+  return (
+    <span
+      className={chip.hue === null ? "kind-square plain" : "kind-square"}
+      aria-hidden="true"
+      style={style}
+    >
+      <KindIcon chip={chip} />
+    </span>
+  );
+}
+
+/** A chip's mark and its words. */
 export function ProofInside({ chip, words }: { chip: KindChip; words?: string }) {
   return (
     <>
-      <KindIcon chip={chip} />
+      <KindMark chip={chip} />
       <span>{words ?? chip.label}</span>
     </>
   );
@@ -130,15 +153,15 @@ export function ProofInside({ chip, words }: { chip: KindChip; words?: string })
 export function ArtifactChip({ chip }: { chip: KindChip }) {
   if (!chip.known) {
     return (
-      <span className="chip unknown" title={UNKNOWN_KIND}>
+      <span className="chip kind unknown" title={UNKNOWN_KIND}>
         <ProofInside chip={chip} />
       </span>
     );
   }
   return (
-    <Chip>
+    <span className="chip kind">
       <ProofInside chip={chip} />
-    </Chip>
+    </span>
   );
 }
 
@@ -193,7 +216,7 @@ export function InstallButton({ extension }: { extension: ExtensionInfo }) {
 }
 
 /**
- * The kinds a task asks for, labelled "Requested artifact:", as chips in one row that wraps when
+ * The kinds a task asks for, labelled "Needs:" (unit S38), as chips in one row that wraps when
  * there are many; with `install`, ended by "Install <name>" for each extension Spot ships that would
  * draw one this desk does not have. Nothing when it asks for none.
  */
@@ -203,7 +226,7 @@ export function Requested({ done, install = false }: { done: Done; install?: boo
   if (chips.length === 0) return null;
   return (
     <span className="artifacts-row">
-      <span className="artifacts-label">Requested artifact:</span>
+      <span className="artifacts-label">Needs:</span>
       {chips.map((chip) => (
         <ArtifactChip key={chip.id} chip={chip} />
       ))}
@@ -227,9 +250,9 @@ export function HandedBack({ proofs }: { proofs: readonly Proof[] }) {
         const chip = chipOf(proof.kind, kinds, proof.label);
         return (
           // biome-ignore lint/suspicious/noArrayIndexKey: two files handed back are two chips.
-          <Chip key={`${proof.kind}-${i}`}>
+          <span key={`${proof.kind}-${i}`} className="chip kind">
             <ProofInside chip={chip} words={proofWords(proof, chip)} />
-          </Chip>
+          </span>
         );
       })}
     </span>
@@ -328,7 +351,7 @@ function LineHead({ extension }: { extension: { name: string; icon: string | nul
 
 /**
  * The picker of the box for a new Spot and of a Definition of Done I write (unit S26): labelled
- * "Requested artifact", each kind of this desk a chip that turns on and off (unit S27: the desk's
+ * "Needs" (unit S38; "Requested artifact" before), each kind of this desk a chip that turns on and off (unit S27: the desk's
  * kinds alone), in lines (unit S33): Spot's own, then each extension's under its icon and name. A
  * kind asked for already that this desk does not have stays, dim, on a last line of its own, until
  * it is turned off. However the chips are laid out, the kinds are kept in the desk's order.
@@ -340,8 +363,8 @@ export function ArtifactPicker({ kinds, labels, onChange }: PickerProps) {
   const lines = pickLines(desk, extensions, kinds, labels);
   return (
     // biome-ignore lint/a11y/useSemanticElements: a group of toggles, labelled, not a form's fieldset.
-    <div className="artifacts-pick" role="group" aria-label="Requested artifact">
-      <span className="artifacts-label">Requested artifact</span>
+    <div className="artifacts-pick" role="group" aria-label="Needs">
+      <span className="artifacts-label">Needs</span>
       {lines.map((line) => (
         <span
           key={line.from}
@@ -352,16 +375,17 @@ export function ArtifactPicker({ kinds, labels, onChange }: PickerProps) {
           {line.chips.map((chip) => {
             const on = kinds.includes(chip.id);
             return (
-              <Chip
+              <button
                 key={chip.id}
-                tone={on ? "sky" : null}
-                label={chip.label}
+                type="button"
+                className="chip kind pick press"
                 title={chip.known ? chip.label : `${chip.label}: ${UNKNOWN_KIND}`}
-                pressed={on}
-                onPress={() => onChange(toggleProof(kinds, chip.id, order))}
+                aria-label={chip.label}
+                aria-pressed={on}
+                onClick={() => onChange(toggleProof(kinds, chip.id, order))}
               >
                 <ProofInside chip={chip} />
-              </Chip>
+              </button>
             );
           })}
           {/* A kind of an extension Spot ships: one press installs it, here too (S29's review:
@@ -398,25 +422,20 @@ export function proofRows(done: Done, given: Proof[]): Proof[] {
   });
 }
 
-/** "not checked", in dim words, for an artifact nobody checked (an email, a kind with no check). */
-export function NotChecked({ proof }: { proof: Proof }) {
-  if (checkedProof(proof)) return null;
-  return <span className="not-checked">not checked</span>;
-}
-
 /**
- * An artifact handed back: a chip that opens the link or the file; mint when it holds, yellow when
- * not. A line of text opens nothing. One nobody checked says "not checked" beside it.
+ * An artifact handed back: a chip that opens the link or the file. A line of text opens nothing. The
+ * chip is neutral, its kind's colour on its square (unit S38; mint or yellow before); what it is
+ * stands beside it in dim words, as on the run's screen: "missing" when it does not hold, "not
+ * checked" when nobody checked it.
  */
 export function ProofLink({ proof }: { proof: Proof }) {
   const chip = useChip(proof.kind, proof.label);
   const words = proofWords(proof, chip);
   const href = proofHref(proof, chip);
-  const tone = proof.ok ? "mint" : "yellow";
   const inside = <ProofInside chip={chip} words={words} />;
   const shown = href ? (
     <a
-      className={`chip ${tone} press`}
+      className="chip kind press"
       href={href}
       target="_blank"
       rel="noopener noreferrer"
@@ -425,15 +444,22 @@ export function ProofLink({ proof }: { proof: Proof }) {
       {inside}
     </a>
   ) : (
-    <Chip tone={tone} title={proof.value ? proofTitle(proof, chip) : undefined}>
+    <span className="chip kind" title={proof.value ? proofTitle(proof, chip) : undefined}>
       {inside}
-    </Chip>
+    </span>
   );
-  if (checkedProof(proof)) return shown;
+  const said = !proof.ok
+    ? chip.known
+      ? "missing"
+      : "not checked"
+    : checkedProof(proof)
+      ? null
+      : "not checked";
+  if (!said) return shown;
   return (
     <span className="proof-email">
       {shown}
-      <NotChecked proof={proof} />
+      <span className="not-checked">{said}</span>
     </span>
   );
 }
@@ -467,21 +493,26 @@ export function useHandFields(done: Done | null, held: readonly Proof[]) {
   };
 }
 
+/** Spot's own kind for a file: a file the agent made is drawn as File's chip (unit S38). */
+const FILE = "file";
+
 /**
  * A file the agent made, as a chip with its name (unit S31: on a "Needs action" card waiting for my
- * look, and on the run's screen): pressing it opens the file in a new tab.
+ * look, and on the run's screen): pressing it opens the file in a new tab. Since unit S38 it is File's
+ * chip, its mark on File's colour; the paperclip when this desk has no File.
  */
 export function FileChip({ proof }: { proof: Proof }) {
   const name = proof.name ?? "File";
+  const chip = useChip(FILE);
   return (
     <a
-      className="chip file press"
+      className="chip kind file press"
       href={api.fileUrl(proof.value)}
       target="_blank"
       rel="noopener noreferrer"
       title={`Open ${name}`}
     >
-      <I of={IconPaperclip} />
+      {chip.known ? <KindMark chip={chip} /> : <I of={IconPaperclip} />}
       <span>{name}</span>
     </a>
   );

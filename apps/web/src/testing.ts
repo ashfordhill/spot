@@ -125,12 +125,13 @@ export function resetDesk(me: Person | null = ash): void {
   });
 }
 
-/** Spot's own kinds of artifact, as a new desk lists them (unit S27). */
+/** Spot's own kinds of artifact, as a new desk lists them (unit S27), each with its hue (S38). */
 export const SPOT_KINDS: ArtifactKindInfo[] = [
   {
     id: "file",
     label: "File",
     icon: "/extensions/spot/file.svg",
+    hue: 262,
     ask: "file",
     hint: "A file that shows the work",
     from: "spot",
@@ -139,6 +140,7 @@ export const SPOT_KINDS: ArtifactKindInfo[] = [
     id: "link",
     label: "Link",
     icon: "/extensions/spot/link.svg",
+    hue: 195,
     ask: "link",
     hint: "A link that shows the work",
     from: "spot",
@@ -147,6 +149,7 @@ export const SPOT_KINDS: ArtifactKindInfo[] = [
     id: "email",
     label: "Email",
     icon: "/extensions/spot/email.svg",
+    hue: 75,
     ask: "text",
     hint: "Sent to",
     from: "spot",

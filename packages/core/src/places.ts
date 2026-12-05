@@ -1,6 +1,7 @@
 import { lastStart, ownTask, restoresTo } from "./machine.ts";
 import type { Handled, Run, Task } from "./schemas.ts";
 import {
+  ACTION_WORDS,
   type ActionItem,
   type ActionWhy,
   latestRuns,
@@ -425,6 +426,24 @@ export function sentTile(task: Pick<Task, "status" | "via">): TileKind {
   if (task.status === "rejected") return "sent-back";
   if (passedOn(task)) return "forwarded";
   return started(task) ? "in-progress" : "awaiting";
+}
+
+/**
+ * The words a card of Out says for its state (unit S38: no tile on a card; its lane's head has the
+ * icon): "In progress" on a card of Waiting whose receiver has started it, as its tile was named;
+ * none on one not started, or in any other lane, whose state is its lane's.
+ */
+export function sentWords(task: Pick<Task, "status" | "via">): string | null {
+  return sentTile(task) === "in-progress" ? TILE_NAMES["in-progress"] : null;
+}
+
+/**
+ * The words a card of the Dashboard's "Needs action" says first (unit S38), its tile's in words: a
+ * run waiting for my look, "Review", before its files; every other card's why ("Has a question",
+ * "Failed", `ACTION_WORDS`). The other lanes' cards are their lane's state and say none.
+ */
+export function actionWords(why: ActionWhy): string {
+  return why === "look" ? TILE_NAMES.review : ACTION_WORDS[why];
 }
 
 // ── Out's row of faces (unit S34) ───────────────────────────────────────────

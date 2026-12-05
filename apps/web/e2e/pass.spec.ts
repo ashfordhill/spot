@@ -1,6 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { ASH, BOB, cleo, HUB } from "./desks.ts";
-import { card, cardOf, compose, go, open, region, tileOf } from "./helpers.ts";
+import { card, cardOf, chipsOf, compose, go, open, region } from "./helpers.ts";
 
 /*
  * Passing a task on (unit S13; its places, unit S31), by mouse. Cleo, joined to the hub directly,
@@ -88,7 +88,7 @@ test("a row dragged onto Bob's face in the bar is passed to Bob: under Forwarded
   await expect(cardOf(region(ash, "New"), title)).toHaveCount(0);
   await expect(passto).toHaveCount(0);
   const record = cardOf(region(ash, "Forwarded"), title);
-  await expect(tileOf(record)).toHaveAttribute("aria-label", "Forwarded");
+  await expect(record).toBeVisible();
   const way = record.getByRole("img", { name: "Cleo sent it to you. You passed it to Bob." });
   await expect(way.locator(".face")).toHaveCount(3);
   await expect(record.locator(".chip, .clock")).toHaveCount(0);
@@ -98,10 +98,11 @@ test("a row dragged onto Bob's face in the bar is passed to Bob: under Forwarded
     await expect(card(ash, title)).toHaveCount(0);
   }
   await go(ash, "In");
-  // In Bob's In, under "Forwarded to you": the Forwarded tile, "via Ash".
+  // In Bob's In, under "Forwarded to you" (unit S38: its head says so, the row has no tile), "via
+  // Ash".
   await go(bob, "In");
   const got = cardOf(region(bob, "Forwarded to you"), title);
-  await expect(tileOf(got)).toHaveAttribute("aria-label", "Forwarded");
+  await expect(got).toBeVisible();
   await expect(got.locator(".via-words")).toHaveText("via Ash");
   await expect(got.locator(".who .name")).toHaveText("Cleo");
   // The sender's copy: with Bob now, through Ash, still waiting.
@@ -147,17 +148,19 @@ test("the box's button passes one on: Bob passes it back to Ash", async () => {
 test("the sender's Out has a task its receiver passed on under Forwarded, with the way in three faces", async () => {
   const title = "Rewrite the importer in Go";
   await compose(ash, { to: "Cleo", title, done: "It reads every file the old one read." });
+  // Not started: under Waiting with no chip (unit S38: the Awaiting tile was all it said).
   const waiting = cardOf(region(ash, "Waiting"), title);
-  await expect(tileOf(waiting)).toHaveAttribute("aria-label", "Awaiting");
+  await expect(waiting).toBeVisible();
+  await expect(chipsOf(waiting)).toHaveCount(0);
   await expect(waiting.getByRole("img", { name: "Cleo", exact: true })).toBeVisible();
   const [task] = (await asCleo<Task[]>("GET", "/tasks")).filter((t) => t.to === cleo().id);
   if (!task) throw new Error("Cleo has no task from Ash");
   await asCleo("POST", `/tasks/${task.id}/pass`, { to: ids.bob });
 
-  // Without a reload: out of Waiting, under Forwarded: the tile, the title, the way; no clock.
+  // Without a reload: out of Waiting, under Forwarded: the title, the way; no chip, no clock.
   await expect(waiting).toHaveCount(0);
   const sent = cardOf(region(ash, "Forwarded"), title);
-  await expect(tileOf(sent)).toHaveAttribute("aria-label", "Forwarded");
+  await expect(sent).toBeVisible();
   const words = "You sent it to Cleo. Cleo passed it to Bob.";
   await expect(sent.getByRole("img", { name: words }).locator(".face")).toHaveCount(3);
   await expect(sent.locator(".chip, .clock")).toHaveCount(0);

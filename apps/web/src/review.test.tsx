@@ -139,7 +139,7 @@ describe("the review box (unit S22)", () => {
 describe("To review, for the sender (unit S22)", () => {
   beforeEach(() => resetDesk(bob));
 
-  it("is In's To review group, after Sent back to you (unit S31): the Review tile, the title, what came back, who did it, when it came; no summary", () => {
+  it("is In's To review group, after Sent back to you (unit S31): the title, what came back, who did it, when it came; no summary", () => {
     fakeDesk({});
     const back = task({
       id: "t-back",
@@ -158,11 +158,12 @@ describe("To review, for the sender (unit S22)", () => {
     expect(groups).toEqual(["Sent back to you", "To review"]);
     const group = screen.getByRole("region", { name: "To review" });
     const row = within(group).getByRole("button", { name: /Add the health endpoint/ });
-    expect(row.querySelector(".state")?.getAttribute("aria-label")).toBe("Review");
-    // The title, and under it what came back: no line of text (unit S31).
-    expect([...(row.querySelector(".lines")?.children ?? [])].map((c) => c.className)).toEqual([
-      "title",
+    // No tile (unit S38). The title, and under it what came back and when: no line of text (unit
+    // S31).
+    expect(row.querySelector(".state")).toBeNull();
+    expect([...(row.querySelector(".r2")?.children ?? [])].map((c) => c.className)).toEqual([
       "artifacts-row",
+      "row-when",
     ]);
     expect(row.textContent).not.toContain("GET /health answers 200 with the version.");
     // A file handed back says its name (unit S31).
@@ -219,8 +220,8 @@ describe("Under review, for the receiver (unit S22; the words since S31)", () =>
     const card = within(lane)
       .getByRole("button", { name: "Add the health endpoint" })
       .closest(".card") as HTMLElement;
-    expect(card.querySelector(".state")?.getAttribute("aria-label")).toBe("Done");
-    expect(card.querySelector(".state")?.className).toBe("state done");
+    // No tile on the card (unit S38): the lane's head says Done.
+    expect(card.querySelector(".state")).toBeNull();
     const chip = within(card).getByRole("img", { name: "Under review by Bob" });
     expect(chip.className).toBe("chip");
     expect(chip.textContent).toBe("Under review");
@@ -258,7 +259,7 @@ describe("Under review, for the receiver (unit S22; the words since S31)", () =>
     const back = within(action)
       .getByRole("button", { name: "Add the health endpoint" })
       .closest(".card") as HTMLElement;
-    expect(back.querySelector(".state")?.getAttribute("aria-label")).toBe("Stopped");
+    expect(back.querySelector(".state")).toBeNull();
     expect(back.querySelector(".chips")?.textContent).toBe("Wants changes");
     expect(within(screen.getByRole("region", { name: "Done" })).getByText("No Spots")).toBeTruthy();
   });
@@ -420,7 +421,8 @@ describe("a run waiting for an artifact (unit S22)", () => {
     render(<RunScreen id="r-wait" />);
     const row = document.querySelector(".side .proofrow") as HTMLElement;
     expect(row.querySelector(".chip")?.textContent).toBe("Email · sent to Dana | Outage");
-    expect(row.querySelector(".chip")?.className).toBe("chip mint");
+    // Neutral, its kind's colour on its square (unit S38); its state the words beside it.
+    expect(row.querySelector(".chip")?.className).toBe("chip kind");
     // Its words whole in its title, however short the chip (S29's review).
     expect(row.querySelector(".chip")?.getAttribute("title")).toBe("Email · sent to Dana | Outage");
     expect(row.querySelector("a")).toBeNull();

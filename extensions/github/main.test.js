@@ -114,13 +114,14 @@ describe("its two kinds", () => {
     else process.env.SPOT_FAKE_AGENT = before;
   });
 
-  it("are registered with their labels, its mark, a link to give, and the PR line", async () => {
+  it("are registered with their labels, its mark, their hues, a link to give, and the PR line", async () => {
     const kinds = pullRequestKinds(async () => "MERGED");
     expect(kinds.map(({ check: _check, ...kind }) => kind)).toEqual([
       {
         id: "pr-open",
         label: "Pull request · open",
         icon: "github.svg",
+        hue: 150,
         ask: "link",
         hint: "The pull request's address",
         report:
@@ -131,6 +132,7 @@ describe("its two kinds", () => {
         id: "pr-merged",
         label: "Pull request · merged",
         icon: "github.svg",
+        hue: 310,
         ask: "link",
         hint: "The pull request's address",
         report:

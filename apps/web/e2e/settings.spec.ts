@@ -1,16 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { ASH, BOB } from "./desks.ts";
-import {
-  card,
-  cardOf,
-  chooseFolder,
-  compose,
-  go,
-  open,
-  region,
-  tileOf,
-  uninstall,
-} from "./helpers.ts";
+import { card, cardOf, chooseFolder, compose, go, open, region, uninstall } from "./helpers.ts";
 
 /*
  * Settings and extensions, by mouse: Bob installs Tally from the extensions Spot ships (unit S27),
@@ -103,7 +93,7 @@ test("Tally: installed from Available, its item under the line with its count; a
   await expect(count).toHaveText(String((await sentToBob()).length));
   await expect(count).toHaveAttribute("aria-label", `${(await sentToBob()).length} in Tally`);
   await run(bob, title);
-  await expect(tileOf(cardOf(region(ash, "Done"), title))).toHaveAttribute("aria-label", "Done");
+  await expect(cardOf(region(ash, "Done"), title)).toBeVisible();
 
   await tile.click();
   await expect(bob).toHaveURL(/#\/extension\/tally$/);

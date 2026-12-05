@@ -8,13 +8,16 @@
  * shapes, careful type. Its character comes from a few things only, each used with restraint: the
  * deep aubergine of the dark itself; the spot (orange) for "this needs you" and, in every state's
  * icon, the task itself (unit S32); small pastel accents for state (the outcome badges and chips,
- * the faces' backgrounds; the state tiles are one plain tile since S32); a heading
- * typeface with some personality, for headings only; a faint dot grid on the page. Everything else is
- * plain: one 1px line, no hard shadow, nothing that bounces, lifts or drops. One soft shadow
- * (--float) for what floats over the page. The keyboard's place is a 2px --line outline, 2px away.
+ * the faces' backgrounds, the band of a column's head; the state tiles are one plain tile since
+ * S32); a heading typeface with some personality, for the menu, a screen's large title and a
+ * column's head only; a faint dot grid on the page. Everything else is plain: the content in
+ * Figtree (unit S38, the owner's choice), one 1px line, no hard shadow, nothing that bounces,
+ * lifts or drops. One soft shadow (--float) for what floats over the page. The keyboard's place is
+ * a 2px --line outline, 2px away.
  *
  * Light is the redesigned workspace of 2026-12-03: white task surfaces, slate text, an indigo accent,
- * a navy rail and the system's type.
+ * a navy rail; the menu, a screen's large title and a column's head in the system's type, the
+ * content in Figtree (unit S38).
  */
 :root {
   color-scheme: dark;
@@ -53,6 +56,22 @@
      in both themes (unit S32) */
   --on-spot: #15131f;
 
+  /* The state of a column or a lane (unit S38): its head is a band of this colour, 15% into the
+     head's own background, with the state's icon, its name and its count in a pill of it at 24%. */
+  --state-new: #92e4d1; /* In: New, a mint (the owner's W2), not Done's green */
+  --state-review: #9ccdf5; /* In: Review (unit S39) */
+  --state-forwarded: #c9bbf7; /* In: Forwarded; Out: Forwarded */
+  --state-back: #f1b8c4; /* In: Sent back */
+  --state-running: #93dde4; /* Dashboard: Running */
+  --state-action: #f08a8f; /* Dashboard: Needs action */
+  --state-done: #a8e6b4; /* Dashboard: Done; Out: Done */
+  --state-waiting: #f1d98c; /* Out: Waiting */
+  /* A section that folds (unit S38): its head darker than the page, its rows on --panel. */
+  --section-head: #0b0a12;
+  /* A kind of artifact's icon on the square of its colour (unit S38). The square is the kind's hue
+     at one lightness and one strength for every kind: oklch(0.80 0.12 <hue>) here. */
+  --on-kind: #15131f;
+
   /* the pastels, for small things only: state tiles, badges, faces */
   --mint: #a8e6b4;
   --red: #f08a8f;
@@ -78,8 +97,9 @@
   --float: 0 16px 48px #00000073; /* the one soft shadow: a box, a pop-up, a menu */
 
   /* type */
-  --font-title: "Space Grotesk Variable", "IBM Plex Sans", system-ui, sans-serif;
-  --font-body: "IBM Plex Sans", system-ui, sans-serif;
+  /* The menu, a screen's large title, a column's head; the content (unit S38: Figtree) */
+  --font-title: "Space Grotesk Variable", "Figtree Variable", system-ui, sans-serif;
+  --font-body: "Figtree Variable", system-ui, sans-serif;
   --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
 }
 
@@ -127,6 +147,18 @@
   --peach: #fae6d8;
   --aqua: #d9efef;
 
+  --state-new: #087970;
+  --state-review: #2f6fca;
+  --state-forwarded: #6b5bd6;
+  --state-back: #c2497a;
+  --state-running: #1d8a96;
+  --state-action: #c8323c;
+  --state-done: #2b8a4e;
+  --state-waiting: #a47a10;
+  --section-head: #e8ecf3;
+  /* On the square of a kind's colour, oklch(0.50 0.13 <hue>) here. */
+  --on-kind: #ffffff;
+
   /* Retain the surface helpers and token names exposed to extension authors. */
   --desk-dot: #e6e8f0;
   --edge: 1px;
@@ -137,8 +169,10 @@
   --drop-small: 0 1px 2px #1921390a;
   --float: 0 2px 6px #1921390a;
 
-  --font-body: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-title: var(--font-body);
+  /* The menu, a screen's large title and a column's head keep the system's type; the content is in
+     Figtree, as in the dark (unit S38). */
+  --font-title: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-body: "Figtree Variable", system-ui, sans-serif;
   --font-mono: ui-monospace, "SFMono-Regular", Consolas, monospace;
 }
 

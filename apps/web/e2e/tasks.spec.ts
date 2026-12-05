@@ -3,6 +3,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { ASH, BOB } from "./desks.ts";
 import {
   cardOf,
+  chipsOf,
   chooseFolder,
   compose,
   countOn,
@@ -10,7 +11,6 @@ import {
   install,
   open,
   region,
-  tileOf,
 } from "./helpers.ts";
 
 /*
@@ -57,7 +57,10 @@ test("Bob sends Ash a task with a file; it reaches her In and her menu", async (
     file: join(process.env.SPOT_E2E_BASE ?? "", "limits.txt"),
   });
 
-  await expect(tileOf(cardOf(bob, rateLimits.title))).toHaveAttribute("aria-label", "Awaiting");
+  // On Bob's Out: Waiting, not started, so no chip (unit S38: no tile on a card).
+  const waiting = cardOf(region(bob, "Waiting"), rateLimits.title);
+  await expect(waiting).toBeVisible();
+  await expect(chipsOf(waiting)).toHaveCount(0);
 
   await expect(ash.getByRole("button", { name: new RegExp(rateLimits.title) })).toBeVisible();
   await expect(countOn(ash, "In")).toHaveText("1");
@@ -90,10 +93,10 @@ test("Ash reads it, edits the prompt, picks a folder and runs it; Bob sees it do
   await expect(nothingNew(ash)).toBeVisible();
   await expect(countOn(ash, "In")).toHaveCount(0);
 
-  await expect(tileOf(cardOf(bob, rateLimits.title))).toHaveAttribute("aria-label", "Done");
+  await expect(cardOf(region(bob, "Done"), rateLimits.title)).toBeVisible();
 });
 
-test("Ash sends a task back with a reason; Bob sees it in his In with the spot-back tile, and its count", async () => {
+test("Ash sends a task back with a reason; Bob sees it in his In under Sent back to you, and its count", async () => {
   const title = "Move the cron jobs to the queue";
   await expect(countOn(bob, "In")).toHaveCount(0);
   await compose(bob, { to: "Ash", title, done: "Every cron job runs from the queue." });
@@ -111,13 +114,13 @@ test("Ash sends a task back with a reason; Bob sees it in his In with the spot-b
   await expect(nothingNew(ash)).toBeVisible();
   // Ash's In keeps it under "Sent back", with Bob's face.
   const mine = cardOf(region(ash, "Sent back"), title);
-  await expect(tileOf(mine)).toHaveAttribute("aria-label", "Sent back");
+  await expect(mine).toBeVisible();
   await expect(mine.getByRole("img", { name: "Bob", exact: true })).toBeVisible();
 
   // It needs Bob: in his In, under "Sent back to you", counted; not on his Out.
   await go(bob, "In");
   const card = cardOf(region(bob, "Sent back to you"), title);
-  await expect(tileOf(card)).toHaveAttribute("aria-label", "Sent back");
+  await expect(card).toBeVisible();
   await expect(countOn(bob, "In")).toHaveText("1");
   await expect(countOn(bob, "Out")).toHaveCount(0);
 });

@@ -6,38 +6,23 @@
  * theme's does. Here, every rule under [data-theme="dark"]: only what the dark theme paints
  * differently. Its character is a few things, each used with restraint: the aubergine of the dark,
  * the spot (orange, for "this needs you", and in every state's icon the task itself), small pastels
- * for state (outcome badges and chips, faces), the title font for headings alone, the faint dots
- * of the page. Everything else is plain: one 1px line, no hard shadow, nothing that moves when
+ * for state (outcome badges and chips, faces, the band of a column's head), the title font for the
+ * menu, a screen's large title and a column's head alone, the faint dots of the page. Everything
+ * else is plain: the content in Figtree, one 1px line, no hard shadow, nothing that moves when
  * pressed.
  */
 
 /* ── words ─────────────────────────────────────────────────────────────────── */
 
 /* Headings in the title font at weight 600: the product's name (the menu's head, unit S32), screen
-   names, task titles, lane names, box headings. */
-[data-theme="dark"]
-:is(
-  .tile.send-task,
-  .topbar h1,
-  .task .title,
-  .queue-title,
-  .box .top h2,
-  .box .heading,
-  .slot input.title,
-  .lane .head,
-  .card .title,
-  .bar h2,
-  .well.settings h2,
-  .receipt .what
-) {
+   names, a column's or a lane's name. Since unit S38 every other title is in the content's type,
+   Figtree: a box's title, a slot's caption, a run's title, Settings' wells (600), a row's and a
+   card's (400), with no letter spacing. */
+[data-theme="dark"] :is(.tile.send-task, .topbar h1, .band) {
   font-weight: 600;
   letter-spacing: -0.01em;
 }
-[data-theme="dark"] .receipt .what {
-  font-family: var(--font-title);
-}
-/* Running text at the body font's regular weight (the light theme's 450 would draw IBM Plex Sans at
-   500). */
+/* Running text at the regular weight on the dark (the light theme's 450 reads heavier here). */
 [data-theme="dark"]
 :is(
   .topbar p,
@@ -89,15 +74,6 @@
 [data-theme="dark"] .topbar h1 {
   font-size: 22px;
   line-height: 34.5px;
-}
-
-/* ── the inbox: its two tables' bodies are inset ───────────────────────────── */
-
-[data-theme="dark"] .task-queue {
-  --card: var(--well);
-}
-[data-theme="dark"] .queue-title {
-  background: var(--panel);
 }
 
 /* ── prompt metrics: its boxes are inset, as the inbox's tables (unit S35) ── */

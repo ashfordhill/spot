@@ -22,7 +22,7 @@ import {
   run,
   task,
 } from "../testing.ts";
-import { Inbox } from "./Inbox.tsx";
+import { FOLDED, Inbox } from "./Inbox.tsx";
 
 /*
  * In (unit S31; the inbox before): its bar, its two columns ("New" at the left, with its groups
@@ -193,13 +193,15 @@ describe("In (unit S31)", () => {
     expect(screen.queryByRole("region", { name: "Stopped or failed" })).toBeNull();
   });
 
-  it("counts New alone on the bar: not the runs that need action, not the records", () => {
+  it("has no number beside its title (unit S38: the menu has it); New's head counts New alone", () => {
     put([pair("needs-input", { question: "Which?" }), pair("failed")], [task(), task()]);
     records([record("Passed", "forwarded", "2026-12-02T10:00:00.000Z")]);
     render(<Inbox />);
-    const pill = document.querySelector(".topbar .pill");
-    expect(pill?.textContent).toBe("2");
-    expect(pill?.getAttribute("title")).toBe("2 new");
+    expect(document.querySelector(".topbar .pill")).toBeNull();
+    // Beside the title, the bin alone.
+    const line = document.querySelector(".topbar .heading-line") as HTMLElement;
+    expect([...line.children].map((child) => child.tagName)).toEqual(["H1", "BUTTON"]);
+    expect(line.textContent).toBe("In");
     expect(lists()[0]?.head).toEqual(["New", "2"]);
   });
 
@@ -233,21 +235,50 @@ describe("In (unit S31)", () => {
     expect(titles("Forwarded to you")).toEqual(["Passed soon", "Passed late"]);
     expect(titles("Sent back to you")).toEqual(["Came back"]);
     expect(titles("To review")).toEqual(["Look at it"]);
-    // Each head's icon is its state's (unit S32): the spot coming in, the hook on, the hook back;
-    // the dot under the glass.
-    const icons = [...document.querySelectorAll(".queue-head")].map(
-      (head) => head.firstElementChild?.getAttribute("class") ?? "",
+    // Each head (unit S38: a section's, darker than its rows) has the chevron that folds it, then
+    // its state's small icon (unit S32): the spot coming in, the hook on, the hook back; the dot
+    // under the glass.
+    const icons = [...document.querySelectorAll(".queue-head")].map((head) =>
+      [...head.querySelectorAll("svg")].map((svg) => svg.getAttribute("class") ?? ""),
     );
-    expect(icons).toEqual(["i spot-in", "i spot-forward", "i spot-back", "i spot-review"]);
-    // And each row's tile.
-    const tiles = (name: string) =>
-      [...screen.getByRole("region", { name }).querySelectorAll(".card .state")].map((tile) =>
-        tile.getAttribute("aria-label"),
-      );
-    expect(tiles("Sent to you")).toEqual(["New", "New"]);
-    expect(tiles("Forwarded to you")).toEqual(["Forwarded", "Forwarded"]);
-    expect(tiles("Sent back to you")).toEqual(["Sent back"]);
-    expect(tiles("To review")).toEqual(["Review"]);
+    expect(icons).toEqual([
+      [expect.stringContaining("chevron"), "i spot-in"],
+      [expect.stringContaining("chevron"), "i spot-forward"],
+      [expect.stringContaining("chevron"), "i spot-back"],
+      [expect.stringContaining("chevron"), "i spot-review"],
+    ]);
+    // No row has a tile (unit S38, the owner's R0): the head says it.
+    expect(document.querySelector(".task-queue .card .state")).toBeNull();
+    expect(document.querySelector(".task-queue .card .tile")).toBeNull();
+  });
+
+  it("folds a group away by its head and opens it again, and keeps it folded in this browser (unit S38)", () => {
+    localStorage.removeItem(FOLDED);
+    put(
+      [],
+      [
+        sentAt("Sooner", "2026-12-02T10:10:00.000Z"),
+        passedAt("Passed", "2026-12-02T10:20:00.000Z"),
+      ],
+    );
+    const { unmount } = render(<Inbox />);
+    const head = screen.getByRole("button", { name: /Sent to you/ });
+    expect(head.getAttribute("aria-expanded")).toBe("true");
+    expect(head.getAttribute("title")).toBe("Fold Sent to you");
+    fireEvent.click(head);
+    expect(head.getAttribute("aria-expanded")).toBe("false");
+    expect(head.getAttribute("title")).toBe("Unfold Sent to you");
+    expect(titles("Sent to you")).toEqual([]);
+    // The count stays; the other group is open.
+    expect(lists()[0]?.groups[0]).toEqual(["Sent to you", "Sent to you", "1"]);
+    expect(titles("Forwarded to you")).toEqual(["Passed"]);
+    expect(JSON.parse(localStorage.getItem(FOLDED) ?? "[]")).toEqual(["direct"]);
+    unmount();
+    render(<Inbox />);
+    expect(titles("Sent to you")).toEqual([]);
+    fireEvent.click(screen.getByRole("button", { name: /Sent to you/ }));
+    expect(titles("Sent to you")).toEqual(["Sooner"]);
+    expect(localStorage.getItem(FOLDED)).toBe("[]");
   });
 
   it("leaves out a group that holds nothing, and says 'Nothing new.' once New holds nothing", () => {
@@ -274,7 +305,7 @@ describe("In (unit S31)", () => {
     }
   });
 
-  it("a row sent to me: the New tile, the title, 'Requested artifact:' and its chips, no line of text; the sender and the day and time it came", () => {
+  it("a row sent to me, in two lines (unit S38): the title and the sender; 'Needs:' and its chips, and the day and time it came, level with them", () => {
     withGithubKinds();
     const sent = new Date(2026, 11, 3, 14, 5).toISOString();
     const waiting = task({
@@ -292,23 +323,27 @@ describe("In (unit S31)", () => {
     act(() => useDesk.setState({ inbox: [waiting] }));
     render(<Inbox />);
     const card = screen.getByRole("button", { name: /Fix the flaky checkout test/ });
-    const tile = card.firstElementChild as HTMLElement;
-    expect(tile.className).toBe("state new");
-    expect(tile.getAttribute("aria-label")).toBe("New");
-    expect(tile.getAttribute("title")).toBe("New");
-    expect(tile.querySelector("svg.spot-in")).not.toBeNull();
+    // No tile (unit S38): two lines, nothing else.
+    expect(card.querySelector(".state")).toBeNull();
+    expect([...card.children].map((child) => child.className)).toEqual(["r1", "r2"]);
+    // The first: the title, and at the right the sender's face and name.
+    const [first, second] = [...card.children] as HTMLElement[];
+    expect([...(first?.children ?? [])].map((child) => child.className)).toEqual(["title", "who"]);
     expect(card.querySelector(".title")?.getAttribute("title")).toBe(waiting.title);
     expect(card.querySelector(".who .name")?.textContent).toBe("Lady Allady");
-    // The title and the chips: no Definition of Done, no line of text (unit S31).
-    const lines = card.querySelector(".lines") as HTMLElement;
-    expect([...lines.children].map((child) => child.className)).toEqual(["title", "artifacts-row"]);
+    // The second: the chips, then at the right the time. No Definition of Done, no line of text
+    // (unit S31).
+    expect([...(second?.children ?? [])].map((child) => child.className)).toEqual([
+      "artifacts-row",
+      "row-when",
+    ]);
     expect(card.querySelector(".two")).toBeNull();
     expect(card.textContent).not.toContain(waiting.done.text);
-    // The kinds asked for, labelled, in the order asked, each with its icon (the desk's kind's
-    // own, unit S27) and its words.
-    const asked = lines.querySelector(".artifacts-row") as HTMLElement;
+    // The kinds asked for, labelled "Needs:" (unit S38), in the order asked, each with its icon
+    // (the desk's kind's own, unit S27) on its square and its words.
+    const asked = second?.querySelector(".artifacts-row") as HTMLElement;
     expect([...asked.children].map((child) => child.textContent)).toEqual([
-      "Requested artifact:",
+      "Needs:",
       "Email",
       "Pull request · open",
       "File",
@@ -321,15 +356,13 @@ describe("In (unit S31)", () => {
       expect.stringContaining("/extensions/spot/file.svg"),
     ]);
     expect(asked.querySelector(".chip svg")).toBeNull();
-    // In my own time: month, day, hour, minute and AM or PM; no year.
-    const received = card.querySelector("time.ago") as HTMLElement;
-    expect(received.textContent).toBe("Dec 3, 2:05 PM");
+    // In my own time (unit S38): month/day and the 24-hour clock; no year.
+    const received = card.querySelector(".row-when time.ago") as HTMLElement;
+    expect(received.textContent).toBe("12/03 14:05");
     expect(received.getAttribute("dateTime")).toBe(sent);
-    expect(received.getAttribute("title")).toBe("Received Dec 3, 2:05 PM");
-    // At the right: the face and the name, then the day and time; then the chevron.
-    const end = card.querySelector(".row-end") as HTMLElement;
-    expect([...end.children].map((child) => child.className)).toEqual(["who", "ago"]);
-    expect(card.lastElementChild?.getAttribute("class")).toContain("row-arrow");
+    expect(received.getAttribute("title")).toBe("Received 12/03 14:05");
+    // No chevron at the end (the mock's row).
+    expect(card.querySelector(".row-arrow")).toBeNull();
   });
 
   it("has no attachment mark on a row: the files are the task box's (unit S26)", () => {
@@ -366,7 +399,7 @@ describe("In (unit S31)", () => {
       .getByRole("button", { name: /Merge the fix/ })
       .querySelector(".artifacts-row") as HTMLElement;
     expect([...asked.children].map((child) => child.textContent)).toEqual([
-      "Requested artifact:",
+      "Needs:",
       "Pull request · merged",
       "Link",
     ]);
@@ -381,11 +414,12 @@ describe("In (unit S31)", () => {
   it("leaves out the label and the chips when no artifact is asked for: the title alone", () => {
     act(() => useDesk.setState({ inbox: [task({ title: "Write the migration" })] }));
     render(<Inbox />);
-    const lines = screen
-      .getByRole("button", { name: /Write the migration/ })
-      .querySelector(".lines");
-    expect([...(lines?.children ?? [])].map((child) => child.className)).toEqual(["title"]);
-    expect(screen.queryByText("Requested artifact:")).toBeNull();
+    const row = screen.getByRole("button", { name: /Write the migration/ });
+    // The second line holds the time alone, at the right.
+    expect([...(row.querySelector(".r2")?.children ?? [])].map((child) => child.className)).toEqual(
+      ["row-when"],
+    );
+    expect(screen.queryByText("Needs:")).toBeNull();
   });
 
   it("opens the task box when a row sent or forwarded to me is pressed", () => {
@@ -415,12 +449,15 @@ describe("In (unit S31)", () => {
       "button",
       { name: /Bump the SDK/ },
     );
-    expect(row.querySelector(".state svg.spot-forward")).not.toBeNull();
+    expect(row.querySelector(".state")).toBeNull();
     expect(row.querySelector(".who .name")?.textContent).toBe("Bob");
-    expect(row.querySelector(".via-words")?.textContent).toBe("via Lady Allady");
+    // "via Lady Allady · " before the time, at the right of the second line (unit S38).
+    const at = row.querySelector(".row-when") as HTMLElement;
+    expect(at.querySelector(".via-words")?.textContent).toBe("via Lady Allady");
+    expect(at.textContent).toMatch(/^via Lady Allady · \d{2}\/\d{2} \d{2}:\d{2}$/);
   });
 
-  it("a To review row: the Review tile, the title, 'Handed back:' and its chips, no summary; who did it and when; it opens the review box", () => {
+  it("a To review row: the title, 'Handed back:' and its chips, no summary; who did it and when; it opens the review box", () => {
     fakeDesk({});
     const when = new Date(2026, 11, 3, 11, 0).toISOString();
     const pr = {
@@ -451,10 +488,7 @@ describe("In (unit S31)", () => {
     const row = within(screen.getByRole("region", { name: "To review" })).getByRole("button", {
       name: /Move the cron jobs/,
     });
-    const tile = row.firstElementChild as HTMLElement;
-    expect(tile.getAttribute("aria-label")).toBe("Review");
-    expect(tile.className).toBe("state review");
-    expect(tile.querySelector("svg.spot-review")).not.toBeNull();
+    expect(row.querySelector(".state")).toBeNull();
     expect(row.querySelector(".two")).toBeNull();
     expect(row.textContent).not.toContain("Moved the jobs to the new queue.");
     // A file handed back says its name (unit S31).
@@ -462,13 +496,13 @@ describe("In (unit S31)", () => {
       [...(row.querySelector(".artifacts-row")?.children ?? [])].map((c) => c.textContent),
     ).toEqual(["Handed back:", "Pull request · open", "Email · sent to Dana", "checkout-p95.csv"]);
     expect(row.querySelector(".who .name")?.textContent).toBe("Lady Allady");
-    expect(row.querySelector("time.ago")?.textContent).toBe("Dec 3, 11:00 AM");
+    expect(row.querySelector("time.ago")?.textContent).toBe("12/03 11:00");
     fireEvent.click(row);
     const box = screen.getByRole("dialog", { name: "Move the cron jobs" });
     expect(box.className).toContain("review");
   });
 
-  it("a Sent back to you row: the spot-back tile, the title, no reason; who sent it back and when; it opens to revise", () => {
+  it("a Sent back to you row: the title, no reason; who sent it back and when; it opens to revise", () => {
     fakeDesk({});
     const when = new Date(2026, 11, 3, 9, 30).toISOString();
     put([], [], [sentBack("Move the cron jobs", "Which queue?", when)]);
@@ -477,15 +511,13 @@ describe("In (unit S31)", () => {
       "button",
       { name: /Move the cron jobs/ },
     );
-    const tile = row.firstElementChild as HTMLElement;
-    expect(tile.getAttribute("aria-label")).toBe("Sent back");
-    expect(tile.querySelector("svg.spot-back")).not.toBeNull();
+    expect(row.querySelector(".state")).toBeNull();
     expect(row.querySelector(".two")).toBeNull();
     expect(row.textContent).not.toContain("Which queue?");
     expect(row.querySelector(".who .name")?.textContent).toBe("Lady Allady");
     const time = row.querySelector("time.ago") as HTMLElement;
-    expect(time.textContent).toBe("Dec 3, 9:30 AM");
-    expect(time.getAttribute("title")).toBe("Sent back Dec 3, 9:30 AM");
+    expect(time.textContent).toBe("12/03 09:30");
+    expect(time.getAttribute("title")).toBe("Sent back 12/03 09:30");
     fireEvent.click(row);
     const box = screen.getByRole("dialog", { name: "Move the cron jobs" });
     expect(box.className).toContain("revise");
@@ -550,28 +582,33 @@ describe("In's records: Forwarded and Sent back (unit S31)", () => {
     // Records count for nothing: New is empty, the bar has no number.
     expect(lists()[0]?.none).toBe("Nothing new.");
     expect(document.querySelector(".topbar .pill")).toBeNull();
-    // Each list's head has its icon: the spot going on, going back.
+    // Each list's head is a band of its state (unit S38): its icon (the spot going on, going
+    // back), its name, its count, its line at the right; no dot.
     const heads = [...document.querySelectorAll(".records .queue-title")];
+    expect(heads.map((head) => head.className)).toEqual([
+      "band forwarded queue-title",
+      "band back queue-title",
+    ]);
     expect(heads[0]?.querySelector("svg.spot-forward")).not.toBeNull();
     expect(heads[1]?.querySelector("svg.spot-back")).not.toBeNull();
+    expect(document.querySelector(".records .card .state")).toBeNull();
   });
 
-  it("a Forwarded row: the Forwarded tile, the title, the way in faces (who sent it → me ⤳ the one I passed it to); no chip, no status", () => {
+  it("a Forwarded row: the title, the way in faces (who sent it, the arrow with the spot, me, the Forwarded mark, the one I passed it to); no chip, no status", () => {
     records([record("Bump the SDK", "forwarded", "2026-12-02T10:00:00.000Z")]);
     render(<Inbox />);
     const row = within(screen.getByRole("region", { name: "Forwarded" })).getByRole("button", {
       name: /Bump the SDK/,
     });
-    const tile = row.firstElementChild as HTMLElement;
-    expect(tile.getAttribute("aria-label")).toBe("Forwarded");
-    expect(tile.querySelector("svg.spot-forward")).not.toBeNull();
+    expect(row.querySelector(".state")).toBeNull();
     const words = "Bob sent it to you. You passed it to Lady Allady.";
     const way = within(row).getByRole("img", { name: words });
     expect(way.getAttribute("title")).toBe(words);
-    // Three faces: the sender, a small plain arrow, me, the Forwarded mark, the one I passed it to.
+    // Three faces: the sender, the arrow with the spot at its left (unit S38, spot-to), me, the
+    // Forwarded mark, the one I passed it to.
     expect([...way.children].map((child) => child.getAttribute("class"))).toEqual([
       "face tiny",
-      expect.stringContaining("arrow"),
+      "i arrow spot-to",
       "face tiny",
       expect.stringContaining("spot-forward"),
       "face tiny",
@@ -579,9 +616,7 @@ describe("In's records: Forwarded and Sent back (unit S31)", () => {
     expect(row.querySelector(".chip")).toBeNull();
     expect(row.querySelector(".badge")).toBeNull();
     expect(row.querySelector("time")).toBeNull();
-    expect([...(row.querySelector(".lines")?.children ?? [])].map((c) => c.className)).toEqual([
-      "title",
-    ]);
+    expect([...row.children].map((c) => c.className)).toEqual(["r1"]);
   });
 
   it("a Forwarded row that came to me by a pass gives the whole way in its words", () => {
@@ -596,15 +631,13 @@ describe("In's records: Forwarded and Sent back (unit S31)", () => {
     expect(screen.getByRole("img", { name: words })).toBeTruthy();
   });
 
-  it("a Sent back row: the Sent back tile, the title, the face of the one I sent it back to, named", () => {
+  it("a Sent back row: the title, the face of the one I sent it back to, named", () => {
     records([record("Clean up the flags", "sent-back", "2026-12-02T10:00:00.000Z")]);
     render(<Inbox />);
     const row = within(screen.getByRole("region", { name: "Sent back" })).getByRole("button", {
       name: /Clean up the flags/,
     });
-    const tile = row.firstElementChild as HTMLElement;
-    expect(tile.getAttribute("aria-label")).toBe("Sent back");
-    expect(tile.querySelector("svg.spot-back")).not.toBeNull();
+    expect(row.querySelector(".state")).toBeNull();
     const face = within(row).getByRole("img", { name: "Bob" });
     expect(face.getAttribute("title")).toBe("Bob");
     expect(face.className).toBe("face-at");

@@ -83,7 +83,7 @@ import { goodLink, goodText } from "../taskbox/TaskBox.tsx";
  * changes asks what they want changed, the field holding their words to send on as they are. Done
  * work that waits for its sender's review says "Under review by" them at the head (unit S31).
  *
- * Unit S31: The Definition of Done ends with "Requested artifact:" and the chips of what the task
+ * Unit S31: The Definition of Done ends with "Needs:" (unit S38; "Requested artifact:" before) and the chips of what the task
  * asks for, as a row of In shows them. A run whose agent is done and handed back a file waits for
  * my own look (needs-look): the Review tile, "Look at what the agent made" under the title, the
  * files it made as chips to open ("Kept under Artifacts."), and two buttons: "Accept" (the main
@@ -257,8 +257,8 @@ function Refused({
 // ── the right column ────────────────────────────────────────────────────────
 
 /**
- * One artifact asked for (unit S26): its chip, the same as everywhere a kind is shown, mint when it
- * holds and yellow while missing, and after it its state in a word: "met", "missing", or for one
+ * One artifact asked for (unit S26): its chip, the same as everywhere a kind is shown (neutral, its
+ * kind's colour on its square since unit S38), and after it its state in a word: "met", "missing", or for one
  * nobody checked (an email; a kind with no check, or whose check failed; unit S27) "not checked";
  * a check's note is its title. A kind this desk does not have is dim, and "not checked". A met one
  * opens in a new tab.
@@ -275,7 +275,9 @@ function ProofRow({ proof }: { proof: Proof }) {
     : chip.known
       ? "missing"
       : "not checked";
-  const tone = !chip.known ? "unknown" : proof.ok ? "mint" : "yellow";
+  // The chip neutral, its kind's colour on its square (unit S38; mint or yellow before): its state
+  // is the word beside it.
+  const tone = chip.known ? "kind" : "kind unknown";
   const inside = <ProofInside chip={chip} words={proofWords(proof, chip)} />;
   return (
     <div className="proofrow">

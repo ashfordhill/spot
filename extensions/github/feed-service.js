@@ -1,6 +1,7 @@
 import { buildFeed, prune, REQUESTED, SEARCHES, sinceOf, withRepos } from "./feed.js";
 import { BODY_MAX, gitHub, Trouble } from "./github.js";
 import { store as openStore } from "./store.js";
+import { timeOfDay } from "./view/clock.js";
 
 /*
  * The feed (unit S28), in the desk: connecting an account, looking every minute, keeping what
@@ -430,10 +431,7 @@ export function feedService({
       return refusal(422, `GitHub no longer takes this sign-in: ${error.message}`);
     }
     if (error.kind === "limit") {
-      const at = new Date(error.until ?? now()).toLocaleTimeString("en-US", {
-        hour: "numeric",
-        minute: "2-digit",
-      });
+      const at = timeOfDay(error.until ?? now());
       return refusal(429, `GitHub's limit is reached. Try again at ${at}.`);
     }
     return refusal(502, "GitHub did not answer. Try again in a minute.");

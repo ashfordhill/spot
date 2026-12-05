@@ -774,7 +774,7 @@ describe("an extension's files", () => {
 });
 
 describe("for an extension's page", () => {
-  it("serves /spot-client.js and the shared design stylesheet, with the dark theme's fonts", async () => {
+  it("serves /spot-client.js and the shared design stylesheet, with Spot's fonts", async () => {
     const desk = await newDesk();
     const client = await desk.inject({ url: "/spot-client.js" });
     expect(client.statusCode).toBe(200);
@@ -786,13 +786,11 @@ describe("for an extension's page", () => {
     expect(tokens.headers["content-type"]).toContain("text/css");
     expect(tokens.body.endsWith(readFileSync(tokensFile, "utf8"))).toBe(true);
     expect(tokens.body).toContain('font-family: "Space Grotesk Variable";');
-    expect(tokens.body).toContain('font-family: "IBM Plex Sans";');
-    for (const weight of ["400", "500", "600"]) {
-      expect(tokens.body).toContain(
-        `font-family: "IBM Plex Sans";\n  font-style: normal;\n  font-display: swap;\n  font-weight: ${weight};`,
-      );
-    }
-    expect(tokens.body).not.toMatch(/Lilita|Nunito/);
+    // The content's type in both themes (unit S38): Figtree, the whole range of weights in one.
+    expect(tokens.body).toContain(
+      'font-family: "Figtree Variable";\n  font-style: normal;\n  font-display: swap;\n  font-weight: 300 900;',
+    );
+    expect(tokens.body).not.toMatch(/Lilita|Nunito|IBM Plex/);
     expect(tokens.body).toContain("data:font/woff2;base64,");
   });
 
@@ -840,15 +838,21 @@ describe("for an extension's page", () => {
         post(path: string, body: unknown): Promise<unknown>;
         on(event: string, fn: (data: unknown) => void): () => void;
         tokens: string;
-        face(avatar: { seed: string; colour: string }): string;
+        face(avatar: { seed: string; colour: string; kind?: string }): string;
       };
     };
     expect(spot.tokens.endsWith("/spot-tokens.css")).toBe(true);
 
-    // The same face as the screens draw, for any seed.
+    // The same face as the screens draw, for any seed: a person, with or without the kind, and a
+    // robot ninja (unit S38).
     for (let i = 0; i < 400; i++) {
       const avatar = { seed: `seed ${i} ${"x".repeat(i % 7)}`, colour: "mint" as const };
       expect(spot.face(avatar)).toBe(avatarSvg(avatar));
+      const person = { ...avatar, kind: "person" as const };
+      expect(spot.face(person)).toBe(avatarSvg(person));
+      const robot = { ...avatar, kind: "robot" as const };
+      expect(spot.face(robot)).toBe(avatarSvg(robot));
+      expect(spot.face(robot)).not.toBe(spot.face(avatar));
     }
 
     const calls: { url: string; method: string; body: unknown }[] = [];

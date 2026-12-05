@@ -47,8 +47,9 @@ h1 {
   display: grid;
   gap: 6px;
 }
+/* A person's name on their card: the content's type (unit S38); the page's name keeps the title's. */
 .name {
-  font: 650 15px / 1.4 var(--font-title);
+  font: 600 15px / 1.4 var(--font-body);
   overflow-wrap: anywhere;
 }
 .counts {

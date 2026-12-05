@@ -47,7 +47,7 @@ async function offered(page: Page): Promise<string[]> {
   await go(page, "Out");
   await page.getByRole("button", { name: "Send a Spot", exact: true }).click();
   const box = page.getByRole("dialog", { name: "Send a Spot" });
-  const chips = box.getByRole("group", { name: "Requested artifact" }).getByRole("button");
+  const chips = box.getByRole("group", { name: "Needs" }).getByRole("button");
   await expect(chips.first()).toBeVisible();
   const words = await chips.allTextContents();
   await box.press("Escape");
@@ -63,7 +63,7 @@ async function pickLines(page: Page): Promise<{ words: string[]; top: number }[]
   await go(page, "Out");
   await page.getByRole("button", { name: "Send a Spot", exact: true }).click();
   const box = page.getByRole("dialog", { name: "Send a Spot" });
-  const lines = box.getByRole("group", { name: "Requested artifact" }).locator(".pick-line");
+  const lines = box.getByRole("group", { name: "Needs" }).locator(".pick-line");
   await expect(lines.first()).toBeVisible();
   const found = await lines.evaluateAll((all) =>
     all.map((line) => ({

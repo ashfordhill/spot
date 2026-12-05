@@ -1,12 +1,12 @@
 import { expect, type Page, test } from "@playwright/test";
 import { ASH, BOB } from "./desks.ts";
-import { card, cardOf, chooseFolder, countOn, go, open, region, tileOf } from "./helpers.ts";
+import { card, cardOf, chooseFolder, countOn, go, open, region } from "./helpers.ts";
 
 /*
  * Tasks for myself, done by hand (unit S19), by mouse. Ash sends two tasks to "You" from "Send a
  * task" at the head of the menu (unit S30: the quick line is gone), and a third with a prompt: all
  * in Ash's In, under "Sent to you", from "You"; none on Out. One is finished by hand (a link as its
- * artifact): it is in Ash's Dashboard's Done with the Done tile and its title alone (unit S31).
+ * artifact): it is in Ash's Dashboard's Done with its title alone (unit S31; no tile, unit S38).
  * Another gets its Definition of Done written and is run with the scripted agent. The pasted one is
  * passed to Bob, who finds it in Bob's In from Ash and does it by hand: Ash's Out has it in Done,
  * and its receipt says "Done by hand". A fourth is removed, asked once. Every test leaves nothing
@@ -110,10 +110,10 @@ test("one finished by hand, with a link, is in my Dashboard's Done, its title al
   await ash.getByRole("link", { name: "Dashboard" }).click();
   const done = region(ash, "Done");
   const shown = cardOf(done, plants);
-  await expect(tileOf(shown)).toHaveAttribute("aria-label", "Done");
-  // No line under the title, no badge, no chip: what was done is one press away (unit S31).
+  // No line under the title, no tile, no badge, no chip: what was done is one press away (unit
+  // S31; the lane's head says Done, unit S38).
   await expect(shown.locator(".lines")).toHaveText(plants);
-  await expect(shown.locator(".badge, .chip")).toHaveCount(0);
+  await expect(shown.locator(".state, .badge, .chip")).toHaveCount(0);
   await expect(shown).not.toContainText("Watered them all");
   await expect(shown.getByRole("img", { name: "You", exact: true })).toBeVisible();
   await done.getByRole("button", { name: plants }).click();
@@ -138,9 +138,7 @@ test("another is run with the scripted agent once its Definition of Done is writ
   await expect(box).toBeHidden();
 
   await ash.getByRole("link", { name: "Dashboard" }).click();
-  await expect(tileOf(cardOf(region(ash, "Done"), lunch))).toHaveAttribute("aria-label", "Done", {
-    timeout: 20_000,
-  });
+  await expect(cardOf(region(ash, "Done"), lunch)).toBeVisible({ timeout: 20_000 });
 });
 
 test("one passed to Bob is in Bob's In from me; done by hand there, my Out has it in Done, and its receipt says so", async () => {
@@ -169,7 +167,7 @@ test("one passed to Bob is in Bob's In from me; done by hand there, my Out has i
 
   await go(ash, "Out");
   const done = region(ash, "Done");
-  await expect(tileOf(cardOf(done, load))).toHaveAttribute("aria-label", "Done");
+  await expect(cardOf(done, load)).toBeVisible();
   await done.getByRole("button", { name: load }).click();
   const look = ash.getByRole("dialog", { name: load });
   await look.getByRole("button", { name: "Receipt", exact: true }).click();

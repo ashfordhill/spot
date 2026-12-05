@@ -111,6 +111,7 @@ export function pullRequestKinds(stateOfOne) {
       id: "pr-open",
       label: "Pull request · open",
       icon: "github.svg",
+      hue: 150,
       ask: "link",
       hint: "The pull request's address",
       report:
@@ -122,6 +123,7 @@ export function pullRequestKinds(stateOfOne) {
       id: "pr-merged",
       label: "Pull request · merged",
       icon: "github.svg",
+      hue: 310,
       ask: "link",
       hint: "The pull request's address",
       report:

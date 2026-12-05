@@ -225,7 +225,7 @@ describe("the bin on Out (unit S36)", () => {
 });
 
 describe("the bin on In, for a Spot of my own that I removed (unit S36)", () => {
-  it("is on In's bar after the title and the count, drawn as Out's", () => {
+  it("is on In's bar right after the title (unit S38: no count beside it), drawn as Out's", () => {
     tell(
       task({ title: "Waiting for me" }),
       removed("Tidy the notes", ON),
@@ -233,9 +233,8 @@ describe("the bin on In, for a Spot of my own that I removed (unit S36)", () => 
     );
     render(<Inbox />);
     const title = screen.getByRole("heading", { name: "In", level: 1 });
-    const count = title.nextElementSibling as HTMLElement;
-    expect(count.className).toBe("pill");
-    const bin = count.nextElementSibling as HTMLButtonElement;
+    expect(document.querySelector(".topbar .pill")).toBeNull();
+    const bin = title.nextElementSibling as HTMLButtonElement;
     expect(bin).toBe(binButton());
     expect(bin.className).toBe("bin press");
     expect(bin.title).toBe("The bin: 2 removed Spots");

@@ -125,6 +125,7 @@ describe("what Spot ships, installed by choice", () => {
         id: "file",
         label: "File",
         icon: "/extensions/spot/file.svg",
+        hue: 262,
         ask: "file",
         hint: "A file that shows the work",
         from: "spot",
@@ -133,6 +134,7 @@ describe("what Spot ships, installed by choice", () => {
         id: "link",
         label: "Link",
         icon: "/extensions/spot/link.svg",
+        hue: 195,
         ask: "link",
         hint: "A link that shows the work",
         from: "spot",
@@ -141,6 +143,7 @@ describe("what Spot ships, installed by choice", () => {
         id: "email",
         label: "Email",
         icon: "/extensions/spot/email.svg",
+        hue: 75,
         ask: "text",
         hint: "Sent to",
         from: "spot",
@@ -173,6 +176,7 @@ describe("what Spot ships, installed by choice", () => {
         id: "github:pr-open",
         label: "Pull request · open",
         icon: "/extensions/github/github.svg",
+        hue: 150,
         ask: "link",
         hint: "The pull request's address",
         from: "github",
@@ -181,6 +185,7 @@ describe("what Spot ships, installed by choice", () => {
         id: "github:pr-merged",
         label: "Pull request · merged",
         icon: "/extensions/github/github.svg",
+        hue: 310,
         ask: "link",
         hint: "The pull request's address",
         from: "github",
@@ -263,6 +268,7 @@ describe("what Spot ships, installed by choice", () => {
       id: "deploys:deploy",
       label: "Deploy",
       icon: "/extensions/deploys/deploy.svg",
+      hue: null,
       ask: "link",
       hint: "The deploy's address",
       from: "deploys",
@@ -318,6 +324,41 @@ describe("the registry, through extensions (unit S27)", () => {
     expect((await install(desk, { path: join(root, "x", "bad") })).json()).toMatchObject({
       error: "spot.artifacts.register: id is lowercase letters, digits and dashes.",
     });
+  });
+
+  it("a kind's hue (unit S38) is in the list and the event, null when left out; a colour by hex is refused", async () => {
+    const watcher = `const seen = [];
+      export function activate(spot) {
+        spot.on("artifact-kinds", (list) => seen.push(list.map((kind) => [kind.id, kind.hue])));
+        spot.route("GET", "seen", () => seen);
+      }`;
+    const hued = `export function activate(spot) {
+      spot.artifacts.register({ id: "warm", label: "Warm", hue: 40, ask: "text", hint: "", report: "Say WARM: <words>." });
+      spot.artifacts.register({ id: "plain", label: "Plain", ask: "text", hint: "", report: "Say PLAIN: <words>." });
+    }`;
+    const hex = `export function activate(spot) {
+      spot.artifacts.register({ id: "lime", label: "Lime", hue: "#9f0", ask: "text", hint: "", report: "Say LIME: <words>." });
+    }`;
+    extension(join(root, "x", "watcher"), manifest("watcher"), { "main.js": watcher });
+    extension(join(root, "x", "hued"), manifest("hued"), { "main.js": hued });
+    extension(join(root, "x", "hex"), manifest("hex"), { "main.js": hex });
+    const desk = await newDesk();
+    await install(desk, { path: join(root, "x", "watcher") });
+    await install(desk, { path: join(root, "x", "hued") });
+    expect((await install(desk, { path: join(root, "x", "hex") })).json()).toMatchObject({
+      error: "spot.artifacts.register: hue is a number from 0 to 360, or left out.",
+      adds: { kinds: 0 },
+    });
+    const listed = await kinds(desk);
+    expect(listed.map((kind) => [kind.id, kind.hue])).toEqual([
+      ["file", 262],
+      ["link", 195],
+      ["email", 75],
+      ["hued:warm", 40],
+      ["hued:plain", null],
+    ]);
+    const seen = await get<[string, number | null][][]>(desk, "/extensions/watcher/api/seen");
+    expect(seen.at(-1)).toEqual(listed.map((kind) => [kind.id, kind.hue]));
   });
 
   it("the desk tells the screens when the kinds change", async () => {

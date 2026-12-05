@@ -14,6 +14,7 @@ import spotNew from "./spot-new.svg?raw";
 import spotOut from "./spot-out.svg?raw";
 import spotReview from "./spot-review.svg?raw";
 import spotRunning from "./spot-running.svg?raw";
+import spotTo from "./spot-to.svg?raw";
 
 /*
  * Spot's own icons, design/icons/*.svg copied here unchanged, used as components: one set of line
@@ -107,6 +108,16 @@ export const SpotFailed = named(fromFile(spotFailed, "SpotFailed"), "spot-failed
 export const SpotAwaiting = named(fromFile(spotAwaiting, "SpotAwaiting"), "spot-awaiting");
 export const SpotRunning = named(fromFile(spotRunning, "SpotRunning"), "spot-running");
 export const SpotDone = named(fromFile(spotDone, "SpotDone"), "spot-done");
+
+/**
+ * The first step of a forwarded Spot's way (unit S38; the owner: "a little orange dot on the left
+ * side of the arrow to indicate the spot being passed"): the dot, then an arrow to the right, the
+ * mock's `#w-to`. Between the sender's face and the first receiver's in `WayFaces`.
+ */
+export const SpotTo = named(fromFile(spotTo, "SpotTo"), "spot-to");
+
+/** New's head (unit S38): the dot with its sparkle, as the menu's head draws a new Spot. */
+export const SpotNew = named(fromFile(spotNew, "SpotNew"), "spot-new");
 
 /**
  * Restore (unit S36): an arrow turning back on itself, the mock's `i-restore`, in the set's lines.

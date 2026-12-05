@@ -1,16 +1,6 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { ASH, BOB } from "./desks.ts";
-import {
-  card,
-  cardOf,
-  chooseFolder,
-  compose,
-  countOn,
-  go,
-  open,
-  region,
-  tileOf,
-} from "./helpers.ts";
+import { card, cardOf, chooseFolder, compose, countOn, go, open, region } from "./helpers.ts";
 
 /*
  * The bins give back (unit S36), by mouse, in two browsers at once. Ash sends Bob a Spot, withdraws
@@ -105,7 +95,7 @@ test("a Spot withdrawn on Out is restored from its bin with one press: Bob has i
   await chooseFolder(bob, run);
   await run.getByRole("button", { name: "Run" }).click();
   await expect(run).toBeHidden();
-  await expect(tileOf(cardOf(ash, title))).toHaveAttribute("aria-label", "Done");
+  await expect(cardOf(region(ash, "Done"), title)).toBeVisible();
 });
 
 test("a Spot of my own, removed, is restored from In's bin to New, from its row and from its box", async () => {

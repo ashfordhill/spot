@@ -1,6 +1,6 @@
 import {
-  ACTION_WORDS,
   type ActionWhy,
+  actionWords,
   type BoardItem,
   boardClock,
   boardTile,
@@ -31,12 +31,11 @@ import { HandledBox } from "./HandledBox.tsx";
  *   "Running":      my running runs, with the clock.
  *   "Needs action": my runs that stopped (a question, a permission, an artifact, stopped by me,
  *                   returned for changes), that failed, or that wait for my own look at the files
- *                   my agent made; oldest first. A stop and a failure show the same tile (Failed's,
- *                   named "Stopped" or "Failed"); the chip under the title says why ("Has a
- *                   question", "Needs a permission", "Needs an artifact", "Stopped by you", "Wants
- *                   changes", "Failed"). A run waiting for my look has the Review tile and a chip for
- *                   each file, with its name; pressing one opens the file. Empty: "Nothing needs
- *                   action."
+ *                   my agent made; oldest first. The lane's head has Failed's icon and the cards no
+ *                   tile (unit S38): the first chip under the title says why ("Has a question",
+ *                   "Needs a permission", "Needs an artifact", "Stopped by you", "Wants changes",
+ *                   "Failed"). A run waiting for my look says "Review", then a chip for each file,
+ *                   with its name; pressing one opens the file. Empty: "Nothing needs action."
  *   "Done":         my done runs and the tasks I finished by hand, newest first. One whose sender
  *                   has still to sign it off has the chip "Under review" with the sender's face.
  * A run's card opens the run; a task done by hand opens its small box. Only the latest run of a
@@ -64,17 +63,18 @@ export function UnderReview({ person }: { person: Person | null }) {
   );
 }
 
-/** Why a run needs action, as the chip under its title; a look's chips are its files. */
+/**
+ * Why a run needs action, as the chip under its title (unit S38: first, since the card has no tile
+ * and the lane's head carries Failed's icon); a look's "Review", then its files.
+ */
 export function ActionChips({ run, why }: { run: Run; why: ActionWhy }) {
-  if (why === "look")
-    return (
-      <>
-        {run.proofs.filter(heldFile).map((proof) => (
-          <FileChip key={proof.value} proof={proof} />
-        ))}
-      </>
-    );
-  return <Chip>{ACTION_WORDS[why]}</Chip>;
+  return (
+    <>
+      <Chip>{actionWords(why)}</Chip>
+      {why === "look" &&
+        run.proofs.filter(heldFile).map((proof) => <FileChip key={proof.value} proof={proof} />)}
+    </>
+  );
 }
 
 const noRecords: Handled[] = [];

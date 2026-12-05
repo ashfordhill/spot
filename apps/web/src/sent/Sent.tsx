@@ -8,10 +8,12 @@ import {
   sentLanes,
   sentTile,
   sentWay,
+  sentWords,
   type Task,
 } from "@spot/core";
 import { useMemo, useState } from "react";
 import { Bar } from "../parts/Bar.tsx";
+import { Chip } from "../parts/Chip.tsx";
 import { you } from "../parts/Face.tsx";
 import { Lanes, type Shown, type ShownLane } from "../parts/Lanes.tsx";
 import { usePeople } from "../parts/Passed.tsx";
@@ -25,10 +27,10 @@ import { type RowFace, Whose } from "./Whose.tsx";
 /*
  * Out (design section 8; unit S31, once "Sent"): what I asked of others, in three lanes always
  * shown:
- *   "Waiting":   the person I sent it to has it, not finished. Not started: the hourglass. Started,
+ *   "Waiting":   the person I sent it to has it, not finished. Its head has the hourglass. Started,
  *                whatever its run does (running, stopped, failed, waiting for its maker's look,
- *                returned for changes): the Running tile, named "In progress". Nothing else: no
- *                clock, no stop, no failure.
+ *                returned for changes): the chip "In progress" (unit S38; the Running tile before,
+ *                so named); not started, none. Nothing else: no clock, no stop, no failure.
  *   "Forwarded": its receiver passed it on and it is not finished: the Forwarded tile, the title,
  *                and the way in three faces, me → the first receiver ⤳ the one who has it now; the
  *                way in words is their title and label ("You sent it to Bob. Bob passed it to Mo.
@@ -75,10 +77,12 @@ export function Sent() {
   const shownOf = (task: Task): Shown => {
     const passed = task.via.length > 0 && task.status !== "done";
     const way = passed ? sentWay(task, me, name) : null;
+    const words = sentWords(task);
     return {
       id: task.id,
       title: task.title,
       tile: <Tile kind={sentTile(task)} />,
+      chips: words && <Chip>{words}</Chip>,
       person: person(task.to),
       way: way && {
         people: [you(person(way.faces[0]), me), person(way.faces[1]), person(way.faces[2])],

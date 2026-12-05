@@ -3,6 +3,7 @@ import { ASH, BOB } from "./desks.ts";
 import {
   card,
   cardOf,
+  chipsOf,
   chooseFolder,
   compose,
   countOn,
@@ -15,13 +16,13 @@ import {
 /*
  * My own look at what my agent made (unit S31), by mouse. Bob sends Ash a task that asks for a
  * file, with "Review before done". It is under Ash's In, "Sent to you"; she runs it; when her agent
- * hands back the file the run waits for her in the Dashboard's "Needs action", with the Review tile
- * and the file's chip, and the menu's Dashboard counts 1. She opens the file from the chip, asks
- * for changes, the run runs again and waits again; she accepts, and the work is in her Done with
- * "Under review" and Bob's face until Bob signs it off from his In's "To review". All the while
- * Bob's Out has it in "Waiting" with the Running tile named "In progress" and no clock. The file
- * is on the Artifacts screen of both, made by "Ash, with Demo agent" (at Ash's own, "You, with Demo
- * agent", unit S37).
+ * hands back the file the run waits for her in the Dashboard's "Needs action", with the chip
+ * "Review" and the file's chip (unit S38: no tile on a card), and the menu's Dashboard counts 1.
+ * She opens the file from the chip, asks for changes, the run runs again and waits again; she
+ * accepts, and the work is in her Done with "Under review" and Bob's face until Bob signs it off
+ * from his In's "To review". All the while Bob's Out has it in "Waiting" with the chip "In
+ * progress" and no clock. The file is on the Artifacts screen of both, made by "Ash, with Demo
+ * agent" (at Ash's own, "You, with Demo agent", unit S37).
  */
 
 test.describe.configure({ mode: "serial" });
@@ -46,9 +47,8 @@ const file = "p95-by-hour.csv";
 async function bobSeesInProgress() {
   await go(bob, "Out");
   const waits = cardOf(region(bob, "Waiting"), title);
-  await expect(tileOf(waits)).toHaveAttribute("aria-label", "In progress");
+  await expect(chipsOf(waits)).toHaveText(["In progress"]);
   await expect(waits.locator(".clock")).toHaveCount(0);
-  await expect(waits.locator(".chip")).toHaveCount(0);
   await expect(waits).not.toContainText(file);
 }
 
@@ -65,7 +65,6 @@ test("a file my agent made waits for my look; I open it, ask for changes, accept
   // Ash's In: under "Sent to you", asking for a file.
   await go(ash, "In");
   const row = cardOf(region(ash, "Sent to you"), title);
-  await expect(tileOf(row)).toHaveAttribute("aria-label", "New");
   await expect(row.locator(".chip")).toHaveText(["File"]);
   await card(ash, title).click();
   const box = ash.getByRole("dialog", { name: title });
@@ -73,11 +72,11 @@ test("a file my agent made waits for my look; I open it, ask for changes, accept
   await box.getByRole("button", { name: "Run" }).click();
   await expect(box).toBeHidden();
 
-  // The Dashboard: "Needs action", the Review tile, the file's chip with its name, Bob's face;
-  // the menu's Dashboard counts 1, In nothing.
+  // The Dashboard: "Needs action", the chip "Review" first, then the file's chip with its name,
+  // Bob's face; the menu's Dashboard counts 1, In nothing.
   await go(ash, "Dashboard");
   const waiting = cardOf(region(ash, "Needs action"), title);
-  await expect(tileOf(waiting)).toHaveAttribute("aria-label", "Review");
+  await expect(chipsOf(waiting)).toHaveText(["Review", file]);
   const chip = waiting.getByRole("link", { name: file });
   await expect(chip).toBeVisible();
   await expect(waiting.getByRole("img", { name: "Bob", exact: true })).toBeVisible();
@@ -155,7 +154,7 @@ test("a file my agent made waits for my look; I open it, ask for changes, accept
   // Bob signs it off from his In's "To review"; Ash's chip goes.
   await go(bob, "In");
   const toReview = cardOf(region(bob, "To review"), title);
-  await expect(tileOf(toReview)).toHaveAttribute("aria-label", "Review");
+  await expect(toReview).toBeVisible();
   // The row is one button: its chip names the file ("Handed back:"), the review box opens it.
   await expect(toReview.locator(".chip")).toHaveText([file]);
   await toReview.click();
@@ -163,7 +162,7 @@ test("a file my agent made waits for my look; I open it, ask for changes, accept
   await review.getByRole("button", { name: "Sign off" }).click();
   await expect(review).toBeHidden();
   await go(bob, "Out");
-  await expect(tileOf(cardOf(region(bob, "Done"), title))).toHaveAttribute("aria-label", "Done");
+  await expect(cardOf(region(bob, "Done"), title)).toBeVisible();
 
   await go(ash, "Dashboard");
   await expect(done).toBeVisible();

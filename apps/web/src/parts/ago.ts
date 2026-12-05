@@ -51,17 +51,25 @@ export function bytes(size: number | null): string {
 export const thousands = (n: number): string =>
   String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
 
-const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const two = (n: number): string => String(n).padStart(2, "0");
 
 /**
- * The day and time in the viewer's own time zone (unit S16), the one form everywhere: "Dec 3,
- * 2:05 PM"; with the year (the receipt), "Dec 3, 2026, 2:05 PM". "" for a time that is not one.
+ * A time of day on the 24-hour clock, the hour and the minute two figures each: "16:10", "09:05"
+ * (unit S38). The one way a time of day is written, alone or after a day.
+ */
+export function timeOfDay(d: Date): string {
+  return `${two(d.getHours())}:${two(d.getMinutes())}`;
+}
+
+/**
+ * The day and time in the viewer's own time zone (unit S16), the one form everywhere. Unit S38 (the
+ * owner: "MM/DD hh:mm format"): the month and the day, two figures each, a slash between, then the
+ * time of day, "12/05 16:10"; with the year (the receipt, the box of something handled, a bin
+ * row's title), "12/05/2026 16:10". "" for a time that is not one.
  */
 export function when(at: string, year = false): string {
   const d = new Date(at);
   if (Number.isNaN(d.getTime())) return "";
-  const hours = d.getHours();
-  const clock = `${hours % 12 === 0 ? 12 : hours % 12}:${String(d.getMinutes()).padStart(2, "0")} ${hours < 12 ? "AM" : "PM"}`;
-  const day = `${months[d.getMonth()]} ${d.getDate()}`;
-  return year ? `${day}, ${d.getFullYear()}, ${clock}` : `${day}, ${clock}`;
+  const day = `${two(d.getMonth() + 1)}/${two(d.getDate())}`;
+  return year ? `${day}/${d.getFullYear()} ${timeOfDay(d)}` : `${day} ${timeOfDay(d)}`;
 }

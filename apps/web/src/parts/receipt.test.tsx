@@ -70,8 +70,8 @@ describe("the receipt's formats", () => {
   });
 
   it("says the day and time in the viewer's own time, with the year", () => {
-    expect(when(local(14, 5), true)).toBe("Dec 3, 2026, 2:05 PM");
-    expect(when(new Date(2027, 0, 9, 7, 3).toISOString(), true)).toBe("Jan 9, 2027, 7:03 AM");
+    expect(when(local(14, 5), true)).toBe("12/03/2026 14:05");
+    expect(when(new Date(2027, 0, 9, 7, 3).toISOString(), true)).toBe("01/09/2027 07:03");
     expect(when("not a time", true)).toBe("");
   });
 
@@ -92,7 +92,7 @@ describe("the receipt's numbers", () => {
     // The title as plain words: the screen it stands in has it as its heading already.
     expect(within(receipt).queryByRole("heading")).toBeNull();
     expect(receipt.querySelector(".what")?.textContent).toBe("Write the release notes for 3.1");
-    expect(receipt.querySelector(".when")?.textContent).toBe("Dec 3, 2026, 2:05 PM");
+    expect(receipt.querySelector(".when")?.textContent).toBe("12/03/2026 14:05");
     expect(read(receipt)).toEqual([
       ["Agent", "Claude Code"],
       ["Model", "haiku"],
@@ -288,11 +288,13 @@ describe("the receipt's counts and a task done by hand (unit S19)", () => {
       <FileChip proof={{ kind: "file", value: "f-1", ok: true, ask: "file", name: "a.md" }} />,
     );
     const chip = screen.getByRole("link", { name: "a.md" });
-    expect(chip.className).toBe("chip file press");
+    expect(chip.className).toBe("chip kind file press");
     expect(chip.getAttribute("href")).toBe("/api/files/f-1");
     expect(chip.getAttribute("target")).toBe("_blank");
     expect(chip.getAttribute("title")).toBe("Open a.md");
-    expect(chip.querySelector("svg")).not.toBeNull();
+    // File's own icon on File's colour (unit S38).
+    expect(chip.querySelector(".kind-square")?.getAttribute("style")).toBe("--hue: 262;");
+    expect(chip.querySelector(".kind-square .kind-icon")).not.toBeNull();
     // One with no name says "File".
     rerender(<FileChip proof={{ kind: "file", value: "f-2", ok: true, ask: "file" }} />);
     expect(screen.getByRole("link", { name: "File" }).getAttribute("title")).toBe("Open File");
@@ -519,40 +521,40 @@ describe("the receipt's pop-up (unit S17)", () => {
       {
         head: "Answered",
         by: "You",
-        at: "Dec 3, 2026, 2:01 PM",
+        at: "12/03/2026 14:01",
         asked: "Which branch should I use?",
         words: "Use main.",
       },
       {
         head: "Said",
         by: "You",
-        at: "Dec 3, 2026, 2:02 PM",
+        at: "12/03/2026 14:02",
         asked: null,
         words: "Also the coupon test.",
       },
       {
         head: "Allowed",
         by: "You",
-        at: "Dec 3, 2026, 2:03 PM",
+        at: "12/03/2026 14:03",
         asked: null,
         words: "Bash git push",
       },
       {
         head: "Refused",
         by: "You",
-        at: "Dec 3, 2026, 2:04 PM",
+        at: "12/03/2026 14:04",
         asked: null,
         words: "Bash rm -rf dist\nWrite x",
       },
       {
         head: "Accepted by hand",
         by: "You",
-        at: "Dec 3, 2026, 2:04 PM",
+        at: "12/03/2026 14:04",
         asked: null,
         words: "a merged pull request",
       },
       // A stop gives no words.
-      { head: "Stopped", by: "You", at: "Dec 3, 2026, 2:05 PM", asked: null, words: null },
+      { head: "Stopped", by: "You", at: "12/03/2026 14:05", asked: null, words: null },
     ]);
     // Each person's small face.
     const part = screen.getByRole("region", { name: "Prompts" });

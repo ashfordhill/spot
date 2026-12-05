@@ -3,6 +3,7 @@ import { ASH, BOB } from "./desks.ts";
 import {
   card,
   cardOf,
+  chipsOf,
   chooseFolder,
   compose,
   countOn,
@@ -16,14 +17,15 @@ import {
 /*
  * One place for each task (unit S26; the table of unit S31), by mouse, in two browsers at once. Bob
  * sends Ash a task that asks for an open pull request and an email: it is in Ash's In under "New",
- * "Sent to you", with "Requested artifact:" and its two chips. Ash runs it: it leaves her In for her
- * Dashboard's Running. Its run asks a question: it is in her Dashboard's "Needs action" with the
- * Failed tile named "Stopped" and the chip "Has a question", counted on the Dashboard, while Bob's
- * Out has it under Waiting, "In progress", and nothing more. Ash answers; it runs again and ends;
- * both see it Done. A task sent with "Review before done" comes back to its sender's In under "To
- * review", is not on Out, and sits in its maker's Done with "Under review" and the sender's face
- * until it is signed off. At 420 wide In's columns stack: New, then Forwarded, then Sent back. The
- * pull request is GitHub's kind: both desks have the extension installed (unit S27).
+ * "Sent to you", with "Needs:" and its two chips. Ash runs it: it leaves her In for her Dashboard's
+ * Running. Its run asks a question: it is in her Dashboard's "Needs action", whose head has
+ * Failed's icon, with the chip "Has a question" (unit S38: no tile on a card), counted on the
+ * Dashboard, while Bob's Out has it under Waiting, "In progress", and nothing more. Ash answers; it
+ * runs again and ends; both see it Done. A task sent with "Review before done" comes back to its
+ * sender's In under "To review", is not on Out, and sits in its maker's Done with "Under review"
+ * and the sender's face until it is signed off. At 420 wide In's columns stack: New, then
+ * Forwarded, then Sent back. The pull request is GitHub's kind: both desks have the extension
+ * installed (unit S27).
  */
 
 test.describe.configure({ mode: "serial" });
@@ -60,44 +62,47 @@ test("a task asking for an open pull request and an email goes New, Running, Nee
   await go(ash, "In");
   const row = cardOf(region(ash, "Sent to you"), title);
   await expect(row).toBeVisible();
-  await expect(tileOf(row)).toHaveAttribute("aria-label", "New");
   const group = region(ash, "Sent to you");
   await expect(group.locator(".queue-head")).toHaveText(/^Sent to you\s*1$/);
   const asked = row.locator(".artifacts-row");
-  await expect(asked.locator(".artifacts-label")).toHaveText("Requested artifact:");
+  await expect(asked.locator(".artifacts-label")).toHaveText("Needs:");
   // In the order of the desk's kinds (unit S27): Spot's own, then each extension's.
   await expect(asked.locator(".chip")).toHaveText(["Email", "Pull request · open"]);
   await expect(row.locator(".clip")).toHaveCount(0);
   await expect(countOn(ash, "In")).toHaveText("1");
   await expect(region(ash, "New").locator(".queue-title .count")).toHaveText("1");
-  // On Bob's Out: Waiting, not started, the hourglass.
+  // On Bob's Out: Waiting (its head has the hourglass), not started: no chip.
   await go(bob, "Out");
   const sent = cardOf(region(bob, "Waiting"), title);
-  await expect(tileOf(sent)).toHaveAttribute("aria-label", "Awaiting");
+  await expect(sent).toBeVisible();
+  await expect(chipsOf(sent)).toHaveCount(0);
 
   // Ash runs it: it leaves her In for her Dashboard's Running.
   await row.click();
   const box = ash.getByRole("dialog", { name: title });
-  await expect(box.getByText("Requested artifact:")).toBeVisible();
+  await expect(box.getByText("Needs:")).toBeVisible();
   await chooseFolder(ash, box);
   await box.getByRole("button", { name: "Run" }).click();
   await expect(box).toBeHidden();
   await expect(cardOf(region(ash, "New"), title)).toHaveCount(0);
 
-  // The run asks: the Dashboard's "Needs action", the Failed tile named Stopped, the chip.
+  // The run asks: the Dashboard's "Needs action", its head in Failed's state; the chip says why.
   await go(ash, "Dashboard");
   const stopped = cardOf(region(ash, "Needs action"), title);
-  await expect(tileOf(stopped)).toHaveAttribute("aria-label", "Stopped");
-  await expect(tileOf(stopped)).toHaveClass(/\bfailed\b/);
-  await expect(stopped.locator(".chips")).toHaveText("Has a question");
+  await expect(region(ash, "Needs action").locator(".head")).toHaveAttribute(
+    "data-state",
+    "action",
+  );
+  await expect(chipsOf(stopped)).toHaveText(["Has a question"]);
+  await expect(stopped.locator(".state")).toHaveCount(0);
   await expect(stopped.locator(".clock")).toHaveCount(0);
   await expect(stopped).not.toContainText("Which March file");
   await expect(countOn(ash, "Dashboard")).toHaveText("1");
   await expect(countOn(ash, "In")).toHaveCount(0);
   await expect(region(ash, "Needs action").locator(".head .count")).toHaveText("1");
   // Bob's Out: Waiting, "In progress", nothing of the question; no Running lane.
-  await expect(tileOf(sent)).toHaveAttribute("aria-label", "In progress");
-  await expect(sent.locator(".chip, .clock")).toHaveCount(0);
+  await expect(chipsOf(sent)).toHaveText(["In progress"]);
+  await expect(sent.locator(".clock")).toHaveCount(0);
   await expect(sent).not.toContainText("question");
   await expect(region(bob, "Running")).toHaveCount(0);
 
@@ -116,10 +121,10 @@ test("a task asking for an open pull request and an email goes New, Running, Nee
 
   // Both see it Done.
   await ash.getByRole("link", { name: "Back" }).click();
-  await expect(tileOf(cardOf(region(ash, "Done"), title))).toHaveAttribute("aria-label", "Done");
+  await expect(cardOf(region(ash, "Done"), title)).toBeVisible();
   await expect(cardOf(region(ash, "Needs action"), title)).toHaveCount(0);
   await expect(countOn(ash, "Dashboard")).toHaveCount(0);
-  await expect(tileOf(cardOf(region(bob, "Done"), title))).toHaveAttribute("aria-label", "Done");
+  await expect(cardOf(region(bob, "Done"), title)).toBeVisible();
   await expect(cardOf(region(bob, "Waiting"), title)).toHaveCount(0);
 });
 
@@ -141,11 +146,11 @@ test("a task sent with Review before done is under To review in its sender's In,
   await box.getByRole("button", { name: "Finish by hand" }).click();
   await expect(box).toBeHidden();
 
-  // Ash's Dashboard: in Done, the Done tile and the chip "Under review" with Bob's face.
+  // Ash's Dashboard: in Done, the chip "Under review" with Bob's face.
   await go(ash, "Dashboard");
   await expect(region(ash, "In review")).toHaveCount(0);
   const doing = cardOf(region(ash, "Done"), title);
-  await expect(tileOf(doing)).toHaveAttribute("aria-label", "Done");
+  await expect(chipsOf(doing)).toHaveText(["Under review"]);
   const chip = doing.locator(".chip", { hasText: "Under review" });
   await expect(chip).toHaveAttribute("aria-label", "Under review by Bob");
   await expect(chip.locator(".face")).toBeVisible();
@@ -153,7 +158,7 @@ test("a task sent with Review before done is under To review in its sender's In,
   // Bob's In: under "To review", with what was handed back; his Out does not have it.
   await go(bob, "In");
   const review = cardOf(region(bob, "To review"), title);
-  await expect(tileOf(review)).toHaveAttribute("aria-label", "Review");
+  await expect(review).toBeVisible();
   await expect(review.locator(".artifacts-row")).toHaveText(/^Handed back:\s*Link$/);
   await expect(countOn(bob, "In")).toHaveText("1");
   await go(bob, "Out");
@@ -165,7 +170,7 @@ test("a task sent with Review before done is under To review in its sender's In,
   await bob.getByRole("button", { name: "Sign off" }).click();
   await expect(cardOf(region(bob, "New"), title)).toHaveCount(0);
   await go(bob, "Out");
-  await expect(tileOf(cardOf(region(bob, "Done"), title))).toHaveAttribute("aria-label", "Done");
+  await expect(cardOf(region(bob, "Done"), title)).toBeVisible();
   await expect(doing).toBeVisible();
   await expect(doing.locator(".chip")).toHaveCount(0);
 });
@@ -190,12 +195,12 @@ test("at 420 wide In's columns stack, New, then Forwarded, then Sent back; a row
     expect(Math.abs(below.x - top.x)).toBeLessThan(1);
     expect(Math.abs(below.width - top.width)).toBeLessThan(1);
   }
+  // Two lines (unit S38): the title and the person, then the date at the right; no line of text.
   const row = cardOf(region(page, "Sent to you"), title);
-  await expect(row.locator(".title")).toHaveText(title);
-  await expect(row.locator(".lines")).toHaveText(title);
+  await expect(row.locator(".r1 .title")).toHaveText(title);
   await expect(row).not.toContainText("It reads well at 420.");
-  await expect(row.locator(".who .name")).toHaveText("Bob");
-  await expect(row.locator("time")).toBeVisible();
+  await expect(row.locator(".r1 .who .name")).toHaveText("Bob");
+  await expect(row.locator(".r2 .row-when time")).toBeVisible();
   await expect(titles(page, "New")).toHaveText([title]);
   await narrow.close();
 

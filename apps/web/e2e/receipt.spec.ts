@@ -1,6 +1,16 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { ASH, BOB } from "./desks.ts";
-import { card, cardOf, chooseFolder, compose, go, open, region, tileOf } from "./helpers.ts";
+import {
+  card,
+  cardOf,
+  chipsOf,
+  chooseFolder,
+  compose,
+  go,
+  open,
+  region,
+  tileOf,
+} from "./helpers.ts";
 
 /*
  * The receipt (units S12 and S17), by mouse. Bob sends Ash tasks; Ash runs them with the scripted
@@ -124,7 +134,7 @@ test("a done run: the Receipt button opens its numbers and Done; a line for the 
 
   // Bob opens the task on Out, then its receipt: the same numbers, the line under "from Ash".
   await go(bob, "Out");
-  await expect(tileOf(cardOf(region(bob, "Done"), title))).toHaveAttribute("aria-label", "Done");
+  await expect(cardOf(region(bob, "Done"), title)).toBeVisible();
   const { look, receipt } = await bobsReceipt(title);
   const his = receipt.getByRole("region", { name: "The numbers" });
   for (const [i, label] of labels.entries()) {
@@ -165,9 +175,9 @@ test("a run with [noproof] waits for an artifact, with no Not done; accepted wit
   // Bob's card: Waiting with Ash, "In progress", and nothing of why (unit S31); no badge.
   await go(bob, "Out");
   const waits = cardOf(region(bob, "Waiting"), title);
-  await expect(tileOf(waits)).toHaveAttribute("aria-label", "In progress");
+  await expect(chipsOf(waits)).toHaveText(["In progress"]);
   await expect(waits).not.toContainText("artifact");
-  await expect(waits.locator(".badge, .chip, .clock")).toHaveCount(0);
+  await expect(waits.locator(".badge, .clock")).toHaveCount(0);
 
   // The file asked for did not come: a link holds in its place, and the run is accepted.
   const link = "https://wiki.example.test/on-call";
@@ -181,7 +191,7 @@ test("a run with [noproof] waits for an artifact, with no Not done; accepted wit
   await expect(last.locator(".words")).toHaveText(link);
   await box.getByRole("button", { name: "Close" }).click();
   await expect(box).toBeHidden();
-  await expect(tileOf(cardOf(region(bob, "Done"), title))).toHaveAttribute("aria-label", "Done");
+  await expect(cardOf(region(bob, "Done"), title)).toBeVisible();
 });
 
 test("a question answered, a message said, a permission allowed: both see them under the prompt; the JSON holds them", async () => {

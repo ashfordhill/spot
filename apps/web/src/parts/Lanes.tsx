@@ -1,25 +1,26 @@
 import type { Lane, Person } from "@spot/core";
-import { IconArrowRight } from "@tabler/icons-react";
 import type { CSSProperties, ReactNode } from "react";
-import { SpotForward } from "../icons/index.tsx";
+import { SpotForward, SpotTo } from "../icons/index.tsx";
+import { Band, LANE_STATES } from "./Band.tsx";
 import { Clock } from "./Clock.tsx";
 import { Face } from "./Face.tsx";
-import { I } from "./Icon.tsx";
 import type { View } from "./ViewSwitch.tsx";
 
 /*
- * The lanes of the Dashboard and Out, always all shown, in each of the three views. A lane is a
- * group with its name and, at the right end of its head, its count; empty, it says so ("No Spots",
- * or the lane's own words: "Nothing needs action.").
+ * The lanes of the Dashboard and Out, always all shown, in each of the three views. A lane's head
+ * is a band in its state's colour (unit S38, parts/Band.tsx): the state's icon, the lane's name and
+ * its count; empty, the lane says so ("No Spots", or the lane's own words: "Nothing needs action.").
  *   Large:      the lanes side by side filling the page (in rows when too narrow). A card is one
- *               line (unit S31): the state tile, the title, and at the right the clock (only a
- *               running run on the Dashboard) and the face (its name the face's title and label),
- *               or the way in three faces (Out's Forwarded). No line of text under the title: what
- *               a line used to say, the tile, the lane and the chips say. Chips, when there are
+ *               line (unit S31): the title, and at the right the clock (only a running run on the
+ *               Dashboard) and the face (its name the face's title and label), or the way in three
+ *               faces (Out's Forwarded). No tile since unit S38: the head carries the state's icon,
+ *               and where a card's state differs from its lane's, a chip says it in words ("Review",
+ *               "In progress", "Failed"). No line of text under the title. Chips, when there are
  *               any, sit on a second line under the title; a card with none is as tall as its title.
- *   Thumbnails: the same lanes; a square holding the state tile with the face over its corner.
- *   List:       one list; each lane's head, then its rows: the tile, the title, the chips, the
- *               clock, the face, in columns in line down the list.
+ *   Thumbnails: the same lanes; a square holding the state tile with the face over its corner (a
+ *               square has no words, so its tile stays: it is all the square says).
+ *   List:       one list; each lane's head, then its rows: the title, the chips, the clock, the
+ *               face, in columns in line down the list.
  * A card's chips may open something of their own (a file the agent made): the card is then a frame
  * with one button under its words that opens the card, and the chips stand above it.
  * A lane of Out may have a row between its head and its cards (unit S34: "All" and the faces of
@@ -47,6 +48,7 @@ export type ShownWay = { people: [Person | null, Person | null, Person | null]; 
 export type Shown = {
   id: string;
   title: string;
+  /** The state's tile: on a Thumbnails square alone (unit S38: no tile on a card or a row). */
   tile: ReactNode;
   /** The chips under the title, on a second line; none, and the card is one line. */
   chips?: ReactNode;
@@ -74,9 +76,10 @@ export function FaceAt({ person }: { person: Person }) {
 }
 
 /**
- * The way a task went, in three faces in one line (unit S31): the sender, a small plain arrow, the
- * first receiver, the Forwarded mark (the dot is the task), the one who has it now. The whole way
- * in words is the title and label of the three together.
+ * The way a task went, in three faces in one line (unit S31): the sender, an arrow carrying the
+ * orange dot at its left end (unit S38: the Spot on its way to the first receiver), the first
+ * receiver, the Forwarded mark (the dot is the task), the one who has it now. The whole way in
+ * words is the title and label of the three together.
  */
 export function WayFaces({ way }: { way: ShownWay }) {
   const [from, first, now] = way.people;
@@ -85,7 +88,7 @@ export function WayFaces({ way }: { way: ShownWay }) {
   return (
     <span className="way" role="img" title={way.words} aria-label={way.words}>
       {face(from)}
-      <I of={IconArrowRight} className="arrow" />
+      <SpotTo className="i arrow" />
       {face(first)}
       <SpotForward className="i mark" />
       {face(now)}
@@ -103,13 +106,15 @@ function End({ item }: { item: Shown }) {
   );
 }
 
+/** A lane's head: the band of its state (unit S38). */
 function Head({ lane }: { lane: ShownLane }) {
-  const tone = lane.name.toLowerCase().replaceAll(" ", "-");
   return (
-    <h2 className={`head ${tone}`}>
-      <span>{lane.name}</span>
-      <span className="count">{lane.count ?? lane.items.length}</span>
-    </h2>
+    <Band
+      state={LANE_STATES[lane.name] ?? "waiting"}
+      name={lane.name}
+      count={lane.count ?? lane.items.length}
+      className="head"
+    />
   );
 }
 
@@ -143,7 +148,6 @@ function Card({
 function LargeCard({ item }: { item: Shown }) {
   return (
     <Card item={item} className="large">
-      {item.tile}
       <span className="lines">
         <span className="title">{item.title}</span>
         {item.chips && <span className="chips">{item.chips}</span>}
@@ -178,7 +182,6 @@ function Square({ item }: { item: Shown }) {
 function Row({ item }: { item: Shown }) {
   return (
     <Card item={item} className="strip">
-      {item.tile}
       <span className="title">{item.title}</span>
       <span className="chips">{item.chips}</span>
       <span className="end">
