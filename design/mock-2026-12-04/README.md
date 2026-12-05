@@ -1,0 +1,13 @@
+# The mock of 2026-12-04
+
+Sources of the interactive mock the owner was shown (it is a page on another service; these are
+its templates, not runnable here). `@@NAME@@` marks where a shared file is put in.
+
+- `Main.tpl.html`, `Icons.tpl.html`, `helmet.css`, `symbols.html`: the first mock, built as S26.
+- `Screens.tpl.html`: the screens as S30 and S31 are to build them: "Send a task" at the head of
+  the menu, the Inbox with "Needs action" at the left, the Dashboard with "Needs review" and
+  "Under review", Sent with "Forwarded" and the bin, the Artifacts screen, a run waiting for my
+  look. `pictures/` shows each as it was drawn (dark, 1440 wide; one in the light theme).
+- `Options.tpl.html`, `optsym.html`, `opt.css`, `optdefs.js`: the icon options. `optsym.html` holds
+  every drawing by its id; `opt.css` the turning ring and the inks. The owner's picks are in the
+  units' briefs, not here.

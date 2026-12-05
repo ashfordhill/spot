@@ -28,6 +28,14 @@ must be right in both themes, with tokens, at 1440x900, 1100x700 and 420x800. Th
 below are made; do not reopen them. The state icons and a filter by teammate are still being
 chosen by the owner: change neither.
 
+The owner was shown these screens in a mock before you build them. Its source is
+design/mock-2026-12-04/Screens.tpl.html and its pictures are in design/mock-2026-12-04/pictures/
+(inbox.png, dashboard.png, dashboard-light.png, sent-with-the-bin-open.png, artifacts.png,
+run-waiting-for-my-look.png): look at each before you start. What you build should look like
+them, in Spot's own tokens and parts. The mock's state icons and the arrow between two faces are
+options the owner is still choosing between: use the icons Spot has. Where the mock and this
+brief differ, the brief holds.
+
 The owner's demo runs on ports 4500, 4510 and 4511 from another copy of the repository. Leave it.
 Use your own: pnpm demo --ports 4530,4531,4532 --home /tmp/spot-s31
 README.md is modified and .docs/readme/ is new in the working tree: both are the owner's own
@@ -49,8 +57,9 @@ unfinished work. Do not change, stage or commit either.
     a task I sent that its receiver passed on to someone else: here until it is done, then in
     Sent's "Done";
     a task that came to me and that I passed on (today in the Dashboard's "Done" with
-    "Forwarded to"): it leaves the Dashboard and stays here, with a small chip that says where it
-    stands now (Waiting, Running, Done).
+    "Forwarded to"): it leaves the Dashboard and stays here, also when it is done.
+  Every forwarded card has a small chip at its right that says where the task stands now
+  (Waiting, Running, Done).
 - A forwarded card shows the pass in place of the one face: the face of who passed it on, then
   the spot going forward (the orange dot and the arrow, design/icons/spot-forward.svg: the dot is
   the task), then the face of who has it now. Its title and label say it in words ("Bob passed it

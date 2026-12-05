@@ -1,0 +1,106 @@
+UNIT S32: every state drawn on the orange dot: the owner's picks
+
+The owner, on the evening of 2026-12-04, after using what S26 made (their words):
+
+  "For Done items, instead of giving them the green checkmark icon, give them a large orange dot
+  icon to match the theme of the app and maybe like a checkmark inside it..? idk, something with
+  the orange dot to indicate done. actuallly...let's make every icon something to do with the
+  orange dot to represent its state. Give me several optiosn for each icon in a mockup"
+
+and later, with a picture of the options they pressed:
+
+  "I picked these options, although I don't like the Failed and Awaiting ones. the hourglass is
+  nice but maybe the dot could be in the middle instead of the bottom? or at the top? or maybe
+  just not an hourglass. not sure. and for the forwarded, can we make it curvy like the send back
+  one is. and for both can the arrow curve a little more circular to complement the Running
+  circular symbol."
+
+Look at the picture: .docs/visual/2026-12-04-owner-icon-picks.png. The drawings themselves are
+in design/mock-2026-12-04/optsym.html (each a 24x24 symbol, by id) and
+design/mock-2026-12-04/opt.css (the turning ring, the inks); read design/mock-2026-12-04/README.md.
+
+Units S26 (one icon for each state; apps/web/src/parts/StateTile.tsx; docs/rules.md, "Tiles"),
+S27, S30 and S31 came before you: read their handoff entries. Everything must be right in both
+themes, with tokens, at 1440x900, 1100x700 and 420x800. The decisions below are made; do not
+reopen them.
+
+The owner's demo runs on ports 4500, 4510 and 4511 from another copy of the repository. Leave it.
+Use your own: pnpm demo --ports 4530,4531,4532 --home /tmp/spot-s32
+README.md is modified and .docs/readme/ is new in the working tree: both are the owner's own
+unfinished work. Do not change, stage or commit either.
+
+--- 1. The idea ---
+
+The orange dot is the task. What is drawn around it, or what it has turned into, says where the
+task stands. Lines are in the text's colour, 2 wide, with round ends; the dot is the spot's
+token; anything drawn on top of the dot is in a dark ink that is the same in both themes (the
+mock uses #15131f: give it a token in design/tokens.css, do not write the colour in the app).
+
+--- 2. The five that are decided ---
+
+- New: as it is (the spot coming into the tray). Nothing changes.
+- Review: under the glass. A magnifying glass with the dot in its lens (id `r-c`):
+    <circle cx="10.5" cy="10.5" r="6.5"/> <path d="M15.5 15.5l5 5"/>
+    the dot: <circle cx="10.5" cy="10.5" r="2.8"/>
+  The same drawing is the tile of the Dashboard's "Needs review" (S31).
+- Stopped: the dot gone square. A rounded square filled with the spot's colour, no line
+  (id `s-d`): <rect x="5.5" y="5.5" width="13" height="13" rx="3"/>
+- Running: circling. A thin ring in the text's colour at about a third of its strength, with the
+  dot riding on it; the ring turns once in 1.5 s, evenly, for ever (`.orbit` in opt.css: a 20 px
+  ring with a 2 px line, the dot 8 px, its centre on the line). For a person who asks for less
+  motion it stands still, the dot at the top.
+  Wherever the three hopping dots stand for the state Running (a tile, a card, a strip, a badge,
+  the task box), the ring takes their place. Where dots show that the agent is writing its
+  answer inside a conversation, they are not the state's icon: leave them.
+- Done: a big dot, the check inside (id `d-a`): the dot <circle cx="12" cy="12" r="9.5"/> and on
+  it, in the dark ink, 2.2 wide: <path d="M7.5 12.4l3 3 6-6.4"/>
+
+--- 3. The four the owner is still choosing ---
+
+The owner is choosing these from a second round of options. Build what is written here on the
+day you read it; if nothing below names a new drawing, do exactly this:
+
+- Failed: the first round's pick, which the owner does not like but chose: the warning triangle
+  with the dot as the point of its mark (id `f-a`).
+- Awaiting: the first round's pick: the hourglass with the dot as the sand at the bottom
+  (id `w-a`).
+- Sent back and Forwarded: as they are.
+
+Draw every state's icon from one table in one file (kind -> drawing), so that a later change of
+any one of them is a change of one entry and its test.
+
+--- 4. One plain tile ---
+
+- Behind every state's icon is the same tile: the paper colour, a thin line in the dim line's
+  colour, the icon's lines in the text's colour. The pastel fills behind the tiles go (sky,
+  yellow, red, lilac, aqua, mint), in both themes: with every icon carrying the orange, a second
+  colour behind it fights it.
+- Badges and chips keep their colours ("Done" stays mint, and so on). Where a small state mark
+  sits inside a badge or a chip, it uses the same drawings, sized to it; check the check inside
+  the dot still reads at the smallest size used, and thicken the ink there if it does not.
+
+--- 5. Where ---
+
+Every place a state's icon shows: the Inbox's rows, the cards of the Dashboard and Sent, the
+bin's rows, a run's head, the task box, the receipt if it shows one, an extension's page that
+uses Spot's tiles, design/icons/ (one file for each drawing, named as the others are), and
+design/mockup.html (every screen that shows a tile; both themes). The menu's icons do not
+change. Titles and labels of the tiles stay as they are.
+
+--- 6. Tests and records ---
+
+- Unit tests: each state draws its drawing (one test over the table); the tile is the same for
+  every state; Running is the ring, and still when less motion is asked; the conversation's
+  writing dots are untouched; the small mark in a badge.
+- Mouse tests: none new are needed, but every existing one must pass; where one looked for an
+  old drawing or a tile's colour, mend the test to the new look.
+- Look at it by mouse in both themes at the three sizes: every state on the Inbox, the
+  Dashboard and Sent. Record under today's date heading in .docs/VISUAL_IMPROVEMENTS.md (files
+  .docs/visual/<today>-s32-<name>.png, 1440x900, dark unless said): the Inbox; the Dashboard;
+  Sent; the Inbox in the light theme; one close picture of all nine tiles in a row (make a page
+  or a mock screen for it if no screen holds all nine).
+- docs/rules.md ("Tiles") is rewritten to say the new drawings and the plain tile.
+  docs/guide.md and docs/plan/design.md say what now exists; design section 12 gets the owner's
+  words above and one line for each thing done. AGENTS.md's line on the dark theme ("the spot and
+  small pastels for state") is still true of badges: leave it. docs/follow-ups.md for what you
+  left. Your entry at the end of docs/handoff.md. All checks in AGENTS.md pass.

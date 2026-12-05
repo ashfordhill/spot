@@ -1,0 +1,369 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Spot: round two of the icons, and the teammate filter</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&amp;family=JetBrains+Mono:wght@500&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+@@HELMET@@
+@@OPTCSS@@
+.sp .opt{display:flex;align-items:center;gap:10px;min-width:0;padding:7px 8px;border-radius:12px;border:1px solid transparent}
+.sp .opt:hover{background:var(--up)}
+.sp .opt.on{border-color:var(--line);background:var(--accent-soft)}
+.tl.big{width:46px;height:46px;border-radius:10px}
+.tl.big .i{width:27px;height:27px}
+.tl.big .orbit{width:26px;height:26px}
+.smg{display:inline-grid;place-items:center;width:18px;height:18px;flex:none}
+.smg .i{width:16px;height:16px}
+.smg .dots{gap:3px}
+.smg .dots b{width:4px;height:4px}
+.smg .orbit{width:15px;height:15px}
+.smg .orbit i{width:6px;height:6px;margin-left:-3px;top:-4px}
+.strip{display:flex;align-items:center;gap:8px;overflow-x:auto;scrollbar-width:none;padding:3px 30px 3px 2px;mask-image:linear-gradient(90deg,#000 calc(100% - 34px),transparent)}
+.strip::-webkit-scrollbar{display:none}
+.sp .allc{flex:none;height:34px;padding:0 13px;border-radius:999px;border:1px solid var(--line-dim);background:var(--paper);font:600 12px var(--body)}
+.sp .allc.on{border-color:var(--line);background:var(--accent-soft);color:var(--accent)}
+.sp .fbtn{flex:none;display:block;padding:2px;border-radius:50%;border:2px solid transparent}
+.sp .fbtn.on{border-color:var(--line)}
+.sp .fbtn.dim{opacity:.45}
+.sp .fbtn:hover{opacity:1}
+.sp .pill{flex:none;display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 11px 0 4px;border-radius:999px;border:1px solid var(--line-dim);background:var(--paper);font:600 12px var(--body)}
+.sp .pill.on{border-color:var(--line);background:var(--accent-soft)}
+.sp .pill .n{color:var(--text-dim);font-weight:500}
+.sp .chev{flex:none;width:28px;height:28px;border-radius:8px;display:grid;place-items:center;color:var(--text-dim)}
+.sp .chev:hover{background:var(--up);color:var(--text)}
+.sp .slotb{display:block;border-radius:50%;padding:2px;border:2px solid transparent}
+.sp .slotb.on{border-color:var(--line)}
+.allface{display:grid;place-items:center;border-radius:50%;background:var(--paper);border:1px solid var(--line-dim);box-sizing:border-box;font:700 11px var(--body)}
+.lane{display:flex;flex-direction:column;gap:8px;padding:12px;background:var(--queue);border:1px solid var(--line-dim);border-radius:12px}
+.kard{display:flex;align-items:center;gap:10px;padding:8px 10px;background:var(--panel);border:1px solid var(--line-dim);border-radius:10px}
+.fake{display:inline-flex;align-items:center;height:38px;border-radius:9px}
+.fake.q{position:relative;width:38px;padding:0;justify-content:center;background:var(--paper);color:var(--text);border:1px solid var(--line-dim);box-sizing:border-box}
+.fake.q .n{position:absolute;top:-6px;right:-6px;min-width:17px;height:17px;padding:0 4px;border-radius:999px;background:var(--up);border:1px solid var(--line-dim);font:700 10px/15px var(--body);text-align:center;box-sizing:border-box}
+</style>
+</helmet>
+<div class="sp" data-theme="{{theme}}" style="min-height: 100vh; display: flex; flex-direction: column; background-color: var(--desk); background-image: var(--grid); background-size: 24px 24px; color: var(--text); font: 400 14px/1.45 var(--body)">
+<svg aria-hidden="true" style="position: absolute; width: 0; height: 0; overflow: hidden">
+@@SYMBOLS@@
+@@FACES@@
+@@OPTSYM@@
+</svg>
+<div style="display: flex; flex-direction: column; gap: 8px; padding: 10px 16px; background: #0c0b12; color: #d8d4ea; border-bottom: 1px solid #2f2a47; font: 500 12px/1.4 system-ui, sans-serif">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px">
+<strong style="font-weight: 700; color: #ffffff">Mock controls</strong>
+<span style="display: inline-flex; align-items: center; gap: 6px">Theme
+<button type="button" class="{{c.dark}}" aria-pressed="{{p.dark}}" onClick="{{ setDark }}">Dark</button>
+<button type="button" class="{{c.light}}" aria-pressed="{{p.light}}" onClick="{{ setLight }}">Light</button>
+</span>
+<span style="display: inline-flex; align-items: center; gap: 6px">Behind each icon
+<button type="button" class="{{c.plain}}" aria-pressed="{{p.plain}}" onClick="{{ setPlain }}">One plain tile</button>
+<button type="button" class="{{c.tint}}" aria-pressed="{{p.tint}}" onClick="{{ setTint }}">The state's colour, as now</button>
+</span>
+<button type="button" class="seg" onClick="{{ reset }}">Start over</button>
+</div>
+<div role="status" style="color: #ffd9a8">{{picked}}</div>
+</div>
+<main style="display: flex; flex-direction: column; gap: 40px; padding: 28px 32px 48px; box-sizing: border-box">
+<section aria-label="The icons still open" style="display: flex; flex-direction: column; gap: 16px">
+<header style="display: flex; flex-direction: column; gap: 4px">
+<h1 style="margin: 0; font: 600 24px/1.25 var(--title); letter-spacing: -0.01em">Round two: the icons still open</h1>
+<p style="margin: 0; color: var(--text-dim); max-width: 780px">Five are decided. Failed and Awaiting have new drawings; Sent back and Forwarded are offered as a pair, each one curved; and “Send a task” is drawn on the dot for the menu. What shows as chosen is my suggestion until you press another.</p>
+</header>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px; padding: 10px 14px; background: var(--queue); border: 1px solid var(--line-dim); border-radius: 12px">
+<span style="font: 600 11px var(--body); letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-dim)">Decided</span>
+<sc-for list="{{ decided }}" as="d" hint-placeholder-count="5"><span style="display: inline-flex; align-items: center; gap: 9px; font: 600 13px var(--title)"><span class="tl" role="img" aria-label="{{d.name}}" style="background: {{d.tileBg}}; color: {{d.tileFg}}; border-color: {{d.tileLine}}">@@GLYPH:d@@</span>{{d.name}}</span></sc-for>
+</div>
+<div style="display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 28px; align-items: start">
+<div style="display: flex; flex-direction: column">
+<sc-for list="{{ states }}" as="st" hint-placeholder-count="5">
+<div style="display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 12px; align-items: center; padding: 9px 0; border-top: 1px solid var(--line-dim)">
+<div style="display: flex; flex-direction: column; gap: 2px"><span style="font: 600 15px var(--title)">{{st.name}}</span><span style="font-size: 12px; line-height: 16px; color: var(--text-dim)">{{st.where}}</span></div>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px">
+<sc-for list="{{ st.options }}" as="o" hint-placeholder-count="5">
+<button type="button" class="{{o.cls}}" aria-pressed="{{o.on}}" title="{{o.title}}" onClick="{{ o.pick }}">
+<span class="tl big" style="background: {{o.tileBg}}; color: {{o.tileFg}}; border-color: {{o.tileLine}}">@@GLYPH:o@@</span>
+<span style="min-width: 0; display: flex; flex-direction: column; gap: 1px"><span style="font: 700 11px var(--body); letter-spacing: 0.06em; color: var(--text-dim)">{{o.tag}}</span><span style="font: 500 12px/15px var(--body)">{{o.name}}</span></span>
+</button>
+</sc-for>
+</div>
+</div>
+</sc-for>
+</div>
+<div style="display: flex; flex-direction: column; gap: 14px">
+<div style="overflow: hidden; background: var(--queue); border: 1px solid var(--line-dim); border-radius: 12px">
+<h2 style="margin: 0; display: flex; align-items: center; min-height: 44px; padding: 0 14px; background: var(--qhead); font: 600 15px var(--title); letter-spacing: -0.01em">All nine, on a row</h2>
+<sc-for list="{{ rows }}" as="r" hint-placeholder-count="9">
+<div style="display: flex; align-items: flex-start; gap: 12px; padding: 9px 14px; border-top: 1px solid var(--line-dim)">
+<span class="tl" role="img" aria-label="{{r.stateName}}" style="background: {{r.tileBg}}; color: {{r.tileFg}}; border-color: {{r.tileLine}}">@@GLYPH:r@@</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font: 600 14px/1.35 var(--title); letter-spacing: -0.01em">{{r.title}}</span><span style="font-size: 12.5px; line-height: 17px; color: var(--text-dim)">{{r.two}}</span></span>
+<span style="flex: none; margin-top: 3px; font: 600 11px var(--body); letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-dim)">{{r.stateName}}</span>
+</div>
+</sc-for>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: flex-start; gap: 14px 22px">
+<div style="flex: none; width: 204px; display: flex; flex-direction: column; gap: 4px; padding: 16px 12px; background: var(--rail); border: 1px solid var(--line-dim); border-radius: 12px; box-sizing: border-box">
+<div style="display: flex; align-items: center; gap: 9px; margin: 0 7px 12px; color: var(--rail-text); font: 700 20px/1 var(--title); letter-spacing: -0.04em"><svg viewBox="0 0 16 16" aria-hidden="true" style="width: 14px; height: 14px"><circle cx="8" cy="8" r="6" class="dot"></circle></svg>Spot</div>
+<span class="nav make"><svg class="i m" viewBox="0 0 24 24" aria-hidden="true"><use href="{{makeIcon}}"></use></svg><span>Send a task</span></span>
+<span aria-hidden="true" style="height: 8px"></span>
+<span class="nav on"><svg class="i b" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-in"></use></svg><span>Inbox</span><span class="count">12</span></span>
+<span class="nav"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1" style="fill: var(--spot); stroke: var(--spot)"></rect><rect x="14" y="3.5" width="6.5" height="6.5" rx="1"></rect><rect x="3.5" y="14" width="6.5" height="6.5" rx="1"></rect><rect x="14" y="14" width="6.5" height="6.5" rx="1"></rect></svg><span>Dashboard</span></span>
+<span class="nav"><svg class="i b" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-out"></use></svg><span>Sent</span></span>
+</div>
+<div style="flex: 1 1 200px; min-width: 0; display: flex; flex-direction: column; gap: 8px">
+<h3 style="margin: 0; color: var(--text-dim); font: 600 11px var(--body); letter-spacing: 0.06em; text-transform: uppercase">Small, as on a badge</h3>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px">
+<sc-for list="{{ rows }}" as="m" hint-placeholder-count="9"><span style="display: inline-flex; align-items: center; gap: 7px; font-size: 13px"><span class="smg">@@GLYPH:m@@</span>{{m.stateName}}</span></sc-for>
+</div>
+<h3 style="margin: 10px 0 0; color: var(--text-dim); font: 600 11px var(--body); letter-spacing: 0.06em; text-transform: uppercase">A task passed on</h3>
+<div style="display: flex; align-items: center; gap: 7px; font: 600 13px var(--body)"><svg class="face" viewBox="0 0 40 40" aria-hidden="true" style="background: var(--lilac)"><use href="#f4"></use></svg>Bob<svg class="i b" viewBox="0 0 24 24" aria-hidden="true" style="margin: 0 2px"><use href="{{fwdIcon}}"></use></svg><svg class="face" viewBox="0 0 40 40" aria-hidden="true" style="background: var(--pink)"><use href="#f2"></use></svg>Priya</div>
+</div>
+</div>
+</div>
+</div>
+</section>
+<section aria-label="The teammate filter" style="display: flex; flex-direction: column; gap: 16px">
+<header style="display: flex; flex-direction: column; gap: 4px">
+<h2 style="margin: 0; font: 600 24px/1.25 var(--title); letter-spacing: -0.01em">Filter a lane by teammate</h2>
+<p style="margin: 0; color: var(--text-dim); max-width: 760px">Three ways to do it, each working here on the same lane. Every lane of Sent (Waiting, Forwarded, Done) would get its own. Turn the mouse wheel over the faces, then press one.</p>
+</header>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px">
+<span style="margin-right: 6px; font: 600 22px/38px var(--title); letter-spacing: -0.01em">Sent</span>
+<span class="fake q" role="img" aria-label="The bin: 2 withdrawn tasks" title="The bin: 2 withdrawn tasks"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-bin"></use></svg><span class="n">2</span></span>
+<span style="margin-left: 8px; color: var(--text-dim); font-size: 13px">Also shown: the bin for withdrawn tasks, after Sent’s title. “Send a task” has moved to the menu.</span>
+</div>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; align-items: start">
+<div style="display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; flex-direction: column; gap: 2px"><span style="font: 600 15px var(--title)"><span style="margin-right: 8px; color: var(--text-dim); font: 700 11px var(--body); letter-spacing: 0.06em">A</span>Faces alone</span><span style="font-size: 12.5px; line-height: 17px; color: var(--text-dim)">The wheel slides the row. Press a face to see only theirs; “All” brings everyone back.</span></div>
+<div class="lane">
+<div style="display: flex; align-items: center; gap: 8px; font: 600 13px/22px var(--title)">Waiting<span style="color: var(--text-dim); font-weight: 500">{{la.count}}</span></div>
+<div class="strip" onWheel="{{ wheelStrip }}">
+<button type="button" class="{{la.allCls}}" aria-pressed="{{la.allOn}}" onClick="{{ la.pickAll }}">All</button>
+<sc-for list="{{ la.chips }}" as="f" hint-placeholder-count="9"><button type="button" class="{{f.faceCls}}" title="{{f.title}}" aria-label="{{f.title}}" aria-pressed="{{f.on}}" onClick="{{ f.pick }}"><svg class="face" viewBox="0 0 40 40" aria-hidden="true" style="background: {{f.bg}}; width: 32px; height: 32px"><use href="{{f.face}}"></use></svg></button></sc-for>
+</div>
+<sc-for list="{{ la.cards }}" as="k" hint-placeholder-count="6">
+<div class="kard"><span class="tl" role="img" aria-label="{{k.stateName}}" style="width: 30px; height: 30px; background: {{k.tileBg}}; color: {{k.tileFg}}; border-color: {{k.tileLine}}">@@GLYPH:k@@</span><span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 13.5px var(--title)">{{k.title}}</span><svg class="face" viewBox="0 0 40 40" role="img" aria-label="{{k.who}}" style="background: {{k.bg}}; width: 24px; height: 24px"><use href="{{k.face}}"></use></svg></div>
+</sc-for>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; flex-direction: column; gap: 2px"><span style="font: 600 15px var(--title)"><span style="margin-right: 8px; color: var(--text-dim); font: 700 11px var(--body); letter-spacing: 0.06em">B</span>Faces with a name and a count</span><span style="font-size: 12.5px; line-height: 17px; color: var(--text-dim)">The same row, but each face says who it is and how many of the lane's tasks are theirs.</span></div>
+<div class="lane">
+<div style="display: flex; align-items: center; gap: 8px; font: 600 13px/22px var(--title)">Waiting<span style="color: var(--text-dim); font-weight: 500">{{lb.count}}</span></div>
+<div class="strip" onWheel="{{ wheelStrip }}">
+<button type="button" class="{{lb.allCls}}" aria-pressed="{{lb.allOn}}" onClick="{{ lb.pickAll }}">All</button>
+<sc-for list="{{ lb.chips }}" as="f" hint-placeholder-count="9"><button type="button" class="{{f.pillCls}}" aria-pressed="{{f.on}}" onClick="{{ f.pick }}"><svg class="face" viewBox="0 0 40 40" aria-hidden="true" style="background: {{f.bg}}; width: 24px; height: 24px"><use href="{{f.face}}"></use></svg>{{f.name}}<span class="n">{{f.count}}</span></button></sc-for>
+</div>
+<sc-for list="{{ lb.cards }}" as="k" hint-placeholder-count="6">
+<div class="kard"><span class="tl" role="img" aria-label="{{k.stateName}}" style="width: 30px; height: 30px; background: {{k.tileBg}}; color: {{k.tileFg}}; border-color: {{k.tileLine}}">@@GLYPH:k@@</span><span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 13.5px var(--title)">{{k.title}}</span><svg class="face" viewBox="0 0 40 40" role="img" aria-label="{{k.who}}" style="background: {{k.bg}}; width: 24px; height: 24px"><use href="{{k.face}}"></use></svg></div>
+</sc-for>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; flex-direction: column; gap: 2px"><span style="font: 600 15px var(--title)"><span style="margin-right: 8px; color: var(--text-dim); font: 700 11px var(--body); letter-spacing: 0.06em">C</span>A wheel: turning it chooses</span><span style="font-size: 12.5px; line-height: 17px; color: var(--text-dim)">Whoever is in the middle is chosen. The wheel, the arrows or a press on a neighbour moves it; “All” is the first stop.</span></div>
+<div class="lane">
+<div style="display: flex; align-items: center; gap: 8px; font: 600 13px/22px var(--title)">Waiting<span style="color: var(--text-dim); font-weight: 500">{{lc.count}}</span></div>
+<div onWheel="{{ wheelPick }}" style="display: flex; align-items: center; justify-content: center; gap: 6px; height: 60px">
+<button type="button" class="chev" title="The one before" aria-label="The one before" onClick="{{ lc.prev }}"><svg class="i s" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chev-l"></use></svg></button>
+<sc-for list="{{ lc.slots }}" as="s" hint-placeholder-count="5">
+<span style="display: grid; place-items: center; width: {{s.box}}; opacity: {{s.fade}}">
+<sc-if value="{{ s.isAll }}" hint-placeholder-val="{{ false }}"><button type="button" class="{{s.cls}}" title="Everyone" aria-label="Everyone" onClick="{{ s.pick }}"><span class="allface" style="width: {{s.size}}; height: {{s.size}}">All</span></button></sc-if>
+<sc-if value="{{ s.isFace }}" hint-placeholder-val="{{ true }}"><button type="button" class="{{s.cls}}" title="{{s.name}}" aria-label="{{s.name}}" onClick="{{ s.pick }}"><svg class="face" viewBox="0 0 40 40" aria-hidden="true" style="background: {{s.bg}}; width: {{s.size}}; height: {{s.size}}"><use href="{{s.face}}"></use></svg></button></sc-if>
+</span>
+</sc-for>
+<button type="button" class="chev" title="The next one" aria-label="The next one" onClick="{{ lc.next }}"><svg class="i s" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chev"></use></svg></button>
+</div>
+<div role="status" style="text-align: center; font: 600 13px var(--body)">{{lc.label}}</div>
+<sc-for list="{{ lc.cards }}" as="k" hint-placeholder-count="6">
+<div class="kard"><span class="tl" role="img" aria-label="{{k.stateName}}" style="width: 30px; height: 30px; background: {{k.tileBg}}; color: {{k.tileFg}}; border-color: {{k.tileLine}}">@@GLYPH:k@@</span><span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 13.5px var(--title)">{{k.title}}</span><svg class="face" viewBox="0 0 40 40" role="img" aria-label="{{k.who}}" style="background: {{k.bg}}; width: 24px; height: 24px"><use href="{{k.face}}"></use></svg></div>
+</sc-for>
+</div>
+</div>
+</div>
+</section>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"$preview":{"width":1440,"height":1760}}'>
+class Component extends DCLogic {
+  state = {
+    theme: null, tile: 'plain',
+    picks: { failed: '1', awaiting: '1', turn: '1', make: '1' },
+    fa: 'all', fb: 'all', fc: 'all'
+  };
+
+  theme() {
+    return this.state.theme ?? this.props.theme ?? 'dark';
+  }
+
+@@OPTDEFS@@
+
+  defs() {
+    const open = this.openDefs();
+    const one = (icon) => [{ id: 'a', name: 'Your pick', kind: 'svg', icon: icon }];
+    const many = (list, field) => list.map((o) => ({ id: o.id, name: o.name, kind: 'svg', icon: o[field] }));
+    return [
+      { key: 'new', name: 'New', was: 'A', fixed: true, tint: null, title: 'Add a retry to the image upload', two: 'Requested artifact: Pull request · open', options: one('#i-in') },
+      { key: 'review', name: 'Review', was: 'C', fixed: true, tint: 'var(--sky)', title: 'Show the delivery estimate on the cart page', two: 'Handed back: cart-estimate.png', options: one('#r-c') },
+      { key: 'back', pick: 'turn', name: 'Sent back', where: 'It came back to you. Chosen together with Forwarded.', tint: null, first: 'AS NOW', title: 'Audit the S3 bucket policies', two: 'Bob sent it back: “Which account? There are three.”', options: many(open.turn, 'back') },
+      { key: 'stopped', name: 'Stopped', was: 'D', fixed: true, tint: 'var(--yellow)', title: 'Rename the billing feature flags to the new scheme', two: 'Has a question: rename them in shop-web too?', options: one('#s-d') },
+      { key: 'failed', pick: 'failed', name: 'Failed', where: 'Your run could not finish.', tint: 'var(--red)', first: 'A · YOUR PICK', title: 'Make the product search endpoint twice as fast', two: 'Could not finish: 2 of 14 search tests fail.', options: many(open.failed, 'icon') },
+      { key: 'awaiting', pick: 'awaiting', name: 'Awaiting', where: 'Someone else has to act.', tint: 'var(--lilac)', first: 'A · YOUR PICK', title: 'Add a dark mode to the docs site', two: 'Bob has not started.', options: many(open.awaiting, 'icon') },
+      { key: 'running', name: 'Running', was: 'C', fixed: true, tint: 'var(--aqua)', title: 'Cut the image proxy’s cold start', two: '03:32', options: [{ id: 'a', name: 'Your pick', kind: 'orbit' }] },
+      { key: 'done', name: 'Done', was: 'A', fixed: true, tint: 'var(--mint)', title: 'Fix the empty last page in the product list', two: 'Done', options: one('#d-a') },
+      { key: 'fwd', pick: 'turn', name: 'Forwarded', where: 'It was passed on. Chosen together with Sent back.', tint: null, first: 'AS NOW', title: 'Update the status page copy for Sunday’s maintenance', two: 'It came from Mo. Priya has not started.', options: many(open.turn, 'fwd') },
+      { key: 'make', pick: 'make', name: 'Send a task', where: 'In the menu, above Inbox.', tint: null, menu: true, options: many(open.make, 'icon') }
+    ];
+  }
+
+  glyph(o) {
+    return {
+      isSvg: o.kind === 'svg', icon: o.icon || '',
+      isDots: false, dotsCls: 'dots',
+      isOrbit: o.kind === 'orbit', isPulse: false
+    };
+  }
+
+  tileOf(def) {
+    const tinted = this.state.tile === 'tint' && def.tint;
+    return tinted
+      ? { tileBg: def.tint, tileFg: 'var(--ink)', tileLine: 'transparent' }
+      : { tileBg: 'var(--paper)', tileFg: 'var(--text)', tileLine: 'var(--line-dim)' };
+  }
+
+  pickOf(def) {
+    if (def.fixed) return def.options[0];
+    return def.options.find((o) => o.id === this.state.picks[def.pick]) || def.options[0];
+  }
+
+  people() {
+    return [
+      { id: 'bob', name: 'Bob', face: '#f4', bg: 'var(--lilac)' },
+      { id: 'priya', name: 'Priya', face: '#f2', bg: 'var(--pink)' },
+      { id: 'mo', name: 'Mo', face: '#f3', bg: 'var(--aqua)' },
+      { id: 'dana', name: 'Dana', face: '#f1', bg: 'var(--mint)' },
+      { id: 'lee', name: 'Lee', face: '#f3', bg: 'var(--yellow)' },
+      { id: 'sam', name: 'Sam', face: '#f4', bg: 'var(--sky)' },
+      { id: 'kit', name: 'Kit', face: '#f2', bg: 'var(--aqua)' },
+      { id: 'ana', name: 'Ana', face: '#f1', bg: 'var(--pink)' },
+      { id: 'tom', name: 'Tom', face: '#f4', bg: 'var(--mint)' }
+    ];
+  }
+
+  tasks() {
+    return [
+      { title: 'Make every /feed route answer within 200 ms', to: 'bob', st: 'running' },
+      { title: 'Rewrite the CSV importer to read rows as a stream', to: 'priya', st: 'awaiting' },
+      { title: 'Bump the Node image to 24 in shop-web', to: 'mo', st: 'awaiting' },
+      { title: 'Move shop-web to React 19', to: 'dana', st: 'failed' },
+      { title: 'Add a dark mode to the docs site', to: 'bob', st: 'awaiting' },
+      { title: 'Write the release notes for 3.2', to: 'lee', st: 'running' },
+      { title: 'Audit the S3 bucket policies', to: 'sam', st: 'awaiting' },
+      { title: 'Add an index on orders.created_at', to: 'priya', st: 'running' },
+      { title: 'Fix the flaky checkout test', to: 'kit', st: 'awaiting' },
+      { title: 'Update the onboarding email copy', to: 'ana', st: 'awaiting' },
+      { title: 'Trim the Docker image for feed-service', to: 'tom', st: 'awaiting' }
+    ];
+  }
+
+  lane(key) {
+    const chosen = this.state[key];
+    const people = this.people();
+    const tasks = this.tasks();
+    const looks = {};
+    this.defs().forEach((def) => { looks[def.key] = Object.assign({ stateName: def.name }, this.glyph(this.pickOf(def)), this.tileOf(def)); });
+    const byId = {};
+    people.forEach((person) => { byId[person.id] = person; });
+    const set = (id) => () => this.setState({ [key]: id });
+    const cards = tasks.filter((t) => chosen === 'all' || t.to === chosen).map((t) => Object.assign({ title: t.title, who: byId[t.to].name, face: byId[t.to].face, bg: byId[t.to].bg }, looks[t.st]));
+    const chips = people.map((person) => {
+      const count = tasks.filter((t) => t.to === person.id).length;
+      const on = chosen === person.id;
+      return {
+        name: person.name, face: person.face, bg: person.bg, count: count, on: on,
+        title: person.name + ', ' + count + (count === 1 ? ' task' : ' tasks'),
+        faceCls: on ? 'fbtn on' : chosen === 'all' ? 'fbtn' : 'fbtn dim',
+        pillCls: on ? 'pill on' : 'pill',
+        pick: set(person.id)
+      };
+    });
+    return { count: cards.length, cards: cards, chips: chips, allOn: chosen === 'all', allCls: chosen === 'all' ? 'allc on' : 'allc', pickAll: set('all') };
+  }
+
+  wheelLane() {
+    const lane = this.lane('fc');
+    const stops = [{ id: 'all', name: 'Everyone' }].concat(this.people());
+    const at = Math.max(0, stops.findIndex((s) => s.id === this.state.fc));
+    const go = (index) => () => this.setState({ fc: stops[Math.min(stops.length - 1, Math.max(0, index))].id });
+    const shape = { 0: { size: '40px', box: '50px', fade: '1' }, 1: { size: '30px', box: '40px', fade: '0.75' }, 2: { size: '22px', box: '32px', fade: '0.45' } };
+    const slots = [-2, -1, 0, 1, 2].map((off) => {
+      const stop = stops[at + off];
+      const look = shape[Math.abs(off)];
+      if (!stop) return { isAll: false, isFace: false, box: look.box, fade: '0', size: look.size, cls: 'slotb', name: '', face: '', bg: 'transparent', pick: () => {} };
+      return {
+        isAll: stop.id === 'all', isFace: stop.id !== 'all', box: look.box, fade: look.fade, size: look.size,
+        cls: off === 0 ? 'slotb on' : 'slotb', name: stop.name, face: stop.face || '', bg: stop.bg || 'transparent', pick: go(at + off)
+      };
+    });
+    const chosen = stops[at];
+    const label = chosen.id === 'all' ? 'Everyone · ' + lane.count : chosen.name + ' · ' + lane.count + (lane.count === 1 ? ' task' : ' tasks');
+    return { count: lane.count, cards: lane.cards, slots: slots, label: label, prev: go(at - 1), next: go(at + 1), step: (by) => go(at + by)() };
+  }
+
+  renderVals() {
+    const theme = this.theme();
+    const defs = this.defs();
+    const picks = this.state.picks;
+    const tagOf = (def, o) => (o.id === 'a' ? def.first : o.id);
+    const said = (def, o) => (o.id === 'a' ? (def.first === 'AS NOW' ? 'as now' : 'A') : o.id);
+    const states = ['failed', 'awaiting', 'back', 'fwd', 'make'].map((key) => defs.find((def) => def.key === key)).map((def) => {
+      const tile = this.tileOf(def);
+      const picked = this.pickOf(def);
+      const options = def.options.map((o) => Object.assign({
+        tag: tagOf(def, o), name: o.name, on: o.id === picked.id,
+        cls: o.id === picked.id ? 'opt on' : 'opt',
+        title: def.name + ', ' + said(def, o) + ': ' + o.name,
+        pick: () => this.setState({ picks: Object.assign({}, this.state.picks, { [def.pick]: o.id }) })
+      }, tile, this.glyph(o)));
+      return { name: def.name, where: def.where, options: options };
+    });
+    const decided = defs.filter((def) => def.fixed).map((def) => Object.assign({ name: def.name }, this.tileOf(def), this.glyph(def.options[0])));
+    const rows = defs.filter((def) => !def.menu).map((def) => Object.assign({ stateName: def.name, title: def.title, two: def.two }, this.tileOf(def), this.glyph(this.pickOf(def))));
+    const find = (key) => defs.find((def) => def.key === key);
+    const word = (key) => { const def = find(key); return said(def, this.pickOf(def)); };
+    const picked = 'Decided: ' + defs.filter((def) => def.fixed).map((def) => def.name + ' ' + def.was).join(' · ')
+      + '. Shown now: Failed ' + word('failed') + ' · Awaiting ' + word('awaiting') + ' · Arrows ' + word('back') + ' · Send a task ' + word('make')
+      + '. Tell me those four, and the filter: A, B or C.';
+    const seg = (on) => (on ? 'seg on' : 'seg');
+    const wheel = this.wheelLane();
+    this.lastWheel = this.lastWheel || 0;
+    return {
+      theme: theme, picked: picked, states: states, decided: decided, rows: rows,
+      makeIcon: this.pickOf(find('make')).icon, fwdIcon: this.pickOf(find('fwd')).icon,
+      la: this.lane('fa'), lb: this.lane('fb'), lc: wheel,
+      c: { dark: seg(theme === 'dark'), light: seg(theme === 'light'), plain: seg(this.state.tile === 'plain'), tint: seg(this.state.tile === 'tint') },
+      p: { dark: theme === 'dark', light: theme === 'light', plain: this.state.tile === 'plain', tint: this.state.tile === 'tint' },
+      setDark: () => this.setState({ theme: 'dark' }), setLight: () => this.setState({ theme: 'light' }),
+      setPlain: () => this.setState({ tile: 'plain' }), setTint: () => this.setState({ tile: 'tint' }),
+      reset: () => this.setState({ tile: 'plain', fa: 'all', fb: 'all', fc: 'all', picks: { failed: '1', awaiting: '1', turn: '1', make: '1' } }),
+      wheelStrip: (event) => {
+        const row = event.currentTarget;
+        if (!row) return;
+        row.scrollLeft += event.deltaY || event.deltaX || 0;
+      },
+      wheelPick: (event) => {
+        const now = Date.now();
+        if (now - this.lastWheel < 160) return;
+        this.lastWheel = now;
+        wheel.step((event.deltaY || event.deltaX || 0) > 0 ? 1 : -1);
+      }
+    };
+  }
+}
+</script>
+</body>
+</html>
