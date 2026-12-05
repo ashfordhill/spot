@@ -11,6 +11,7 @@ import {
   PULL_REQUEST,
   pullRequestKinds,
   readState,
+  routes,
   stateOf,
 } from "./main.js";
 
@@ -194,5 +195,82 @@ describe("its two kinds", () => {
       holds: false,
       note: "GitHub could not say whether it is merged.",
     });
+  });
+});
+
+describe("its page's routes", () => {
+  /** The routes registered over `feed`, by method and path. */
+  function routesOver(feed) {
+    const found = new Map();
+    routes({ route: (method, path, handler) => found.set(`${method} ${path}`, handler) }, feed);
+    return found;
+  }
+  /** A reply that keeps the headers set on it. */
+  function replyOf() {
+    const headers = {};
+    const reply = {
+      headers,
+      header(name, value) {
+        headers[name] = value;
+        return reply;
+      },
+    };
+    return reply;
+  }
+
+  it("give a picture GitHub draws as its bytes, as a picture alone: nothing in it can run", async () => {
+    const asked = [];
+    const bytes = Buffer.from([137, 80, 78, 71]);
+    const picture = routesOver({
+      picture: async (src) => {
+        asked.push(src);
+        return { type: "image/png", bytes };
+      },
+    }).get("GET picture");
+    const reply = replyOf();
+    const src = "https://avatars.githubusercontent.com/u/1?v=4";
+    expect(await picture({ query: { src } }, reply)).toBe(bytes);
+    expect(asked).toEqual([src]);
+    expect(reply.headers).toEqual({
+      "content-type": "image/png",
+      "cache-control": "private, max-age=3600",
+      "x-content-type-options": "nosniff",
+      "content-security-policy": "default-src 'none'; sandbox",
+    });
+  });
+
+  it("answer 404 for a picture that is not GitHub's, whatever the reason, and say no more", async () => {
+    const picture = routesOver({
+      picture: async () => {
+        throw new Error("That is not a picture of GitHub's.");
+      },
+    }).get("GET picture");
+    for (const query of [{ src: "https://example.com/a.png" }, {}, undefined]) {
+      const refused = await picture({ query }, replyOf()).catch((error) => error);
+      expect([refused.statusCode, refused.message]).toEqual([404, "No such picture."]);
+    }
+  });
+
+  it("take a pasted token only as words, trimmed, and refuse nothing or too much before GitHub is asked", async () => {
+    const given = [];
+    const paste = routesOver({
+      connect: async (how, token) => {
+        given.push([how, token]);
+        return { connected: true };
+      },
+    }).get("POST connect/token");
+    expect(await paste({ body: { token: "  ghp_made-up  " } })).toEqual({ connected: true });
+    expect(given).toEqual([["token", "ghp_made-up"]]);
+    for (const body of [
+      {},
+      { token: "" },
+      { token: "   " },
+      { token: 12 },
+      { token: "x".repeat(401) },
+      null,
+    ]) {
+      expect(() => paste({ body })).toThrow("Paste a token first.");
+    }
+    expect(given).toHaveLength(1);
   });
 });

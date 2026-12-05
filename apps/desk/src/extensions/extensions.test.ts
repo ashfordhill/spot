@@ -97,6 +97,10 @@ export function activate(spot) {
   spot.route("GET", "hello/:name", (request) => ({ hello: request.params.name }));
   spot.route("POST", "/echo", (request) => request.body);
   spot.route("GET", "nothing", () => undefined);
+  spot.route("GET", "bytes", (request, reply) => {
+    reply.header("content-type", "image/png").header("cache-control", "max-age=60");
+    return Buffer.from([137, 80, 78, 71]);
+  });
   spot.route("GET", "refuse", () => { throw Object.assign(new Error("No."), { statusCode: 418 }); });
 }
 export function deactivate() {
@@ -235,7 +239,7 @@ describe("loading", () => {
         icon: "/extensions/hello/icon.svg",
         view: "/extensions/hello/view/index.html",
         error: null,
-        adds: { kinds: 0, agents: 0, routes: 4 },
+        adds: { kinds: 0, agents: 0, routes: 5 },
         badge: 0,
       },
     ]);
@@ -247,6 +251,12 @@ describe("loading", () => {
     });
     expect(echo.json()).toEqual({ said: 1 });
     expect((await desk.inject({ url: "/extensions/hello/api/nothing" })).statusCode).toBe(204);
+    // A Buffer is sent as its bytes, with the headers the route set on the reply.
+    const bytes = await desk.inject({ url: "/extensions/hello/api/bytes" });
+    expect(bytes.statusCode).toBe(200);
+    expect(bytes.headers["content-type"]).toBe("image/png");
+    expect(bytes.headers["cache-control"]).toBe("max-age=60");
+    expect([...bytes.rawPayload]).toEqual([137, 80, 78, 71]);
     const refused = await desk.inject({ url: "/extensions/hello/api/refuse" });
     expect(refused.statusCode).toBe(418);
     expect(refused.json()).toEqual({ error: "No." });
