@@ -663,3 +663,17 @@ Sent with a passed task: Priya's face and the forward arrow, still in Waiting.
 ![Dark: the bin](visual/2026-12-04-s30-bin.png)
 
 ![](visual/2026-12-04-owner-metrics-bars.png)
+
+## 2026-12-05
+
+![Dark: In](visual/2026-12-05-s31-in.png)
+
+![Dark: Out](visual/2026-12-05-s31-out.png)
+
+![Dark: the Dashboard](visual/2026-12-05-s31-dashboard.png)
+
+![Dark: a run waiting for my look](visual/2026-12-05-s31-run-look.png)
+
+![Dark: Artifacts](visual/2026-12-05-s31-artifacts.png)
+
+![Light: Artifacts](visual/2026-12-05-s31-artifacts-light.png)

@@ -2672,3 +2672,88 @@ let through. Order unchanged: S31, S32, S33, S34, S36, S28, S35, S29 (`runs/queu
 
 **How it was checked.** The board looked at in the repository's Chromium, both themes. No
 `pnpm check` and no e2e by this session: a builder holds the tree.
+
+## 2026-12-05 · S31: In and Out, Needs action, my own look, Under review inside Done, Artifacts
+
+**What changed.**
+- **The names.** Inbox is "In" and Sent is "Out" in every word a person reads: the menu (In,
+  Dashboard, Out; Artifacts and Settings at its foot), the screens' heads and sentences, the
+  docs (`guide.md`, `rules.md`, `design.md`, `extensions.md`) and the mock. Routes, API paths
+  and code names stay (`#/inbox`, `#/sent`, `Inbox.tsx`, `proof`).
+- **In.** "New" at the left in four groups, each under a small head with its icon, name and
+  count: Sent to you, Forwarded to you ("via" and whom), Sent back to you, To review. At the
+  right "Forwarded" (the way in three faces: who sent it → me ⤳ the one I passed it to) over
+  "Sent back" (the face of the one I sent it back to), from the desk's records. The menu's In
+  counts New alone.
+- **The Dashboard.** Running, Needs action, Done. Stopped and failed runs share Failed's tile,
+  named Stopped or Failed, with a chip that says why (Has a question, Needs a permission, Wants
+  changes, Failed…). Done holds only my own work; a task waiting for its sender's sign-off has
+  "Under review" with the sender's face. The menu's Dashboard counts Needs action.
+- **My own look.** A run whose agent hands back a file asked for as an artifact waits for me
+  (run state `needs-look`, need `look`; the hub's task stays running): Needs action with the
+  Review tile and a chip for each file, which opens it. The run's screen says "Look at what the
+  agent made", lists the files ("Kept under Artifacts."), and has "Ask for changes" (a field;
+  what is said goes to the agent and the run runs again) and the main "Accept" (`done` with
+  `{}`). No Stop while it waits.
+- **Out.** Waiting (the hourglass until the receiver starts, then the Running tile named "In
+  progress"; no clock, nothing of their run), Forwarded (the way in three faces), Done. Review
+  and sent-back work is under In.
+- **Cards and rows.** A title, chips under it, a face at the right; no line of text, no
+  outcome badge (it stays on receipts); each lane's head has its count.
+- **Artifacts.** A screen above Settings and `GET /api/artifacts`: every file handed back in a
+  task I can read, plus my own latest runs' files, newest first: the type's mark and the name
+  (opens the file), size, the task (opens it), who made it ("Bob, with Claude Code"; by hand,
+  the name alone), when. A proof now carries `size`, `by` and `at`; `Handled` carries `via`;
+  `signals` has `dashboard`.
+- **The Definition of Done** ends with "Requested artifact:" and its chips. The scripted agent
+  writes `[file: name]` by its extension (CSV, PNG, PDF, text), and the demo's files have
+  extensions.
+- **Docs.** `rules.md` rewritten for the three screens and the two counts; `guide.md`,
+  `extensions.md` (every API change above), `design.md` (types, desk API, sections 7 and 8,
+  and section 12's entry with the owner's words), follow-ups 109 to 114.
+- **The mock.** Screens 18 to 20 and 23 to 24 drawn again (In, its empty state, the
+  Dashboard's lanes with the cards of Needs action and an "Under review" chip, Out with its
+  lanes and forwarded cards); new 58 (a run waiting for my look), 59 (Ask for changes), 60
+  and 61 (Artifacts, full and empty); every menu with In, Out, Artifacts and the two counts.
+  Older screens' labels say what changed since.
+
+**Commits.** af0aea3 (the code and its tests), cc64f73 (docs and mock), and this one (the
+visual record and this entry).
+
+**How it was checked.** `pnpm check` (lint, types, 1135 unit tests), `pnpm test:e2e` (60 tests;
+new `look.spec.ts`: Bob asks Ash for a file with Review before done; her run waits for her
+look, she opens the file from its chip, asks for changes, accepts; Under review with Bob's face
+until he signs it off; the file on both Artifacts screens), `pnpm --filter @spot/web build`.
+The app looked at by mouse in the demo on 4530 to 4532, both themes, at 1440×900, 1100×700 and
+420×800; pictures in `.docs/VISUAL_IMPROVEMENTS.md` under 2026-12-05. The mock looked at in
+both themes.
+
+**What I decided** (the brief left these open):
+- A run waits for my look when its agent hands back a file that was asked for; links and emails
+  go on as before.
+- "Accept" records no input on the receipt; "Ask for changes" is recorded as what I said, and
+  clears the handed-back files so the agent hands back again (follow-ups 110, 111).
+- No Stop while a run waits for my look (follow-up 112).
+- "Forwarded to you" is a task waiting for me whose way is not empty.
+- `Handled` records `via`, so In's Forwarded can draw the way.
+- The hub is the authority for a file's name, size and maker; the desk keeps its own `at`.
+- Artifacts includes my own latest runs' files, so a file is there while it waits for my look.
+- A stopped run is drawn with Failed's tile and named "Stopped".
+- In's words: "What others sent you."; Artifacts': "Every file handed back, newest first."
+- Found while looking by mouse, and mended: the Artifacts table had the task box's `.files`
+  class (attachments, capped at 184px) and the old `.artifacts li` rule (it is now
+  `ul.artifacts`, the task box's list), so it did not scroll or line up; it is `file-table`.
+  "Accept" is `btn primary` (`main` is the page area's class). While a run waits for my look,
+  below 1280px wide its chips take a line of their own, and below 700px the two buttons too, so
+  the title keeps its room.
+
+**No new dependency.**
+
+**Noticed, not changed** (not S31's): in the light theme an extension's quiet count in the
+menu (Tally's "19") is pale on pale and hard to read.
+
+**For the next person.** Follow-ups 109 to 114 are S31's open questions: Out's opened box shows
+more of the other run than its card (a question for the owner), Ask for changes lets go of the
+files, Accept is not on the receipt, no Stop on a look, the Artifacts list read whole, older
+files. The mock's state icons, the sparkling dot, the moving Dashboard icon and "Prompt
+metrics" are later units, as is the word "Spot" for a task (S33).
