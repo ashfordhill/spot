@@ -3693,3 +3693,162 @@ the icon. like right-aligned in that menu option or something."
   would need a network made first. S41 may add the two-command form if it is as dependable.
 - Nothing is pushed. The repository has no remote; the owner is asked before one is made
   (its name, public or private) and before anything is published.
+
+## 2026-12-05 · S41: the demo as a Docker image, and the workflow that publishes it
+
+**For the owner's README**, ready to paste (the README is yours; nothing here edits it):
+
+~~~markdown
+### Demo Usage
+
+```sh
+docker pull ghcr.io/ashfordhill/spot:latest
+docker run --rm -p 127.0.0.1:4510:4510 -p 127.0.0.1:4511:4511 ghcr.io/ashfordhill/spot:latest
+```
+
+Then open http://localhost:4510 as Ash and http://localhost:4511 as Bob, each in a window of its own.
+~~~
+
+It pulls once the workflow has published it (it has not run: follow-up 166). Until then, from a
+clone: `docker build -t spot-demo .`, then the same `docker run` with `spot-demo`.
+
+**What changed.** Built on the branch `docker` in `~/.cache/spot-docker`, beside S39 and S40.
+- `Dockerfile` (root) and `.dockerignore`. Three stages: the screens built once on the builder's
+  own platform (`--platform=$BUILDPLATFORM`, they are the same everywhere); the hub's and the
+  desks' dependencies with `--prod --ignore-scripts` for the image's platform; then
+  `node:24.21.0-bookworm-slim` (the `.nvmrc` version, Debian's slim image) with tini, the
+  workspace's sources without tests, `apps/web/dist`, `extensions/`, `tools/`, `design/tokens.css`
+  (the desk serves it to extension pages) and the root `package.json` (its `"type": "module"` makes
+  the extensions' `.js` ES modules). `USER node`; `EXPOSE 4510 4511`; a HEALTHCHECK; entry
+  `tini -- node tools/docker-entry.mjs`. No volume, no labels by hand (the workflow's metadata
+  step gives them, with one description).
+- `tools/docker-entry.mjs`: runs `tools/demo.mjs --fake --no-build --ports 4500,4510,4511 --home
+  /home/node/demo` (flags after the name, so `tools/show.sh` never stops it), prints one line a
+  step ("The hub is up.", "Ash's desk is up.", "Bob's desk is up.", "Making the examples (about a
+  minute)…", "Opening the two desks' ports…"), keeps the demo's own output in
+  `/home/node/demo.log` and its last 40 lines for when it stops by itself, then starts the
+  forwarder and prints the two addresses, who each is, that another host port works and how to
+  stop it. SIGINT and SIGTERM close the forwarder and stop the demo, which stops the desks and the
+  hub; it exits 0.
+- `tools/docker-forward.mjs`: listens on the container's own addresses (every non-loopback one,
+  IPv4 first, no IPv6 link-local) at 4510 and 4511 and pipes each connection to 127.0.0.1 at the
+  same port, the Host header as sent (the desk's check accepts `localhost` and `127.0.0.1` at any
+  port). The desk and the hub are not changed and still bind 127.0.0.1; the hub's 4500 is not
+  forwarded. Plain Node. `close()` destroys open connections at once (a desk's event stream would
+  hold a stop up).
+- `tools/docker-health.mjs`: healthy when both desks answer `GET /api/state` with 200 through the
+  forwarder, so only once the examples are in and the addresses printed.
+- `tools/docker-smoke.sh <image> [<port> <port>]`: the image's checks, run here and by the
+  workflow: healthy, the two addresses printed, both desks answer as Ash and as Bob, the page and
+  its script load, Ash's In has the examples, a Spot Ash sends through `POST /api/tasks` arrives in
+  Bob's In, only 4510 and 4511 published and the hub closed on the container's address, no process
+  as root, `docker stop` within 8 s with exit 0, a second start healthy and fresh (the Spot sent
+  before is gone), SIGINT (what Ctrl-C sends) within 8 s with exit 0. Needs docker, curl and node.
+- `tools/demo.mjs`: one new flag, `--no-build` (start on `apps/web/dist` as it is; refuses with
+  "--no-build needs the web app built first: pnpm --filter @spot/web build" when it is not there).
+  Nothing else in the file moved: the usage line, a two-line note, the option, and the build call
+  wrapped in an `if`.
+- `tools/docker-forward.test.mjs` (7 tests) and a "tools" project in `tooling/vitest.config.ts`
+  (`tools/*.test.mjs`, with the no-network guard).
+- `.github/workflows/docker.yml`: Jeeves's `docker.yml` line by line (the same actions pinned to
+  the same commits, `ghcr.io/${{ github.repository }}`, the job's guard, concurrency, gha cache,
+  `provenance: false`), with: `paths-ignore` for `**.md` and `.docs/**`; `file: Dockerfile`; the
+  description label; the check step is `tools/docker-smoke.sh "ghcr.io/${REPOSITORY,,}@$DIGEST"
+  4510 4511`; `latest` by `imagetools create` from the digest after it, the name lowercased.
+- Docs: docs/guide.md "The demo, with Docker" (under the `pnpm demo` section, before "The
+  screens"; the `--no-build` row in the options table; one line at the top), AGENTS.md (the image
+  where the demo is named, check 5, the desk's 127.0.0.1 in the image, the ports row),
+  docs/plan/design.md (section 3's "no Docker", section 10, section 12), docs/follow-ups.md 166 to
+  170. Visual record: s41-ash-in and s41-bob-in.
+
+**How it was checked.** Only what does not take the tests' ports (the brief):
+- `pnpm lint`: passes (15 warnings, all older, unused suppressions in apps/web). `pnpm typecheck`:
+  passes. One file at a time with `pnpm exec vitest run --config tooling/vitest.config.ts <file>`:
+  `tools/docker-forward.test.mjs` 7 pass, `packages/core/src/no-task.test.ts` 6 pass (it reads the
+  guide and `tools/`), `apps/web/src/needs.test.ts` 69 pass. Not run: `pnpm check` whole,
+  `pnpm test:e2e`, `apps/desk/src/examples.test.ts`; to be run when the branch is merged.
+- `docker build -t spot-demo:s41 .` from a clean clone of `docker` at 04950e2 (`git clone
+  --branch docker` into /tmp): 21 s with a warm cache. The commits after it change only `.github/`
+  and documents, which the image does not hold.
+- `tools/docker-smoke.sh spot-demo:s41 4540 4541`: passed (healthy after 40 s, then 34 s on the
+  second start; `docker stop` 761 ms; SIGINT 750 ms).
+- By hand: `docker run --rm -p 127.0.0.1:4540:4510 -p 127.0.0.1:4541:4511 spot-demo:s41` in the
+  foreground, then SIGINT to the docker command itself, as Ctrl-C sends it (no terminal): stopped
+  in 965 ms, "Stopping the hub and both desks…", "Stopped.", exit 0. With `-it` in a terminal
+  (`script`), Ctrl-C: stopped within 2 s, exit 0.
+- By mouse in Chromium (Playwright clicks and typing, 1440x900) on `http://localhost:4540` and
+  `:4541`, so through other host ports than the desks' own: Ash's In, the Dashboard, Out and the
+  GitHub page (the made-up GitHub, "Connect a real account" not pressed) in dark; "Send a Spot",
+  Bob chosen, a title, a prompt and a Definition of Done typed, Send; the Spot in Bob's In with no
+  reload; Bob opened it, chose the saved `~/demo/work/shop-web`, the agent chip "Agent: Demo
+  agent", Run; on the Dashboard its run: the acted lines, a notes file handed back, Accept; Done on
+  Bob's Dashboard and on Ash's Out. Then Light chosen in Settings on both desks and the same
+  screens again. No page error, no console error, no failed request.
+- `-e TZ=America/Chicago`: the waiting examples at 08:31 to 09:10 Chicago time (without it, at
+  02:31 to 03:10; follow-up 168).
+- Started more than five times in a row, each as good as the first.
+- arm64: this machine's buildx has no QEMU (`/proc/sys/fs/binfmt_misc` has no handler); a
+  `--platform linux/arm64` build stops at its first RUN with "exec format error". Registering one
+  would change the shared machine's kernel settings, so it was not built (follow-up 166).
+- `actionlint` is not on this machine. The workflow was compared with Jeeves's line by line (a
+  `diff` with comments stripped shows only the changes listed above) and its YAML parsed. **The
+  workflow has not run.**
+
+**What I looked at in the image.** Every file under `/app` but `node_modules` (106: the sources
+without tests, `apps/web/dist`, the extensions without tests or READMEs, the demo's tools, the
+tokens and four `package.json`); `/home/node` (only the image's dot files, then `demo/` and
+`demo.log` made at the start); a search of the whole file system for `.git`, `.env`, `.npmrc`,
+`.spot-dev`, `.docs`, `runs`, keys and `config.json` outside the system's own folders (none); for
+"ashfordhill" and `/home/ash` under `/app` (none); `docker history --no-trunc` (no build argument,
+no secret, only the steps above); the config: user `node`, no labels locally, ports 4510 and 4511,
+the health check.
+
+**Size.** 379 MB as Docker reports it here, 89 MB compressed (gzip); the base
+`node:24.21.0-bookworm-slim` is 330 MB of it. Spot adds about 40 MB: `node_modules` 37 MB (esbuild's
+platform binary 11 MB, zod 8 MB, fastify and its parts), the rest under 2 MB, tini 1 MB. Kept
+small by: the screens built in their own stage and only `dist` copied; production dependencies
+only (no Vite, React, TypeScript, Vitest, Playwright or Biome); no pnpm in the runtime (`--no-build`
+leaves nothing for it to do); no install scripts (esbuild's put a second 11 MB copy of its binary in
+place of its command, which tsx does not use); `.dockerignore` leaving out tests, e2e, docs,
+design but its tokens, Markdown and the tools the image does not run; the pnpm store in a build
+cache, not a layer; apt's lists removed.
+
+**What I decided.**
+- One command and two addresses, as the brief chose; no two-command form, because none is as
+  dependable: the examples need both desks on one hub at once, and two containers share a hub only
+  through a network made first or through `--network container:`, where the first line must
+  publish Bob's port too and cannot make the examples until the second has run (follow-up 169).
+- `--no-build` for `tools/demo.mjs`, so the image needs neither Vite nor pnpm to start; it is the
+  only change to that file.
+- `tsx` at the root of the image's `node_modules` is a link to the desk's: `tools/demo.mjs` starts
+  the hub and the desks with `node --import tsx` from the top folder, where a whole install has the
+  root's dev dependency.
+- The forwarder starts after the examples, so the page answers only once there is something in
+  it, and the health check goes through it; the start period is 5 minutes, checked every 3 s.
+- tini from Debian's packages as the init, rather than Node as PID 1.
+- The homes in `/home/node/demo` (the `node` user's own), and `/app` left to root, read only for
+  the demo: nothing writes there.
+- The description label is written in the workflow's metadata step (the action would otherwise
+  give the repository's description, empty or not); the Dockerfile has none.
+- The workflow lowercases the repository's name for the check and `latest` (Docker refuses capitals).
+- The messages say "localhost": that is what a person types; the desk takes both.
+- The examples' times follow the container's clock: the guide says how to give one's own zone;
+  the README's lines stay two (follow-up 168).
+- Follow-ups are numbered 166 to 170; S39 and S40 may take the same numbers on main: renumber on
+  merge. design.md's section 12 entry is at the file's end, where S39 and S40 append theirs too.
+
+**For the next person.**
+- After merging S39 and S40, build the image and run `tools/docker-smoke.sh spot-demo` once: a new
+  file the desk reads at runtime outside `apps/`, `packages/`, `extensions/` and `tools/` (as
+  `design/tokens.css` is) must be added to the Dockerfile. The entry knows the demo's output by
+  four lines (`[hub] Spot hub on`, `[ash]`/`[bob] Spot desk on`, `Filling the demo with
+  examples`) and waits for `Bob: ` as `tools/show.sh` does; if S40 rewords one, only that step's
+  line is lost.
+- The image is named in two places only (follow-up 170): docs/guide.md and the snippet above.
+- On this machine: the image `spot-demo:s41` is left for trying (`docker run --rm -p
+  127.0.0.1:4510:4510 -p 127.0.0.1:4511:4511 spot-demo:s41`, when the owner's demo is not on
+  4510 and 4511, or on other host ports), and `node:24.21.0-bookworm-slim` (pulled for the build,
+  with its arm64 half from the attempt). No container of mine is left; nothing of mine listens on
+  a port.
+- Before publishing: a remote for the repository, its name, and the package made public after the
+  first run (follow-up 166). Nothing was pushed.
