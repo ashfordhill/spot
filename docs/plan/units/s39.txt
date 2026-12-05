@@ -1,0 +1,181 @@
+UNIT S39: places and pages after the owner's look of 2026-12-05: "Create" in the menu and as a
+page of its own; the menu's order; a "Review" column in In; Artifacts as a listing of files in
+folders by day
+
+The owner, on 2026-12-05 (their words), first about what they saw in the app:
+
+  "Umm, I hope that the Create New Spot should fit in more with the other menu items, it's still
+  in banner mode. Call it Create instead of 'Spot' as the menu option."
+
+  "For the Spot creation, I think I want the labels on the left side, because clicking in the
+  empty boxes is awkward right now. we have the screen space to spread out with wide so why not
+  do that. Actually, instead of a popup, we should just make the Create page its own page in the
+  app, that way adding more options and customizations won't feel like trying to squish a bunch
+  of junk in there. That will give us more freedom as we continue building out features of this
+  app. Ummm, let's also move Dashboard above In, so it goes Create, Dashboard, In, Out, from top
+  to bottom of those top-left menu options."
+
+  "I like the collapsible sectiosn on theGitHub extension, we should adopt it for On the
+  Artifacts page, make it more like a Linux or Windows file listing system (?)."
+
+  ""Needs action" should only include self agent stuff. let's move items that need their own
+  review into the Inbox, in its own column."
+
+Then, after pressing through a mock of options (design/mock-2026-12-05), where "Review" in In
+held both the work of my own agent that waits for my look and what others handed back for my
+sign-off:
+
+  "Okay for the mockup I picked. F4, S0, T1, H3, R0, K1, C3, M2, A2 V1, N2. [...] And then for
+  the 'Review from your agent', it should really live in the Dashboards' Needs Action. since
+  Review is an action. Though Reviews from others would still live in the In menu. I think the
+  trash can icons could shrink a little..they're like the same size as the header. maybe have a
+  gap between them and the tally for 'In' should include all stuff under New plus all stuff under
+  Review."
+
+So: M2 is "Create" as a menu item with a line round it; A2 is Artifacts in folders by day; and
+the two kinds of review part ways as the last words say. Unit S38 came just before you and built
+the look (the type, the heads as bands, rows without tiles, a section's head darker than its
+rows, the kinds' colours, smaller bins): read its handoff entry and S37's, and build everything
+here in that look. Everything must be right in both themes, with tokens, at 1440x900, 1100x700
+and 420x800. The decisions below are made; do not reopen them.
+
+The mock. design/mock-2026-12-05/Next.tpl.html is the board as the owner chose it, and
+design/mock-2026-12-05/pictures/ shows each screen: create.png, in.png, in-light.png,
+dashboard.png, artifacts.png. Look at them before you start. Where the mock and this brief
+differ, the brief holds. Bring design/mockup.html to it in the same commits as the app.
+
+The owner's demo runs on ports 4500, 4510 and 4511 from another copy of the repository. Leave it.
+Use your own: pnpm demo --ports 4530,4531,4532 --home /tmp/spot-s39
+README.md is modified and .docs/readme/ is new in the working tree: both are the owner's own
+unfinished work. Do not change, stage or commit either.
+
+--- 1. The menu ---
+
+- From the top: Create, Dashboard, In, Out; then the line, the extensions, and at the foot what
+  is there today, in today's order.
+- "Create" takes the place of the head "Spot" (S30, S32): no banner. It is an item of the size
+  and type of the others, with the orange dot and its sparkle as its icon and the word "Create",
+  and a thin line round it (`--line-dim`, the item's own corners) that the others do not have.
+  Its title and label: "Create a Spot". It is a link to the page (section 2), marked as the
+  others are when its page is open. Before the desk has joined it is off, as the head was.
+- The app still opens on In. The counts on Dashboard and In stay where they are.
+- At 420 wide, where the menu is icons alone, Create is the dot with its sparkle and keeps its
+  line.
+
+--- 2. Create is a page ---
+
+- A new screen, `#/create`, in place of the box for a new Spot (`TaskBox` with `use="compose"`,
+  opened from apps/web/src/App.tsx). The box for a new Spot is gone; whatever opened it goes to
+  the page. Every other use of the Spot's box stays a box: reading one, running one, changing one
+  that was sent back, passing one on, done by hand.
+- The bar says "Create". Under it one panel, as wide as the page allows up to 1060 px, of rows: a
+  label at the left (a column 190 px wide, on the darker ground of a section's head), its
+  control at the right. From the top, the order the box had:
+  - To: the faces to choose from, "You" first, as in the box.
+  - Title.
+  - Attachments: what is attached and "+".
+  - The Definition of Done.
+  - Requested artifact: the kinds in lines, Spot's own first, then a line for each extension
+    headed by its icon and name (S33), each kind a chip to press (S38's chips).
+  - Prompt: the tallest field.
+  - Review before done: the switch, with what the box said beside it when it is not for me.
+  - At the foot, at the right: Send.
+- A label is a real label: pressing it puts the caret in its field. No hint lines under the
+  labels beyond what the box had.
+- Everything the box did, the page does: what must be filled before Send, the words of each
+  refusal, attaching and removing files, "You" chosen (a Spot for myself), an extension's kinds,
+  the hub not reachable. Move the tests with it; none is dropped.
+- After Send the page is empty again and the app goes to where the Spot now is: Out, or In for a
+  Spot for myself.
+- What is typed stays while the app is open: going to another screen and coming back finds the
+  page as it was left. It is not stored; a reload starts empty.
+- At 420 wide a label stands over its control, the panel's two grounds become one, and Send is
+  as wide as the page.
+- docs/extensions.md and the handbook's examples, if anything there opened the box for a new
+  Spot or names it: bring them to the page.
+
+--- 3. In: a column "Review" ---
+
+Where things are, after the owner's last words:
+
+  my agent is done and waits for my look     Dashboard, Needs action (as since S31), with the
+                                             chip "Review" (S38)
+  handed back for my sign-off                In, Review (it was In, New, "To review")
+
+- In has three columns where there is room: New; Review; and Forwarded over Sent back. Their
+  widths as 1.2 to 1 to 1. Where three do not fit (1100x700): New at the left, and Review,
+  Forwarded and Sent back one over another at the right. At 420 wide one column: New, Review,
+  Forwarded, Sent back.
+- Review's head is a band as S38 made the others, in `--state-review`, with the Review icon (the
+  dot under a magnifying glass) and its count. Its rows are the rows "To review" had: the title,
+  "Handed back:" and a chip for each artifact, the person and when it came. No tile. Pressing
+  one opens the review box, unchanged. Empty, the column stays and says so in the manner of the
+  other lists.
+- New has three groups: "Sent to you", "Forwarded to you", "Sent back to you". "To review" is no
+  longer one of them.
+- The tally. The number beside "In" on its bar and the count on In in the menu are one number:
+  everything under New and everything under Review. Each column's head has its own count. The
+  menu's count beats when either rises, as today.
+- The Dashboard's Needs action is not changed by this unit: a run waiting for my look, one
+  stopped, one failed and the rest are all my own agent's, which is what the owner asked of it.
+  Check that nothing else is there (nothing that waits for someone else), and say what you found.
+- `packages/core/src/places.ts` and its tests, and docs/rules.md (the table of places, "Handed
+  back for my sign-off", In's description, the counts) say this.
+
+--- 4. Artifacts: a listing of files, in folders by day ---
+
+- The screen keeps its bar (title and count; no description since S37) and gets one panel: a
+  listing as a file manager shows a folder in its details view.
+- The columns, with a row of their names at the top that stays while the list scrolls:
+  - Name: an icon for the file's type and the file's name in the mono type. Types: picture
+    (png, jpg, jpeg, gif, webp, svg), table (csv, tsv, xlsx), text (md, txt, pdf, docx, html,
+    json and the like), and anything else a plain file. Four small icons in the set's style,
+    added to design/icons and the app's icons, each tinted: picture hue 310, table 150, text
+    262, other the dim text's colour, drawn at the theme's lightness and strength as S38 draws a
+    kind's colour.
+  - Spot: the title of the Spot it was handed back for; pressed, it opens that Spot as today.
+  - Kind: in words, from the name's ending: "PNG image", "CSV table", "PDF document",
+    "Markdown text", and for an ending not known its letters in capitals and "file" ("ZIP file");
+    with no ending, "File".
+  - Size: at the right, in B, KB or MB with at most one decimal; a dash when it is not known.
+  - From: the face and name of who handed it back ("You" for me, S37), or the agent's name as
+    today's list says it.
+  - Handed back: the time of day inside "Today" and "Yesterday"; elsewhere the date.
+- The folders: "Today", "Yesterday", "Earlier this week", "Last week", then a folder for each
+  month before that ("November 2026"), newest first, and inside each the newest file first. A
+  folder with nothing in it is not shown. Each folder's head is a section's head as S38 made it
+  (darker than its rows), with the chevron, the name and the count, and folds when pressed. All
+  are open at first; what I folded stays folded while the app is open.
+- Pressing a file's name opens it as today (S31). The whole row is not one button: the name and
+  the Spot are two.
+- It lists files, as today; links and other kinds handed back are not files and are not here.
+- At 1100 wide every column still fits (the Spot's title shortens with an ellipsis, its whole
+  title in its title). At 420 wide: Name, and under it in the dim colour the Spot; From's face
+  alone; the time. Kind and Size are left out there.
+- Nothing listed: the panel says so in the manner of the app's other empty lists.
+
+--- 5. Tests and records ---
+
+- Unit tests: the menu's order and Create's link, title and off state; the route `#/create`;
+  every test the box for a new Spot had, on the page; a label's press reaching its field; what
+  is typed kept across screens and gone after Send; where the app goes after Send; In's three
+  columns and what is in each, from `places.ts` (a sign-off in Review and nowhere else, a look in
+  Needs action and nowhere else); the tally with something in New alone, in Review alone, in
+  both, in neither; Artifacts: the folder a time falls in (today, yesterday, this week, last
+  week, a month, across a year's end), the order, the kind's words for each ending, the size's
+  words, a fold.
+- Mouse tests, with two desks: Ash creates a Spot for Bob on the page by mouse alone, with a
+  file attached and a kind chosen, and lands on Out with it in Waiting; Ash creates one with
+  "Review before done", Bob runs it, and it is in Ash's Review with In's count one higher on the
+  bar and in the menu; Ash signs it off and the count falls. Artifacts: fold "Today", open it,
+  open a file, open its Spot.
+- design/mockup.html: the menu; the Create page; In with Review; Artifacts; both themes.
+- Look at it by mouse in both themes at the three sizes. Record under today's date heading in
+  .docs/VISUAL_IMPROVEMENTS.md (files .docs/visual/<today>-s39-<name>.png, 1440x900, dark unless
+  said): the Create page; the same in the light theme; the same at 420x800; In with all three
+  columns; In at 1100x700; In at 420x800; Artifacts; Artifacts with a folder folded; Artifacts in
+  the light theme; Artifacts at 420x800.
+- docs/guide.md, docs/rules.md and docs/plan/design.md say what now exists (design: the menu, the
+  routes in section 8, the Create page, In's columns, Artifacts; section 12 gets the owner's
+  words above and one line for each thing done). docs/follow-ups.md for what you left. Your
+  entry at the end of docs/handoff.md. All checks in AGENTS.md pass.

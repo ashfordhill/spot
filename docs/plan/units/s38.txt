@@ -1,0 +1,238 @@
+UNIT S38: the look the owner chose on 2026-12-05: the content in Figtree, a column's head as a
+band in its state's colour with the state's icon, rows and cards without the tile, a section's
+head darker than its rows, the kinds of artifact in colour, smaller bins, a robot ninja's face
+
+The owner, on 2026-12-05 (their words), first about what they saw in the app:
+
+  "the font probably needs swapping cause this is a little hard on the eyes. Something more
+  professional/readable? and add some spacing between text and the bottom Artifacts requested
+  and maybe make them a little smaller."
+
+  "In the next mockup give me some font choices as well since I'm not happy about them (for the
+  content, I think they're fine for the menus and large headers like 'Dashboard'. It's just the
+  page contents and popup boxes where it seems liek the font isn't fitting in well."
+
+  "I want to be a ninja so make Ash's picture a ninja lol. a robot ninja so that we aren't
+  showing human skin tones."
+
+  "For the requested Artifact icons, let's maybe use slightly different colors from one another
+  (use mockup) and for extensions like GitHub they can configure their own colors, though it
+  should fall under similar styling somehow and prevent stuff like lime green from blinding
+  people's eyes."
+
+  "For the In inbox, the headers for New, Forwarded and Sent Back all are so similar (for New we
+  should have the sparkle dot)."
+
+  "Have some color contrast between collapsible banners and their content (maybe the content
+  could be in a slightly lighter or darker color? idk. mockup. This is to prevent too much
+  flatness and let the human eye be able to separate sections easier."
+
+  "I feel like the Running/Needs Action/Done column headeres in the Dashboard sort of need
+  better styling, not like..OH I know, maybe instead of the icons being on each task/Spot, we
+  move them up to the headers instead of those generic blue/grey/green dots. Cause there's no
+  reason to keep repeating the same icon in the row."
+
+  "I suppose the same could be said about the icons in the In tasks as well..lots of repetition
+  and the headers already have the icons. So maybe we kill the icons on those tasks. the sub
+  section backgrounds maybe could use some color contrast and their headers to better uhhh
+  separate the material so it's not all one flat dark text."
+
+Then, after pressing through a mock of options (design/mock-2026-12-05, a board with a letter
+for each choice):
+
+  "Okay for the mockup I picked. F4, S0, T1, H3, R0, K1, C3, M2, A2 V1, N2. A couple things I
+  didn't like - for V1, I don't like the color of In's New header. maybe it could be greenish?
+  idk. I don't like that brown color though. [...] I think the trash can icons could shrink a
+  little..they're like the same size as the header. maybe have a gap between them"
+
+This unit builds F4, S0, T1, H3, R0, K1, C3 and N2, the colour of New and the smaller bins. M2
+(Create in the menu), A2 (Artifacts in folders by day) and what they said about Review are unit
+S39's, which runs after you: do none of it here. Unit S37 came just before you: read its handoff
+entry. Everything must be right in both themes, with tokens, at 1440x900, 1100x700 and 420x800.
+The decisions below are made; do not reopen them.
+
+The mock. design/mock-2026-12-05/Next.tpl.html is the board as the owner chose it (its script's
+`fresh()` holds the choices; its styles are the classes `f4`, `t1`, `h3`, `r0`, `k1`, `c3`, `w2`
+and what has no class), and design/mock-2026-12-05/pictures/ shows each screen so: in.png,
+in-light.png, dashboard.png, out.png, github.png, a-spots-box.png, the-face.png. Look at them
+before you start. The pictures also show what S39 builds (the menu's "Create" and its order, In's
+"Review" column, the Create page, Artifacts in folders): build the look, not those. Where the
+mock and this brief differ, the brief holds. Bring design/tokens.css, design/dark.css and
+design/mockup.html to the new look in the same commits as the app.
+
+The owner's demo runs on ports 4500, 4510 and 4511 from another copy of the repository. Leave it.
+Use your own: pnpm demo --ports 4530,4531,4532 --home /tmp/spot-s38
+README.md is modified and .docs/readme/ is new in the working tree: both are the owner's own
+unfinished work. Do not change, stage or commit either.
+
+--- 1. The content's type: Figtree, 14 px (F4, S0, T1) ---
+
+- `--font-body` is Figtree in both themes: `"Figtree Variable", system-ui, sans-serif`. Add
+  `@fontsource-variable/figtree`, its version pinned exactly (`npm view` says which), loaded as
+  the other two are. Take out `@fontsource/ibm-plex-sans` and every mention of IBM Plex Sans.
+  The handoff entry says why the dependency changed (the owner's choice, above).
+- The size stays 14 px, the line height as it is.
+- What keeps the title's type (`--font-title`: Space Grotesk in the dark theme; in the light
+  theme what it is today, the system's own, now written out since the body is no longer that):
+  the menu, a screen's large title (the bar's name: "Dashboard"), and a column's or a lane's head
+  ("New", "Running", "Comments").
+- Everything else is in the content's type, titles too (T1): the title of a row and of a card;
+  a box's title (a Spot's title at the head of its box, "Withdrawn", "Removed", "Done"); a slot's
+  caption ("The Definition of Done", "Prompt", "Summary"); a section's head; the title's field
+  in a new Spot; Settings' wells; Prompt metrics' boxes; a run's screen; the receipt; slips and
+  errors; the GitHub page and Tally's (extensions take the token, so check both).
+- No letter spacing on anything set in the content's type but a section's small capitals.
+- Numbers that must stand in columns (Prompt metrics, the receipt, clocks, counts in a row) keep
+  tabular figures or the mono type, whichever they have today.
+- Go through every screen and box at the three sizes: a wider or narrower type moves line
+  breaks. Nothing cut, no button's word on two lines that was on one, no row taller for one word.
+
+--- 2. A column's head: a band in its state's colour, with the state's icon (H3) ---
+
+Each column and lane has a state. Its colour, new tokens beside the others (dark, then light):
+
+  --state-new        #92e4d1   #087970     In: New
+  --state-review     #9ccdf5   #2f6fca     (S39's column; add the token now)
+  --state-forwarded  #c9bbf7   #6b5bd6     In: Forwarded; Out: Forwarded
+  --state-back       #f1b8c4   #c2497a     In: Sent back
+  --state-running    #93dde4   #1d8a96     Dashboard: Running
+  --state-action     #f08a8f   #c8323c     Dashboard: Needs action
+  --state-done       #a8e6b4   #2b8a4e     Dashboard: Done; Out: Done
+  --state-waiting    #f1d98c   #a47a10     Out: Waiting
+
+- The head is a band: its background is the state's colour mixed 15% into the head's own
+  background (`color-mix(in srgb, var(--state-…) 15%, <the head's background today>)`). 56 px
+  tall at least. No dot of colour in it any more.
+- In it, from the left: the state's icon, 23 px, the same drawing its tile had on the rows (the
+  orange dot with its mark; New's is the dot with its sparkle, apps/web/src/icons/spot-new.svg;
+  Running's is the ring that turns, still when less motion is asked); the name, 16 px, weight
+  600, in the title's type; the count in a pill (22 px tall, fully round, its background the
+  state's colour at 24%, no border); and at the right end the note where there is one ("You
+  passed these on"), dim, as today.
+- New's colour is this session's choice among the "greenish" the owner asked for (a mint, so it
+  is not taken for Done's green); the owner may name another before you start, and then this
+  line says so. It is one token either way.
+- At 420 wide the head keeps its icon, name and count on one line; the note goes under them or
+  is left to the head's title, whichever today's head does.
+- The GitHub page's two heads ("Comments", "Review requests") have no state: they stay plain,
+  with the name in the title's type at the same size and the count in a neutral pill.
+- docs/rules.md, where it says what a head shows, says this.
+
+--- 3. Rows and cards without the state's tile (R0) ---
+
+- In's rows (every group of New, and the lists Forwarded and Sent back), and the cards of the
+  Dashboard and of Out: the tile at the left is gone. The title begins at the row's edge. The
+  head has the icon.
+- A tile said some things the head does not. Each gets words instead, as a chip under the title,
+  before any other chip:
+  - Dashboard, Needs action: every card says why. Those that have a chip today keep it ("Has a
+    question", "Failed" and the rest of `ACTION_WORDS`). A run waiting for my look, which had
+    the Review tile and only its files' chips, gets the chip "Review" before its files.
+  - Out, Waiting: a Spot the other person has started had the Running tile named "In progress";
+    it gets the chip "In progress". One not started has no chip.
+  - Any other row or card whose tile differed from its column's icon: find them (places.ts says
+    which tile each has) and give each the word its tile's title had.
+- Where the tile stays: where no head carries it. The head of a Spot's box and of a run's
+  screen, the bins' rows, and any single row shown outside a column.
+- In's groups inside New keep the small icon in their own heads ("Sent to you", "Forwarded to
+  you", "Sent back to you").
+- `StateTile`'s tests, the table in docs/rules.md ("Tile:" on each place) and design section on
+  tiles say where a tile still is.
+
+--- 4. A section's head darker than its rows (K1) ---
+
+- Every section that folds has a head darker than the page and rows lighter than it: the head's
+  background is a new token `--section-head` (dark #0b0a12, light #e8ecf3), the rows' is
+  `--panel`. The head's words stay small capitals, dim, with the chevron and the count.
+- Where: In's groups inside New; the GitHub page's groups (extensions/github/view/github.css:
+  through the tokens the page already takes); the folds of Settings if it has any; any other
+  list with a head that folds. S39 uses the same for Artifacts.
+- A list with no sections (Forwarded, Sent back, a lane's cards) keeps its rows on `--panel`
+  under the band; a lane's cards stay cards.
+- Check the contrast of the head's words on the new background in both themes (4.5 to 1 at
+  least for the words, 3 to 1 for the chevron).
+
+--- 5. The kinds of artifact in colour (C3), smaller, with room above them ---
+
+- A chip of a kind is 22 px tall, its words 11.5 px, weight 600. Its icon sits on a square of
+  the kind's colour: 16 px, corners 5 px, the icon inside it 12 px in the ink `--on-kind` (dark
+  #15131f, light #ffffff). The chip's own background and border stay neutral.
+- The colour is a hue, and only a hue. Spot draws every kind at one lightness and one strength
+  in a theme, so that no kind shouts: dark `oklch(0.80 0.12 <hue>)`, light
+  `oklch(0.50 0.13 <hue>)`, written so in the styles with the hue as the chip's own property.
+- Spot's own: File 262, Link 195, Email 75. GitHub's: an open pull request 150, a merged one 310.
+- A kind gets one more field, optional: `hue`, a number from 0 to 360 (`ArtifactKind`,
+  apps/desk/src/extensions/kinds.ts). An extension that gives a kind a colour gives this and
+  nothing else: no lightness, no strength, no colour by name or by hex. Registering a kind with a
+  `hue` that is not a number from 0 to 360 throws, saying so. `GET /api/artifact-kinds` gives it.
+  A kind without one has a square in the dim text's colour.
+- A kind this desk does not have (the dim chip, with "Install") stays as it is, without colour.
+- In the box for a new Spot the chips are pressed to choose: the chosen has the accent's line,
+  as today; the square keeps its colour chosen or not.
+- A file's chip (its name on it, in the Dashboard, In, a Spot's box, a run's screen) is File's;
+  a link's is Link's; and so on by the kind that holds it.
+- In a Spot's box, "Requested artifact:" and its chips stand 16 px under the text of the
+  Definition of Done (the owner: "add some spacing between text and the bottom Artifacts
+  requested"). The same room wherever the line stands under a text.
+- docs/extensions.md, "A kind is": the field, and one sentence on why it is a hue alone. The
+  handbook's example kinds get a hue. Tally has no kinds; leave it.
+
+--- 6. The bins smaller, with a gap ---
+
+- The bin's button on In's and on Out's bar is 28 px (it was the title's height), its icon
+  15 px, its corners 8 px, and it stands 20 px from the count before it. The quiet count on its
+  corner stays as it is.
+- The GitHub page's three buttons at the right of its head (the bin, Refresh, Settings) are the
+  same 28 px, so the row is level.
+- Every one keeps a pressable area of 28 px at least and its title and label.
+
+--- 7. A robot ninja's face (N2) ---
+
+- `Avatar` (packages/core/src/schemas.ts) gets `kind`: "person" or "robot"; left out, it is a
+  person, so every stored face and every desk that has not been touched still reads.
+- `avatarSvg` (packages/core/src/avatar.ts) draws the robot as the mock's `#n2` (in
+  Next.tpl.html, among its symbols; design/mock-2026-12-05/pictures/the-face.png): a square
+  head of steel with rounded corners, an antenna with a ball on it, a black mask as a band across
+  the eyes with its two tails flying at one side, two round eyes that glow, a mouth as a small
+  grille, a neck and dark shoulders. Nowhere a colour of skin. The circle behind it is the
+  person's colour, as for a person.
+- The seed still chooses: the eyes' colour (four, from the tokens' pastels and the orange), the
+  antenna (one ball, two, none), the side of the mask's tails, the steel's shade (three), the
+  grille (three). At least twenty-four faces that can be told apart at 40 px, and each still read
+  at 16 px (the smallest a face is drawn).
+- Settings, "You": beside the dice, two small buttons that choose the kind, icons alone with a
+  title and a label: "A person", "A robot ninja"; the chosen one marked as the theme's switch
+  between two marks its own. The dice rolls a new face of the chosen kind. The hub's route that
+  saves my face takes the kind.
+- The demo: Ash is a robot ninja; everyone else stays a person (tools/examples.mjs or wherever
+  the demo's people are made).
+- Everywhere a face is drawn it goes through `avatarSvg`, so the robot shows on every desk;
+  check the extension pages that draw Spot's people.
+
+--- 8. Tests and records ---
+
+- Unit tests: the tokens exist in both themes (the state colours, `--section-head`,
+  `--on-kind`); a head's parts for each column of In, the Dashboard and Out (icon, name, count,
+  note) and no dot; no tile on a row or card of those screens, and a tile still on a box's head
+  and a bin's row; the chip "Review" before a look's files, "In progress" on Out; `hue` on a
+  kind: given, left out, refused when wrong, in the route's answer; a chip's square for each of
+  the five kinds and for one without a hue; the avatar's `kind`: left out reads as a person, the
+  robot's drawing has no skin colour (none of the person's skin values in its SVG), twenty-four
+  seeds give twenty-four drawings; Settings' two buttons and the dice.
+- Mouse tests: Settings: choose the robot, roll the dice, see my face change in the menu's foot
+  or wherever it shows, and on the other desk; a new Spot asking for a file and a merged pull
+  request shows both chips with their squares on both desks.
+- A contrast check, as a test or by a script kept in tools/: on every band, in both themes, the
+  head's name and count against the band's colour (4.5 to 1); the icon in a kind's square
+  against the square for hues 0 to 360 in steps of 30 (3 to 1).
+- design/mockup.html: every screen that has a head, a section or a chip, in the new look; a
+  robot's face among the faces; both themes.
+- Look at it by mouse in both themes at the three sizes. Record under today's date heading in
+  .docs/VISUAL_IMPROVEMENTS.md (files .docs/visual/<today>-s38-<name>.png, 1440x900, dark unless
+  said): In; In in the light theme; In at 420x800; the Dashboard; the Dashboard in the light
+  theme; Out; a Spot's box; the box for a new Spot with its kinds; the GitHub page; Settings'
+  "You" with a robot; Prompt metrics (for the type).
+- docs/guide.md, docs/rules.md and docs/plan/design.md say what now exists (design: the type, the
+  state colours, the head, the tile's places, the section, a kind's hue, the face; section 12
+  gets the owner's words above and one line for each thing done). docs/follow-ups.md for what
+  you left. Your entry at the end of docs/handoff.md. All checks in AGENTS.md pass.

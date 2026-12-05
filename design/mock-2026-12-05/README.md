@@ -7,10 +7,10 @@ another service; this is its template, not runnable here). `@@HELMET@@`, `@@SYMB
 `opt.css`).
 
 `Next.tpl.html` is one board with a working menu (Create, Dashboard, In, Out, GitHub, Artifacts)
-and, above it, rows of numbered choices. Nothing on it is built until the owner has chosen;
-`pictures/the-board-with-its-choices.png` shows the board as it opens, on the choices its
-author would take. The choices are classes on the board's root (`.sp`), so each can be read in
-its styles:
+and, above it, rows of numbered choices. The owner chose on 2026-12-05: "F4, S0, T1, H3, R0, K1,
+C3, M2, A2 V1, N2", and the board now opens on those (`fresh()` in its script; each is marked
+with a tick, the others kept to compare). `pictures/the-board-with-its-choices.png` shows it.
+The choices are classes on the board's root (`.sp`), so each can be read in its styles:
 
 | Letter | What it chooses | Classes |
 | --- | --- | --- |
@@ -23,15 +23,20 @@ its styles:
 | C | The kinds of artifact: one colour (now); the icon in its kind's colour; the chip tinted; the icon on its colour | `c0` to `c3` |
 | M | Create in the menu: the banner (now); an item like the others; an item with a line round it | `m0` to `m2` |
 | A | Artifacts as a file listing, in folders by Spot, by day or by person | `a1` to `a3` |
-| V | In's "Review" column: my agent's work and others' work to sign off, or my agent's alone | in the script: `review` |
+| W | The colour of New's head in In, after "I don't like that brown color": mint (what S38 is told), green, none, orange (as it was) | `w0` to `w3` |
 | N | The owner's face: three robot ninjas (`#n1` hooded, `#n2` masked, `#n3` visor) | in the script: `ninja` |
 
+What the owner changed after choosing, and the board now shows: work of my own agent that waits
+for my look stays in the Dashboard's "Needs action" ("since Review is an action"), with the chip
+"Review"; In's "Review" column holds only what others handed back for my sign-off; the number
+beside "In" is everything under New and under Review; the bins are smaller and stand off from
+the count. (The letter V, which asked what Review holds, is gone from the board.)
+
 What is on the board without a choice, because the owner said it in words: the menu's order
-(Create, Dashboard, In, Out); Create as a page of its own with its labels on the left; the
-Dashboard's "Needs action" holding only what my own agent needs from me; a "Review" column in
-In; the GitHub page with two groups and a bin for Done that does not give back; Artifacts
-without its line of description and with "You" for my own files; a Spot's box with room above
-"Requested artifact" and smaller chips.
+(Create, Dashboard, In, Out); Create as a page of its own with its labels on the left; the GitHub
+page with two groups and a bin for Done that does not give back; Artifacts without its line of
+description and with "You" for my own files; a Spot's box with room above "Requested artifact"
+and smaller chips.
 
 The kinds' colours (`--k-file`, `--k-link`, `--k-mail`, `--k-open`, `--k-merged`) share one
 lightness and one strength in each theme and differ by hue alone: dark, OKLCH lightness 0.80 and
@@ -41,5 +46,7 @@ Spot sets the lightness and the strength, so a lime green asked for is drawn as 
 
 `pictures/`: `in.png`, `in-light.png`, `dashboard.png`, `out.png`, `create.png`, `github.png`,
 `github-done-bin.png`, `artifacts.png`, `a-spots-box.png` (dark unless named, 1440 wide), each
-on the choices the board opens with. Unit S37 builds from the two GitHub pictures; the rest
-waits for the owner's choices.
+as the owner chose it, and `the-face.png`, the robot ninja (N2) at each size on both grounds.
+Unit S37 builds from the two GitHub pictures; S38 the look (the type, the heads, rows without
+tiles, sections, the kinds' colours, the bins, the face); S39 the menu, the Create page, In's
+"Review" column and Artifacts.

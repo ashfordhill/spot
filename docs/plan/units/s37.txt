@@ -34,7 +34,10 @@ the owner to choose from a mock and is a later unit's: do none of it here.
 The mock, for the GitHub page alone: design/mock-2026-12-05/pictures/github.png and
 github-done-bin.png (the source is Next.tpl.html beside them, `github()` in its script). Where
 the mock and this brief differ, the brief holds. The mock's page has no reply field and no
-"Resolve": keep what S29 built.
+"Resolve": keep what S29 built. The pictures are drawn in a look the owner chose after this
+brief was written (another type, darker heads on the sections, smaller buttons in the head, a
+menu that begins with "Create"): that look is S38's and S39's to build. Take from the pictures
+the page's two groups, the bin's place and its box; keep today's look.
 
 The owner's demo runs on ports 4500, 4510 and 4511 from another copy of the repository. Leave it.
 Use your own: pnpm demo --ports 4530,4531,4532 --home /tmp/spot-s37

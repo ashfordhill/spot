@@ -14,6 +14,9 @@
 @@OPTCSS@@
 .sp{--fs:14px;--ctitle:var(--title);--well2:#0b0a12;--on-kc:#15131f;--sec-h:var(--queue);--sec-b:var(--queue);--sec-t:var(--text-dim);--s-new:var(--spot);--s-rev:#9ccdf5;--s-fwd:#c9bbf7;--s-back:#f1b8c4;--s-run:#93dde4;--s-need:#f08a8f;--s-done:#a8e6b4;--s-wait:#f1d98c;--s-plain:var(--text-dim);--k-file:#9bbeff;--k-link:#44d6d6;--k-mail:#ebb25f;--k-open:#83d494;--k-merged:#d5a8f8}
 .sp[data-theme="light"]{--well2:#e8ecf3;--on-kc:#ffffff;--s-new:#d9730d;--s-rev:#2f6fca;--s-fwd:#6b5bd6;--s-back:#c2497a;--s-run:#1d8a96;--s-need:#c8323c;--s-done:#2b8a4e;--s-wait:#a47a10;--k-file:#3860ac;--k-link:#0e7272;--k-mail:#865900;--k-open:#137738;--k-merged:#7a4b9a}
+.sp.w1{--s-new:oklch(0.86 0.11 142)}.sp.w1[data-theme="light"]{--s-new:oklch(0.52 0.13 144)}
+.sp.w2{--s-new:oklch(0.86 0.085 178)}.sp.w2[data-theme="light"]{--s-new:oklch(0.52 0.09 185)}
+.sp.w3{--s-new:#aaa5c2}.sp.w3[data-theme="light"]{--s-new:#6b7488}
 .sp.f1{--body:"Inter",system-ui,sans-serif}
 .sp.f2{--body:"Source Sans 3",system-ui,sans-serif}
 .sp.f3{--body:"Atkinson Hyperlegible Next",system-ui,sans-serif}
@@ -44,8 +47,10 @@
 .pill{min-width:22px;height:22px;padding:0 7px;border-radius:999px;background:var(--accent-soft);color:var(--accent);font:600 12px/22px var(--body);text-align:center;box-sizing:border-box}
 .sub{margin:-10px 0 0;color:var(--text-dim);font-size:var(--fs)}
 .grow{flex:1}
-.sp .binb{position:relative;display:grid;place-items:center;flex:none;width:34px;height:34px;border-radius:9px;border:1px solid var(--line-dim);background:var(--paper);color:var(--text);box-sizing:border-box}
+.sp .binb{position:relative;display:grid;place-items:center;flex:none;width:28px;height:28px;border-radius:8px;border:1px solid var(--line-dim);background:var(--paper);color:var(--text);box-sizing:border-box}
 .sp .binb:hover{background:var(--up)}
+.sp .binb .i{width:15px;height:15px}
+.ph h1+.binb,.ph .pill+.binb{margin-left:10px}
 .sp .binb .n{position:absolute;top:-6px;right:-6px;min-width:17px;height:17px;padding:0 4px;border-radius:999px;background:var(--up);border:1px solid var(--line-dim);font:700 10px/15px var(--body);text-align:center;box-sizing:border-box}
 .incols{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
 .lanes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:stretch;flex:1;min-height:440px}
@@ -398,8 +403,8 @@ class Component extends DCLogic {
 
   fresh() {
     return {
-      theme: null, screen: 'inbox', font: '1', size: '0', titles: '0', heads: '1', rows: '0', sect: '1', kinds: '1', menu: '1',
-      arts: '1', ninja: '1', review: '1', shut: {}, done: { g0: true }, binOpen: false, box: false, to: 'bob',
+      theme: null, screen: 'inbox', font: '4', size: '0', titles: '1', heads: '3', rows: '0', sect: '1', kinds: '3', menu: '2',
+      arts: '2', ninja: '2', newc: '2', shut: {}, done: { g0: true }, binOpen: false, box: false, to: 'bob',
       wants: { merged: true }, sign: false, note: ''
     };
   }
@@ -440,6 +445,7 @@ class Component extends DCLogic {
 
   options() {
     return [
+      { key: 'newc', label: 'W · New’s colour (open)', opts: [['2', 'W2 Mint', 'Mint: what the build is told, unless you say otherwise'], ['1', 'W1 Green', 'Green: close to Done’s green on the Dashboard'], ['3', 'W3 No colour', 'No colour: the dot alone carries it'], ['0', 'W0 Orange (was)', 'Orange, as you saw it']] },
       { key: 'font', label: 'F · Content type', opts: [['0', 'F0 Plex (now)', 'IBM Plex Sans, as now'], ['1', 'F1 Inter', 'Inter'], ['2', 'F2 Source Sans', 'Source Sans 3'], ['3', 'F3 Atkinson', 'Atkinson Hyperlegible Next'], ['4', 'F4 Figtree', 'Figtree'], ['5', 'F5 Geist', 'Geist'], ['6', 'F6 DM Sans', 'DM Sans']] },
       { key: 'size', label: 'S · Size', opts: [['0', 'S0 14 px (now)', '14 px, as now'], ['1', 'S1 15 px', '15 px']] },
       { key: 'titles', label: 'T · Titles in a page or box', opts: [['0', 'T0 Space Grotesk (now)', 'Space Grotesk, as now'], ['1', 'T1 Content type', 'The same type as the content']] },
@@ -449,7 +455,6 @@ class Component extends DCLogic {
       { key: 'kinds', label: 'C · Artifact kinds', opts: [['0', 'C0 One colour (now)', 'One colour, as now'], ['1', 'C1 Icon coloured', 'The icon in its kind’s colour'], ['2', 'C2 Chip tinted', 'The whole chip tinted'], ['3', 'C3 Icon on colour', 'The icon on a square of its colour']] },
       { key: 'menu', label: 'M · Create', opts: [['0', 'M0 Banner (now)', 'The banner, as now'], ['1', 'M1 Like the others', 'A menu item like the others'], ['2', 'M2 With a line', 'A menu item with a line round it']] },
       { key: 'arts', label: 'A · Artifacts folders', opts: [['1', 'A1 By Spot', 'A folder for each Spot'], ['2', 'A2 By day', 'Grouped by day'], ['3', 'A3 By person', 'Grouped by who made it']] },
-      { key: 'review', label: 'V · Review holds', opts: [['1', 'V1 Mine + others’', 'My agent’s work, and others’ work to sign off'], ['2', 'V2 Mine alone', 'My agent’s work alone; others’ stays under New']] },
       { key: 'ninja', label: 'N · Your face', faces: true, opts: [['1', 'N1', 'Hooded'], ['2', 'N2', 'Masked'], ['3', 'N3', 'Visor'], ['0', 'N0 (now)', 'As now']] }
     ];
   }
@@ -519,32 +524,27 @@ class Component extends DCLogic {
     ];
     const fwd = [{ id: 'a4', title: 'Bump the payments SDK to 4.2 in billing', from: 'mo', via: 'Priya', when: 'Dec 5, 8:55 AM', wants: ['merged'] }];
     const back = [{ id: 'a5', title: 'Audit the S3 bucket policies', from: 'bob', when: 'Dec 4, 4:10 PM' }];
-    const mine = [
-      { id: 'm1', title: 'Find out why checkout p95 doubled on Tuesday', from: 'priya', when: 'Dec 5, 9:20 AM', handed: [['file', 'checkout-p95.csv']] },
-      { id: 'm2', title: 'Draw the refund flow as a diagram', from: 'you', when: 'Dec 5, 7:48 AM', handed: [['file', 'refund-flow.png']] }
+    const sign = [
+      { id: 'rev1', title: 'Show the delivery estimate on the cart page', from: 'bob', when: 'Dec 4, 3:15 PM', handed: [['link', 'Link'], ['file', 'cart-estimate.png']] },
+      { id: 'rev2', title: 'Renew the staging TLS certificate', from: 'mo', when: 'Dec 4, 11:05 AM', handed: [['link', 'Link']] }
     ];
-    const sign = [{ id: 'rev1', title: 'Show the delivery estimate on the cart page', from: 'bob', when: 'Dec 4, 3:15 PM', handed: [['link', 'Link'], ['file', 'cart-estimate.png']] }];
     const passed = [
       { id: 'p1', title: 'Translate the onboarding emails to German', way: ['bob', 'you', 'mo'] },
       { id: 'p2', title: 'Update the status page copy for Sunday’s maintenance', way: ['mo', 'you', 'priya'] }
     ];
     const returned = [{ id: 'q1', title: 'Check the VAT rounding on invoices', to: 'priya' }, { id: 'q2', title: 'Clean up the old feature flags', to: 'bob' }];
-    const both = s.review === '1';
     const newSecs = [sec('in-sent', 'Sent to you', '#i-in', sent, 'Requested artifact:'), sec('in-fwd', 'Forwarded to you', '#fw-2', fwd, 'Requested artifact:'), sec('in-back', 'Sent back to you', '#bk-2', back, '')];
-    if (!both) newSecs.push(sec('in-sign', 'To review', '#r-c', sign, 'Handed back:'));
-    const revSecs = both
-      ? [sec('rv-mine', 'From your agent', '#r-c', mine, 'Made:'), sec('rv-sign', 'From others', '#r-c', sign, 'Handed back:')]
-      : [Object.assign(bare(mine, '#r-c'), { rows: mine.map((r) => this.inRow(r, '#r-c', 'Made:')) })];
-    const newCount = sent.length + fwd.length + back.length + (both ? 0 : sign.length);
+    const revSecs = [Object.assign(bare(sign, '#r-c'), { rows: sign.map((r) => this.inRow(r, '#r-c', 'Handed back:')) })];
+    const newCount = sent.length + fwd.length + back.length;
     const cols = [
       { boxes: [Object.assign(this.head('New', newCount, 'new', '#c-2', { bare: true }), { secs: newSecs })] },
-      { boxes: [Object.assign(this.head('Review', both ? mine.length + sign.length : mine.length, 'rev', '#r-c', { bare: true }), { secs: revSecs })] },
+      { boxes: [Object.assign(this.head('Review', sign.length, 'rev', '#r-c'), { secs: revSecs })] },
       { boxes: [
         Object.assign(this.head('Forwarded', passed.length, 'fwd', '#fw-2', { note: 'You passed these on' }), { secs: [bare(passed, '#fw-2')] }),
         Object.assign(this.head('Sent back', returned.length, 'back', '#bk-2', { note: 'You sent these back' }), { secs: [bare(returned, '#bk-2')] })
       ] }
     ];
-    return { count: newCount, cols: cols };
+    return { count: newCount + sign.length, cols: cols };
   }
 
   card(item, icon) {
@@ -588,6 +588,8 @@ class Component extends DCLogic {
       lanes: [
         lane('Running', 'run', 'orbit', [{ title: 'Cut the image proxy’s cold start', who: 'bob', clock: '05:45' }]),
         lane('Needs action', 'need', '#f-2', [
+          { title: 'Find out why checkout p95 doubled on Tuesday', who: 'priya', chip: 'Review', handed: [['file', 'checkout-p95.csv']] },
+          { title: 'Draw the refund flow as a diagram', who: 'you', chip: 'Review', handed: [['file', 'refund-flow.png']] },
           { title: 'Make the product search endpoint twice as fast', who: 'bob', chip: 'Failed' },
           { title: 'Write the runbook for rotating the API keys', who: 'mo', chip: 'Needs an artifact' },
           { title: 'Rename the billing feature flags to the new scheme', who: 'bob', chip: 'Has a question' },
@@ -648,7 +650,6 @@ class Component extends DCLogic {
     const c = 'Share last week’s checkout load test report';
     return [
       { name: 'cart-estimate.png', type: 'img', kind: 'PNG image', size: '184 KB', spot: a, from: 'bob', day: 'Today', time: '3:15 PM' },
-      { name: 'Preview of the cart', type: 'link', kind: 'Link', size: '-', spot: a, from: 'bob', day: 'Today', time: '3:15 PM' },
       { name: 'checkout-p95.csv', type: 'table', kind: 'CSV table', size: '42 KB', spot: b, from: 'you', day: 'Today', time: '9:20 AM' },
       { name: 'refund-flow.png', type: 'img', kind: 'PNG image', size: '96 KB', spot: 'Draw the refund flow as a diagram', from: 'you', day: 'Today', time: '7:48 AM' },
       { name: 'load-test-report.pdf', type: 'text', kind: 'PDF document', size: '1.2 MB', spot: c, from: 'priya', day: 'Yesterday', time: '4:40 PM' },
@@ -714,10 +715,11 @@ class Component extends DCLogic {
     const s = this.state;
     const theme = this.theme();
     const seg = (on) => 'seg' + (on ? ' on' : '');
+    const picked = { font: '4', size: '0', titles: '1', heads: '3', rows: '0', sect: '1', kinds: '3', menu: '2', arts: '2', ninja: '2' };
     const ctl = this.options().map((g) => ({
       label: g.label,
       opts: g.opts.map((o) => ({
-        cls: seg(s[g.key] === o[0]) + (g.faces ? ' fc' : ''), on: String(s[g.key] === o[0]), label: o[1], say: o[2], hasFace: !!g.faces, face: g.faces ? (o[0] === '0' ? '#f1' : '#n' + o[0]) : '',
+        cls: seg(s[g.key] === o[0]) + (g.faces ? ' fc' : ''), on: String(s[g.key] === o[0]), label: o[1] + (picked[g.key] === o[0] ? ' ✓' : ''), say: o[2] + (picked[g.key] === o[0] ? ' (your pick)' : ''), hasFace: !!g.faces, face: g.faces ? (o[0] === '0' ? '#f1' : '#n' + o[0]) : '',
         pick: () => { const next = {}; next[g.key] = o[0]; this.setState(next); }
       }))
     }));
@@ -733,7 +735,7 @@ class Component extends DCLogic {
       : item('create', 'Create', '#c-2', { cls: 'nav' + (s.menu === '2' ? ' create2' : '') + (s.screen === 'create' ? ' on' : ''), title: 'Create a Spot' });
     const nav = [
       create,
-      item('dash', 'Dashboard', '#x-dash', { hasCount: true, count: 5 }),
+      item('dash', 'Dashboard', '#x-dash', { hasCount: true, count: 7 }),
       item('inbox', 'In', '#i-in', { hasCount: true, count: inbox.count }),
       item('out', 'Out', '#i-out'),
       { isItem: false, isSep: true, isGap: false },
@@ -746,8 +748,8 @@ class Component extends DCLogic {
     const asks = [['#39ff14', 'Lime', 142], ['#ff00aa', 'Hot pink', 350], ['#2da44e', 'GitHub’s green', 148], ['#0000ff', 'Pure blue', 264]].map((a) => ({
       ask: a[0], say: a[1] + ', ' + a[0], name: a[1], got: theme === 'dark' ? 'oklch(0.8 0.12 ' + a[2] + ')' : 'oklch(0.5 0.13 ' + a[2] + ')'
     }));
-    const root = ['sp', 'f' + s.font, 's' + s.size, 't' + s.titles, 'h' + s.heads, 'r' + s.rows, 'k' + s.sect, 'c' + s.kinds, 'm' + s.menu, 'a' + s.arts].join(' ');
-    const status = s.note || 'Nothing here is built yet: each letter above is one choice, and the board opens on the ones I would take. The menu works (Create, Dashboard, In, Out, GitHub, Artifacts); a section’s head folds it; the tick on a GitHub comment puts it in the bin.';
+    const root = ['sp', 'f' + s.font, 's' + s.size, 't' + s.titles, 'h' + s.heads, 'r' + s.rows, 'k' + s.sect, 'c' + s.kinds, 'm' + s.menu, 'a' + s.arts, 'w' + s.newc].join(' ');
+    const status = s.note || 'Your picks are on, each marked ✓ (the others are kept to compare). One choice is open: W, the colour of New’s head in In (it opens on mint, which is what the build is told unless you say otherwise; green is nearly Done’s green). Changed since you looked: work of your own agent that waits for your review is in the Dashboard’s Needs action; In’s Review holds what others handed back; In’s count is New and Review together; the bins are smaller, with a gap.';
     return {
       theme: theme, root: root, status: status, ctl: ctl, asks: asks, nav: nav,
       c: { dark: seg(theme === 'dark'), light: seg(theme === 'light') },

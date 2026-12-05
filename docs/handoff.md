@@ -3283,3 +3283,51 @@ rows, the kinds' colours, Create in the menu and as a page, Artifacts in folders
 "Review" holds, the face). "Why is there a Summary page?" was answered in words: it is the slot
 in a Spot's box and on a run's screen that holds the agent's closing summary, the receipt and
 what was handed back; whether it keeps that name is the owner's to say.
+
+## 2026-12-05 · The owner chose from the board: S38 (the look) and S39 (places and pages)
+
+**By the session that queues the units.** S29 is running; S37 waits behind it.
+
+**The owner's words:** "Okay for the mockup I picked. F4, S0, T1, H3, R0, K1, C3, M2, A2 V1, N2.
+A couple things I didn't like - for V1, I don't like the color of In's New header. maybe it
+could be greenish? idk. I don't like that brown color though. And then for the 'Review from your
+agent', it should really live in the Dashboards' Needs Action. since Review is an action. Though
+Reviews from others would still live in the In menu. I think the trash can icons could shrink a
+little..they're like the same size as the header. maybe have a gap between them and the tally
+for 'In' should include all stuff under New plus all stuff under Review."
+
+**What was done.**
+- The board (`design/mock-2026-12-05/`, and the owner's mock page) opens on their choices, each
+  marked; it shows the two kinds of review parted as they said, In's count as New and Review
+  together, smaller bins with a gap, and one new row of choices, W, for the colour of New's head
+  (mint, green, none, the orange it was). Its README and pictures are brought up to date
+  (`pictures/the-face.png` is the robot ninja they chose).
+- `docs/plan/units/s38.txt`: the look. Figtree for the content in both themes at 14 px, titles
+  inside a page or a box in it too; a column's head as a band in its state's colour with the
+  state's icon; no tile on rows and cards, a chip's word where the tile said something the head
+  does not; a section's head darker than its rows; a kind of artifact's icon on a square of its
+  colour, the colour a hue alone (a new optional `hue` on a kind, for extensions); bins of
+  28 px; `kind` on an avatar and the robot's drawing, chosen in Settings.
+- `docs/plan/units/s39.txt`: "Create" as a menu item with a line round it and as a page
+  (`#/create`) in place of the box for a new Spot; the menu's order; In's "Review" column for
+  what was "To review" under New; Artifacts as a listing of files in folders by day.
+- `runs/queue17.sh` runs S38 then S39 after S37. `common.txt` names both. S37's brief says its
+  two pictures are drawn in the later look and that it keeps today's.
+
+**This session's readings, told to the owner, not their words:**
+- New's colour is written as a mint (`#92e4d1`, light `#087970`), not a plain green: the green
+  on the board is nearly Done's on the Dashboard. One token; the owner can name another.
+- Figtree is for the light theme too; there the menu and a screen's large title keep the
+  system's type they have today.
+- "Needs action" needs no change in S39: what is there since S31 (a look, a stop, a failure) is
+  all my own agent's. S39 is told to check and say.
+- The count on In in the menu is the same number as the one on its bar.
+- The robot is a second kind of face that anyone can choose in Settings; in the demo only Ash
+  has it.
+- After Send the Create page goes to where the Spot is (Out, or In for one of my own), and what
+  is typed stays while the app is open.
+- Artifacts lists files alone, as today; a link handed back is not in it.
+
+**For the next person.** If the owner names another colour for New before S38 starts
+(`ls runs/s38.prompt.txt`), it is one line in section 2 of its brief; after, a token in
+design/tokens.css and design/dark.css.
