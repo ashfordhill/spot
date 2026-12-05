@@ -198,7 +198,7 @@ const inboxCounts = (set: Todo) => ({
  *   dashboard/In review; done, sent back or passed on by me, dashboard/Done.
  *   The sender: with the other person and no agent working, sent/Waiting; their agent working,
  *   sent/Running; done, sent/Done; came for my review, inbox/Review; sent back to me,
- *   inbox/Sent back; withdrawn, nowhere.
+ *   inbox/Sent back; withdrawn, Sent's bin (unit S30), in no lane.
  */
 function rulePlaces(v: View): Map<string, string> {
   const want = new Map<string, string>();
@@ -234,7 +234,7 @@ function rulePlaces(v: View): Map<string, string> {
       done: "sent/Done",
       "in-review": "inbox/Review",
       rejected: "inbox/Sent back",
-      withdrawn: null,
+      withdrawn: "sent/The bin",
     };
     const at = place[task.status];
     if (at) want.set(task.id, at);

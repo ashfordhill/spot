@@ -113,6 +113,60 @@ describe("the task box: compose", () => {
     ]);
   });
 
+  it("has Review before done at its foot, the last thing above the buttons (unit S30)", () => {
+    render(<TaskBox use="compose" onClose={() => {}} />);
+    const box = screen.getByRole("dialog", { name: "Send a task" });
+    const review = screen.getByRole("switch", { name: "Review before done" });
+    const foot = review.closest(".review-switch") as HTMLElement;
+    // Out of the fields, right above the buttons.
+    expect(foot.parentElement).toBe(box);
+    expect(foot.nextElementSibling?.className).toBe("acts");
+    expect(box.querySelector(".middle")?.contains(foot)).toBe(false);
+    expect(within(foot).getByText("You sign off before it counts as done.")).toBeTruthy();
+  });
+
+  it("keeps the switch where it is for You, off, dim and fixed; choosing You or Bob moves nothing (unit S30)", () => {
+    render(<TaskBox use="compose" onClose={() => {}} />);
+    const box = screen.getByRole("dialog", { name: "Send a task" });
+    const review = () =>
+      screen.getByRole("switch", { name: "Review before done" }) as HTMLButtonElement;
+    /** The box's parts in their order, each with its classes but those that only colour it. */
+    const colouring = new Set(["on", "needed", "fixed"]);
+    const layout = () =>
+      [...box.querySelectorAll("*")]
+        .filter((el) => el.closest(".people") === null && !el.classList.contains("hint"))
+        .map((el) =>
+          [
+            el.tagName.toLowerCase(),
+            ...[...el.classList].filter((name) => !colouring.has(name)),
+          ].join("."),
+        );
+
+    fireEvent.click(screen.getByRole("radio", { name: "Bob" }));
+    fireEvent.click(review());
+    expect(review().getAttribute("aria-checked")).toBe("true");
+    const forBob = layout();
+
+    fireEvent.click(screen.getByRole("radio", { name: "You" }));
+    expect(review().getAttribute("aria-checked")).toBe("false");
+    expect(review().disabled).toBe(true);
+    expect(review().closest(".review-switch")?.className).toBe("review-switch fixed");
+    expect(screen.getByText("Not for a task to yourself.")).toBeTruthy();
+    expect(screen.queryByText("You sign off before it counts as done.")).toBeNull();
+    // Neither the switch nor its words turn it on.
+    fireEvent.click(review());
+    fireEvent.click(screen.getByText("Review before done"));
+    expect(review().getAttribute("aria-checked")).toBe("false");
+    // The same parts in the same places: the hint in a caption is on the caption's own line.
+    expect(layout()).toEqual(forBob);
+
+    // Back to Bob: as it was.
+    fireEvent.click(screen.getByRole("radio", { name: "Bob" }));
+    expect(review().getAttribute("aria-checked")).toBe("true");
+    expect(review().disabled).toBe(false);
+    expect(layout()).toEqual(forBob);
+  });
+
   it("does nothing when the dull ▶ is pressed", () => {
     const calls = fakeDesk({});
     render(<TaskBox use="compose" onClose={() => {}} />);

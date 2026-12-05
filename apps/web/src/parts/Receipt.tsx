@@ -3,12 +3,14 @@ import {
   checkedProof,
   type InputKind,
   type Proof,
-  type Receipt,
-  type Usage,
+  Receipt,
+  type ReceiptUsage,
 } from "@spot/core";
 import {
   IconArrowUp,
   IconCheck,
+  IconChevronDown,
+  IconChevronUp,
   IconCopy,
   IconEdit,
   IconPaperclip,
@@ -31,9 +33,14 @@ import { Slip } from "./Slip.tsx";
  * opens ("Receipt", on a run's screen and in the box opened from Sent). It is the receipt as data
  * (`GET /api/tasks/:id/receipt`), drawn in two parts: the numbers (what the run took, the
  * artifacts, the files handed back, the cost, the outcome badge and the receiver's note; "In
- * review" while the work waits for its sender's sign-off, unit S22) and what the agent
- * was given (the prompt as sent and as run, then every input the receiver gave it, in order). Its
- * head copies the whole of it as JSON.
+ * review" while the work waits for its sender's sign-off, unit S22) and "Prompts" (unit S30; "What
+ * the agent was given" before): the prompt as sent and as run, then every prompt the receiver sent
+ * after it and every other input they gave, in order, each with its time and its words in full (a
+ * long one opens with a press). Its head copies the whole of it as JSON.
+ *
+ * The run's numbers (unit S30): the agent and model, the time worked and from start to end, and
+ * one line "Tokens", what the agent read and wrote added up (its title says each); no turns and no
+ * follow-ups.
  */
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -46,21 +53,22 @@ export type Bill = {
   /** The agent's name as shown; "" when not known (a task ended before results kept it). */
   agent: string;
   model: string | null;
-  usage: Usage;
+  /** The time worked and the tokens (unit S30: a run's turns are not on the receipt). */
+  usage: ReceiptUsage;
   proofs: Proof[];
   costUsd: number | null;
   /** Finished by hand (unit S19): no agent, no run's numbers; what was done is said instead. */
   byHand?: boolean;
   /** What was done, said on a receipt of a task done by hand. */
   summary?: string;
-  /** The counts (unit S19): how often the task was sent back, and its run's follow-ups. */
+  /** The counts (unit S19): how often the task was sent back. */
   sentBack?: number;
   /** How often its sender returned the work for changes (unit S22). */
   returned?: number;
-  followUps?: number;
 };
 
-export type ReceiptLine = { label: string; value: string };
+/** A line of the receipt: its words, its value, and what it means when that needs saying. */
+export type ReceiptLine = { label: string; value: string; title?: string };
 
 const NONE = "-";
 
@@ -75,32 +83,44 @@ export function receiptLines(bill: Bill): ReceiptLine[] {
 }
 
 /**
- * The counts (unit S19): "Sent back", "Returned" (unit S22: for changes, after review) and
- * "Follow-ups", each a number; none when not given.
+ * The counts: "Sent back" (unit S19) and "Returned" (unit S22: for changes, after review), each a
+ * number; none when not given. (No "Follow-ups" since unit S30: the prompts are listed instead.)
  */
 export function countLines(bill: Bill): ReceiptLine[] {
-  if (bill.sentBack === undefined || bill.followUps === undefined) return [];
+  if (bill.sentBack === undefined) return [];
   return [
     { label: "Sent back", value: thousands(bill.sentBack) },
     { label: "Returned", value: thousands(bill.returned ?? 0) },
-    { label: "Follow-ups", value: thousands(bill.followUps) },
   ];
 }
 
-/** What the run took: the agent and model, the times, turns and tokens. */
+/**
+ * The "Tokens" line (unit S30): everything the agent read and wrote, added up; its title says
+ * each. "-" when the agent reports neither.
+ */
+export function tokensLine(usage: ReceiptUsage): ReceiptLine {
+  const { tokensIn, tokensOut } = usage;
+  if (tokensIn === null && tokensOut === null) return { label: "Tokens", value: NONE };
+  const said = (count: number | null) => (count === null ? NONE : thousands(count));
+  return {
+    label: "Tokens",
+    value: thousands((tokensIn ?? 0) + (tokensOut ?? 0)),
+    title: `Everything the agent read and wrote: ${said(tokensIn)} read, ${said(tokensOut)} written.`,
+  };
+}
+
+/** What the run took: the agent and model, the times and the tokens. */
 function runLines(bill: Bill): ReceiptLine[] {
   const { usage } = bill;
-  // A run always has a turn: none means the run was kept before Spot measured it.
-  const measured = usage.turns > 0;
+  // Nothing measured at all: the run was kept before Spot measured it (unit S12).
+  const measured = usage.workMs > 0 || usage.tokensIn !== null || usage.tokensOut !== null;
   const lines: ReceiptLine[] = [{ label: "Agent", value: bill.agent || NONE }];
   if (bill.model) lines.push({ label: "Model", value: bill.model });
   const span = bill.endedAt ? Date.parse(bill.endedAt) - Date.parse(bill.startedAt) : Number.NaN;
   lines.push(
     { label: "Worked", value: measured ? duration(usage.workMs) : NONE },
     { label: "Start to end", value: Number.isNaN(span) ? NONE : duration(span) },
-    { label: "Turns", value: measured ? thousands(usage.turns) : NONE },
-    { label: "Tokens in", value: usage.tokensIn === null ? NONE : thousands(usage.tokensIn) },
-    { label: "Tokens out", value: usage.tokensOut === null ? NONE : thousands(usage.tokensOut) },
+    tokensLine(usage),
   );
   return lines;
 }
@@ -165,9 +185,9 @@ type NumbersProps = {
   note?: NoteSide | null;
 };
 
-function Fact({ label, value }: ReceiptLine) {
+function Fact({ label, value, title }: ReceiptLine) {
   return (
-    <div className="line">
+    <div className="line" title={title}>
       <span className="k">{label}</span>
       <span className="v">{value}</span>
     </div>
@@ -356,7 +376,6 @@ export const billOf = (receipt: Receipt): Bill => ({
   summary: receipt.summary,
   sentBack: receipt.sentBack,
   returned: receipt.returned,
-  followUps: receipt.followUps,
 });
 
 // ── what the agent was given ────────────────────────────────────────────────
@@ -417,6 +436,48 @@ export function givenEntries(receipt: Receipt): GivenEntry[] {
   return entries;
 }
 
+/** About how many characters a line of an entry's well holds, at its narrowest. */
+const LINE_CHARS = 48;
+/** An entry longer than this many lines shows its first ones, and opens with a press. */
+export const LONG_LINES = 12;
+
+/** About how many lines the words take in an entry's well. */
+export function linesOf(text: string): number {
+  return text
+    .split("\n")
+    .reduce((sum, line) => sum + Math.max(1, Math.ceil(line.length / LINE_CHARS)), 0);
+}
+
+/**
+ * An entry's words, as typed (unit S30: in full). A long one shows its first lines; a press opens
+ * it whole, and another closes it.
+ */
+function Words({ entry, prompt }: { entry: GivenEntry; prompt: boolean }) {
+  const [open, setOpen] = useState(false);
+  const text = entry.text ?? "";
+  const inside = (
+    <>
+      {entry.asked !== null && <p className="asked">{entry.asked}</p>}
+      {prompt && text.trim() === "" ? <p className="none">No prompt</p> : <p>{text}</p>}
+    </>
+  );
+  const long = linesOf(text) + (entry.asked === null ? 0 : linesOf(entry.asked)) > LONG_LINES;
+  if (!long) return <div className="words well">{inside}</div>;
+  const said = open ? "Show less" : "Show all of it";
+  return (
+    <button
+      type="button"
+      className={open ? "words well long open press" : "words well long press"}
+      aria-expanded={open}
+      title={said}
+      onClick={() => setOpen(!open)}
+    >
+      {inside}
+      <I of={open ? IconChevronUp : IconChevronDown} className="opens" />
+    </button>
+  );
+}
+
 function Entry({ entry, prompt }: { entry: GivenEntry; prompt: boolean }) {
   const person = usePerson(entry.by);
   return (
@@ -431,30 +492,22 @@ function Entry({ entry, prompt }: { entry: GivenEntry; prompt: boolean }) {
         )}
         <time dateTime={entry.at}>{when(entry.at, true)}</time>
       </div>
-      {entry.text !== null && (
-        <div className="words well">
-          {entry.asked !== null && <p className="asked">{entry.asked}</p>}
-          {prompt && entry.text.trim() === "" ? (
-            <p className="none">No prompt</p>
-          ) : (
-            <p>{entry.text}</p>
-          )}
-        </div>
-      )}
+      {entry.text !== null && <Words entry={entry} prompt={prompt} />}
     </li>
   );
 }
 
 /**
- * What the agent was given: the prompts, then the inputs; a dim line when some were not kept. A
- * task done by hand had no agent: what was asked, the prompt as sent.
+ * "Prompts" (unit S30; "What the agent was given" before): the prompt as sent and as run, then the
+ * prompts sent after it and the other inputs, in order; a dim line when some were not kept. A task
+ * done by hand had no agent: what was asked, the prompt as sent.
  */
 export function Given({ receipt }: { receipt: Receipt }) {
   const head = useId();
   return (
     <section className="given" aria-labelledby={head}>
       <h3 id={head} className="cap">
-        {receipt.byHand ? "What was asked" : "What the agent was given"}
+        {receipt.byHand ? "What was asked" : "Prompts"}
       </h3>
       <ol className="entries">
         {givenEntries(receipt).map((entry) => (
@@ -514,7 +567,8 @@ export function ReceiptBox({ taskId, reader, onClose }: ReceiptBoxProps) {
     let live = true;
     api.receipt(taskId).then(
       (found) => {
-        if (live) setReceipt(found);
+        // Read as the receipt is now (unit S30): one kept with follow-ups and turns, without.
+        if (live) setReceipt(Receipt.parse(found));
       },
       (e) => {
         if (live) setError(message(e));

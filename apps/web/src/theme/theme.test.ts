@@ -20,6 +20,7 @@ describe("the copies of design/", () => {
     const folder = new URL("icons/", design);
     const icons = readdirSync(folder).filter((name) => name.endsWith(".svg"));
     // Unit S26: the Inbox is the spot coming in (spot-in), Sent the spot going out (spot-out).
+    // Unit S30: "Send a task" at the head of the menu is a new spot, with a plus (spot-new).
     expect(icons.sort()).toEqual([
       "dashboard.svg",
       "mark.svg",
@@ -27,6 +28,7 @@ describe("the copies of design/", () => {
       "spot-back.svg",
       "spot-forward.svg",
       "spot-in.svg",
+      "spot-new.svg",
       "spot-out.svg",
       "spot.svg",
     ]);
@@ -194,5 +196,51 @@ describe("app.css", () => {
       .filter((part) => /opacity|rgba\(|hsla\(|#[0-9a-f]{8}\b|transparent\s+\d/i.test(part));
     expect(seeThrough.length).toBeGreaterThan(0);
     for (const part of seeThrough) expect(part).toMatch(/^background: rgba\(13, 10, 28, 0\.\d+\)$/);
+  });
+});
+
+/* A run's conversation and its side (unit S30). */
+describe("what I sent, in a run", () => {
+  const strip = (text: string) => text.replace(/\/\*[\s\S]*?\*\//g, "");
+  /** Each rule's selector and body; a rule inside @media keeps its own selector. */
+  const rules = (text: string) =>
+    strip(text)
+      .split("}")
+      .map((chunk) => {
+        const open = chunk.lastIndexOf("{");
+        return {
+          selector: chunk.slice(0, open).split("{").at(-1)?.trim() ?? "",
+          body: chunk.slice(open + 1),
+        };
+      })
+      .filter((rule) => rule.selector !== "");
+  const sheets = {
+    app: readFileSync(new URL("theme/app.css", src), "utf8"),
+    dark: readFileSync(new URL("theme/dark.css", src), "utf8"),
+  };
+
+  it("is set in the agent's type in the conversation: no face, size, weight or line height of its own; the bubble stays", () => {
+    for (const [name, sheet] of Object.entries(sheets)) {
+      const mine = rules(sheet).filter((rule) => /\.me\b/.test(rule.selector));
+      expect([name, mine.length > 0]).toEqual([name, true]);
+      for (const rule of mine) {
+        const said = rule.body.replace(/font:\s*inherit;?/, "");
+        expect([rule.selector, said]).not.toEqual([
+          rule.selector,
+          expect.stringMatching(/font|line-height/),
+        ]);
+      }
+    }
+    const bubble = rules(sheets.app).find((rule) => rule.selector === ".log .me")?.body ?? "";
+    expect(bubble).toMatch(/font:\s*inherit/);
+    expect(bubble).toMatch(/border-radius/);
+    expect(bubble).toMatch(/background/);
+  });
+
+  it("shows three lines at most of each prompt on the side", () => {
+    const words = rules(sheets.app).find((rule) => rule.selector === ".said-bubble .words");
+    expect(words?.body).toMatch(/-webkit-line-clamp:\s*3;/);
+    expect(words?.body).toMatch(/\bline-clamp:\s*3;/);
+    expect(words?.body).toMatch(/overflow:\s*hidden;/);
   });
 });

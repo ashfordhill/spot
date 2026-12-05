@@ -1,7 +1,7 @@
 import { type Browser, expect, type Locator, type Page } from "@playwright/test";
 
 /*
- * What the specs share: a page for each desk, writing a task in Sent, the Inbox's count in the
+ * What the specs share: a page for each desk, writing a task from the menu, the Inbox's count in the
  * menu, a card's state tile and its badge.
  */
 
@@ -55,14 +55,14 @@ export type Draft = {
    */
   proofs?: string[];
   file?: string;
-  /** Review before done (unit S22): the switch under The Definition of Done. */
+  /** Review before done (unit S22): the switch at the box's foot (unit S30). */
   review?: boolean;
 };
 
-/** Writes a task in the compose box and sends it. */
+/** On Sent, writes a task in the new-task box from the menu's "Send a task" (unit S30), and sends it. */
 export async function compose(page: Page, draft: Draft) {
   await page.getByRole("link", { name: "Sent" }).click();
-  await page.getByRole("button", { name: "Send a task", exact: true }).click();
+  await page.getByRole("navigation").getByRole("button", { name: "Send a task" }).click();
   const box = page.getByRole("dialog", { name: "Send a task" });
   const send = box.getByRole("button", { name: "Send" });
   await expect(send).toBeDisabled();

@@ -53,11 +53,14 @@ import { useDesk, usePerson } from "../store.ts";
  *            agent about the task.
  *            Work its sender returned for changes after I did it by hand (unit S22) says so above
  *            The Definition of Done: "<sender> wants changes: <reason>".
- *   compose: from "Send a task" on Sent's bar, with that heading. Everything can be written; ▶
- *            sends it. Under The Definition of Done, the switch "Review before done" (unit S22),
- *            off; not for a task to myself.
- *   revise:  from a sent-back card on Sent. The reason at the top; everything can be edited, the
- *            switch too; the bin withdraws it, ▶ sends it again.
+ *   compose: from "Send a task" at the head of the menu (unit S30), with that heading, over
+ *            whatever screen is open. Everything can be written; ▶ sends it. At the foot, the
+ *            last thing above the buttons, the switch "Review before done" (unit S22), off; for a
+ *            task to myself it stays where it is, off, dim and fixed: "Not for a task to
+ *            yourself." (unit S30), so choosing "You" or anyone else moves nothing.
+ *   revise:  from a sent-back card in the inbox. The reason at the top; everything can be edited,
+ *            the switch too; the bin withdraws it (to the bin on Sent, unit S30), ▶ sends it
+ *            again.
  *   look:    from any other card on Sent. Read-only: the prompt as run; once its run has ended
  *            (done, failed or stopped) the summary, with the button that opens the receipt beside
  *            its heading (unit S17); the bin withdraws it while it waits.
@@ -115,28 +118,49 @@ function Done({ done }: { done: DefinitionOfDone }) {
   );
 }
 
+/** The switch's dim line for a task to myself (unit S30). */
+export const NOT_FOR_ME = "Not for a task to yourself.";
+
 /**
- * Review before done (unit S22): the switch under The Definition of Done, off at first. On, the
- * work waits for my sign-off before it counts as done. The words press it too.
+ * Review before done (unit S22): the switch at the foot of the box (unit S30), off at first. On,
+ * the work waits for my sign-off before it counts as done. The words press it too. For a task to
+ * myself (`mine`) it stays where it is, off and dim, and cannot be turned on.
  */
-function ReviewSwitch({ on, onChange }: { on: boolean; onChange: (on: boolean) => void }) {
+function ReviewSwitch({
+  on,
+  onChange,
+  mine = false,
+}: {
+  on: boolean;
+  onChange: (on: boolean) => void;
+  mine?: boolean;
+}) {
+  const shown = on && !mine;
+  const flip = mine ? undefined : () => onChange(!on);
   return (
-    <div className="review-switch">
+    <div className={mine ? "review-switch fixed" : "review-switch"}>
       <button
         type="button"
         role="switch"
-        aria-checked={on}
-        className={on ? "switch on" : "switch"}
-        title={on ? "Review before done: on" : "Review before done: off"}
+        aria-checked={shown}
+        className={shown ? "switch on" : "switch"}
+        title={
+          mine
+            ? `Review before done: ${NOT_FOR_ME.toLowerCase()}`
+            : shown
+              ? "Review before done: on"
+              : "Review before done: off"
+        }
         aria-label="Review before done"
-        onClick={() => onChange(!on)}
+        disabled={mine}
+        onClick={flip}
       >
         <span className="knob" />
       </button>
       {/* biome-ignore lint/a11y/useKeyWithClickEvents lint/a11y/noStaticElementInteractions: the switch beside is the control; its words take the mouse too. */}
-      <span className="words" onClick={() => onChange(!on)}>
+      <span className="words" onClick={flip}>
         <span className="name">Review before done</span>
-        <span className="hint">You sign off before it counts as done.</span>
+        <span className="hint">{mine ? NOT_FOR_ME : "You sign off before it counts as done."}</span>
       </span>
     </div>
   );
@@ -898,8 +922,8 @@ function useDraft(start: Task | null, onError: (text: string) => void, own = fal
 type DraftTools = ReturnType<typeof useDraft>;
 
 /**
- * `optional`: The Definition of Done may be left empty (a task for myself, unit S19); nor is such
- * a task reviewed, so it has no switch "Review before done" (unit S22).
+ * `optional`: The Definition of Done may be left empty (a task for myself, unit S19). The switch
+ * "Review before done" is not among these fields: it is at the box's foot (unit S30).
  */
 function DraftFields({ tools, optional = false }: { tools: DraftTools; optional?: boolean }) {
   const { draft, change, setFiles, add } = tools;
@@ -947,7 +971,6 @@ function DraftFields({ tools, optional = false }: { tools: DraftTools; optional?
           labels={draft.labels}
           onChange={(proofs) => change({ proofs })}
         />
-        {!optional && <ReviewSwitch on={draft.review} onChange={(review) => change({ review })} />}
       </Slot>
       <Slot caption="Prompt" className="prompt">
         <textarea
@@ -1018,6 +1041,11 @@ function Compose({ onClose }: { onClose: () => void }) {
         <DraftFields tools={tools} optional={mine} />
       </div>
       {error && <Slip>{error}</Slip>}
+      <ReviewSwitch
+        on={tools.draft.review}
+        onChange={(review) => tools.change({ review })}
+        mine={mine}
+      />
       <div className="acts">
         <span className="mid" />
         <RoundButton tone="go" label="Send" disabled={!ready} onPress={() => void send()}>
@@ -1034,7 +1062,7 @@ function Compose({ onClose }: { onClose: () => void }) {
 export const reasonOf = (task: Task): string =>
   task.events.findLast((event) => event.kind === "rejected")?.text ?? "";
 
-/** The bin: withdraws a task I sent. */
+/** The bin: withdraws a task I sent; it goes to the bin on Sent (unit S30). */
 function Withdraw({ task, busy, onDone, onError, setBusy }: WithdrawProps) {
   const withdraw = async () => {
     setBusy(true);
@@ -1047,7 +1075,13 @@ function Withdraw({ task, busy, onDone, onError, setBusy }: WithdrawProps) {
     }
   };
   return (
-    <RoundButton tone="no" label="Withdraw" disabled={busy} onPress={() => void withdraw()}>
+    <RoundButton
+      tone="no"
+      label="Withdraw"
+      title="Withdraw: moves it to the bin"
+      disabled={busy}
+      onPress={() => void withdraw()}
+    >
       <I of={IconTrash} />
     </RoundButton>
   );
@@ -1093,6 +1127,7 @@ function Revise({ task, onClose }: { task: Task; onClose: () => void }) {
         <DraftFields tools={tools} />
       </div>
       {error && <Slip>{error}</Slip>}
+      <ReviewSwitch on={tools.draft.review} onChange={(review) => tools.change({ review })} />
       <div className="acts">
         <Withdraw
           task={task}

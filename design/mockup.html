@@ -35,7 +35,7 @@ svg.i.fill{fill:currentColor}
 .tile.press:hover{background:var(--rail-hover);box-shadow:none;transform:none}
 
 /* main */
-.main{flex:1;display:flex;flex-direction:column;align-items:safe center;padding:32px;min-width:0;min-height:0;overflow:auto}
+.main{flex:1;display:flex;flex-direction:column;align-items:safe center;padding:32px 32px 0;min-width:0;min-height:0;overflow:auto}
 .panel{width:680px;max-width:100%;display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line-dim);border-radius:var(--r-box);overflow:hidden;box-sizing:border-box}
 .task{min-height:76px;background:var(--card);display:flex;align-items:center;padding:0 16px;gap:14px;border:0;border-radius:0;box-shadow:none}
 .task:hover{background:var(--card-up)}
@@ -85,7 +85,10 @@ svg.i.fill{fill:currentColor}
 @keyframes hop{0%,60%,100%{transform:none}30%{transform:translateY(-5px)}}
 
 /* a run */
-.runview{flex:1;display:flex;flex-direction:column;gap:16px;padding:24px 32px;min-width:0}
+.runview{flex:1;display:flex;flex-direction:column;gap:16px;padding:24px 32px 0;min-width:0}
+/* The conversation's column (unit S30): the log, then the field under it, the page's space under
+   that; the side runs down to the foot, the space after its last card inside its scroll. */
+.thread{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;gap:16px;padding-bottom:32px}
 .bar{display:flex;align-items:center;gap:12px}
 .bar h2{flex:1;margin:0;font:700 24px/1.2 var(--font-title)}
 .sq{flex:none;width:40px;height:40px;border-radius:9px;background:var(--card);display:grid;place-items:center}
@@ -94,9 +97,11 @@ svg.i.fill{fill:currentColor}
 .log{flex:1;min-width:0;border-radius:12px;padding:18px 20px;background:var(--paper);font:500 13px/1.7 var(--font-mono);overflow:auto;display:flex;flex-direction:column;gap:2px}
 .log .tool{color:var(--text-dim)}.log .tool::before{content:"› ";color:var(--line)}
 .log .out{padding-left:calc(2ch * 13 / 12);color:var(--text-dim);font-size:12px}
-.log .me{align-self:flex-end;margin:6px 0;padding:6px 12px;border-radius:8px;background:var(--well);color:var(--text);font:550 13px var(--font-body)}
+.log .me{align-self:flex-end;max-width:85%;margin:6px 0;padding:4px 12px;border-radius:12px;background:var(--well);border:1px solid var(--line-dim);color:var(--text);font:inherit}
 .log .ask{margin:8px 0;padding:10px 12px;border-radius:8px;background:var(--yellow);color:var(--text);font:550 14px/1.4 var(--font-body);display:flex;gap:10px;align-items:center}
-.side{flex:none;width:clamp(290px,25cqi,360px);display:flex;flex-direction:column;gap:12px}
+.side{flex:none;width:clamp(290px,25cqi,360px);display:flex;flex-direction:column;gap:12px;min-height:0;overflow-y:auto;padding-bottom:32px;box-sizing:border-box}
+.side>*{flex-shrink:0}
+.side:has(>.prompts){padding-bottom:0}
 .side .slot{font-size:14px;line-height:1.4}
 .proofrow{display:flex;align-items:center;gap:8px;font:800 12px var(--font-body);margin-top:8px}
 .say{display:flex;gap:10px;align-items:center}
@@ -300,7 +305,7 @@ svg.i.fill{fill:currentColor}
 
 /* Board wrapping and wide settings. */
 .lanes{grid-auto-rows:minmax(max-content,auto);container:lanes/size}
-.lanes:not(.list)>.lane{min-height:160px;max-height:100cqh}
+.lanes:not(.list)>.lane{min-height:160px}
 .lanes.wrap2{grid-template-columns:repeat(2,minmax(0,1fr))}
 .lanes.wrap2 .lane .cards{overflow:hidden}
 .fact{max-width:160px;overflow:hidden;text-overflow:ellipsis}
@@ -418,12 +423,8 @@ svg.i.fill{fill:currentColor}
 .given .words p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
 .given .words .asked{margin-bottom:6px;color:var(--text-dim)}
 .given .words .none,.given .cut{color:var(--text-dim)}
-/* added with tasks of my own and done by hand (unit S19): the quick line over the inbox's list; a Definition of
+/* added with tasks of my own and done by hand (unit S19; the quick line went in unit S30): a Definition of
    Done still to write, marked; remove asked once; the row of what was done by hand */
-.quick{flex:none;display:flex;align-items:center;gap:8px;height:46px;margin-bottom:-10px;padding:0 5px 0 16px;background:var(--card);border:1px solid var(--line-dim);border-radius:12px;box-sizing:border-box}
-.quick .in{flex:1;min-width:0;font:450 14px var(--font-body);color:var(--text-dim)}
-.quick .add{flex:none;width:34px;height:34px;display:grid;place-items:center;border-radius:8px;background:var(--accent);color:var(--on-accent)}
-.quick .add .i{width:18px;height:18px;stroke-width:2.2}
 .cap .hint{font:500 12px var(--font-body);color:var(--text-dim)}
 .slot.done-field.needed{border-color:var(--accent)}
 .slot.done-field.needed .cap .hint{color:var(--accent)}
@@ -440,7 +441,10 @@ svg.i.fill{fill:currentColor}
 .task.two-lines .who.you{font-weight:600}
 @container screen (width < 700px){.box.receipt-box{inset:0;transform:none;width:auto;max-height:none;border-radius:0}}
 @container screen (width < 960px) {
-  .runview{overflow:auto;padding:20px}
+  .runview{overflow:auto;padding:20px 20px 0}
+  .runview .thread{flex:none;padding-bottom:0}
+  .runview .side,.runview .side:has(>.prompts){overflow:visible;padding-bottom:20px}
+  .runview .side .prompts{flex:none;min-height:0}
   .runview .bar{flex-wrap:wrap}
   .runview .cols{flex:none;flex-direction:column}
   .runview .log{min-height:250px}
@@ -496,7 +500,7 @@ svg.i.fill{fill:currentColor}
    waiting run's artifact row (a link, the paperclip, check again, Accept); "In review by". */
 .state.review{background:var(--sky);color:var(--info)}
 .badge.in-review{background:var(--sky);color:var(--info)}
-.review-switch{display:flex;align-items:center;gap:10px;margin-top:10px;min-width:0}
+.review-switch{flex:none;display:flex;align-items:center;gap:10px;min-width:0}
 .review-switch .words{display:flex;flex-direction:column;gap:1px;min-width:0}
 .review-switch .name{font:600 13px var(--font-body);color:var(--text)}
 .review-switch .hint{font:500 12px var(--font-body);color:var(--text-dim)}
@@ -516,6 +520,43 @@ svg.i.fill{fill:currentColor}
 .rail.narrow .rail-brand{justify-content:center;margin:0 0 20px;font-size:0}
 .rail.narrow .tile{justify-content:center;padding:0}
 .rail.narrow .tile>span:not(.count){display:none}
+/* "Send a task" at the head of the menu (unit S30): the spot, large, with a dark plus inside, then
+   the words; a little space under it. A button: it opens the new-task box over the screen. */
+.rail .tile.send-task{margin-bottom:14px;color:var(--rail-text)}
+.rail .tile.send-task svg{width:26px;height:26px;margin:-3px}
+/* The bin on Sent's bar, after its title (unit S30): quiet, with a small quiet count; "Withdrawn",
+   its pop-up: each title, who it was sent to, when it was withdrawn, newest first. */
+.bin{flex:none;height:32px;min-width:32px;padding:0 7px;display:inline-flex;align-items:center;justify-content:center;gap:5px;border:1px solid var(--line-dim);border-radius:8px;color:var(--text-dim);font:600 12px/1 var(--font-body);font-variant-numeric:tabular-nums;box-sizing:border-box}
+.bin svg.i{width:17px;height:17px}
+.box.bin-box{width:min(520px,calc(100% - 32px))}
+.bin-box .top{flex-wrap:nowrap}.bin-box .top h2{flex:1 1 auto}
+.binned-list{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px}
+.binned{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:14px;padding:10px 12px 10px 16px;border:1px solid var(--line-dim);border-radius:10px;background:var(--well);color:var(--text)}
+.binned .title{font:600 14px/1.3 var(--font-body);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.binned .who{flex-direction:row;width:auto;gap:7px;font:600 13px var(--font-body);color:var(--text)}.binned .who .face{width:24px;height:24px}
+.binned time{font:500 12px var(--font-body);color:var(--text-dim);white-space:nowrap}
+.bin-box .none{margin:0;padding:22px 0;text-align:center;font:450 14px var(--font-body);color:var(--text-dim)}
+/* "Review before done" at the foot of the new-task box (unit S30); for You, off, dim and fixed. */
+.review-switch.fixed .switch{background:var(--well);border-color:var(--line-dim)}
+.review-switch.fixed .knob{background:var(--line-dim)}
+.review-switch.fixed .name{color:var(--text-dim)}
+/* A run's side (unit S30): what I sent after its first prompt, small bubbles at the right, three
+   lines at most and the time; the list takes the room left and scrolls by itself. Over the
+   conversation's foot, "Jump to the latest" while it is scrolled up, its dot once something came. */
+.side .prompts{flex:1 1 auto;min-height:160px;display:flex;flex-direction:column;gap:8px}
+.side .prompts .cap{margin:0 2px;color:var(--text-dim)}
+.said-list{flex:1;min-height:0;margin:0;padding:0 2px 32px;list-style:none;overflow-y:auto;display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+.said-list li{max-width:88%;min-width:0}
+.said-bubble{display:flex;flex-direction:column;align-items:flex-end;gap:3px;padding:7px 12px;border-radius:12px;background:var(--well);border:1px solid var(--line-dim);color:var(--text);box-sizing:border-box}
+.said-bubble .words{max-width:100%;font:450 13px/1.4 var(--font-body);white-space:pre-wrap;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;line-clamp:3;overflow:hidden}
+.said-bubble time{font:500 11px var(--font-body);color:var(--text-dim)}
+.convo{position:relative;flex:1;min-width:0;min-height:0;display:flex;flex-direction:column}
+.jump{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:var(--paper);border:1px solid var(--line-dim);color:var(--text);box-shadow:var(--float);box-sizing:border-box}
+.jump .new{position:absolute;top:0;right:0;width:9px;height:9px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 2px var(--paper)}
+.log .me.lit{outline:1px solid var(--accent);outline-offset:2px}
+/* The receipt's prompts, in full (unit S30): a long one shows 12 lines and a chevron, and opens. */
+.given .words.long{position:relative;display:block;width:100%;text-align:start;max-height:calc(12 * 1.5em + 18px);overflow:hidden}
+.given .words .opens{position:absolute;right:6px;bottom:6px;width:16px;height:16px;padding:2px;border-radius:6px;background:var(--paper);color:var(--text-dim)}
 .rail.narrow .tile .count{position:absolute;top:1px;right:1px;min-width:18px;height:18px;padding:0 5px;font-size:11px;line-height:18px}
 .screen.narrow .main{padding:14px}
 .page.inbox{container:inbox/inline-size}
@@ -612,7 +653,7 @@ svg.i.fill{fill:currentColor}
 /* No line of 2px in the dark: the mock's own 2px lines are 1px here. */
 [data-theme="dark"] :is(.sq.small,.colour,.picture,.file .rm,.lane .none.strip,.card.strip .state,.card.strip .person .face,.pic .face,.state .dot,.adding .in){border-width:1px}
 [data-theme="dark"] .lanes.list{border-top-width:1px!important}
-[data-theme="dark"] .quick .in,[data-theme="dark"] .hand-row .in{font-weight:400}
+[data-theme="dark"] .hand-row .in{font-weight:400}
 </style>
 </head>
 <body>
@@ -687,12 +728,15 @@ svg.i.fill{fill:currentColor}
   <symbol id="sun" viewBox="0 0 24 24"><path d="M8 12a4 4 0 1 0 8 0a4 4 0 1 0 -8 0"/><path d="M3 12h1m8 -9v1m8 8h1m-9 8v1m-6.4 -15.4l.7 .7m12.1 -.7l-.7 .7m0 11.4l.7 .7m-12.1 -.7l-.7 .7"/></symbol>
   <symbol id="eye-check" viewBox="0 0 24 24"><path d="M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0"/><path d="M11.102 17.957c-3.204 -.307 -5.904 -2.294 -8.102 -5.957c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6a19.5 19.5 0 0 1 -.663 1.032"/><path d="M15 19l2 2l4 -4"/></symbol>
   <symbol id="chevron" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+  <symbol id="chevron-down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+  <symbol id="down" viewBox="0 0 24 24"><path d="M12 5v14M5 12l7 7 7-7"/></symbol>
   <symbol id="receipt" viewBox="0 0 24 24"><path d="M5 21v-16a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v16l-3 -2l-2 2l-2 -2l-2 2l-2 -2l-3 2m4 -14h6m-6 4h6m-2 4h2"/></symbol>
   <symbol id="copy" viewBox="0 0 24 24"><path d="M7 9.667a2.667 2.667 0 0 1 2.667 -2.667h8.666a2.667 2.667 0 0 1 2.667 2.667v8.666a2.667 2.667 0 0 1 -2.667 2.667h-8.666a2.667 2.667 0 0 1 -2.667 -2.667l0 -8.666"/><path d="M4.012 16.737a2.005 2.005 0 0 1 -1.012 -1.737v-10c0 -1.1 .9 -2 2 -2h10c.75 0 1.158 .385 1.5 1"/></symbol>
   <symbol id="r-tally" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><title>Tally</title><path d="M5 20V11m5 9V5m5 15V9m5 11V3"/></symbol>
 
   <!-- the dark theme's mark: the spot (design/icons/spot.svg) -->
   <symbol id="d-spot" viewBox="0 0 32 32"><circle cx="16" cy="16" r="8" fill="#ff9a1f"/></symbol>
+  <symbol id="spot-new" viewBox="0 0 24 24" fill="none" stroke-linecap="round"><circle cx="12" cy="12" r="11" fill="#ff9a1f" style="fill:var(--spot,#ff9a1f)"/><path d="M12 7v10M7 12h10" stroke="#15131f" stroke-width="2.4" style="stroke:var(--ink,#15131f)"/></symbol>
 
   <!-- faces: portraits, as avatarSvg in @spot/core draws them from these seeds (BobBobber, Priya, Mo, Cleo) -->
   <symbol id="f1" viewBox="0 0 40 40"><g stroke="none" transform="matrix(1.1 0 0 1.1 -2 -2.3)"><path d="M20 3.2a11.4 11.4 0 1 0 0.01 0Z" fill="#bdb8b2"/><path d="M16.7 22H23.3V30H16.7Z" fill="#a1653a"/><path d="M3.6 41C4 32.6 10.4 28.6 20 28.6S36 32.6 36.4 41Z" fill="#3b5bdb"/><path d="M16.7 28.6L20 32.4L23.3 28.6Z" fill="#a1653a"/><circle cx="12.8" cy="18.4" r="2" fill="#b87a4b"/><circle cx="27.2" cy="18.4" r="2" fill="#b87a4b"/><ellipse cx="20" cy="17.6" rx="7.4" ry="8.6" fill="#b87a4b"/><path d="M12.5 17.4C12.4 11.6 15.4 8.2 20 8.2S27.6 11.6 27.5 17.4C26.2 14.6 23.8 13.2 20 13.2S13.8 14.6 12.5 17.4Z" fill="#bdb8b2"/><path d="M15 15.2a0.6 0.6 0 0 1 0.6-0.6H18.2a0.6 0.6 0 0 1 0 1.2H15.6a0.6 0.6 0 0 1-0.6-0.6ZM21.2 15.2a0.6 0.6 0 0 1 0.6-0.6H24.4a0.6 0.6 0 0 1 0 1.2H21.8a0.6 0.6 0 0 1-0.6-0.6Z" fill="#7e7973"/><circle cx="16.9" cy="18.2" r="1.25" fill="#231b22"/><circle cx="23.1" cy="18.2" r="1.25" fill="#231b22"/><path d="M14.15 18.2a2.75 2.75 0 1 0 5.5 0a2.75 2.75 0 1 0-5.5 0ZM14.95 18.2a1.95 1.95 0 1 0 3.9 0a1.95 1.95 0 1 0-3.9 0ZM20.35 18.2a2.75 2.75 0 1 0 5.5 0a2.75 2.75 0 1 0-5.5 0ZM21.15 18.2a1.95 1.95 0 1 0 3.9 0a1.95 1.95 0 1 0-3.9 0ZM19.5 17.7H20.5V18.6H19.5Z" fill="#231b22" fill-rule="evenodd"/><path d="M20 21.9a1.3 1.1 0 1 0 0.01 0Z" fill="#6e2a24"/></g></symbol>
@@ -706,12 +750,13 @@ svg.i.fill{fill:currentColor}
 <div class="screen" style="height:960px">
   <nav class="rail" aria-label="Screens">
     <div class="rail-brand"><svg class="lt" aria-hidden="true"><use href="#r-spot"/></svg><svg class="dk" aria-hidden="true"><use href="#d-spot"/></svg>Spot</div>
+    <div class="tile send-task press" title="Send a task" aria-label="Send a task"><svg><use href="#spot-new"/></svg><span>Send a task</span></div>
     <div class="tile sticker press inbox on" title="Inbox" aria-label="Inbox"><svg><use href="#r-inbox"/></svg><span>Inbox</span><span class="count" role="img" title="10 in the Inbox" aria-label="10 in the Inbox">10</span></div>
     <div class="tile sticker press" title="Dashboard" aria-label="Dashboard"><svg><use href="#r-dash"/></svg><span>Dashboard</span></div>
     <div class="tile sticker press" title="Sent" aria-label="Sent"><svg><use href="#r-sent"/></svg><span>Sent</span></div>
     <div class="tile sticker press quiet" title="Settings" aria-label="Settings"><svg><use href="#r-set"/></svg><span>Settings</span></div>
   </nav>
-  <div class="main wide"><div class="page inbox"><header class="topbar"><h1>Inbox</h1><p class="subtitle">Everything that needs you.</p><span class="pill" title="10 to do">10</span></header><div class="quick"><span class="in">A task for myself</span><span class="add press" title="Add a task for myself" aria-label="Add a task for myself"><svg class="i"><use href="#plus"/></svg></span></div><div class="panel open"><div class="inbox-columns"><section class="task-queue" aria-label="Requests"><h2 class="queue-title"><span>Requests</span><span class="count">4</span></h2><section class="queue-group" aria-label="New"><h3 class="queue-head"><span>New</span><span class="count">2</span></h3><div class="task card press"><span class="state new" role="img" title="New" aria-label="New"><svg class="i"><use href="#r-inbox"/></svg></span><div class="lines"><span class="title">Fix the flaky checkout test</span><div class="sub"><span class="two">The checkout test passes 50 runs in a row and a pull request is open.</span><span class="artifacts-row"><span class="artifacts-label">Requested artifact:</span><span class="chip"><svg class="i"><use href="#github"/></svg>Pull request · open</span></span></div></div><span class="row-end"><span class="who"><span class="face" style="background:var(--lilac)"><svg><use href="#f1"/></svg></span><span class="name">Bob</span></span><time class="ago" title="Received Dec 3, 9:14 AM">Dec 3, 9:14 AM</time></span><svg class="i row-arrow"><use href="#chevron"/></svg></div><div class="task card press"><span class="state new" role="img" title="New" aria-label="New"><svg class="i"><use href="#r-inbox"/></svg></span><div class="lines"><span class="title">Reply to Dana about the staging outage</span><div class="sub"><span class="two">Dana has a reply saying what broke on staging, when it was fixed and what changed.</span><span class="artifacts-row"><span class="artifacts-label">Requested artifact:</span><span class="chip"><svg class="i"><use href="#mail"/></svg>Email</span></span></div></div><span class="row-end"><span class="who"><span class="face" style="background:var(--pink)"><svg><use href="#f3"/></svg></span><span class="name">Mo</span></span><time class="ago" title="Received Dec 3, 2:05 PM">Dec 3, 2:05 PM</time></span><svg class="i row-arrow"><use href="#chevron"/></svg></div></section><section class="queue-group" aria-label="Review"><h3 class="queue-head"><span>Review</span><span class="count">1</span></h3><div class="task card press"><span class="state review" role="img" title="Review" aria-label="Review"><svg class="i"><use href="#eye-check"/></svg></span><div class="lines"><span class="title">Add a Retry-After header</span><div class="sub"><span class="two">Every 429 from the feed API says when to come back, in seconds.</span><span class="artifacts-row"><span class="artifacts-label">Handed back:</span><span class="chip"><svg class="i"><use href="#link"/></svg>Link</span></span></div></div><span class="row-end"><span class="who"><span class="face" style="background:var(--mint)"><svg><use href="#f4"/></svg></span><span class="name">Cleo</span></span><time class="ago" title="Received Dec 3, 2:48 PM">Dec 3, 2:48 PM</time></span><svg class="i row-arrow"><use href="#chevron"/></svg></div></section><section class="queue-group" aria-label="Sent back"><h3 class="queue-head"><span>Sent back</span><span class="count">1</span></h3><div class="task card press"><span class="state sent-back" role="img" title="Sent back" aria-label="Sent back"><svg class="i"><use href="#spot-back"/></svg></span><div class="lines"><span class="title">Audit the S3 bucket rules</span><div class="sub"><span class="two">Which bucket? There are three.</span></div></div><span class="row-end"><span class="who"><span class="face" style="background:var(--lilac)"><svg><use href="#f1"/></svg></span><span class="name">Bob</span></span><time class="ago" title="Sent back Dec 3, 3:30 PM">Dec 3, 3:30 PM</time></span><svg class="i row-arrow"><use href="#chevron"/></svg></div></section></section><section class="task-queue" aria-label="Stopped or failed"><h2 class="queue-title"><span>Stopped or failed</span><span class="count">6</span></h2><section class="queue-group" aria-label="Stopped"><h3 class="queue-head"><span>Stopped</span><span class="count">5</span></h3><div class="task card press"><span class="state stopped" role="img" title="Stopped" aria-label="Stopped"><svg class="i"><use href="#stop-filled"/></svg></span><div class="lines"><span class="title">Rename the billing flags</span><div class="sub"><span class="two">Has a question: Which branch should I use?</span></div></div><span class="row-end"><span class="who"><span class="face" style="background:var(--lilac)"><svg><use href="#f1"/></svg></span><span class="name">Bob</span></span><time class="ago" title="Since Dec 3, 10:41 AM">Dec 3, 10:41 AM</time></span><svg class="i row-arrow"><use href="#chevron"/></svg></div><div class="task card press"><span class="state stopped" role="img" title="Stopped" aria-label="Stopped"><svg class="i"><use href="#stop-filled"/></svg></span><div class="lines"><span class="title">Push the orders migration branch</span><div class="sub"><span class="two">Needs a permission before it can go on.</span></div></div><span class="row-end"><span class="who"><span class="face" style="background:var(--yellow)"><svg><use href="#f2"/></svg></span><span class="name">Priya</span></span><time class="ago" title="Since Dec 3, 11:05 AM">Dec 3, 11:05 AM</time></span><svg class="i row-arrow"><use href="#chevron"/></svg></div><div class="task card press"><span class="state stopped" role="img" title="Stopped" aria-label="Stopped"><svg class="i"><use href="#stop-filled"/></svg></span><div class="lines"><span class="title">Write the release notes for 3.1</span><div class="sub"><span class="two">Needs an artifact: File.</span></div></div><span class="row-end"><span class="who"><span class="face" style="background:var(--pink)"><svg><use href="#f3"/></svg></span><span class="name">Mo</span></span><time class="ago" title="Since Dec 3, 11:20 AM">Dec 3, 11:20 AM</time></span><svg class="i row-arrow"><use href="#chevron"/></svg></div><div class="task card press"><span class="state stopped" role="img" title="Stopped" aria-label="Stopped"><svg class="i"><use href="#stop-filled"/></svg></span><div class="lines"><span class="title">Move the cron jobs to the queue</span><div class="sub"><span class="two">Stopped by you.</span></div></div><span class="row-end"><span class="who"><span class="face" style="background:var(--yellow)"><svg><use href="#f2"/></svg></span><span class="name">Priya</span></span><time class="ago" title="Since Dec 3, 1:15 PM">Dec 3, 1:15 PM</time></span><svg class="i row-arrow"><use href="#chevron"/></svg></div><div class="task card press"><span class="state stopped" role="img" title="Stopped" aria-label="Stopped"><svg class="i"><use href="#stop-filled"/></svg></span><div class="lines"><span class="title">Speed up the image proxy</span><div class="sub"><span class="two">Bob wants changes: Keep the old cache for a week.</span></div></div><span class="row-end"><span class="who"><span class="face" style="background:var(--lilac)"><svg><use href="#f1"/></svg></span><span class="name">Bob</span></span><time class="ago" title="Since Dec 3, 1:40 PM">Dec 3, 1:40 PM</time></span><svg class="i row-arrow"><use href="#chevron"/></svg></div></section><section class="queue-group" aria-label="Failed"><h3 class="queue-head"><span>Failed</span><span class="count">1</span></h3><div class="task card press"><span class="state failed" role="img" title="Failed" aria-label="Failed"><svg class="i"><use href="#warn"/></svg></span><div class="lines"><span class="title">Make the search page twice as fast</span><div class="sub"><span class="two">The tests cannot pass.</span></div></div><span class="row-end"><span class="who"><span class="face" style="background:var(--lilac)"><svg><use href="#f1"/></svg></span><span class="name">Bob</span></span><time class="ago" title="Since Dec 3, 12:02 PM">Dec 3, 12:02 PM</time></span><svg class="i row-arrow"><use href="#chevron"/></svg></div></section></section></div></div></div></div>
+  <div class="main wide"><div class="page inbox"><header class="topbar"><h1>Inbox</h1><p class="subtitle">Everything that needs you.</p><span class="pill" title="10 to do">10</span></header><div class="panel open"><div class="inbox-columns"><section class="task-queue" aria-label="Requests"><h2 class="queue-title"><span>Requests</span><span class="count">4</span></h2><section class="queue-group" aria-label="New"><h3 class="queue-head"><span>New</span><span class="count">2</span></h3><div class="task card press"><span class="state new" role="img" title="New" aria-label="New"><svg class="i"><use href="#r-inbox"/></svg></span><div class="lines"><span class="title">Fix the flaky checkout test</span><div class="sub"><span class="two">The checkout test passes 50 runs in a row and a pull request is open.</span><span class="artifacts-row"><span class="artifacts-label">Requested artifact:</span><span class="chip"><svg class="i"><use href="#github"/></svg>Pull request · open</span></span></div></div><span class="row-end"><span class="who"><span class="face" style="background:var(--lilac)"><svg><use href="#f1"/></svg></span><span class="name">Bob</span></span><time class="ago" title="Received Dec 3, 9:14 AM">Dec 3, 9:14 AM</time></span><svg class="i row-arrow"><use href="#chevron"/></svg></div><div class="task card press"><span class="state new" role="img" title="New" aria-label="New"><svg class="i"><use href="#r-inbox"/></svg></span><div class="lines"><span class="title">Reply to Dana about the staging outage</span><div class="sub"><span class="two">Dana has a reply saying what broke on staging, when it was fixed and what changed.</span><span class="artifacts-row"><span class="artifacts-label">Requested artifact:</span><span class="chip"><svg class="i"><use href="#mail"/></svg>Email</span></span></div></div><span class="row-end"><span class="who"><span class="face" style="background:var(--pink)"><svg><use href="#f3"/></svg></span><span class="name">Mo</span></span><time class="ago" title="Received Dec 3, 2:05 PM">Dec 3, 2:05 PM</time></span><svg class="i row-arrow"><use href="#chevron"/></svg></div></section><section class="queue-group" aria-label="Review"><h3 class="queue-head"><span>Review</span><span class="count">1</span></h3><div class="task card press"><span class="state review" role="img" title="Review" aria-label="Review"><svg class="i"><use href="#eye-check"/></svg></span><div class="lines"><span class="title">Add a Retry-After header</span><div class="sub"><span class="two">Every 429 from the feed API says when to come back, in seconds.</span><span class="artifacts-row"><span class="artifacts-label">Handed back:</span><span class="chip"><svg class="i"><use href="#link"/></svg>Link</span></span></div></div><span class="row-end"><span class="who"><span class="face" style="background:var(--mint)"><svg><use href="#f4"/></svg></span><span class="name">Cleo</span></span><time class="ago" title="Received Dec 3, 2:48 PM">Dec 3, 2:48 PM</time></span><svg class="i row-arrow"><use href="#chevron"/></svg></div></section><section class="queue-group" aria-label="Sent back"><h3 class="queue-head"><span>Sent back</span><span class="count">1</span></h3><div class="task card press"><span class="state sent-back" role="img" title="Sent back" aria-label="Sent back"><svg class="i"><use href="#spot-back"/></svg></span><div class="lines"><span class="title">Audit the S3 bucket rules</span><div class="sub"><span class="two">Which bucket? There are three.</span></div></div><span class="row-end"><span class="who"><span class="face" style="background:var(--lilac)"><svg><use href="#f1"/></svg></span><span class="name">Bob</span></span><time class="ago" title="Sent back Dec 3, 3:30 PM">Dec 3, 3:30 PM</time></span><svg class="i row-arrow"><use href="#chevron"/></svg></div></section></section><section class="task-queue" aria-label="Stopped or failed"><h2 class="queue-title"><span>Stopped or failed</span><span class="count">6</span></h2><section class="queue-group" aria-label="Stopped"><h3 class="queue-head"><span>Stopped</span><span class="count">5</span></h3><div class="task card press"><span class="state stopped" role="img" title="Stopped" aria-label="Stopped"><svg class="i"><use href="#stop-filled"/></svg></span><div class="lines"><span class="title">Rename the billing flags</span><div class="sub"><span class="two">Has a question: Which branch should I use?</span></div></div><span class="row-end"><span class="who"><span class="face" style="background:var(--lilac)"><svg><use href="#f1"/></svg></span><span class="name">Bob</span></span><time class="ago" title="Since Dec 3, 10:41 AM">Dec 3, 10:41 AM</time></span><svg class="i row-arrow"><use href="#chevron"/></svg></div><div class="task card press"><span class="state stopped" role="img" title="Stopped" aria-label="Stopped"><svg class="i"><use href="#stop-filled"/></svg></span><div class="lines"><span class="title">Push the orders migration branch</span><div class="sub"><span class="two">Needs a permission before it can go on.</span></div></div><span class="row-end"><span class="who"><span class="face" style="background:var(--yellow)"><svg><use href="#f2"/></svg></span><span class="name">Priya</span></span><time class="ago" title="Since Dec 3, 11:05 AM">Dec 3, 11:05 AM</time></span><svg class="i row-arrow"><use href="#chevron"/></svg></div><div class="task card press"><span class="state stopped" role="img" title="Stopped" aria-label="Stopped"><svg class="i"><use href="#stop-filled"/></svg></span><div class="lines"><span class="title">Write the release notes for 3.1</span><div class="sub"><span class="two">Needs an artifact: File.</span></div></div><span class="row-end"><span class="who"><span class="face" style="background:var(--pink)"><svg><use href="#f3"/></svg></span><span class="name">Mo</span></span><time class="ago" title="Since Dec 3, 11:20 AM">Dec 3, 11:20 AM</time></span><svg class="i row-arrow"><use href="#chevron"/></svg></div><div class="task card press"><span class="state stopped" role="img" title="Stopped" aria-label="Stopped"><svg class="i"><use href="#stop-filled"/></svg></span><div class="lines"><span class="title">Move the cron jobs to the queue</span><div class="sub"><span class="two">Stopped by you.</span></div></div><span class="row-end"><span class="who"><span class="face" style="background:var(--yellow)"><svg><use href="#f2"/></svg></span><span class="name">Priya</span></span><time class="ago" title="Since Dec 3, 1:15 PM">Dec 3, 1:15 PM</time></span><svg class="i row-arrow"><use href="#chevron"/></svg></div><div class="task card press"><span class="state stopped" role="img" title="Stopped" aria-label="Stopped"><svg class="i"><use href="#stop-filled"/></svg></span><div class="lines"><span class="title">Speed up the image proxy</span><div class="sub"><span class="two">Bob wants changes: Keep the old cache for a week.</span></div></div><span class="row-end"><span class="who"><span class="face" style="background:var(--lilac)"><svg><use href="#f1"/></svg></span><span class="name">Bob</span></span><time class="ago" title="Since Dec 3, 1:40 PM">Dec 3, 1:40 PM</time></span><svg class="i row-arrow"><use href="#chevron"/></svg></div></section><section class="queue-group" aria-label="Failed"><h3 class="queue-head"><span>Failed</span><span class="count">1</span></h3><div class="task card press"><span class="state failed" role="img" title="Failed" aria-label="Failed"><svg class="i"><use href="#warn"/></svg></span><div class="lines"><span class="title">Make the search page twice as fast</span><div class="sub"><span class="two">The tests cannot pass.</span></div></div><span class="row-end"><span class="who"><span class="face" style="background:var(--lilac)"><svg><use href="#f1"/></svg></span><span class="name">Bob</span></span><time class="ago" title="Since Dec 3, 12:02 PM">Dec 3, 12:02 PM</time></span><svg class="i row-arrow"><use href="#chevron"/></svg></div></section></section></div></div></div></div>
 </div>
 
 <!-- ───────────── 2. The task box ───────────── -->
@@ -719,6 +764,7 @@ svg.i.fill{fill:currentColor}
 <div class="screen">
   <nav class="rail" aria-label="Screens">
     <div class="rail-brand"><svg class="lt" aria-hidden="true"><use href="#r-spot"/></svg><svg class="dk" aria-hidden="true"><use href="#d-spot"/></svg>Spot</div>
+    <div class="tile send-task press" title="Send a task" aria-label="Send a task"><svg><use href="#spot-new"/></svg><span>Send a task</span></div>
     <div class="tile sticker on inbox" title="Inbox" aria-label="Inbox"><svg><use href="#r-inbox"/></svg><span>Inbox</span><span class="count" role="img" title="3 in the Inbox" aria-label="3 in the Inbox">3</span></div>
     <div class="tile sticker" title="Dashboard" aria-label="Dashboard"><svg><use href="#r-dash"/></svg><span>Dashboard</span></div>
     <div class="tile sticker" title="Sent" aria-label="Sent"><svg><use href="#r-sent"/></svg><span>Sent</span></div>
@@ -745,6 +791,7 @@ svg.i.fill{fill:currentColor}
 <div class="screen">
   <nav class="rail" aria-label="Screens">
     <div class="rail-brand"><svg class="lt" aria-hidden="true"><use href="#r-spot"/></svg><svg class="dk" aria-hidden="true"><use href="#d-spot"/></svg>Spot</div>
+    <div class="tile send-task press" title="Send a task" aria-label="Send a task"><svg><use href="#spot-new"/></svg><span>Send a task</span></div>
     <div class="tile sticker press inbox" title="Inbox" aria-label="Inbox"><svg><use href="#r-inbox"/></svg><span>Inbox</span><span class="count" role="img" title="8 in the Inbox" aria-label="8 in the Inbox">8</span></div>
     <div class="tile sticker press on" title="Dashboard" aria-label="Dashboard"><svg><use href="#r-dash"/></svg><span>Dashboard</span></div>
     <div class="tile sticker press" title="Sent" aria-label="Sent"><svg><use href="#r-sent"/></svg><span>Sent</span></div>
@@ -758,6 +805,7 @@ svg.i.fill{fill:currentColor}
 <div class="screen">
   <nav class="rail" aria-label="Screens">
     <div class="rail-brand"><svg class="lt" aria-hidden="true"><use href="#r-spot"/></svg><svg class="dk" aria-hidden="true"><use href="#d-spot"/></svg>Spot</div>
+    <div class="tile send-task press" title="Send a task" aria-label="Send a task"><svg><use href="#spot-new"/></svg><span>Send a task</span></div>
     <div class="tile sticker inbox" title="Inbox" aria-label="Inbox"><svg><use href="#r-inbox"/></svg><span>Inbox</span><span class="count" role="img" title="8 in the Inbox" aria-label="8 in the Inbox">8</span></div>
     <div class="tile sticker on" title="Dashboard" aria-label="Dashboard"><svg><use href="#r-dash"/></svg><span>Dashboard</span></div>
     <div class="tile sticker" title="Sent" aria-label="Sent"><svg><use href="#r-sent"/></svg><span>Sent</span></div>
@@ -775,26 +823,29 @@ svg.i.fill{fill:currentColor}
       <div class="sq stop sticker press" title="Stop run" aria-label="Stop run"><svg class="i fill"><use href="#stop"/></svg></div>
     </div>
     <div class="cols">
-      <div class="log well">
-        <div>I'll start by running the checkout test a few times to see how it fails.</div>
-        <div class="tool">Bash  pnpm test checkout --repeat 20</div>
-        <div class="out">3 failed, 17 passed</div>
-        <div class="tool">Read  src/checkout/cart.test.ts</div>
-        <div class="out">import { readTotal } from "./cart.ts";</div>
-        <div>It fails 3 runs in 20. The test reads the cart total before the price request has settled.</div>
-        <div class="tool">Edit  src/checkout/cart.test.ts</div>
-        <div class="me">also check the coupon test, it flakes the same way</div>
-        <div class="tool">Read  src/checkout/coupon.test.ts</div>
-        <div class="ask"><svg class="i"><use href="#ask"/></svg>The coupon test needs a fixed clock. May I add a fake timer to the shared test setup, or keep it inside this one test?</div>
+      <div class="thread">
+        <div class="log well">
+          <div>I'll start by running the checkout test a few times to see how it fails.</div>
+          <div class="tool">Bash  pnpm test checkout --repeat 20</div>
+          <div class="out">3 failed, 17 passed</div>
+          <div class="tool">Read  src/checkout/cart.test.ts</div>
+          <div class="out">import { readTotal } from "./cart.ts";</div>
+          <div>It fails 3 runs in 20. The test reads the cart total before the price request has settled.</div>
+          <div class="tool">Edit  src/checkout/cart.test.ts</div>
+          <div class="me">also check the coupon test, it flakes the same way</div>
+          <div class="tool">Read  src/checkout/coupon.test.ts</div>
+          <div class="ask"><svg class="i"><use href="#ask"/></svg>The coupon test needs a fixed clock. May I add a fake timer to the shared test setup, or keep it inside this one test?</div>
+        </div>
+        <div class="say"><div class="field well">Say something to the agent</div><div class="round go sticker press" title="Send message" aria-label="Send message"><svg class="i"><use href="#up"/></svg></div></div>
       </div>
       <div class="side">
         <div class="slot"><div class="cap">The Definition of Done</div>The checkout test passes 50 runs in a row, and a pull request is open.
           <div class="proofrow"><span class="chip yellow"><svg class="i"><use href="#github"/></svg>Pull request · open</span><span class="said">missing</span></div>
         </div>
         <div class="slot"><div class="cap">Prompt</div>The checkout test fails about one run in ten on CI. Find why and fix the test or the code, whichever is wrong.</div>
+        <section class="prompts" aria-label="Your prompts"><h3 class="cap">Your prompts</h3><ol class="said-list"><li><div class="said-bubble press" title="Go to it in the conversation"><span class="words">also check the coupon test, it flakes the same way</span><time>Dec 3, 10:32 AM</time></div></li></ol></section>
       </div>
     </div>
-    <div class="say"><div class="field well">Say something to the agent</div><div class="round go sticker press" title="Send message" aria-label="Send message"><svg class="i"><use href="#up"/></svg></div></div>
   </div>
 </div>
 
@@ -803,25 +854,27 @@ svg.i.fill{fill:currentColor}
 <div class="screen" style="width:1360px">
   <nav class="rail" aria-label="Screens">
     <div class="rail-brand"><svg class="lt" aria-hidden="true"><use href="#r-spot"/></svg><svg class="dk" aria-hidden="true"><use href="#d-spot"/></svg>Spot</div>
+    <div class="tile send-task press" title="Send a task" aria-label="Send a task"><svg><use href="#spot-new"/></svg><span>Send a task</span></div>
     <div class="tile sticker press inbox" title="Inbox" aria-label="Inbox"><svg><use href="#r-inbox"/></svg><span>Inbox</span><span class="count" role="img" title="8 in the Inbox" aria-label="8 in the Inbox">8</span></div>
     <div class="tile sticker press" title="Dashboard" aria-label="Dashboard"><svg><use href="#r-dash"/></svg><span>Dashboard</span></div>
     <div class="tile sticker press on" title="Sent" aria-label="Sent"><svg><use href="#r-sent"/></svg><span>Sent</span></div>
     <div class="tile sticker press quiet" title="Settings" aria-label="Settings"><svg><use href="#r-set"/></svg><span>Settings</span></div>
   </nav>
-  <div class="main wide"><div class="page board"><header class="topbar"><h1>Sent</h1><p class="subtitle">Track the tasks you’ve sent to your team.</p><div class="tools"><div class="views"><span class="view on" title="Large" aria-label="Large"><svg class="i"><use href="#v-large"/></svg></span><span class="view" title="Thumbnails" aria-label="Thumbnails"><svg class="i"><use href="#v-thumbs"/></svg></span><span class="view" title="List" aria-label="List"><svg class="i"><use href="#v-list"/></svg></span></div><span class="send sticker press"><svg class="i"><use href="#plus"/></svg>Send a task</span></div></header><div class="lanes" style="--n:3"><section class="lane"><div class="head" style="--status:var(--text-dim)"><span class="mark"></span>Waiting<span class="count">4</span></div><div class="cards"><div class="card large sticker press"><div class="one"><div class="state awaiting" role="img" title="Awaiting" aria-label="Awaiting"><svg class="i"><use href="#glass"/></svg></div><span class="title">Add a dark mode to the docs site</span><span class="person-unit" title="Bob"><div class="face small" style="background:var(--lilac)"><svg><use href="#f1"/></svg></div><span class="name">Bob</span></span></div><div class="two">Every page of the docs reads well in the dark.</div></div><div class="card large sticker press"><div class="one"><div class="state failed" role="img" title="Failed" aria-label="Failed"><svg class="i"><use href="#warn"/></svg></div><span class="title">Speed up the search page</span><span class="person-unit" title="Bob"><div class="face small" style="background:var(--lilac)"><svg><use href="#f1"/></svg></div><span class="name">Bob</span></span></div><div class="two">Bob's run failed: The tests cannot pass.</div><div class="tail"><div class="facts"><span class="fact">$0.12</span></div></div></div><div class="card large sticker press"><div class="one"><div class="state awaiting" role="img" title="Awaiting" aria-label="Awaiting"><svg class="i"><use href="#glass"/></svg></div><span class="title">Rewrite the importer in Go</span><span class="person-unit" title="Priya"><div class="face small" style="background:var(--yellow)"><svg><use href="#f2"/></svg></div><span class="name">Priya</span></span></div><div class="two">The importer is written in Go and reads every file the old one read.</div></div><div class="card large sticker press"><div class="one"><div class="state awaiting" role="img" title="Awaiting" aria-label="Awaiting"><svg class="i"><use href="#glass"/></svg></div><span class="title">Rebuild the search index</span><span class="person-unit" title="Mo"><div class="face small" style="background:var(--pink)"><svg><use href="#f3"/></svg></div><span class="name">Mo</span></span></div><div class="two">Mo's run was stopped</div><div class="tail"><div class="facts"></div></div></div></div></section><section class="lane"><div class="head" style="--status:var(--accent)"><span class="mark"></span>Running<span class="count">1</span></div><div class="cards"><div class="card large sticker press"><div class="one"><div class="state running" role="img" title="Running" aria-label="Running"><span class="dots"><b></b><b></b><b></b></span></div><span class="title">Make every route under /feed answer in 200 ms</span><span class="person-unit" title="Bob"><div class="face small" style="background:var(--lilac)"><svg><use href="#f1"/></svg></div><span class="name">Bob</span></span></div><div class="two">Every route under /feed answers in 200 ms at the 99th percentile.</div><div class="tail"><div class="facts"><span class="fact">$0.04</span><span class="fact"><time class="clock">12:05</time></span></div></div></div></div></section><section class="lane"><div class="head" style="--status:var(--success)"><span class="mark"></span>Done<span class="count">1</span></div><div class="cards"><div class="card large sticker press over"><div class="one"><div class="state done" role="img" title="Done" aria-label="Done"><svg class="i"><use href="#check"/></svg></div><span class="title">Bump the node image to 24</span><span class="person-unit" title="Bob"><div class="face small" style="background:var(--lilac)"><svg><use href="#f1"/></svg></div><span class="name">Bob</span></span></div><div class="two">The service's image is on node 24 and the build is green.</div><div class="tail"><div class="facts"><span class="fact">$0.01</span><span class="fact">45 s</span></div><span class="badge done"><span class="words">Done</span></span></div></div></div></section></div></div></div>
+  <div class="main wide"><div class="page board"><header class="topbar"><h1>Sent</h1><span class="bin press" title="The bin: 3 withdrawn tasks" aria-label="The bin: 3 withdrawn tasks"><svg class="i"><use href="#trash"/></svg><span class="count">3</span></span><p class="subtitle">What you asked of others.</p><div class="tools"><div class="views"><span class="view on" title="Large" aria-label="Large"><svg class="i"><use href="#v-large"/></svg></span><span class="view" title="Thumbnails" aria-label="Thumbnails"><svg class="i"><use href="#v-thumbs"/></svg></span><span class="view" title="List" aria-label="List"><svg class="i"><use href="#v-list"/></svg></span></div></div></header><div class="lanes" style="--n:3"><section class="lane"><div class="head" style="--status:var(--text-dim)"><span class="mark"></span>Waiting<span class="count">4</span></div><div class="cards"><div class="card large sticker press"><div class="one"><div class="state awaiting" role="img" title="Awaiting" aria-label="Awaiting"><svg class="i"><use href="#glass"/></svg></div><span class="title">Add a dark mode to the docs site</span><span class="person-unit" title="Bob"><div class="face small" style="background:var(--lilac)"><svg><use href="#f1"/></svg></div><span class="name">Bob</span></span></div><div class="two">Every page of the docs reads well in the dark.</div></div><div class="card large sticker press"><div class="one"><div class="state failed" role="img" title="Failed" aria-label="Failed"><svg class="i"><use href="#warn"/></svg></div><span class="title">Speed up the search page</span><span class="person-unit" title="Bob"><div class="face small" style="background:var(--lilac)"><svg><use href="#f1"/></svg></div><span class="name">Bob</span></span></div><div class="two">Bob's run failed: The tests cannot pass.</div><div class="tail"><div class="facts"><span class="fact">$0.12</span></div></div></div><div class="card large sticker press"><div class="one"><div class="state awaiting" role="img" title="Awaiting" aria-label="Awaiting"><svg class="i"><use href="#glass"/></svg></div><span class="title">Rewrite the importer in Go</span><span class="person-unit" title="Priya"><div class="face small" style="background:var(--yellow)"><svg><use href="#f2"/></svg></div><span class="name">Priya</span></span></div><div class="two">The importer is written in Go and reads every file the old one read.</div></div><div class="card large sticker press"><div class="one"><div class="state awaiting" role="img" title="Awaiting" aria-label="Awaiting"><svg class="i"><use href="#glass"/></svg></div><span class="title">Rebuild the search index</span><span class="person-unit" title="Mo"><div class="face small" style="background:var(--pink)"><svg><use href="#f3"/></svg></div><span class="name">Mo</span></span></div><div class="two">Mo's run was stopped</div><div class="tail"><div class="facts"></div></div></div></div></section><section class="lane"><div class="head" style="--status:var(--accent)"><span class="mark"></span>Running<span class="count">1</span></div><div class="cards"><div class="card large sticker press"><div class="one"><div class="state running" role="img" title="Running" aria-label="Running"><span class="dots"><b></b><b></b><b></b></span></div><span class="title">Make every route under /feed answer in 200 ms</span><span class="person-unit" title="Bob"><div class="face small" style="background:var(--lilac)"><svg><use href="#f1"/></svg></div><span class="name">Bob</span></span></div><div class="two">Every route under /feed answers in 200 ms at the 99th percentile.</div><div class="tail"><div class="facts"><span class="fact">$0.04</span><span class="fact"><time class="clock">12:05</time></span></div></div></div></div></section><section class="lane"><div class="head" style="--status:var(--success)"><span class="mark"></span>Done<span class="count">1</span></div><div class="cards"><div class="card large sticker press over"><div class="one"><div class="state done" role="img" title="Done" aria-label="Done"><svg class="i"><use href="#check"/></svg></div><span class="title">Bump the node image to 24</span><span class="person-unit" title="Bob"><div class="face small" style="background:var(--lilac)"><svg><use href="#f1"/></svg></div><span class="name">Bob</span></span></div><div class="two">The service's image is on node 24 and the build is green.</div><div class="tail"><div class="facts"><span class="fact">$0.01</span><span class="fact">45 s</span></div><span class="badge done"><span class="words">Done</span></span></div></div></div></section></div></div></div>
 </div>
 
 <!-- ───────────── 25 · The task box for a new task, from "Send a task" ───────────── -->
-<div class="label">25 · Send a task · Opened from Sent; "Review before done" under The Definition of Done, here on (unit S22)</div>
+<div class="label">25 · Send a task · Opened from the menu's Send a task, over Sent; "Review before done" at the foot, the last thing above the buttons, here on (units S22, S30)</div>
 <div class="screen" style="width:1360px">
   <nav class="rail" aria-label="Screens">
     <div class="rail-brand"><svg class="lt" aria-hidden="true"><use href="#r-spot"/></svg><svg class="dk" aria-hidden="true"><use href="#d-spot"/></svg>Spot</div>
+    <div class="tile send-task press" title="Send a task" aria-label="Send a task"><svg><use href="#spot-new"/></svg><span>Send a task</span></div>
     <div class="tile sticker press inbox" title="Inbox" aria-label="Inbox"><svg><use href="#r-inbox"/></svg><span>Inbox</span><span class="count" role="img" title="8 in the Inbox" aria-label="8 in the Inbox">8</span></div>
     <div class="tile sticker press" title="Dashboard" aria-label="Dashboard"><svg><use href="#r-dash"/></svg><span>Dashboard</span></div>
     <div class="tile sticker press on" title="Sent" aria-label="Sent"><svg><use href="#r-sent"/></svg><span>Sent</span></div>
     <div class="tile sticker press quiet" title="Settings" aria-label="Settings"><svg><use href="#r-set"/></svg><span>Settings</span></div>
   </nav>
-  <div class="main wide"><div class="page board"><header class="topbar"><h1>Sent</h1><p class="subtitle">Track the tasks you’ve sent to your team.</p><div class="tools"><div class="views"><span class="view on" title="Large" aria-label="Large"><svg class="i"><use href="#v-large"/></svg></span><span class="view" title="Thumbnails" aria-label="Thumbnails"><svg class="i"><use href="#v-thumbs"/></svg></span><span class="view" title="List" aria-label="List"><svg class="i"><use href="#v-list"/></svg></span></div><span class="send sticker press"><svg class="i"><use href="#plus"/></svg>Send a task</span></div></header><div class="lanes" style="--n:3"><section class="lane"><div class="head" style="--status:var(--text-dim)">Waiting</div><div class="none">No tasks</div></section><section class="lane"><div class="head" style="--status:var(--accent)">Running</div><div class="none">No tasks</div></section><section class="lane"><div class="head" style="--status:var(--success)">Done</div><div class="none">No tasks</div></section></div></div></div>
+  <div class="main wide"><div class="page board"><header class="topbar"><h1>Sent</h1><span class="bin press" title="The bin: 3 withdrawn tasks" aria-label="The bin: 3 withdrawn tasks"><svg class="i"><use href="#trash"/></svg><span class="count">3</span></span><p class="subtitle">What you asked of others.</p><div class="tools"><div class="views"><span class="view on" title="Large" aria-label="Large"><svg class="i"><use href="#v-large"/></svg></span><span class="view" title="Thumbnails" aria-label="Thumbnails"><svg class="i"><use href="#v-thumbs"/></svg></span><span class="view" title="List" aria-label="List"><svg class="i"><use href="#v-list"/></svg></span></div></div></header><div class="lanes" style="--n:3"><section class="lane"><div class="head" style="--status:var(--text-dim)">Waiting</div><div class="none">No tasks</div></section><section class="lane"><div class="head" style="--status:var(--accent)">Running</div><div class="none">No tasks</div></section><section class="lane"><div class="head" style="--status:var(--success)">Done</div><div class="none">No tasks</div></section></div></div></div>
   <div class="shade"></div>
   <div class="box sticker">
     <h2 class="heading">Send a task</h2>
@@ -833,8 +886,9 @@ svg.i.fill{fill:currentColor}
     </div></div>
     <div class="slot"><div class="cap">Title</div><div class="field-in">Rewrite the importer in Go</div></div>
     <div class="slot"><div class="cap">Attachments</div><div class="files"><div class="file"><div class="gem add"><svg class="i"><use href="#plus"/></svg></div></div></div></div>
-    <div class="slot"><div class="cap">The Definition of Done</div>The importer is written in Go and reads every file the old one read.<div class="artifacts-pick"><span class="artifacts-label">Requested artifact</span><div class="proofs"><span class="chip sky press"><svg class="i"><use href="#github"/></svg>Pull request · open</span><span class="chip press"><svg class="i"><use href="#github"/></svg>Pull request · merged</span><span class="chip press"><svg class="i"><use href="#clip"/></svg>File</span><span class="chip press"><svg class="i"><use href="#link"/></svg>Link</span><span class="chip press"><svg class="i"><use href="#mail"/></svg>Email</span></div></div><div class="review-switch"><span class="switch on" role="switch" aria-checked="true" title="Review before done: on" aria-label="Review before done"><span class="knob"></span></span><span class="words"><span class="name">Review before done</span><span class="hint">You sign off before it counts as done.</span></span></div></div>
+    <div class="slot"><div class="cap">The Definition of Done</div>The importer is written in Go and reads every file the old one read.<div class="artifacts-pick"><span class="artifacts-label">Requested artifact</span><div class="proofs"><span class="chip sky press"><svg class="i"><use href="#github"/></svg>Pull request · open</span><span class="chip press"><svg class="i"><use href="#github"/></svg>Pull request · merged</span><span class="chip press"><svg class="i"><use href="#clip"/></svg>File</span><span class="chip press"><svg class="i"><use href="#link"/></svg>Link</span><span class="chip press"><svg class="i"><use href="#mail"/></svg>Email</span></div></div></div>
     <div class="slot prompt" style="min-height:120px"><div class="cap">Prompt</div>The importer in tools/import is slow and hard to change. Rewrite it in Go with the same flags.</div>
+    <div class="review-switch"><span class="switch on" role="switch" aria-checked="true" title="Review before done: on" aria-label="Review before done"><span class="knob"></span></span><span class="words"><span class="name">Review before done</span><span class="hint">You sign off before it counts as done.</span></span></div>
     <div class="acts"><div class="mid"></div><div class="round go sticker press" title="Send task" aria-label="Send task"><svg class="i fill"><use href="#play"/></svg></div></div>
   </div>
 </div>
@@ -844,6 +898,7 @@ svg.i.fill{fill:currentColor}
 <div class="screen">
   <nav class="rail" aria-label="Screens">
     <div class="rail-brand"><svg class="lt" aria-hidden="true"><use href="#r-spot"/></svg><svg class="dk" aria-hidden="true"><use href="#d-spot"/></svg>Spot</div>
+    <div class="tile send-task press" title="Send a task" aria-label="Send a task"><svg><use href="#spot-new"/></svg><span>Send a task</span></div>
     <div class="tile sticker press inbox" title="Inbox" aria-label="Inbox"><svg><use href="#r-inbox"/></svg><span>Inbox</span><span class="count" role="img" title="8 in the Inbox" aria-label="8 in the Inbox">8</span></div>
     <div class="tile sticker press" title="Dashboard" aria-label="Dashboard"><svg><use href="#r-dash"/></svg><span>Dashboard</span></div>
     <div class="tile sticker press" title="Sent" aria-label="Sent"><svg><use href="#r-sent"/></svg><span>Sent</span></div>
@@ -877,12 +932,13 @@ svg.i.fill{fill:currentColor}
 <div class="screen">
   <nav class="rail" aria-label="Screens">
     <div class="rail-brand"><svg class="lt" aria-hidden="true"><use href="#r-spot"/></svg><svg class="dk" aria-hidden="true"><use href="#d-spot"/></svg>Spot</div>
+    <div class="tile send-task press" title="Send a task" aria-label="Send a task"><svg><use href="#spot-new"/></svg><span>Send a task</span></div>
     <div class="tile sticker press inbox on" title="Inbox" aria-label="Inbox"><svg><use href="#r-inbox-empty"/></svg><span>Inbox</span></div>
     <div class="tile sticker press" title="Dashboard" aria-label="Dashboard"><svg><use href="#r-dash"/></svg><span>Dashboard</span></div>
     <div class="tile sticker press" title="Sent" aria-label="Sent"><svg><use href="#r-sent"/></svg><span>Sent</span></div>
     <div class="tile sticker press quiet" title="Settings" aria-label="Settings"><svg><use href="#r-set"/></svg><span>Settings</span></div>
   </nav>
-  <div class="main wide"><div class="page inbox"><header class="topbar"><h1>Inbox</h1><p class="subtitle">Everything that needs you.</p></header><div class="quick"><span class="in">A task for myself</span><span class="add press" title="Add a task for myself" aria-label="Add a task for myself"><svg class="i"><use href="#plus"/></svg></span></div><div class="panel open"><div class="inbox-columns"><section class="task-queue" aria-label="Requests"><h2 class="queue-title"><span>Requests</span><span class="count">0</span></h2><p class="queue-none">Nothing new, nothing to review, nothing sent back.</p></section><section class="task-queue" aria-label="Stopped or failed"><h2 class="queue-title"><span>Stopped or failed</span><span class="count">0</span></h2><p class="queue-none">None of your runs is stopped or failed.</p></section></div></div></div></div>
+  <div class="main wide"><div class="page inbox"><header class="topbar"><h1>Inbox</h1><p class="subtitle">Everything that needs you.</p></header><div class="panel open"><div class="inbox-columns"><section class="task-queue" aria-label="Requests"><h2 class="queue-title"><span>Requests</span><span class="count">0</span></h2><p class="queue-none">Nothing new, nothing to review, nothing sent back.</p></section><section class="task-queue" aria-label="Stopped or failed"><h2 class="queue-title"><span>Stopped or failed</span><span class="count">0</span></h2><p class="queue-none">None of your runs is stopped or failed.</p></section></div></div></div></div>
 </div>
 
 <!-- ───────────── 21 · Dashboard, Thumbnails ───────────── -->
@@ -890,6 +946,7 @@ svg.i.fill{fill:currentColor}
 <div class="screen">
   <nav class="rail" aria-label="Screens">
     <div class="rail-brand"><svg class="lt" aria-hidden="true"><use href="#r-spot"/></svg><svg class="dk" aria-hidden="true"><use href="#d-spot"/></svg>Spot</div>
+    <div class="tile send-task press" title="Send a task" aria-label="Send a task"><svg><use href="#spot-new"/></svg><span>Send a task</span></div>
     <div class="tile sticker press inbox" title="Inbox" aria-label="Inbox"><svg><use href="#r-inbox"/></svg><span>Inbox</span><span class="count" role="img" title="8 in the Inbox" aria-label="8 in the Inbox">8</span></div>
     <div class="tile sticker press on" title="Dashboard" aria-label="Dashboard"><svg><use href="#r-dash"/></svg><span>Dashboard</span></div>
     <div class="tile sticker press" title="Sent" aria-label="Sent"><svg><use href="#r-sent"/></svg><span>Sent</span></div>
@@ -903,6 +960,7 @@ svg.i.fill{fill:currentColor}
 <div class="screen">
   <nav class="rail" aria-label="Screens">
     <div class="rail-brand"><svg class="lt" aria-hidden="true"><use href="#r-spot"/></svg><svg class="dk" aria-hidden="true"><use href="#d-spot"/></svg>Spot</div>
+    <div class="tile send-task press" title="Send a task" aria-label="Send a task"><svg><use href="#spot-new"/></svg><span>Send a task</span></div>
     <div class="tile sticker press inbox" title="Inbox" aria-label="Inbox"><svg><use href="#r-inbox"/></svg><span>Inbox</span><span class="count" role="img" title="8 in the Inbox" aria-label="8 in the Inbox">8</span></div>
     <div class="tile sticker press on" title="Dashboard" aria-label="Dashboard"><svg><use href="#r-dash"/></svg><span>Dashboard</span></div>
     <div class="tile sticker press" title="Sent" aria-label="Sent"><svg><use href="#r-sent"/></svg><span>Sent</span></div>
@@ -916,6 +974,7 @@ svg.i.fill{fill:currentColor}
 <div class="screen">
   <nav class="rail" aria-label="Screens">
     <div class="rail-brand"><svg class="lt" aria-hidden="true"><use href="#r-spot"/></svg><svg class="dk" aria-hidden="true"><use href="#d-spot"/></svg>Spot</div>
+    <div class="tile send-task press" title="Send a task" aria-label="Send a task"><svg><use href="#spot-new"/></svg><span>Send a task</span></div>
     <div class="tile sticker press inbox" title="Inbox" aria-label="Inbox"><svg><use href="#r-inbox"/></svg><span>Inbox</span><span class="count" role="img" title="8 in the Inbox" aria-label="8 in the Inbox">8</span></div>
     <div class="tile sticker press on" title="Dashboard" aria-label="Dashboard"><svg><use href="#r-dash"/></svg><span>Dashboard</span></div>
     <div class="tile sticker press" title="Sent" aria-label="Sent"><svg><use href="#r-sent"/></svg><span>Sent</span></div>
@@ -929,12 +988,13 @@ svg.i.fill{fill:currentColor}
 <div class="screen" style="width:1100px;height:700px">
   <nav class="rail" aria-label="Screens">
     <div class="rail-brand"><svg class="lt" aria-hidden="true"><use href="#r-spot"/></svg><svg class="dk" aria-hidden="true"><use href="#d-spot"/></svg>Spot</div>
+    <div class="tile send-task press" title="Send a task" aria-label="Send a task"><svg><use href="#spot-new"/></svg><span>Send a task</span></div>
     <div class="tile sticker press inbox" title="Inbox" aria-label="Inbox"><svg><use href="#r-inbox"/></svg><span>Inbox</span><span class="count" role="img" title="8 in the Inbox" aria-label="8 in the Inbox">8</span></div>
     <div class="tile sticker press" title="Dashboard" aria-label="Dashboard"><svg><use href="#r-dash"/></svg><span>Dashboard</span></div>
     <div class="tile sticker press on" title="Sent" aria-label="Sent"><svg><use href="#r-sent"/></svg><span>Sent</span></div>
     <div class="tile sticker press quiet" title="Settings" aria-label="Settings"><svg><use href="#r-set"/></svg><span>Settings</span></div>
   </nav>
-  <div class="main wide" style="overflow:hidden"><div class="page board"><header class="topbar"><h1>Sent</h1><p class="subtitle">Track the tasks you’ve sent to your team.</p><div class="tools"><div class="views"><span class="view on" title="Large" aria-label="Large"><svg class="i"><use href="#v-large"/></svg></span><span class="view" title="Thumbnails" aria-label="Thumbnails"><svg class="i"><use href="#v-thumbs"/></svg></span><span class="view" title="List" aria-label="List"><svg class="i"><use href="#v-list"/></svg></span></div><span class="send sticker press"><svg class="i"><use href="#plus"/></svg>Send a task</span></div></header><div class="lanes wrap2" style="--n:3;overflow:hidden"><section class="lane"><div class="head" style="--status:var(--text-dim)"><span class="mark"></span>Waiting<span class="count">4</span></div><div class="cards"><div class="card large sticker press"><div class="one"><div class="state awaiting" role="img" title="Awaiting" aria-label="Awaiting"><svg class="i"><use href="#glass"/></svg></div><span class="title">Add a dark mode to the docs site</span><span class="person-unit" title="Bob"><div class="face small" style="background:var(--lilac)"><svg><use href="#f1"/></svg></div><span class="name">Bob</span></span></div><div class="two">Every page of the docs reads well in the dark.</div></div><div class="card large sticker press"><div class="one"><div class="state failed" role="img" title="Failed" aria-label="Failed"><svg class="i"><use href="#warn"/></svg></div><span class="title">Speed up the search page</span><span class="person-unit" title="Bob"><div class="face small" style="background:var(--lilac)"><svg><use href="#f1"/></svg></div><span class="name">Bob</span></span></div><div class="two">Bob's run failed: The tests cannot pass.</div><div class="tail"><div class="facts"><span class="fact">$0.12</span></div></div></div><div class="card large sticker press"><div class="one"><div class="state awaiting" role="img" title="Awaiting" aria-label="Awaiting"><svg class="i"><use href="#glass"/></svg></div><span class="title">Rewrite the importer in Go</span><span class="person-unit" title="Priya"><div class="face small" style="background:var(--yellow)"><svg><use href="#f2"/></svg></div><span class="name">Priya</span></span></div><div class="two">The importer is written in Go and reads every file the old one read.</div></div><div class="card large sticker press"><div class="one"><div class="state awaiting" role="img" title="Awaiting" aria-label="Awaiting"><svg class="i"><use href="#glass"/></svg></div><span class="title">Rebuild the search index</span><span class="person-unit" title="Mo"><div class="face small" style="background:var(--pink)"><svg><use href="#f3"/></svg></div><span class="name">Mo</span></span></div><div class="two">Mo's run was stopped</div><div class="tail"><div class="facts"></div></div></div></div></section><section class="lane"><div class="head" style="--status:var(--accent)"><span class="mark"></span>Running<span class="count">1</span></div><div class="cards"><div class="card large sticker press"><div class="one"><div class="state running" role="img" title="Running" aria-label="Running"><span class="dots"><b></b><b></b><b></b></span></div><span class="title">Make every route under /feed answer in 200 ms</span><span class="person-unit" title="Bob"><div class="face small" style="background:var(--lilac)"><svg><use href="#f1"/></svg></div><span class="name">Bob</span></span></div><div class="two">Every route under /feed answers in 200 ms at the 99th percentile.</div><div class="tail"><div class="facts"><span class="fact">$0.04</span><span class="fact"><time class="clock">00:52</time></span></div></div></div></div></section><section class="lane"><div class="head" style="--status:var(--success)"><span class="mark"></span>Done<span class="count">1</span></div><div class="cards"><div class="card large sticker press over"><div class="one"><div class="state done" role="img" title="Done" aria-label="Done"><svg class="i"><use href="#check"/></svg></div><span class="title">Bump the node image to 24</span><span class="person-unit" title="Bob"><div class="face small" style="background:var(--lilac)"><svg><use href="#f1"/></svg></div><span class="name">Bob</span></span></div><div class="two">The service's image is on node 24 and the build is green.</div><div class="tail"><div class="facts"><span class="fact">$0.01</span><span class="fact">45 s</span></div><span class="badge done"><span class="words">Done</span></span></div></div></div></section></div></div></div>
+  <div class="main wide" style="overflow:hidden"><div class="page board"><header class="topbar"><h1>Sent</h1><span class="bin press" title="The bin: 3 withdrawn tasks" aria-label="The bin: 3 withdrawn tasks"><svg class="i"><use href="#trash"/></svg><span class="count">3</span></span><p class="subtitle">What you asked of others.</p><div class="tools"><div class="views"><span class="view on" title="Large" aria-label="Large"><svg class="i"><use href="#v-large"/></svg></span><span class="view" title="Thumbnails" aria-label="Thumbnails"><svg class="i"><use href="#v-thumbs"/></svg></span><span class="view" title="List" aria-label="List"><svg class="i"><use href="#v-list"/></svg></span></div></div></header><div class="lanes wrap2" style="--n:3;overflow:hidden"><section class="lane"><div class="head" style="--status:var(--text-dim)"><span class="mark"></span>Waiting<span class="count">4</span></div><div class="cards"><div class="card large sticker press"><div class="one"><div class="state awaiting" role="img" title="Awaiting" aria-label="Awaiting"><svg class="i"><use href="#glass"/></svg></div><span class="title">Add a dark mode to the docs site</span><span class="person-unit" title="Bob"><div class="face small" style="background:var(--lilac)"><svg><use href="#f1"/></svg></div><span class="name">Bob</span></span></div><div class="two">Every page of the docs reads well in the dark.</div></div><div class="card large sticker press"><div class="one"><div class="state failed" role="img" title="Failed" aria-label="Failed"><svg class="i"><use href="#warn"/></svg></div><span class="title">Speed up the search page</span><span class="person-unit" title="Bob"><div class="face small" style="background:var(--lilac)"><svg><use href="#f1"/></svg></div><span class="name">Bob</span></span></div><div class="two">Bob's run failed: The tests cannot pass.</div><div class="tail"><div class="facts"><span class="fact">$0.12</span></div></div></div><div class="card large sticker press"><div class="one"><div class="state awaiting" role="img" title="Awaiting" aria-label="Awaiting"><svg class="i"><use href="#glass"/></svg></div><span class="title">Rewrite the importer in Go</span><span class="person-unit" title="Priya"><div class="face small" style="background:var(--yellow)"><svg><use href="#f2"/></svg></div><span class="name">Priya</span></span></div><div class="two">The importer is written in Go and reads every file the old one read.</div></div><div class="card large sticker press"><div class="one"><div class="state awaiting" role="img" title="Awaiting" aria-label="Awaiting"><svg class="i"><use href="#glass"/></svg></div><span class="title">Rebuild the search index</span><span class="person-unit" title="Mo"><div class="face small" style="background:var(--pink)"><svg><use href="#f3"/></svg></div><span class="name">Mo</span></span></div><div class="two">Mo's run was stopped</div><div class="tail"><div class="facts"></div></div></div></div></section><section class="lane"><div class="head" style="--status:var(--accent)"><span class="mark"></span>Running<span class="count">1</span></div><div class="cards"><div class="card large sticker press"><div class="one"><div class="state running" role="img" title="Running" aria-label="Running"><span class="dots"><b></b><b></b><b></b></span></div><span class="title">Make every route under /feed answer in 200 ms</span><span class="person-unit" title="Bob"><div class="face small" style="background:var(--lilac)"><svg><use href="#f1"/></svg></div><span class="name">Bob</span></span></div><div class="two">Every route under /feed answers in 200 ms at the 99th percentile.</div><div class="tail"><div class="facts"><span class="fact">$0.04</span><span class="fact"><time class="clock">00:52</time></span></div></div></div></div></section><section class="lane"><div class="head" style="--status:var(--success)"><span class="mark"></span>Done<span class="count">1</span></div><div class="cards"><div class="card large sticker press over"><div class="one"><div class="state done" role="img" title="Done" aria-label="Done"><svg class="i"><use href="#check"/></svg></div><span class="title">Bump the node image to 24</span><span class="person-unit" title="Bob"><div class="face small" style="background:var(--lilac)"><svg><use href="#f1"/></svg></div><span class="name">Bob</span></span></div><div class="two">The service's image is on node 24 and the build is green.</div><div class="tail"><div class="facts"><span class="fact">$0.01</span><span class="fact">45 s</span></div><span class="badge done"><span class="words">Done</span></span></div></div></div></section></div></div></div>
 </div>
 
 <!-- ───────────── 27 · Settings with a page area of 1300px or more (unit S11) ───────────── -->
@@ -942,6 +1002,7 @@ svg.i.fill{fill:currentColor}
 <div class="screen" style="width:1600px;height:720px">
   <nav class="rail" aria-label="Screens">
     <div class="rail-brand"><svg class="lt" aria-hidden="true"><use href="#r-spot"/></svg><svg class="dk" aria-hidden="true"><use href="#d-spot"/></svg>Spot</div>
+    <div class="tile send-task press" title="Send a task" aria-label="Send a task"><svg><use href="#spot-new"/></svg><span>Send a task</span></div>
     <div class="tile sticker press inbox" title="Inbox" aria-label="Inbox"><svg><use href="#r-inbox"/></svg><span>Inbox</span><span class="count" role="img" title="8 in the Inbox" aria-label="8 in the Inbox">8</span></div>
     <div class="tile sticker press" title="Dashboard" aria-label="Dashboard"><svg><use href="#r-dash"/></svg><span>Dashboard</span></div>
     <div class="tile sticker press" title="Sent" aria-label="Sent"><svg><use href="#r-sent"/></svg><span>Sent</span></div>
@@ -975,6 +1036,7 @@ svg.i.fill{fill:currentColor}
 <div class="screen">
   <nav class="rail" aria-label="Screens">
     <div class="rail-brand"><svg class="lt" aria-hidden="true"><use href="#r-spot"/></svg><svg class="dk" aria-hidden="true"><use href="#d-spot"/></svg>Spot</div>
+    <div class="tile send-task press" title="Send a task" aria-label="Send a task"><svg><use href="#spot-new"/></svg><span>Send a task</span></div>
     <div class="tile sticker inbox" title="Inbox" aria-label="Inbox"><svg><use href="#r-inbox"/></svg><span>Inbox</span><span class="count" role="img" title="8 in the Inbox" aria-label="8 in the Inbox">8</span></div>
     <div class="tile sticker" title="Dashboard" aria-label="Dashboard"><svg><use href="#r-dash"/></svg><span>Dashboard</span></div>
     <div class="tile sticker" title="Sent" aria-label="Sent"><svg><use href="#r-sent"/></svg><span>Sent</span></div>
@@ -995,6 +1057,7 @@ svg.i.fill{fill:currentColor}
 <div class="screen">
   <nav class="rail" aria-label="Screens">
     <div class="rail-brand"><svg class="lt" aria-hidden="true"><use href="#r-spot"/></svg><svg class="dk" aria-hidden="true"><use href="#d-spot"/></svg>Spot</div>
+    <div class="tile send-task press" title="Send a task" aria-label="Send a task"><svg><use href="#spot-new"/></svg><span>Send a task</span></div>
     <div class="tile sticker on inbox" title="Inbox" aria-label="Inbox"><svg><use href="#r-inbox"/></svg><span>Inbox</span><span class="count" role="img" title="3 in the Inbox" aria-label="3 in the Inbox">3</span></div>
     <div class="tile sticker" title="Dashboard" aria-label="Dashboard"><svg><use href="#r-dash"/></svg><span>Dashboard</span></div>
     <div class="tile sticker" title="Sent" aria-label="Sent"><svg><use href="#r-sent"/></svg><span>Sent</span></div>
@@ -1016,6 +1079,7 @@ svg.i.fill{fill:currentColor}
 <div class="screen">
   <nav class="rail" aria-label="Screens">
     <div class="rail-brand"><svg class="lt" aria-hidden="true"><use href="#r-spot"/></svg><svg class="dk" aria-hidden="true"><use href="#d-spot"/></svg>Spot</div>
+    <div class="tile send-task press" title="Send a task" aria-label="Send a task"><svg><use href="#spot-new"/></svg><span>Send a task</span></div>
     <div class="tile sticker on inbox" title="Inbox" aria-label="Inbox"><svg><use href="#r-inbox"/></svg><span>Inbox</span><span class="count" role="img" title="3 in the Inbox" aria-label="3 in the Inbox">3</span></div>
     <div class="tile sticker" title="Dashboard" aria-label="Dashboard"><svg><use href="#r-dash"/></svg><span>Dashboard</span></div>
     <div class="tile sticker" title="Sent" aria-label="Sent"><svg><use href="#r-sent"/></svg><span>Sent</span></div>
@@ -1038,6 +1102,7 @@ svg.i.fill{fill:currentColor}
 <div class="screen">
   <nav class="rail" aria-label="Screens">
     <div class="rail-brand"><svg class="lt" aria-hidden="true"><use href="#r-spot"/></svg><svg class="dk" aria-hidden="true"><use href="#d-spot"/></svg>Spot</div>
+    <div class="tile send-task press" title="Send a task" aria-label="Send a task"><svg><use href="#spot-new"/></svg><span>Send a task</span></div>
     <div class="tile sticker inbox" title="Inbox" aria-label="Inbox"><svg><use href="#r-inbox"/></svg><span>Inbox</span><span class="count" role="img" title="8 in the Inbox" aria-label="8 in the Inbox">8</span></div>
     <div class="tile sticker on" title="Dashboard" aria-label="Dashboard"><svg><use href="#r-dash"/></svg><span>Dashboard</span></div>
     <div class="tile sticker" title="Sent" aria-label="Sent"><svg><use href="#r-sent"/></svg><span>Sent</span></div>
@@ -1055,13 +1120,16 @@ svg.i.fill{fill:currentColor}
       <div class="sq stop sticker press" title="Stop run" aria-label="Stop run"><svg class="i fill"><use href="#stop"/></svg></div>
     </div>
     <div class="cols">
-      <div class="log well">
-        <div>I'll write the migration and push a branch for it.</div>
-        <div class="tool">Write  migrations/0042_orders.sql</div>
-        <div class="tool">Bash  pnpm db:migrate --dry-run</div>
-        <div>The migration runs up and down. Pushing the branch now.</div>
-        <div class="note">Refused: Bash git push</div>
-        <div class="ask refused"><svg class="i"><use href="#key"/></svg><ul><li><b>Bash</b> <code>git push -u origin orders-migration</code></li></ul><div class="round go sticker press" title="Allow permission" aria-label="Allow permission"><svg class="i"><use href="#check"/></svg></div><div class="round no sticker press" title="Refuse permission" aria-label="Refuse permission"><svg class="i"><use href="#x"/></svg></div></div>
+      <div class="thread">
+        <div class="log well">
+          <div>I'll write the migration and push a branch for it.</div>
+          <div class="tool">Write  migrations/0042_orders.sql</div>
+          <div class="tool">Bash  pnpm db:migrate --dry-run</div>
+          <div>The migration runs up and down. Pushing the branch now.</div>
+          <div class="note">Refused: Bash git push</div>
+          <div class="ask refused"><svg class="i"><use href="#key"/></svg><ul><li><b>Bash</b> <code>git push -u origin orders-migration</code></li></ul><div class="round go sticker press" title="Allow permission" aria-label="Allow permission"><svg class="i"><use href="#check"/></svg></div><div class="round no sticker press" title="Refuse permission" aria-label="Refuse permission"><svg class="i"><use href="#x"/></svg></div></div>
+        </div>
+        <div class="say"><div class="field well">Say something to the agent</div><div class="round go sticker press" title="Send message" aria-label="Send message"><svg class="i"><use href="#up"/></svg></div></div>
       </div>
       <div class="side">
         <div class="slot"><div class="cap">The Definition of Done</div>The migration runs up and down, and a pull request is open.
@@ -1070,7 +1138,6 @@ svg.i.fill{fill:currentColor}
         <div class="slot"><div class="cap">Prompt</div>Write the migration for the orders table: add the status column and back-fill it.</div>
       </div>
     </div>
-    <div class="say"><div class="field well">Say something to the agent</div><div class="round go sticker press" title="Send message" aria-label="Send message"><svg class="i"><use href="#up"/></svg></div></div>
   </div>
 </div>
 
@@ -1079,6 +1146,7 @@ svg.i.fill{fill:currentColor}
 <div class="screen">
   <nav class="rail" aria-label="Screens">
     <div class="rail-brand"><svg class="lt" aria-hidden="true"><use href="#r-spot"/></svg><svg class="dk" aria-hidden="true"><use href="#d-spot"/></svg>Spot</div>
+    <div class="tile send-task press" title="Send a task" aria-label="Send a task"><svg><use href="#spot-new"/></svg><span>Send a task</span></div>
     <div class="tile sticker inbox" title="Inbox" aria-label="Inbox"><svg><use href="#r-inbox"/></svg><span>Inbox</span><span class="count" role="img" title="8 in the Inbox" aria-label="8 in the Inbox">8</span></div>
     <div class="tile sticker on" title="Dashboard" aria-label="Dashboard"><svg><use href="#r-dash"/></svg><span>Dashboard</span></div>
     <div class="tile sticker" title="Sent" aria-label="Sent"><svg><use href="#r-sent"/></svg><span>Sent</span></div>
@@ -1096,11 +1164,14 @@ svg.i.fill{fill:currentColor}
       <div class="sq stop sticker press" title="Stop run" aria-label="Stop run"><svg class="i fill"><use href="#stop"/></svg></div>
     </div>
     <div class="cols">
-      <div class="log well">
-        <div>Every flag has its new name, and the docs page lists them.</div>
-        <div class="tool">Bash  gh pr create --fill</div>
-        <div>The pull request is open: github.com/shop/billing/pull/212</div>
-        <div class="note">Waiting for an artifact: a merged pull request.</div>
+      <div class="thread">
+        <div class="log well">
+          <div>Every flag has its new name, and the docs page lists them.</div>
+          <div class="tool">Bash  gh pr create --fill</div>
+          <div>The pull request is open: github.com/shop/billing/pull/212</div>
+          <div class="note">Waiting for an artifact: a merged pull request.</div>
+        </div>
+        <div class="say"><div class="field well">Say something to the agent</div><div class="round go sticker press" title="Send message" aria-label="Send message"><svg class="i"><use href="#up"/></svg></div></div>
       </div>
       <div class="side">
         <div class="slot"><div class="cap">The Definition of Done</div>No flag has its old name; the pull request is merged and the docs page is linked.
@@ -1111,7 +1182,6 @@ svg.i.fill{fill:currentColor}
         <div class="slot"><div class="cap">Prompt</div>Rename the billing flags to the names in the new spec.</div>
       </div>
     </div>
-    <div class="say"><div class="field well">Say something to the agent</div><div class="round go sticker press" title="Send message" aria-label="Send message"><svg class="i"><use href="#up"/></svg></div></div>
   </div>
 </div>
 
@@ -1120,6 +1190,7 @@ svg.i.fill{fill:currentColor}
 <div class="screen">
   <nav class="rail" aria-label="Screens">
     <div class="rail-brand"><svg class="lt" aria-hidden="true"><use href="#r-spot"/></svg><svg class="dk" aria-hidden="true"><use href="#d-spot"/></svg>Spot</div>
+    <div class="tile send-task press" title="Send a task" aria-label="Send a task"><svg><use href="#spot-new"/></svg><span>Send a task</span></div>
     <div class="tile sticker on inbox" title="Inbox" aria-label="Inbox"><svg><use href="#r-inbox"/></svg><span>Inbox</span><span class="count" role="img" title="3 in the Inbox" aria-label="3 in the Inbox">3</span></div>
     <div class="tile sticker" title="Dashboard" aria-label="Dashboard"><svg><use href="#r-dash"/></svg><span>Dashboard</span></div>
     <div class="tile sticker" title="Sent" aria-label="Sent"><svg><use href="#r-sent"/></svg><span>Sent</span></div>
@@ -1154,12 +1225,13 @@ svg.i.fill{fill:currentColor}
 <div class="screen" style="width:1360px">
   <nav class="rail" aria-label="Screens">
     <div class="rail-brand"><svg class="lt" aria-hidden="true"><use href="#r-spot"/></svg><svg class="dk" aria-hidden="true"><use href="#d-spot"/></svg>Spot</div>
+    <div class="tile send-task press" title="Send a task" aria-label="Send a task"><svg><use href="#spot-new"/></svg><span>Send a task</span></div>
     <div class="tile sticker inbox" title="Inbox" aria-label="Inbox"><svg><use href="#r-inbox"/></svg><span>Inbox</span><span class="count" role="img" title="8 in the Inbox" aria-label="8 in the Inbox">8</span></div>
     <div class="tile sticker" title="Dashboard" aria-label="Dashboard"><svg><use href="#r-dash"/></svg><span>Dashboard</span></div>
     <div class="tile sticker on" title="Sent" aria-label="Sent"><svg><use href="#r-sent"/></svg><span>Sent</span></div>
     <div class="tile sticker quiet" title="Settings" aria-label="Settings"><svg><use href="#r-set"/></svg><span>Settings</span></div>
   </nav>
-  <div class="main wide"><div class="page board"><header class="topbar"><h1>Sent</h1><p class="subtitle">Track the tasks you’ve sent to your team.</p><div class="tools"><div class="views"><span class="view on" title="Large" aria-label="Large"><svg class="i"><use href="#v-large"/></svg></span><span class="view" title="Thumbnails" aria-label="Thumbnails"><svg class="i"><use href="#v-thumbs"/></svg></span><span class="view" title="List" aria-label="List"><svg class="i"><use href="#v-list"/></svg></span></div><span class="send sticker press"><svg class="i"><use href="#plus"/></svg>Send a task</span></div></header><div class="lanes" style="--n:3"><section class="lane"><div class="head" style="--status:var(--text-dim)"><span class="mark"></span>Waiting<span class="count">1</span></div><div class="cards"><div class="card large sticker press"><div class="one"><div class="state awaiting" role="img" title="Awaiting" aria-label="Awaiting"><svg class="i"><use href="#glass"/></svg></div><span class="title">Rewrite the importer in Go</span><div class="face small" style="background:var(--yellow)"><svg><use href="#f2"/></svg></div></div><div class="two">The importer is written in Go and reads every file the old one read.</div><div class="facts"><span class="fact">6 min</span></div></div></div></section><section class="lane"><div class="head" style="--status:var(--accent)"><span class="mark"></span>Running<span class="count">1</span></div><div class="cards"><div class="card large sticker press"><div class="one"><div class="state running" role="img" title="Running" aria-label="Running"><span class="dots"><b></b><b></b><b></b></span></div><span class="title">Make every route under /feed answer in 200 ms</span><div class="face small" style="background:var(--lilac)"><svg><use href="#f1"/></svg></div></div><div class="two">Every route under /feed answers in 200 ms at the 95th percentile.</div><div class="facts"><span class="fact">$0.12</span><span class="fact"><time class="clock">02:41</time></span></div></div></div></section><section class="lane"><div class="head" style="--status:var(--success)"><span class="mark"></span>Done<span class="count">2</span></div><div class="cards"><div class="card large sticker press"><div class="one"><div class="state failed" role="img" title="Failed" aria-label="Failed"><svg class="i"><use href="#warn"/></svg></div><span class="title">Speed up the search page</span><div class="face small" style="background:var(--lilac)"><svg><use href="#f1"/></svg></div></div><div class="two">Bob's run failed: The tests cannot pass.</div><div class="facts"><span class="fact">$0.40</span><span class="fact">1 h</span></div></div><div class="card large sticker press over"><div class="one"><div class="state done" role="img" title="Done" aria-label="Done"><svg class="i"><use href="#check"/></svg></div><span class="title">Bump the node image to 24</span><div class="face small" style="background:var(--lilac)"><svg><use href="#f1"/></svg></div></div><div class="two">The image is on node 24 and the build is green.</div><div class="facts"><span class="fact">$0.18</span><span class="fact">2 h</span></div></div></div></section></div></div></div>
+  <div class="main wide"><div class="page board"><header class="topbar"><h1>Sent</h1><span class="bin press" title="The bin: 3 withdrawn tasks" aria-label="The bin: 3 withdrawn tasks"><svg class="i"><use href="#trash"/></svg><span class="count">3</span></span><p class="subtitle">What you asked of others.</p><div class="tools"><div class="views"><span class="view on" title="Large" aria-label="Large"><svg class="i"><use href="#v-large"/></svg></span><span class="view" title="Thumbnails" aria-label="Thumbnails"><svg class="i"><use href="#v-thumbs"/></svg></span><span class="view" title="List" aria-label="List"><svg class="i"><use href="#v-list"/></svg></span></div></div></header><div class="lanes" style="--n:3"><section class="lane"><div class="head" style="--status:var(--text-dim)"><span class="mark"></span>Waiting<span class="count">1</span></div><div class="cards"><div class="card large sticker press"><div class="one"><div class="state awaiting" role="img" title="Awaiting" aria-label="Awaiting"><svg class="i"><use href="#glass"/></svg></div><span class="title">Rewrite the importer in Go</span><div class="face small" style="background:var(--yellow)"><svg><use href="#f2"/></svg></div></div><div class="two">The importer is written in Go and reads every file the old one read.</div><div class="facts"><span class="fact">6 min</span></div></div></div></section><section class="lane"><div class="head" style="--status:var(--accent)"><span class="mark"></span>Running<span class="count">1</span></div><div class="cards"><div class="card large sticker press"><div class="one"><div class="state running" role="img" title="Running" aria-label="Running"><span class="dots"><b></b><b></b><b></b></span></div><span class="title">Make every route under /feed answer in 200 ms</span><div class="face small" style="background:var(--lilac)"><svg><use href="#f1"/></svg></div></div><div class="two">Every route under /feed answers in 200 ms at the 95th percentile.</div><div class="facts"><span class="fact">$0.12</span><span class="fact"><time class="clock">02:41</time></span></div></div></div></section><section class="lane"><div class="head" style="--status:var(--success)"><span class="mark"></span>Done<span class="count">2</span></div><div class="cards"><div class="card large sticker press"><div class="one"><div class="state failed" role="img" title="Failed" aria-label="Failed"><svg class="i"><use href="#warn"/></svg></div><span class="title">Speed up the search page</span><div class="face small" style="background:var(--lilac)"><svg><use href="#f1"/></svg></div></div><div class="two">Bob's run failed: The tests cannot pass.</div><div class="facts"><span class="fact">$0.40</span><span class="fact">1 h</span></div></div><div class="card large sticker press over"><div class="one"><div class="state done" role="img" title="Done" aria-label="Done"><svg class="i"><use href="#check"/></svg></div><span class="title">Bump the node image to 24</span><div class="face small" style="background:var(--lilac)"><svg><use href="#f1"/></svg></div></div><div class="two">The image is on node 24 and the build is green.</div><div class="facts"><span class="fact">$0.18</span><span class="fact">2 h</span></div></div></div></section></div></div></div>
   <div class="shade"></div>
   <div class="box sticker">
     <div class="top"><p class="slip bad reason">Which queue? We have two.</p><div class="who"><div class="face" style="background:var(--pink)"><svg><use href="#f3"/></svg></div>Keymaster99</div></div>
@@ -1176,12 +1248,13 @@ svg.i.fill{fill:currentColor}
 <div class="screen" style="width:1360px">
   <nav class="rail" aria-label="Screens">
     <div class="rail-brand"><svg class="lt" aria-hidden="true"><use href="#r-spot"/></svg><svg class="dk" aria-hidden="true"><use href="#d-spot"/></svg>Spot</div>
+    <div class="tile send-task press" title="Send a task" aria-label="Send a task"><svg><use href="#spot-new"/></svg><span>Send a task</span></div>
     <div class="tile sticker inbox" title="Inbox" aria-label="Inbox"><svg><use href="#r-inbox"/></svg><span>Inbox</span><span class="count" role="img" title="8 in the Inbox" aria-label="8 in the Inbox">8</span></div>
     <div class="tile sticker" title="Dashboard" aria-label="Dashboard"><svg><use href="#r-dash"/></svg><span>Dashboard</span></div>
     <div class="tile sticker on" title="Sent" aria-label="Sent"><svg><use href="#r-sent"/></svg><span>Sent</span></div>
     <div class="tile sticker quiet" title="Settings" aria-label="Settings"><svg><use href="#r-set"/></svg><span>Settings</span></div>
   </nav>
-  <div class="main wide"><div class="page board"><header class="topbar"><h1>Sent</h1><p class="subtitle">Track the tasks you’ve sent to your team.</p><div class="tools"><div class="views"><span class="view on" title="Large" aria-label="Large"><svg class="i"><use href="#v-large"/></svg></span><span class="view" title="Thumbnails" aria-label="Thumbnails"><svg class="i"><use href="#v-thumbs"/></svg></span><span class="view" title="List" aria-label="List"><svg class="i"><use href="#v-list"/></svg></span></div><span class="send sticker press"><svg class="i"><use href="#plus"/></svg>Send a task</span></div></header><div class="lanes" style="--n:3"><section class="lane"><div class="head" style="--status:var(--text-dim)"><span class="mark"></span>Waiting<span class="count">1</span></div><div class="cards"><div class="card large sticker press"><div class="one"><div class="state awaiting" role="img" title="Awaiting" aria-label="Awaiting"><svg class="i"><use href="#glass"/></svg></div><span class="title">Rewrite the importer in Go</span><div class="face small" style="background:var(--yellow)"><svg><use href="#f2"/></svg></div></div><div class="two">The importer is written in Go and reads every file the old one read.</div><div class="facts"><span class="fact">6 min</span></div></div></div></section><section class="lane"><div class="head" style="--status:var(--accent)"><span class="mark"></span>Running<span class="count">1</span></div><div class="cards"><div class="card large sticker press"><div class="one"><div class="state running" role="img" title="Running" aria-label="Running"><span class="dots"><b></b><b></b><b></b></span></div><span class="title">Make every route under /feed answer in 200 ms</span><div class="face small" style="background:var(--lilac)"><svg><use href="#f1"/></svg></div></div><div class="two">Every route under /feed answers in 200 ms at the 95th percentile.</div><div class="facts"><span class="fact">$0.12</span><span class="fact"><time class="clock">12:05</time></span></div></div></div></section><section class="lane"><div class="head" style="--status:var(--success)"><span class="mark"></span>Done<span class="count">2</span></div><div class="cards"><div class="card large sticker press"><div class="one"><div class="state failed" role="img" title="Failed" aria-label="Failed"><svg class="i"><use href="#warn"/></svg></div><span class="title">Speed up the search page</span><div class="face small" style="background:var(--lilac)"><svg><use href="#f1"/></svg></div></div><div class="two">Bob's run failed: The tests cannot pass.</div><div class="facts"><span class="fact">$0.40</span><span class="fact">1 h</span></div></div><div class="card large sticker press over"><div class="one"><div class="state done" role="img" title="Done" aria-label="Done"><svg class="i"><use href="#check"/></svg></div><span class="title">Bump the node image to 24</span><div class="face small" style="background:var(--lilac)"><svg><use href="#f1"/></svg></div></div><div class="two">The image is on node 24 and the build is green.</div><div class="facts"><span class="fact">$0.18</span><span class="fact">2 h</span></div></div></div></section></div></div></div>
+  <div class="main wide"><div class="page board"><header class="topbar"><h1>Sent</h1><span class="bin press" title="The bin: 3 withdrawn tasks" aria-label="The bin: 3 withdrawn tasks"><svg class="i"><use href="#trash"/></svg><span class="count">3</span></span><p class="subtitle">What you asked of others.</p><div class="tools"><div class="views"><span class="view on" title="Large" aria-label="Large"><svg class="i"><use href="#v-large"/></svg></span><span class="view" title="Thumbnails" aria-label="Thumbnails"><svg class="i"><use href="#v-thumbs"/></svg></span><span class="view" title="List" aria-label="List"><svg class="i"><use href="#v-list"/></svg></span></div></div></header><div class="lanes" style="--n:3"><section class="lane"><div class="head" style="--status:var(--text-dim)"><span class="mark"></span>Waiting<span class="count">1</span></div><div class="cards"><div class="card large sticker press"><div class="one"><div class="state awaiting" role="img" title="Awaiting" aria-label="Awaiting"><svg class="i"><use href="#glass"/></svg></div><span class="title">Rewrite the importer in Go</span><div class="face small" style="background:var(--yellow)"><svg><use href="#f2"/></svg></div></div><div class="two">The importer is written in Go and reads every file the old one read.</div><div class="facts"><span class="fact">6 min</span></div></div></div></section><section class="lane"><div class="head" style="--status:var(--accent)"><span class="mark"></span>Running<span class="count">1</span></div><div class="cards"><div class="card large sticker press"><div class="one"><div class="state running" role="img" title="Running" aria-label="Running"><span class="dots"><b></b><b></b><b></b></span></div><span class="title">Make every route under /feed answer in 200 ms</span><div class="face small" style="background:var(--lilac)"><svg><use href="#f1"/></svg></div></div><div class="two">Every route under /feed answers in 200 ms at the 95th percentile.</div><div class="facts"><span class="fact">$0.12</span><span class="fact"><time class="clock">12:05</time></span></div></div></div></section><section class="lane"><div class="head" style="--status:var(--success)"><span class="mark"></span>Done<span class="count">2</span></div><div class="cards"><div class="card large sticker press"><div class="one"><div class="state failed" role="img" title="Failed" aria-label="Failed"><svg class="i"><use href="#warn"/></svg></div><span class="title">Speed up the search page</span><div class="face small" style="background:var(--lilac)"><svg><use href="#f1"/></svg></div></div><div class="two">Bob's run failed: The tests cannot pass.</div><div class="facts"><span class="fact">$0.40</span><span class="fact">1 h</span></div></div><div class="card large sticker press over"><div class="one"><div class="state done" role="img" title="Done" aria-label="Done"><svg class="i"><use href="#check"/></svg></div><span class="title">Bump the node image to 24</span><div class="face small" style="background:var(--lilac)"><svg><use href="#f1"/></svg></div></div><div class="two">The image is on node 24 and the build is green.</div><div class="facts"><span class="fact">$0.18</span><span class="fact">2 h</span></div></div></div></section></div></div></div>
   <div class="shade"></div>
   <div class="box sticker">
     <div class="top"><h2>Add the health endpoint</h2><span class="from">to</span><div class="who"><div class="face" style="background:var(--lilac)"><svg><use href="#f1"/></svg></div>BobBobber</div></div>
@@ -1197,6 +1270,7 @@ svg.i.fill{fill:currentColor}
 <div class="screen">
   <nav class="rail" aria-label="Screens">
     <div class="rail-brand"><svg class="lt" aria-hidden="true"><use href="#r-spot"/></svg><svg class="dk" aria-hidden="true"><use href="#d-spot"/></svg>Spot</div>
+    <div class="tile send-task press" title="Send a task" aria-label="Send a task"><svg><use href="#spot-new"/></svg><span>Send a task</span></div>
     <div class="tile sticker press inbox" title="Inbox" aria-label="Inbox"><svg><use href="#r-inbox"/></svg><span>Inbox</span><span class="count" role="img" title="8 in the Inbox" aria-label="8 in the Inbox">8</span></div>
     <div class="tile sticker press" title="Dashboard" aria-label="Dashboard"><svg><use href="#r-dash"/></svg><span>Dashboard</span></div>
     <div class="tile sticker press" title="Sent" aria-label="Sent"><svg><use href="#r-sent"/></svg><span>Sent</span></div>
@@ -1221,6 +1295,7 @@ svg.i.fill{fill:currentColor}
 <div class="screen">
   <nav class="rail" aria-label="Screens">
     <div class="rail-brand"><svg class="lt" aria-hidden="true"><use href="#r-spot"/></svg><svg class="dk" aria-hidden="true"><use href="#d-spot"/></svg>Spot</div>
+    <div class="tile send-task press" title="Send a task" aria-label="Send a task"><svg><use href="#spot-new"/></svg><span>Send a task</span></div>
     <div class="tile sticker press inbox" title="Inbox" aria-label="Inbox"><svg><use href="#r-inbox"/></svg><span>Inbox</span><span class="count" role="img" title="8 in the Inbox" aria-label="8 in the Inbox">8</span></div>
     <div class="tile sticker press on" title="Dashboard" aria-label="Dashboard"><svg><use href="#r-dash"/></svg><span>Dashboard</span></div>
     <div class="tile sticker press" title="Sent" aria-label="Sent"><svg><use href="#r-sent"/></svg><span>Sent</span></div>
@@ -1238,12 +1313,14 @@ svg.i.fill{fill:currentColor}
       <span class="sender"><div class="face small" style="background:var(--pink)"><svg><use href="#f3"/></svg></div><span class="name">Mo</span></span>
     </div>
     <div class="cols">
-      <div class="log well">
-        <div>I'll read the pull requests merged since 3.0 and group them.</div>
-        <div class="tool">Bash  gh pr list --state merged --search "merged:>2026-10-01"</div>
-        <div class="tool">Write  release-notes.md</div>
-        <div>The notes are written: 9 features and 14 fixes. The upgrade guide is not mine to write.</div>
-        <div class="note">Handed back: release-notes.md.</div>
+      <div class="thread">
+        <div class="log well">
+          <div>I'll read the pull requests merged since 3.0 and group them.</div>
+          <div class="tool">Bash  gh pr list --state merged --search "merged:>2026-10-01"</div>
+          <div class="tool">Write  release-notes.md</div>
+          <div>The notes are written: 9 features and 14 fixes. The upgrade guide is not mine to write.</div>
+          <div class="note">Handed back: release-notes.md.</div>
+        </div>
       </div>
       <div class="side">
         <div class="slot"><div class="cap">The Definition of Done</div>The release notes for 3.1 are handed back as a file.
@@ -1261,12 +1338,13 @@ svg.i.fill{fill:currentColor}
 <div class="screen" style="width:1360px;height:880px">
   <nav class="rail" aria-label="Screens">
     <div class="rail-brand"><svg class="lt" aria-hidden="true"><use href="#r-spot"/></svg><svg class="dk" aria-hidden="true"><use href="#d-spot"/></svg>Spot</div>
+    <div class="tile send-task press" title="Send a task" aria-label="Send a task"><svg><use href="#spot-new"/></svg><span>Send a task</span></div>
     <div class="tile sticker press inbox" title="Inbox" aria-label="Inbox"><svg><use href="#r-inbox"/></svg><span>Inbox</span><span class="count" role="img" title="8 in the Inbox" aria-label="8 in the Inbox">8</span></div>
     <div class="tile sticker press" title="Dashboard" aria-label="Dashboard"><svg><use href="#r-dash"/></svg><span>Dashboard</span></div>
     <div class="tile sticker press on" title="Sent" aria-label="Sent"><svg><use href="#r-sent"/></svg><span>Sent</span></div>
     <div class="tile sticker press quiet" title="Settings" aria-label="Settings"><svg><use href="#r-set"/></svg><span>Settings</span></div>
   </nav>
-  <div class="main wide"><div class="page board"><header class="topbar"><h1>Sent</h1><p class="subtitle">Track the tasks you’ve sent to your team.</p><div class="tools"><div class="views"><span class="view on" title="Large" aria-label="Large"><svg class="i"><use href="#v-large"/></svg></span><span class="view" title="Thumbnails" aria-label="Thumbnails"><svg class="i"><use href="#v-thumbs"/></svg></span><span class="view" title="List" aria-label="List"><svg class="i"><use href="#v-list"/></svg></span></div><span class="send sticker press"><svg class="i"><use href="#plus"/></svg>Send a task</span></div></header><div class="lanes" style="--n:3"><section class="lane"><div class="head" style="--status:var(--text-dim)">Waiting</div><div class="none">No tasks</div></section><section class="lane"><div class="head" style="--status:var(--accent)">Running</div><div class="none">No tasks</div></section><section class="lane"><div class="head" style="--status:var(--success)"><span class="mark"></span>Done<span class="count">1</span></div><div class="cards"><div class="card large sticker press"><div class="one"><div class="state failed" role="img" title="Failed" aria-label="Failed"><svg class="i"><use href="#warn"/></svg></div><span class="title">Speed up the search page</span><div class="face small" style="background:var(--lilac)"><svg><use href="#f1"/></svg></div></div><div class="two">Bob's run failed: The tests cannot pass: the index is rebuilt on every request.</div><div class="facts"><span class="fact">$0.40</span><span class="fact">1 h</span></div></div></div></section></div></div></div>
+  <div class="main wide"><div class="page board"><header class="topbar"><h1>Sent</h1><span class="bin press" title="The bin: 3 withdrawn tasks" aria-label="The bin: 3 withdrawn tasks"><svg class="i"><use href="#trash"/></svg><span class="count">3</span></span><p class="subtitle">What you asked of others.</p><div class="tools"><div class="views"><span class="view on" title="Large" aria-label="Large"><svg class="i"><use href="#v-large"/></svg></span><span class="view" title="Thumbnails" aria-label="Thumbnails"><svg class="i"><use href="#v-thumbs"/></svg></span><span class="view" title="List" aria-label="List"><svg class="i"><use href="#v-list"/></svg></span></div></div></header><div class="lanes" style="--n:3"><section class="lane"><div class="head" style="--status:var(--text-dim)">Waiting</div><div class="none">No tasks</div></section><section class="lane"><div class="head" style="--status:var(--accent)">Running</div><div class="none">No tasks</div></section><section class="lane"><div class="head" style="--status:var(--success)"><span class="mark"></span>Done<span class="count">1</span></div><div class="cards"><div class="card large sticker press"><div class="one"><div class="state failed" role="img" title="Failed" aria-label="Failed"><svg class="i"><use href="#warn"/></svg></div><span class="title">Speed up the search page</span><div class="face small" style="background:var(--lilac)"><svg><use href="#f1"/></svg></div></div><div class="two">Bob's run failed: The tests cannot pass: the index is rebuilt on every request.</div><div class="facts"><span class="fact">$0.40</span><span class="fact">1 h</span></div></div></div></section></div></div></div>
   <div class="shade"></div>
   <div class="box sticker">
     <div class="top"><h2>Speed up the search page</h2><div class="whom"><span class="from">to</span><div class="who"><div class="face" style="background:var(--lilac)"><svg><use href="#f1"/></svg></div>Bob</div></div></div>
@@ -1283,6 +1361,7 @@ svg.i.fill{fill:currentColor}
 <div class="screen">
   <nav class="rail" aria-label="Screens">
     <div class="rail-brand"><svg class="lt" aria-hidden="true"><use href="#r-spot"/></svg><svg class="dk" aria-hidden="true"><use href="#d-spot"/></svg>Spot</div>
+    <div class="tile send-task press" title="Send a task" aria-label="Send a task"><svg><use href="#spot-new"/></svg><span>Send a task</span></div>
     <div class="tile sticker press inbox" title="Inbox" aria-label="Inbox"><svg><use href="#r-inbox"/></svg><span>Inbox</span><span class="count" role="img" title="8 in the Inbox" aria-label="8 in the Inbox">8</span></div>
     <div class="tile sticker press on" title="Dashboard" aria-label="Dashboard"><svg><use href="#r-dash"/></svg><span>Dashboard</span></div>
     <div class="tile sticker press" title="Sent" aria-label="Sent"><svg><use href="#r-sent"/></svg><span>Sent</span></div>
@@ -1300,11 +1379,14 @@ svg.i.fill{fill:currentColor}
       <div class="sq stop sticker press" title="Stop run" aria-label="Stop run"><svg class="i fill"><use href="#stop"/></svg></div>
     </div>
     <div class="cols">
-      <div class="log well">
-        <div>Every flag has its new name, and the docs page lists them.</div>
-        <div class="tool">Bash  gh pr create --fill</div>
-        <div>The pull request is open: github.com/shop/billing/pull/212</div>
-        <div class="note">Waiting for an artifact: a merged pull request.</div>
+      <div class="thread">
+        <div class="log well">
+          <div>Every flag has its new name, and the docs page lists them.</div>
+          <div class="tool">Bash  gh pr create --fill</div>
+          <div>The pull request is open: github.com/shop/billing/pull/212</div>
+          <div class="note">Waiting for an artifact: a merged pull request.</div>
+        </div>
+        <div class="say"><div class="field well">Say something to the agent</div><div class="round go sticker press" title="Send message" aria-label="Send message"><svg class="i"><use href="#up"/></svg></div></div>
       </div>
       <div class="side">
         <div class="slot"><div class="cap">The Definition of Done</div>No flag has its old name; the pull request is merged and the docs page is linked.
@@ -1315,7 +1397,6 @@ svg.i.fill{fill:currentColor}
         <div class="slot"><div class="cap">Prompt</div>Rename the billing flags to the names in the new spec.</div>
       </div>
     </div>
-    <div class="say"><div class="field well">Say something to the agent</div><div class="round go sticker press" title="Send message" aria-label="Send message"><svg class="i"><use href="#up"/></svg></div></div>
   </div>
 </div>
 
@@ -1324,6 +1405,7 @@ svg.i.fill{fill:currentColor}
 <div class="screen">
   <nav class="rail" aria-label="Screens">
     <div class="rail-brand"><svg class="lt" aria-hidden="true"><use href="#r-spot"/></svg><svg class="dk" aria-hidden="true"><use href="#d-spot"/></svg>Spot</div>
+    <div class="tile send-task press" title="Send a task" aria-label="Send a task"><svg><use href="#spot-new"/></svg><span>Send a task</span></div>
     <div class="tile sticker press inbox" title="Inbox" aria-label="Inbox"><svg><use href="#r-inbox"/></svg><span>Inbox</span><span class="count" role="img" title="8 in the Inbox" aria-label="8 in the Inbox">8</span></div>
     <div class="tile sticker press on" title="Dashboard" aria-label="Dashboard"><svg><use href="#r-dash"/></svg><span>Dashboard</span></div>
     <div class="tile sticker press" title="Sent" aria-label="Sent"><svg><use href="#r-sent"/></svg><span>Sent</span></div>
@@ -1337,6 +1419,7 @@ svg.i.fill{fill:currentColor}
 <div class="screen">
   <nav class="rail" aria-label="Screens">
     <div class="rail-brand"><svg class="lt" aria-hidden="true"><use href="#r-spot"/></svg><svg class="dk" aria-hidden="true"><use href="#d-spot"/></svg>Spot</div>
+    <div class="tile send-task press" title="Send a task" aria-label="Send a task"><svg><use href="#spot-new"/></svg><span>Send a task</span></div>
     <div class="tile sticker press inbox on" title="Inbox" aria-label="Inbox"><svg><use href="#r-inbox"/></svg><span>Inbox</span><span class="count" role="img" title="3 in the Inbox" aria-label="3 in the Inbox">3</span></div>
     <div class="tile sticker press" title="Dashboard" aria-label="Dashboard"><svg><use href="#r-dash"/></svg><span>Dashboard</span></div>
     <div class="tile sticker press" title="Sent" aria-label="Sent"><svg><use href="#r-sent"/></svg><span>Sent</span></div>
@@ -1351,6 +1434,7 @@ svg.i.fill{fill:currentColor}
 <div class="screen">
   <nav class="rail" aria-label="Screens">
     <div class="rail-brand"><svg class="lt" aria-hidden="true"><use href="#r-spot"/></svg><svg class="dk" aria-hidden="true"><use href="#d-spot"/></svg>Spot</div>
+    <div class="tile send-task press" title="Send a task" aria-label="Send a task"><svg><use href="#spot-new"/></svg><span>Send a task</span></div>
     <div class="tile sticker press inbox on" title="Inbox" aria-label="Inbox"><svg><use href="#r-inbox"/></svg><span>Inbox</span><span class="count" role="img" title="3 in the Inbox" aria-label="3 in the Inbox">3</span></div>
     <div class="tile sticker press" title="Dashboard" aria-label="Dashboard"><svg><use href="#r-dash"/></svg><span>Dashboard</span></div>
     <div class="tile sticker press" title="Sent" aria-label="Sent"><svg><use href="#r-sent"/></svg><span>Sent</span></div>
@@ -1378,12 +1462,13 @@ svg.i.fill{fill:currentColor}
 <div class="screen">
   <nav class="rail" aria-label="Screens">
     <div class="rail-brand"><svg class="lt" aria-hidden="true"><use href="#r-spot"/></svg><svg class="dk" aria-hidden="true"><use href="#d-spot"/></svg>Spot</div>
+    <div class="tile send-task press" title="Send a task" aria-label="Send a task"><svg><use href="#spot-new"/></svg><span>Send a task</span></div>
     <div class="tile sticker press inbox" title="Inbox" aria-label="Inbox"><svg><use href="#r-inbox"/></svg><span>Inbox</span><span class="count" role="img" title="8 in the Inbox" aria-label="8 in the Inbox">8</span></div>
     <div class="tile sticker press" title="Dashboard" aria-label="Dashboard"><svg><use href="#r-dash"/></svg><span>Dashboard</span></div>
     <div class="tile sticker press on" title="Sent" aria-label="Sent"><svg><use href="#r-sent"/></svg><span>Sent</span></div>
     <div class="tile sticker press quiet" title="Settings" aria-label="Settings"><svg><use href="#r-set"/></svg><span>Settings</span></div>
   </nav>
-  <div class="main wide"><div class="page board"><header class="topbar"><h1>Sent</h1><p class="subtitle">Track the tasks you’ve sent to your team.</p><div class="tools"><div class="views"><span class="view on" title="Large" aria-label="Large"><svg class="i"><use href="#v-large"/></svg></span><span class="view" title="Thumbnails" aria-label="Thumbnails"><svg class="i"><use href="#v-thumbs"/></svg></span><span class="view" title="List" aria-label="List"><svg class="i"><use href="#v-list"/></svg></span></div><span class="send sticker press"><svg class="i"><use href="#plus"/></svg>Send a task</span></div></header><div class="lanes" style="--n:3;flex:none;height:390px"><section class="lane"><div class="head" style="--status:var(--text-dim)"><span class="mark"></span>Waiting<span class="count">2</span></div><div class="cards"><div class="card large sticker press"><div class="one"><div class="state awaiting" role="img" title="Awaiting" aria-label="Awaiting"><svg class="i"><use href="#glass"/></svg></div><span class="title">Rewrite the importer in Go</span><span class="passed" title="Passed on by Priya"><svg class="i"><use href="#spot-forward"/></svg></span><span class="person-unit" title="Bob"><div class="face small" style="background:var(--lilac)"><svg><use href="#f1"/></svg></div><span class="name">Bob</span></span></div><div class="two">The importer is written in Go and reads every file the old one read.</div></div><div class="card large sticker press"><div class="one"><div class="state awaiting" role="img" title="Awaiting" aria-label="Awaiting"><svg class="i"><use href="#glass"/></svg></div><span class="title">Audit the S3 bucket rules</span><span class="person-unit" title="Mo"><div class="face small" style="background:var(--pink)"><svg><use href="#f3"/></svg></div><span class="name">Mo</span></span></div><div class="two">Every bucket has a rule and none is public.</div></div></div></section><section class="lane"><div class="head" style="--status:var(--accent)">Running</div><div class="none">No tasks</div></section><section class="lane"><div class="head" style="--status:var(--success)">Done</div><div class="none">No tasks</div></section></div>
+  <div class="main wide"><div class="page board"><header class="topbar"><h1>Sent</h1><span class="bin press" title="The bin: 3 withdrawn tasks" aria-label="The bin: 3 withdrawn tasks"><svg class="i"><use href="#trash"/></svg><span class="count">3</span></span><p class="subtitle">What you asked of others.</p><div class="tools"><div class="views"><span class="view on" title="Large" aria-label="Large"><svg class="i"><use href="#v-large"/></svg></span><span class="view" title="Thumbnails" aria-label="Thumbnails"><svg class="i"><use href="#v-thumbs"/></svg></span><span class="view" title="List" aria-label="List"><svg class="i"><use href="#v-list"/></svg></span></div></div></header><div class="lanes" style="--n:3;flex:none;height:390px"><section class="lane"><div class="head" style="--status:var(--text-dim)"><span class="mark"></span>Waiting<span class="count">2</span></div><div class="cards"><div class="card large sticker press"><div class="one"><div class="state awaiting" role="img" title="Awaiting" aria-label="Awaiting"><svg class="i"><use href="#glass"/></svg></div><span class="title">Rewrite the importer in Go</span><span class="passed" title="Passed on by Priya"><svg class="i"><use href="#spot-forward"/></svg></span><span class="person-unit" title="Bob"><div class="face small" style="background:var(--lilac)"><svg><use href="#f1"/></svg></div><span class="name">Bob</span></span></div><div class="two">The importer is written in Go and reads every file the old one read.</div></div><div class="card large sticker press"><div class="one"><div class="state awaiting" role="img" title="Awaiting" aria-label="Awaiting"><svg class="i"><use href="#glass"/></svg></div><span class="title">Audit the S3 bucket rules</span><span class="person-unit" title="Mo"><div class="face small" style="background:var(--pink)"><svg><use href="#f3"/></svg></div><span class="name">Mo</span></span></div><div class="two">Every bucket has a rule and none is public.</div></div></div></section><section class="lane"><div class="head" style="--status:var(--accent)">Running</div><div class="none">No tasks</div></section><section class="lane"><div class="head" style="--status:var(--success)">Done</div><div class="none">No tasks</div></section></div>
   <div class="lanes list" style="flex:none;height:150px;border-top:2px dashed var(--line-dim);padding-top:14px"><section class="lane"><div class="head" style="--status:var(--text-dim)"><span class="mark"></span>Waiting<span class="count">2</span></div><div class="cards"><div class="card strip sticker press"><div class="state awaiting" role="img" title="Awaiting" aria-label="Awaiting"><svg class="i"><use href="#glass"/></svg></div><span class="title">Rewrite the importer in Go</span><span class="two">The importer is written in Go and reads every file the old one read.</span><span class="person"><div class="face" style="background:var(--lilac)"><svg><use href="#f1"/></svg></div><span class="passed" title="Passed on by Priya"><svg class="i"><use href="#spot-forward"/></svg></span><span>Bob</span></span><span class="dim"></span><span class="dim"></span><span class="outcome"></span></div><div class="card strip sticker press"><div class="state awaiting" role="img" title="Awaiting" aria-label="Awaiting"><svg class="i"><use href="#glass"/></svg></div><span class="title">Audit the S3 bucket rules</span><span class="two">Every bucket has a rule and none is public.</span><span class="person"><div class="face" style="background:var(--pink)"><svg><use href="#f3"/></svg></div><span>Mo</span></span><span class="dim"></span><span class="dim"></span><span class="outcome"></span></div></div></section><section class="lane"><div class="head" style="--status:var(--accent)">Running</div><div class="cards"><div class="none strip">No tasks</div></div></section><section class="lane"><div class="head" style="--status:var(--success)">Done</div><div class="cards"><div class="none strip">No tasks</div></div></section></div></div></div>
 </div>
 
@@ -1392,12 +1477,13 @@ svg.i.fill{fill:currentColor}
 <div class="screen" style="width:1360px">
   <nav class="rail" aria-label="Screens">
     <div class="rail-brand"><svg class="lt" aria-hidden="true"><use href="#r-spot"/></svg><svg class="dk" aria-hidden="true"><use href="#d-spot"/></svg>Spot</div>
+    <div class="tile send-task press" title="Send a task" aria-label="Send a task"><svg><use href="#spot-new"/></svg><span>Send a task</span></div>
     <div class="tile sticker press inbox" title="Inbox" aria-label="Inbox"><svg><use href="#r-inbox"/></svg><span>Inbox</span><span class="count" role="img" title="8 in the Inbox" aria-label="8 in the Inbox">8</span></div>
     <div class="tile sticker press" title="Dashboard" aria-label="Dashboard"><svg><use href="#r-dash"/></svg><span>Dashboard</span></div>
     <div class="tile sticker press on" title="Sent" aria-label="Sent"><svg><use href="#r-sent"/></svg><span>Sent</span></div>
     <div class="tile sticker press quiet" title="Settings" aria-label="Settings"><svg><use href="#r-set"/></svg><span>Settings</span></div>
   </nav>
-  <div class="main wide"><div class="page board"><header class="topbar"><h1>Sent</h1><p class="subtitle">Track the tasks you’ve sent to your team.</p><div class="tools"><div class="views"><span class="view on" title="Large" aria-label="Large"><svg class="i"><use href="#v-large"/></svg></span><span class="view" title="Thumbnails" aria-label="Thumbnails"><svg class="i"><use href="#v-thumbs"/></svg></span><span class="view" title="List" aria-label="List"><svg class="i"><use href="#v-list"/></svg></span></div><span class="send sticker press"><svg class="i"><use href="#plus"/></svg>Send a task</span></div></header><div class="lanes" style="--n:3"><section class="lane"><div class="head" style="--status:var(--text-dim)"><span class="mark"></span>Waiting<span class="count">1</span></div><div class="cards"><div class="card large sticker press"><div class="one"><div class="state awaiting" role="img" title="Awaiting" aria-label="Awaiting"><svg class="i"><use href="#glass"/></svg></div><span class="title">Rewrite the importer in Go</span><div class="face small" style="background:var(--yellow)"><svg><use href="#f2"/></svg></div></div><div class="two">The importer is written in Go and reads every file the old one read.</div><div class="facts"><span class="fact">6 min</span></div></div></div></section><section class="lane"><div class="head" style="--status:var(--accent)"><span class="mark"></span>Running<span class="count">1</span></div><div class="cards"><div class="card large sticker press"><div class="one"><div class="state running" role="img" title="Running" aria-label="Running"><span class="dots"><b></b><b></b><b></b></span></div><span class="title">Make every route under /feed answer in 200 ms</span><div class="face small" style="background:var(--lilac)"><svg><use href="#f1"/></svg></div></div><div class="two">Every route under /feed answers in 200 ms at the 95th percentile.</div><div class="facts"><span class="fact">$0.12</span><span class="fact"><time class="clock">07:48</time></span></div></div></div></section><section class="lane"><div class="head" style="--status:var(--success)"><span class="mark"></span>Done<span class="count">2</span></div><div class="cards"><div class="card large sticker press"><div class="one"><div class="state failed" role="img" title="Failed" aria-label="Failed"><svg class="i"><use href="#warn"/></svg></div><span class="title">Speed up the search page</span><div class="face small" style="background:var(--lilac)"><svg><use href="#f1"/></svg></div></div><div class="two">Bob's run failed: The tests cannot pass.</div><div class="facts"><span class="fact">$0.40</span><span class="fact">1 h</span></div></div><div class="card large sticker press over"><div class="one"><div class="state done" role="img" title="Done" aria-label="Done"><svg class="i"><use href="#check"/></svg></div><span class="title">Bump the node image to 24</span><div class="face small" style="background:var(--lilac)"><svg><use href="#f1"/></svg></div></div><div class="two">The image is on node 24 and the build is green.</div><div class="facts"><span class="fact">$0.18</span><span class="fact">2 h</span></div></div></div></section></div></div></div>
+  <div class="main wide"><div class="page board"><header class="topbar"><h1>Sent</h1><span class="bin press" title="The bin: 3 withdrawn tasks" aria-label="The bin: 3 withdrawn tasks"><svg class="i"><use href="#trash"/></svg><span class="count">3</span></span><p class="subtitle">What you asked of others.</p><div class="tools"><div class="views"><span class="view on" title="Large" aria-label="Large"><svg class="i"><use href="#v-large"/></svg></span><span class="view" title="Thumbnails" aria-label="Thumbnails"><svg class="i"><use href="#v-thumbs"/></svg></span><span class="view" title="List" aria-label="List"><svg class="i"><use href="#v-list"/></svg></span></div></div></header><div class="lanes" style="--n:3"><section class="lane"><div class="head" style="--status:var(--text-dim)"><span class="mark"></span>Waiting<span class="count">1</span></div><div class="cards"><div class="card large sticker press"><div class="one"><div class="state awaiting" role="img" title="Awaiting" aria-label="Awaiting"><svg class="i"><use href="#glass"/></svg></div><span class="title">Rewrite the importer in Go</span><div class="face small" style="background:var(--yellow)"><svg><use href="#f2"/></svg></div></div><div class="two">The importer is written in Go and reads every file the old one read.</div><div class="facts"><span class="fact">6 min</span></div></div></div></section><section class="lane"><div class="head" style="--status:var(--accent)"><span class="mark"></span>Running<span class="count">1</span></div><div class="cards"><div class="card large sticker press"><div class="one"><div class="state running" role="img" title="Running" aria-label="Running"><span class="dots"><b></b><b></b><b></b></span></div><span class="title">Make every route under /feed answer in 200 ms</span><div class="face small" style="background:var(--lilac)"><svg><use href="#f1"/></svg></div></div><div class="two">Every route under /feed answers in 200 ms at the 95th percentile.</div><div class="facts"><span class="fact">$0.12</span><span class="fact"><time class="clock">07:48</time></span></div></div></div></section><section class="lane"><div class="head" style="--status:var(--success)"><span class="mark"></span>Done<span class="count">2</span></div><div class="cards"><div class="card large sticker press"><div class="one"><div class="state failed" role="img" title="Failed" aria-label="Failed"><svg class="i"><use href="#warn"/></svg></div><span class="title">Speed up the search page</span><div class="face small" style="background:var(--lilac)"><svg><use href="#f1"/></svg></div></div><div class="two">Bob's run failed: The tests cannot pass.</div><div class="facts"><span class="fact">$0.40</span><span class="fact">1 h</span></div></div><div class="card large sticker press over"><div class="one"><div class="state done" role="img" title="Done" aria-label="Done"><svg class="i"><use href="#check"/></svg></div><span class="title">Bump the node image to 24</span><div class="face small" style="background:var(--lilac)"><svg><use href="#f1"/></svg></div></div><div class="two">The image is on node 24 and the build is green.</div><div class="facts"><span class="fact">$0.18</span><span class="fact">2 h</span></div></div></div></section></div></div></div>
   <div class="shade"></div>
   <div class="box sticker">
     <div class="top"><h2>Rewrite the importer in Go</h2><div class="whom"><span class="from">to</span><div class="who"><div class="face" style="background:var(--lilac)"><svg><use href="#f1"/></svg></div>Bob</div><div class="via"><svg class="i"><use href="#spot-forward"/></svg><span class="from">via</span><span class="ones"><span title="Priya"><div class="face mini" style="background:var(--yellow)"><svg><use href="#f2"/></svg></div></span></span></div></div></div>
@@ -1415,6 +1501,7 @@ svg.i.fill{fill:currentColor}
 <div class="screen">
   <nav class="rail" aria-label="Screens">
     <div class="rail-brand"><svg class="lt" aria-hidden="true"><use href="#r-spot"/></svg><svg class="dk" aria-hidden="true"><use href="#d-spot"/></svg>Spot</div>
+    <div class="tile send-task press" title="Send a task" aria-label="Send a task"><svg><use href="#spot-new"/></svg><span>Send a task</span></div>
     <div class="tile sticker press inbox" title="Inbox" aria-label="Inbox"><svg><use href="#r-inbox"/></svg><span>Inbox</span><span class="count" role="img" title="8 in the Inbox" aria-label="8 in the Inbox">8</span></div>
     <div class="tile sticker press on" title="Dashboard" aria-label="Dashboard"><svg><use href="#r-dash"/></svg><span>Dashboard</span></div>
     <div class="tile sticker press" title="Sent" aria-label="Sent"><svg><use href="#r-sent"/></svg><span>Sent</span></div>
@@ -1430,6 +1517,7 @@ svg.i.fill{fill:currentColor}
 <div class="screen">
   <nav class="rail" aria-label="Screens">
     <div class="rail-brand"><svg class="lt" aria-hidden="true"><use href="#r-spot"/></svg><svg class="dk" aria-hidden="true"><use href="#d-spot"/></svg>Spot</div>
+    <div class="tile send-task press" title="Send a task" aria-label="Send a task"><svg><use href="#spot-new"/></svg><span>Send a task</span></div>
     <div class="tile sticker press inbox" title="Inbox" aria-label="Inbox"><svg><use href="#r-inbox"/></svg><span>Inbox</span><span class="count" role="img" title="8 in the Inbox" aria-label="8 in the Inbox">8</span></div>
     <div class="tile sticker press on" title="Dashboard" aria-label="Dashboard"><svg><use href="#r-dash"/></svg><span>Dashboard</span></div>
     <div class="tile sticker press" title="Sent" aria-label="Sent"><svg><use href="#r-sent"/></svg><span>Sent</span></div>
@@ -1442,10 +1530,11 @@ svg.i.fill{fill:currentColor}
 </div>
 
 <!-- ───────────── 41 and 42 · The receipt as a pop-up (unit S17) ───────────── -->
-<div class="label">41 · The receipt, opened from a run's screen: the numbers beside what the agent was given (the prompt as sent, a different prompt as run, an answer with its question, a message, a permission allowed); copy as JSON; the receiver's line</div>
+<div class="label">41 · The receipt, opened from a run's screen: the numbers (one Tokens line, its title saying what it read and wrote; no Turns, no Follow-ups: unit S30) beside its Prompts, in full (the prompt as sent, a different prompt as run, an answer with its question, a message, a long one cut at 12 lines that opens with a press, a permission allowed); copy as JSON; the receiver's line</div>
 <div class="screen">
   <nav class="rail" aria-label="Screens">
     <div class="rail-brand"><svg class="lt" aria-hidden="true"><use href="#r-spot"/></svg><svg class="dk" aria-hidden="true"><use href="#d-spot"/></svg>Spot</div>
+    <div class="tile send-task press" title="Send a task" aria-label="Send a task"><svg><use href="#spot-new"/></svg><span>Send a task</span></div>
     <div class="tile sticker press inbox" title="Inbox" aria-label="Inbox"><svg><use href="#r-inbox"/></svg><span>Inbox</span><span class="count" role="img" title="8 in the Inbox" aria-label="8 in the Inbox">8</span></div>
     <div class="tile sticker press on" title="Dashboard" aria-label="Dashboard"><svg><use href="#r-dash"/></svg><span>Dashboard</span></div>
     <div class="tile sticker press" title="Sent" aria-label="Sent"><svg><use href="#r-sent"/></svg><span>Sent</span></div>
@@ -1463,12 +1552,14 @@ svg.i.fill{fill:currentColor}
       <span class="sender"><div class="face small" style="background:var(--pink)"><svg><use href="#f3"/></svg></div><span class="name">Mo</span></span>
     </div>
     <div class="cols">
-      <div class="log well">
-        <div>I'll read the pull requests merged since 3.0 and group them.</div>
-        <div class="tool">Bash  gh pr list --state merged --search "merged:>2026-10-01"</div>
-        <div class="tool">Write  release-notes.md</div>
-        <div>The notes are written: 9 features and 14 fixes. The upgrade guide is not mine to write.</div>
-        <div class="note">Handed back: release-notes.md.</div>
+      <div class="thread">
+        <div class="log well">
+          <div>I'll read the pull requests merged since 3.0 and group them.</div>
+          <div class="tool">Bash  gh pr list --state merged --search "merged:>2026-10-01"</div>
+          <div class="tool">Write  release-notes.md</div>
+          <div>The notes are written: 9 features and 14 fixes. The upgrade guide is not mine to write.</div>
+          <div class="note">Handed back: release-notes.md.</div>
+        </div>
       </div>
       <div class="side">
         <div class="slot"><div class="cap">The Definition of Done</div>The release notes for 3.1 are handed back as a file.
@@ -1492,9 +1583,7 @@ svg.i.fill{fill:currentColor}
           <div class="line"><span class="k">Model</span><span class="lead"></span><span class="v">haiku</span></div>
           <div class="line"><span class="k">Worked</span><span class="lead"></span><span class="v">1 min 12 s</span></div>
           <div class="line"><span class="k">Start to end</span><span class="lead"></span><span class="v">14 min</span></div>
-          <div class="line"><span class="k">Turns</span><span class="lead"></span><span class="v">3</span></div>
-          <div class="line"><span class="k">Tokens in</span><span class="lead"></span><span class="v">48,210</span></div>
-          <div class="line"><span class="k">Tokens out</span><span class="lead"></span><span class="v">2,115</span></div>
+          <div class="line" title="Everything the agent read and wrote: 48,210 read, 2,115 written."><span class="k">Tokens</span><span class="lead"></span><span class="v">50,325</span></div>
           <div class="rule"></div>
           <div class="line"><span class="k"><svg class="i"><use href="#clip"/></svg><span class="words">File</span></span><span class="lead"></span><span class="v held"><svg class="i"><use href="#check"/></svg></span></div>
           <div class="line handed"><span class="k"><svg class="i"><use href="#clip"/></svg><span>release-notes.md</span></span></div>
@@ -1502,14 +1591,26 @@ svg.i.fill{fill:currentColor}
           <div class="total"><div class="line"><span class="k">Cost</span><span class="lead"></span><span class="v">$0.06</span></div><span class="badge done"><span class="words">Done</span></span></div>
           <div class="write"><span class="in">A line for Mo</span><span class="round tiny dull" title="Save the note" aria-label="Save the note"><svg class="i"><use href="#up"/></svg></span></div>
         </div></section>
-        <section class="given" aria-label="What the agent was given">
-          <h3 class="cap">What the agent was given</h3>
+        <section class="given" aria-label="Prompts">
+          <h3 class="cap">Prompts</h3>
           <ol class="entries">
             <li class="entry"><div class="head"><span class="kind">Prompt as sent</span><span class="by"><span class="face tiny" style="background:var(--pink)"><svg><use href="#f3"/></svg></span>Mo</span><time>Dec 3, 2026, 1:40 PM</time></div><div class="words well"><p>Write the release notes for 3.1 from the pull requests merged since 3.0.</p></div></li>
             <li class="entry"><div class="head"><span class="kind">Prompt as run</span><span class="by"><span class="face tiny" style="background:var(--lilac)"><svg><use href="#f1"/></svg></span>Bob</span><time>Dec 3, 2026, 1:51 PM</time></div><div class="words well"><p>Write the release notes for 3.1 from the pull requests merged since 3.0.
 Group them into features and fixes; leave the upgrade guide out.</p></div></li>
             <li class="entry"><div class="head"><span class="kind">Answered</span><span class="by"><span class="face tiny" style="background:var(--lilac)"><svg><use href="#f1"/></svg></span>Bob</span><time>Dec 3, 2026, 1:55 PM</time></div><div class="words well"><p class="asked">Two of the pull requests were reverted. Should the notes name them?</p><p>No: leave out anything that was reverted.</p></div></li>
-            <li class="entry"><div class="head"><span class="kind">Said</span><span class="by"><span class="face tiny" style="background:var(--lilac)"><svg><use href="#f1"/></svg></span>Bob</span><time>Dec 3, 2026, 1:58 PM</time></div><div class="words well"><p>Put the breaking changes first.</p></div></li>
+            <li class="entry"><div class="head"><span class="kind">Said</span><span class="by"><span class="face tiny" style="background:var(--lilac)"><svg><use href="#f1"/></svg></span>Bob</span><time>Dec 3, 2026, 1:58 PM</time></div><button class="words well long press" aria-expanded="false" title="Show all of it"><p>Put the breaking changes first, then the features, then the fixes.
+Under each breaking change say what to do about it:
+- the config key renamed from feed.limit to feed.rateLimit
+- the /v1/search route gone; use /v2/search
+- Node 22 needed from now on
+Keep each line short: one sentence, no pull request numbers.
+Name the people who sent the changes at the end, in one line.
+Leave the upgrade guide out: a person writes it.
+Use the headings Breaking, New and Fixed.
+Write dates as Dec 3, 2026.
+Check the links to the docs open.
+If something is unclear, ask before you write it.
+And spell the product's name Spot, never SPOT.</p><svg class="i opens"><use href="#chevron-down"/></svg></button></li>
             <li class="entry"><div class="head"><span class="kind">Allowed</span><span class="by"><span class="face tiny" style="background:var(--lilac)"><svg><use href="#f1"/></svg></span>Bob</span><time>Dec 3, 2026, 2:01 PM</time></div><div class="words well"><p>Bash gh pr list --state merged --search "merged:&gt;2026-10-01"</p></div></li>
           </ol>
         </section>
@@ -1517,7 +1618,7 @@ Group them into features and fixes; leave the upgrade guide out.</p></div></li>
   </div>
 </div>
 
-<div class="label">42 · The same receipt from the sender's side, on a window 420px wide: it fills the window, the numbers above what the agent was given; the receiver's line under "from"</div>
+<div class="label">42 · The same receipt from the sender's side, on a window 420px wide: it fills the window, the numbers above its Prompts; the receiver's line under "from"</div>
 <div class="screen" style="width:420px;height:800px">
   <div class="main wide"></div>
   <div class="box sticker receipt-box" role="dialog" aria-label="Receipt">
@@ -1531,9 +1632,7 @@ Group them into features and fixes; leave the upgrade guide out.</p></div></li>
           <div class="line"><span class="k">Model</span><span class="lead"></span><span class="v">haiku</span></div>
           <div class="line"><span class="k">Worked</span><span class="lead"></span><span class="v">1 min 12 s</span></div>
           <div class="line"><span class="k">Start to end</span><span class="lead"></span><span class="v">14 min</span></div>
-          <div class="line"><span class="k">Turns</span><span class="lead"></span><span class="v">3</span></div>
-          <div class="line"><span class="k">Tokens in</span><span class="lead"></span><span class="v">48,210</span></div>
-          <div class="line"><span class="k">Tokens out</span><span class="lead"></span><span class="v">2,115</span></div>
+          <div class="line" title="Everything the agent read and wrote: 48,210 read, 2,115 written."><span class="k">Tokens</span><span class="lead"></span><span class="v">50,325</span></div>
           <div class="rule"></div>
           <div class="line"><span class="k"><svg class="i"><use href="#clip"/></svg><span class="words">File</span></span><span class="lead"></span><span class="v held"><svg class="i"><use href="#check"/></svg></span></div>
           <div class="line handed"><span class="k"><svg class="i"><use href="#clip"/></svg><span>release-notes.md</span></span></div>
@@ -1542,8 +1641,8 @@ Group them into features and fixes; leave the upgrade guide out.</p></div></li>
           <span class="by">from Bob</span>
           <div class="said"><p>The notes are in the file; the upgrade guide still needs a person.</p></div>
         </div></section>
-        <section class="given" aria-label="What the agent was given">
-          <h3 class="cap">What the agent was given</h3>
+        <section class="given" aria-label="Prompts">
+          <h3 class="cap">Prompts</h3>
           <ol class="entries">
             <li class="entry"><div class="head"><span class="kind">Prompt as sent</span><span class="by"><span class="face tiny" style="background:var(--pink)"><svg><use href="#f3"/></svg></span>Mo</span><time>Dec 3, 2026, 1:40 PM</time></div><div class="words well"><p>Write the release notes for 3.1 from the pull requests merged since 3.0.</p></div></li>
             <li class="entry"><div class="head"><span class="kind">Prompt as run</span><span class="by"><span class="face tiny" style="background:var(--lilac)"><svg><use href="#f1"/></svg></span>Bob</span><time>Dec 3, 2026, 1:51 PM</time></div><div class="words well"><p>Write the release notes for 3.1 from the pull requests merged since 3.0.
@@ -1557,17 +1656,18 @@ Group them into features and fixes; leave the upgrade guide out.</p></div></li>
   </div>
 </div>
 
-<!-- ───────────── 45 · The inbox with the quick line (unit S19) ───────────── -->
-<div class="label">45 · Inbox · The quick line over the list, always there: a task for myself in a line (Enter or +); several lines pasted add one at once; mine say "You"</div>
+<!-- ───────────── 45 · The inbox with tasks of my own (units S19, S30) ───────────── -->
+<div class="label">45 · Inbox · Tasks for myself, sent to "You" from Send a task at the head of the menu (unit S30: the quick line is gone; the columns begin as high as the lanes); mine say "You"</div>
 <div class="screen">
   <nav class="rail" aria-label="Screens">
     <div class="rail-brand"><svg class="lt" aria-hidden="true"><use href="#r-spot"/></svg><svg class="dk" aria-hidden="true"><use href="#d-spot"/></svg>Spot</div>
+    <div class="tile send-task press" title="Send a task" aria-label="Send a task"><svg><use href="#spot-new"/></svg><span>Send a task</span></div>
     <div class="tile sticker press inbox on" title="Inbox" aria-label="Inbox"><svg><use href="#r-inbox"/></svg><span>Inbox</span><span class="count" role="img" title="4 in the Inbox" aria-label="4 in the Inbox">4</span></div>
     <div class="tile sticker press" title="Dashboard" aria-label="Dashboard"><svg><use href="#r-dash"/></svg><span>Dashboard</span></div>
     <div class="tile sticker press" title="Sent" aria-label="Sent"><svg><use href="#r-sent"/></svg><span>Sent</span></div>
     <div class="tile sticker press quiet" title="Settings" aria-label="Settings"><svg><use href="#r-set"/></svg><span>Settings</span></div>
   </nav>
-  <div class="main wide"><div class="page inbox"><header class="topbar"><h1>Inbox</h1><p class="subtitle">Everything that needs you.</p><span class="pill" title="4 to do">4</span></header><div class="quick"><span class="in">A task for myself</span><span class="add press" title="Add a task for myself" aria-label="Add a task for myself"><svg class="i"><use href="#plus"/></svg></span></div><div class="panel open"><div class="inbox-columns"><section class="task-queue" aria-label="Requests"><h2 class="queue-title"><span>Requests</span><span class="count">4</span></h2><section class="queue-group" aria-label="New"><h3 class="queue-head"><span>New</span><span class="count">4</span></h3><div class="task card press"><span class="state new" role="img" title="New" aria-label="New"><svg class="i"><use href="#r-inbox"/></svg></span><div class="lines"><span class="title">Fix the flaky checkout test</span><div class="sub"><span class="two">The checkout test passes 50 runs in a row and a pull request is open.</span><span class="artifacts-row"><span class="artifacts-label">Requested artifact:</span><span class="chip"><svg class="i"><use href="#github"/></svg>Pull request · open</span></span></div></div><span class="row-end"><span class="who"><span class="face" style="background:var(--lilac)"><svg><use href="#f1"/></svg></span><span class="name">Bob</span></span><time class="ago" title="Received Dec 3, 9:14 AM">Dec 3, 9:14 AM</time></span><svg class="i row-arrow"><use href="#chevron"/></svg></div><div class="task card press"><span class="state new" role="img" title="New" aria-label="New"><svg class="i"><use href="#r-inbox"/></svg></span><div class="lines"><span class="title">Write the migration for orders</span><div class="sub"><span class="two">The migration runs up and down on a copy of production data.</span></div></div><span class="row-end"><span class="who"><span class="face" style="background:var(--yellow)"><svg><use href="#f2"/></svg></span><span class="name">Priya</span></span><time class="ago" title="Received Dec 3, 11:02 AM">Dec 3, 11:02 AM</time></span><svg class="i row-arrow"><use href="#chevron"/></svg></div><div class="task card press"><span class="state new" role="img" title="New" aria-label="New"><svg class="i"><use href="#r-inbox"/></svg></span><div class="lines"><span class="title">Reply to Dana about the staging outage</span><div class="sub"></div></div><span class="row-end"><span class="who"><span class="face" style="background:var(--sky)"><svg><use href="#f4"/></svg></span><span class="name">You</span></span><time class="ago" title="Received Dec 4, 9:30 AM">Dec 4, 9:30 AM</time></span><svg class="i row-arrow"><use href="#chevron"/></svg></div><div class="task card press"><span class="state new" role="img" title="New" aria-label="New"><svg class="i"><use href="#r-inbox"/></svg></span><div class="lines"><span class="title">Re-run the load test after the cache fix</span><div class="sub"></div></div><span class="row-end"><span class="who"><span class="face" style="background:var(--sky)"><svg><use href="#f4"/></svg></span><span class="name">You</span></span><time class="ago" title="Received Dec 4, 9:31 AM">Dec 4, 9:31 AM</time></span><svg class="i row-arrow"><use href="#chevron"/></svg></div></section></section><section class="task-queue" aria-label="Stopped or failed"><h2 class="queue-title"><span>Stopped or failed</span><span class="count">0</span></h2><p class="queue-none">None of your runs is stopped or failed.</p></section></div></div></div></div>
+  <div class="main wide"><div class="page inbox"><header class="topbar"><h1>Inbox</h1><p class="subtitle">Everything that needs you.</p><span class="pill" title="4 to do">4</span></header><div class="panel open"><div class="inbox-columns"><section class="task-queue" aria-label="Requests"><h2 class="queue-title"><span>Requests</span><span class="count">4</span></h2><section class="queue-group" aria-label="New"><h3 class="queue-head"><span>New</span><span class="count">4</span></h3><div class="task card press"><span class="state new" role="img" title="New" aria-label="New"><svg class="i"><use href="#r-inbox"/></svg></span><div class="lines"><span class="title">Fix the flaky checkout test</span><div class="sub"><span class="two">The checkout test passes 50 runs in a row and a pull request is open.</span><span class="artifacts-row"><span class="artifacts-label">Requested artifact:</span><span class="chip"><svg class="i"><use href="#github"/></svg>Pull request · open</span></span></div></div><span class="row-end"><span class="who"><span class="face" style="background:var(--lilac)"><svg><use href="#f1"/></svg></span><span class="name">Bob</span></span><time class="ago" title="Received Dec 3, 9:14 AM">Dec 3, 9:14 AM</time></span><svg class="i row-arrow"><use href="#chevron"/></svg></div><div class="task card press"><span class="state new" role="img" title="New" aria-label="New"><svg class="i"><use href="#r-inbox"/></svg></span><div class="lines"><span class="title">Write the migration for orders</span><div class="sub"><span class="two">The migration runs up and down on a copy of production data.</span></div></div><span class="row-end"><span class="who"><span class="face" style="background:var(--yellow)"><svg><use href="#f2"/></svg></span><span class="name">Priya</span></span><time class="ago" title="Received Dec 3, 11:02 AM">Dec 3, 11:02 AM</time></span><svg class="i row-arrow"><use href="#chevron"/></svg></div><div class="task card press"><span class="state new" role="img" title="New" aria-label="New"><svg class="i"><use href="#r-inbox"/></svg></span><div class="lines"><span class="title">Reply to Dana about the staging outage</span><div class="sub"></div></div><span class="row-end"><span class="who"><span class="face" style="background:var(--sky)"><svg><use href="#f4"/></svg></span><span class="name">You</span></span><time class="ago" title="Received Dec 4, 9:30 AM">Dec 4, 9:30 AM</time></span><svg class="i row-arrow"><use href="#chevron"/></svg></div><div class="task card press"><span class="state new" role="img" title="New" aria-label="New"><svg class="i"><use href="#r-inbox"/></svg></span><div class="lines"><span class="title">Re-run the load test after the cache fix</span><div class="sub"></div></div><span class="row-end"><span class="who"><span class="face" style="background:var(--sky)"><svg><use href="#f4"/></svg></span><span class="name">You</span></span><time class="ago" title="Received Dec 4, 9:31 AM">Dec 4, 9:31 AM</time></span><svg class="i row-arrow"><use href="#chevron"/></svg></div></section></section><section class="task-queue" aria-label="Stopped or failed"><h2 class="queue-title"><span>Stopped or failed</span><span class="count">0</span></h2><p class="queue-none">None of your runs is stopped or failed.</p></section></div></div></div></div>
 </div>
 
 <!-- ───────────── 46 · The task box of a task of my own (unit S19) ───────────── -->
@@ -1575,12 +1675,13 @@ Group them into features and fixes; leave the upgrade guide out.</p></div></li>
 <div class="screen">
   <nav class="rail" aria-label="Screens">
     <div class="rail-brand"><svg class="lt" aria-hidden="true"><use href="#r-spot"/></svg><svg class="dk" aria-hidden="true"><use href="#d-spot"/></svg>Spot</div>
+    <div class="tile send-task press" title="Send a task" aria-label="Send a task"><svg><use href="#spot-new"/></svg><span>Send a task</span></div>
     <div class="tile sticker press inbox on" title="Inbox" aria-label="Inbox"><svg><use href="#r-inbox"/></svg><span>Inbox</span><span class="count" role="img" title="4 in the Inbox" aria-label="4 in the Inbox">4</span></div>
     <div class="tile sticker press" title="Dashboard" aria-label="Dashboard"><svg><use href="#r-dash"/></svg><span>Dashboard</span></div>
     <div class="tile sticker press" title="Sent" aria-label="Sent"><svg><use href="#r-sent"/></svg><span>Sent</span></div>
     <div class="tile sticker press quiet" title="Settings" aria-label="Settings"><svg><use href="#r-set"/></svg><span>Settings</span></div>
   </nav>
-  <div class="main wide"><div class="page inbox"><header class="topbar"><h1>Inbox</h1><p class="subtitle">Everything that needs you.</p><span class="pill">4</span></header><div class="quick"><span class="in">A task for myself</span><span class="add press" title="Add a task for myself" aria-label="Add a task for myself"><svg class="i"><use href="#plus"/></svg></span></div><div class="panel open"><div class="inbox-columns"><section class="task-queue" aria-label="Requests"><h2 class="queue-title"><span>Requests</span><span class="count">4</span></h2><section class="queue-group" aria-label="New"><h3 class="queue-head"><span>New</span><span class="count">4</span></h3><div class="task card"></div><div class="task card"></div><div class="task card"></div><div class="task card"></div></section></section><section class="task-queue" aria-label="Stopped or failed"><h2 class="queue-title"><span>Stopped or failed</span><span class="count">0</span></h2><p class="queue-none">None of your runs is stopped or failed.</p></section></div></div></div></div>
+  <div class="main wide"><div class="page inbox"><header class="topbar"><h1>Inbox</h1><p class="subtitle">Everything that needs you.</p><span class="pill">4</span></header><div class="panel open"><div class="inbox-columns"><section class="task-queue" aria-label="Requests"><h2 class="queue-title"><span>Requests</span><span class="count">4</span></h2><section class="queue-group" aria-label="New"><h3 class="queue-head"><span>New</span><span class="count">4</span></h3><div class="task card"></div><div class="task card"></div><div class="task card"></div><div class="task card"></div></section></section><section class="task-queue" aria-label="Stopped or failed"><h2 class="queue-title"><span>Stopped or failed</span><span class="count">0</span></h2><p class="queue-none">None of your runs is stopped or failed.</p></section></div></div></div></div>
   <div class="shade"></div>
   <div class="box sticker">
     <div class="top"><h2>Re-run the load test after the cache fix</h2><div class="whom"><span class="from">from</span><div class="who"><div class="face" style="background:var(--sky)"><svg><use href="#f4"/></svg></div>You</div></div></div>
@@ -1603,12 +1704,13 @@ Group them into features and fixes; leave the upgrade guide out.</p></div></li>
 <div class="screen">
   <nav class="rail" aria-label="Screens">
     <div class="rail-brand"><svg class="lt" aria-hidden="true"><use href="#r-spot"/></svg><svg class="dk" aria-hidden="true"><use href="#d-spot"/></svg>Spot</div>
+    <div class="tile send-task press" title="Send a task" aria-label="Send a task"><svg><use href="#spot-new"/></svg><span>Send a task</span></div>
     <div class="tile sticker press inbox on" title="Inbox" aria-label="Inbox"><svg><use href="#r-inbox"/></svg><span>Inbox</span><span class="count" role="img" title="4 in the Inbox" aria-label="4 in the Inbox">4</span></div>
     <div class="tile sticker press" title="Dashboard" aria-label="Dashboard"><svg><use href="#r-dash"/></svg><span>Dashboard</span></div>
     <div class="tile sticker press" title="Sent" aria-label="Sent"><svg><use href="#r-sent"/></svg><span>Sent</span></div>
     <div class="tile sticker press quiet" title="Settings" aria-label="Settings"><svg><use href="#r-set"/></svg><span>Settings</span></div>
   </nav>
-  <div class="main wide"><div class="page inbox"><header class="topbar"><h1>Inbox</h1><p class="subtitle">Everything that needs you.</p><span class="pill">4</span></header><div class="quick"><span class="in">A task for myself</span><span class="add press" title="Add a task for myself" aria-label="Add a task for myself"><svg class="i"><use href="#plus"/></svg></span></div><div class="panel open"><div class="inbox-columns"><section class="task-queue" aria-label="Requests"><h2 class="queue-title"><span>Requests</span><span class="count">4</span></h2><section class="queue-group" aria-label="New"><h3 class="queue-head"><span>New</span><span class="count">4</span></h3><div class="task card"></div><div class="task card"></div><div class="task card"></div><div class="task card"></div></section></section><section class="task-queue" aria-label="Stopped or failed"><h2 class="queue-title"><span>Stopped or failed</span><span class="count">0</span></h2><p class="queue-none">None of your runs is stopped or failed.</p></section></div></div></div></div>
+  <div class="main wide"><div class="page inbox"><header class="topbar"><h1>Inbox</h1><p class="subtitle">Everything that needs you.</p><span class="pill">4</span></header><div class="panel open"><div class="inbox-columns"><section class="task-queue" aria-label="Requests"><h2 class="queue-title"><span>Requests</span><span class="count">4</span></h2><section class="queue-group" aria-label="New"><h3 class="queue-head"><span>New</span><span class="count">4</span></h3><div class="task card"></div><div class="task card"></div><div class="task card"></div><div class="task card"></div></section></section><section class="task-queue" aria-label="Stopped or failed"><h2 class="queue-title"><span>Stopped or failed</span><span class="count">0</span></h2><p class="queue-none">None of your runs is stopped or failed.</p></section></div></div></div></div>
   <div class="shade"></div>
   <div class="box sticker" style="left:36%">
     <div class="top"><h2>Merge the hotfix branch</h2><div class="whom"><span class="from">from</span><div class="who"><div class="face" style="background:var(--sky)"><svg><use href="#f4"/></svg></div>You</div></div></div>
@@ -1639,6 +1741,7 @@ Group them into features and fixes; leave the upgrade guide out.</p></div></li>
 <div class="screen">
   <nav class="rail" aria-label="Screens">
     <div class="rail-brand"><svg class="lt" aria-hidden="true"><use href="#r-spot"/></svg><svg class="dk" aria-hidden="true"><use href="#d-spot"/></svg>Spot</div>
+    <div class="tile send-task press" title="Send a task" aria-label="Send a task"><svg><use href="#spot-new"/></svg><span>Send a task</span></div>
     <div class="tile sticker inbox" title="Inbox" aria-label="Inbox"><svg><use href="#r-inbox"/></svg><span>Inbox</span><span class="count" role="img" title="8 in the Inbox" aria-label="8 in the Inbox">8</span></div>
     <div class="tile sticker on" title="Dashboard" aria-label="Dashboard"><svg><use href="#r-dash"/></svg><span>Dashboard</span></div>
     <div class="tile sticker" title="Sent" aria-label="Sent"><svg><use href="#r-sent"/></svg><span>Sent</span></div>
@@ -1657,16 +1760,19 @@ Group them into features and fixes; leave the upgrade guide out.</p></div></li>
       <div class="sq stop sticker press" title="Stop run" aria-label="Stop run"><svg class="i fill"><use href="#stop"/></svg></div>
     </div>
     <div class="cols">
-      <div class="log well">
-        <div>I'll start by running the checkout test a few times to see how it fails.</div>
-        <div class="tool">Bash  pnpm test checkout --repeat 20</div>
-        <div class="out">3 failed, 17 passed</div>
-        <div class="tool">Read  src/checkout/cart.test.ts</div>
-        <div class="out">import { readTotal } from "./cart.ts";</div>
-        <div>It fails 3 runs in 20. The test reads the cart total before the price request has settled.</div>
-        <div class="tool">Edit  src/checkout/cart.test.ts</div>
-        <div class="me">also check the coupon test, it flakes the same way</div>
-        <div class="tool">Read  src/checkout/coupon.test.ts</div>
+      <div class="thread">
+        <div class="log well">
+          <div>I'll start by running the checkout test a few times to see how it fails.</div>
+          <div class="tool">Bash  pnpm test checkout --repeat 20</div>
+          <div class="out">3 failed, 17 passed</div>
+          <div class="tool">Read  src/checkout/cart.test.ts</div>
+          <div class="out">import { readTotal } from "./cart.ts";</div>
+          <div>It fails 3 runs in 20. The test reads the cart total before the price request has settled.</div>
+          <div class="tool">Edit  src/checkout/cart.test.ts</div>
+          <div class="me">also check the coupon test, it flakes the same way</div>
+          <div class="tool">Read  src/checkout/coupon.test.ts</div>
+        </div>
+        <div class="say"><div class="field well">Say something to the agent</div><div class="round go sticker press" title="Send message" aria-label="Send message"><svg class="i"><use href="#up"/></svg></div></div>
       </div>
       <div class="side">
         <div class="slot"><div class="cap">The Definition of Done</div>The checkout test passes 50 runs in a row, and a pull request is open.
@@ -1675,7 +1781,6 @@ Group them into features and fixes; leave the upgrade guide out.</p></div></li>
         <div class="slot"><div class="cap">Prompt</div>The checkout test fails about one run in ten on CI. Find why and fix the test or the code, whichever is wrong.</div>
       </div>
     </div>
-    <div class="say"><div class="field well">Say something to the agent</div><div class="round go sticker press" title="Send message" aria-label="Send message"><svg class="i"><use href="#up"/></svg></div></div>
   </div>
 </div>
 
@@ -1695,6 +1800,7 @@ Group them into features and fixes; leave the upgrade guide out.</p></div></li>
 <div class="screen">
   <nav class="rail" aria-label="Screens">
     <div class="rail-brand"><svg class="lt" aria-hidden="true"><use href="#r-spot"/></svg><svg class="dk" aria-hidden="true"><use href="#d-spot"/></svg>Spot</div>
+    <div class="tile send-task press" title="Send a task" aria-label="Send a task"><svg><use href="#spot-new"/></svg><span>Send a task</span></div>
     <div class="tile sticker press inbox on" title="Inbox" aria-label="Inbox"><svg><use href="#r-inbox"/></svg><span>Inbox</span><span class="count" role="img" title="4 in the Inbox" aria-label="4 in the Inbox">4</span></div>
     <div class="tile sticker press" title="Dashboard" aria-label="Dashboard"><svg><use href="#r-dash"/></svg><span>Dashboard</span></div>
     <div class="tile sticker press" title="Sent" aria-label="Sent"><svg><use href="#r-sent"/></svg><span>Sent</span></div>
@@ -1731,6 +1837,7 @@ Group them into features and fixes; leave the upgrade guide out.</p></div></li>
 <div class="screen">
   <nav class="rail" aria-label="Screens">
     <div class="rail-brand"><svg class="lt" aria-hidden="true"><use href="#r-spot"/></svg><svg class="dk" aria-hidden="true"><use href="#d-spot"/></svg>Spot</div>
+    <div class="tile send-task press" title="Send a task" aria-label="Send a task"><svg><use href="#spot-new"/></svg><span>Send a task</span></div>
     <div class="tile sticker press inbox" title="Inbox" aria-label="Inbox"><svg><use href="#r-inbox"/></svg><span>Inbox</span><span class="count" role="img" title="7 in the Inbox" aria-label="7 in the Inbox">7</span></div>
     <div class="tile sticker press" title="Dashboard" aria-label="Dashboard"><svg><use href="#r-dash"/></svg><span>Dashboard</span></div>
     <div class="tile sticker press" title="Sent" aria-label="Sent"><svg><use href="#r-sent"/></svg><span>Sent</span></div>
@@ -1761,6 +1868,7 @@ Group them into features and fixes; leave the upgrade guide out.</p></div></li>
 <div class="screen">
   <nav class="rail" aria-label="Screens">
     <div class="rail-brand"><svg class="lt" aria-hidden="true"><use href="#r-spot"/></svg><svg class="dk" aria-hidden="true"><use href="#d-spot"/></svg>Spot</div>
+    <div class="tile send-task press" title="Send a task" aria-label="Send a task"><svg><use href="#spot-new"/></svg><span>Send a task</span></div>
     <div class="tile sticker press inbox" title="Inbox" aria-label="Inbox"><svg><use href="#r-inbox"/></svg><span>Inbox</span><span class="count" role="img" title="7 in the Inbox" aria-label="7 in the Inbox">7</span></div>
     <div class="tile sticker press" title="Dashboard" aria-label="Dashboard"><svg><use href="#r-dash"/></svg><span>Dashboard</span></div>
     <div class="tile sticker press" title="Sent" aria-label="Sent"><svg><use href="#r-sent"/></svg><span>Sent</span></div>
@@ -1782,6 +1890,125 @@ Group them into features and fixes; leave the upgrade guide out.</p></div></li>
   </div>
 </div>
 
+<!-- ───────────── 55 · Send a task, to You (unit S30) ───────────── -->
+<div class="label">55 · Send a task · To You (unit S30): every field where it was for Priya; The Definition of Done optional; the switch stays at the foot, off and dim, and cannot be turned on: "Not for a task to yourself."</div>
+<div class="screen" style="width:1360px">
+  <nav class="rail" aria-label="Screens">
+    <div class="rail-brand"><svg class="lt" aria-hidden="true"><use href="#r-spot"/></svg><svg class="dk" aria-hidden="true"><use href="#d-spot"/></svg>Spot</div>
+    <div class="tile send-task press" title="Send a task" aria-label="Send a task"><svg><use href="#spot-new"/></svg><span>Send a task</span></div>
+    <div class="tile sticker press inbox" title="Inbox" aria-label="Inbox"><svg><use href="#r-inbox"/></svg><span>Inbox</span><span class="count" role="img" title="8 in the Inbox" aria-label="8 in the Inbox">8</span></div>
+    <div class="tile sticker press" title="Dashboard" aria-label="Dashboard"><svg><use href="#r-dash"/></svg><span>Dashboard</span></div>
+    <div class="tile sticker press on" title="Sent" aria-label="Sent"><svg><use href="#r-sent"/></svg><span>Sent</span></div>
+    <div class="tile sticker press quiet" title="Settings" aria-label="Settings"><svg><use href="#r-set"/></svg><span>Settings</span></div>
+  </nav>
+  <div class="main wide"><div class="page board"><header class="topbar"><h1>Sent</h1><span class="bin press" title="The bin: 3 withdrawn tasks" aria-label="The bin: 3 withdrawn tasks"><svg class="i"><use href="#trash"/></svg><span class="count">3</span></span><p class="subtitle">What you asked of others.</p><div class="tools"><div class="views"><span class="view on" title="Large" aria-label="Large"><svg class="i"><use href="#v-large"/></svg></span><span class="view" title="Thumbnails" aria-label="Thumbnails"><svg class="i"><use href="#v-thumbs"/></svg></span><span class="view" title="List" aria-label="List"><svg class="i"><use href="#v-list"/></svg></span></div></div></header><div class="lanes" style="--n:3"><section class="lane"><div class="head" style="--status:var(--text-dim)">Waiting</div><div class="none">No tasks</div></section><section class="lane"><div class="head" style="--status:var(--accent)">Running</div><div class="none">No tasks</div></section><section class="lane"><div class="head" style="--status:var(--success)">Done</div><div class="none">No tasks</div></section></div></div></div>
+  <div class="shade"></div>
+  <div class="box sticker">
+    <h2 class="heading">Send a task</h2>
+    <div class="top"><span class="from">to</span><div class="people">
+      <div class="pick on"><div class="face" style="background:var(--sky)"><svg><use href="#f4"/></svg></div>You</div>
+      <div class="pick"><div class="face" style="background:var(--lilac)"><svg><use href="#f1"/></svg></div>BobBobber</div>
+      <div class="pick"><div class="face" style="background:var(--yellow)"><svg><use href="#f2"/></svg></div>Priya</div>
+      <div class="pick"><div class="face" style="background:var(--pink)"><svg><use href="#f3"/></svg></div>Mo</div>
+    </div></div>
+    <div class="slot"><div class="cap">Title</div><div class="field-in">Rewrite the importer in Go</div></div>
+    <div class="slot"><div class="cap">Attachments</div><div class="files"><div class="file"><div class="gem add"><svg class="i"><use href="#plus"/></svg></div></div></div></div>
+    <div class="slot"><div class="cap">The Definition of Done <span class="hint">optional for yourself</span></div>The importer is written in Go and reads every file the old one read.<div class="artifacts-pick"><span class="artifacts-label">Requested artifact</span><div class="proofs"><span class="chip sky press"><svg class="i"><use href="#github"/></svg>Pull request · open</span><span class="chip press"><svg class="i"><use href="#github"/></svg>Pull request · merged</span><span class="chip press"><svg class="i"><use href="#clip"/></svg>File</span><span class="chip press"><svg class="i"><use href="#link"/></svg>Link</span><span class="chip press"><svg class="i"><use href="#mail"/></svg>Email</span></div></div></div>
+    <div class="slot prompt" style="min-height:120px"><div class="cap">Prompt</div>The importer in tools/import is slow and hard to change. Rewrite it in Go with the same flags.</div>
+    <div class="review-switch fixed"><span class="switch" role="switch" aria-checked="false" aria-disabled="true" title="Review before done: not for a task to yourself." aria-label="Review before done"><span class="knob"></span></span><span class="words"><span class="name">Review before done</span><span class="hint">Not for a task to yourself.</span></span></div>
+    <div class="acts"><div class="mid"></div><div class="round go sticker press" title="Send task" aria-label="Send task"><svg class="i fill"><use href="#play"/></svg></div></div>
+  </div>
+</div>
+
+
+<!-- ───────────── 56 · A run with my prompts on its side, scrolled up (unit S30) ───────────── -->
+<div class="label">56 · A run, scrolled up (unit S30): what I said in the agent's own type, in its bubble; on the side, under the cards, the three prompts I sent after the first, newest last, three lines at most with their times; the first, pressed, is marked in the conversation; "Jump to the latest" at the conversation's foot, its dot saying something came</div>
+<div class="screen">
+  <nav class="rail" aria-label="Screens">
+    <div class="rail-brand"><svg class="lt" aria-hidden="true"><use href="#r-spot"/></svg><svg class="dk" aria-hidden="true"><use href="#d-spot"/></svg>Spot</div>
+    <div class="tile send-task press" title="Send a task" aria-label="Send a task"><svg><use href="#spot-new"/></svg><span>Send a task</span></div>
+    <div class="tile sticker inbox" title="Inbox" aria-label="Inbox"><svg><use href="#r-inbox"/></svg><span>Inbox</span><span class="count" role="img" title="8 in the Inbox" aria-label="8 in the Inbox">8</span></div>
+    <div class="tile sticker on" title="Dashboard" aria-label="Dashboard"><svg><use href="#r-dash"/></svg><span>Dashboard</span></div>
+    <div class="tile sticker" title="Sent" aria-label="Sent"><svg><use href="#r-sent"/></svg><span>Sent</span></div>
+    <div class="tile sticker quiet" title="Settings" aria-label="Settings"><svg><use href="#r-set"/></svg><span>Settings</span></div>
+  </nav>
+  <div class="runview">
+    <div class="bar">
+      <div class="sq sticker press" title="Back" aria-label="Back"><svg class="i"><use href="#left"/></svg></div>
+      <div class="state stopped" role="img" title="Stopped" aria-label="Stopped"><svg class="i"><use href="#stop-filled"/></svg></div>
+      <h2>Fix the flaky checkout test</h2>
+      <span class="chip"><svg class="i"><use href="#folder"/></svg>shop-web</span>
+      <span class="chip"><svg class="i"><use href="#bot"/></svg>opus-5-5</span>
+      <span class="chip mint"><svg class="i"><use href="#coin"/></svg>$0.84</span>
+      <span class="sender"><div class="face small" style="background:var(--yellow)"><svg><use href="#f2"/></svg></div><span class="name">Priya</span></span>
+      <div class="sq stop sticker press" title="Stop run" aria-label="Stop run"><svg class="i fill"><use href="#stop"/></svg></div>
+    </div>
+    <div class="cols">
+      <div class="thread">
+        <div class="convo">
+          <div class="log well">
+            <div>I'll start by running the checkout test a few times to see how it fails.</div>
+            <div class="tool">Bash  pnpm test checkout --repeat 20</div>
+            <div class="out">3 failed, 17 passed</div>
+            <div class="tool">Read  src/checkout/cart.test.ts</div>
+            <div>It fails 3 runs in 20. The test reads the cart total before the price request has settled.</div>
+            <div class="me lit">also check the coupon test, it flakes the same way
+and the gift card one, if it reads the total the same way</div>
+            <div class="tool">Read  src/checkout/coupon.test.ts</div>
+            <div class="ask"><svg class="i"><use href="#ask"/></svg>The coupon test needs a fixed clock. May I add a fake timer to the shared test setup, or keep it inside this one test?</div>
+            <div class="me">Keep it inside this one test.</div>
+            <div class="tool">Edit  src/checkout/coupon.test.ts</div>
+            <div>The coupon test now sets its own clock. Running both 50 times.</div>
+            <div class="tool">Bash  pnpm test checkout coupon --repeat 50</div>
+            <div class="out">100 passed</div>
+          </div>
+          <span class="jump press" title="Jump to the latest" aria-label="Jump to the latest"><svg class="i"><use href="#down"/></svg><span class="new" role="img" aria-label="Something new"></span></span>
+        </div>
+        <div class="say"><div class="field well">Say something to the agent</div><div class="round go sticker press" title="Send message" aria-label="Send message"><svg class="i"><use href="#up"/></svg></div></div>
+      </div>
+      <div class="side">
+        <div class="slot"><div class="cap">The Definition of Done</div>The checkout test passes 50 runs in a row, and a pull request is open.
+          <div class="proofrow"><span class="chip yellow"><svg class="i"><use href="#github"/></svg>Pull request · open</span><span class="said">missing</span></div>
+        </div>
+        <div class="slot"><div class="cap">Prompt</div>The checkout test fails about one run in ten on CI. Find why and fix the test or the code, whichever is wrong.</div>
+        <section class="prompts" aria-label="Your prompts"><h3 class="cap">Your prompts</h3><ol class="said-list">
+          <li><div class="said-bubble press" title="Go to it in the conversation"><span class="words">also check the coupon test, it flakes the same way
+and the gift card one, if it reads the total the same way</span><time>Dec 3, 10:32 AM</time></div></li>
+          <li><div class="said-bubble press" title="Go to it in the conversation"><span class="words">Keep it inside this one test.</span><time>Dec 3, 10:41 AM</time></div></li>
+          <li><div class="said-bubble press" title="Go to it in the conversation"><span class="words">Priya wants changes: keep the old retry in place for a week, behind the flag, and say so in the pull request's description so the people on call know where to look if the checkout fails again.</span><time>Dec 3, 11:05 AM</time></div></li>
+        </ol></section>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ───────────── 57 · The bin (unit S30) ───────────── -->
+<div class="label">57 · Sent · The bin (unit S30): its button after the title, a small quiet count; "Withdrawn": each task withdrawn, who it was sent to and when, newest first; pressing one opens its box to read. Nothing to put back or empty. Empty, it says "Nothing withdrawn."</div>
+<div class="screen" style="width:1360px">
+  <nav class="rail" aria-label="Screens">
+    <div class="rail-brand"><svg class="lt" aria-hidden="true"><use href="#r-spot"/></svg><svg class="dk" aria-hidden="true"><use href="#d-spot"/></svg>Spot</div>
+    <div class="tile send-task press" title="Send a task" aria-label="Send a task"><svg><use href="#spot-new"/></svg><span>Send a task</span></div>
+    <div class="tile sticker press inbox" title="Inbox" aria-label="Inbox"><svg><use href="#r-inbox"/></svg><span>Inbox</span><span class="count" role="img" title="8 in the Inbox" aria-label="8 in the Inbox">8</span></div>
+    <div class="tile sticker press" title="Dashboard" aria-label="Dashboard"><svg><use href="#r-dash"/></svg><span>Dashboard</span></div>
+    <div class="tile sticker press on" title="Sent" aria-label="Sent"><svg><use href="#r-sent"/></svg><span>Sent</span></div>
+    <div class="tile sticker press quiet" title="Settings" aria-label="Settings"><svg><use href="#r-set"/></svg><span>Settings</span></div>
+  </nav>
+  <div class="main wide"><div class="page board"><header class="topbar"><h1>Sent</h1><span class="bin press" title="The bin: 3 withdrawn tasks" aria-label="The bin: 3 withdrawn tasks"><svg class="i"><use href="#trash"/></svg><span class="count">3</span></span><p class="subtitle">What you asked of others.</p><div class="tools"><div class="views"><span class="view on" title="Large" aria-label="Large"><svg class="i"><use href="#v-large"/></svg></span><span class="view" title="Thumbnails" aria-label="Thumbnails"><svg class="i"><use href="#v-thumbs"/></svg></span><span class="view" title="List" aria-label="List"><svg class="i"><use href="#v-list"/></svg></span></div></div></header><div class="lanes" style="--n:3"><section class="lane"><div class="head" style="--status:var(--text-dim)"><span class="mark"></span>Waiting<span class="count">4</span></div><div class="cards"><div class="card large sticker press"><div class="one"><div class="state awaiting" role="img" title="Awaiting" aria-label="Awaiting"><svg class="i"><use href="#glass"/></svg></div><span class="title">Add a dark mode to the docs site</span><span class="person-unit" title="Bob"><div class="face small" style="background:var(--lilac)"><svg><use href="#f1"/></svg></div><span class="name">Bob</span></span></div><div class="two">Every page of the docs reads well in the dark.</div></div><div class="card large sticker press"><div class="one"><div class="state failed" role="img" title="Failed" aria-label="Failed"><svg class="i"><use href="#warn"/></svg></div><span class="title">Speed up the search page</span><span class="person-unit" title="Bob"><div class="face small" style="background:var(--lilac)"><svg><use href="#f1"/></svg></div><span class="name">Bob</span></span></div><div class="two">Bob's run failed: The tests cannot pass.</div><div class="tail"><div class="facts"><span class="fact">$0.12</span></div></div></div><div class="card large sticker press"><div class="one"><div class="state awaiting" role="img" title="Awaiting" aria-label="Awaiting"><svg class="i"><use href="#glass"/></svg></div><span class="title">Rewrite the importer in Go</span><span class="person-unit" title="Priya"><div class="face small" style="background:var(--yellow)"><svg><use href="#f2"/></svg></div><span class="name">Priya</span></span></div><div class="two">The importer is written in Go and reads every file the old one read.</div></div><div class="card large sticker press"><div class="one"><div class="state awaiting" role="img" title="Awaiting" aria-label="Awaiting"><svg class="i"><use href="#glass"/></svg></div><span class="title">Rebuild the search index</span><span class="person-unit" title="Mo"><div class="face small" style="background:var(--pink)"><svg><use href="#f3"/></svg></div><span class="name">Mo</span></span></div><div class="two">Mo's run was stopped</div><div class="tail"><div class="facts"></div></div></div></div></section><section class="lane"><div class="head" style="--status:var(--accent)"><span class="mark"></span>Running<span class="count">1</span></div><div class="cards"><div class="card large sticker press"><div class="one"><div class="state running" role="img" title="Running" aria-label="Running"><span class="dots"><b></b><b></b><b></b></span></div><span class="title">Make every route under /feed answer in 200 ms</span><span class="person-unit" title="Bob"><div class="face small" style="background:var(--lilac)"><svg><use href="#f1"/></svg></div><span class="name">Bob</span></span></div><div class="two">Every route under /feed answers in 200 ms at the 99th percentile.</div><div class="tail"><div class="facts"><span class="fact">$0.04</span><span class="fact"><time class="clock">12:05</time></span></div></div></div></div></section><section class="lane"><div class="head" style="--status:var(--success)"><span class="mark"></span>Done<span class="count">1</span></div><div class="cards"><div class="card large sticker press over"><div class="one"><div class="state done" role="img" title="Done" aria-label="Done"><svg class="i"><use href="#check"/></svg></div><span class="title">Bump the node image to 24</span><span class="person-unit" title="Bob"><div class="face small" style="background:var(--lilac)"><svg><use href="#f1"/></svg></div><span class="name">Bob</span></span></div><div class="two">The service's image is on node 24 and the build is green.</div><div class="tail"><div class="facts"><span class="fact">$0.01</span><span class="fact">45 s</span></div><span class="badge done"><span class="words">Done</span></span></div></div></div></section></div></div></div>
+  <div class="shade"></div>
+  <div class="box bin-box" role="dialog" aria-label="Withdrawn">
+    <div class="top"><h2>Withdrawn</h2><div class="sq small sticker press" title="Close" aria-label="Close"><svg class="i"><use href="#x"/></svg></div></div>
+    <div class="middle">
+      <ul class="binned-list">
+        <li><div class="binned press" title="Rename the staging bucket"><span class="title">Rename the staging bucket</span><span class="who"><span class="face tiny" style="background:var(--lilac)"><svg><use href="#f1"/></svg></span><span class="name">Bob</span></span><time title="Withdrawn Dec 4, 11:42 AM">Dec 4, 11:42 AM</time></div></li>
+        <li><div class="binned press" title="Move the cron jobs to the queue"><span class="title">Move the cron jobs to the queue</span><span class="who"><span class="face tiny" style="background:var(--yellow)"><svg><use href="#f2"/></svg></span><span class="name">Priya</span></span><time title="Withdrawn Dec 4, 9:15 AM">Dec 4, 9:15 AM</time></div></li>
+        <li><div class="binned press" title="Rewrite the importer in Go"><span class="title">Rewrite the importer in Go</span><span class="who"><span class="face tiny" style="background:var(--pink)"><svg><use href="#f3"/></svg></span><span class="name">Mo</span></span><time title="Withdrawn Dec 3, 4:02 PM">Dec 3, 4:02 PM</time></div></li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+
 </body>
 </html>
 <!-- ───────────── 51 · The Inbox 420 wide (unit S26) ───────────── -->
@@ -1789,22 +2016,23 @@ Group them into features and fixes; leave the upgrade guide out.</p></div></li>
 <div class="screen narrow" style="width:420px;height:1010px">
   <nav class="rail narrow" aria-label="Screens">
     <div class="rail-brand"><svg class="lt" aria-hidden="true"><use href="#r-spot"/></svg><svg class="dk" aria-hidden="true"><use href="#d-spot"/></svg>Spot</div>
+    <div class="tile send-task press" title="Send a task" aria-label="Send a task"><svg><use href="#spot-new"/></svg><span>Send a task</span></div>
     <div class="tile sticker press inbox on" title="Inbox" aria-label="Inbox"><svg><use href="#r-inbox"/></svg><span>Inbox</span><span class="count" role="img" title="4 in the Inbox" aria-label="4 in the Inbox">4</span></div>
     <div class="tile sticker press" title="Dashboard" aria-label="Dashboard"><svg><use href="#r-dash"/></svg><span>Dashboard</span></div>
     <div class="tile sticker press" title="Sent" aria-label="Sent"><svg><use href="#r-sent"/></svg><span>Sent</span></div>
     <div class="tile sticker press quiet" title="Settings" aria-label="Settings"><svg><use href="#r-set"/></svg><span>Settings</span></div>
   </nav>
-  <div class="main wide"><div class="page inbox"><header class="topbar"><h1>Inbox</h1><p class="subtitle">Everything that needs you.</p><span class="pill" title="4 to do">4</span></header><div class="quick"><span class="in">A task for myself</span><span class="add press" title="Add a task for myself" aria-label="Add a task for myself"><svg class="i"><use href="#plus"/></svg></span></div><div class="panel open"><div class="inbox-columns"><section class="task-queue" aria-label="Requests"><h2 class="queue-title"><span>Requests</span><span class="count">2</span></h2><section class="queue-group" aria-label="New"><h3 class="queue-head"><span>New</span><span class="count">1</span></h3><div class="task card press"><span class="state new" role="img" title="New" aria-label="New"><svg class="i"><use href="#r-inbox"/></svg></span><div class="lines"><span class="title">Fix the flaky checkout test</span><div class="sub"><span class="two">The checkout test passes 50 runs in a row and a pull request is open.</span><span class="artifacts-row"><span class="artifacts-label">Requested artifact:</span><span class="chip"><svg class="i"><use href="#github"/></svg>Pull request · open</span></span></div></div><span class="row-end"><span class="who"><span class="face" style="background:var(--lilac)"><svg><use href="#f1"/></svg></span><span class="name">Bob</span></span><time class="ago" title="Received Dec 3, 9:14 AM">Dec 3, 9:14 AM</time></span><svg class="i row-arrow"><use href="#chevron"/></svg></div></section><section class="queue-group" aria-label="Review"><h3 class="queue-head"><span>Review</span><span class="count">1</span></h3><div class="task card press"><span class="state review" role="img" title="Review" aria-label="Review"><svg class="i"><use href="#eye-check"/></svg></span><div class="lines"><span class="title">Add a Retry-After header</span><div class="sub"><span class="two">Every 429 from the feed API says when to come back, in seconds.</span><span class="artifacts-row"><span class="artifacts-label">Handed back:</span><span class="chip"><svg class="i"><use href="#link"/></svg>Link</span></span></div></div><span class="row-end"><span class="who"><span class="face" style="background:var(--mint)"><svg><use href="#f4"/></svg></span><span class="name">Cleo</span></span><time class="ago" title="Received Dec 3, 2:48 PM">Dec 3, 2:48 PM</time></span><svg class="i row-arrow"><use href="#chevron"/></svg></div></section></section><section class="task-queue" aria-label="Stopped or failed"><h2 class="queue-title"><span>Stopped or failed</span><span class="count">2</span></h2><section class="queue-group" aria-label="Stopped"><h3 class="queue-head"><span>Stopped</span><span class="count">1</span></h3><div class="task card press"><span class="state stopped" role="img" title="Stopped" aria-label="Stopped"><svg class="i"><use href="#stop-filled"/></svg></span><div class="lines"><span class="title">Rename the billing flags</span><div class="sub"><span class="two">Has a question: Which branch should I use?</span></div></div><span class="row-end"><span class="who"><span class="face" style="background:var(--lilac)"><svg><use href="#f1"/></svg></span><span class="name">Bob</span></span><time class="ago" title="Since Dec 3, 10:41 AM">Dec 3, 10:41 AM</time></span><svg class="i row-arrow"><use href="#chevron"/></svg></div></section><section class="queue-group" aria-label="Failed"><h3 class="queue-head"><span>Failed</span><span class="count">1</span></h3><div class="task card press"><span class="state failed" role="img" title="Failed" aria-label="Failed"><svg class="i"><use href="#warn"/></svg></span><div class="lines"><span class="title">Make the search page twice as fast</span><div class="sub"><span class="two">The tests cannot pass.</span></div></div><span class="row-end"><span class="who"><span class="face" style="background:var(--lilac)"><svg><use href="#f1"/></svg></span><span class="name">Bob</span></span><time class="ago" title="Since Dec 3, 12:02 PM">Dec 3, 12:02 PM</time></span><svg class="i row-arrow"><use href="#chevron"/></svg></div></section></section></div></div></div></div>
+  <div class="main wide"><div class="page inbox"><header class="topbar"><h1>Inbox</h1><p class="subtitle">Everything that needs you.</p><span class="pill" title="4 to do">4</span></header><div class="panel open"><div class="inbox-columns"><section class="task-queue" aria-label="Requests"><h2 class="queue-title"><span>Requests</span><span class="count">2</span></h2><section class="queue-group" aria-label="New"><h3 class="queue-head"><span>New</span><span class="count">1</span></h3><div class="task card press"><span class="state new" role="img" title="New" aria-label="New"><svg class="i"><use href="#r-inbox"/></svg></span><div class="lines"><span class="title">Fix the flaky checkout test</span><div class="sub"><span class="two">The checkout test passes 50 runs in a row and a pull request is open.</span><span class="artifacts-row"><span class="artifacts-label">Requested artifact:</span><span class="chip"><svg class="i"><use href="#github"/></svg>Pull request · open</span></span></div></div><span class="row-end"><span class="who"><span class="face" style="background:var(--lilac)"><svg><use href="#f1"/></svg></span><span class="name">Bob</span></span><time class="ago" title="Received Dec 3, 9:14 AM">Dec 3, 9:14 AM</time></span><svg class="i row-arrow"><use href="#chevron"/></svg></div></section><section class="queue-group" aria-label="Review"><h3 class="queue-head"><span>Review</span><span class="count">1</span></h3><div class="task card press"><span class="state review" role="img" title="Review" aria-label="Review"><svg class="i"><use href="#eye-check"/></svg></span><div class="lines"><span class="title">Add a Retry-After header</span><div class="sub"><span class="two">Every 429 from the feed API says when to come back, in seconds.</span><span class="artifacts-row"><span class="artifacts-label">Handed back:</span><span class="chip"><svg class="i"><use href="#link"/></svg>Link</span></span></div></div><span class="row-end"><span class="who"><span class="face" style="background:var(--mint)"><svg><use href="#f4"/></svg></span><span class="name">Cleo</span></span><time class="ago" title="Received Dec 3, 2:48 PM">Dec 3, 2:48 PM</time></span><svg class="i row-arrow"><use href="#chevron"/></svg></div></section></section><section class="task-queue" aria-label="Stopped or failed"><h2 class="queue-title"><span>Stopped or failed</span><span class="count">2</span></h2><section class="queue-group" aria-label="Stopped"><h3 class="queue-head"><span>Stopped</span><span class="count">1</span></h3><div class="task card press"><span class="state stopped" role="img" title="Stopped" aria-label="Stopped"><svg class="i"><use href="#stop-filled"/></svg></span><div class="lines"><span class="title">Rename the billing flags</span><div class="sub"><span class="two">Has a question: Which branch should I use?</span></div></div><span class="row-end"><span class="who"><span class="face" style="background:var(--lilac)"><svg><use href="#f1"/></svg></span><span class="name">Bob</span></span><time class="ago" title="Since Dec 3, 10:41 AM">Dec 3, 10:41 AM</time></span><svg class="i row-arrow"><use href="#chevron"/></svg></div></section><section class="queue-group" aria-label="Failed"><h3 class="queue-head"><span>Failed</span><span class="count">1</span></h3><div class="task card press"><span class="state failed" role="img" title="Failed" aria-label="Failed"><svg class="i"><use href="#warn"/></svg></span><div class="lines"><span class="title">Make the search page twice as fast</span><div class="sub"><span class="two">The tests cannot pass.</span></div></div><span class="row-end"><span class="who"><span class="face" style="background:var(--lilac)"><svg><use href="#f1"/></svg></span><span class="name">Bob</span></span><time class="ago" title="Since Dec 3, 12:02 PM">Dec 3, 12:02 PM</time></span><svg class="i row-arrow"><use href="#chevron"/></svg></div></section></section></div></div></div></div>
 </div>
 
 <!-- ───────────── 52 · One icon for each state; the menu; the artifacts (unit S26) ───────────── -->
-<div class="label">52 · One icon for each state (unit S26), named by its title; the menu's three icons, the Inbox's count, its ring when empty; the artifacts' chips and their labels</div>
+<div class="label">52 · One icon for each state (unit S26), named by its title; the menu's Send a task and three icons, the Inbox's count, its ring when empty; the artifacts' chips and their labels</div>
 <div class="screen" style="height:auto;flex-direction:column">
   <div class="icons-sheet states-sheet">
     <figure><div class="row"><span class="state new" role="img" title="New" aria-label="New"><svg class="i"><use href="#r-inbox"/></svg></span></div>New</figure><figure><div class="row"><span class="state review" role="img" title="Review" aria-label="Review"><svg class="i"><use href="#eye-check"/></svg></span></div>Review</figure><figure><div class="row"><span class="state sent-back" role="img" title="Sent back" aria-label="Sent back"><svg class="i"><use href="#spot-back"/></svg></span></div>Sent back</figure><figure><div class="row"><span class="state stopped" role="img" title="Stopped" aria-label="Stopped"><svg class="i"><use href="#stop-filled"/></svg></span></div>Stopped</figure><figure><div class="row"><span class="state failed" role="img" title="Failed" aria-label="Failed"><svg class="i"><use href="#warn"/></svg></span></div>Failed</figure><figure><div class="row"><span class="state awaiting" role="img" title="Awaiting" aria-label="Awaiting"><svg class="i"><use href="#glass"/></svg></span></div>Awaiting</figure><figure><div class="row"><span class="state running" role="img" title="Running" aria-label="Running"><span class="dots"><b></b><b></b><b></b></span></span></div>Running</figure><figure><div class="row"><span class="state done" role="img" title="Done" aria-label="Done"><svg class="i"><use href="#check"/></svg></span></div>Done</figure><figure><div class="row"><span class="state forwarded" role="img" title="Forwarded" aria-label="Forwarded"><svg class="i"><use href="#spot-forward"/></svg></span></div>Forwarded</figure>
   </div>
   <div class="icons-sheet menu-sheet">
-    <figure><nav class="rail sheet-rail" aria-label="Screens"><div class="tile sticker press inbox on" title="Inbox" aria-label="Inbox"><svg><use href="#r-inbox"/></svg><span>Inbox</span><span class="count" role="img" title="3 in the Inbox" aria-label="3 in the Inbox">3</span></div><div class="tile sticker press" title="Dashboard" aria-label="Dashboard"><svg><use href="#r-dash"/></svg><span>Dashboard</span></div><div class="tile sticker press" title="Sent" aria-label="Sent"><svg><use href="#r-sent"/></svg><span>Sent</span></div></nav>the menu: the spot coming in, the stencil, the spot going out</figure>
+    <figure><nav class="rail sheet-rail" aria-label="Screens"><div class="tile send-task press" title="Send a task" aria-label="Send a task"><svg><use href="#spot-new"/></svg><span>Send a task</span></div><div class="tile sticker press inbox on" title="Inbox" aria-label="Inbox"><svg><use href="#r-inbox"/></svg><span>Inbox</span><span class="count" role="img" title="3 in the Inbox" aria-label="3 in the Inbox">3</span></div><div class="tile sticker press" title="Dashboard" aria-label="Dashboard"><svg><use href="#r-dash"/></svg><span>Dashboard</span></div><div class="tile sticker press" title="Sent" aria-label="Sent"><svg><use href="#r-sent"/></svg><span>Sent</span></div></nav>the menu: Send a task, a new spot with its plus (unit S30); the spot coming in, the stencil, the spot going out</figure>
     <figure><nav class="rail sheet-rail" aria-label="Screens"><div class="tile sticker press inbox" title="Inbox" aria-label="Inbox"><svg><use href="#r-inbox-empty"/></svg><span>Inbox</span></div></nav>the Inbox empty: a ring, no count</figure>
     <figure><div class="row chips"><span class="artifacts-row"><span class="artifacts-label">Requested artifact:</span><span class="chip"><svg class="i"><use href="#github"/></svg>Pull request · open</span><span class="chip"><svg class="i"><use href="#mail"/></svg>Email</span></span></div><div class="row chips"><span class="artifacts-row"><span class="artifacts-label">Requested artifact:</span><span class="chip"><svg class="i"><use href="#github"/></svg>Pull request · merged</span><span class="chip"><svg class="i"><use href="#clip"/></svg>File</span><span class="chip"><svg class="i"><use href="#link"/></svg>Link</span></span></div>on a row and in the task box: what the task asks for</figure>
     <figure><div class="row chips"><span class="artifacts-row"><span class="artifacts-label">Handed back:</span><span class="chip"><svg class="i"><use href="#github"/></svg>Pull request · open</span><span class="chip"><svg class="i"><use href="#mail"/></svg>Email · sent to Dana &lt;dana@shop.example.test&gt;</span></span></div>what came back; an email is not checked</figure>

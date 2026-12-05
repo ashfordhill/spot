@@ -174,10 +174,16 @@ describe("Sent", () => {
     localStorage.clear();
   });
 
-  it("begins with its bar: the name, the view switch and Send a task; no dashed + card", () => {
+  it("begins with its bar: the name, the bin after it, the view switch at the right; no Send a task, no dashed + card", () => {
     render(<Sent />);
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Sent");
-    expect(screen.getByRole("group", { name: "View" })).toBeTruthy();
+    const title = screen.getByRole("heading", { level: 1 });
+    expect(title.textContent).toBe("Sent");
+    // The bin, right after the page's title (unit S30); the views at the right.
+    const bin = screen.getByRole("button", { name: "The bin: 0 withdrawn tasks" });
+    expect(title.nextElementSibling).toBe(bin);
+    expect(screen.getByRole("group", { name: "View" }).closest(".tools")).not.toBeNull();
+    // "Send a task" is at the head of the menu (unit S30), not here.
+    expect(screen.queryByRole("button", { name: "Send a task" })).toBeNull();
     expect(screen.queryByRole("button", { name: "New task" })).toBeNull();
     expect(document.querySelector(".new")).toBeNull();
     expect(screen.getAllByRole("region").map((lane) => lane.getAttribute("aria-label"))).toEqual([
@@ -187,20 +193,6 @@ describe("Sent", () => {
     ]);
     expect(screen.getAllByText("No tasks")).toHaveLength(3);
     expect(document.body.textContent).not.toMatch(/Todo|Paused/);
-  });
-
-  it("opens the task box for a new task from Send a task, with its heading", () => {
-    fakeDesk({});
-    render(<Sent />);
-    const send = screen.getByRole("button", { name: "Send a task" });
-    expect(send.className).toContain("send sticker press");
-    fireEvent.click(send);
-    const box = screen.getByRole("dialog", { name: "Send a task" });
-    expect(box.className).toContain("compose");
-    const heading = within(box).getByRole("heading", { name: "Send a task" });
-    // The heading is the first thing in the box, above the row of people.
-    expect(box.firstElementChild).toBe(heading);
-    expect(heading.nextElementSibling?.querySelector('[role="radiogroup"]')).not.toBeNull();
   });
 
   it("holds no task sent back to me and none for my review: those are in the inbox (unit S26)", () => {
@@ -221,7 +213,9 @@ describe("Sent", () => {
     expect(screen.getByRole("dialog", { name: "Audit the bucket rules" }).className).toContain(
       "look",
     );
-    expect(screen.getByRole("button", { name: "Withdraw" })).toBeTruthy();
+    const withdraw = screen.getByRole("button", { name: "Withdraw" });
+    // Its title says where it goes (unit S30).
+    expect(withdraw.title).toBe("Withdraw: moves it to the bin");
   });
 
   it("opens a task from a square and from a row too, and keeps its own view", () => {
@@ -476,5 +470,139 @@ describe("a run failed or stopped over there, on Sent (units S21, S26)", () => {
     expect(halted.querySelector(".two")?.textContent).toBe("Bob's run was stopped");
     const waits = within(lane).getByRole("button", { name: /Waits/ });
     expect(waits.querySelector(".state")?.getAttribute("aria-label")).toBe("Awaiting");
+  });
+});
+
+describe("the bin (unit S30)", () => {
+  beforeEach(() => {
+    resetDesk(ash);
+    localStorage.clear();
+  });
+
+  const withdrawn = (title: string, at: string, more: Parameters<typeof task>[0] = {}) =>
+    mine(title, {
+      status: "withdrawn",
+      updatedAt: at,
+      events: [{ at, by: ash.id, kind: "withdrawn", text: "" }],
+      ...more,
+    });
+  /** Puts the tasks in the store as the desk tells of them. */
+  const tell = (...tasks: Task[]) =>
+    act(() => {
+      for (const one of tasks) useDesk.getState().putTask(one);
+    });
+  const binButton = () => screen.getByRole("button", { name: /^The bin: / }) as HTMLButtonElement;
+
+  it("holds a withdrawn task, in no lane; the count is small and quiet, the title and label say how many", () => {
+    tell(
+      mine("Audit the bucket rules"),
+      withdrawn("Rewrite the importer", "2026-12-04T10:00:00.000Z"),
+    );
+    render(<Sent />);
+    const lanes = screen.getAllByRole("region").flatMap((lane) => titlesIn(lane));
+    expect(lanes).toEqual(["Audit the bucket rules"]);
+    const bin = binButton();
+    expect(bin.title).toBe("The bin: 1 withdrawn task");
+    expect(bin.getAttribute("aria-label")).toBe("The bin: 1 withdrawn task");
+    expect(bin.querySelector(".count")?.textContent).toBe("1");
+    expect(bin.querySelector("svg")).not.toBeNull();
+
+    tell(withdrawn("Move the cron jobs", "2026-12-04T11:00:00.000Z"));
+    expect(binButton().title).toBe("The bin: 2 withdrawn tasks");
+    expect(binButton().querySelector(".count")?.textContent).toBe("2");
+  });
+
+  it("has no count while it is empty, and its pop-up says so", () => {
+    render(<Sent />);
+    expect(binButton().title).toBe("The bin: 0 withdrawn tasks");
+    expect(binButton().querySelector(".count")).toBeNull();
+    fireEvent.click(binButton());
+    const box = screen.getByRole("dialog", { name: "Withdrawn" });
+    expect(within(box).getByRole("heading", { name: "Withdrawn" })).toBeTruthy();
+    expect(within(box).getByText("Nothing withdrawn.")).toBeTruthy();
+    expect(within(box).queryByRole("listitem")).toBeNull();
+  });
+
+  it("opens Withdrawn: each title, who it was sent to and when it was withdrawn, newest first; nothing to put back or empty", () => {
+    tell(
+      withdrawn("Rewrite the importer", "2026-12-04T10:00:00.000Z", { to: lady.id }),
+      withdrawn("Move the cron jobs", "2026-12-04T11:30:00.000Z"),
+    );
+    render(<Sent />);
+    fireEvent.click(binButton());
+    const box = screen.getByRole("dialog", { name: "Withdrawn" });
+    const rows = within(box).getAllByRole("listitem");
+    expect(rows.map((row) => row.querySelector(".title")?.textContent)).toEqual([
+      "Move the cron jobs",
+      "Rewrite the importer",
+    ]);
+    expect(rows.map((row) => row.querySelector(".who .name")?.textContent)).toEqual([
+      bob.name,
+      lady.name,
+    ]);
+    const time = rows[0]?.querySelector("time") as HTMLTimeElement;
+    expect(time.dateTime).toBe("2026-12-04T11:30:00.000Z");
+    expect(time.title).toMatch(/^Withdrawn /);
+    // The rows and Close: nothing more.
+    expect(
+      within(box)
+        .getAllByRole("button")
+        .map((b) => b.getAttribute("aria-label") ?? ""),
+    ).toEqual(["Close", "", ""]);
+    expect(within(box).queryByRole("button", { name: /Restore|Put back|Empty/ })).toBeNull();
+  });
+
+  it("opens a task in it to read, as a done task is opened; it cannot be withdrawn again", () => {
+    fakeDesk({});
+    tell(withdrawn("Rewrite the importer", "2026-12-04T10:00:00.000Z"));
+    render(<Sent />);
+    fireEvent.click(binButton());
+    fireEvent.click(screen.getByRole("button", { name: /Rewrite the importer/ }));
+    const look = screen.getByRole("dialog", { name: "Rewrite the importer" });
+    expect(look.className).toContain("look");
+    expect(within(look).queryByRole("button", { name: "Withdraw" })).toBeNull();
+    // Escape closes the box on top; the bin is still open under it.
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByRole("dialog", { name: "Rewrite the importer" })).toBeNull();
+    expect(screen.getByRole("dialog", { name: "Withdrawn" })).toBeTruthy();
+  });
+
+  it("takes a task withdrawn from its box: it leaves its lane and is in the bin", async () => {
+    const waiting = mine("Audit the bucket rules");
+    const gone = {
+      ...waiting,
+      status: "withdrawn" as const,
+      updatedAt: "2026-12-04T12:00:00.000Z",
+    };
+    fakeDesk({ [`POST /api/tasks/${waiting.id}/withdraw`]: gone });
+    tell(waiting);
+    render(<Sent />);
+    fireEvent.click(screen.getByRole("button", { name: /Audit the bucket rules/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Withdraw" }));
+    await screen.findByRole("button", { name: "The bin: 1 withdrawn task" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getAllByRole("region").flatMap((lane) => titlesIn(lane))).toEqual([]);
+    fireEvent.click(binButton());
+    expect(
+      within(screen.getByRole("dialog", { name: "Withdrawn" })).getByText("Audit the bucket rules"),
+    ).toBeTruthy();
+  });
+
+  it("is on no other screen: a withdrawn task is not in the inbox", () => {
+    tell(
+      withdrawn("Rewrite the importer", "2026-12-04T10:00:00.000Z", { to: ash.id, from: bob.id }),
+    );
+    tell(withdrawn("Move the cron jobs", "2026-12-04T10:00:00.000Z"));
+    render(<Inbox />);
+    expect(document.body.textContent).not.toMatch(/Rewrite the importer|Move the cron jobs/);
+  });
+
+  it("holds only what I sent to someone else", () => {
+    tell(
+      withdrawn("Sent to me", "2026-12-04T10:00:00.000Z", { from: bob.id, to: ash.id }),
+      withdrawn("My own, removed", "2026-12-04T10:00:00.000Z", { to: ash.id }),
+    );
+    render(<Sent />);
+    expect(binButton().title).toBe("The bin: 0 withdrawn tasks");
   });
 });

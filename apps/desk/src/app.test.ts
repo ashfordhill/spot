@@ -767,7 +767,8 @@ describe("a task of my own, and done by hand (unit S19)", () => {
     });
     // Bob's receipt says so, through his desk.
     const receipt = await call(bob.desk, "GET", `/api/tasks/${task.id}/receipt`);
-    expect(receipt.json()).toMatchObject({ byHand: true, sentBack: 0, followUps: 0 });
+    expect(receipt.json()).toMatchObject({ byHand: true, sentBack: 0, inputs: [] });
+    expect(receipt.json()).not.toHaveProperty("followUps");
   });
 
   it("done by hand: the hub's refusals are passed on and nothing is kept", async () => {

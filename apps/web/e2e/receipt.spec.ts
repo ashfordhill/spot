@@ -65,9 +65,8 @@ async function bobsReceipt(title: string) {
   return { look, receipt: await openReceipt(bob, look) };
 }
 
-/** What the agent was given, entry by entry: the kind in words and the words. */
-const given = (box: Locator) =>
-  box.getByRole("region", { name: "What the agent was given" }).locator(".entry");
+/** "Prompts" (unit S30), entry by entry: the kind in words and the words. */
+const given = (box: Locator) => box.getByRole("region", { name: "Prompts" }).locator(".entry");
 
 test("a done run: the Receipt button opens its numbers and Done; a line for the sender, seen from Sent", async () => {
   const title = "Write the release notes";
@@ -88,9 +87,14 @@ test("a done run: the Receipt button opens its numbers and Done; a line for the 
   await expect(numbers.locator(".what")).toHaveText(title);
   await expect(lineValue(numbers, "Agent")).toHaveText("Demo agent");
   await expect(lineValue(numbers, "Model")).toHaveText("demo-1");
-  await expect(lineValue(numbers, "Turns")).toHaveText("1");
-  await expect(lineValue(numbers, "Tokens in")).toHaveText("1,200");
-  await expect(lineValue(numbers, "Tokens out")).toHaveText("300");
+  // One Tokens line, their sum, its title saying what it is (unit S30); no Turns, no Follow-ups.
+  await expect(lineValue(numbers, "Tokens")).toHaveText("1,500");
+  await expect(numbers.locator(".line", { hasText: "Tokens" })).toHaveAttribute(
+    "title",
+    "Everything the agent read and wrote: 1,200 read, 300 written.",
+  );
+  for (const gone of ["Turns", "Tokens in", "Tokens out", "Follow-ups"])
+    await expect(numbers.locator(`.k:text-is("${gone}")`)).toHaveCount(0);
   await expect(lineValue(numbers, "Cost")).toHaveText("$0.01");
   // The scripted agent's turn takes under a second, which reads "<1 s", never "0 s".
   await expect(lineValue(numbers, "Worked")).toHaveText(/^(<1|\d+) s$/);
@@ -111,7 +115,7 @@ test("a done run: the Receipt button opens its numbers and Done; a line for the 
   );
   await expect(field).toHaveCount(0);
   await expect(numbers.getByRole("button", { name: "Change the note" })).toBeVisible();
-  const labels = ["Agent", "Model", "Turns", "Tokens in", "Tokens out", "Cost"];
+  const labels = ["Agent", "Model", "Tokens", "Cost"];
   const hers: string[] = [];
   for (const label of labels) hers.push((await lineValue(numbers, label).textContent()) ?? "");
   // The shade closes it.
@@ -257,6 +261,9 @@ test("a question answered, a message said, a permission allowed: both see them u
   expect(json.inputs[1]).toMatchObject({ text: "Try once more, from main.", about: null });
   expect(json.inputs[2]).toMatchObject({ text: "", about: "Bash git push" });
   expect(json.inputsCut).toBe(false);
+  // Both token numbers are kept; no turns, no follow-ups (unit S30).
+  expect(Object.keys(json.usage).sort()).toEqual(["tokensIn", "tokensOut", "workMs"]);
+  expect(json).not.toHaveProperty("followUps");
   // Bob's desk gives the same.
   expect(await (await bob.request.get(`${BOB}/api/tasks/${task?.id}/receipt`)).json()).toEqual(
     json,

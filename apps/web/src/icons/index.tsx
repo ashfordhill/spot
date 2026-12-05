@@ -7,6 +7,7 @@ import spot from "./spot.svg?raw";
 import spotBack from "./spot-back.svg?raw";
 import spotForward from "./spot-forward.svg?raw";
 import spotIn from "./spot-in.svg?raw";
+import spotNew from "./spot-new.svg?raw";
 import spotOut from "./spot-out.svg?raw";
 
 /*
@@ -54,6 +55,11 @@ export const icons = {
   dashboard: fromFile(dashboard, "DashboardIcon"),
   /** Sent: the spot going out, its dot always orange (unit S26). */
   sent: fromFile(spotOut, "SentIcon"),
+  /**
+   * "Send a task", at the head of the menu (unit S30): the spot, large, with a dark plus inside: a
+   * new dot is a new task.
+   */
+  send: fromFile(spotNew, "SendIcon"),
   settings: fromFile(settings, "SettingsIcon"),
 };
 

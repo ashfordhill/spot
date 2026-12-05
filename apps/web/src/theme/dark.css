@@ -53,7 +53,6 @@
   .receipt .write .in,
   .receipt .said,
   .receipt .what-done,
-  .quick .in,
   .hand-row .in
 ) {
   font-weight: 400;
@@ -98,10 +97,6 @@
 }
 [data-theme="dark"] .queue-title {
   background: var(--panel);
-}
-/* The quick line over it: inset too. */
-[data-theme="dark"] .quick {
-  background: var(--well);
 }
 
 /* ── a box over the screen ─────────────────────────────────────────────────── */
@@ -166,7 +161,7 @@
 }
 
 /* Buttons: radius 8px. */
-[data-theme="dark"] :is(.round, .sq, .sq.small, .send, .join, .more.sticker, .chip) {
+[data-theme="dark"] :is(.round, .sq, .sq.small, .join, .more.sticker, .chip) {
   border-radius: var(--r-tile);
 }
 
@@ -201,6 +196,10 @@
 /* On and off: a light knob on the track. */
 [data-theme="dark"] .switch .knob {
   background: var(--text);
+}
+/* A switch that cannot be turned on (a task to myself, unit S30): a dim knob. */
+[data-theme="dark"] .review-switch.fixed .knob {
+  background: var(--text-dim);
 }
 
 /* What went wrong: on the dark, edged in --danger. */
@@ -266,7 +265,8 @@
 [data-theme="dark"] .log {
   background: var(--well);
 }
-[data-theme="dark"] :is(.log, .talk) .me {
+[data-theme="dark"] :is(.log, .talk) .me,
+[data-theme="dark"] .said-bubble {
   background: var(--paper);
 }
 [data-theme="dark"] .log .ask {

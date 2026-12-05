@@ -28,7 +28,7 @@ const full: Bill = {
   endedAt: local(14, 5),
   agent: "Claude Code",
   model: "haiku",
-  usage: { workMs: 72_000, turns: 3, tokensIn: 48_210, tokensOut: 2_115 },
+  usage: { workMs: 72_000, tokensIn: 48_210, tokensOut: 2_115 },
   proofs: [
     { kind: "github:pr-open", value: "", ok: false, ask: "link", label: "Pull request · open" },
     { kind: "file", value: "file-1", ok: true, ask: "file", name: "release-notes.md" },
@@ -97,9 +97,8 @@ describe("the receipt's numbers", () => {
       ["Model", "haiku"],
       ["Worked", "1 min 12 s"],
       ["Start to end", "14 min"],
-      ["Turns", "3"],
-      ["Tokens in", "48,210"],
-      ["Tokens out", "2,115"],
+      // One line for the tokens, their sum (unit S30): no turns, no tokens in and out.
+      ["Tokens", "50,325"],
       ["Pull request · open", ""],
       ["File", ""],
       ["release-notes.md"],
@@ -117,22 +116,28 @@ describe("the receipt's numbers", () => {
     expect(receipt.querySelectorAll(".rule")).toHaveLength(3);
     // No badge unless one is given.
     expect(within(receipt).queryByRole("img", { name: "Done" })).toBeNull();
+    // The tokens' title says what they are, each number.
+    const tokens = [...receipt.querySelectorAll(".line")].find(
+      (line) => line.querySelector(".k")?.textContent === "Tokens",
+    );
+    expect(tokens?.getAttribute("title")).toBe(
+      "Everything the agent read and wrote: 48,210 read, 2,115 written.",
+    );
+    expect(receipt.textContent).not.toMatch(/Turns|Tokens in|Tokens out|Follow-ups/);
   });
 
   it("says - for tokens and cost the agent did not give, and leaves out a model not known", () => {
     const lines = receiptLines({
       ...full,
       model: null,
-      usage: { workMs: 45_000, turns: 1, tokensIn: null, tokensOut: null },
+      usage: { workMs: 45_000, tokensIn: null, tokensOut: null },
       costUsd: null,
     });
     expect(lines).toEqual([
       { label: "Agent", value: "Claude Code" },
       { label: "Worked", value: "45 s" },
       { label: "Start to end", value: "14 min" },
-      { label: "Turns", value: "1" },
-      { label: "Tokens in", value: "-" },
-      { label: "Tokens out", value: "-" },
+      { label: "Tokens", value: "-" },
     ]);
     render(<Numbers bill={{ ...full, proofs: [], costUsd: null }} />);
     const receipt = screen.getByRole("region", { name: "The numbers" });
@@ -142,15 +147,13 @@ describe("the receipt's numbers", () => {
     expect(within(receipt).queryByRole("link")).toBeNull();
   });
 
-  it("for a result kept before Spot measured: - for the agent, worked, turns and tokens", () => {
+  it("for a result kept before Spot measured: - for the agent, worked and tokens", () => {
     expect(receiptLines({ ...full, agent: "", model: "opus", usage: noUsage() })).toEqual([
       { label: "Agent", value: "-" },
       { label: "Model", value: "opus" },
       { label: "Worked", value: "-" },
       { label: "Start to end", value: "14 min" },
-      { label: "Turns", value: "-" },
-      { label: "Tokens in", value: "-" },
-      { label: "Tokens out", value: "-" },
+      { label: "Tokens", value: "-" },
     ]);
     // A file handed back before files had names in their proofs.
     render(
@@ -174,22 +177,22 @@ describe("the receipt's numbers", () => {
 describe("the receipt's counts and a task done by hand (unit S19)", () => {
   beforeEach(() => resetDesk(ash));
 
-  it("ends the numbers with Sent back, Returned and Follow-ups, 0 as 0", () => {
-    const lines = receiptLines({ ...full, sentBack: 0, followUps: 3 });
+  it("ends the numbers with Sent back and Returned, 0 as 0; no Follow-ups (unit S30)", () => {
+    const lines = receiptLines({ ...full, sentBack: 0 });
     expect(lines.slice(-3)).toEqual([
+      expect.objectContaining({ label: "Tokens", value: "50,325" }),
       { label: "Sent back", value: "0" },
       { label: "Returned", value: "0" },
-      { label: "Follow-ups", value: "3" },
     ]);
-    render(<Numbers bill={{ ...full, sentBack: 2, returned: 3, followUps: 0 }} />);
+    render(<Numbers bill={{ ...full, sentBack: 2, returned: 3 }} />);
     const receipt = screen.getByRole("region", { name: "The numbers" });
-    expect(read(receipt).slice(6, 10)).toEqual([
-      ["Tokens out", "2,115"],
+    expect(read(receipt).slice(4, 7)).toEqual([
+      ["Tokens", "50,325"],
       ["Sent back", "2"],
       // How often the work was returned for changes, under Sent back (unit S22).
       ["Returned", "3"],
-      ["Follow-ups", "0"],
     ]);
+    expect(receipt.textContent).not.toContain("Follow-ups");
   });
 
   it("done by hand: 'Done by hand' and what was done in the place of the agent's lines", () => {
@@ -210,13 +213,11 @@ describe("the receipt's counts and a task done by hand (unit S19)", () => {
         },
       ],
       sentBack: 1,
-      followUps: 0,
     };
     expect(receiptLines(hand)).toEqual([
       { label: "Done by hand", value: "" },
       { label: "Sent back", value: "1" },
       { label: "Returned", value: "0" },
-      { label: "Follow-ups", value: "0" },
     ]);
     render(<Numbers bill={hand} />);
     const receipt = screen.getByRole("region", { name: "The numbers" });
@@ -224,7 +225,6 @@ describe("the receipt's counts and a task done by hand (unit S19)", () => {
       ["Done by hand"],
       ["Sent back", "1"],
       ["Returned", "0"],
-      ["Follow-ups", "0"],
       ["Link", ""],
       ["Cost", "-"],
     ]);
@@ -464,7 +464,7 @@ describe("the receipt's pop-up (unit S17)", () => {
     return { calls, onClose };
   }
   const entries = async () => {
-    const part = await screen.findByRole("region", { name: "What the agent was given" });
+    const part = await screen.findByRole("region", { name: "Prompts" });
     return [...part.querySelectorAll(".entry")].map((entry) => ({
       head: entry.querySelector(".kind")?.textContent,
       by: entry.querySelector(".by .name")?.textContent,
@@ -474,7 +474,7 @@ describe("the receipt's pop-up (unit S17)", () => {
     }));
   };
 
-  it("what the agent was given, in order: the two prompts, then each input in words", async () => {
+  it("Prompts (unit S30), in order: the two prompts, then each prompt sent and each input in words", async () => {
     open();
     expect(await entries()).toEqual([
       {
@@ -530,7 +530,7 @@ describe("the receipt's pop-up (unit S17)", () => {
       { head: "Stopped", by: "Ash", at: "Dec 3, 2026, 2:05 PM", asked: null, words: null },
     ]);
     // Each person's small face.
-    const part = screen.getByRole("region", { name: "What the agent was given" });
+    const part = screen.getByRole("region", { name: "Prompts" });
     expect(part.querySelectorAll(".entry .by .face.tiny")).toHaveLength(8);
     // No cut line.
     expect(part.querySelector(".cut")).toBeNull();
@@ -585,7 +585,6 @@ describe("the receipt's pop-up (unit S17)", () => {
         summary: "Merged it after the review.",
         prompts: { sent: given.prompts.sent, run: null },
         sentBack: 2,
-        followUps: 0,
       }),
     );
     const part = await screen.findByRole("region", { name: "What was asked" });
@@ -598,9 +597,53 @@ describe("the receipt's pop-up (unit S17)", () => {
     expect(within(numbers).getByText("Sent back")).toBeTruthy();
   });
 
+  it("each prompt's words in full: a long one shows its first lines and opens with a press (unit S30)", async () => {
+    const long = Array.from({ length: 30 }, (_, i) => `Line ${i + 1} of what to change.`).join(
+      "\n",
+    );
+    open(
+      receipt({
+        inputs: [
+          { at: local(14, 1), by: ash.id, kind: "message", text: long, about: null },
+          { at: local(14, 2), by: ash.id, kind: "message", text: "Short.", about: null },
+        ],
+      }),
+    );
+    const part = await screen.findByRole("region", { name: "Prompts" });
+    const [, , first, second] = [...part.querySelectorAll(".entry .words")];
+    // The whole text is there; the well shows its first lines until it is pressed.
+    expect(first?.querySelector("p")?.textContent).toBe(long);
+    expect(first?.tagName).toBe("BUTTON");
+    expect(first?.getAttribute("aria-expanded")).toBe("false");
+    expect(first?.getAttribute("title")).toBe("Show all of it");
+    fireEvent.click(first as HTMLElement);
+    expect(first?.getAttribute("aria-expanded")).toBe("true");
+    expect(first?.className).toContain("open");
+    expect(first?.getAttribute("title")).toBe("Show less");
+    fireEvent.click(first as HTMLElement);
+    expect(first?.getAttribute("aria-expanded")).toBe("false");
+    // A short one is just its words.
+    expect(second?.tagName).toBe("DIV");
+    expect(second?.textContent).toBe("Short.");
+  });
+
+  it("an old receipt with Follow-ups and turns is read and copied without them (unit S30)", async () => {
+    const writeText = vi.fn(async (_text: string) => {});
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    const old = { ...given, followUps: 6, usage: { ...given.usage, turns: 3 } };
+    open(old as typeof given);
+    const numbers = await screen.findByRole("region", { name: "The numbers" });
+    expect(numbers.textContent).not.toMatch(/Follow-ups|Turns/);
+    fireEvent.click(screen.getByRole("button", { name: "Copy as JSON" }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
+    const copied = JSON.parse(writeText.mock.calls[0]?.[0] ?? "{}");
+    expect(copied).not.toHaveProperty("followUps");
+    expect(copied.usage).toEqual({ workMs: 72_000, tokensIn: 48_210, tokensOut: 2_115 });
+  });
+
   it("past 500 inputs, a last dim line says the rest were not kept", async () => {
     open(receipt({ inputsCut: true }));
-    const part = await screen.findByRole("region", { name: "What the agent was given" });
+    const part = await screen.findByRole("region", { name: "Prompts" });
     expect(part.lastElementChild?.textContent).toBe(
       "More than 500 inputs: the rest were not kept.",
     );

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  followUpCount,
+  laterPrompts,
   outcomeOf,
   Receipt,
   receiptOf,
@@ -186,18 +186,29 @@ describe("the receipt as data (unit S17)", () => {
       inputsCut: false,
       agent: "Claude Code",
       model: "haiku",
-      usage: RESULT.usage,
+      // The time and both token counts; not the turns (unit S30).
+      usage: { workMs: 72_000, tokensIn: 48_210, tokensOut: 2_115 },
       costUsd: 0.06,
       proofs: RESULT.proofs,
       files: FILES,
       summary: "GET /health answers 200 with the version.",
       note: "Notes are in the file.",
       byHand: false,
-      // One "rejected" event; one answer.
+      // One "rejected" event; no follow-ups (unit S30).
       sentBack: 1,
       returned: 0,
-      followUps: 1,
     });
+    expect(receipt).not.toHaveProperty("followUps");
+    expect(receipt.usage).not.toHaveProperty("turns");
+  });
+
+  it("an old receipt, with its follow-ups and turns, is read without them (unit S30)", () => {
+    const now = receiptOf(doneTask(), RESULT, FILES);
+    const old = { ...now, usage: { ...now.usage, turns: 3 }, followUps: 1 };
+    const read = Receipt.parse(JSON.parse(JSON.stringify(old)));
+    expect(read).toEqual(now);
+    expect(read).not.toHaveProperty("followUps");
+    expect(read.usage).toEqual({ workMs: 72_000, tokensIn: 48_210, tokensOut: 2_115 });
   });
 
   it("says how the run last ended, and the status may be given", () => {
@@ -223,7 +234,7 @@ describe("the counts (unit S19)", () => {
   const back = (at: string) => ({ at, by: RECEIVER, kind: "rejected" as const, text: "Again." });
   const revised = (at: string) => ({ at, by: SENDER, kind: "revised" as const, text: "" });
 
-  it("sent back counts the rejected events; follow-ups the inputs but a stop", () => {
+  it("sent back counts the rejected events; the later prompts are what was said and answered", () => {
     const task = doneTask({
       events: [
         { at: "2026-12-03T13:00:00.000Z", by: SENDER, kind: "sent", text: "" },
@@ -245,14 +256,17 @@ describe("the counts (unit S19)", () => {
       ],
     };
     expect(sentBackCount(task)).toBe(2);
-    expect(followUpCount(result)).toBe(3);
-    expect(receiptOf(task, result, [])).toMatchObject({ sentBack: 2, followUps: 3 });
+    expect(receiptOf(task, result, [])).toMatchObject({ sentBack: 2, inputs: result.inputs });
+    // The prompts after the first, in order: the answer and the message (unit S30).
+    expect(laterPrompts(result.inputs).map((one) => one.text)).toEqual([
+      "Use main.",
+      "Keep the old flag.",
+    ]);
     // None is 0.
     const plain = doneTask({ events: doneTask().events.filter((e) => e.kind !== "rejected") });
     expect(receiptOf(plain, { ...RESULT, inputs: [] }, [])).toMatchObject({
       sentBack: 0,
       returned: 0,
-      followUps: 0,
     });
   });
 
@@ -267,7 +281,7 @@ describe("the counts (unit S19)", () => {
     expect(receiptOf(task, RESULT, [])).toMatchObject({ returned: 2, sentBack: 1 });
   });
 
-  it("a task done by hand: no prompt as run, no follow-ups, byHand", () => {
+  it("a task done by hand: no prompt as run, no inputs, byHand", () => {
     const byHand: TaskResult = {
       ...RESULT,
       proofs: [
@@ -288,7 +302,7 @@ describe("the counts (unit S19)", () => {
     };
     const receipt = receiptOf(doneTask({ runPrompt: null, result: byHand }), byHand, []);
     expect(Receipt.parse(receipt)).toEqual(receipt);
-    expect(receipt).toMatchObject({ byHand: true, followUps: 0, status: "done" });
+    expect(receipt).toMatchObject({ byHand: true, inputs: [], status: "done" });
     expect(receipt.prompts.run).toBeNull();
   });
 });

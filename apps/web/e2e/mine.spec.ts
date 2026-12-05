@@ -3,8 +3,9 @@ import { ASH, BOB } from "./desks.ts";
 import { badgeOf, card, chooseFolder, countOn, open, tileOf } from "./helpers.ts";
 
 /*
- * Tasks for myself, done by hand (unit S19), by mouse. Ash types two tasks into the quick line
- * and pastes a third of three lines: all in Ash's inbox from "You", none on Sent. One is finished
+ * Tasks for myself, done by hand (unit S19), by mouse. Ash sends two tasks to "You" from "Send a
+ * task" at the head of the menu (unit S30: the quick line is gone), and a third with a prompt: all
+ * in Ash's inbox from "You", none on Sent. One is finished
  * by hand (a link as its artifact): it is in Ash's Dashboard's Done, "by hand". Another gets its
  * Definition of Done written and is run with the scripted agent. The pasted one is passed to Bob,
  * who finds it in Bob's inbox from Ash and does it by hand: Ash's Sent has it in Done, and its
@@ -20,7 +21,6 @@ let bob: Page;
 test.beforeAll(async ({ browser }) => {
   ash = await open(browser, `${ASH}/`);
   bob = await open(browser, `${BOB}/`);
-  await ash.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: ASH });
 });
 
 test.afterAll(async () => {
@@ -33,23 +33,26 @@ const lunch = "Book the team lunch";
 const load = "Re-run the load test after the cache fix";
 const link = "https://git.example.test/shop-web/pull/482";
 
-const quick = () => ash.getByRole("textbox", { name: "A task for myself" });
+/** A task for myself, from "Send a task" at the head of the menu: to "You", a title, a prompt. */
+async function forMe(title: string, prompt = "") {
+  await ash.getByRole("navigation").getByRole("button", { name: "Send a task" }).click();
+  const box = ash.getByRole("dialog", { name: "Send a task" });
+  await box.getByRole("radio", { name: "You" }).click();
+  await box.getByLabel("Title").fill(title);
+  if (prompt) await box.getByLabel("Prompt").fill(prompt);
+  // No Definition of Done is needed for myself.
+  await box.getByRole("button", { name: "Send" }).click();
+  await expect(box).toBeHidden();
+}
 
-test("two tasks typed into the quick line are in my inbox from You, and neither is on Sent", async () => {
+test("two tasks sent to You from the menu are in my inbox from You, and neither is on Sent", async () => {
   await ash.getByRole("link", { name: "Inbox" }).click();
-  await expect(quick()).toHaveAttribute("placeholder", "A task for myself");
+  // No line for a task for myself (unit S30).
+  await expect(ash.getByRole("textbox", { name: "A task for myself" })).toHaveCount(0);
 
-  await quick().click();
-  await quick().pressSequentially(plants);
-  await quick().press("Enter");
-  await expect(quick()).toHaveValue("");
-  await expect(quick()).toBeFocused();
+  await forMe(plants);
   await expect(card(ash, plants)).toBeVisible();
-
-  await quick().pressSequentially(lunch);
-  await ash.getByRole("button", { name: "Add a task for myself" }).click();
-  await expect(quick()).toHaveValue("");
-  await expect(quick()).toBeFocused();
+  await forMe(lunch);
   // The newest is last.
   const titles = ash.locator(".task.card .title");
   await expect(titles).toHaveText([plants, lunch]);
@@ -57,9 +60,6 @@ test("two tasks typed into the quick line are in my inbox from You, and neither 
     await expect(card(ash, title).locator(".who .name")).toHaveText("You");
     await expect(card(ash, title).locator(".who .face")).toBeVisible();
   }
-  // An empty line adds nothing.
-  await quick().press("Enter");
-  await expect(titles).toHaveCount(2);
 
   await ash.getByRole("link", { name: "Sent" }).click();
   await expect(ash.getByRole("heading", { name: "Sent", exact: true })).toBeVisible();
@@ -68,15 +68,9 @@ test("two tasks typed into the quick line are in my inbox from You, and neither 
   await expect(countOn(ash, "Sent")).toHaveCount(0);
 });
 
-test("three lines pasted into the quick line add a task at once: the first its title, the rest its prompt", async () => {
+test("a third with a prompt and no Definition of Done keeps its prompt; its Definition of Done is still to write", async () => {
   await ash.getByRole("link", { name: "Inbox" }).click();
-  await ash.evaluate(
-    (text) => navigator.clipboard.writeText(text),
-    `${load}\nThe cache fix is merged.\nCompare p95 with last week's run.`,
-  );
-  await quick().click();
-  await quick().press("ControlOrMeta+V");
-  await expect(quick()).toHaveValue("");
+  await forMe(load, "The cache fix is merged.\nCompare p95 with last week's run.");
   await expect(ash.locator(".task.card .title")).toHaveText([plants, lunch, load]);
 
   await card(ash, load).click();
@@ -181,15 +175,15 @@ test("one passed to Bob is in Bob's inbox from me; done by hand there, my Sent h
   await expect(numbers.getByText("Done by hand")).toBeVisible();
   await expect(numbers.getByText("Agent", { exact: true })).toHaveCount(0);
   await expect(numbers.getByText("Sent back")).toBeVisible();
-  await expect(numbers.getByText("Follow-ups")).toBeVisible();
+  // No "Follow-ups" any more (unit S30).
+  await expect(numbers.getByText("Follow-ups")).toHaveCount(0);
   await ash.keyboard.press("Escape");
   await ash.keyboard.press("Escape");
 });
 
 test("a task of my own is removed once asked", async () => {
   await ash.getByRole("link", { name: "Inbox" }).click();
-  await quick().fill("Throw this one away");
-  await quick().press("Enter");
+  await forMe("Throw this one away");
   await card(ash, "Throw this one away").click();
   const box = ash.getByRole("dialog", { name: "Throw this one away" });
   await box.getByRole("button", { name: "Remove" }).click();

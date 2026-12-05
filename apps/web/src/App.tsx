@@ -1,4 +1,4 @@
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { Dashboard } from "./dashboard/Dashboard.tsx";
 import { Inbox } from "./inbox/Inbox.tsx";
 import { RunScreen } from "./run/Run.tsx";
@@ -7,11 +7,15 @@ import { Settings } from "./settings/Settings.tsx";
 import { ExtensionScreen } from "./shell/ExtensionScreen.tsx";
 import { Rail, tiled } from "./shell/Rail.tsx";
 import { follow, useDesk } from "./store.ts";
+import { TaskBox } from "./taskbox/TaskBox.tsx";
 
 /*
  * The screens and their hash routes (design section 8): #/inbox, #/dashboard, #/run/<id>, #/sent,
  * #/settings, #/extension/<id>. The app opens on #/inbox, or on #/settings while the desk has not
  * joined a hub.
+ *
+ * "Send a task" at the head of the menu (unit S30) opens the new-task box over whatever screen is
+ * open; the screen stays as it is.
  */
 
 export type Route =
@@ -45,6 +49,7 @@ export function App() {
   const route = parseRoute(useHash());
   const screen = route?.screen ?? null;
   const joined = Boolean(state?.me);
+  const [composing, setComposing] = useState(false);
 
   useEffect(() => follow(), []);
 
@@ -62,6 +67,7 @@ export function App() {
       <Rail
         screen={screen ?? "inbox"}
         signals={state.signals}
+        onSend={joined ? () => setComposing(true) : undefined}
         extensions={joined ? tiled(extensions) : []}
         extension={route?.screen === "extension" ? route.id : null}
       />
@@ -73,6 +79,7 @@ export function App() {
         {screen === "settings" && <Settings />}
         {route?.screen === "extension" && joined && <ExtensionScreen id={route.id} />}
       </main>
+      {composing && joined && <TaskBox use="compose" onClose={() => setComposing(false)} />}
     </div>
   );
 }

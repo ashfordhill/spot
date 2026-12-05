@@ -13,6 +13,7 @@ import {
   withoutReport,
 } from "@spot/core";
 import {
+  IconArrowDown,
   IconArrowLeft,
   IconArrowUp,
   IconCheck,
@@ -26,9 +27,17 @@ import {
   IconRobot,
   IconX,
 } from "@tabler/icons-react";
-import { type KeyboardEvent, memo, type ReactNode, useEffect, useRef, useState } from "react";
+import {
+  type KeyboardEvent,
+  memo,
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { type AcceptInput, api } from "../api.ts";
-import { money } from "../parts/ago.ts";
+import { money, when } from "../parts/ago.ts";
 import { Chip } from "../parts/Chip.tsx";
 import { Clock } from "../parts/Clock.tsx";
 import { Face } from "../parts/Face.tsx";
@@ -69,6 +78,15 @@ import { goodLink, goodText } from "../taskbox/TaskBox.tsx";
  * changes asks what they want changed, the field holding their words to send on as they are. Done
  * work that waits for its sender's review says "In review by" them at the head, with the review
  * tile.
+ *
+ * Unit S30: what I sent is set in the type the agent's words are, in its bubble. Under The
+ * Definition of Done and the prompt (and the summary or the error), "Your prompts": what I sent
+ * the agent in this run after its first prompt, newest last, each a small bubble at the right with
+ * its first lines and its time; nothing until the first. It takes the room left in the side and
+ * scrolls by itself, keeping the newest in view. Pressing one scrolls the conversation to it and
+ * marks it for a moment. Scrolled up by more than a third of its height, the conversation has a
+ * round "Jump to the latest" at its foot; what comes meanwhile does not pull the view down, and
+ * the button carries a small dot.
  */
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -79,9 +97,17 @@ const over = (state: RunState) => state === "done" || state === "failed" || stat
 
 /**
  * One line; drawn once, as a line never changes. The agent's report (`SPOT:` and its fields) is
- * Spot's to read: what it says is shown as the summary, the question or the error.
+ * Spot's to read: what it says is shown as the summary, the question or the error. What I said
+ * carries its place in the log, so a prompt pressed on the side finds it.
  */
 const Line = memo(function Line({ line }: { line: LogLine }) {
+  if (line.kind === "me") {
+    return (
+      <div className="me" data-seq={line.seq}>
+        {line.text}
+      </div>
+    );
+  }
   if (line.kind === "agent") {
     const words = withoutReport(line.text);
     return words.trim() === "" ? null : <div className="agent">{words}</div>;
@@ -97,16 +123,92 @@ const Line = memo(function Line({ line }: { line: LogLine }) {
   return <div className={line.kind}>{line.text}</div>;
 });
 
-/** The log well. It follows the bottom as lines come, unless the person has scrolled up. */
-function Log({ lines, tail, after }: { lines: LogLine[]; tail: ReactNode; after: string }) {
-  const { ref, onScroll } = useBottom<HTMLDivElement>(lines, after);
+type LogProps = {
+  lines: LogLine[];
+  tail: ReactNode;
+  after: string;
+  /** The conversation's frame: a prompt pressed on the side is looked for in it. */
+  frame: RefObject<HTMLDivElement | null>;
+};
+
+/**
+ * The log well. It follows the bottom as lines come, unless the person has scrolled up; scrolled
+ * up by more than a third of its height, "Jump to the latest" shows at its foot (unit S30), with a
+ * small dot once something has come since.
+ */
+function Log({ lines, tail, after, frame }: LogProps) {
+  const { ref, onScroll, away, fresh, toEnd } = useBottom<HTMLDivElement>(lines, after);
   return (
-    <div ref={ref} className="log well" role="log" aria-label="Log" onScroll={onScroll}>
-      {lines.map((line) => (
-        <Line key={line.seq} line={line} />
-      ))}
-      {tail}
+    <div className="convo" ref={frame}>
+      <div ref={ref} className="log well" role="log" aria-label="Log" onScroll={onScroll}>
+        {lines.map((line) => (
+          <Line key={line.seq} line={line} />
+        ))}
+        {tail}
+      </div>
+      {away && (
+        <button
+          type="button"
+          className="jump press"
+          title="Jump to the latest"
+          aria-label="Jump to the latest"
+          onClick={toEnd}
+        >
+          <I of={IconArrowDown} />
+          {fresh && <span className="new" role="img" aria-label="Something new" />}
+        </button>
+      )}
     </div>
+  );
+}
+
+/** How long a prompt pressed on the side stays marked in the conversation (ms). */
+export const MARK_MS = 1600;
+
+/**
+ * Scrolls the conversation to what I said at `seq` and marks it for a moment: a thin accent
+ * outline that fades.
+ */
+function goTo(frame: HTMLElement | null, seq: number) {
+  const said = frame?.querySelector<HTMLElement>(`.log [data-seq="${seq}"]`);
+  if (!said) return;
+  said.scrollIntoView?.({ block: "center" });
+  said.classList.remove("lit");
+  // Read once, so the mark starts again on a second press.
+  void said.offsetWidth;
+  said.classList.add("lit");
+  window.setTimeout(() => said.classList.remove("lit"), MARK_MS);
+}
+
+/**
+ * What I sent the agent in this run after its first prompt (unit S30): each thing said while it
+ * worked or to start it again, each answer to its question, each change its sender asked for
+ * passed on; newest last. Nothing at all until the first. It scrolls by itself, keeping the newest
+ * in view as one is added; pressing one goes to it in the conversation.
+ */
+function Prompts({ lines, onGo }: { lines: LogLine[]; onGo: (seq: number) => void }) {
+  const said = lines.filter((line) => line.kind === "me");
+  const { ref, onScroll } = useBottom<HTMLOListElement>(said.length);
+  if (said.length === 0) return null;
+  return (
+    <section className="prompts" aria-label="Your prompts">
+      <h3 className="cap">Your prompts</h3>
+      <ol ref={ref} className="said-list" onScroll={onScroll}>
+        {said.map((line) => (
+          <li key={line.seq}>
+            <button
+              type="button"
+              className="said-bubble press"
+              title="Go to it in the conversation"
+              onClick={() => onGo(line.seq)}
+            >
+              <span className="words">{line.text}</span>
+              <time dateTime={line.at}>{when(line.at)}</time>
+            </button>
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 }
 
@@ -343,9 +445,12 @@ type SideProps = {
   run: Run;
   task: Task | null;
   moves: Moves;
+  /** The run's log: what I said in it is listed under the cards. */
+  lines: LogLine[];
+  onGo: (seq: number) => void;
 };
 
-function Side({ run, task, moves }: SideProps) {
+function Side({ run, task, moves, lines, onGo }: SideProps) {
   const done = task?.done ?? { proofs: [...new Set(run.proofs.map((proof) => proof.kind))] };
   const rows = proofRows(done, run.proofs);
   // A kind of an extension Spot ships that this desk does not have: one press installs it.
@@ -382,6 +487,7 @@ function Side({ run, task, moves }: SideProps) {
         </Slot>
       )}
       {run.state === "failed" && run.error && <Slip>{run.error}</Slip>}
+      <Prompts lines={lines} onGo={onGo} />
     </aside>
   );
 }
@@ -444,6 +550,7 @@ export function RunScreen({ id }: { id: string }) {
   const [receipt, setReceipt] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const frame = useRef<HTMLDivElement>(null);
 
   // The lines there are; the `log` events add the rest.
   useEffect(() => {
@@ -570,38 +677,48 @@ export function RunScreen({ id }: { id: string }) {
         )}
       </div>
       <div className="cols">
-        <Log
+        {/* The conversation, and the field under it; the side runs down to the foot. */}
+        <div className="thread">
+          <Log
+            lines={lines}
+            after={run.state}
+            frame={frame}
+            tail={
+              run.state === "needs-permission" && run.denied.length > 0 ? (
+                <Refused
+                  run={run}
+                  busy={busy}
+                  onPermit={(allow) => void move(() => api.permit(run.id, allow))}
+                />
+              ) : null
+            }
+          />
+          {error && <Slip>{error}</Slip>}
+          {run.state !== "done" && (
+            <Say
+              // The sender's words come into the field once, as the run asks for the change.
+              key={wanted}
+              initial={wanted}
+              busy={busy}
+              onSay={(text) =>
+                move(async () => {
+                  await api.say(run.id, text);
+                  return null;
+                })
+              }
+            />
+          )}
+        </div>
+        <Side
+          run={run}
+          task={task}
+          moves={moves}
           lines={lines}
-          after={run.state}
-          tail={
-            run.state === "needs-permission" && run.denied.length > 0 ? (
-              <Refused
-                run={run}
-                busy={busy}
-                onPermit={(allow) => void move(() => api.permit(run.id, allow))}
-              />
-            ) : null
-          }
+          onGo={(seq) => goTo(frame.current, seq)}
         />
-        <Side run={run} task={task} moves={moves} />
       </div>
-      {error && <Slip>{error}</Slip>}
       {receipt && (
         <ReceiptBox taskId={run.taskId} reader={reader} onClose={() => setReceipt(false)} />
-      )}
-      {run.state !== "done" && (
-        <Say
-          // The sender's words come into the field once, as the run asks for the change.
-          key={wanted}
-          initial={wanted}
-          busy={busy}
-          onSay={(text) =>
-            move(async () => {
-              await api.say(run.id, text);
-              return null;
-            })
-          }
-        />
       )}
     </>
   );

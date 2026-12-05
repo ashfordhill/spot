@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   awaitingThem,
+  binOf,
   boardTile,
   dashboardLanes,
   type Place,
@@ -217,7 +218,7 @@ describe("one place for each task: as the sender (unit S26)", () => {
     expect(where(sent({ status: "rejected" }))).toEqual(["inbox/Sent back"]);
   });
 
-  it("keeps the rules the table does not name: one finished by hand and returned waits with them; withdrawn is nowhere; a task of my own is never on Sent", () => {
+  it("keeps the rules the table does not name: one finished by hand and returned waits with them; withdrawn is in the bin alone; a task of my own is never on Sent", () => {
     const returned = sent({
       status: "waiting",
       events: [
@@ -227,12 +228,47 @@ describe("one place for each task: as the sender (unit S26)", () => {
     });
     expect(where(returned)).toEqual(["sent/Waiting"]);
     expect(where(returned, { me: BOB })).toEqual(["inbox/New"]);
-    expect(where(sent({ status: "withdrawn" }))).toEqual([]);
+    // Withdrawn (unit S30): in Sent's bin, in no lane; nowhere for the one it was sent to.
+    expect(where(sent({ status: "withdrawn" }))).toEqual(["sent/The bin"]);
     expect(where(sent({ status: "withdrawn" }), { me: BOB })).toEqual([]);
+    // A task of my own I removed is not in the bin: it was never sent.
+    expect(where(task({ from: ME, to: ME, status: "withdrawn" }))).toEqual([]);
     for (const status of TaskStatus.options) {
       const own = task({ from: ME, to: ME, status });
       expect(where(own).filter((place) => place.startsWith("sent"))).toEqual([]);
     }
+  });
+});
+
+describe("the bin (unit S30)", () => {
+  const sent = (more: Partial<Task> = {}) => task({ from: ME, to: BOB, ...more });
+  const withdrawn = (minute: number, more: Partial<Task> = {}) =>
+    sent({
+      status: "withdrawn",
+      events: [
+        { at: at(0), by: ME, kind: "sent", text: "" },
+        { at: at(minute), by: ME, kind: "withdrawn", text: "" },
+      ],
+      updatedAt: at(minute),
+      ...more,
+    });
+
+  it("holds the tasks I sent and withdrew, newest first by when, and nothing else", () => {
+    const early = withdrawn(3);
+    const late = withdrawn(9);
+    const waiting = sent();
+    const mine = task({ from: ME, to: ME, status: "withdrawn" });
+    const theirs = task({ status: "withdrawn" });
+    const bin = binOf([early, waiting, late, mine, theirs], ME);
+    expect(bin.map((item) => item.task.id)).toEqual([late.id, early.id]);
+    expect(bin.map((item) => item.at)).toEqual([at(9), at(3)]);
+    // In no lane of Sent.
+    for (const lane of sentLanes([early, late])) expect(lane.items).toEqual([]);
+  });
+
+  it("says when a task was withdrawn: its last withdrawn event, else its last change", () => {
+    const old = withdrawn(4, { events: [], updatedAt: at(7) });
+    expect(binOf([old], ME)[0]?.at).toBe(at(7));
   });
 });
 

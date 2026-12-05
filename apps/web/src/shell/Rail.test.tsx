@@ -1,10 +1,11 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import dashboardIcon from "../icons/dashboard.svg?raw";
 import { hollow } from "../icons/index.tsx";
 import markIcon from "../icons/mark.svg?raw";
 import spotIcon from "../icons/spot.svg?raw";
 import spotInIcon from "../icons/spot-in.svg?raw";
+import spotNewIcon from "../icons/spot-new.svg?raw";
 import spotOutIcon from "../icons/spot-out.svg?raw";
 import { extensionInfo } from "../testing.ts";
 import { setTheme, THEME_KEY } from "../theme/theme.ts";
@@ -257,5 +258,35 @@ describe("the rail", () => {
     expect(iconOf("Inbox")).toEqual(file(spotInIcon));
     expect(countOf("Tally")?.textContent).toBe("9");
     expect(document.querySelectorAll(".rail .count")).toHaveLength(2);
+  });
+
+  it("has Send a task at its head when given: the spot, large, with a dark plus, then the words; a button, not a screen (unit S30)", () => {
+    const onSend = vi.fn();
+    const { container } = render(<Rail screen="dashboard" signals={signals(2)} onSend={onSend} />);
+    const send = screen.getByRole("button", { name: "Send a task" });
+    expect(send.title).toBe("Send a task");
+    expect(send.getAttribute("aria-label")).toBe("Send a task");
+    expect(send.tagName).toBe("BUTTON");
+    expect(send.getAttribute("href")).toBeNull();
+    // Right under the mark, before Inbox.
+    expect(container.querySelector(".rail-brand")?.nextElementSibling).toBe(send);
+    expect(send.nextElementSibling).toBe(link("Inbox"));
+    expect(drawing(send.querySelector(":scope > svg"))).toEqual(file(spotNewIcon));
+    // The spot's colour, and the plus in the dark ink.
+    const shapes = new DOMParser().parseFromString(spotNewIcon, "image/svg+xml");
+    expect(shapes.querySelector("circle")?.getAttribute("style")).toContain("var(--spot");
+    expect(shapes.querySelector("path")?.getAttribute("style")).toContain("var(--ink");
+    // Its words, hidden where the menu shows icons alone; its title and label stay.
+    expect(send.querySelector(".tile-label")?.textContent).toBe("Send a task");
+    expect(send.className).not.toContain("on");
+
+    fireEvent.click(send);
+    expect(onSend).toHaveBeenCalledTimes(1);
+    expect(link("Dashboard").className).toContain("on");
+  });
+
+  it("has no Send a task without somewhere to send it (before joining)", () => {
+    render(<Rail screen="settings" signals={signals(0)} />);
+    expect(screen.queryByRole("button", { name: "Send a task" })).toBeNull();
   });
 });

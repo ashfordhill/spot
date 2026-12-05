@@ -837,7 +837,8 @@ describe("the inputs and the receipt (unit S17)", () => {
       inputsCut: false,
       agent: "Claude Code",
       model: "haiku",
-      usage: { workMs: 0, turns: 0, tokensIn: null, tokensOut: null },
+      // The time and the tokens; no turns (unit S30).
+      usage: { workMs: 0, tokensIn: null, tokensOut: null },
       costUsd: 0.06,
       proofs: [
         { kind: "file", value: notes.id, ok: true, name: "notes.md", ask: "file", checked: true },
@@ -848,7 +849,6 @@ describe("the inputs and the receipt (unit S17)", () => {
       byHand: false,
       sentBack: 0,
       returned: 0,
-      followUps: 2,
     });
     // The receiver reads the same.
     expect((await call(lady, "GET", `${url}/receipt`)).json()).toEqual(res.json());
@@ -1147,9 +1147,9 @@ describe("done by hand (unit S19)", () => {
       summary: "Merged.",
       proofs: [linkOf(link)],
       sentBack: 2,
-      followUps: 0,
       inputs: [],
     });
+    expect(receipt).not.toHaveProperty("followUps");
     expect(receipt.prompts.run).toBeNull();
     expect(receipt.prompts.sent.text).toBe("Rebased it.");
     expect((await call(lady, "GET", `${url}/receipt`)).json()).toEqual(receipt);
@@ -1177,7 +1177,7 @@ describe("done by hand (unit S19)", () => {
 });
 
 describe("the counts (unit S19)", () => {
-  it("after two send-backs and three inputs: sentBack 2, followUps 3 (a stop is not one)", async () => {
+  it("after two send-backs and four inputs: sentBack 2, every input in order, no follow-ups or turns (unit S30)", async () => {
     const bob = await joinHub("BobBobber");
     const lady = await joinHub("Lady Allady");
     const task = await send(bob, lady);
@@ -1201,10 +1201,16 @@ describe("the counts (unit S19)", () => {
       ],
     });
     for (const who of [bob, lady]) {
-      expect((await call(who, "GET", `${url}/receipt`)).json<Receipt>()).toMatchObject({
-        sentBack: 2,
-        followUps: 3,
-      });
+      const receipt = (await call(who, "GET", `${url}/receipt`)).json<Receipt>();
+      expect(receipt).toMatchObject({ sentBack: 2 });
+      expect(receipt.inputs.map((input) => input.kind)).toEqual([
+        "answer",
+        "message",
+        "stop",
+        "allow",
+      ]);
+      expect(receipt).not.toHaveProperty("followUps");
+      expect(receipt.usage).not.toHaveProperty("turns");
     }
   });
 });

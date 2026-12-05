@@ -6,7 +6,12 @@ import { I } from "../parts/Icon.tsx";
 import { useTheme } from "../theme/theme.ts";
 
 /*
- * The rail, the menu (design section 8): Spot's own items, Inbox, Dashboard and Sent, at the top;
+ * The rail, the menu (design section 8). At its head (unit S30), "Send a task": the spot, large,
+ * with a dark plus inside (a new dot is a new task), then the words; a button, not a screen: it
+ * opens the new-task box over whatever screen is open, and no item changes. Where the menu shows
+ * icons alone it is the dot with its plus. A little space parts it from the items under it.
+ *
+ * Then Spot's own items, Inbox, Dashboard and Sent;
  * below them, after a thin line, an item for each extension that is on and has a page (its icon, or
  * the puzzle piece; unit S27); Settings at the bottom as the bottom link. The line shows only when
  * an extension has an item.
@@ -91,15 +96,17 @@ export const tiled = (extensions: ExtensionInfo[]): ExtensionInfo[] =>
 type RailProps = {
   screen: string;
   signals: Signals;
+  /** "Send a task" at the head of the menu: opens the new-task box. Left out before joining. */
+  onSend?: () => void;
   /** The extensions to show items for. */
   extensions?: ExtensionInfo[];
   /** The extension whose screen is open. */
   extension?: string | null;
 };
 
-export function Rail({ screen, signals, extensions = [], extension = null }: RailProps) {
+export function Rail({ screen, signals, onSend, extensions = [], extension = null }: RailProps) {
   const Mark = marks[useTheme()];
-  const { dashboard: Dashboard, sent: Sent, settings: Cog } = icons;
+  const { dashboard: Dashboard, sent: Sent, settings: Cog, send: New } = icons;
   const Inbox = signals.inbox > 0 ? icons.inbox : icons.inboxEmpty;
   return (
     <nav className="rail" aria-label="Screens">
@@ -107,6 +114,18 @@ export function Rail({ screen, signals, extensions = [], extension = null }: Rai
         <Mark />
         <span>Spot</span>
       </div>
+      {onSend && (
+        <button
+          type="button"
+          className="tile send-task"
+          title="Send a task"
+          aria-label="Send a task"
+          onClick={onSend}
+        >
+          <New className="spot-new" />
+          <span className="tile-label">Send a task</span>
+        </button>
+      )}
       <Tile
         href="#/inbox"
         label="Inbox"

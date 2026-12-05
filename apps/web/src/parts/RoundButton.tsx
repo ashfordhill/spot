@@ -6,6 +6,8 @@ type RoundProps = {
   tone: "go" | "no" | "paper";
   /** What it does; the button shows only its icon. */
   label: string;
+  /** A longer title than its label, where one is needed ("Withdraw: moves it to the bin"). */
+  title?: string;
   onPress: () => void;
   disabled?: boolean;
   /** A button that opens something stays pressed in while it is open. */
@@ -16,6 +18,7 @@ type RoundProps = {
 export function RoundButton({
   tone,
   label,
+  title,
   onPress,
   disabled = false,
   pressed,
@@ -25,7 +28,7 @@ export function RoundButton({
     <button
       type="button"
       className={`round ${tone} sticker press`}
-      title={label}
+      title={title ?? label}
       aria-label={label}
       aria-pressed={pressed}
       disabled={disabled}

@@ -7,16 +7,8 @@ import {
   type TodoItem,
   todoColumns,
 } from "@spot/core";
-import { IconChevronRight, IconPlus } from "@tabler/icons-react";
-import {
-  type ClipboardEvent,
-  type DragEvent,
-  type KeyboardEvent,
-  type ReactNode,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import { IconChevronRight } from "@tabler/icons-react";
+import { type DragEvent, type ReactNode, useState } from "react";
 import { api } from "../api.ts";
 import { openRun } from "../dashboard/Dashboard.tsx";
 import { when } from "../parts/ago.ts";
@@ -32,8 +24,7 @@ import { reasonOf, TaskBox } from "../taskbox/TaskBox.tsx";
 
 /*
  * The inbox (design section 8): everything that needs me, and only that (unit S26; the todo set,
- * `todo` in @spot/core). The bar with the number of things in it; the quick line; then two columns
- * side by side (one under the other on a narrow screen, "Requests" first), each a table with its
+ * `todo` in @spot/core). The bar with the number of things in it; then two columns side by side (one under the other on a narrow screen, "Requests" first), each a table with its
  * head (its name, its count) and its groups one under another, each with a small head line (its
  * name, its count), shown only when it holds something:
  *   Requests
@@ -60,111 +51,15 @@ import { reasonOf, TaskBox } from "../taskbox/TaskBox.tsx";
  * there. The card leaves at once; a pass the hub refuses puts it back and says why. A task of my
  * own with no Definition of Done yet cannot be picked up: it is passed on only with one.
  *
- * The quick line (unit S19), above the list and always there: a task for myself in a line. Enter
- * or the plus adds it with that title alone; several lines pasted add it at once, the first line
- * its title and the rest its prompt. It lands at the bottom of "New", which scrolls to show it;
- * its From says "You".
+ * A task for myself is written in the new-task box, from "Send a task" at the head of the menu, to
+ * "You" (unit S30: the quick line that was above the list is gone, and the columns' tops are level
+ * with the lanes' on the Dashboard and Sent).
  */
 
 /** What a dragged card carries, so dropping it on anything that is not ours does nothing. */
 const DRAGGED = "application/x-spot-task";
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
-/** The longest title a task has (the hub's `Title`). */
-const TITLE_MAX = 120;
-
-/** The first `max` UTF-16 units of `text`, never splitting a character in two. */
-function cut(text: string, max: number): string {
-  if (text.length <= max) return text;
-  const code = text.charCodeAt(max - 1);
-  return text.slice(0, code >= 0xd800 && code <= 0xdbff ? max - 1 : max);
-}
-
-/**
- * A task for myself from what was typed or pasted in the quick line (unit S19): the first line
- * that is not empty is its title, cut to 120 characters; the rest of that line goes to the top of
- * the prompt, and the lines after it are the prompt as they came. Nothing but empty lines: null.
- */
-export function quickTask(text: string): { title: string; prompt: string } | null {
-  const lines = text.split(/\r\n|\r|\n/);
-  const at = lines.findIndex((line) => line.trim() !== "");
-  if (at === -1) return null;
-  const first = (lines[at] ?? "").trim();
-  const title = cut(first, TITLE_MAX).trim();
-  const rest = first.slice(cut(first, TITLE_MAX).length).trim();
-  const body = [...(rest ? [rest] : []), ...lines.slice(at + 1)];
-  while (body.length > 0 && body[0]?.trim() === "") body.shift();
-  while (body.length > 0 && body.at(-1)?.trim() === "") body.pop();
-  return { title, prompt: body.join("\n") };
-}
-
-type QuickProps = {
-  /** Adds the task; a promise that fails says why. */
-  onAdd: (task: { title: string; prompt: string }) => Promise<void>;
-};
-
-/** The quick line: a task for myself, in a line. */
-function QuickLine({ onAdd }: QuickProps) {
-  const [text, setText] = useState("");
-  const field = useRef<HTMLInputElement>(null);
-  // The tasks go to the desk one after another, in the order written (unit S25): all sent at
-  // once, a quick run of them reached the hub, and the list, in any order.
-  const queue = useRef<Promise<unknown>>(Promise.resolve());
-
-  const add = (written: string) => {
-    const task = quickTask(written);
-    // The field empties at once, ready for the next; a task the desk refuses comes back to it.
-    setText("");
-    field.current?.focus();
-    if (!task) return;
-    const added = queue.current.then(() => onAdd(task));
-    queue.current = added.catch(() => {});
-    added.catch(() => setText((now) => (now === "" ? written : now)));
-  };
-  const enter = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.key === "Enter" && !event.nativeEvent.isComposing) {
-      event.preventDefault();
-      add(text);
-    }
-  };
-  // Several lines pasted (a line field would join them into one): the task is added at once, with
-  // what is already in the field where they went.
-  const paste = (event: ClipboardEvent<HTMLInputElement>) => {
-    const pasted = event.clipboardData.getData("text/plain");
-    if (!/[\r\n]/.test(pasted.trim())) return;
-    event.preventDefault();
-    const input = event.currentTarget;
-    const from = input.selectionStart ?? text.length;
-    const to = input.selectionEnd ?? text.length;
-    add(text.slice(0, from) + pasted + text.slice(to));
-  };
-
-  return (
-    <div className="quick">
-      <input
-        ref={field}
-        className="in"
-        type="text"
-        placeholder="A task for myself"
-        aria-label="A task for myself"
-        value={text}
-        onChange={(event) => setText(event.target.value)}
-        onKeyDown={enter}
-        onPaste={paste}
-      />
-      <button
-        type="button"
-        className="add press"
-        title="Add a task for myself"
-        aria-label="Add a task for myself"
-        onClick={() => add(text)}
-      >
-        <I of={IconPlus} />
-      </button>
-    </div>
-  );
-}
-
 /** A New row's second line, its Definition of Done, and the artifacts it asks for. */
 function InboxDetails({ task }: { task: Task }) {
   return (
@@ -413,11 +308,8 @@ export function Inbox() {
   const [over, setOver] = useState<string | null>(null);
   // Cards on their way to someone else: gone from here at once, back if the hub says no.
   const [leaving, setLeaving] = useState<string[]>([]);
-  // What went wrong last: a pass the hub refused, or a task for myself the desk could not add.
+  // What went wrong last: a pass the hub refused.
   const [refused, setRefused] = useState<string | null>(null);
-  // The task for myself just added: the list scrolls to it once it is there.
-  const [added, setAdded] = useState<string | null>(null);
-  const panel = useRef<HTMLDivElement>(null);
   const fresh = set.new.filter((item) => !leaving.includes(item.task.id));
   const columns = todoColumns({ ...set, new: fresh });
   const count = columns.reduce((sum, column) => sum + column.count, 0);
@@ -447,33 +339,6 @@ export function Inbox() {
     setDragged(null);
     setOver(null);
   };
-
-  const addMine = async (task: { title: string; prompt: string }) => {
-    if (!me) return;
-    setRefused(null);
-    try {
-      const sent = await api.send({
-        to: me,
-        title: task.title,
-        prompt: task.prompt,
-        done: { text: "", proofs: [] },
-        fileIds: [],
-      });
-      useDesk.getState().putTask(sent);
-      setAdded(sent.id);
-    } catch (error) {
-      setRefused(message(error));
-      throw error;
-    }
-  };
-
-  // The newest task is the last of "New": it is scrolled to once it shows.
-  useEffect(() => {
-    if (!added || !fresh.some((item) => item.task.id === added)) return;
-    const card = panel.current?.querySelector<HTMLElement>(`[data-task="${added}"]`);
-    card?.scrollIntoView?.({ block: "nearest" });
-    setAdded(null);
-  }, [added, fresh]);
 
   const row = (item: TodoItem) => {
     if (item.group === "stopped" || item.group === "failed")
@@ -559,8 +424,7 @@ export function Inbox() {
           )
         }
       />
-      <QuickLine onAdd={addMine} />
-      <div className="panel" ref={panel}>
+      <div className="panel">
         {refused && <Slip>{refused}</Slip>}
         <div className="inbox-columns">
           {columns.map((column) => (

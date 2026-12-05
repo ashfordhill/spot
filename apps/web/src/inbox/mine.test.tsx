@@ -1,16 +1,16 @@
 import type { FileRef, Task } from "@spot/core";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useDesk } from "../store.ts";
 import { goodLink, goodText, TaskBox } from "../taskbox/TaskBox.tsx";
 import { GITHUB_LABELS, withGithubKinds } from "../test/github.ts";
 import { ash, bob, fakeDesk, resetDesk, SPOT_KINDS, task } from "../testing.ts";
-import { Inbox, quickTask } from "./Inbox.tsx";
+import { Inbox } from "./Inbox.tsx";
 
 /*
- * Tasks for myself (unit S19): the quick line at the top of the inbox, the task box of a task of
- * my own (its Definition of Done to write, remove in the place of send back), and done by hand
- * from the task box of any waiting task.
+ * Tasks for myself (unit S19): written in the new-task box to "You" (the quick line that was at the
+ * top of the inbox went in unit S30), the task box of a task of my own (its Definition of Done to
+ * write, remove in the place of send back), and done by hand from the task box of any waiting task.
  */
 
 const settings = {
@@ -33,195 +33,31 @@ const desk = {
 const mine = (more: Partial<Task> = {}) =>
   task({ from: ash.id, to: ash.id, prompt: "", done: { text: "", proofs: [] }, ...more });
 
-const field = () => screen.getByRole("textbox", { name: "A task for myself" }) as HTMLInputElement;
 const button = (name: string) => screen.getByRole("button", { name }) as HTMLButtonElement;
 const type = (label: string, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const card = (title: string) => screen.getByRole("button", { name: new RegExp(title) });
-const titles = () => [...document.querySelectorAll(".task.card .title")].map((t) => t.textContent);
 
-describe("a task for myself from what the quick line was given", () => {
-  it("is the line as its title alone", () => {
-    expect(quickTask("  Reply to Dana about the staging outage ")).toEqual({
-      title: "Reply to Dana about the staging outage",
-      prompt: "",
-    });
-  });
+describe("the inbox without the quick line (unit S30)", () => {
+  beforeEach(() => resetDesk(ash));
 
-  it("is nothing for an empty line, or lines of spaces", () => {
-    expect(quickTask("")).toBeNull();
-    expect(quickTask("   ")).toBeNull();
-    expect(quickTask("\n  \r\n\t\n")).toBeNull();
-  });
-
-  it("takes the first line that is not empty as its title, and the lines after as its prompt, as pasted", () => {
-    const pasted = "\n  Re-run the load test  \r\n  After the cache fix.\n\n- p95 under 200 ms\n\n";
-    expect(quickTask(pasted)).toEqual({
-      title: "Re-run the load test",
-      prompt: "  After the cache fix.\n\n- p95 under 200 ms",
-    });
-  });
-
-  it("cuts the title to 120 characters, the rest of its line going to the top of the prompt", () => {
-    const line = `${"a".repeat(119)}bcd efg`;
-    expect(quickTask(`${line}\nThe second line.`)).toEqual({
-      title: `${"a".repeat(119)}b`,
-      prompt: "cd efg\nThe second line.",
-    });
-    expect(quickTask(`${"a".repeat(120)} more`)).toEqual({
-      title: "a".repeat(120),
-      prompt: "more",
-    });
-  });
-
-  it("never cuts a character in two", () => {
-    const { title, prompt } = quickTask(`${"a".repeat(119)}🙂 after`) ?? { title: "", prompt: "" };
-    expect(title).toBe("a".repeat(119));
-    expect(prompt).toBe("🙂 after");
-  });
-});
-
-describe("the quick line (unit S19)", () => {
-  const scrolledTo: Element[] = [];
-  beforeEach(() => {
-    resetDesk(ash);
-    scrolledTo.length = 0;
-    // jsdom has no scrollIntoView.
-    Element.prototype.scrollIntoView = function (this: Element) {
-      scrolledTo.push(this);
-    };
-  });
-  afterEach(() => {
-    // biome-ignore lint/suspicious/noExplicitAny: taking back what the test put on jsdom.
-    delete (Element.prototype as any).scrollIntoView;
-  });
-
-  it("sits above the list, as wide as it, always there; the plus at its right end", () => {
+  it("has no line for a task for myself: the columns come right under the bar", () => {
     render(<Inbox />);
-    expect(field().placeholder).toBe("A task for myself");
-    const plus = button("Add a task for myself");
-    expect(plus.title).toBe("Add a task for myself");
-    expect(field().nextElementSibling).toBe(plus);
-    const line = field().closest(".quick") as HTMLElement;
-    expect(line.nextElementSibling?.className).toBe("panel");
-    // There with no tasks too.
+    expect(screen.queryByRole("textbox", { name: "A task for myself" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Add a task for myself" })).toBeNull();
+    expect(screen.queryByPlaceholderText("A task for myself")).toBeNull();
+    expect(document.querySelector(".quick")).toBeNull();
+    const bar = document.querySelector(".page.inbox > .topbar") as HTMLElement;
+    expect(bar.nextElementSibling?.className).toBe("panel");
     expect(screen.getByText("Nothing new, nothing to review, nothing sent back.")).toBeTruthy();
   });
 
-  it("adds a task with that title on Enter; the field empties and keeps the focus; the task shows last, scrolled to, from You", async () => {
-    const older = task({ title: "Fix the flaky test" });
-    const added = mine({ title: "Reply to Dana about the staging outage" });
-    const calls = fakeDesk({ "POST /api/tasks": added });
-    act(() => useDesk.setState({ inbox: [older] }));
-    render(<Inbox />);
-    field().focus();
-    fireEvent.change(field(), { target: { value: "Reply to Dana about the staging outage" } });
-    fireEvent.keyDown(field(), { key: "Enter" });
-    expect(field().value).toBe("");
-    expect(document.activeElement).toBe(field());
-
-    await waitFor(() => expect(titles()).toEqual([older.title, added.title]));
-    expect(calls).toEqual([
-      {
-        method: "POST",
-        path: "/api/tasks",
-        body: {
-          to: ash.id,
-          title: "Reply to Dana about the staging outage",
-          prompt: "",
-          done: { text: "", proofs: [] },
-          fileIds: [],
-        },
-      },
-    ]);
-    const shown = card("Reply to Dana");
-    await waitFor(() => expect(scrolledTo).toContain(shown));
-    // From: You, with my face.
-    expect(shown.querySelector(".who .name")?.textContent).toBe("You");
-    expect(shown.querySelector(".who .face")).not.toBeNull();
-    // Neither on Sent.
-    expect(useDesk.getState().sent).toEqual([]);
-  });
-
-  it("adds it with the plus too, and keeps the focus in the field", async () => {
-    const calls = fakeDesk({ "POST /api/tasks": mine({ title: "Water the plants" }) });
-    render(<Inbox />);
-    fireEvent.change(field(), { target: { value: "Water the plants" } });
-    fireEvent.click(button("Add a task for myself"));
-    expect(field().value).toBe("");
-    expect(document.activeElement).toBe(field());
-    await waitFor(() => expect(calls).toHaveLength(1));
-    expect(calls[0]?.body).toMatchObject({ title: "Water the plants" });
-  });
-
-  it("adds tasks written quickly one after another, in the order written (unit S25)", async () => {
-    const calls: string[] = [];
-    let release: () => void = () => {};
-    const first = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
-        const { title } = JSON.parse(String(init?.body));
-        calls.push(title);
-        if (calls.length === 1) await first;
-        return Response.json(mine({ id: `m-${calls.length}`, title }));
-      }),
-    );
-    render(<Inbox />);
-    for (const title of ["One", "Two", "Three"]) {
-      fireEvent.change(field(), { target: { value: title } });
-      fireEvent.keyDown(field(), { key: "Enter" });
-    }
-    await waitFor(() => expect(calls).toEqual(["One"]));
-    release();
-    await waitFor(() => expect(calls).toEqual(["One", "Two", "Three"]));
-  });
-
-  it("adds nothing for an empty line", () => {
+  it("adds nothing when several lines are pasted on it", () => {
     const calls = fakeDesk({});
     render(<Inbox />);
-    fireEvent.keyDown(field(), { key: "Enter" });
-    fireEvent.change(field(), { target: { value: "   " } });
-    fireEvent.click(button("Add a task for myself"));
+    const page = document.querySelector(".page.inbox") as HTMLElement;
+    fireEvent.paste(page, { clipboardData: { getData: () => "Re-run the load test\nAfter it." } });
     expect(calls).toEqual([]);
-  });
-
-  it("adds a task at once when several lines are pasted: the first its title, the rest its prompt", async () => {
-    const calls = fakeDesk({ "POST /api/tasks": mine({ title: "Re-run the load test" }) });
-    render(<Inbox />);
-    const pasted = "Re-run the load test\nAfter the cache fix.\nCompare p95 with last week.";
-    fireEvent.paste(field(), { clipboardData: { getData: () => pasted } });
-    expect(field().value).toBe("");
-    await waitFor(() => expect(calls).toHaveLength(1));
-    expect(calls[0]?.body).toEqual({
-      to: ash.id,
-      title: "Re-run the load test",
-      prompt: "After the cache fix.\nCompare p95 with last week.",
-      done: { text: "", proofs: [] },
-      fileIds: [],
-    });
-  });
-
-  it("lets a single line be pasted as any field does", () => {
-    const calls = fakeDesk({});
-    render(<Inbox />);
-    fireEvent.paste(field(), { clipboardData: { getData: () => "One line\n" } });
-    fireEvent.paste(field(), { clipboardData: { getData: () => "Another" } });
-    expect(calls).toEqual([]);
-  });
-
-  it("gives the line back and says why when the desk cannot add it", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => Response.json({ error: "The hub cannot be reached." }, { status: 502 })),
-    );
-    render(<Inbox />);
-    fireEvent.change(field(), { target: { value: "Call the bank" } });
-    fireEvent.keyDown(field(), { key: "Enter" });
-    expect(await screen.findByText("The hub cannot be reached.")).toBeTruthy();
-    expect(field().value).toBe("Call the bank");
   });
 
   it("cannot pick up a task of my own with no Definition of Done; one with it can be", () => {
@@ -571,9 +407,12 @@ describe("a task for myself in the new-task box (unit S19)", () => {
       prompt: "",
       done: { text: "", proofs: [] },
       fileIds: [],
-      // A task for myself is not reviewed (unit S22): there is no switch to say so.
+      // A task for myself is not reviewed (unit S22): the switch stays, off and fixed (unit S30).
       review: false,
     });
-    expect(screen.queryByRole("switch", { name: "Review before done" })).toBeNull();
+    const review = screen.getByRole("switch", { name: "Review before done" }) as HTMLButtonElement;
+    expect(review.getAttribute("aria-checked")).toBe("false");
+    expect(review.disabled).toBe(true);
+    expect(screen.getByText("Not for a task to yourself.")).toBeTruthy();
   });
 });

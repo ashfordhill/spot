@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useDesk } from "../store.ts";
 import { GITHUB_LABELS, github, withGithubKinds } from "../test/github.ts";
 import { ash, bob, fakeDesk, receipt, resetDesk, result, run, task } from "../testing.ts";
-import { RunScreen } from "./Run.tsx";
+import { MARK_MS, RunScreen } from "./Run.tsx";
 
 const line = (seq: number, kind: LogLine["kind"], text: string): LogLine => ({
   seq,
@@ -373,6 +373,197 @@ describe("a run", () => {
   });
 });
 
+describe("what I sent, on the side and in the conversation (unit S30)", () => {
+  beforeEach(() => resetDesk(ash));
+
+  const at = (minute: number) => new Date(Date.UTC(2026, 11, 4, 14, minute)).toISOString();
+  const said = (seq: number, text: string, minute: number): LogLine => ({
+    seq,
+    at: at(minute),
+    kind: "me",
+    text,
+  });
+  const told = [
+    line(1, "agent", "I'll run the checkout test a few times."),
+    // A follow-up while it works.
+    said(2, "also check the coupon test, it flakes the same way", 2),
+    line(3, "ask", "Which branch should I use?"),
+    // An answer to its question.
+    said(4, "Use main.", 5),
+    line(5, "ask", "Bob wants changes: Keep the old cache for a week."),
+    // The change its sender asked for, passed on.
+    said(6, "Keep the old cache for a week.\nAnd say so in the summary.", 9),
+  ];
+  const prompts = () => screen.queryByRole("region", { name: "Your prompts" });
+  const bubbles = () => [...(prompts()?.querySelectorAll<HTMLElement>(".said-bubble") ?? [])];
+  const wordsOf = () => bubbles().map((bubble) => bubble.querySelector(".words")?.textContent);
+  /** Adds a line to the run's log, as the event stream does. */
+  const add = (one: LogLine) =>
+    act(() =>
+      useDesk.setState((desk) => ({ logs: { ...desk.logs, r1: [...(desk.logs.r1 ?? []), one] } })),
+    );
+
+  it("sets what I sent in its bubble, as a line of the log like the agent's", async () => {
+    show({ state: "running" }, told);
+    await waitFor(() => expect(document.querySelectorAll(".log .me")).toHaveLength(3));
+    const mine = document.querySelector('.log .me[data-seq="2"]') as HTMLElement;
+    expect(mine.textContent).toBe("also check the coupon test, it flakes the same way");
+    // A line of the log, as the agent's are: the log's type, the bubble its own (theme.test.ts).
+    expect(mine.parentElement?.className).toBe("log well");
+    expect(mine.className).toBe("me");
+  });
+
+  it("shows nothing, not even a heading, before the first; the first prompt is the Prompt card's", async () => {
+    show({ state: "running" }, [line(1, "agent", "Looking.")]);
+    await screen.findByText("Looking.");
+    expect(prompts()).toBeNull();
+    expect(screen.queryByText("Your prompts")).toBeNull();
+    const caps = [...document.querySelectorAll(".side .cap")].map((cap) => cap.textContent);
+    expect(caps).toEqual(["The Definition of Done", "Prompt"]);
+  });
+
+  it("lists each follow-up, answer and change passed on, newest last, each its words and time; under the cards", async () => {
+    show({ state: "running" }, told);
+    await waitFor(() => expect(bubbles()).toHaveLength(3));
+    expect(wordsOf()).toEqual([
+      "also check the coupon test, it flakes the same way",
+      "Use main.",
+      "Keep the old cache for a week.\nAnd say so in the summary.",
+    ]);
+    const times = bubbles().map((bubble) => bubble.querySelector("time")?.getAttribute("datetime"));
+    expect(times).toEqual([at(2), at(5), at(9)]);
+    // Under The Definition of Done and the Prompt, in the side.
+    const side = document.querySelector(".side") as HTMLElement;
+    expect(side.lastElementChild).toBe(prompts());
+    // Its words are three lines at most (theme.test.ts); the whole is still there to read.
+    expect(bubbles()[2]?.querySelector(".words")?.className).toBe("words");
+
+    // One more, sent now: it joins at the end.
+    add(said(7, "Thanks, that is it.", 12));
+    expect(wordsOf().at(-1)).toBe("Thanks, that is it.");
+  });
+
+  it("keeps the newest in view as one is added", async () => {
+    show({ state: "running" }, told);
+    await waitFor(() => expect(bubbles()).toHaveLength(3));
+    const list = prompts()?.querySelector(".said-list") as HTMLElement;
+    Object.defineProperty(list, "scrollHeight", { configurable: true, value: 900 });
+    add(said(7, "One more.", 12));
+    expect(list.scrollTop).toBe(900);
+  });
+
+  it("goes to a prompt in the conversation when pressed, and marks it for a moment", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const went: Element[] = [];
+    const scrollIntoView = vi.fn(function (this: Element) {
+      went.push(this);
+    });
+    Element.prototype.scrollIntoView = scrollIntoView;
+    try {
+      show({ state: "running" }, told);
+      await waitFor(() => expect(bubbles()).toHaveLength(3));
+      const target = document.querySelector('.log .me[data-seq="4"]') as HTMLElement;
+      fireEvent.click(bubbles()[1] as HTMLElement);
+      expect(went).toEqual([target]);
+      expect(scrollIntoView).toHaveBeenCalledWith({ block: "center" });
+      expect(target.classList.contains("lit")).toBe(true);
+      act(() => vi.advanceTimersByTime(MARK_MS));
+      expect(target.classList.contains("lit")).toBe(false);
+      expect(bubbles()[1]?.title).toBe("Go to it in the conversation");
+    } finally {
+      vi.useRealTimers();
+      // biome-ignore lint/suspicious/noExplicitAny: taking back what the test put on jsdom.
+      delete (Element.prototype as any).scrollIntoView;
+    }
+  });
+});
+
+describe("back to the latest (unit S30)", () => {
+  beforeEach(() => resetDesk(ash));
+
+  /** Gives the log a height to scroll: 3000px of lines in 600px. */
+  function measure(log: HTMLElement) {
+    let top = 2400;
+    let height = 3000;
+    Object.defineProperty(log, "scrollHeight", { configurable: true, get: () => height });
+    Object.defineProperty(log, "clientHeight", { configurable: true, get: () => 600 });
+    Object.defineProperty(log, "scrollTop", {
+      configurable: true,
+      get: () => top,
+      set: (value: number) => {
+        top = Math.max(0, Math.min(value, height - 600));
+      },
+    });
+    return {
+      to: (value: number) => {
+        top = value;
+        fireEvent.scroll(log);
+      },
+      top: () => top,
+      grow: (by: number) => {
+        height += by;
+      },
+    };
+  }
+  const jump = () => screen.queryByRole("button", { name: "Jump to the latest" });
+
+  it("shows once the conversation is scrolled up by more than a third of its height; it goes to the end and goes", async () => {
+    show({ state: "running" }, [line(1, "agent", "Looking.")]);
+    await screen.findByText("Looking.");
+    const log = screen.getByRole("log");
+    const scroll = measure(log);
+    expect(jump()).toBeNull();
+    // 150px from the end: not yet (a third is 200px).
+    scroll.to(2250);
+    expect(jump()).toBeNull();
+    scroll.to(2100);
+    const button = jump() as HTMLButtonElement;
+    expect(button.title).toBe("Jump to the latest");
+    expect(button.querySelector("svg")).not.toBeNull();
+    // At the conversation's foot, above the field.
+    expect(button.parentElement?.className).toBe("convo");
+    expect(screen.queryByRole("img", { name: "Something new" })).toBeNull();
+    fireEvent.click(button);
+    expect(scroll.top()).toBe(2400);
+    expect(jump()).toBeNull();
+    // Scrolled back down by hand, it goes too.
+    scroll.to(0);
+    expect(jump()).not.toBeNull();
+    scroll.to(2400);
+    expect(jump()).toBeNull();
+  });
+
+  it("does not pull the view down while scrolled up: the button carries a small dot until the end", async () => {
+    show({ state: "running" }, [line(1, "agent", "Looking.")]);
+    await screen.findByText("Looking.");
+    const log = screen.getByRole("log");
+    const scroll = measure(log);
+    scroll.to(1000);
+    scroll.grow(200);
+    act(() =>
+      useDesk.setState((desk) => ({
+        logs: { ...desk.logs, r1: [...(desk.logs.r1 ?? []), line(2, "agent", "Found it.")] },
+      })),
+    );
+    expect(scroll.top()).toBe(1000);
+    const dot = within(jump() as HTMLElement).getByRole("img", { name: "Something new" });
+    expect(dot.className).toBe("new");
+    fireEvent.click(jump() as HTMLElement);
+    expect(scroll.top()).toBe(2600);
+    expect(jump()).toBeNull();
+
+    // At the end, what comes is followed, and there is no button.
+    scroll.grow(200);
+    act(() =>
+      useDesk.setState((desk) => ({
+        logs: { ...desk.logs, r1: [...(desk.logs.r1 ?? []), line(3, "agent", "Fixed.")] },
+      })),
+    );
+    expect(scroll.top()).toBe(2800);
+    expect(jump()).toBeNull();
+  });
+});
+
 describe("a run's receipt (unit S17: a button and a pop-up) and badges", () => {
   beforeEach(() => resetDesk(ash));
 
@@ -416,7 +607,7 @@ describe("a run's receipt (unit S17: a button and a pop-up) and badges", () => {
     // The outcome badge, still: it was opened, nothing came.
     const badge = within(box).getByRole("img", { name: "Done" });
     expect(badge.classList.contains("lands")).toBe(false);
-    expect(within(box).getByRole("region", { name: "What the agent was given" })).toBeTruthy();
+    expect(within(box).getByRole("region", { name: "Prompts" })).toBeTruthy();
   });
 
   it("while it runs or waits for me there is no button, and no Not done badge anywhere (unit S21)", () => {

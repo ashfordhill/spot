@@ -144,6 +144,21 @@ svg.i {
   color: var(--rail-text);
 }
 
+/* "Send a task" at the head of the menu (unit S30): the spot, large, with a dark plus inside, then
+   the words; a little space parts it from the items under it. A button, drawn as an item. */
+.tile.send-task {
+  flex: none;
+  width: 100%;
+  margin-bottom: 14px;
+  color: var(--rail-text);
+  box-sizing: border-box;
+}
+.rail .tile.send-task svg {
+  width: 26px;
+  height: 26px;
+  margin: -3px;
+}
+
 /* The thin line between Spot's own items and the extensions' (unit S27). */
 .rail-line {
   flex: none;
@@ -162,12 +177,16 @@ svg.i {
   }
 }
 
+/* The page area (unit S30): nothing under its foot. What scrolls reaches the window's bottom edge,
+   and the page's usual space after the last row is inside the scroll: in the page itself where the
+   page area scrolls (Settings), in the part that scrolls where a page keeps its bar still (the
+   inbox's list, the lanes). */
 .main {
   flex: 1;
   display: flex;
   flex-direction: column;
   align-items: safe center;
-  padding: var(--page-inset);
+  padding: var(--page-inset) var(--page-inset) 0;
   min-width: 0;
   overflow: auto;
   box-sizing: border-box;
@@ -180,6 +199,12 @@ svg.i {
   display: flex;
   flex-direction: column;
   gap: 22px;
+  padding-bottom: var(--page-inset);
+  box-sizing: border-box;
+}
+.page.inbox,
+.page.board {
+  padding-bottom: 0;
 }
 
 @media (max-width: 700px) {
@@ -295,28 +320,6 @@ svg.i {
   outline-offset: -1px;
 }
 
-.send {
-  height: 38px;
-  padding: 0 13px;
-  border-radius: 8px;
-  border: 1px solid transparent;
-  background: var(--accent);
-  color: var(--on-accent);
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font: 650 13px var(--font-body);
-  white-space: nowrap;
-  box-sizing: border-box;
-}
-.send .i {
-  width: 17px;
-  height: 17px;
-}
-.send.press:hover {
-  background: var(--accent-hover);
-}
-
 /* ── the inbox ─────────────────────────────────────────────────────────────── */
 
 .page.inbox {
@@ -330,6 +333,7 @@ svg.i {
   display: flex;
   flex-direction: column;
   gap: 12px;
+  padding-bottom: var(--page-inset);
 }
 
 /* Two columns (unit S26): "Requests" (New, Review, Sent back) and "Stopped or failed" (Stopped,
@@ -1137,11 +1141,11 @@ a.sq:hover {
   container: board / inline-size;
 }
 
-/* Large and Thumbnails: the lanes side by side, filling the page down to 14px above the bottom.
-   Too narrow for every lane to be 250px wide: two to a row (an odd last one across the row), or
-   one, each at least 160px high. A row is as tall as its fullest lane, and the rows share out what
-   room is left, so a lane is cut only when its cards are more than the room under the bar holds:
-   then it is that high and scrolls inside, and the rows that do not fit scroll the page area. */
+/* Large and Thumbnails: the lanes side by side under the bar. Too narrow for every lane to be
+   250px wide: two to a row (an odd last one across the row), or one, each at least 160px high. A
+   row is as tall as its fullest lane, and the rows share out what room is left. The lanes scroll
+   as one (unit S30): their area reaches the window's bottom edge, a lane is as long as its cards,
+   and after the last one is the page's usual space, inside the scroll. */
 .lanes {
   flex: 1;
   min-height: 0;
@@ -1150,11 +1154,11 @@ a.sq:hover {
   grid-auto-rows: minmax(max-content, auto);
   gap: 16px;
   overflow-y: auto;
-  container: lanes / size;
+  padding-bottom: var(--page-inset);
+  box-sizing: border-box;
 }
 .lanes:not(.list) > .lane {
   min-height: 160px;
-  max-height: 100cqh;
 }
 @container board (width < 778px) {
   .lanes.of-3 {
@@ -1225,11 +1229,10 @@ a.sq:hover {
   font: 650 11px / 19px var(--font-body);
   text-align: center;
 }
-/* The cards scroll inside their lane; a little room is left for their shadows. */
+/* The cards, a little room left for their shadows. */
 .lane .cards {
   flex: 1;
   min-height: 0;
-  overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -1568,12 +1571,15 @@ a.sq:hover {
 
 /* ── a run ─────────────────────────────────────────────────────────────────── */
 
+/* A run reaches the window's foot too (unit S30): the side panel scrolls down to it, the space
+   after its last card inside the scroll; the field under the conversation keeps the page's space
+   under it. */
 .runview {
   flex: 1;
   display: flex;
   flex-direction: column;
   gap: 14px;
-  padding: var(--page-inset);
+  padding: var(--page-inset) var(--page-inset) 0;
   overflow: auto;
   min-width: 0;
   min-height: 0;
@@ -1622,6 +1628,62 @@ a.sq:hover {
   min-height: 0;
 }
 
+/* The conversation's column: the conversation, a slip, the field. */
+.thread {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-bottom: var(--page-inset);
+}
+
+/* The conversation: the log, and over its foot "Jump to the latest" while it is scrolled up by
+   more than a third of its height (unit S30), with a small accent dot once something has come. */
+.convo {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.jump {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--paper);
+  border: 1px solid var(--line-dim);
+  color: var(--text);
+  box-shadow: var(--float);
+  box-sizing: border-box;
+}
+.jump:hover {
+  background: var(--card-up);
+}
+.jump .i {
+  width: 20px;
+  height: 20px;
+  stroke-width: 2;
+}
+.jump .new {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--paper);
+}
+
 .log {
   flex: 1;
   min-width: 0;
@@ -1663,6 +1725,9 @@ a.sq:hover {
 .log .error {
   color: var(--danger);
 }
+/* What I said (unit S30): in the agent's own type (the log's face, size, weight and line height),
+   in a bubble at the right. Pressed on the side, it is marked for a moment: a thin accent outline
+   that fades. */
 .log .me {
   align-self: flex-end;
   max-width: 85%;
@@ -1672,7 +1737,21 @@ a.sq:hover {
   background: var(--well);
   border: 1px solid var(--line-dim);
   color: var(--text);
-  font: 550 13px var(--font-body);
+  font: inherit;
+}
+.log .me.lit {
+  outline: 1px solid var(--accent);
+  outline-offset: 2px;
+  animation: lit 1600ms ease-in both;
+}
+@keyframes lit {
+  0%,
+  40% {
+    outline-color: var(--accent);
+  }
+  100% {
+    outline-color: transparent;
+  }
 }
 .log .ask {
   margin: 8px 0;
@@ -1720,11 +1799,84 @@ a.sq:hover {
   gap: 12px;
   min-height: 0;
   overflow-y: auto;
-  padding-bottom: 4px;
+  padding-bottom: var(--page-inset);
+  box-sizing: border-box;
+}
+/* With my prompts, the list is what reaches the foot, the space after it inside its own scroll. */
+.side:has(> .prompts) {
+  padding-bottom: 0;
 }
 .side .slot {
   font-size: 14px;
   line-height: 1.4;
+}
+/* The cards keep their height; "Your prompts" takes the room left. */
+.side > * {
+  flex-shrink: 0;
+}
+
+/* Your prompts (unit S30): what I sent the agent after its first prompt, newest last; small
+   bubbles at the right, each its first lines (three at most) and its time. The list takes the
+   room left in the side and scrolls by itself; pressing one goes to it in the conversation. */
+.side .prompts {
+  flex: 1 1 auto;
+  min-height: 160px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.side .prompts .cap {
+  flex: none;
+  margin: 0 2px;
+  color: var(--text-dim);
+}
+.said-list {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 0 2px var(--page-inset);
+  list-style: none;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+.said-list li {
+  max-width: 88%;
+  min-width: 0;
+}
+.said-bubble {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+  padding: 7px 12px;
+  border-radius: 12px;
+  background: var(--well);
+  border: 1px solid var(--line-dim);
+  color: var(--text);
+  box-sizing: border-box;
+  max-width: 100%;
+}
+.said-bubble:hover {
+  border-color: var(--text-dim);
+}
+.said-bubble .words {
+  max-width: 100%;
+  font: 450 13px / 1.4 var(--font-body);
+  text-align: start;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+}
+.said-bubble time {
+  font: 500 11px var(--font-body);
+  color: var(--text-dim);
 }
 /* An artifact asked for (unit S26): its chip, then its state in a word. */
 .proofrow {
@@ -1845,7 +1997,7 @@ a.sq:hover {
   background: var(--well);
   border: 1px solid var(--line-dim);
   color: var(--text);
-  font: 550 13px / 1.4 var(--font-body);
+  font: inherit;
 }
 .talk .answer {
   display: flex;
@@ -1891,13 +2043,31 @@ a.sq:hover {
     flex: none;
     flex-direction: column;
   }
+  .runview .thread,
+  .runview .convo {
+    flex: none;
+  }
+  .runview .thread {
+    padding-bottom: 0;
+  }
   .runview .log {
     flex: none;
     height: clamp(220px, 48dvh, 520px);
   }
-  .runview .side {
+  .runview .side,
+  .runview .side:has(> .prompts) {
     width: auto;
     overflow: visible;
+    padding-bottom: var(--page-inset);
+  }
+  /* Under the conversation, the list goes where the cards go: as tall as it is, up to a height. */
+  .runview .side .prompts {
+    flex: none;
+    min-height: 0;
+  }
+  .runview .said-list {
+    max-height: 320px;
+    padding-bottom: 4px;
   }
   .pair:has(.asker) {
     flex-direction: column;
@@ -3008,15 +3178,41 @@ main.extension .view {
   color: var(--text-dim);
   white-space: nowrap;
 }
-/* Kept as typed, in the mono font; past 12 lines it scrolls inside the entry. */
+/* Kept as typed, in the mono font, in full (unit S30). A long one shows its first 12 lines with a
+   small chevron at its foot; a press opens it whole, another closes it. */
 .given .words {
   margin: 0;
   padding: 9px 12px;
   border-radius: 8px;
   font: 400 13px / 1.5 var(--font-mono);
-  max-height: calc(12 * 1.5em + 18px);
-  overflow-y: auto;
   box-sizing: border-box;
+}
+.given .words.long {
+  position: relative;
+  display: block;
+  width: 100%;
+  text-align: start;
+  max-height: calc(12 * 1.5em + 18px);
+  overflow: hidden;
+}
+.given .words.long.open {
+  max-height: none;
+  padding-bottom: 28px;
+}
+.given .words.long:hover {
+  border-color: var(--text-dim);
+}
+.given .words .opens {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  z-index: 1;
+  width: 16px;
+  height: 16px;
+  padding: 2px;
+  border-radius: 6px;
+  background: var(--paper);
+  color: var(--text-dim);
 }
 .given .words p {
   margin: 0;
@@ -3048,58 +3244,6 @@ main.extension .view {
 }
 
 /* ── tasks of my own, done by hand, the counts (unit S19) ─────────────────── */
-
-/* The quick line: above the inbox's list and always there, as wide as it; the plus at its right
-   end. 12px over the list, as the cards are apart. */
-.quick {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: 46px;
-  margin-bottom: -10px;
-  padding: 0 5px 0 16px;
-  background: var(--card);
-  border: 1px solid var(--line-dim);
-  border-radius: 12px;
-  box-sizing: border-box;
-}
-.quick:focus-within {
-  border-color: var(--line);
-}
-.quick .in {
-  flex: 1;
-  min-width: 0;
-  height: 100%;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--text);
-  font: 450 14px var(--font-body);
-  outline: none;
-}
-.quick .in::placeholder {
-  color: var(--text-dim);
-}
-.quick .add {
-  flex: none;
-  width: 34px;
-  height: 34px;
-  display: grid;
-  place-items: center;
-  border: 1px solid transparent;
-  border-radius: 8px;
-  background: var(--accent);
-  color: var(--on-accent);
-}
-.quick .add .i {
-  width: 18px;
-  height: 18px;
-  stroke-width: 2.2;
-}
-.quick .add:hover {
-  background: var(--accent-hover);
-}
 
 /* A caption's few dim words after it: "optional for yourself", "needed to run it or pass it on". */
 .cap .hint {
@@ -3259,12 +3403,13 @@ main.extension .view {
   background: var(--info);
 }
 
-/* Review before done: the switch under The Definition of Done, its name and a dim line. */
+/* Review before done: the switch at the box's foot (unit S30), the last thing above the buttons,
+   its name and a dim line. For a task to myself it stays, off and dim, and cannot be pressed. */
 .review-switch {
+  flex: none;
   display: flex;
   align-items: center;
   gap: 10px;
-  margin-top: 10px;
   min-width: 0;
 }
 .review-switch .words {
@@ -3272,6 +3417,22 @@ main.extension .view {
   flex-direction: column;
   gap: 1px;
   min-width: 0;
+}
+.review-switch .name,
+.review-switch .hint {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.review-switch.fixed .switch {
+  background: var(--well);
+  border-color: var(--line-dim);
+}
+.review-switch.fixed .knob {
+  background: var(--line-dim);
+}
+.review-switch.fixed .name {
+  color: var(--text-dim);
 }
 .review-switch .name {
   font: 600 13px var(--font-body);
@@ -3342,4 +3503,117 @@ main.extension .view {
   color: var(--text-dim);
   font-weight: 550;
   white-space: nowrap;
+}
+
+/* ── the bin (unit S30) ────────────────────────────────────────────────────── */
+
+/* On Sent's bar, after its title: the bin, quiet, and a small quiet count while it holds anything. */
+.bin {
+  flex: none;
+  height: 32px;
+  min-width: 32px;
+  padding: 0 7px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  border: 1px solid var(--line-dim);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-dim);
+  box-sizing: border-box;
+}
+.bin:hover {
+  border-color: var(--line);
+  color: var(--text);
+}
+.bin .i {
+  width: 17px;
+  height: 17px;
+}
+.bin .count {
+  font: 600 12px / 1 var(--font-body);
+  font-variant-numeric: tabular-nums;
+}
+
+/* "Withdrawn": each task's title, who it was sent to, when it was withdrawn; newest first. */
+.box.bin-box {
+  width: min(520px, calc(100vw - 32px));
+}
+/* The title and the close on one line, at every size, as on the receipt. */
+.bin-box .top {
+  flex-wrap: nowrap;
+}
+.bin-box .top h2 {
+  flex: 1 1 auto;
+}
+.binned-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.binned {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 12px 10px 16px;
+  border: 1px solid var(--line-dim);
+  border-radius: 10px;
+  background: var(--well);
+  color: var(--text);
+  text-align: start;
+  box-sizing: border-box;
+}
+.binned:hover {
+  border-color: var(--line);
+}
+.binned .title {
+  font: 600 14px / 1.3 var(--font-body);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* Who it was sent to: the small face and the name on one line, as on an inbox row. */
+.binned .who {
+  width: auto;
+  max-width: 150px;
+  min-width: 0;
+  flex-direction: row;
+  gap: 7px;
+  font: 600 13px var(--font-body);
+}
+.binned .who .face {
+  width: 24px;
+  height: 24px;
+}
+.binned .who .name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.binned time {
+  font: 500 12px var(--font-body);
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+.bin-box .none {
+  margin: 0;
+  padding: 22px 0;
+  text-align: center;
+  font: 450 14px var(--font-body);
+  color: var(--text-dim);
+}
+@media (max-width: 520px) {
+  .binned {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .binned .title {
+    grid-column: 1 / -1;
+  }
 }

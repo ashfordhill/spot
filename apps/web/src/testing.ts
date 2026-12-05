@@ -221,7 +221,7 @@ export const receipt = (more: Partial<Receipt> = {}): Receipt => ({
   inputsCut: false,
   agent: "Claude Code",
   model: "haiku",
-  usage: { workMs: 72_000, turns: 3, tokensIn: 48_210, tokensOut: 2_115 },
+  usage: { workMs: 72_000, tokensIn: 48_210, tokensOut: 2_115 },
   costUsd: 0.06,
   proofs: [],
   files: [],
@@ -230,6 +230,5 @@ export const receipt = (more: Partial<Receipt> = {}): Receipt => ({
   byHand: false,
   sentBack: 0,
   returned: 0,
-  followUps: 0,
   ...more,
 });

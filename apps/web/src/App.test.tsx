@@ -1,9 +1,9 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { App, parseRoute } from "./App.tsx";
 import { useDesk } from "./store.ts";
 import { FakeEventSource } from "./test-setup.ts";
-import { ash, bob, deskState, extensionInfo, fakeDesk, SPOT_KINDS, task } from "./testing.ts";
+import { ash, bob, deskState, extensionInfo, fakeDesk, run, SPOT_KINDS, task } from "./testing.ts";
 
 describe("the routes", () => {
   it("reads the hash routes of the design", () => {
@@ -140,5 +140,89 @@ describe("the app", () => {
       "email",
       "github:pr-merged",
     ]);
+  });
+
+  it("has Send a task at the head of the menu on every screen: it opens the new-task box over the screen, and no menu item changes (unit S30)", async () => {
+    const tally = extensionInfo("tally");
+    const shown = run({ id: "r-1", taskId: "t-1", title: "Fix the flaky checkout test" });
+    const calls = fakeDesk({
+      "GET /api/state": deskState(ash, { people: [ash, bob] }),
+      "GET /api/extensions": [tally],
+      "GET /api/tasks?box=inbox": [],
+      "GET /api/tasks?box=sent": [],
+      "GET /api/tasks": [],
+      "GET /api/runs": [shown],
+      "GET /api/runs/r-1/log?after=0": [],
+      "GET /api/tasks/t-1": task({ id: "t-1", title: shown.title }),
+    });
+    window.location.hash = "#/inbox";
+    render(<App />);
+    act(() => FakeEventSource.last?.onopen?.());
+    await waitFor(() => expect(screen.getByRole("link", { name: "Tally" })).toBeTruthy());
+
+    const screens = [
+      ["#/inbox", "Inbox"],
+      ["#/dashboard", "Dashboard"],
+      ["#/sent", "Sent"],
+      ["#/settings", "Settings"],
+      ["#/run/r-1", "Dashboard"],
+      ["#/extension/tally", "Tally"],
+    ] as const;
+    const marked = () =>
+      [...document.querySelectorAll(".rail .tile")].map(
+        (tile) =>
+          `${tile.getAttribute("aria-label")}${tile.classList.contains("on") ? " (on)" : ""}`,
+      );
+    for (const [hash, on] of screens) {
+      act(() => {
+        window.location.hash = hash;
+        window.dispatchEvent(new HashChangeEvent("hashchange"));
+      });
+      const send = screen.getByRole("button", { name: "Send a task" });
+      // The first thing in the menu, under the mark, above Inbox.
+      const tiles = [...document.querySelectorAll(".rail .tile")];
+      expect(tiles[0]).toBe(send);
+      expect(tiles[1]?.getAttribute("aria-label")).toBe("Inbox");
+      const before = marked();
+      expect(before).toContain(`${on} (on)`);
+      const page = document.querySelector("main")?.innerHTML;
+
+      fireEvent.click(send);
+      const box = screen.getByRole("dialog", { name: "Send a task" });
+      expect(box.className).toContain("compose");
+      expect(within(box).getByRole("heading", { name: "Send a task" })).toBeTruthy();
+      // Over the screen, which stays as it was; the menu is as it was.
+      expect(window.location.hash).toBe(hash);
+      expect(marked()).toEqual(before);
+      expect(send.classList.contains("on")).toBe(false);
+      expect(document.querySelector("main")?.innerHTML).toBe(page);
+      fireEvent.keyDown(document, { key: "Escape" });
+      expect(screen.queryByRole("dialog", { name: "Send a task" })).toBeNull();
+    }
+
+    // A task to "You" from it lands in my inbox.
+    const mine = task({ id: "t-mine", from: ash.id, to: ash.id, title: "Water the plants" });
+    calls.length = 0;
+    fakeDesk({ "POST /api/tasks": mine });
+    act(() => {
+      window.location.hash = "#/inbox";
+      window.dispatchEvent(new HashChangeEvent("hashchange"));
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Send a task" }));
+    fireEvent.click(screen.getByRole("radio", { name: "You" }));
+    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Water the plants" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(
+      screen.getByRole("button", { name: /Water the plants/ }).closest(".page.inbox"),
+    ).not.toBeNull();
+  });
+
+  it("has no Send a task before joining", async () => {
+    fakeDesk({ "GET /api/state": deskState(null) });
+    render(<App />);
+    act(() => FakeEventSource.last?.onopen?.());
+    await waitFor(() => expect(window.location.hash).toBe("#/settings"));
+    expect(screen.queryByRole("button", { name: "Send a task" })).toBeNull();
   });
 });

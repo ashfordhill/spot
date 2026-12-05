@@ -11,7 +11,8 @@ import { latestRuns, TODO_GROUPS, type TodoItem, todo } from "./todo.ts";
  * (`todo` in todo.ts); a task is on one of the three screens at a time:
  *   Inbox      what needs me: New, Review, Sent back; Stopped, Failed.
  *   Dashboard  my work that does not need me now: Running, In review, Done.
- *   Sent       what I asked of others that does not need me now: Waiting, Running, Done.
+ *   Sent       what I asked of others that does not need me now: Waiting, Running, Done; and on
+ *              its bar the bin, the tasks I sent and withdrew (unit S30), in no lane.
  */
 
 /** A lane of a board: its name and its items. */
@@ -290,6 +291,25 @@ export function sentTime(task: Task): CardTime {
   return null;
 }
 
+/** A task in the bin: a task I sent and withdrew (unit S30), and when I withdrew it. */
+export type Binned = { task: Task; at: string };
+
+/** When a withdrawn task was withdrawn: its last `withdrawn` event, else its last change. */
+export const withdrawnAt = (task: Pick<Task, "events" | "updatedAt">): string =>
+  task.events.findLast((event) => event.kind === "withdrawn")?.at ?? task.updatedAt;
+
+/**
+ * The bin (unit S30): the tasks I sent to someone else and withdrew, newest first by when each was
+ * withdrawn. They are in no lane and on no other screen; the bin is on Sent's bar. A task of my
+ * own that I removed is not here: it was never sent (and is never on Sent).
+ */
+export function binOf(tasks: Iterable<Task>, me: string): Binned[] {
+  return [...tasks]
+    .filter((task) => task.from === me && task.to !== me && task.status === "withdrawn")
+    .map((task) => ({ task, at: withdrawnAt(task) }))
+    .sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
+}
+
 /** Why a task I sent back is back with me: my reason, as the last send-back says it. */
 export const reasonOf = (task: Pick<Task, "events">): string =>
   task.events.findLast((event) => event.kind === "rejected")?.text ?? "";
@@ -386,7 +406,7 @@ export function runLine(
 /** The three screens (unit S26). */
 export type Screen = "inbox" | "dashboard" | "sent";
 
-/** Where a task shows: the screen, and the inbox's group or the board's lane. */
+/** Where a task shows: the screen, and the inbox's group, the board's lane or Sent's bin. */
 export type Place = { screen: Screen; where: string };
 
 type PlacesInput = {
@@ -402,11 +422,11 @@ type PlacesInput = {
 };
 
 /**
- * Where each task is, by its id (unit S26): on one of the three screens, or none (withdrawn, a
- * task between others). The inbox is the todo set; the Dashboard holds my runs and what I
- * handled; Sent holds the tasks I sent to someone else (never a task of my own, never one
- * withdrawn). The screens draw the same functions this reads, so a test can see that no task is
- * on two.
+ * Where each task is, by its id (unit S26): on one of the three screens, or none (a task between
+ * others, a task of my own I removed). The inbox is the todo set; the Dashboard holds my runs and
+ * what I handled; Sent holds the tasks I sent to someone else (never a task of my own) in its
+ * lanes, and those I withdrew in its bin ("The bin", unit S30). The screens draw the same
+ * functions this reads, so a test can see that no task is on two.
  */
 export function placesOf({
   me,
@@ -444,5 +464,6 @@ export function placesOf({
   for (const lane of sentLanes(sent)) {
     for (const task of lane.items) put(task.id, { screen: "sent", where: lane.name });
   }
+  for (const { task } of binOf(all, me)) put(task.id, { screen: "sent", where: "The bin" });
   return places;
 }

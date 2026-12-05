@@ -9,7 +9,7 @@ import {
   type PatchMeBody,
   Person,
   type ProgressBody,
-  type Receipt,
+  Receipt,
   type RejectBody,
   type ReturnBody,
   type ReviseBody,
@@ -75,7 +75,9 @@ export class HubClient {
   returnWork = (id: string, body: ReturnBody) => this.move(id, "return", body);
   note = (id: string, body: NoteBody) =>
     this.call<Task>("PUT", `/tasks/${encodeURIComponent(id)}/note`, body);
-  receipt = (id: string) => this.call<Receipt>("GET", `/tasks/${encodeURIComponent(id)}/receipt`);
+  /** The receipt as data, read as it is now (unit S30: one kept with follow-ups and turns, without). */
+  receipt = async (id: string): Promise<Receipt> =>
+    Receipt.parse(await this.call<unknown>("GET", `/tasks/${encodeURIComponent(id)}/receipt`));
 
   /** `POST /files?name=`: the bytes as they are, with their own content type. */
   async upload(name: string, bytes: Uint8Array, mime: string): Promise<FileRef> {

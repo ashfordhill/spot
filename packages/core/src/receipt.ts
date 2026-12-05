@@ -26,6 +26,14 @@ const time = z.string().min(1);
 export const GivenPrompt = z.object({ at: time, by: id, text: z.string() });
 export type GivenPrompt = z.infer<typeof GivenPrompt>;
 
+/**
+ * What the run took, as the receipt says it (unit S30): the time worked and the tokens, both
+ * numbers kept (on the screens one line, "Tokens", their sum). A run's turns are not on it: a
+ * receipt kept before, with them, is read without them.
+ */
+export const ReceiptUsage = Usage.pick({ workMs: true, tokensIn: true, tokensOut: true });
+export type ReceiptUsage = z.infer<typeof ReceiptUsage>;
+
 export const Receipt = z.object({
   task: z.object({
     id,
@@ -50,14 +58,18 @@ export const Receipt = z.object({
     /** The prompt the receiver ran: by the receiver, when it started. Null: done by hand, no run. */
     run: GivenPrompt.nullable(),
   }),
-  /** What the receiver gave the agent during the run, in order. */
+  /**
+   * What the receiver gave the agent during the run, in order: the prompts they sent after the
+   * first (what they said, their answers, the changes the sender asked for passed on), and the
+   * permissions, acceptances and stops.
+   */
   inputs: z.array(Input),
   /** More than 500 inputs: the rest were not kept. */
   inputsCut: z.boolean(),
   /** The agent's name as shown. */
   agent: z.string(),
   model: z.string().nullable(),
-  usage: Usage,
+  usage: ReceiptUsage,
   costUsd: z.number().nonnegative().nullable(),
   proofs: z.array(Proof),
   /** The files handed back. */
@@ -71,8 +83,7 @@ export const Receipt = z.object({
   sentBack: z.number().int().nonnegative(),
   /** How many times its sender returned the work for changes (unit S22). */
   returned: z.number().int().nonnegative(),
-  /** How many inputs its last run needed after the prompt; a stop is not one (unit S19). */
-  followUps: z.number().int().nonnegative(),
+  // S30: no `followUps` (the owner: "doesn't make sense"); a receipt kept with it reads without it.
 });
 export type Receipt = z.infer<typeof Receipt>;
 
@@ -103,11 +114,12 @@ export const lastReturn = (task: Pick<Task, "events">): TaskEvent | null => {
 };
 
 /**
- * How many inputs the run needed after the prompt (unit S19): what was said and answered, the
- * permissions settled, the proofs accepted by hand; a stop is not one.
+ * The prompts the receiver sent the agent after the first (unit S30): what they said while it
+ * worked or to start it again, and their answers to its questions (a sender's return for changes,
+ * passed on, among them), in order. The first prompt is `prompts.run`.
  */
-export const followUpCount = (result: Pick<TaskResult, "inputs"> | null): number =>
-  (result?.inputs ?? []).filter((input) => input.kind !== "stop").length;
+export const laterPrompts = (inputs: readonly Input[]): Input[] =>
+  inputs.filter((input) => input.kind === "message" || input.kind === "answer");
 
 /** The ids of the files handed back, in the order of the result's proofs. */
 export function handedBackIds(proofs: readonly Proof[]): string[] {
@@ -134,8 +146,9 @@ function startedEvent(task: Task, result: TaskResult): TaskEvent | undefined {
  * The receipt of the task's result. `files` are the files handed back, as the hub keeps them;
  * `status` how the run ended (by default the task's last ending). `prompts.sent` is the task's
  * prompt at its last "sent" or "revised" event; `prompts.run` the prompt the receiver ran, at the
- * "started" event of the result's run, or null for a task done by hand. `sentBack` and `followUps`
- * are the task's counts (unit S19), and `returned` (unit S22).
+ * "started" event of the result's run, or null for a task done by hand. `sentBack` is the task's
+ * count (unit S19), and `returned` (unit S22). The usage is the run's time and tokens (unit S30:
+ * not its turns).
  */
 export function receiptOf(
   task: Task,
@@ -175,7 +188,11 @@ export function receiptOf(
     inputsCut: result.inputsCut,
     agent: result.agent,
     model: result.model,
-    usage: result.usage,
+    usage: {
+      workMs: result.usage.workMs,
+      tokensIn: result.usage.tokensIn,
+      tokensOut: result.usage.tokensOut,
+    },
     costUsd: result.costUsd,
     proofs: result.proofs,
     files,
@@ -184,6 +201,5 @@ export function receiptOf(
     byHand: result.byHand,
     sentBack: sentBackCount(task),
     returned: returnedCount(task),
-    followUps: followUpCount(result),
   };
 }

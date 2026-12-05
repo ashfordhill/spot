@@ -1835,10 +1835,17 @@ describe("the receipt through the desk", () => {
       endedAt: done.endedAt,
       prompts: { run: { by: bob.me.id, text: "Do it. [ask]" } },
       agent: "Demo agent",
-      usage: done.usage,
+      // The run's time and tokens; not its turns (unit S30).
+      usage: {
+        workMs: done.usage.workMs,
+        tokensIn: done.usage.tokensIn,
+        tokensOut: done.usage.tokensOut,
+      },
       files: [],
       note: "",
     });
+    expect(body.usage).not.toHaveProperty("turns");
+    expect(body).not.toHaveProperty("followUps");
     expect(body.inputs.map((input) => input.kind)).toEqual(["answer", "by-hand"]);
     expectError(await receipt(ash, task.id), 502);
 
