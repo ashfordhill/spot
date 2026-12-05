@@ -16,22 +16,29 @@ describe("the copies of design/", () => {
     }
   });
 
-  it("has the rail's one set of icons, the two marks and the four spot icons as they are in design/icons", () => {
+  it("has the rail's one set of icons, the two marks and every state's drawing as they are in design/icons", () => {
     const folder = new URL("icons/", design);
     const icons = readdirSync(folder).filter((name) => name.endsWith(".svg"));
     // Unit S26: the Inbox is the spot coming in (spot-in), Sent the spot going out (spot-out).
-    // Unit S30: "Send a task" at the head of the menu is a new spot, with a plus (spot-new).
-    // Unit S31: Artifacts, at the menu's foot, two sheets one over the other (artifacts).
+    // Unit S30: "Send a task" at the head of the menu is a new spot (spot-new; S32: the dot with
+    // its sparkle). Unit S31: Artifacts, at the menu's foot, two sheets one over the other.
+    // Unit S32: every state drawn on the orange dot, one file for each drawing. The two marks stay
+    // (the menu has no banner since S32; nothing else that carries Spot's mark changed).
     expect(icons.sort()).toEqual([
       "artifacts.svg",
       "dashboard.svg",
       "mark.svg",
       "settings.svg",
+      "spot-awaiting.svg",
       "spot-back.svg",
+      "spot-done.svg",
+      "spot-failed.svg",
       "spot-forward.svg",
       "spot-in.svg",
       "spot-new.svg",
       "spot-out.svg",
+      "spot-review.svg",
+      "spot-running.svg",
       "spot.svg",
     ]);
     for (const name of icons) {
@@ -64,6 +71,12 @@ describe("tokens.css", () => {
     expect(names(light)).toEqual(names(dark));
     expect(dark).toContain("--desk: #15131f;");
     expect(light).toContain("--desk: #f6f7fb;");
+  });
+
+  // What is drawn on the dot (a check, an exclamation mark) is one dark ink in both themes (S32).
+  it("has the dark ink on the spot, the same in both themes", () => {
+    expect(block(":root")).toContain("--on-spot: #15131f;");
+    expect(block(':root[data-theme="light"]')).toContain("--on-spot: #15131f;");
   });
 
   // The dark theme is calm (unit S16b): thin lines, no hard shadow, the new type.
@@ -244,5 +257,80 @@ describe("what I sent, in a run", () => {
     expect(words?.body).toMatch(/-webkit-line-clamp:\s*3;/);
     expect(words?.body).toMatch(/\bline-clamp:\s*3;/);
     expect(words?.body).toMatch(/overflow:\s*hidden;/);
+  });
+});
+
+/* Every state drawn on the orange dot (unit S32): one plain tile, the turning ring, the moving
+   Dashboard icon. */
+describe("the states on the orange dot", () => {
+  const strip = (text: string) => text.replace(/\/\*[\s\S]*?\*\//g, "");
+  const app = strip(readFileSync(new URL("theme/app.css", src), "utf8"));
+  const dark = strip(readFileSync(new URL("theme/dark.css", src), "utf8"));
+  /** The body of the first rule whose selector is exactly `selector`. */
+  const literal = (text: string) => text.replace(/[.*+?^$()|[\]\\]/g, "\\$&");
+  const rule = (css: string, selector: string) => {
+    const at = css.search(new RegExp(`(^|\\n)${literal(selector)} \\{`));
+    return at === -1 ? null : css.slice(css.indexOf("{", at) + 1, css.indexOf("}", at));
+  };
+
+  it("puts every state on one plain tile: the paper, the dim line, the text's colour; no pastel behind any", () => {
+    const tile = rule(app, ".state") ?? "";
+    expect(tile).toMatch(/background: var\(--paper\);/);
+    expect(tile).toMatch(/border: 1px solid var\(--line-dim\);/);
+    expect(tile).toMatch(/color: var\(--text\);/);
+    // No rule gives a state of its own a colour, in either sheet.
+    for (const css of [app, dark]) {
+      const own = [...css.matchAll(/([^{}]*\.state[.:][^{}]*)\{([^}]*)\}/g)].filter(([, , body]) =>
+        /background|color|border-color/.test(body ?? ""),
+      );
+      expect(own.map(([, selector]) => selector?.trim())).toEqual([]);
+    }
+  });
+
+  it("turns Running's ring once in 2.4 s, evenly, for ever, unless it is still", () => {
+    expect(rule(app, ".spot-running:not(.still)")).toMatch(
+      /animation: turn 2\.4s linear infinite;/,
+    );
+    expect(app).toMatch(/@keyframes turn \{\s*to \{\s*transform: rotate\(360deg\);\s*\}\s*\}/);
+  });
+
+  it("moves the Dashboard's icon clockwise, a box a second, by the keyframes of the mock", () => {
+    expect(rule(app, ".rail .dash.go rect")).toMatch(/animation: dash-lit 4s linear infinite;/);
+    // dashboard.svg's boxes are top left, top right, bottom left, bottom right: clockwise is the
+    // first, the second, the fourth, the third.
+    const delay = (n: number) => rule(app, `.rail .dash.go rect:nth-of-type(${n})`);
+    expect([delay(2), delay(4), delay(3)].map((body) => body?.trim())).toEqual([
+      "animation-delay: 1s;",
+      "animation-delay: 2s;",
+      "animation-delay: 3s;",
+    ]);
+    const boxes = [
+      ...readFileSync(new URL("icons/dashboard.svg", src), "utf8").matchAll(
+        /<rect x="([\d.]+)" y="([\d.]+)"/g,
+      ),
+    ].map(([, x, y]) => `${x},${y}`);
+    expect(boxes).toEqual(["3.5,3.5", "14,3.5", "3.5,14", "14,14"]);
+    expect(app).toMatch(
+      /@keyframes dash-lit \{\s*0% \{\s*fill: transparent;\s*stroke: currentColor;\s*\}\s*6%,\s*25% \{\s*fill: var\(--spot\);\s*stroke: var\(--spot\);\s*\}\s*31%,\s*100% \{\s*fill: transparent;\s*stroke: currentColor;\s*\}\s*\}/,
+    );
+  });
+
+  it("names each keyframes once in all the sheets: of two with one name, the last is the only one", () => {
+    // S32's first moving Dashboard icon was named `lit`, as S30's fading outline is: the outline's,
+    // later in app.css, took its place and the icon stood still.
+    const tokens = strip(readFileSync(new URL("theme/tokens.css", src), "utf8"));
+    const names = [tokens, app, dark].flatMap((css) =>
+      [...css.matchAll(/@keyframes ([\w-]+)/g)].map(([, name]) => name),
+    );
+    expect(names).toContain("dash-lit");
+    expect(names).toContain("lit");
+    expect(names.filter((name, at) => names.indexOf(name) !== at)).toEqual([]);
+  });
+
+  it("takes every animation away for a person who asks for less motion (tokens.css)", () => {
+    const tokens = readFileSync(new URL("tokens.css", design), "utf8");
+    expect(tokens).toMatch(
+      /@media \(prefers-reduced-motion: reduce\) \{[^@]*animation: none !important;/,
+    );
   });
 });

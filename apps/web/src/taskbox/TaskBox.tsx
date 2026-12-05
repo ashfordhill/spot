@@ -33,6 +33,7 @@ import { SpotBack, SpotForward } from "../icons/index.tsx";
 import { Box } from "../parts/Box.tsx";
 import { Chip } from "../parts/Chip.tsx";
 import { AddDiamond, Diamond } from "../parts/Diamond.tsx";
+import { Dots } from "../parts/Dots.tsx";
 import { Face, Who, you } from "../parts/Face.tsx";
 import { FolderPicker } from "../parts/FolderPicker.tsx";
 import { I } from "../parts/Icon.tsx";
@@ -42,7 +43,6 @@ import { ReceiptBox, ReceiptButton } from "../parts/Receipt.tsx";
 import { RoundButton } from "../parts/RoundButton.tsx";
 import { Slip } from "../parts/Slip.tsx";
 import { Slot } from "../parts/Slot.tsx";
-import { Dots } from "../parts/StateTile.tsx";
 import { useBottom } from "../parts/useBottom.ts";
 import { useDesk, usePerson } from "../store.ts";
 

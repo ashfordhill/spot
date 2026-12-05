@@ -37,17 +37,18 @@ export type Lane<T> = { name: string; items: T[] };
 export type BadgeKind = "done" | "sent-back" | "forwarded" | "in-review";
 
 /**
- * The state a tile shows (unit S26: one icon for each state, and nothing else):
- *   new          the spot coming in            In, Sent to you
- *   review       the eye with a check (sky)    In, To review; Dashboard, Needs action (my look)
- *   sent-back    the spot going back           In, Sent back to you; In, Sent back
- *   stopped      drawn as Failed (unit S31)    Dashboard, Needs action: every kind of stop
- *   failed       the warning triangle (red)    Dashboard, Needs action: a failed run
- *   awaiting     the hourglass (lilac)         Out, Waiting: not started
- *   running      the hopping dots (aqua)       Dashboard, Running
- *   in-progress  drawn as Running (unit S31)   Out, Waiting: started and not finished
- *   done         the check (mint)              Dashboard and Out, Done
- *   forwarded    the spot going on             In, Forwarded to you; In, Forwarded; Out, Forwarded
+ * The state a tile shows (unit S26: one icon for each state, and nothing else; unit S32: each drawn
+ * on the orange dot, the task itself, on one plain tile; apps/web/src/parts/StateTile.tsx):
+ *   new          the spot coming into the tray    In, Sent to you
+ *   review       under the glass                  In, To review; Dashboard, Needs action (my look)
+ *   sent-back    the round hook back              In, Sent back to you; In, Sent back
+ *   stopped      drawn as Failed (unit S31)       Dashboard, Needs action: every kind of stop
+ *   failed       the big dot with the ! on it     Dashboard, Needs action: a failed run
+ *   awaiting     the hourglass, the dot on top    Out, Waiting: not started
+ *   running      the dot riding a turning ring    Dashboard, Running
+ *   in-progress  drawn as Running (unit S31)      Out, Waiting: started and not finished
+ *   done         the big dot with the check       Dashboard and Out, Done
+ *   forwarded    the round hook on                In, Forwarded to you; In, Forwarded; Out, Forwarded
  */
 export type TileKind =
   | "new"
@@ -240,6 +241,25 @@ type BoardInput = {
 };
 
 /**
+ * The runs on the Dashboard: the latest run of each task, but for one whose task has moved on
+ * since it ended (back in my In, sent back, withdrawn) or that I handled (sent back, passed on,
+ * did by hand): the task is where its status or my record puts it.
+ */
+function boardRuns({ runs, handled = [], tasks = {} }: BoardInput): Run[] {
+  const handledIds = new Set(handled.map((record) => record.taskId));
+  const movedOn = (run: Run) =>
+    ["waiting", "rejected", "withdrawn"].includes(tasks[run.taskId]?.status ?? "");
+  return latestRuns(runs).filter((run) => !handledIds.has(run.taskId) && !movedOn(run));
+}
+
+/**
+ * The Dashboard's "Running": my running runs, the latest of each task. While it holds anything,
+ * the menu's Dashboard icon moves (unit S32).
+ */
+export const boardRunning = (input: BoardInput): Run[] =>
+  boardRuns(input).filter((run) => run.state === "running");
+
+/**
  * The Dashboard's three lanes (unit S31: my own work, and nothing else):
  *   "Running":      my running runs (the latest of each task), with the clock.
  *   "Needs action": my runs that stopped (every kind of stop), failed, or wait for my own look at
@@ -258,11 +278,7 @@ export function dashboardLanes({
   complete = false,
 }: BoardInput): Lane<BoardItem>[] {
   const handledIds = new Set(handled.map((record) => record.taskId));
-  // A run whose task is known to have moved on (back in my In, sent back, withdrawn) is not on
-  // the board: the task is where its status puts it.
-  const movedOn = (run: Run) =>
-    ["waiting", "rejected", "withdrawn"].includes(tasks[run.taskId]?.status ?? "");
-  const latest = latestRuns(runs).filter((run) => !handledIds.has(run.taskId) && !movedOn(run));
+  const latest = boardRuns({ runs, handled, tasks });
   const byHand = handled.filter(
     (record) => record.what === "by-hand" && !backWithMe(record, tasks, me),
   );
@@ -283,7 +299,7 @@ export function dashboardLanes({
   return [
     {
       name: "Running",
-      items: latest.filter((run) => run.state === "running").map((run) => ({ run })),
+      items: boardRunning({ runs, handled, tasks }).map((run) => ({ run })),
     },
     { name: "Needs action", items: action.map(({ run, why }: ActionItem) => ({ run, why })) },
     { name: "Done", items: done },

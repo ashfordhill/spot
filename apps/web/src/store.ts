@@ -1,6 +1,7 @@
 import {
   type ArtifactKindInfo,
   type AskLine,
+  boardRunning,
   type DeskEventName,
   type DeskState,
   type ExtensionInfo,
@@ -314,4 +315,23 @@ export function useTodo(): Todo {
     () => todoOf({ state, tasks, inbox, sent, runs }),
     [state, tasks, inbox, sent, runs],
   );
+}
+
+/**
+ * Whether a run of mine is running: the Dashboard's "Running" holds a card (unit S32), by the
+ * board's own rule (`boardRunning` in @spot/core) over what the screens know.
+ */
+export function runningOf(
+  desk: Pick<Desk, "state" | "tasks" | "inbox" | "sent" | "runs">,
+): boolean {
+  const tasks: Record<string, Task> = {};
+  for (const task of [...Object.values(desk.tasks), ...desk.sent, ...desk.inbox]) {
+    tasks[task.id] = task;
+  }
+  return boardRunning({ runs: desk.runs, handled: desk.state?.handled ?? [], tasks }).length > 0;
+}
+
+/** Whether a run of mine is running, kept current: the menu's Dashboard icon moves while it is. */
+export function useRunning(): boolean {
+  return useDesk(runningOf);
 }

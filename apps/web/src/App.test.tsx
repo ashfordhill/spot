@@ -185,9 +185,14 @@ describe("the app", () => {
         window.dispatchEvent(new HashChangeEvent("hashchange"));
       });
       const send = screen.getByRole("button", { name: "Send a task" });
-      // The first thing in the menu, under the mark, above In.
+      // The first thing in the menu, above In: no banner over it (unit S32); the dot with its
+      // sparkle and the word "Spot".
       const tiles = [...document.querySelectorAll(".rail .tile")];
+      expect(document.querySelector(".rail-brand")).toBeNull();
+      expect(document.querySelector(".rail")?.firstElementChild).toBe(send);
       expect(tiles[0]).toBe(send);
+      expect(send.textContent).toBe("Spot");
+      expect(send.querySelector("svg.spot-new")).not.toBeNull();
       expect(tiles[1]?.getAttribute("aria-label")).toBe("In");
       const before = marked();
       expect(before).toContain(`${on} (on)`);
@@ -247,11 +252,54 @@ describe("the app", () => {
     );
   });
 
-  it("has no Send a task before joining", async () => {
+  it("keeps the menu's head before joining, off: nobody to send to yet (unit S32)", async () => {
     fakeDesk({ "GET /api/state": deskState(null) });
     render(<App />);
     act(() => FakeEventSource.last?.onopen?.());
     await waitFor(() => expect(window.location.hash).toBe("#/settings"));
-    expect(screen.queryByRole("button", { name: "Send a task" })).toBeNull();
+    const send = screen.getByRole("button", { name: "Send a task" }) as HTMLButtonElement;
+    expect(send.textContent).toBe("Spot");
+    expect(send.disabled).toBe(true);
+    fireEvent.click(send);
+    expect(screen.queryByRole("dialog", { name: "Send a task" })).toBeNull();
+  });
+
+  it("moves the menu's Dashboard icon while a run of mine is running, as the lane fills and empties, with no reload (unit S32)", async () => {
+    const going = run({ id: "r-going", taskId: "t-going", from: bob.id, state: "running" });
+    fakeDesk({
+      "GET /api/state": deskState(ash, { people: [ash, bob] }),
+      "GET /api/tasks?box=inbox": [],
+      "GET /api/tasks?box=sent": [],
+      "GET /api/tasks": [],
+      "GET /api/runs": [],
+    });
+    window.location.hash = "#/inbox";
+    render(<App />);
+    act(() => FakeEventSource.last?.onopen?.());
+    await waitFor(() => expect(window.location.hash).toBe("#/inbox"));
+    const icon = () =>
+      screen
+        .getByRole("link", { name: "Dashboard" })
+        .querySelector(":scope > svg")
+        ?.getAttribute("class");
+    expect(icon()).toBe("dash");
+
+    // A run of mine starts: the Dashboard's Running holds a card, and its icon moves.
+    act(() => FakeEventSource.last?.emit("run", going));
+    expect(icon()).toBe("dash go");
+    // It waits for me: Running is empty again; the icon is still, and the count is the desk's.
+    act(() => {
+      FakeEventSource.last?.emit("run", { ...going, state: "needs-input", question: "Which?" });
+      FakeEventSource.last?.emit("state", deskState(ash, { signals: { inbox: 0, dashboard: 1 } }));
+    });
+    expect(icon()).toBe("dash");
+    expect(
+      screen.getByRole("link", { name: "Dashboard" }).querySelector(".count")?.textContent,
+    ).toBe("1");
+    // Going again, then done.
+    act(() => FakeEventSource.last?.emit("run", { ...going, state: "running" }));
+    expect(icon()).toBe("dash go");
+    act(() => FakeEventSource.last?.emit("run", { ...going, state: "done" }));
+    expect(icon()).toBe("dash");
   });
 });

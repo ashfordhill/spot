@@ -5,18 +5,19 @@
  * Most of the dark theme comes from the tokens (design/tokens.css) through app.css, as the light
  * theme's does. Here, every rule under [data-theme="dark"]: only what the dark theme paints
  * differently. Its character is a few things, each used with restraint: the aubergine of the dark,
- * the spot (orange, for "this needs you" alone), small pastels for state (state tiles, outcome
- * badges, faces), the title font for headings alone, the faint dots of the page. Everything else is
- * plain: one 1px line, no hard shadow, nothing that moves when pressed.
+ * the spot (orange, for "this needs you", and in every state's icon the task itself), small pastels
+ * for state (outcome badges and chips, faces), the title font for headings alone, the faint dots
+ * of the page. Everything else is plain: one 1px line, no hard shadow, nothing that moves when
+ * pressed.
  */
 
 /* ── words ─────────────────────────────────────────────────────────────────── */
 
-/* Headings in the title font at weight 600: the product's name, screen names, task titles, lane
-   names, box headings. */
+/* Headings in the title font at weight 600: the product's name (the menu's head, unit S32), screen
+   names, task titles, lane names, box headings. */
 [data-theme="dark"]
 :is(
-  .rail-brand,
+  .tile.send-task,
   .topbar h1,
   .task .title,
   .queue-title,
@@ -226,8 +227,7 @@
   color: var(--text-dim);
 }
 
-/* State tiles: a rounded square, the state's pastel with an ink icon; the three with the spot on
-   the paper colour with a thin line (unit S26). */
+/* State tiles: one plain tile behind every state's icon (unit S32), a rounded square. */
 [data-theme="dark"] :is(.state, .card.strip .state) {
   border-radius: var(--r-tile);
 }

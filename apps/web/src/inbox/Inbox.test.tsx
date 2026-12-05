@@ -233,14 +233,12 @@ describe("In (unit S31)", () => {
     expect(titles("Forwarded to you")).toEqual(["Passed soon", "Passed late"]);
     expect(titles("Sent back to you")).toEqual(["Came back"]);
     expect(titles("To review")).toEqual(["Look at it"]);
-    // Each head's icon is its state's: the spot coming in, going on, going back; the eye.
+    // Each head's icon is its state's (unit S32): the spot coming in, the hook on, the hook back;
+    // the dot under the glass.
     const icons = [...document.querySelectorAll(".queue-head")].map(
       (head) => head.firstElementChild?.getAttribute("class") ?? "",
     );
-    expect(icons[0]).toContain("spot-in");
-    expect(icons[1]).toContain("spot-forward");
-    expect(icons[2]).toContain("spot-back");
-    expect(icons[3]).toContain("tabler-icon-eye-check");
+    expect(icons).toEqual(["i spot-in", "i spot-forward", "i spot-back", "i spot-review"]);
     // And each row's tile.
     const tiles = (name: string) =>
       [...screen.getByRole("region", { name }).querySelectorAll(".card .state")].map((tile) =>
@@ -456,7 +454,7 @@ describe("In (unit S31)", () => {
     const tile = row.firstElementChild as HTMLElement;
     expect(tile.getAttribute("aria-label")).toBe("Review");
     expect(tile.className).toBe("state review");
-    expect(tile.querySelector("svg.tabler-icon-eye-check")).not.toBeNull();
+    expect(tile.querySelector("svg.spot-review")).not.toBeNull();
     expect(row.querySelector(".two")).toBeNull();
     expect(row.textContent).not.toContain("Moved the jobs to the new queue.");
     // A file handed back says its name (unit S31).

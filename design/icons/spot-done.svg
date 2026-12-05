@@ -1,0 +1,3 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="12" cy="12" r="9.5" fill="#ff9a1f" stroke="none" style="fill:var(--spot,#ff9a1f)"/><path d="M7.5 12.4l3 3 6-6.4" stroke="#15131f" stroke-width="2.2" style="stroke:var(--on-spot,#15131f)"/>
+</svg>

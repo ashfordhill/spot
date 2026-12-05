@@ -1,15 +1,18 @@
 import type { ExtensionInfo, Signals } from "@spot/core";
 import { IconPuzzle } from "@tabler/icons-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { icons, marks } from "../icons/index.tsx";
+import { icons } from "../icons/index.tsx";
 import { I } from "../parts/Icon.tsx";
-import { useTheme } from "../theme/theme.ts";
+import { useLessMotion } from "../parts/motion.ts";
 
 /*
- * The rail, the menu (design section 8). At its head (unit S30), "Send a task": the spot, large,
- * with a dark plus inside (a new dot is a new task), then the words; a button, not a screen: it
- * opens the new-task box over whatever screen is open, and no item changes. Where the menu shows
- * icons alone it is the dot with its plus. A little space parts it from the items under it.
+ * The rail, the menu (design section 8). There is no banner (unit S32): the first thing in the menu
+ * is "Send a task" (unit S30), drawn as the orange dot with its sparkle and the word "Spot" in the
+ * type the banner had (the owner: the orange dot is a Spot, the task itself; the sparkle says a new
+ * one). Its title and label are "Send a task". A button, not a screen: it opens the new-task box
+ * over whatever screen is open, and no item changes. Where the menu shows icons alone it is the
+ * dot with its sparkle. A little space parts it from the items under it. Before the desk has
+ * joined a hub it is there, and off: there is nobody to send to yet.
  *
  * Then Spot's own items, In, Dashboard and Out (unit S31: the Inbox and Sent before; their
  * addresses are still #/inbox and #/sent); below them, after a thin line, an item for each
@@ -22,14 +25,16 @@ import { useTheme } from "../theme/theme.ts";
  * beats for the first 10 seconds after that number goes up. The Dashboard has one drawn the same
  * way (unit S31): how many of my runs need action (`signals.dashboard`). Where the rail shows icons
  * alone, a count sits on the icon's corner. In's icon is the spot coming in: its dot orange while
- * "New" holds anything, a hollow ring when it is empty. The orange in the Dashboard's and Out's
- * icons is part of their drawing; nothing changes them.
+ * "New" holds anything, a hollow ring when it is empty. The orange in Out's icon is part of its
+ * drawing. The Dashboard's icon is four boxes, the top-left one orange; while a run of mine is
+ * running (the Dashboard's "Running" holds a card; unit S32) the orange goes round the four,
+ * clockwise, a box a second (app.css, `.dash.go`): still, top left, with nothing running and for a
+ * person who asks for less motion. Its count is not touched by it.
  *
  * An extension's item may have a count of its own (`spot.badge`, unit S27), drawn as In's is but
  * in quiet colours and never beating; it never changes In's count or its dot.
  *
- * One set of line icons (design/icons) in both themes; the mark at the top is the theme's own (the
- * spot in the dark, the redesign's mark in the light).
+ * One set of line icons (design/icons) in both themes.
  */
 
 export const BEAT_MS = 10_000;
@@ -109,36 +114,41 @@ export const tiled = (extensions: ExtensionInfo[]): ExtensionInfo[] =>
 type RailProps = {
   screen: string;
   signals: Signals;
-  /** "Send a task" at the head of the menu: opens the new-task box. Left out before joining. */
+  /** "Send a task", the menu's head: opens the new-task box. Left out before joining: it is off. */
   onSend?: () => void;
+  /** A run of mine is running (the Dashboard's "Running" holds a card): its icon moves. */
+  running?: boolean;
   /** The extensions to show items for. */
   extensions?: ExtensionInfo[];
   /** The extension whose screen is open. */
   extension?: string | null;
 };
 
-export function Rail({ screen, signals, onSend, extensions = [], extension = null }: RailProps) {
-  const Mark = marks[useTheme()];
+export function Rail({
+  screen,
+  signals,
+  onSend,
+  running = false,
+  extensions = [],
+  extension = null,
+}: RailProps) {
   const { dashboard: Dashboard, sent: Out, artifacts: Files, settings: Cog, send: New } = icons;
   const In = signals.inbox > 0 ? icons.inbox : icons.inboxEmpty;
+  const still = useLessMotion();
+  const moving = running && !still;
   return (
     <nav className="rail" aria-label="Screens">
-      <div className="rail-brand">
-        <Mark />
-        <span>Spot</span>
-      </div>
-      {onSend && (
-        <button
-          type="button"
-          className="tile send-task"
-          title="Send a task"
-          aria-label="Send a task"
-          onClick={onSend}
-        >
-          <New className="spot-new" />
-          <span className="tile-label">Send a task</span>
-        </button>
-      )}
+      <button
+        type="button"
+        className="tile send-task"
+        title="Send a task"
+        aria-label="Send a task"
+        disabled={!onSend}
+        onClick={onSend}
+      >
+        <New className="spot-new" />
+        <span className="tile-label">Spot</span>
+      </button>
       <Tile
         href="#/inbox"
         label="In"
@@ -150,7 +160,7 @@ export function Rail({ screen, signals, onSend, extensions = [], extension = nul
       <Tile
         href="#/dashboard"
         label="Dashboard"
-        icon={<Dashboard />}
+        icon={<Dashboard className={moving ? "dash go" : "dash"} />}
         on={screen === "dashboard" || screen === "run"}
         count={signals.dashboard}
         said={(n) => `${n} on the Dashboard need action`}

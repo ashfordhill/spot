@@ -224,9 +224,8 @@ describe("a card in Waiting (unit S31: one thing about their work, by its tile)"
     const tile = card.querySelector(".state") as HTMLElement;
     expect(tile.className).toBe("state awaiting");
     expect(tile.getAttribute("aria-label")).toBe("Awaiting");
-    expect(tile.querySelector("svg")?.getAttribute("class")).toContain(
-      "tabler-icon-hourglass-empty",
-    );
+    // The hourglass, the dot the sand still at the top (unit S32).
+    expect(tile.querySelector("svg")?.getAttribute("class")).toBe("i spot-awaiting");
     expect([...card.children].map((child) => child.className)).toEqual([
       "open press",
       "state awaiting",
@@ -275,7 +274,9 @@ describe("a card in Waiting (unit S31: one thing about their work, by its tile)"
       expect(tile.getAttribute("data-kind")).toBe("in-progress");
       expect(tile.getAttribute("aria-label")).toBe("In progress");
       expect(tile.getAttribute("title")).toBe("In progress");
-      expect(tile.querySelectorAll(".dots b")).toHaveLength(3);
+      // The ring, the dot riding on it (unit S32): no hopping dots.
+      expect(tile.querySelector("svg")?.getAttribute("class")).toBe("i spot-running");
+      expect(tile.querySelector(".dots")).toBeNull();
       expect(card.textContent).toBe(one.title);
       expect(card.querySelector(".clock, .chips, .badge, .two")).toBeNull();
     }

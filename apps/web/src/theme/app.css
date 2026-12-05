@@ -60,21 +60,6 @@ svg.i {
   overflow: auto;
   box-sizing: border-box;
 }
-.rail-brand {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 0 7px 27px;
-  color: var(--rail-text);
-  font: 750 23px / 1 var(--font-title);
-  letter-spacing: -0.06em;
-}
-.rail-brand svg {
-  width: 30px;
-  height: 30px;
-  flex: none;
-}
 .tile {
   position: relative;
   min-width: 0;
@@ -148,19 +133,64 @@ svg.i {
   color: var(--rail-text);
 }
 
-/* "Send a task" at the head of the menu (unit S30): the spot, large, with a dark plus inside, then
-   the words; a little space parts it from the items under it. A button, drawn as an item. */
+/* The menu's head (unit S32; "Send a task" since unit S30, the banner's place since S32): the
+   orange dot with its sparkle, then "Spot" in the type the banner had; a little space parts it from
+   the items under it. A button, drawn as an item: under the mouse as the items are. Before joining
+   it is there, and off. */
 .tile.send-task {
   flex: none;
   width: 100%;
-  margin-bottom: 14px;
+  min-height: 50px;
+  margin-bottom: 10px;
+  gap: 11px;
   color: var(--rail-text);
+  font: 750 23px / 1 var(--font-title);
+  letter-spacing: -0.06em;
   box-sizing: border-box;
 }
 .rail .tile.send-task svg {
-  width: 26px;
-  height: 26px;
-  margin: -3px;
+  width: 28px;
+  height: 28px;
+  margin: 0 -4px;
+}
+.tile.send-task:disabled {
+  background: none;
+}
+
+/* The Dashboard's icon while a run of mine is running (unit S32; the owner's "1 clockwise and once
+   a second"): the orange goes round the four boxes clockwise, top left, top right, bottom right,
+   bottom left, a box a second, four seconds a round; one box lit at a time, each fading in and out
+   over about a quarter of a second. With nothing running, and for a person who asks for less
+   motion, the top-left box is orange and still (the drawing as it is). The numbers are the mock
+   options' `lit` (.dash.go.p1.s1); the name is its own, `dash-lit`: `lit` is S30's fading outline
+   on a prompt found in the conversation, and two keyframes of one name are one, the last. */
+.rail .dash.go rect {
+  animation: dash-lit 4s linear infinite;
+}
+.rail .dash.go rect:nth-of-type(2) {
+  animation-delay: 1s;
+}
+.rail .dash.go rect:nth-of-type(4) {
+  animation-delay: 2s;
+}
+.rail .dash.go rect:nth-of-type(3) {
+  animation-delay: 3s;
+}
+@keyframes dash-lit {
+  0% {
+    fill: transparent;
+    stroke: currentColor;
+  }
+  6%,
+  25% {
+    fill: var(--spot);
+    stroke: var(--spot);
+  }
+  31%,
+  100% {
+    fill: transparent;
+    stroke: currentColor;
+  }
 }
 
 /* The thin line between Spot's own items and the extensions' (unit S27). */
@@ -220,11 +250,6 @@ svg.i {
   .rail {
     padding: 16px 9px 12px;
   }
-  .rail-brand {
-    justify-content: center;
-    margin: 0 0 20px;
-  }
-  .rail-brand span,
   .tile-label {
     display: none;
   }
@@ -425,15 +450,6 @@ svg.i {
   height: 15px;
   color: var(--text);
   stroke-width: 2;
-}
-.queue-head .dots {
-  gap: 2px;
-  color: var(--text);
-}
-.queue-head .dots b {
-  width: 3px;
-  height: 3px;
-  animation: none;
 }
 .queue-none {
   margin: 0;
@@ -1541,12 +1557,9 @@ a.sq:hover {
   width: 17px;
   height: 17px;
 }
-.card.strip .dots {
-  gap: 3px;
-}
-.card.strip .dots b {
-  width: 5px;
-  height: 5px;
+.card.strip .state .i.spot-running {
+  width: 20px;
+  height: 20px;
 }
 .card.strip .title {
   min-width: 0;
@@ -1564,47 +1577,43 @@ a.sq:hover {
   box-sizing: border-box;
 }
 
+/* One plain tile behind every state's icon (unit S32): the paper colour, a thin line in the dim
+   line's colour, the icon's lines in the text's colour. No pastel behind any state: every icon
+   carries the orange, and a second colour behind it would fight it. */
 .state {
   flex: none;
   width: 34px;
   height: 34px;
   border-radius: 8px;
-  border: 1px solid transparent;
+  border: 1px solid var(--line-dim);
+  background: var(--paper);
   display: grid;
   place-items: center;
   box-sizing: border-box;
-  color: var(--ink);
-}
-.state .i {
-  width: 18px;
-  height: 18px;
-  stroke-width: 1.8;
-}
-/* One icon for each state (unit S26): the three with the spot on the paper colour with a thin
-   line, the others on their pastel with an ink icon. */
-.state:is(.new, .sent-back, .forwarded) {
-  background: var(--paper);
-  border-color: var(--line-dim);
   color: var(--text);
 }
-.state:is(.new, .sent-back, .forwarded) .i {
+.state .i {
+  width: 20px;
+  height: 20px;
   stroke-width: 2;
 }
-.state.review {
-  background: var(--sky);
+/* Running's ring is drawn inside its square with room for the dot riding on it: a little larger,
+   so the ring stands as large as the other drawings' dots and lines. */
+.state .i.spot-running {
+  width: 24px;
+  height: 24px;
 }
-.state.failed {
-  background: var(--red);
+/* The ring turns, evenly, once in 2.4 s, for ever (the owner found 1.5 s "a little fast"); still,
+   the dot at the top, for a person who asks for less motion. */
+.spot-running:not(.still) {
+  animation: turn 2.4s linear infinite;
 }
-.state.awaiting {
-  background: var(--lilac);
+@keyframes turn {
+  to {
+    transform: rotate(360deg);
+  }
 }
-.state.running {
-  background: var(--aqua);
-}
-.state.done {
-  background: var(--mint);
-}
+/* Three dots, hopping: the agent writing its answer in a conversation (not a state's icon). */
 .dots {
   display: flex;
   gap: 4px;

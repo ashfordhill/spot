@@ -3,6 +3,7 @@ import {
   actionTile,
   binOf,
   boardClock,
+  boardRunning,
   boardTile,
   dashboardLanes,
   NOTHING_NEEDS_ACTION,
@@ -475,6 +476,37 @@ describe("no task is on two screens (unit S26, S31)", () => {
       ["Done", 0],
     ]);
     expect(todoItems(todo({ me: ME, tasks, runs }))).toHaveLength(2);
+  });
+
+  it("says a run of mine is running exactly when the Dashboard's Running holds a card (unit S32: the menu's icon moves)", () => {
+    const going = task({ status: "running" });
+    const again = task({ status: "running" });
+    const asking = task({ status: "running", needs: "input" });
+    const moved = task({ status: "waiting" });
+    const passed = task({ status: "waiting", to: CLEO, via: [ME] });
+    const byId = (list: Task[]) => Object.fromEntries(list.map((t) => [t.id, t]));
+    const runs = [
+      run(going),
+      // The latest run of a task is the one that counts: an older one that ran does not.
+      run(again, { startedAt: at(1), state: "running" }),
+      run(again, { startedAt: at(3), state: "stopped", endedAt: at(4) }),
+      run(asking, { state: "needs-input" }),
+      // A run whose task has moved on (back in my In), or that I passed on, is not on the board.
+      run(moved, { state: "running" }),
+      run(passed, { state: "running" }),
+    ];
+    const tasks = byId([going, again, asking, moved, passed]);
+    const handledOnes = [handled(passed, "forwarded")];
+    const input = { runs, tasks, handled: handledOnes, me: ME };
+    const running = boardRunning(input);
+    expect(running.map((r) => r.taskId)).toEqual([going.id]);
+    expect(running).toEqual(
+      dashboardLanes(input)[0]?.items.map((item) => "run" in item && item.run),
+    );
+    // Nothing running: an empty lane, and the icon still.
+    const quiet = { ...input, runs: runs.filter((r) => r.taskId !== going.id) };
+    expect(boardRunning(quiet)).toEqual([]);
+    expect(dashboardLanes(quiet)[0]?.items).toEqual([]);
   });
 
   it("names three lanes on each board", () => {

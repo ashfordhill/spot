@@ -3,14 +3,23 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import artifactsIcon from "../icons/artifacts.svg?raw";
 import dashboardIcon from "../icons/dashboard.svg?raw";
 import { hollow } from "../icons/index.tsx";
-import markIcon from "../icons/mark.svg?raw";
-import spotIcon from "../icons/spot.svg?raw";
 import spotInIcon from "../icons/spot-in.svg?raw";
 import spotNewIcon from "../icons/spot-new.svg?raw";
 import spotOutIcon from "../icons/spot-out.svg?raw";
+import { LESS_MOTION } from "../parts/motion.ts";
 import { extensionInfo } from "../testing.ts";
 import { setTheme, THEME_KEY } from "../theme/theme.ts";
 import { BEAT_MS, Rail, tiled } from "./Rail.tsx";
+
+/** The person's system asks for less motion, or does not (jsdom has no matchMedia of its own). */
+function askLessMotion(less: boolean) {
+  window.matchMedia = ((query: string) => ({
+    matches: less && query === LESS_MOTION,
+    media: query,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  })) as unknown as typeof window.matchMedia;
+}
 
 /** In's count ("New") and the Dashboard's ("Needs action"), as the desk tells them (unit S31). */
 const signals = (inbox: number, dashboard = 0) => ({ inbox, dashboard });
@@ -39,26 +48,27 @@ describe("the rail", () => {
     vi.useRealTimers();
     localStorage.removeItem(THEME_KEY);
     delete document.documentElement.dataset.theme;
+    Reflect.deleteProperty(window, "matchMedia");
   });
 
-  it("shows the one set of line icons in both themes, and the theme's mark: the spot in the dark", () => {
+  it("shows the one set of line icons in both themes, and no banner: no mark of either theme (unit S32)", () => {
     setTheme("dark");
-    const { container } = render(<Rail screen="inbox" signals={signals(1)} />);
-    const brand = () => drawing(container.querySelector(".rail-brand svg"));
-    expect(brand()).toEqual(file(spotIcon));
-    expect(iconOf("In")).toEqual(file(spotInIcon));
-    expect(iconOf("Dashboard")).toEqual(file(dashboardIcon));
-    expect(iconOf("Out")).toEqual(file(spotOutIcon));
-    expect(iconOf("Artifacts")).toEqual(file(artifactsIcon));
-    expect(container.querySelector(".mark")).toBeNull();
-
+    const { container } = render(<Rail screen="inbox" signals={signals(1)} onSend={() => {}} />);
+    const shown = () => {
+      expect(container.querySelector(".rail-brand")).toBeNull();
+      expect(container.querySelector(".mark")).toBeNull();
+      expect(iconOf("In")).toEqual(file(spotInIcon));
+      expect(iconOf("Dashboard")).toEqual(file(dashboardIcon));
+      expect(iconOf("Out")).toEqual(file(spotOutIcon));
+      expect(iconOf("Artifacts")).toEqual(file(artifactsIcon));
+      // The menu's head is the button, its dot with the sparkle, in either theme.
+      const head = container.querySelector(".rail")?.firstElementChild;
+      expect(head?.getAttribute("aria-label")).toBe("Send a task");
+      expect(drawing(head?.querySelector(":scope > svg"))).toEqual(file(spotNewIcon));
+    };
+    shown();
     act(() => setTheme("light"));
-    expect(brand()).toEqual(file(markIcon));
-    expect(iconOf("In")).toEqual(file(spotInIcon));
-    expect(iconOf("Dashboard")).toEqual(file(dashboardIcon));
-    expect(iconOf("Out")).toEqual(file(spotOutIcon));
-    expect(iconOf("Artifacts")).toEqual(file(artifactsIcon));
-    expect(container.querySelector(".mark")).toBeNull();
+    shown();
   });
 
   it("draws In as the spot coming in, Out as the spot going out, the Dashboard's top-left square in the spot's colour (unit S26)", () => {
@@ -343,24 +353,38 @@ describe("the rail", () => {
     expect(document.querySelectorAll(".rail .count")).toHaveLength(2);
   });
 
-  it("has Send a task at its head when given: the spot, large, with a dark plus, then the words; a button, not a screen (unit S30)", () => {
+  it("has no banner: its first thing is Send a task, the dot with its sparkle and the word Spot; a button, not a screen (unit S32)", () => {
     const onSend = vi.fn();
     const { container } = render(<Rail screen="dashboard" signals={signals(2)} onSend={onSend} />);
     const send = screen.getByRole("button", { name: "Send a task" });
+    expect(container.querySelector(".rail-brand")).toBeNull();
+    // The first thing in the menu, before In.
+    expect(container.querySelector(".rail")?.firstElementChild).toBe(send);
+    expect(send.nextElementSibling).toBe(link("In"));
+    // Its title and label stay "Send a task"; its word is "Spot", hidden where the menu shows
+    // icons alone (app.css), where it is the dot with its sparkle.
     expect(send.title).toBe("Send a task");
     expect(send.getAttribute("aria-label")).toBe("Send a task");
     expect(send.tagName).toBe("BUTTON");
     expect(send.getAttribute("href")).toBeNull();
-    // Right under the mark, before In.
-    expect(container.querySelector(".rail-brand")?.nextElementSibling).toBe(send);
-    expect(send.nextElementSibling).toBe(link("In"));
+    expect(send.querySelector(".tile-label")?.textContent).toBe("Spot");
+    expect(send.textContent).toBe("Spot");
+    expect((send as HTMLButtonElement).disabled).toBe(false);
+    // The drawing (id c-2): the dot in the spot's colour, and at its upper right a small plus in
+    // the text's colour, the sparkle.
     expect(drawing(send.querySelector(":scope > svg"))).toEqual(file(spotNewIcon));
-    // The spot's colour, and the plus in the dark ink.
     const shapes = new DOMParser().parseFromString(spotNewIcon, "image/svg+xml");
-    expect(shapes.querySelector("circle")?.getAttribute("style")).toContain("var(--spot");
-    expect(shapes.querySelector("path")?.getAttribute("style")).toContain("var(--ink");
-    // Its words, hidden where the menu shows icons alone; its title and label stay.
-    expect(send.querySelector(".tile-label")?.textContent).toBe("Send a task");
+    const dot = shapes.querySelector("circle");
+    expect([dot?.getAttribute("cx"), dot?.getAttribute("cy"), dot?.getAttribute("r")]).toEqual([
+      "10",
+      "14",
+      "6",
+    ]);
+    expect(dot?.getAttribute("style")).toContain("var(--spot");
+    const plus = shapes.querySelector("path");
+    expect(plus?.getAttribute("d")).toBe("M19 2.5v6M16 5.5h6");
+    expect(plus?.getAttribute("style")).toBeNull();
+    expect(shapes.documentElement.getAttribute("stroke")).toBe("currentColor");
     expect(send.className).not.toContain("on");
 
     fireEvent.click(send);
@@ -368,8 +392,48 @@ describe("the rail", () => {
     expect(link("Dashboard").className).toContain("on");
   });
 
-  it("has no Send a task without somewhere to send it (before joining)", () => {
-    render(<Rail screen="settings" signals={signals(0)} />);
-    expect(screen.queryByRole("button", { name: "Send a task" })).toBeNull();
+  it("keeps its head before joining, off: there is nobody to send to yet (unit S32)", () => {
+    const { container } = render(<Rail screen="settings" signals={signals(0)} />);
+    const send = screen.getByRole("button", { name: "Send a task" }) as HTMLButtonElement;
+    expect(container.querySelector(".rail")?.firstElementChild).toBe(send);
+    expect(send.textContent).toBe("Spot");
+    expect(send.disabled).toBe(true);
+  });
+
+  describe("the Dashboard's icon (unit S32)", () => {
+    const dash = () => link("Dashboard").querySelector(":scope > svg");
+
+    it("moves while a run of mine is running, and is still with none: the drawing as it is", () => {
+      askLessMotion(false);
+      const { rerender } = render(<Rail screen="inbox" signals={signals(0)} />);
+      expect(dash()?.getAttribute("class")).toBe("dash");
+      expect(iconOf("Dashboard")).toEqual(file(dashboardIcon));
+
+      rerender(<Rail screen="inbox" signals={signals(0)} running />);
+      expect(dash()?.getAttribute("class")).toBe("dash go");
+      // The same drawing: only the class that makes it move is added.
+      expect(iconOf("Dashboard")).toEqual(file(dashboardIcon));
+      // Where the menu shows icons alone it is the same icon, so it moves there too.
+      expect(link("Dashboard").querySelectorAll("svg")).toHaveLength(1);
+
+      rerender(<Rail screen="inbox" signals={signals(0)} running={false} />);
+      expect(dash()?.getAttribute("class")).toBe("dash");
+    });
+
+    it("is still, top left, for a person who asks for less motion", () => {
+      askLessMotion(true);
+      render(<Rail screen="dashboard" signals={signals(1)} running />);
+      expect(dash()?.getAttribute("class")).toBe("dash");
+      expect(iconOf("Dashboard")).toEqual(file(dashboardIcon));
+    });
+
+    it("leaves the count as it is", () => {
+      askLessMotion(false);
+      const { rerender } = render(<Rail screen="inbox" signals={signals(0, 3)} />);
+      expect(countOf("Dashboard")?.textContent).toBe("3");
+      rerender(<Rail screen="inbox" signals={signals(0, 3)} running />);
+      expect(countOf("Dashboard")?.textContent).toBe("3");
+      expect(countOf("Dashboard")?.className).toBe("count");
+    });
   });
 });

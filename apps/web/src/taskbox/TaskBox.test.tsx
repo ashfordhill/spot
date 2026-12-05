@@ -587,8 +587,10 @@ describe("the task box: the ask panel", () => {
       act(() => useDesk.getState().take("ask", { taskId: "t1", line }));
     take(said(1, "me", "Where is the limiter?"));
     take(said(2, "agent", "", true));
-    // Still being written: the dots, no "use", and nothing more can be asked yet.
-    expect(panel.querySelector(".answer .dots")).not.toBeNull();
+    // Still being written: the dots, no "use", and nothing more can be asked yet. The three
+    // hopping dots stay here (unit S32): they are the agent writing, not the state Running.
+    expect(panel.querySelectorAll(".answer .dots b")).toHaveLength(3);
+    expect(panel.querySelector(".spot-running")).toBeNull();
     expect(screen.queryByRole("button", { name: "Use this answer" })).toBeNull();
     fireEvent.change(field, { target: { value: "And the reset?" } });
     expect(button("Send the question").disabled).toBe(true);

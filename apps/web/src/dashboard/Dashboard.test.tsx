@@ -284,22 +284,21 @@ describe("Needs action (unit S31)", () => {
     for (const [title, name, why] of expected) {
       const card = cardOf(title, lane);
       const tile = card.querySelector(".state") as HTMLElement;
-      // One look for a stop and a failure: the warning triangle on red.
+      // One look for a stop and a failure (unit S32): the big dot with the exclamation mark.
       expect(tile.className).toBe("state failed");
       expect(tile.getAttribute("data-kind")).toBe(name.toLowerCase());
       expect(tile.getAttribute("aria-label")).toBe(name);
       expect(tile.getAttribute("title")).toBe(name);
-      expect(tile.querySelector("svg")?.getAttribute("class")).toContain(
-        "tabler-icon-alert-triangle",
-      );
+      expect(tile.querySelector("svg")?.getAttribute("class")).toBe("i spot-failed");
       expect(chipsOf(card)).toEqual([why]);
       // No line of text: the question, the error and the reason are the run's to say.
       expect(card.querySelector(".two")).toBeNull();
       expect(card.textContent).not.toMatch(/Which branch|The tests fail|Shorter/);
       expect(card.querySelector(".clock")).toBeNull();
     }
-    // The square of a stop shows on no card.
+    // The square of a stop shows on no card, nor the warning triangle that was Failed's.
     expect(document.querySelector(".tabler-icon-player-stop-filled")).toBeNull();
+    expect(document.querySelector(".tabler-icon-alert-triangle")).toBeNull();
     fireEvent.click(within(lane).getByRole("button", { name: "broke" }));
     expect(window.location.hash).toMatch(/^#\/run\/run-/);
   });

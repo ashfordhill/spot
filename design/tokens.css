@@ -6,8 +6,9 @@
  *
  * Dark (the default) is a calm dark workspace a team uses at work: quiet surfaces, thin lines, plain
  * shapes, careful type. Its character comes from a few things only, each used with restraint: the
- * deep aubergine of the dark itself; the spot (orange) for "this needs you" and nothing else; small
- * pastel accents for state (the state tiles, the outcome badges, the faces' backgrounds); a heading
+ * deep aubergine of the dark itself; the spot (orange) for "this needs you" and, in every state's
+ * icon, the task itself (unit S32); small pastel accents for state (the outcome badges and chips,
+ * the faces' backgrounds; the state tiles are one plain tile since S32); a heading
  * typeface with some personality, for headings only; a faint dot grid on the page. Everything else is
  * plain: one 1px line, no hard shadow, nothing that bounces, lifts or drops. One soft shadow
  * (--float) for what floats over the page. The keyboard's place is a 2px --line outline, 2px away.
@@ -43,8 +44,12 @@
   --accent-soft: #262240;
   --on-accent: #15131f;
 
-  /* the spot: "this needs you", and nothing else */
+  /* the spot: "this needs you", and nothing else; drawn in every state's icon, it is the task
+     itself (unit S32) */
   --spot: #ff9a1f;
+  /* what is drawn on top of the spot (a state's check or exclamation mark): one dark ink, the same
+     in both themes (unit S32) */
+  --on-spot: #15131f;
 
   /* the pastels, for small things only: state tiles, badges, faces */
   --mint: #a8e6b4;
@@ -105,6 +110,7 @@
 
   /* A spot marks work that needs the user's attention. */
   --spot: #f2a353;
+  --on-spot: #15131f;
   --success: #176447;
   --danger: #ab3545;
   --warning: #885812;

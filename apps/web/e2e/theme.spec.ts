@@ -21,10 +21,15 @@ test("the app is dark by default; Light, chosen in Settings, shows at once and s
   await expect(page.getByRole("heading", { level: 1, name: "In", exact: true })).toBeVisible();
   expect(await theme(page)).toBe("dark");
   expect(await background(page)).toBe("rgb(21, 19, 31)"); // --desk, dark
-  // One set of line icons in both themes (In, Dashboard, Out, Artifacts, Settings); the mark at
-  // the top is the spot in the dark, and the screen's name is in the dark theme's title font.
+  // One set of line icons in both themes (In, Dashboard, Out, Artifacts, Settings); no banner
+  // (unit S32): the menu's head is Send a task, the spot with its sparkle and "Spot", the same in
+  // both themes; the screen's name is in the dark theme's title font.
   await expect(rail.locator("a.tile > svg")).toHaveCount(5);
-  await expect(rail.locator(".rail-brand circle")).toHaveAttribute("fill", "#ff9a1f");
+  await expect(rail.locator(".rail-brand")).toHaveCount(0);
+  const head = rail.getByRole("button", { name: "Send a task" });
+  await expect(head).toHaveText("Spot");
+  const spot = () => head.locator("svg circle").evaluate((dot) => getComputedStyle(dot).fill);
+  expect(await spot()).toBe("rgb(255, 154, 31)"); // --spot, dark
   expect(await titleFont(page)).toContain("Space Grotesk");
 
   await rail.getByRole("link", { name: "Settings" }).click();
@@ -40,7 +45,8 @@ test("the app is dark by default; Light, chosen in Settings, shows at once and s
     "true",
   );
   await expect(rail.locator("a.tile > svg")).toHaveCount(5);
-  await expect(rail.locator('.rail-brand circle[fill="#ff9a1f"]')).toHaveCount(0);
+  await expect(head).toHaveText("Spot");
+  expect(await spot()).toBe("rgb(242, 163, 83)"); // --spot, light
   expect(await titleFont(page)).not.toContain("Space Grotesk");
   expect(loads).toEqual([]);
 

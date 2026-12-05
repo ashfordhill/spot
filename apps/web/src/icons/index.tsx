@@ -1,26 +1,29 @@
 import type { ComponentType, SVGProps } from "react";
-import type { Theme } from "../theme/theme.ts";
 import artifacts from "./artifacts.svg?raw";
 import dashboard from "./dashboard.svg?raw";
-import mark from "./mark.svg?raw";
 import settings from "./settings.svg?raw";
-import spot from "./spot.svg?raw";
+import spotAwaiting from "./spot-awaiting.svg?raw";
 import spotBack from "./spot-back.svg?raw";
+import spotDone from "./spot-done.svg?raw";
+import spotFailed from "./spot-failed.svg?raw";
 import spotForward from "./spot-forward.svg?raw";
 import spotIn from "./spot-in.svg?raw";
 import spotNew from "./spot-new.svg?raw";
 import spotOut from "./spot-out.svg?raw";
+import spotReview from "./spot-review.svg?raw";
+import spotRunning from "./spot-running.svg?raw";
 
 /*
- * The rail's icons, design/icons/*.svg copied here unchanged, used as components: one set of line
- * icons, drawn in the text's colour, for both themes (unit S26: the Inbox is the spot coming in,
- * Sent the spot going out, the Dashboard's top-left square is filled in the spot's colour). The
- * product's mark at the top of the rail is the theme's own: the spot in the dark, the redesign's
- * mark in the light. The file's own <svg> attributes become the element's; what is inside it is
- * put in as it is.
+ * Spot's own icons, design/icons/*.svg copied here unchanged, used as components: one set of line
+ * icons, drawn in the text's colour, for both themes (unit S26: In is the spot coming in, Out the
+ * spot going out, the Dashboard's top-left square is filled in the spot's colour). Since unit S32
+ * every state's icon is drawn on the orange dot, the task itself (parts/StateTile.tsx holds the
+ * table of which state draws which), and the menu's head is the dot with its sparkle and the word
+ * "Spot"; the menu has no banner, so the two marks (spot.svg, mark.svg) are no longer drawn here.
+ * The file's own <svg> attributes become the element's; what is inside it is put in as it is.
  */
 
-type SvgProps = Omit<SVGProps<SVGSVGElement>, "dangerouslySetInnerHTML">;
+export type SvgProps = Omit<SVGProps<SVGSVGElement>, "dangerouslySetInnerHTML">;
 
 const camel = (name: string): string =>
   name.replace(/-([a-z])/g, (_, c: string) => c.toUpperCase());
@@ -59,8 +62,8 @@ export const icons = {
   /** Artifacts (unit S31): two sheets, one over the other: the files handed back. */
   artifacts: fromFile(artifacts, "ArtifactsIcon"),
   /**
-   * "Send a task", at the head of the menu (unit S30): the spot, large, with a dark plus inside: a
-   * new dot is a new task.
+   * The menu's head, "Send a task" (unit S30; drawn so since S32): the orange dot, a Spot, with a
+   * small plus at its upper right in the text's colour, its sparkle: a new one.
    */
   send: fromFile(spotNew, "SendIcon"),
   settings: fromFile(settings, "SettingsIcon"),
@@ -75,24 +78,28 @@ function named(Icon: ComponentType<SvgProps>, name: string): ComponentType<SvgPr
   return Named;
 }
 
-/**
- * The two spot icons (unit S21): the task itself being moved. The spot (always --spot) at the
- * right with an arrow that leaves it, curves over and points back to the left: sent back; the spot
- * at the left with a straight arrow leaving it to the right: passed on (forwarded). The arrow takes
- * the colour of the words around it. They take the place of Tabler's arrows, with its class "i", so
- * the sizes and strokes of the place they stand in apply to them.
- */
-export const SpotBack = named(fromFile(spotBack, "SpotBack"), "spot-back");
-export const SpotForward = named(fromFile(spotForward, "SpotForward"), "spot-forward");
-
-/**
- * The spot coming in (unit S26): an arrow down into a tray, the spot above it. The New tile, and
- * the Inbox in the rail. Its opposite, the spot going out, is Sent's.
+/*
+ * Every state's drawing (unit S32): the orange dot is the task, and what is drawn around it, or what
+ * it has turned into, says where the task stands. Lines in the text's colour, 2 wide, round ends;
+ * the dot in --spot; what is drawn on the dot in --on-spot, the same dark ink in both themes. Each
+ * carries its file's name as its class, besides any it is given ("i" where it stands for an icon),
+ * so the sizes and strokes of the place it stands in apply to it.
+ *   SpotIn        New: the spot coming into the tray (unit S26, as it was).
+ *   SpotReview    Review: under the glass, the dot in the lens.
+ *   SpotBack      Sent back: a round hook, its arrow back to the left, the dot at its tail.
+ *   SpotForward   Forwarded: Sent back's mirror image, its arrow on to the right; also the mark in
+ *                 the way in faces, beside "via" and on the box's pass-on button.
+ *   SpotFailed    Stopped or failed: a big dot, the exclamation mark on it.
+ *   SpotAwaiting  Awaiting: the hourglass, the dot the sand still at the top.
+ *   SpotRunning   Running: a thin ring at a third of the text's strength, the dot riding on it at
+ *                 the top; the ring turns (app.css), still for a person who asks for less motion.
+ *   SpotDone      Done: a big dot, the check on it.
  */
 export const SpotIn = named(fromFile(spotIn, "SpotIn"), "spot-in");
-
-/** The product's mark at the top of the rail, for each theme. */
-export const marks: Record<Theme, ComponentType<SvgProps>> = {
-  dark: fromFile(spot, "SpotMark"),
-  light: fromFile(mark, "SpotMark"),
-};
+export const SpotReview = named(fromFile(spotReview, "SpotReview"), "spot-review");
+export const SpotBack = named(fromFile(spotBack, "SpotBack"), "spot-back");
+export const SpotForward = named(fromFile(spotForward, "SpotForward"), "spot-forward");
+export const SpotFailed = named(fromFile(spotFailed, "SpotFailed"), "spot-failed");
+export const SpotAwaiting = named(fromFile(spotAwaiting, "SpotAwaiting"), "spot-awaiting");
+export const SpotRunning = named(fromFile(spotRunning, "SpotRunning"), "spot-running");
+export const SpotDone = named(fromFile(spotDone, "SpotDone"), "spot-done");
