@@ -14,6 +14,7 @@ import {
   type Lane,
   type LogLine,
   laneFaces,
+  type Metrics,
   type Person,
   type Place,
   passedWay,
@@ -36,6 +37,7 @@ import { buildHub } from "@spot/hub";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { seedExamples, timesOf } from "../../../tools/examples.mjs";
+import { HISTORY } from "../../../tools/history.mjs";
 import { fakeAgent } from "./agents/fake.ts";
 import { buildDesk } from "./app.ts";
 
@@ -189,6 +191,14 @@ async function view(url: string): Promise<View> {
 
 const titleOf = (item: BoardItem): string => ("run" in item ? item.run.title : item.handled.title);
 
+/** The weeks before the two working days (unit S35): what `who` sent, oldest first. */
+const sentBefore = (who: string) =>
+  HISTORY.filter((spot) => spot.from === who).map((spot) => spot.title);
+/** What `who` ran on their desk in the weeks before. */
+const ranBefore = (who: string) =>
+  HISTORY.filter((spot) => spot.desk && spot.to === who).map((spot) => spot.title);
+const ASH_SENT_BEFORE = sentBefore("Ash").length;
+
 /** Each place on a board ("Running", "Done", …) and what it holds. */
 function places<T>(lanes: Lane<T>[]): [string, T][] {
   return lanes.flatMap((lane) => lane.items.map((item): [string, T] => [lane.name, item]));
@@ -295,10 +305,13 @@ describe("the demo's examples on Ash's desk (units S23, S26, S31)", () => {
     });
     // Two passed on, two sent back.
     expect(counted(ash.records)).toEqual({ Forwarded: 2, "Sent back": 2 });
-    expect(counted(ash.board)).toEqual({ Running: 1, "Needs action": 6, Done: 6 });
+    // Done: six of the two working days, and four Ash ran in the weeks before (unit S35).
+    expect(counted(ash.board)).toEqual({ Running: 1, "Needs action": 6, Done: 10 });
     // Waiting holds 21 and 22, the task Bob's desk has in New and the one Bob's agent works on, and
-    // (unit S34) one each for Mo, Cleo, Femi, Jun and Rosa; Done Bob's, and Priya's and Mo's.
-    expect(counted(ash.sentBoard)).toEqual({ Waiting: 9, Forwarded: 2, Done: 3 });
+    // (unit S34) one each for Mo, Cleo, Femi, Jun and Rosa; Done Bob's, and Priya's and Mo's, and
+    // the fifteen Ash sent in the weeks before (unit S35).
+    expect(counted(ash.sentBoard)).toEqual({ Waiting: 9, Forwarded: 2, Done: 3 + ASH_SENT_BEFORE });
+    expect(ASH_SENT_BEFORE).toBe(15);
     // In's bin (unit S36): one of Ash's own, removed; Out's bin is empty.
     expect(removedOf(ash.tasks, ash.me).map((item) => item.task.title)).toEqual([
       "Tidy my notes on the cache rollout",
@@ -348,6 +361,8 @@ describe("the demo's examples on Ash's desk (units S23, S26, S31)", () => {
         "Merge the hotfix for the login redirect",
         "Add a health endpoint to feed-service",
         "Share last week's checkout load test report",
+        // The weeks before (unit S35).
+        ...ranBefore("Ash"),
       ].sort(),
     );
     // One under review, with Bob's face.
@@ -380,16 +395,20 @@ describe("the demo's examples on Ash's desk (units S23, S26, S31)", () => {
         ["Add rate limits to the public API", "forwarded"],
       ].sort(),
     );
+    // The two working days', newest first; then the weeks before (unit S35), newest first.
     expect(sentAt("Done")).toEqual([
       ["Export November's refund totals for the accountant", "done"],
       ["Renew the staging TLS certificate", "done"],
       ["Bump the Node image to 24 in shop-web", "done"],
+      ...sentBefore("Ash")
+        .reverse()
+        .map((title) => [title, "done"]),
     ]);
     // What came for my review and what was sent back to me are not on Out (unit S26).
     expect(titlesAt(ash, "sent/Waiting")).not.toContain("Audit the S3 bucket policies");
     expect(
       [...ash.places.values()].flat().filter((place) => place.startsWith("sent/")),
-    ).toHaveLength(14);
+    ).toHaveLength(14 + ASH_SENT_BEFORE);
   });
 
   it("give each lane of Out its row of faces, most cards first, one of them long (unit S34)", () => {
@@ -410,11 +429,25 @@ describe("the demo's examples on Ash's desk (units S23, S26, S31)", () => {
     ]);
     // Forwarded: the one who has it now.
     expect(row("Forwarded")).toEqual(["Mo: 1 Spot", "Priya: 1 Spot"]);
-    // At least three in Done.
-    expect(row("Done")).toEqual(["Bob: 1 Spot", "Mo: 1 Spot", "Priya: 1 Spot"]);
-    // Bob's Out: Waiting and Forwarded hold Ash's alone, so they have no row.
+    // At least three in Done; with the weeks before (unit S35), all seven, Rosa with the one Jun
+    // passed on to her.
+    expect(row("Done")).toEqual([
+      "Mo: 4 Spots",
+      "Priya: 4 Spots",
+      "Bob: 3 Spots",
+      "Cleo: 2 Spots",
+      "Femi: 2 Spots",
+      "Rosa: 2 Spots",
+      "Jun: 1 Spot",
+    ]);
+    // Bob's Out: Waiting and Forwarded hold Ash's alone, so they have no row; Done, since the weeks
+    // before, has one.
     const bobName = (id: string) => named(bob, id) ?? "";
-    for (const lane of bob.sentBoard) expect(laneFaces(lane.items, bobName), lane.name).toEqual([]);
+    for (const lane of bob.sentBoard) {
+      const faces = laneFaces(lane.items, bobName);
+      if (lane.name === "Done") expect(faces.length, lane.name).toBeGreaterThan(1);
+      else expect(faces, lane.name).toEqual([]);
+    }
   });
 
   it("show the way a task went in faces and words (unit S31)", () => {
@@ -689,6 +722,66 @@ describe("the demo's examples on Bob's desk (units S23, S26, S31)", () => {
     expect(bob.records[0]?.items.map((record) => record.title)).toEqual([
       "Tidy the staging database seeds",
     ]);
+  });
+});
+
+describe("the demo's Prompt metrics (unit S35)", () => {
+  const metrics = (url: string, period: string) =>
+    get<Metrics>(url, `/api/metrics?period=${period}`);
+  const COLUMNS = [
+    "forwarded",
+    "sentBack",
+    "done",
+    "promptsPerSpot",
+    "tokensPerSpot",
+    "cameBack",
+    "promptChanged",
+    "sent",
+    "tokensSpent",
+  ] as const;
+
+  it("give every column numbers at the last 30 days and at all time", async () => {
+    for (const period of ["30d", "all"]) {
+      const { people } = await metrics(ashUrl, period);
+      expect(people.map((one) => one.name).sort()).toEqual(
+        ["Ash", "Bob", "Priya", "Mo", "Cleo", "Femi", "Jun", "Rosa"].sort(),
+      );
+      for (const column of COLUMNS) {
+        const numbers = people.map((one) => one[column] ?? 0);
+        expect(Math.max(...numbers), `${column} ${period}`).toBeGreaterThan(0);
+      }
+      // A mean of prompts above one: someone said more to their agent than the first prompt.
+      expect(Math.max(...people.map((one) => one.promptsPerSpot ?? 0))).toBeGreaterThan(1);
+    }
+  });
+
+  it("change with the period: all time holds more than the last 30 days, which holds more than the last 7", async () => {
+    const [week, month, all] = await Promise.all([
+      metrics(ashUrl, "7d"),
+      metrics(ashUrl, "30d"),
+      metrics(ashUrl, "all"),
+    ]);
+    const mine = (m: Metrics) => m.people.find((one) => one.id === m.me);
+    for (const key of ["handled", "sent", "tokensSpent"] as const) {
+      expect(mine(month)?.[key], key).toBeGreaterThan(mine(week)?.[key] ?? 0);
+      expect(mine(all)?.[key], key).toBeGreaterThan(mine(month)?.[key] ?? 0);
+    }
+  });
+
+  it("give Ash and Bob each a full cloud of their own words at their own desk, each in their manner", async () => {
+    const words = async (url: string, period: string) =>
+      (await metrics(url, period)).words.map((word) => word.text);
+    const ashAll = await words(ashUrl, "all");
+    const bobAll = await words(bobUrl, "all");
+    expect(ashAll).toHaveLength(30);
+    expect(bobAll).toHaveLength(30);
+    expect((await words(ashUrl, "30d")).length).toBeGreaterThanOrEqual(25);
+    expect((await words(bobUrl, "30d")).length).toBeGreaterThanOrEqual(25);
+    // Ash hedges, Bob insists: each one's most used are their own.
+    expect(ashAll.slice(0, 5)).toEqual(expect.arrayContaining(["maybe", "I guess", "just"]));
+    expect(bobAll.slice(0, 5)).toEqual(expect.arrayContaining(["please", "make sure", "every"]));
+    expect(ashAll).not.toContain("please");
+    expect(bobAll).not.toContain("maybe");
   });
 });
 

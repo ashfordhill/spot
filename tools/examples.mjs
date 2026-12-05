@@ -45,10 +45,16 @@
  *
  * Unit S36: one task of Ash's own was removed, so In's bin has something to restore.
  *
+ * Unit S35: before the two working days, eight weeks of history (tools/history.mjs), for Prompt
+ * metrics: Spots between the people, finished with their receipts, some sent back, some passed on,
+ * some run with a changed prompt, each person asking in their own manner. Priya, Mo and the four
+ * teammates join the hub before it.
+ *
  * Gives the number of runs on each desk, and the hub tokens of everyone with no desk (the test reads
  * the tasks as each of them).
  */
 import { join } from "node:path";
+import { HISTORY_DAYS, pastOf, seedHistory } from "./history.mjs";
 import { call, until } from "./seed-lib.mjs";
 
 const WAIT = 60_000;
@@ -166,13 +172,21 @@ export async function seedExamples({ hubUrl, invite, ash, bob, work, now = new D
   const pace = (url, ms) => call(url, "/api/agents/fake/delay", { method: "PUT", body: { ms } });
   for (const url of Object.values(desks)) await pace(url, QUICK);
   try {
-    return await seedAll({ hubUrl, invite, work, desks, pace, times: timesOf(now) });
+    return await seedAll({
+      hubUrl,
+      invite,
+      work,
+      desks,
+      pace,
+      times: timesOf(now),
+      past: pastOf(now),
+    });
   } finally {
     for (const url of Object.values(desks)) await pace(url, null).catch(() => {});
   }
 }
 
-async function seedAll({ hubUrl, invite, work, desks, pace, times }) {
+async function seedAll({ hubUrl, invite, work, desks, pace, times, past }) {
   const { d1, d2, morning } = times;
   const me = {};
   for (const [name, url] of Object.entries(desks)) {
@@ -180,14 +194,15 @@ async function seedAll({ hubUrl, invite, work, desks, pace, times }) {
     if (!me[name]) throw new Error(`${name}'s desk has not joined the hub.`);
   }
 
-  // Priya and Mo have no desk: they join the hub, two days before, and send through it. So do the
-  // four teammates of unit S34, who are only ever sent something.
+  // Priya and Mo have no desk: they join the hub, before the history (unit S35), and send through
+  // it. So do the four teammates of unit S34, who are sent something and, in the history, act on it
+  // at the hub.
   const direct = {};
   for (const [name, colour] of [["Priya", "pink"], ["Mo", "aqua"], ...TEAMMATES]) {
     const { token, person } = await call(hubUrl, "/join", {
       method: "POST",
       body: { invite, name, avatar: { seed: name, colour } },
-      at: d1(8, 50),
+      at: past(HISTORY_DAYS + 1, 8, 50),
     });
     direct[name] = { token, id: person.id };
   }
@@ -329,6 +344,10 @@ async function seedAll({ hubUrl, invite, work, desks, pace, times }) {
       (lines) => lines.length >= 2,
       WAIT,
     );
+
+  // ── The weeks before (unit S35) ───────────────────────────────────────────
+
+  await seedHistory({ past, send, move, execute, reach, idOf });
 
   // ── Two days before ───────────────────────────────────────────────────────
 
