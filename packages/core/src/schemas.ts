@@ -741,7 +741,7 @@ export type ArtifactKindInfo = z.infer<typeof ArtifactKindInfo>;
  * that needs me, so it has none.
  */
 export const Signals = z.object({
-  /** In's "New": what waits for me there (the screen's code name is still the inbox). */
+  /** In's "New" and "Review" together (unit S39; New alone before): the count on In in the menu. */
   inbox: z.number().int().nonnegative(),
   /** The Dashboard's "Needs action": my runs that stopped, failed or wait for my look. */
   dashboard: z.number().int().nonnegative().default(0),

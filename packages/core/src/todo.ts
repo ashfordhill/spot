@@ -7,31 +7,41 @@ import type { Run, RunState, Task } from "./schemas.ts";
  *     Sent to you        tasks that wait with me, sent straight to me (from others or from myself).
  *     Forwarded to you   tasks that wait with me that reached me by a pass (`via` is not empty).
  *     Sent back to you   tasks I sent that their receiver sent back (status rejected).
- *     To review          tasks I sent that wait for me to sign them off (unit S22: in-review).
+ *   In, "Review" (unit S39; "To review" under New before): tasks I sent that others handed back
+ *     for my sign-off (unit S22: in-review). A column of its own, beside New.
  *   The Dashboard, "Needs action" (unit S31): my runs that stopped (a question, a permission, an
  *     artifact, stopped by me, returned for changes by their sender), that failed, or that wait
  *     for my own look at the files my agent made (needs-look). The latest run of a task only, and
- *     only while the task is still with me.
+ *     only while the task is still with me. All of it is my own agent's (the owner: "Review is an
+ *     action"): nothing there waits for someone else.
  * Anything else is in no group. Within a group, the one that has needed me longest comes first.
  * What I passed on and what I sent back are In's records (the desk's `Handled`): nothing waits for
  * me in them, and they are not here.
  */
 
-/** In's "New", its groups (unit S31). */
+/** Where a thing of In's is: one of New's groups (unit S31), or Review (unit S39). */
 export type TodoGroup = "direct" | "forwarded" | "sent-back" | "review";
 
-/** The groups in their order, with the names the screens give them. */
-export const TODO_GROUPS: readonly { group: TodoGroup; name: string }[] = [
+/**
+ * New's groups in their order, with the names the screens give them (unit S39: "To review" is no
+ * longer one of them; it is In's column "Review").
+ */
+export const TODO_GROUPS: readonly { group: Exclude<TodoGroup, "review">; name: string }[] = [
   { group: "direct", name: "Sent to you" },
   { group: "forwarded", name: "Forwarded to you" },
   { group: "sent-back", name: "Sent back to you" },
-  { group: "review", name: "To review" },
 ];
+
+/** In's column of work handed back for my sign-off (unit S39): its name. */
+export const REVIEW = "Review";
 
 /** "New" with nothing in it says so in one dim line. */
 export const NOTHING_NEW = "Nothing new.";
 
-/** A thing in In's "New", and since when it needs me. */
+/** "Review" with nothing in it says so too (unit S39). */
+export const NOTHING_TO_REVIEW = "Nothing to review.";
+
+/** A thing of In's (New's groups, or Review), and since when it needs me. */
 export type TodoItem =
   /** Waiting with me, sent straight to me; `since` is when it reached me. */
   | { group: "direct"; task: Task; since: string }
@@ -245,16 +255,27 @@ export function cameForReview(task: Task): string {
   return task.events.findLast((event) => event.kind === "done")?.at ?? task.updatedAt;
 }
 
-/** How much waits for me in In's "New" (the count beside "In" in the menu, unit S31). */
+/** How much waits for me in In's "New" (the count on New's head). */
 export const newCount = (set: Todo): number =>
   TODO_GROUPS.reduce((count, { group }) => count + set[group].length, 0);
+
+/** How much waits for my sign-off in In's "Review" (unit S39; the count on Review's head). */
+export const reviewCount = (set: Todo): number => set.review.length;
+
+/**
+ * The count on In in the menu (unit S39; the owner: "the tally for 'In' should include all stuff
+ * under New plus all stuff under Review"): New's and Review's together.
+ */
+export const inCount = (set: Todo): number => newCount(set) + reviewCount(set);
 
 /** How many runs of mine need action (the count beside "Dashboard" in the menu, unit S31). */
 export const actionCount = (set: Todo): number => set.action.length;
 
-/** In's "New", group after group, in order. */
-export const todoItems = (set: Todo): TodoItem[] =>
-  TODO_GROUPS.flatMap(({ group }): TodoItem[] => set[group]);
+/** What In counts, in order: New's groups, group after group, then Review (unit S39). */
+export const todoItems = (set: Todo): TodoItem[] => [
+  ...TODO_GROUPS.flatMap(({ group }): TodoItem[] => set[group]),
+  ...set.review,
+];
 
 /** A group of "New" as the screen shows it: its name, its items. */
 export type ShownGroup = { group: TodoGroup; name: string; items: TodoItem[] };

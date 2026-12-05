@@ -5,12 +5,16 @@ import {
   actionCount,
   actionWhy,
   cameForReview,
+  inCount,
   latestRuns,
   NEEDS_ACTION,
   NOTHING_NEW,
+  NOTHING_TO_REVIEW,
   newCount,
   newGroups,
+  REVIEW,
   receivedAt,
+  reviewCount,
   STOPPED,
   stillWithMe,
   TODO_GROUPS,
@@ -78,14 +82,14 @@ const run = (more: Partial<Run> = {}): Run => {
   };
 };
 
-/** The group each task of In's "New" is in, and "action" for each run that needs action. */
+/** Where each task of In is (New's groups, or "review"), and "action" for each run that needs action. */
 const groupsOf = (set: Todo): Record<string, string> => ({
   ...Object.fromEntries(todoItems(set).map((item) => [item.task.id, item.group])),
   ...Object.fromEntries(set.action.map((item) => [item.run.id, "action"])),
 });
 
-/** Everything in the set: In's "New" and the Dashboard's "Needs action". */
-const allCount = (set: Todo) => newCount(set) + actionCount(set);
+/** Everything in the set: In's "New" and "Review", and the Dashboard's "Needs action". */
+const allCount = (set: Todo) => inCount(set) + actionCount(set);
 
 /** The status a run in this state leaves its task in, while it is with me. */
 const statusOf: Record<RunState, Task["status"]> = {
@@ -100,14 +104,15 @@ const statusOf: Record<RunState, Task["status"]> = {
 };
 
 describe("the todo set (unit S21; In's New and the Dashboard's Needs action, unit S31)", () => {
-  it("has In's groups in order: Sent to you, Forwarded to you, Sent back to you, To review", () => {
+  it("has New's groups in order: Sent to you, Forwarded to you, Sent back to you; Review is a column of its own (unit S39)", () => {
     expect(TODO_GROUPS).toEqual([
       { group: "direct", name: "Sent to you" },
       { group: "forwarded", name: "Forwarded to you" },
       { group: "sent-back", name: "Sent back to you" },
-      { group: "review", name: "To review" },
     ]);
+    expect(REVIEW).toBe("Review");
     expect(NOTHING_NEW).toBe("Nothing new.");
+    expect(NOTHING_TO_REVIEW).toBe("Nothing to review.");
     // "Paused", "Stopped" and "Failed" are not In's any more.
     for (const name of TODO_GROUPS.map((g) => g.name)) {
       expect(name).not.toMatch(/paused|todo|stopped|failed/i);
@@ -157,7 +162,7 @@ describe("the todo set (unit S21; In's New and the Dashboard's Needs action, uni
     }
   });
 
-  it("puts a task I sent in Sent back to you once it is sent back, in To review while it is in review, and in no group otherwise", () => {
+  it("puts a task I sent in Sent back to you once it is sent back, in Review while it is in review, and in no group otherwise", () => {
     const groupOf: Partial<Record<Task["status"], string>> = {
       rejected: "sent-back",
       "in-review": "review",
@@ -195,7 +200,7 @@ describe("the todo set (unit S21; In's New and the Dashboard's Needs action, uni
       expect([state, set.action.map((item) => item.why)[0] ?? null]).toEqual([state, why]);
       // The task itself is in no group of In: its run speaks for it.
       expect(groupsOf(set)[mine.id]).toBeUndefined();
-      expect([state, actionCount(set), newCount(set)]).toEqual([state, why ? 1 : 0, 0]);
+      expect([state, actionCount(set), inCount(set)]).toEqual([state, why ? 1 : 0, 0]);
     }
     expect([...STOPPED]).toEqual(["needs-input", "needs-permission", "needs-proof", "stopped"]);
     expect([...NEEDS_ACTION]).toEqual([...STOPPED, "needs-look", "failed"]);
@@ -306,7 +311,7 @@ describe("the todo set (unit S21; In's New and the Dashboard's Needs action, uni
     expect(receivedAt(restored, ME)).toBe(at(5));
   });
 
-  it("To review (unit S22): who did the work and when it came; returned work is received again", () => {
+  it("Review (unit S22; a column of In since S39): who did the work and when it came; returned work is received again", () => {
     const review = task({
       from: ME,
       to: BOB,
@@ -339,7 +344,7 @@ describe("the todo set (unit S21; In's New and the Dashboard's Needs action, uni
     ]);
   });
 
-  it("orders each group oldest first, and New group after group", () => {
+  it("orders each group oldest first, New group after group, then Review", () => {
     const later = task({ events: [{ at: at(30), by: BOB, kind: "sent", text: "" }] });
     const sooner = task({ events: [{ at: at(10), by: BOB, kind: "sent", text: "" }] });
     const passed = task({
@@ -365,7 +370,47 @@ describe("the todo set (unit S21; In's New and the Dashboard's Needs action, uni
       review.id,
     ]);
     expect(set.action.map((item) => item.run.id)).toEqual([b.id, a.id]);
-    expect([newCount(set), actionCount(set)]).toEqual([5, 2]);
+    expect([newCount(set), reviewCount(set), inCount(set), actionCount(set)]).toEqual([4, 1, 5, 2]);
+    expect(newGroups(set).map((group) => group.name)).toEqual([
+      "Sent to you",
+      "Forwarded to you",
+      "Sent back to you",
+    ]);
+  });
+});
+
+describe("the tally on In (unit S39: New and Review together)", () => {
+  const fresh = () => task();
+  const signed = () => task({ from: ME, to: BOB, status: "in-review", review: true });
+
+  it("counts what is in New alone", () => {
+    const set = todo({ me: ME, tasks: [fresh(), fresh()], runs: [] });
+    expect([newCount(set), reviewCount(set), inCount(set)]).toEqual([2, 0, 2]);
+  });
+
+  it("counts what is in Review alone", () => {
+    const set = todo({ me: ME, tasks: [signed()], runs: [] });
+    expect([newCount(set), reviewCount(set), inCount(set)]).toEqual([0, 1, 1]);
+  });
+
+  it("counts New and Review together when both hold something", () => {
+    const back = task({ from: ME, to: BOB, status: "rejected" });
+    const set = todo({ me: ME, tasks: [fresh(), back, signed(), signed()], runs: [] });
+    expect([newCount(set), reviewCount(set), inCount(set)]).toEqual([2, 2, 4]);
+  });
+
+  it("is nothing when neither holds anything, and never counts the Dashboard's Needs action", () => {
+    const failing = task({ status: "failed" });
+    const looking = task({ status: "running", needs: "look" });
+    const set = todo({
+      me: ME,
+      tasks: [failing, looking],
+      runs: [
+        run({ taskId: failing.id, state: "failed" }),
+        run({ taskId: looking.id, state: "needs-look" }),
+      ],
+    });
+    expect([newCount(set), reviewCount(set), inCount(set), actionCount(set)]).toEqual([0, 0, 0, 2]);
   });
 });
 
