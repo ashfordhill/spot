@@ -109,7 +109,7 @@ Then open http://localhost:4510 as Ash and http://localhost:4511 as Bob, each in
 
 ![](.docs/readme/spot-receipt.png)
 
-- Hand-wavey receipts
+- Hand-wavey receipts after agent is done executing
 
 ### Artifacts
 
