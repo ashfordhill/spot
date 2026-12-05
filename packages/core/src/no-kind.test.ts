@@ -11,7 +11,9 @@ import { describe, expect, it } from "vitest";
  */
 
 const repo = fileURLToPath(new URL("../../../", import.meta.url));
-const WORDS = /github|pull request|pr-open|pr-merged|gh pr/i;
+// "gh pr" as the command alone: not the end of one word and the start of the next (unit S35:
+// "Not enough prompts yet." is no pull request).
+const WORDS = /github|pull request|pr-open|pr-merged|\bgh pr\b/i;
 const SOURCE = /\.(?:ts|tsx|js|mjs|cjs|jsx|css|html|json|svg)$/;
 const ALLOWED = new Set(["packages/core/src/old-kinds.ts"]);
 
@@ -53,6 +55,8 @@ describe("Spot names no kind of artifact", () => {
     expect(WORDS.test("const kind = 'pr-merged';")).toBe(true);
     expect(WORDS.test("Open a Pull Request")).toBe(true);
     expect(WORDS.test("IconBrandGithubFilled")).toBe(true);
+    expect(WORDS.test("run gh pr view 12")).toBe(true);
+    expect(WORDS.test("Not enough prompts yet.")).toBe(false);
     expect(isTest("apps/web/e2e/runs.spec.ts")).toBe(true);
     expect(isTest("apps/desk/src/test/kinds.ts")).toBe(true);
     expect(isTest("apps/desk/src/runs.ts")).toBe(false);
