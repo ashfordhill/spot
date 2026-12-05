@@ -3499,3 +3499,86 @@ the real GitHub.
 no-network guard covers the unit tests' own processes; the e2e desks are kept from GitHub by
 `SPOT_FAKE_AGENT=1`. S37, S38 and S39 are queued by the owner and change In's rows, chips, times
 and Artifacts: follow-up 158's Artifacts line may go with them.
+
+## 2026-12-05 · S37: GitHub without "On what I opened" and with a bin for Done; a switch that stays; "You", not my name; Artifacts' bar; Prompt metrics that fits the window
+
+**What changed.**
+- GitHub's feed has two groups, "Replies to my comments" and "Mentions of me" (`GROUPS` in
+  `extensions/github/feed.js`). A conversation whose only claim is that I opened it is not in the
+  feed, the count or the bin. The `author:@me` search stays (a reply to my comment on my own pull
+  request may be found by it alone, follow-up 137); none was left unused. The made-up GitHub keeps
+  such a conversation (Bob's comment on shop-web#41), and the tests see it is not shown. The
+  extension's version is 0.3.0.
+- GitHub's bin (`extensions/github/view/bin.js`): Done ("Done: moves it to the bin. Nothing
+  changes on GitHub.") keeps when (`doneAt` in `marks.json`; a mark kept before has none and shows
+  no time) and puts the conversation in the bin. The button before Refresh, "The bin: 3
+  conversations done" / "1 conversation done" / "The bin: nothing done", a quiet count while it
+  holds anything; the box "Done": mark, title, repository and number (and a thread's file), when;
+  newest done first; "Nothing done."; a cross, Escape or the shade closes it. A row is not pressed
+  and has no Restore. A new comment takes a conversation out (it is in the feed again, new), and
+  so does the feed's two weeks; a thread resolved on GitHub is never in it. `GET feed` and
+  `github:feed` carry `bin`. The made-up GitHub writes in the comments listed in
+  `made-up-incoming.json` (its data folder) as by its people, each once, so a test and the demo
+  can see a conversation leave the bin. AGENTS.md, docs/rules.md and design.md hold the one
+  exception to "Bins give back", in the owner's words; follow-ups 131 and 136 are answered.
+- Settings: an installed extension's line is always there. On, what it adds; off, the same words
+  dimmer still when the desk knows them (`ExtensionInfo.wouldAdd`, kept by the loader in memory
+  from the last time it was on), else "Off". The row is drawn from its top: the switch, ✕ and
+  Install level with the name, so a press moves nothing.
+- "You": core's `called(person, me, inSentence)` (`places.ts`, with `YOU`) says a person's name
+  for this desk's reader. `you()` in `parts/Face.tsx`, the store's `usePerson`, `usePeople` in
+  `parts/Passed.tsx`, `wayWords`, In, the Dashboard, Out, the bins, a Spot's box, a run, the
+  receipt, Artifacts' "Made by", Prompt metrics and Tally's cards (its rows say which is mine) all
+  use it. My name stays in Settings' field, on other desks, to the agent and the hub, and as
+  GitHub's login.
+- Artifacts' bar: the title and the count; no line under them.
+- Prompt metrics fits the window where the boxes sit side by side (the page from 780px, a window
+  from 1060px): the page is the window's height and never scrolls; the bar, You and the words keep
+  their height and the three boxes share the rest (at least 140px). Each box's rows (`.rows`)
+  scroll inside it under sticky column names, with a thin scrollbar in `--line-dim`. Between 780
+  and 1128px the names column is narrower and every column name is 26px tall, so the boxes' rows
+  stay level. "Your most used words" is `clamp(170px, 29vh, 260px)` tall, and core's `fitOval`
+  lays the cloud out to fit its room: sizes scaled down together, never up, the least used left out
+  while the smallest would be under 11px (`SMALLEST_FIT`). The SVG is drawn at its own size.
+  `apps/web/e2e/thirty.ts` is a hub answer with thirty people, for the tests and the pictures.
+- design/mockup.html: 68 to 70 and 74 in two groups with the bin's button, 75 the bin open, 76 an
+  extension on and one off, 77 thirty people at 1440 × 900 with a box that scrolls, 60's files of
+  mine "You"; both themes. Docs: docs/extensions.md, extensions/github/README.md, docs/guide.md,
+  docs/rules.md, docs/plan/design.md (sections 6, 8, 9 and 12), docs/follow-ups.md (131 and 136
+  answered; 159 to 161). Visual record: s37-github, -github-bin, -github-bin-light,
+  -settings-extensions, -artifacts, -metrics-thirty, -metrics-thirty-1100, -metrics-thirty-light.
+
+**What I decided.**
+- What a switched-off extension adds is known from the last time it was on, in the desk's memory
+  only: after a restart it says "Off" until it is on again (follow-up 159). Nothing is started to
+  find out.
+- A comment of mine in the text of what I opened does not make the conversation mine: only a
+  comment of mine that someone answers after does.
+- The bin travels with the feed (the same route and event) rather than a route of its own: the
+  page already redraws on `github:feed`.
+- The bin's shade and box are the extension page's own, so they cover its frame and not the menu
+  (follow-up 161). Its dark shade is the page's colour at 70%, as the app's.
+- The cloud keeps S35's stretch (2.7, and 1.1 narrow) in its fixed box, so it is narrower than the
+  box at 1440 (follow-up 160).
+- Tally names my card "You"; the GitHub page names no Spot people, only GitHub logins, so it is
+  unchanged. "Forwarded to" on a badge never names me, so it is unchanged too.
+
+**How it was checked.** `pnpm check`: lint, types and 1473 unit tests pass (the feed's groups and
+the conversation no longer shown, the bin's lines, order, title, leaving on a new comment and on
+age, a resolved thread, no Restore and no press; the extension row on and off; `called` and
+`you.test.tsx`, which renders each screen as Ash with the demo's content and fails where "Ash" is
+read; `fitOval`; a box of thirty people). `pnpm test:e2e`: 84 pass (GitHub's two groups, Done,
+the bin read and a new comment taking a row out; Settings' switch pressed four times with the
+pointer still, at 1440x900 and 420x800; Prompt metrics with thirty people at 1440x900 and 1100x700,
+the page's scroll height the window's, a box scrolling, its column names staying). `pnpm --filter
+@spot/web build` passes. By mouse on my demo (`pnpm demo --ports 4530,4531,4532 --home /tmp/spot-s37`) in both
+themes at 1440x900, 1100x700 and 420x800: GitHub's Done and the bin (a new comment emptying it
+is the e2e's); Settings' switches pressed with the pointer still; every screen and 56 opened Spots read for
+"Ash"; Prompt metrics with thirty people (`page.route`), the page not scrolling and a box
+scrolling by wheel and bar. Nothing read from or written to the real GitHub.
+
+**For the next person.** To see a conversation leave GitHub's bin in the demo, write
+`[{ "by": "bob", "on": "<its id>", "html": "<p>…</p>" }]` to `made-up-incoming.json` in
+`<SPOT_HOME>/extension-data/github/` and press Refresh. S38 and S39 (the owner's new look: the
+content's type, the heads, Create as a page, Artifacts as a file listing, a Review column) are
+next and were not touched here.
