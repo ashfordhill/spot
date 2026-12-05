@@ -242,7 +242,9 @@ export class Extensions {
   /** Adds the extension in the folder `path` and loads it. */
   add(path: string): Promise<ExtensionInfo> {
     return this.serial(async () => {
-      if (!isAbsolute(path)) throw new HttpError(400, "path is an absolute path.");
+      if (!isAbsolute(path)) {
+        throw new HttpError(400, `Give the folder's whole path, from the top: ${path} is not one.`);
+      }
       const full = resolve(path);
       if (!isFolder(full)) throw new HttpError(400, `${full} is not a folder.`);
       if (dirname(full) === this.folder || this.entries.some((entry) => entry.path === full)) {

@@ -72,9 +72,13 @@ An extension is a folder with a `spot-extension.json`. Tally's:
 - `id`: lowercase letters, digits and dashes; `spot` is Spot's own. Its files and routes are under
   `/extensions/<id>/`, its kinds of artifact are `<id>:<kind>`, its events `<id>:<name>`.
 - `name`, `version`, `description` (one line, at most 200 characters): shown in Settings.
-- `icon`: an SVG, the menu item's and Settings' picture (a puzzle piece when there is none).
+- `icon`: an SVG, the menu item's and Settings' picture (a puzzle piece when there is none, and
+  for one Spot ships until it is installed: nothing of an extension is served before).
 - `view`: a page; with it, the extension has an item in the menu.
-- `main`: an ES module that runs in the desk.
+- `main`: an ES module that runs in the desk. A folder outside this repository needs a
+  `package.json` beside its manifest holding `{ "type": "module" }` from the first time it is
+  added: without it the desk may load `main` as an older kind of module, which is not imported
+  afresh when it is switched on again (below), and a changed `main` waits for the desk to restart.
 
 `icon`, `view` and `main` are files of the extension, named from its folder; none may lead out of
 it, and each may be left out. Its files are served at `/extensions/<id>/<file>`

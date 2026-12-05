@@ -439,6 +439,15 @@ describe("switching, adding and removing", () => {
       });
       expect(res.statusCode, bad).toBe(400);
     }
+    // Words a person reads in Settings (S29's review: it said "path is an absolute path.").
+    const relative = await desk.inject({
+      method: "POST",
+      url: "/api/extensions",
+      payload: { path: "relative/path" },
+    });
+    expect(relative.json()).toEqual({
+      error: "Give the folder's whole path, from the top: relative/path is not one.",
+    });
 
     const gone = await desk.inject({ method: "DELETE", url: "/api/extensions/hello" });
     expect(gone.statusCode).toBe(204);

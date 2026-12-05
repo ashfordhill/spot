@@ -555,7 +555,12 @@ function About({ extension }: { extension: ExtensionInfo }) {
       <span className="name">
         {extension.name} <small>{extension.version}</small>
       </span>
-      {extension.description && <span className="description">{extension.description}</span>}
+      {/* Cut to one line, so its title holds it whole (S29's review). */}
+      {extension.description && (
+        <span className="description" title={extension.description}>
+          {extension.description}
+        </span>
+      )}
       {adds && <span className="adds">{adds}</span>}
     </span>
   );

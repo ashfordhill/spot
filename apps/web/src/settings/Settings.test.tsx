@@ -393,6 +393,9 @@ describe("Settings, joined", () => {
     ).toBe('url("/extensions/tally/icon.svg")');
     expect(rows[0]?.querySelector(".name")?.textContent).toBe("Tally 0.1.0");
     expect(rows[0]?.querySelector(".description")?.textContent).toBe("Counts what you tell it to.");
+    expect(rows[0]?.querySelector(".description")?.getAttribute("title")).toBe(
+      "Counts what you tell it to.",
+    );
     expect(rows[0]?.querySelector(".adds")?.textContent).toBe("a page · 2 artifact kinds");
     // One that is off adds nothing.
     expect(rows[1]?.querySelector(".adds")).toBeNull();

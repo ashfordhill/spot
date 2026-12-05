@@ -327,6 +327,8 @@ The receiver
 - Gone from every screen while it is in the bin. Restored, it is in their New again ("Sent to
   you", or "Forwarded to you" when it reached them by a pass), the count beside In up and beating,
   with no reload.
+- One they had sent back, or passed on, is no longer theirs: their record of it stays where it
+  was, In's "Sent back" or "Forwarded" (above: "it stays there"), while it is in the bin and after.
 
 ### A Spot for myself
 
