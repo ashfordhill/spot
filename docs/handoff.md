@@ -2397,3 +2397,40 @@ apart. No `pnpm check` and no e2e by this session: a builder was working in the 
 - Asked of the owner, not yet answered: whether "task" becomes "Spot" in every word of the app,
   or only in the menu's head and on Prompt metrics; who may see whose metrics.
 - The last two bullets of the entry above still stand ("One plain tile"; the four older offers).
+
+## 2026-12-04 · The owner's third look: "In" and "Out", S31's brief rewritten before it started
+
+The owner, on the mock of S31's screens, renamed two of the three screens and moved what they
+hold. S31 had not started, so its brief was rewritten (`docs/plan/units/s31.txt`; their words are
+quoted whole at its head) and S32 and S29 were brought into line.
+
+**What changed in S31.**
+- The Inbox is "In", Sent is "Out" (words only; addresses and code names stay).
+- A new table of places (section 2). In: "New" in four groups (Sent to you, Forwarded to you,
+  Sent back to you, To review) and two lists of records, "Forwarded" and "Sent back" (what I
+  passed on, what I sent back). The Dashboard: Running, "Needs action" (stopped, failed, and my
+  own look at what my agent made), Done with only my own done work. Out: Waiting, Forwarded
+  (only what I sent and its receiver passed on), Done.
+- A stopped run and a failed run show one tile. A forwarded row or card shows the way in three
+  faces. A card in Out's Waiting says only started or not: no clock, nothing of the other
+  person's run (the owner: "that way it'll seem less like surveillance software").
+- The menu's "Dashboard" gets a count for "Needs action".
+
+**This session's readings, which the owner has not confirmed in words.**
+- That In keeps the lists "Forwarded" and "Sent back" beside "New": they named the three, then
+  said "In can show just new Spots from others"; the brief builds all three.
+- That work handed back for my sign-off stays in In, as the group "To review".
+- That "Your agent is done" is no lane's head line now that "Needs review" is part of "Needs
+  action".
+- The count on the menu's "Dashboard".
+
+**S32** now draws seven decided icons and one that is open: a single drawing for stopped and
+failed, with an exclamation mark, the owner still choosing its style. The square dot they had
+picked for Stopped is not used.
+
+**The queue.** `runs/queue13.sh` (not committed) took over from queue12 and held S31 until
+`runs/s31.ready` existed; the file was made once the brief and the mock's pictures were
+committed. Order as before: S30, S31, S32, S28, S29.
+
+**How it was checked.** The mock's boards looked at in the repository's Chromium, both themes.
+No `pnpm check` and no e2e by this session: a builder was working in the tree.
