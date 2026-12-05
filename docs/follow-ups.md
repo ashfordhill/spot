@@ -1025,3 +1025,46 @@ Every move to the hub works this way (withdraw, send back, pass on, run), not on
 that cannot be reached at all makes no move. The owner may want the slip to say the move may still
 happen, or the desk to ask the hub afterwards.
 
+
+## 136. GitHub's "Done" has no way back but a new comment (unit S28; see 131)
+
+S28 built "Done" as its brief says: it puts a conversation away on the page, nothing changes on
+GitHub, and the conversation comes back when someone writes in it again. Nothing lists what was
+put away, so there is no Restore. Whether "Done" is a bin under the rule "bins give back" (131) is
+still the owner's to say; if it is, a list of what was put away with a Restore on each row is the
+next step.
+
+## 137. Does `commenter:@me` find a pull request where I only wrote in a review thread? (unit S28)
+
+The feed asks GitHub the four searches its brief names. "Replies to my comments" in a review thread
+needs the pull request to be found: by `author:@me` (mine), `mentions:@me`, or `commenter:@me`.
+Whether `commenter:` counts a comment made only inside a review thread could not be seen: the
+account of this machine had none to look at. If it does not, a fifth search, `reviewed-by:@me
+updated:>=<day>`, finds those pull requests (a thread comment belongs to a review).
+
+## 138. Many repositories chosen: the searches ask for everything (unit S28)
+
+GitHub keeps a search to 256 characters. With "Only these", the repositories are named in each
+search (`repo:owner/name`) while they fit; past that the searches ask for every repository and the
+feed keeps only the chosen ones. It costs more of GitHub's limit, not more on the page.
+
+## 139. "Sign in with GitHub" needs an OAuth app of the owner's (unit S28)
+
+The device sign-in is offered only once a client ID is set (`SPOT_GITHUB_CLIENT_ID`, or "Client ID"
+under "Advanced"); none ships with Spot. A client ID is not a secret, so one OAuth app of the
+owner's could be named in the extension for everyone, if the owner wants Spot to offer the sign-in
+with nothing to set up. `extensions/github/README.md` says how to make one.
+
+## 140. The made-up GitHub's times start when a desk first uses it (unit S28)
+
+Its comments are written as "3 hours before" a moment kept in the data folder (`made-up-since`),
+set the first time the desk reads the made-up GitHub. The demo's fresh homes start new each time;
+a home kept with `--keep` sees its made-up comments age, and after two weeks they leave the feed.
+Deleting `made-up-since` brings them back.
+
+## 141. The feed's page and the next unit (unit S28)
+
+The foot of an open conversation is left empty for S29's reply field; `viewerCanReply` and
+`viewerCanResolve` are asked for and kept with each thread (in `feed.json`) but not yet shown or
+used. Reviews that say nothing (an approval with no words) are not comments and make no item; a
+review's own words are part of the pull request's talk.

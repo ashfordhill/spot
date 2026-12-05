@@ -465,8 +465,16 @@ Spot ships two, in the repository's `extensions/` folder, and a new desk has nei
 
 - **Tally**: a page that shows, for each person, how many Spots they sent you and what your runs
   for them cost; its item's count is every Spot sent to you.
-- **GitHub**: the artifacts "Pull request · open" and "Pull request · merged", checked with the
-  GitHub CLI (`gh pr view`, signed in as you); no page yet.
+- **GitHub**: a page with the comments on GitHub that concern you, read inside Spot (unit S28),
+  and the artifacts "Pull request · open" and "Pull request · merged", checked with the GitHub CLI
+  (`gh pr view`, signed in as you). Its page first says "Connect GitHub": by the GitHub CLI's
+  sign-in (when `gh` is signed in here), GitHub's own sign-in with a code (once a client ID is set:
+  `SPOT_GITHUB_CLIENT_ID`, or "Advanced" on the page), or a pasted token. Connected, it shows two
+  columns: "Comments", in three groups that fold ("On what I opened", "Replies to my comments",
+  "Mentions of me"), each read in place, and "Review requests". The gear chooses the repositories
+  and whether bots' comments show; its count is the new items. How to connect, and to set up the
+  sign-in with a code, is in [extensions/github/README.md](../extensions/github/README.md). In the
+  demo it starts on a made-up GitHub; "Connect a real account" switches that desk to yours.
 
 In Settings, the Extensions well:
 
@@ -483,8 +491,8 @@ In Settings, the Extensions well:
   when it starts.
 
 In the menu, under Spot's own items and a thin line, each extension that is on and has a page has
-its item. Its count, if it has one (Tally's), is in quiet colours: it never beats and never changes
-In's count or its dot. A Spot that asks for a kind from one of the extensions Spot ships, and you
+its item. Its count, if it has one (Tally's, GitHub's), is in quiet colours: it never beats and
+never changes In's count or its dot. A Spot that asks for a kind from one of the extensions Spot ships, and you
 have not installed it, offers "Install <name>" where it shows (above).
 
 A desk whose home is from before (it has `plugins/`) carries it over once, when it starts:
@@ -589,10 +597,11 @@ with Ctrl+C.
 | `SPOT_HOME` | `~/.spot` | The desk's folder: `config.json` (the hub's address, this desk's token there and who you are on it; readable by you only), `desk.db` (settings; runs and their logs; asks), `tasks/<task id>/` (`in/`: the attachments, `out/`: files the agent hands back), `extensions/` (extensions found when the desk starts) and `extension-data/<id>/` (each extension's own data; unit S27, carried over once from `plugins/` and `plugin-data/`). |
 | `SPOT_PORT` | `4510` | The port. |
 | `SPOT_SCRIPTED_AGENT` | unset | `1` adds the scripted agent (below), and changes nothing else. |
-| `SPOT_FAKE_AGENT` | unset | `1` adds the scripted agent, and the GitHub extension reads a pull request's state from `<SPOT_HOME>/extension-data/github/fake-pr-state` instead of asking `gh` (below). |
+| `SPOT_FAKE_AGENT` | unset | `1` adds the scripted agent, and the GitHub extension asks nobody: it reads a pull request's state from `<SPOT_HOME>/extension-data/github/fake-pr-state` instead of asking `gh` (below), and its page reads and connects to the made-up GitHub (unit S28). |
+| `SPOT_GITHUB_CLIENT_ID` | unset | The client ID of a GitHub OAuth app with the device flow on: the GitHub extension offers "Sign in with GitHub" (unit S28; [extensions/github/README.md](../extensions/github/README.md)). |
 | `SPOT_FAKE_DELAY` | `30` (`350` acting) | The scripted agent's time between steps, in ms. |
 | `SPOT_SCRIPTED_ACTING` | unset | `1`: the scripted agent acts (its lines made from the Spot, 350 ms apart; unit S18). The demo sets it. |
-| `SPOT_SEED` | unset | `1`: seed mode (unit S23), for the demo's examples alone: a request's `x-spot-at` header is the time of what it does (passed on to the hub), and a run of the scripted agent may be started with pretend figures. Only `pnpm demo` sets it. |
+| `SPOT_SEED` | unset | `1`: seed mode (unit S23), for the demo's examples alone: a request's `x-spot-at` header is the time of what it does (passed on to the hub), and a run of the scripted agent may be started with pretend figures; the GitHub extension starts on the made-up GitHub (unit S28). Only `pnpm demo` sets it. |
 
 To try a desk without touching `~/.spot`, give it a folder of its own. Two desks on one machine
 need a port and a folder each:

@@ -818,7 +818,10 @@ beats for the first 10 seconds after its number increases. The In icon's dot is 
 holds anything and a hollow ring when it is empty. Below 700px the sidebar uses a 60px icon layout
 with accessible labels, and each chip sits on its icon's corner. An extension's item may carry a
 count of its own (`spot.badge`, S27), drawn as In's chip but in the quiet colours, not the spot's,
-and never beating; an extension never changes Spot's counts or In's dot.
+and never beating; an extension never changes Spot's counts or In's dot. The quiet colours are the
+menu's own (S28): a fill of `--rail-muted` mixed 35% into `--rail`, the number in `--rail-text`, so
+the chip shows on the menu and on the item chosen in both themes and its number reads at 4.5:1 or
+more (`apps/web/src/theme/theme.test.ts`).
 
 **The page area.** In, Dashboard, Out, Artifacts and Settings start with a page heading and any
 screen controls. Workspace headings are 30px (the title font). In, Dashboard, Out and Artifacts
@@ -1511,15 +1514,75 @@ offers "Install <name>" when the kind's prefix is an extension Spot ships (secti
   what my runs for them cost; a `main` that adds `GET /extensions/tally/api/totals`, counts again on
   `task`, `run` and `state`, sets its item's count (every Spot sent to me) and sends the rows to its
   page as `tally:totals`.
-- GitHub (`extensions/github`; a manifest, an icon, a `main`, no page yet: its page, sign-in and
-  feed are S28 and S29): `github:pr-open` ("Pull request · open") and `github:pr-merged` ("Pull
-  request · merged"), with the GitHub mark, handed back on `PR: <address>`, checked with
+- GitHub (`extensions/github`): a page, the comments on GitHub that concern me read inside Spot
+  (S28, below; replying and resolving are S29); and `github:pr-open` ("Pull request · open") and
+  `github:pr-merged` ("Pull request · merged"), with the GitHub mark, handed back on
+  `PR: <address>`, checked with
   `gh pr view <address> --json state` (9 s, under the desk's 10). Open holds when it is open or
   merged, and when `gh` cannot say (no `gh`, not signed in, another host), with a note; merged only
   when it is merged; an address not shaped like a pull request's (`<host>/<owner>/<repo>/pull/<n>`)
   holds for neither. With `SPOT_FAKE_AGENT=1` it asks nobody and reads the state from
   `fake-pr-state` in its data folder (OPEN when there is none). Its tests are
   `extensions/github/main.test.js`, with a stand-in `gh`.
+
+**GitHub's page (S28).** Everything it does uses only what `docs/extensions.md` gives. Its `main`
+makes every call to GitHub, in the desk, through one module (`github.js`, given the `fetch` it
+uses); the page talks to the extension's own routes alone and never learns a token, only
+`{ connected, login, how }` and the account's picture. github.com only.
+
+- Connecting. Not connected, the page says "Connect GitHub" and offers the ways this machine has:
+  "Use the GitHub CLI's sign-in" (when `gh auth token` gives a token; it names the account; one
+  press; the token asked of `gh` each time, never kept); "Sign in with GitHub" (GitHub's device
+  flow, offered once a client ID is set, by the desk's `SPOT_GITHUB_CLIENT_ID` or "Client ID" under
+  "Advanced"; a code, a copy button, the link to github.com/login/device; it waits, slows down when
+  GitHub says so, and connects by itself; a code run out or turned down ends with words); "Paste a
+  token" (classic, `repo`; one GitHub does not take is refused with GitHub's reason). A token is
+  kept in the data folder in a file only the person can read (0600): never in the repository, sent
+  to the hub, in a log line, an event or a route's answer. Connected, the head shows the picture
+  and login, Refresh, the gear and a quiet "Disconnect" (it forgets the token and the feed). When
+  GitHub no longer takes the token, the page goes back to "Connect GitHub" with the reason. The
+  demo (`SPOT_SEED=1`) starts on the made-up GitHub, said in the head, with "Connect a real
+  account", which leads to the ways and switches that desk to a real one.
+- The settings (the gear): "Repositories", "All I can see" (at first) or "Only these", the
+  account's repositories newest pushed first, ticked, with a field that narrows them by name; "Show
+  comments by bots", off at first. Kept in the data folder; the feed holds only what is chosen.
+- The feed, in two columns as In's. "Comments": three groups that fold (a chevron on the head;
+  folded is remembered), "On what I opened", "Replies to my comments", "Mentions of me", each head
+  with its count. A conversation is one review thread, or the new comments on one pull request or
+  issue (its text, comments and reviews with words), and is in the first group that holds: a
+  mention, then a reply (another's comment after mine, in a thread or on what someone else
+  opened), then what I opened. My own comments never make an item. Newest first in each group.
+  "Review requests": the open pull requests asking my review, with the title, the repository, who
+  opened it and when. An item's head: the state's mark (open, merged, closed, with a title), the
+  title, the short link `repo#123` (opens the newest comment on GitHub in a new tab) and how long
+  ago; pressed, it opens in place: a review thread's file, line and last four lines of its diff in
+  the mono font, then the comments (the picture, the login, when, the text), up to three earlier
+  ones dimmer for context; "resolved" and "outdated" in a word. A new item has a small accent dot
+  (never the spot's colour) until it is opened or its link pressed. "Done" (a check: "put away here.
+  Nothing changes on GitHub.") takes it away until someone writes in it again; a thread resolved
+  on GitHub goes by itself. The count on its item is the new items; review requests are not
+  counted. Empty: "No comments for you in the last two weeks."; GitHub away: "GitHub did not
+  answer. Trying again in a minute."; its limit: "GitHub's limit is reached. Trying again at …".
+  The foot of an open conversation is left free (S29's reply).
+- A comment's text is GitHub's `bodyHTML`, never put in the page as it comes: read by a DOMParser
+  and built again from an allow-list of the tags of written text and a few attributes (a link's
+  http, https or mailto address, opening in a new tab; a picture through the extension's own
+  route); the page's Content-Security-Policy allows no script but its own, no frame, no form.
+- Asking. GraphQL at `api.github.com/graphql`: `search(type: ISSUE)` for `author:@me`,
+  `commenter:@me` and `mentions:@me`, each `updated:>=` two weeks back at first and then the last
+  look (less ten minutes), and `is:open is:pr review-requested:@me`; then `nodes(ids:)` for the
+  comments, reviews and review threads of what changed, ten at a time. Every minute while on, at
+  once when the page opens, and on Refresh; GitHub's limit is waited out to the time it gives. What
+  it learnt is kept in the data folder, so the page fills at once; changes reach the page as
+  `github:feed`. Limits: 50 conversations a group, 50 review requests, the last 30 comments of a
+  conversation and 30 threads of a pull request.
+- The made-up GitHub (`made-up.js`, `made-up/made-up.json`): a second `fetch` that answers the
+  same questions in GitHub's shapes, used by the demo and every test (`SPOT_FAKE_AGENT=1` asks
+  nobody: its ways and its account are made-up too). The demo's people (Ash, Bob, Priya, Mo) and a
+  bot, its repositories (shop-web, billing, feed-service, and two more to tick): three or more
+  conversations in each group, a review thread on a file with lines, a resolved thread, an issue
+  naming me, a bot's comment, two review requests, a merged pull request with a reply after the
+  merge.
 
 Extensions run with the person's own rights, like an editor's extension: there is no sandbox, and
 `docs/extensions.md` and the Settings well say so.
@@ -2439,3 +2502,59 @@ What was done (section 8 and `docs/rules.md` say the whole of it):
 - The demo: one removed task of Ash's own, so In's bin has something in it.
 - The mock: screen 57 with Restore on each row, 66 for In's bin; both themes.
 - Not done: emptying a bin, or a limit on how far back it reaches (the owner's to decide).
+
+### GitHub's page: connecting, the repositories, the feed of comments read inside Spot, 2026-12-05 (unit S28)
+
+The owner (their words):
+
+> "the extension itself will have an icon on the dashboard, maybe with a divider separating the
+> core icons from extension install icons. And then on the GitHub page you could have umm
+> configuration options like which repos to see. Obviously the user needs some sort of utility to
+> 'setup' and connect their GitHub accounts and desired repos, etc. to it. Then a sleek list of
+> stuff..but I'm not sure what yet. My intent is to basically have maybe a live feed of incoming
+> relevant GitHub comments; sometimes people reply or ping on comments but the GitHub notification
+> inbox basically sucks ass and setting up email alerts just leads to spam. Seeing comment replies
+> on owned PRs or from self-comments. Like if the PR gets merged and no one pings each other on
+> Teams, I think comment replies get overlooked, then you miss information potentially. Within
+> the extension there should be a user-friendly way to view the comments themselves (no linking to
+> the comments) tied to the PR title and repo (keep it minimalist) and then an option to
+> reply/resolve in-line as well as @/ping options to pingable users. [...] the comments should
+> render inside the GitHub extension so the person doesn't have to open their browser just to
+> read/review comments."
+
+> "Replies on PRs opened. Replies to comments I left and @mentions of me. We can make these 3
+> categories collapsible so that it stays a bit organized. We can also add Review requests as its
+> own column since that's not related to comments. Umm and yeah I guess @mentions for Issues as
+> well and comments to existing issues. for each item it can include the original link somewhere
+> (short link it tho so it's not hideous)"
+
+> "signin yeah sure. for our demo purposes can set up whatever. I'm guessing we'd need to use
+> GitHub's sign in API to connect real users to their GitHub accounts though"
+
+> "no the GitHub extensions doesn't interact with the Inbox light."
+
+What was done (section 9 says the whole of it; `docs/extensions.md` and
+`extensions/github/README.md` too):
+
+- GitHub has a page, so an item in the menu under the line, with its count (the new items).
+- Connecting: the GitHub CLI's sign-in, GitHub's device sign-in with a client ID (the desk's
+  `SPOT_GITHUB_CLIENT_ID` or "Advanced"), or a pasted token; the token kept in a 0600 file and
+  nowhere else; Disconnect; back to "Connect GitHub" with the reason when GitHub stops taking it.
+- The demo starts on a made-up GitHub, said in the head, with "Connect a real account".
+- The settings: "All I can see" or "Only these" repositories, ticked and narrowed by name; bots'
+  comments shown or not.
+- The feed in two columns: "Comments" in three folding groups ("On what I opened", "Replies to my
+  comments", "Mentions of me"), folded remembered; "Review requests" its own column.
+- Each comment read in place, with the title, repository and state; a review thread with its file,
+  line and lines of the diff; the short link `repo#123`; new marked with a small accent dot; Done.
+- Its count never touches In's count or dot; the extension count's chip mended for every
+  extension: its colours made from the menu's own, readable in both themes.
+- A comment's text made safe: an allow-list rebuilt node by node, and the page's own
+  Content-Security-Policy.
+- Every call to GitHub in one module in the desk; GraphQL searches, then the comments of what
+  changed; every minute, on opening, on Refresh; GitHub's limit waited out; what it learnt kept.
+- The made-up GitHub, for the demo and every test.
+- The mock: screens 67 to 70 (Connect GitHub, the feed, an open review thread, the settings), both
+  themes.
+- Not done: replying, resolving and @ to ping (S29, the foot of an open conversation is left for
+  it); anything that writes to GitHub.
