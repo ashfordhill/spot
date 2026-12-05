@@ -47,10 +47,10 @@
 <button type="button" class="seg" onClick="{{ reset }}">Start over</button>
 </div>
 <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px">
-<span style="color: #a39ebd">Still open, as numbered on the options board:</span>
-<sc-for list="{{ choices }}" as="ch" hint-placeholder-count="4">
+<span style="color: #a39ebd">Still open, numbered as on the options board:</span>
+<sc-for list="{{ choices }}" as="ch" hint-placeholder-count="3">
 <span style="display: inline-flex; align-items: center; gap: 5px">{{ch.name}}
-<sc-for list="{{ ch.options }}" as="o" hint-placeholder-count="5"><button type="button" class="{{o.cls}}" aria-pressed="{{o.on}}" title="{{o.title}}" onClick="{{ o.pick }}">{{o.label}}</button></sc-for>
+<sc-for list="{{ ch.options }}" as="o" hint-placeholder-count="7"><button type="button" class="{{o.cls}}" aria-pressed="{{o.on}}" title="{{o.title}}" onClick="{{ o.pick }}">{{o.label}}</button></sc-for>
 </span>
 </sc-for>
 </div>
@@ -58,15 +58,14 @@
 </div>
 <div style="flex: 1; display: flex; flex-wrap: wrap; align-items: stretch">
 <nav aria-label="Screens" style="flex: 1 0 200px; display: flex; flex-direction: column; gap: 4px; padding: 22px 14px 16px; background: var(--rail); border-right: 1px solid var(--line-dim); box-sizing: border-box">
-<div style="display: flex; align-items: center; gap: 10px; margin: 0 7px 18px; color: var(--rail-text); font: 700 23px/1 var(--title); letter-spacing: -0.04em"><svg viewBox="0 0 16 16" aria-hidden="true" style="width: 16px; height: 16px"><circle cx="8" cy="8" r="6" class="dot"></circle></svg>Spot</div>
-<button type="button" class="nav make" title="Send a task" onClick="{{ compose }}"><svg class="i m" viewBox="0 0 24 24" aria-hidden="true"><use href="{{makeIcon}}"></use></svg><span>Send a task</span></button>
-<span aria-hidden="true" style="height: 10px"></span>
+<button type="button" class="nav head" title="A new Spot: send a task" aria-label="A new Spot: send a task" onClick="{{ compose }}"><svg class="i h" viewBox="0 0 24 24" aria-hidden="true"><use href="{{makeIcon}}"></use></svg><span>Spot</span></button>
 <button type="button" class="{{nav.inbox}}" aria-current="{{cur.inbox}}" onClick="{{ goInbox }}"><svg class="i b" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="2.5" class="{{inboxDot}}"></circle><path d="M12 10v6.5M8.5 13L12 16.5 15.5 13"></path><path d="M4.5 16v3a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1v-3"></path></svg><span>Inbox</span><sc-if value="{{ hasInbox }}" hint-placeholder-val="{{ true }}"><span class="count" title="{{inboxTitle}}">{{inboxCount}}</span></sc-if></button>
-<button type="button" class="{{nav.dash}}" aria-current="{{cur.dash}}" onClick="{{ goDash }}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1" style="fill: var(--spot); stroke: var(--spot)"></rect><rect x="14" y="3.5" width="6.5" height="6.5" rx="1"></rect><rect x="3.5" y="14" width="6.5" height="6.5" rx="1"></rect><rect x="14" y="14" width="6.5" height="6.5" rx="1"></rect></svg><span>Dashboard</span></button>
+<button type="button" class="{{nav.dash}}" aria-current="{{cur.dash}}" onClick="{{ goDash }}"><svg class="{{dashCls}}" viewBox="0 0 24 24" aria-hidden="true"><rect class="a" x="3.5" y="3.5" width="6.5" height="6.5" rx="1"></rect><rect class="b" x="14" y="3.5" width="6.5" height="6.5" rx="1"></rect><rect class="c" x="3.5" y="14" width="6.5" height="6.5" rx="1"></rect><rect class="d" x="14" y="14" width="6.5" height="6.5" rx="1"></rect></svg><span>Dashboard</span></button>
 <button type="button" class="{{nav.sent}}" aria-current="{{cur.sent}}" onClick="{{ goSent }}"><svg class="i b" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 10.5V4M8.5 7.5L12 4l3.5 3.5"></path><circle cx="12" cy="15.5" r="2.5" class="dot"></circle><path d="M4.5 16v3a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1v-3"></path></svg><span>Sent</span></button>
 <span role="separator" style="height: 1px; margin: 8px 6px; background: var(--line-dim)"></span>
 <button type="button" class="nav" onClick="{{ goGithub }}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-gh"></use></svg><span>GitHub</span><span class="count q" title="3 new comments">3</span></button>
 <span aria-hidden="true" style="flex: 1; min-height: 24px"></span>
+<button type="button" class="nav" onClick="{{ goMetrics }}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chart"></use></svg><span>Prompt metrics</span></button>
 <button type="button" class="{{nav.art}}" aria-current="{{cur.art}}" onClick="{{ goArt }}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-files"></use></svg><span>Artifacts</span></button>
 <button type="button" class="nav" onClick="{{ goSettings }}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-set"></use></svg><span>Settings</span></button>
 </nav>
@@ -83,15 +82,14 @@
 <sc-for list="{{ col.groups }}" as="g" hint-placeholder-count="2">
 <h3 style="margin: 0; display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 14px; border-top: 1px solid var(--line-dim); color: var(--text-dim); font: 600 11px var(--body); letter-spacing: 0.06em; text-transform: uppercase">{{g.name}}<span>{{g.count}}</span></h3>
 <sc-for list="{{ g.items }}" as="t" hint-placeholder-count="2">
-<button type="button" class="row" title="{{t.hint}}" onClick="{{ t.act }}" style="display: flex; align-items: flex-start; gap: 12px; width: 100%; padding: 13px 14px; border-top: 1px solid var(--line-dim); box-sizing: border-box">
+<button type="button" class="row" title="{{t.hint}}" onClick="{{ t.act }}" style="display: flex; align-items: flex-start; gap: 12px; width: 100%; padding: 11px 14px; border-top: 1px solid var(--line-dim); box-sizing: border-box">
 <span class="tl" role="img" aria-label="{{t.stateName}}" style="background: var(--paper); color: var(--text); border-color: var(--line-dim)">@@GLYPH:t@@</span>
-<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px">
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; padding-top: 7px">
 <span style="font: 600 15px/1.35 var(--title); letter-spacing: -0.01em">{{t.title}}</span>
-<sc-if value="{{ t.hasTwo }}" hint-placeholder-val="{{ true }}"><span style="font-size: 13px; line-height: 18px; color: var(--text-dim)">{{t.two}}</span></sc-if>
 <sc-if value="{{ t.hasWants }}" hint-placeholder-val="{{ true }}">
 <span style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 4px">
-<span style="font: 600 12px var(--body); color: var(--text-dim)">{{t.wantsLabel}}</span>
-<sc-for list="{{ t.wants }}" as="w" hint-placeholder-count="1"><span class="chip"><svg class="i s" viewBox="0 0 24 24" aria-hidden="true"><use href="{{w.icon}}"></use></svg>{{w.label}}</span></sc-for>
+<sc-if value="{{ t.hasWantsLabel }}" hint-placeholder-val="{{ true }}"><span style="font: 600 12px var(--body); color: var(--text-dim)">{{t.wantsLabel}}</span></sc-if>
+<sc-for list="{{ t.wants }}" as="w" hint-placeholder-count="1"><span class="chip"><sc-if value="{{ w.hasIcon }}" hint-placeholder-val="{{ true }}"><svg class="i s" viewBox="0 0 24 24" aria-hidden="true"><use href="{{w.icon}}"></use></svg></sc-if>{{w.label}}</span></sc-for>
 </span>
 </sc-if>
 </span>
@@ -128,29 +126,22 @@
 <div style="display: flex; flex-wrap: wrap; align-items: flex-start; gap: 14px">
 <sc-for list="{{ board.lanes }}" as="lane" hint-placeholder-count="3">
 <section aria-label="{{lane.name}}" style="flex: 1 1 280px; min-width: 0; display: flex; flex-direction: column; gap: 10px">
-<h2 style="margin: 0; display: flex; align-items: center; gap: 8px; font: 600 13px/22px var(--title)">{{lane.name}}<span style="color: var(--text-dim); font-weight: 500">{{lane.count}}</span></h2>
+<h2 style="margin: 0; display: flex; align-items: baseline; gap: 9px; padding: 0 4px; font: 600 13px/22px var(--title)">{{lane.name}}<sc-if value="{{ lane.hasLine }}" hint-placeholder-val="{{ false }}"><span style="color: var(--text-dim); font: 400 12.5px var(--body)">{{lane.line}}</span></sc-if><span style="margin-left: auto; color: var(--text-dim); font-weight: 500">{{lane.count}}</span></h2>
 <div style="display: flex; flex-direction: column; gap: 10px; min-height: 140px; padding: 10px; border: 1px dashed var(--line-dim); border-radius: 12px">
 <sc-for list="{{ lane.items }}" as="t" hint-placeholder-count="2">
-<button type="button" class="card" title="{{t.hint}}" onClick="{{ t.act }}" style="display: flex; flex-direction: column; gap: 10px; width: 100%; padding: 12px; border: 1px solid var(--line-dim); border-radius: 10px; box-sizing: border-box">
+<button type="button" class="card" title="{{t.hint}}" onClick="{{ t.act }}" style="display: flex; flex-direction: column; gap: 8px; width: 100%; padding: 10px 12px; border: 1px solid var(--line-dim); border-radius: 10px; box-sizing: border-box">
 <span style="display: flex; align-items: flex-start; gap: 10px">
 <span class="tl" role="img" aria-label="{{t.stateName}}" style="background: var(--paper); color: var(--text); border-color: var(--line-dim)">@@GLYPH:t@@</span>
-<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
-<span style="font: 600 15px/1.35 var(--title); letter-spacing: -0.01em">{{t.title}}</span>
-<sc-if value="{{ t.hasTwo }}" hint-placeholder-val="{{ true }}"><span style="font-size: 13px; line-height: 18px; color: var(--text-dim)">{{t.two}}</span></sc-if>
+<span style="flex: 1; min-width: 0; margin-top: 7px; font: 600 15px/20px var(--title); letter-spacing: -0.01em">{{t.title}}</span>
+<sc-if value="{{ t.hasClock }}" hint-placeholder-val="{{ false }}"><span style="flex: none; margin-top: 8px; font: 500 13px var(--mono)">{{t.clock}}</span></sc-if>
+<sc-if value="{{ t.isSingle }}" hint-placeholder-val="{{ true }}"><span role="img" aria-label="{{t.who}}" title="{{t.who}}" style="flex: none; margin-top: 4px"><svg class="face" viewBox="0 0 40 40" aria-hidden="true" style="background: {{t.faceBg}}"><use href="{{t.face}}"></use></svg></span></sc-if>
+<sc-if value="{{ t.isPass }}" hint-placeholder-val="{{ false }}"><span role="img" aria-label="{{t.passWords}}" title="{{t.passWords}}" style="flex: none; display: inline-flex; align-items: center; gap: 4px; margin-top: 4px"><svg class="face" viewBox="0 0 40 40" aria-hidden="true" style="background: {{t.fromBg}}"><use href="{{t.fromFace}}"></use></svg><svg class="i b" viewBox="0 0 24 24" aria-hidden="true"><use href="{{t.passIcon}}"></use></svg><svg class="face" viewBox="0 0 40 40" aria-hidden="true" style="background: {{t.toBg}}"><use href="{{t.toFace}}"></use></svg></span></sc-if>
 </span>
-</span>
-<sc-if value="{{ t.hasFiles }}" hint-placeholder-val="{{ false }}">
-<span style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px">
-<sc-for list="{{ t.files }}" as="w" hint-placeholder-count="1"><span class="chip"><svg class="i s" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-clip"></use></svg>{{w.label}}</span></sc-for>
+<sc-if value="{{ t.hasChips }}" hint-placeholder-val="{{ false }}">
+<span style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-left: 44px">
+<sc-for list="{{ t.chips }}" as="w" hint-placeholder-count="1"><span class="chip" style="padding-left: {{w.pad}}"><sc-if value="{{ w.hasIcon }}" hint-placeholder-val="{{ true }}"><svg class="i s" viewBox="0 0 24 24" aria-hidden="true"><use href="{{w.icon}}"></use></svg></sc-if><sc-if value="{{ w.hasFace }}" hint-placeholder-val="{{ false }}"><svg class="face" viewBox="0 0 40 40" aria-hidden="true" style="background: {{w.faceBg}}; width: 18px; height: 18px"><use href="{{w.face}}"></use></svg></sc-if>{{w.label}}</span></sc-for>
 </span>
 </sc-if>
-<span style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px">
-<sc-if value="{{ t.isSingle }}" hint-placeholder-val="{{ true }}"><span style="display: inline-flex; align-items: center; gap: 7px; font: 600 13px var(--body)"><svg class="face" viewBox="0 0 40 40" aria-hidden="true" style="background: {{t.faceBg}}"><use href="{{t.face}}"></use></svg>{{t.who}}</span></sc-if>
-<sc-if value="{{ t.isPass }}" hint-placeholder-val="{{ false }}"><span role="img" aria-label="{{t.passWords}}" title="{{t.passWords}}" style="display: inline-flex; align-items: center; gap: 6px; font: 600 13px var(--body)"><svg class="face" viewBox="0 0 40 40" aria-hidden="true" style="background: {{t.fromBg}}"><use href="{{t.fromFace}}"></use></svg>{{t.fromName}}<svg class="i b" viewBox="0 0 24 24" aria-hidden="true" style="margin: 0 2px"><use href="{{t.passIcon}}"></use></svg><svg class="face" viewBox="0 0 40 40" aria-hidden="true" style="background: {{t.toBg}}"><use href="{{t.toFace}}"></use></svg>{{t.toName}}</span></sc-if>
-<span style="flex: 1"></span>
-<sc-if value="{{ t.hasClock }}" hint-placeholder-val="{{ false }}"><span style="font: 500 13px var(--mono)">{{t.clock}}</span></sc-if>
-<sc-if value="{{ t.hasBadge }}" hint-placeholder-val="{{ true }}"><span style="display: inline-flex; align-items: center; gap: 6px; padding: 3px 11px 3px {{t.badgePad}}; border-radius: 999px; border: 1px solid {{t.badgeLine}}; background: {{t.badgeBg}}; color: {{t.badgeFg}}; font: 600 13px var(--title)"><sc-if value="{{ t.hasBadgeFace }}" hint-placeholder-val="{{ false }}"><svg class="face" viewBox="0 0 40 40" aria-hidden="true" style="background: {{t.badgeFaceBg}}; width: 20px; height: 20px"><use href="{{t.badgeFace}}"></use></svg></sc-if>{{t.badge}}</span></sc-if>
-</span>
 </button>
 </sc-for>
 <sc-if value="{{ lane.isEmpty }}" hint-placeholder-val="{{ false }}"><p style="margin: auto; color: var(--text-dim); font-size: 13px">No tasks</p></sc-if>
@@ -215,8 +206,8 @@
 class Component extends DCLogic {
   state = {
     screen: 'inbox', theme: null, moved: {}, binOpen: false, run: null, now: Date.now(), t0: Date.now(),
-    picks: { failed: '1', awaiting: '1', turn: '1', make: '1' },
-    note: 'The screens as they will be once the queued units are built. Press a task and the mock does its main action, so you can watch it change place.'
+    picks: { failed: '1' }, way: '1', pace: '2',
+    note: 'The screens as they will be once the queued units are built: titles only, with chips for what else there is to say. Press a task and the mock does its main action, so you can watch it change place.'
   };
 
   componentDidMount() {
@@ -241,10 +232,10 @@ class Component extends DCLogic {
   base() {
     const t0 = this.state.t0;
     return [
-      { id: 'b1', place: 'in-a', st: 'stopped', title: 'Write the runbook for rotating the API keys', dod: 'The runbook lists every step to rotate the payment provider’s API keys without downtime.', two: 'Needs an artifact: a file.', from: 'mo', to: 'you', at: 'Dec 3, 3:43 PM', makes: ['runbook-api-keys.md'] },
-      { id: 'b2', place: 'in-a', st: 'stopped', title: 'Rename the billing feature flags to the new scheme', dod: 'Every billing flag follows the new scheme, and billing’s tests pass.', two: 'Has a question: two of the flags are also read by shop-web. Rename them there too, or keep the old names?', from: 'bob', to: 'you', at: 'Dec 3, 4:31 PM' },
-      { id: 'b3', place: 'in-a', st: 'stopped', title: 'Backfill the currency column on orders', dod: 'Every order on staging has its currency set from its shop’s currency.', two: 'Needs a permission before it can go on.', from: 'priya', to: 'you', at: 'Dec 3, 4:47 PM' },
-      { id: 'b4', place: 'in-a', st: 'stopped', title: 'Move the nightly report job onto the queue', dod: 'The nightly revenue report runs from the jobs queue at 02:00.', two: 'Stopped by you.', from: 'priya', to: 'you', at: 'Dec 3, 5:04 PM' },
+      { id: 'b1', place: 'in-a', st: 'stopped', title: 'Write the runbook for rotating the API keys', dod: 'The runbook lists every step to rotate the payment provider’s API keys without downtime.', two: '', why: 'Needs an artifact', from: 'mo', to: 'you', at: 'Dec 3, 3:43 PM', makes: ['runbook-api-keys.md'] },
+      { id: 'b2', place: 'in-a', st: 'stopped', title: 'Rename the billing feature flags to the new scheme', dod: 'Every billing flag follows the new scheme, and billing’s tests pass.', two: '', why: 'Has a question', from: 'bob', to: 'you', at: 'Dec 3, 4:31 PM' },
+      { id: 'b3', place: 'in-a', st: 'stopped', title: 'Backfill the currency column on orders', dod: 'Every order on staging has its currency set from its shop’s currency.', two: '', why: 'Needs a permission', from: 'priya', to: 'you', at: 'Dec 3, 4:47 PM' },
+      { id: 'b4', place: 'in-a', st: 'stopped', title: 'Move the nightly report job onto the queue', dod: 'The nightly revenue report runs from the jobs queue at 02:00.', two: '', why: 'Stopped by you', from: 'priya', to: 'you', at: 'Dec 3, 5:04 PM' },
       { id: 'b5', place: 'in-a', st: 'failed', title: 'Make the product search endpoint twice as fast', dod: 'GET /search in feed-service is at least twice as fast at p95.', two: 'Could not finish: 2 of 14 search tests fail after the index change (search.sort.test.ts).', from: 'bob', to: 'you', at: 'Dec 3, 11:05 AM' },
       { id: 'a1', place: 'in-r', st: 'new', title: 'Add a retry to the image upload', dod: 'A failed upload is retried up to three times with a growing wait, and the upload tests pass.', from: 'bob', to: 'you', at: 'Dec 4, 8:31 AM', wants: ['pr-open'] },
       { id: 'a2', place: 'in-r', st: 'new', title: 'Find out why checkout p95 doubled on Tuesday', dod: 'A short write-up names the cause and includes the query or graph that shows it.', from: 'priya', to: 'you', at: 'Dec 4, 8:40 AM', wants: ['file'], makes: ['checkout-p95.md', 'checkout-p95.csv'] },
@@ -263,7 +254,7 @@ class Component extends DCLogic {
       { id: 'c7', place: 'd-done', st: 'back', title: 'Clean up the old feature flags', two: 'You sent it back: “Which ones? There’s no list of the flags that are dead.”', from: 'bob', to: 'you', badge: 'Sent back' },
       { id: 'd4', place: 's-wait', st: 'running', title: 'Make every /feed route answer within 200 ms', two: 'Bob’s agent is working.', from: 'you', to: 'bob', started: t0 - 95000 },
       { id: 'd1', place: 's-wait', st: 'awaiting', title: 'Add a dark mode to the docs site', two: 'Bob has not started.', from: 'you', to: 'bob' },
-      { id: 'd2', place: 's-wait', st: 'awaiting', title: 'Rewrite the CSV importer to read rows as a stream', two: 'Priya is looking at what the agent made.', from: 'you', to: 'priya', fixed: true },
+      { id: 'd2', place: 's-wait', st: 'theirs', title: 'Rewrite the CSV importer to read rows as a stream', why: 'Priya is reviewing their agent', from: 'you', to: 'priya', fixed: true },
       { id: 'd3', place: 's-wait', st: 'failed', title: 'Move shop-web to React 19', two: 'Bob’s run failed: the build fails in three class components.', from: 'you', to: 'bob' },
       { id: 'e1', place: 's-fwd', st: 'forwarded', title: 'Tidy the staging database seeds', two: 'You sent it to Bob. Priya has not started.', pass: ['bob', 'priya'], badge: 'Waiting' },
       { id: 'e2', place: 's-fwd', st: 'forwarded', title: 'Update the status page copy for Sunday’s maintenance', two: 'It came from Mo. Priya’s agent is working.', pass: ['you', 'priya'], badge: 'Running' },
@@ -370,8 +361,8 @@ class Component extends DCLogic {
     const people = this.people();
     const svg = (icon, name) => ({ name: name, isSvg: true, icon: icon, isOrbit: false, isDots: false, isPulse: false, dotsCls: 'dots' });
     const tiles = {
-      new: svg('#i-in', 'New'), review: svg('#r-c', 'Review'), check: svg('#r-c', 'Needs review'), back: svg(this.pick('turn').back, 'Sent back'),
-      forwarded: svg(this.pick('turn').fwd, 'Forwarded'), stopped: svg('#s-d', 'Stopped'), failed: svg(this.pick('failed').icon, 'Failed'), awaiting: svg(this.pick('awaiting').icon, 'Awaiting'),
+      new: svg('#i-in', 'New'), review: svg('#r-c', 'Review'), check: svg('#r-c', 'Needs review'), theirs: svg('#r-c', 'Being reviewed'), back: svg('#bk-2', 'Sent back'),
+      forwarded: svg('#fw-2', 'Forwarded'), stopped: svg('#s-d', 'Stopped'), failed: svg(this.pick('failed').icon, 'Failed'), awaiting: svg('#w-1', 'Awaiting'),
       running: { name: 'Running', isSvg: false, icon: '', isOrbit: true, isDots: false, isPulse: false, dotsCls: 'dots' },
       done: svg('#d-a', 'Done')
     };
@@ -388,28 +379,25 @@ class Component extends DCLogic {
     const onSent = t.place.charAt(0) === 's' || t.place === 'bin';
     const other = onSent || (t.place === 'in-r' && (t.st === 'review' || t.st === 'back'));
     const who = people[other ? t.to : t.from] || people.you;
-    const asked = inbox && t.st === 'new' ? (t.wants || []).map((k) => kinds[k]) : [];
-    const handed = inbox && t.st === 'review' ? (t.handed || []).map((name) => ({ icon: '#i-clip', label: name })) : [];
-    const chips = asked.concat(handed);
-    const two = t.two || t.dod || '';
+    const chip = (label, icon, person) => ({ label: label, hasIcon: !!icon, icon: icon || '', hasFace: !!person, face: person ? person.face : '', faceBg: person ? person.bg : 'transparent', pad: person ? '4px' : '9px' });
+    const why = t.why && (t.st === 'stopped' || t.st === 'theirs') ? [chip(t.why)] : [];
+    const asked = inbox && t.st === 'new' ? (t.wants || []).map((k) => chip(kinds[k].label, kinds[k].icon)) : [];
+    const handed = inbox && t.st === 'review' ? (t.handed || []).map((name) => chip(name, '#i-clip')) : [];
+    const chips = asked.concat(handed).concat(inbox ? why : []);
     const under = t.under ? people[t.under] : null;
-    const badge = under ? 'Under review' : t.badge || '';
-    const tinted = badge === 'Done';
+    const passed = t.pass ? [chip(t.badge || 'Waiting')] : [];
+    const onCard = (!inbox && t.files ? t.files.map((name) => chip(name, '#i-clip')) : []).concat(inbox ? [] : why).concat(under ? [chip('Under review', '', under)] : []).concat(passed);
     const pass = t.pass ? { from: people[t.pass[0]], to: people[t.pass[1]] } : null;
     const canAct = inbox || t.place === 'd-run' || t.place === 'd-rev' || (t.place === 's-wait' && t.st === 'awaiting' && !t.fixed);
     return Object.assign({}, tile, {
-      title: t.title, two: two, hasTwo: two !== '', stateName: tile.name,
+      title: t.title, stateName: tile.name, chips: onCard, hasChips: onCard.length > 0,
       who: who.name, face: who.face, faceBg: who.bg, isSingle: !pass, isPass: !!pass,
       fromName: pass ? pass.from.name : '', fromFace: pass ? pass.from.face : '', fromBg: pass ? pass.from.bg : 'transparent',
       toName: pass ? pass.to.name : '', toFace: pass ? pass.to.face : '', toBg: pass ? pass.to.bg : 'transparent',
-      passWords: pass ? pass.from.name + ' passed it to ' + pass.to.name : '', passIcon: this.pick('turn').fwd,
+      passWords: pass ? pass.from.name + ' passed it to ' + pass.to.name : '', passIcon: '#fw-2',
       via: t.via || '', hasVia: !!t.via && inbox, date: t.at || '', when: t.when || '',
-      wants: chips, hasWants: chips.length > 0, wantsLabel: handed.length ? 'Handed back:' : 'Requested artifact:',
-      files: (!inbox && t.files ? t.files : []).map((name) => ({ label: name })), hasFiles: !inbox && !!t.files && t.files.length > 0,
+      wants: chips, hasWants: chips.length > 0, wantsLabel: handed.length ? 'Handed back:' : 'Requested artifact:', hasWantsLabel: asked.length + handed.length > 0,
       hasClock: t.st === 'running', clock: t.st === 'running' ? this.clock(this.state.now - t.started) : '',
-      badge: badge, hasBadge: badge !== '' && !inbox,
-      hasBadgeFace: !!under, badgeFace: under ? under.face : '', badgeFaceBg: under ? under.bg : 'transparent', badgePad: under ? '4px' : '11px',
-      badgeBg: tinted ? 'var(--mint)' : 'var(--paper)', badgeFg: tinted ? 'var(--ink)' : 'var(--text)', badgeLine: tinted ? 'transparent' : 'var(--line-dim)',
       hint: canAct ? hints[t.st] || 'Opens it' : 'Opens it',
       act: () => this.act(t.id)
     });
@@ -458,12 +446,12 @@ class Component extends DCLogic {
       column('Requests', 'Nothing new, nothing to review, nothing sent back.', [group('New', at('in-r', 'new')), group('Review', at('in-r', 'review')), group('Sent back', at('in-r', 'back'))])
     ];
     const inboxCount = columns[0].count + columns[1].count;
-    const lane = (name, place) => {
+    const lane = (name, place, line) => {
       const items = at(place);
-      return { name: name, count: items.length, items: items, isEmpty: items.length === 0 };
+      return { name: name, count: items.length, items: items, isEmpty: items.length === 0, line: line || '', hasLine: !!line && items.length > 0 };
     };
     const boards = {
-      dash: { title: 'Dashboard', sub: 'The work you are doing.', lanes: [lane('Running', 'd-run'), lane('Needs review', 'd-rev'), lane('Done', 'd-done')] },
+      dash: { title: 'Dashboard', sub: 'The work you are doing.', lanes: [lane('Running', 'd-run'), lane('Needs review', 'd-rev', 'Your agent is done'), lane('Done', 'd-done')] },
       sent: { title: 'Sent', sub: 'What you asked of others.', lanes: [lane('Waiting', 's-wait'), lane('Forwarded', 's-fwd'), lane('Done', 's-done')] }
     };
     const bin = at('bin').map((w) => ({ title: w.title, who: w.who, face: w.face, faceBg: w.faceBg, when: w.when }));
@@ -481,12 +469,18 @@ class Component extends DCLogic {
         pick: () => this.setState({ picks: Object.assign({}, this.state.picks, { [key]: o.id }) })
       }))
     });
-    const choices = [choice('Failed', 'failed', 'A'), choice('Awaiting', 'awaiting', 'A'), choice('Arrows', 'turn', 'Now'), choice('Send a task', 'make', 'A')];
+    const dash = this.dashDefs();
+    const flip = (name, key, list) => ({
+      name: name,
+      options: list.map((o) => ({ label: o.id, on: s[key] === o.id, cls: s[key] === o.id ? 'seg n on' : 'seg n', title: name + ': ' + o.name, pick: () => this.setState({ [key]: o.id }) }))
+    });
+    const choices = [choice('Failed', 'failed', 'A'), flip('The Dashboard’s icon while running', 'way', dash.ways), flip('its pace', 'pace', dash.paces)];
+    const busy = all.some((t) => t.place === 'd-run');
     const isBoard = s.screen === 'dash' || s.screen === 'sent';
     return {
       theme: theme, note: s.note,
       isInbox: s.screen === 'inbox', isBoard: isBoard, isSent: s.screen === 'sent', isArt: s.screen === 'art', isRun: s.screen === 'run',
-      run: this.runView(), choices: choices, makeIcon: this.pick('make').icon,
+      run: this.runView(), choices: choices, makeIcon: '#c-2', dashCls: busy ? 'i dash go p' + s.way + ' s' + s.pace : 'i dash',
       board: boards[s.screen] || boards.dash,
       columns: columns, inboxCount: inboxCount,
       inboxDot: inboxCount > 0 ? 'dot' : 'ring', hasInbox: inboxCount > 0, inboxTitle: inboxCount + ' in the Inbox',
@@ -501,7 +495,8 @@ class Component extends DCLogic {
       p: { dark: theme === 'dark', light: theme === 'light' },
       setDark: () => this.setState({ theme: 'dark' }), setLight: () => this.setState({ theme: 'light' }),
       goInbox: go('inbox'), goDash: go('dash'), goSent: go('sent'), goArt: go('art'),
-      compose: () => this.setState({ note: '“Send a task” opens the new-task box over whatever screen is open; it is the way to make a task for yourself too. The box is not drawn in this mock.' }),
+      compose: () => this.setState({ note: 'The dot with its sparkle is a new Spot: pressing it opens the new-task box over whatever screen is open. It stands where the banner stood. The box is not drawn in this mock.' }),
+      goMetrics: () => this.setState({ note: 'Prompt metrics has a board of its own in this mock, with its options: “Prompt metrics”.' }),
       goGithub: () => this.setState({ note: 'The GitHub extension’s page is not drawn in this mock. Its item sits under the line, with its own quiet count.' }),
       goSettings: () => this.setState({ note: 'Settings is not part of this mock.' }),
       reset: () => this.setState({ moved: {}, binOpen: false, run: null, screen: 'inbox', t0: Date.now(), note: 'Back to the start.' })

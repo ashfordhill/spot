@@ -5,7 +5,21 @@
 .orbit i{position:absolute;top:-5px;left:50%;width:8px;height:8px;margin-left:-4px;border-radius:50%;background:var(--spot)}
 @keyframes turn{to{transform:rotate(360deg)} }
 @media (prefers-reduced-motion:reduce){.orbit{animation:none} }
-.sp .nav.make{color:var(--rail-text);font-weight:600;background:var(--rail-hover)}
-.sp .nav.make:hover{background:var(--rail-active)}
-.i.m{width:24px;height:24px;margin:0 -2px}
+.sp .nav.head{min-height:50px;gap:11px;margin-bottom:10px;color:var(--rail-text);font:700 23px/1 var(--title);letter-spacing:-0.04em}
+.sp .nav.head:hover{background:var(--rail-hover)}
+.i.h{width:28px;height:28px;margin:0 -3px}
 .count.q{background:var(--rail-active);color:var(--rail-text)}
+.dash rect{fill:var(--spot);fill-opacity:0;stroke:currentColor}
+.dash rect.a{fill-opacity:1;stroke:var(--spot)}
+.dash.go{--dur:8s}
+.dash.go.s1{--dur:4s}
+.dash.go.s3{--dur:12s}
+.dash.go rect,.dash.go rect.a{fill-opacity:0;stroke:currentColor;animation:lit var(--dur) linear infinite}
+.dash.go.p1 .b,.dash.go.p2 .c,.dash.go.p3 .d,.dash.go.p4 .b{animation-delay:calc(var(--dur) * .25)}
+.dash.go.p1 .d,.dash.go.p2 .d,.dash.go.p3 .b,.dash.go.p4 .c{animation-delay:calc(var(--dur) * .5)}
+.dash.go.p1 .c,.dash.go.p2 .b,.dash.go.p3 .c,.dash.go.p4 .d{animation-delay:calc(var(--dur) * .75)}
+.dash.go.p5 rect{animation:none}
+.dash.go.p5 rect.a{fill-opacity:1;stroke:var(--spot);animation:breathe calc(var(--dur) / 2) ease-in-out infinite}
+@keyframes lit{0%{fill-opacity:0;stroke:currentColor} 6%,25%{fill-opacity:1;stroke:var(--spot)} 31%,100%{fill-opacity:0;stroke:currentColor} }
+@keyframes breathe{0%,100%{fill-opacity:1} 50%{fill-opacity:.3} }
+@media (prefers-reduced-motion:reduce){.dash.go rect{animation:none} .dash.go rect.a{fill-opacity:1;stroke:var(--spot);animation:none} }

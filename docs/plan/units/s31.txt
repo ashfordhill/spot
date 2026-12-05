@@ -31,9 +31,11 @@ chosen by the owner: change neither.
 The owner was shown these screens in a mock before you build them. Its source is
 design/mock-2026-12-04/Screens.tpl.html and its pictures are in design/mock-2026-12-04/pictures/
 (inbox.png, dashboard.png, dashboard-light.png, sent-with-the-bin-open.png, artifacts.png,
-run-waiting-for-my-look.png): look at each before you start. What you build should look like
-them, in Spot's own tokens and parts. The mock's state icons and the arrow between two faces are
-options the owner is still choosing between: use the icons Spot has. Where the mock and this
+run-waiting-for-my-look.png): look at each before you start. They show section 6 too: titles
+with chips, faces at the right, the lanes' heads. What you build should look like
+them, in Spot's own tokens and parts. The mock's state icons, the arrow between two faces, the
+menu's head ("Spot" with a sparkling dot), the moving Dashboard icon and the "Prompt metrics"
+item are later units' work (S32 and after): use the icons and the menu Spot has. Where the mock and this
 brief differ, the brief holds.
 
 The owner's demo runs on ports 4500, 4510 and 4511 from another copy of the repository. Leave it.
@@ -74,8 +76,10 @@ unfinished work. Do not change, stage or commit either.
   the kind "file" that holds), the task does not go on by itself. It waits for me in a new lane,
   "Needs review", between "Running" and "Done". Not for a run that hands back only a link, an
   email or an extension's kind, and not for a task finished by hand.
-- The card: the Review tile, the title, the sender, and the files handed back as chips with
-  their names. Pressing a chip opens that file. No clock.
+- The lane's head says, after its name and in the dim text, "Your agent is done" (only while
+  the lane holds a card). The card: the Review tile, the title, the sender's face at the right,
+  and under the title the files handed back as chips with their names. Pressing a chip opens
+  that file. No clock, and no line of text in the card (section 6).
 - Pressing the card opens the run's screen. Its head says "Look at what the agent made", the
   files are there to open, and there are two buttons: "Accept" (the main one) and "Ask for
   changes", which opens a field; what is typed goes to the agent in the same session and the run
@@ -130,8 +134,49 @@ unfinished work. Do not change, stage or commit either.
   stands for a file handed back shows the file's name; a file that is only asked for still reads
   "File".
 
---- 6. Tests and records ---
+--- 6. Rows and cards: a title, chips, a face ---
 
+The owner, on seeing the mock of these screens:
+
+  "In the Needs Review 'Your agent is done. Look at what it made" shouldn't be in the task box,
+  it should just be at the top next to Needs Review. might need to move the number count to the
+  right side. oh and it should be more concise like "Your agent is done". oh and the user icon
+  should be on the right, not underneath everything, that way it takes up less height in the
+  box. I'm thinking we should take out the descriptive text in all tasks and just leave the
+  titles. so no "After a deploy..blah blah" or "You sent it back:" blah blah. the chips and
+  other things explain what's going on. it could be too much text on a screen"
+
+- Every row of the Inbox and every card of the Dashboard and of Sent shows its title and no line
+  of text under it: not the Definition of Done, not a summary, not a reason, not "by hand", not
+  the time worked, not the cost. All of that is one press away, in the task's box, on the run's
+  screen or in the receipt.
+- What a line used to say, something else says:
+    the state: the tile, and the lane or group it is in;
+    why a run stopped: one chip under the title: "Has a question", "Needs a permission",
+    "Needs an artifact" or "Stopped by you". A failed run has its tile alone;
+    what a task asks for, and what was handed back: the labelled chips, as now;
+    the files a run made: chips with the files' names;
+    work that waits for its sender's sign-off: the chip "Under review" with the sender's face
+    (3.2). The badges "Done" and "Sent back" go from cards: the tile says it;
+    a forwarded task: the pass and its chip (section 2);
+    a sent task whose receiver is reviewing: the Review tile and the chip "<Name> is reviewing
+    their agent" (3.1);
+    a running run: its tile and its clock.
+- A card is one line: the tile, the title, and at the right the clock when it runs, then the
+  face (on a forwarded card the two faces with the mark between them). No name beside a face on
+  a card: the name is the face's title and label. Chips, when there are any, sit on a second
+  line under the title. A card with no chip is as tall as its title.
+- An Inbox row keeps its right side as it is (the face, the name, "via", the date).
+- A lane's head, on both boards: its name; then a dim line when the lane has one (only "Needs
+  review" has one); and its count at the right end.
+- docs/rules.md says, state by state, what a row or a card shows: rewrite those lines to this.
+
+--- 7. Tests and records ---
+
+- Unit tests: no row and no card has a line of text under its title; each chip of section 6
+  where it belongs and nowhere else; a card's face at the right with its name as its label; a
+  lane's head with its count at the right and "Needs review" with its line. Where an existing
+  test or mouse test looked for a line that is gone, mend it to look for what now says the same.
 - Unit tests: the Inbox's columns, their order and names; Sent's three lanes, a running task in
   "Waiting" with its tile and clock, a task its receiver is reviewing with the Review tile and
   its line, each kind of forwarded task in "Forwarded" and nowhere
