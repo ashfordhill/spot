@@ -73,7 +73,7 @@ type Entry = {
 };
 
 /** One that Spot ships. */
-type Shipped = { id: string; path: string; manifest: ExtensionManifest };
+export type Shipped = { id: string; path: string; manifest: ExtensionManifest };
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
@@ -121,6 +121,18 @@ const foldersIn = (folder: string): string[] => {
     .map((name) => join(folder, name))
     .filter(isFolder);
 };
+
+/** The extensions Spot ships in `folder`, by folder name: those with a good manifest, an id once. */
+export function shippedIn(folder: string): Shipped[] {
+  const found: Shipped[] = [];
+  for (const path of foldersIn(folder)) {
+    const read = readManifest(path);
+    if (read.manifest && !found.some((one) => one.id === read.manifest.id)) {
+      found.push({ id: read.manifest.id, path, manifest: read.manifest });
+    }
+  }
+  return found;
+}
 
 /** The manifest of the extension in `path`, or why there is none to use. */
 export function readManifest(
@@ -352,14 +364,7 @@ export class Extensions {
 
   /** The ones Spot ships, read now: those with a good manifest. */
   private shipped(): Shipped[] {
-    const found: Shipped[] = [];
-    for (const path of foldersIn(this.shippedFolder)) {
-      const read = readManifest(path);
-      if (read.manifest && !found.some((one) => one.id === read.manifest.id)) {
-        found.push({ id: read.manifest.id, path, manifest: read.manifest });
-      }
-    }
-    return found;
+    return shippedIn(this.shippedFolder);
   }
 
   private isSettingOf(setting: ExtensionSetting, entry: Entry): boolean {

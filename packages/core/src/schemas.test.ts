@@ -17,16 +17,18 @@ import {
 describe("an extension's manifest (unit S27)", () => {
   const good = { id: "tally", name: "Tally", version: "0.1.0" };
 
-  it("takes the example of the design; description, icon, view and main may be left out", () => {
+  it("takes the example of the design; description, icon, view, main and onByDefault may be left out", () => {
     const example = {
       ...good,
       description: "How many tasks each person sent you.",
       icon: "icon.svg",
       view: "view/index.html",
       main: "main.js",
+      onByDefault: true,
     };
     expect(ExtensionManifest.parse(example)).toEqual(example);
-    expect(ExtensionManifest.parse(good)).toEqual({ ...good, description: "" });
+    expect(ExtensionManifest.parse(good)).toEqual({ ...good, description: "", onByDefault: false });
+    expect(ExtensionManifest.safeParse({ ...good, onByDefault: "yes" }).success).toBe(false);
   });
 
   it("wants an id of lowercase letters, digits and dashes, not spot, a name and a version", () => {

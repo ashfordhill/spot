@@ -701,6 +701,11 @@ export const ExtensionManifest = z.object({
   icon: ExtensionFile.optional(),
   view: ExtensionFile.optional(),
   main: ExtensionFile.optional(),
+  /**
+   * Unit S40: an extension Spot ships that a new desk starts with, installed and on. Read only for
+   * those in Spot's own `extensions/` folder; one added from a folder is never installed by it.
+   */
+  onByDefault: z.boolean().default(false),
 });
 export type ExtensionManifest = z.infer<typeof ExtensionManifest>;
 

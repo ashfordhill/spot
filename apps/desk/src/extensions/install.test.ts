@@ -166,6 +166,37 @@ describe("where a new desk starts (unit S40: GitHub there from the start, Tally 
     expect((await list(again)).map(brief)).toEqual(["github:available", "tally:available"]);
   });
 
+  it("starts with those Spot ships whose manifest says onByDefault, and no other: Spot names none itself", async () => {
+    const ships = join(root, "own-shipped");
+    for (const [id, on] of [
+      ["alpha", true],
+      ["beta", false],
+      ["gamma", undefined],
+    ] as const) {
+      mkdirSync(join(ships, id), { recursive: true });
+      const manifest = {
+        id,
+        name: id,
+        version: "1.0.0",
+        ...(on === undefined ? {} : { onByDefault: on }),
+      };
+      writeFileSync(join(ships, id, "spot-extension.json"), JSON.stringify(manifest));
+    }
+    const desk = await newDesk({ startWith: undefined, shipped: ships });
+    expect((await list(desk)).map(brief)).toEqual([
+      "alpha:installed",
+      "beta:available",
+      "gamma:available",
+    ]);
+    expect((await get<Settings>(desk, "/api/settings")).extensions).toEqual([
+      { id: "alpha", enabled: true },
+    ]);
+    // The repository's own: GitHub says it of itself, Tally does not.
+    const github = JSON.parse(readFileSync(join(SHIPPED, "github", "spot-extension.json"), "utf8"));
+    const tally = JSON.parse(readFileSync(join(SHIPPED, "tally", "spot-extension.json"), "utf8"));
+    expect([github.onByDefault, tally.onByDefault]).toEqual([true, undefined]);
+  });
+
   it("starts with none of those Spot does not ship in its folder", async () => {
     const empty = join(root, "nothing-shipped");
     mkdirSync(empty);

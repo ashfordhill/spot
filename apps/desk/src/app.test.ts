@@ -8,7 +8,6 @@ import { buildHub } from "@spot/hub";
 import type { FastifyInstance } from "fastify";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { buildDesk, type DeskOptions } from "./app.ts";
-import { FIRST_EXTENSIONS } from "./extensions/first.ts";
 import { readEvents } from "./hub-client.ts";
 
 const INVITE = "spot-test-invite";
@@ -490,7 +489,7 @@ describe("settings", () => {
   it("starts with the defaults, keeps a good patch and refuses unknown keys and missing folders", async () => {
     const home = join(root, "settings-home");
     // A new desk, as it starts (unit S40): GitHub installed and on, nothing else.
-    const desk = await newDesk({ home, startWith: FIRST_EXTENSIONS });
+    const desk = await newDesk({ home, startWith: undefined });
     const defaults = {
       agent: "claude-code",
       model: null,
