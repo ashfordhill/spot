@@ -260,6 +260,39 @@ describe("a run", () => {
     );
   });
 
+  it("titles a file's chip with what it opens, never the file's id (S29's review)", () => {
+    show({
+      state: "done",
+      proofs: [{ kind: "file", value: "2b7d92e0-file", ok: true, name: "p95-by-hour.csv" }],
+    });
+    act(() =>
+      useDesk.setState({
+        tasks: { "t-run": { ...theTask(), done: { text: "A file.", proofs: ["file"] } } },
+      }),
+    );
+    const chip = document.querySelector(".side .proofrow a.chip");
+    expect(chip?.textContent).toBe("p95-by-hour.csv");
+    expect(chip?.getAttribute("title")).toBe("Open p95-by-hour.csv");
+  });
+
+  it("keeps an artifact that was checked 'met' after its extension is switched off: dim, but met (S29's review)", () => {
+    show({
+      state: "done",
+      proofs: [
+        {
+          kind: "github:pr-merged",
+          value: "https://github.com/shop/shop-web/pull/41",
+          ok: true,
+          label: "Pull request · merged",
+        },
+        { kind: "link", value: "https://example.test/notes", ok: true },
+      ],
+    });
+    const rows = [...document.querySelectorAll(".side .proofrow")];
+    expect(rows[0]?.querySelector(".chip")?.className).toContain("unknown");
+    expect(rows.map((row) => row.lastElementChild?.textContent)).toEqual(["met", "met"]);
+  });
+
   it("shows the prompt that was run, the summary when done, and hides the field", () => {
     show({ state: "done", summary: "The clock is fixed in the test." });
     expect(screen.getByText("It fails one run in ten. Look at the clock.")).toBeTruthy();

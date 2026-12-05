@@ -735,6 +735,14 @@ svg.i {
   gap: 8px;
   min-width: 0;
 }
+/* A line of text handed back ("Email · sent to the vendor's support desk") has the room the box
+   gives it before it is cut; its title holds all its words (S29's review). */
+.proof-email .chip {
+  min-width: 0;
+}
+.proof-email .chip span {
+  max-width: min(360px, 52vw);
+}
 
 /* ── faces, and a face with its name ────────────────────────────────────────── */
 

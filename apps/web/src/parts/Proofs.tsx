@@ -95,6 +95,18 @@ export function proofWords(proof: Proof, chip: KindChip): string {
 }
 
 /**
+ * A chip's title, so its words can be read whole however short the chip (S29's review): a file
+ * says it opens ("Open checkout-p95.csv"), never its id; a link its address; a line of text all
+ * its words ("Email · sent to the vendor's support desk").
+ */
+export function proofTitle(proof: Proof, chip: KindChip): string {
+  const ask = askFor(proof, chip);
+  if (ask === "file") return `Open ${proof.name ?? "the file"}`;
+  if (ask === "text") return proofWords(proof, chip);
+  return proof.value;
+}
+
+/**
  * A kind's icon: its SVG, drawn in the colour of the words around it; the puzzle piece for a kind
  * this desk does not have, or one without an icon.
  */
@@ -352,6 +364,12 @@ export function ArtifactPicker({ kinds, labels, onChange }: PickerProps) {
               </Chip>
             );
           })}
+          {/* A kind of an extension Spot ships: one press installs it, here too (S29's review:
+              my own Spot's box and the revise box draw this picker, not the read row). */}
+          {line.from === "" &&
+            toInstall(line.chips, extensions).map((extension) => (
+              <InstallButton key={extension.id} extension={extension} />
+            ))}
         </span>
       ))}
     </div>
@@ -402,12 +420,14 @@ export function ProofLink({ proof }: { proof: Proof }) {
       href={href}
       target="_blank"
       rel="noopener noreferrer"
-      title={proof.ask === "file" && proof.name ? `Open ${proof.name}` : proof.value}
+      title={proofTitle(proof, chip)}
     >
       {inside}
     </a>
   ) : (
-    <Chip tone={tone}>{inside}</Chip>
+    <Chip tone={tone} title={proof.value ? proofTitle(proof, chip) : undefined}>
+      {inside}
+    </Chip>
   );
   if (checkedProof(proof)) return shown;
   return (

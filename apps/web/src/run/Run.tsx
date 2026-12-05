@@ -50,6 +50,7 @@ import {
   ProofInside,
   proofHref,
   proofRows,
+  proofTitle,
   proofWords,
   Requested,
   toInstall,
@@ -264,12 +265,15 @@ function Refused({
 function ProofRow({ proof }: { proof: Proof }) {
   const chip = useChip(proof.kind, proof.label);
   const href = proof.ok ? proofHref(proof, chip) : null;
-  const state =
-    !chip.known || (proof.ok && !checkedProof(proof))
-      ? "not checked"
-      : proof.ok
-        ? "met"
-        : "missing";
+  // What was checked stays so: a kind whose extension was switched off since is still "met" (S29's
+  // review); one nobody can check now, and not held, is "not checked".
+  const state = proof.ok
+    ? checkedProof(proof)
+      ? "met"
+      : "not checked"
+    : chip.known
+      ? "missing"
+      : "not checked";
   const tone = !chip.known ? "unknown" : proof.ok ? "mint" : "yellow";
   const inside = <ProofInside chip={chip} words={proofWords(proof, chip)} />;
   return (
@@ -280,12 +284,15 @@ function ProofRow({ proof }: { proof: Proof }) {
           href={href}
           target="_blank"
           rel="noopener noreferrer"
-          title={proof.value}
+          title={proofTitle(proof, chip)}
         >
           {inside}
         </a>
       ) : (
-        <span className={`chip ${tone}`} title={chip.known ? undefined : UNKNOWN_KIND}>
+        <span
+          className={`chip ${tone}`}
+          title={!chip.known ? UNKNOWN_KIND : proof.value ? proofTitle(proof, chip) : undefined}
+        >
           {inside}
         </span>
       )}

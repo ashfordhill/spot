@@ -501,6 +501,28 @@ describe("the task box: a kind this desk does not have (unit S27)", () => {
     expect(within(requested()).queryByRole("button", { name: /^Install/ })).toBeNull();
   });
 
+  it("in my own Spot's box, where the Definition of Done is written, the line of kinds it does not have ends with 'Install GitHub' too (S29's review)", async () => {
+    useDesk.setState({ extensions: [github()] });
+    const calls = fakeDesk({
+      "GET /api/settings": settings,
+      "GET /api/agents": agents,
+      "POST /api/extensions": github({ installed: true, enabled: true }),
+    });
+    const mine = { ...asking(), from: ash.id, to: ash.id };
+    render(<TaskBox use="receive" task={mine} onClose={() => {}} />);
+    const picker = screen.getByRole("group", { name: "Requested artifact" });
+    const line = picker.querySelector(".unknown-line") as HTMLElement;
+    expect(line.textContent).toContain("Pull request · merged");
+    const install = within(line).getByRole("button", { name: "Install GitHub" });
+    expect(line.lastElementChild).toBe(install);
+    fireEvent.click(install);
+    await waitFor(() =>
+      expect(calls.filter((call) => call.path === "/api/extensions")).toEqual([
+        { method: "POST", path: "/api/extensions", body: { id: "github" } },
+      ]),
+    );
+  });
+
   it("offers no Install for an extension already installed (switched off, say)", () => {
     useDesk.setState({ extensions: [github({ installed: true, enabled: false })] });
     fakeDesk({ "GET /api/settings": settings, "GET /api/agents": agents });

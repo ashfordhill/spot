@@ -421,6 +421,8 @@ describe("a run waiting for an artifact (unit S22)", () => {
     const row = document.querySelector(".side .proofrow") as HTMLElement;
     expect(row.querySelector(".chip")?.textContent).toBe("Email · sent to Dana | Outage");
     expect(row.querySelector(".chip")?.className).toBe("chip mint");
+    // Its words whole in its title, however short the chip (S29's review).
+    expect(row.querySelector(".chip")?.getAttribute("title")).toBe("Email · sent to Dana | Outage");
     expect(row.querySelector("a")).toBeNull();
     expect(row.lastElementChild?.textContent).toBe("not checked");
     expect(row.lastElementChild?.className).toBe("not-checked");
