@@ -17,6 +17,8 @@ import {
   HubDoneByHandBody,
   handedBackIds,
   JoinBody,
+  MetricsQuery,
+  measure,
   moveRefusal,
   NoteBody,
   ownTask,
@@ -425,6 +427,16 @@ export async function buildHub(options: HubOptions): Promise<FastifyInstance> {
       throw new HttpError(422, `What was handed back does not hold${why}`);
     }
     return save(apply(task, me, "done-by-hand", { summary: body.summary, artifact }, request.now));
+  });
+
+  // ── Prompt metrics (unit S35) ─────────────────────────────────────────────
+
+  // For a period, every person's numbers, and the asker's own most used words; nobody is given
+  // another's words, and no prompt or other text is in the answer. Everyone on the hub may read
+  // everyone's numbers, their own included (the owner: "everyone can see everyone for now").
+  app.get("/metrics", async (request) => {
+    const { period } = parse(MetricsQuery, request.query ?? {});
+    return measure(store.allTasks(), store.people(), request.me.id, period, request.now);
   });
 
   // ── files ─────────────────────────────────────────────────────────────────

@@ -4,9 +4,11 @@ import {
   type HubDoneByHandBody,
   type JoinBody,
   type JoinResult,
+  Metrics,
   type NoteBody,
   type PassBody,
   type PatchMeBody,
+  type Period,
   Person,
   type ProgressBody,
   Receipt,
@@ -76,6 +78,9 @@ export class HubClient {
   returnWork = (id: string, body: ReturnBody) => this.move(id, "return", body);
   note = (id: string, body: NoteBody) =>
     this.call<Task>("PUT", `/tasks/${encodeURIComponent(id)}/note`, body);
+  /** Prompt metrics for a period (unit S35): everyone's numbers, and my own words. */
+  metrics = async (period: Period): Promise<Metrics> =>
+    Metrics.parse(await this.call<unknown>("GET", `/metrics?period=${period}`));
   /** The receipt as data, read as it is now (unit S30: one kept with follow-ups and turns, without). */
   receipt = async (id: string): Promise<Receipt> =>
     Receipt.parse(await this.call<unknown>("GET", `/tasks/${encodeURIComponent(id)}/receipt`));

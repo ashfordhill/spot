@@ -18,6 +18,7 @@ import {
   ExtensionPatchBody,
   type ExtensionSetting,
   kindLabel,
+  MetricsQuery,
   NoteBody,
   newCount,
   PassBody,
@@ -488,6 +489,13 @@ export async function buildDesk(options: DeskOptions): Promise<FastifyInstance> 
       if (box === "inbox") return mirror.inbox(me);
       if (box === "sent") return mirror.sent(me);
       throw new HttpError(400, "box is inbox or sent.");
+    });
+
+    // Prompt metrics (unit S35): the hub counts, since it holds every Spot between its people; the
+    // desk knows only its own and passes the question on.
+    joined.get("/api/metrics", async (request) => {
+      const { period } = parse(MetricsQuery, request.query ?? {});
+      return hub().metrics(period);
     });
 
     joined.get<WithId>("/api/tasks/:id", async (request) => {

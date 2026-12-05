@@ -169,6 +169,11 @@ export class Store {
       .map(toTask);
   }
 
+  /** Every task on the hub, for the counts of Prompt metrics (unit S35). */
+  allTasks(): Task[] {
+    return this.db.prepare("SELECT body FROM tasks ORDER BY rowid").all().map(toTask);
+  }
+
   // ── files ─────────────────────────────────────────────────────────────────
 
   filePath(id: string): string {

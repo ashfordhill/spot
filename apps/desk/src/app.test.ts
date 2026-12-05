@@ -1041,3 +1041,53 @@ describe("reading server-sent events", () => {
     ]);
   });
 });
+
+describe("prompt metrics (unit S35)", () => {
+  type Answer = {
+    period: string;
+    me: string;
+    people: { id: string; name: string; sent: number; done: number }[];
+    words: { text: string; count: number }[];
+  };
+  const metrics = async (who: Who, query = "") => {
+    const res = await call(who.desk, "GET", `/api/metrics${query}`);
+    expect(res.statusCode, res.body).toBe(200);
+    return res.json<Answer>();
+  };
+
+  it("passes the question on to the hub, which counts: everyone's numbers, my own words", async () => {
+    const ash = await joined("Ash");
+    const bob = await joined("Bob");
+    for (const word of ["first", "second", "third"]) {
+      await send(bob, ash, { prompt: `Please tidy the ${word} list.` });
+    }
+    const asAsh = await metrics(ash, "?period=7d");
+    expect(asAsh.period).toBe("7d");
+    expect(asAsh.me).toBe(ash.me.id);
+    expect(asAsh.people.map((person) => [person.name, person.sent])).toEqual([
+      ["Ash", 0],
+      ["Bob", 3],
+    ]);
+    // Bob's prompts are Bob's words alone.
+    expect(asAsh.words).toEqual([]);
+    const asBob = await metrics(bob);
+    expect(asBob.period).toBe("30d");
+    // "please tidy" always together: one phrase.
+    expect(asBob.words).toEqual([
+      { text: "list", count: 3 },
+      { text: "please tidy", count: 3 },
+    ]);
+  });
+
+  it("refuses a period it does not know, and answers 502 while the hub is away", async () => {
+    const ash = await joined("Ash");
+    expectError(await call(ash.desk, "GET", "/api/metrics?period=year"), 400);
+    await hub.close();
+    expectError(await call(ash.desk, "GET", "/api/metrics"), 502);
+  });
+
+  it("needs a hub joined", async () => {
+    const desk = await newDesk();
+    expectError(await call(desk, "GET", "/api/metrics"), 409);
+  });
+});
