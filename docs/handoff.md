@@ -3397,3 +3397,105 @@ just being a plain arrow there."
 - "The -> arrow" is read as the plain arrow between the first two faces of a forwarded Spot's
   way, on In's Forwarded and on Out's; the Forwarded mark after the second face stays.
 - One form of time everywhere (S16's rule) is kept: the new form is `when`'s, not In's alone.
+
+## 2026-12-05 · S29: reply, resolve and mention on GitHub's page; then a review by use of S26, S27, S30 to S36 and S28
+
+**What changed: the GitHub extension answers in place.**
+- An open conversation has a field at its foot and Send (`extensions/github/view/reply.js`). In a
+  review thread the hint is "Reply in this thread" and it sends
+  `addPullRequestReviewThreadReply`; on a pull request's or an issue's own comments the hint is
+  "Comment on this pull request" (or "issue") and it sends `addComment`. What is typed goes as
+  written. The comment GitHub made shows at once and the item counts as seen; while it is sent the
+  field and Send are off; a failure keeps the words and says GitHub's reason in one line. Where
+  GitHub says no (`viewerCanReply` false, a locked conversation) the field is off and one dim line
+  says why (`replyRefusal` in `feed.js`).
+- Resolve (`resolveReviewThread`) only on a review thread with `viewerCanResolve`, titled
+  "Resolves the thread on GitHub"; the thread leaves the feed and the count falls. Done keeps its
+  tick and its title "Done: put away here. Nothing changes on GitHub."
+- `@` in the field, or the "@" button beside it, opens a list under the caret of the people the
+  repository's `mentionableUsers(query, first: 8)` gives; it waits 250 ms after the last key
+  (`WAIT_MS`), is picked by mouse or arrows and Enter, closes on Escape, and shows nothing when
+  GitHub does not answer.
+- Routes: `POST api/items/:id/reply`, `POST api/items/:id/resolve`, `GET api/mentionable`
+  (`main.js`); GitHub's refusals answer 422, its limit 429, no answer 502, each with GitHub's own
+  words. Bodies over 65 536 characters are refused before they are sent.
+- The made-up GitHub takes the three writes, changes its content as GitHub would, lists the demo's
+  people, refuses billing#22 (locked), and keeps what it was sent in `made-up-sent.json` in the
+  extension's data folder (played again when the desk starts); a file `made-up-away` there makes it
+  not answer, so "GitHub did not answer" can be seen.
+- `tooling/no-network.js` (a setup file for the extensions' and the desk's unit tests) makes any
+  `fetch` to an address that is not 127.0.0.1 fail the test; `extensions/github/no-network.test.js`
+  checks the guard and that the real source is never reached.
+- A review thread's row names its file ("· cache.ts", titled "A review thread on
+  src/catalog/cache.ts"), so it is not taken for its pull request's own comments.
+- design/mockup.html screen 74: an open review thread with the field, the mention list under the
+  caret, Resolve and Done, both themes; screens 68, 69 and 74 show the file in a thread's row.
+- Docs: `extensions/github/README.md` ("Replying, resolving, mentioning": what each button does on
+  GitHub and what only here), docs/extensions.md (the routes, status codes, the made-up record and
+  `made-up-away`, the no-network guard), docs/guide.md, docs/plan/design.md sections 9 and 12.
+- Visual record: s29-reply-mention (dark and light), after-reply, after-resolve, and one picture
+  for each fix that can be seen.
+
+**What the review found and fixed** (each with a test):
+- An extension route's own 5xx (GitHub's 502 "did not answer") reached the page as "Something went
+  wrong on the desk.": the desk now answers any error with a status of 400 to 599 with its status
+  and words; one without a status stays the desk's 500 (`apps/desk/src/app.ts`, test in
+  extensions.test.ts).
+- A review thread's row looked like its pull request's own comments: the file's name is on the row
+  (github.test.js, e2e).
+- Connect GitHub said the comments were only read: it now says they are read and answered here.
+- "proof" and "result" where a person reads "artifact": the error for an artifact asked twice, the
+  handbook's run and Artifacts routes, docs/rules.md's review (kinds.test.ts).
+- My own Spot's box had no "Install GitHub" for a kind not installed; another's did. Both do now
+  (TaskBox.test.tsx).
+- A chip's title was a file's id (`file:…`) or nothing: it now says what it opens ("Open
+  health.md") or all its words (an email's whole "sent to … | subject"); a chip with no label kept
+  no title at all (`Chip.tsx`) (Run.test.tsx, review.test.tsx, picker.test.tsx).
+- An artifact checked "met" before its extension was switched off showed "not checked": a check
+  made stays met (Run.test.tsx).
+- A folder added by a path that is not whole was refused with the loader's inner words: it now
+  says "Give the folder's whole path, from the top: <path> is not one." (extensions.test.ts).
+- An extension's long description was cut in Settings with no way to read it: its title holds it
+  (Settings.test.tsx).
+- docs/rules.md said nothing of a withdrawn Spot I had sent back: the record stays while its
+  sender has it in the bin.
+- The handbook (written against by a throwaway extension in /tmp, not committed): `main` outside
+  the repository needs a package.json with `"type": "module"`; an extension not installed shows
+  the puzzle piece; a route's 5xx keeps its words.
+- On Out's row of faces at 420, a face pressed by the mouse slid the row as it took the focus and
+  the press landed on the next face: only the keyboard's focus slides the row now
+  (whose.test.tsx).
+- At 1100 a run's title kept eight letters beside its chips, and a forwarded card's title broke
+  "Transl / ate": under 1280 a run's chips take a line of their own, and a card's way goes under
+  its title when the lane is narrow (window.spec.ts at each size).
+
+**What the review found and left** is in docs/follow-ups.md, 150 to 158: no edit, delete,
+reactions, preview or unresolve; finishing by hand with an address that is not the kind asked
+for; an extension's page and files while it is off; an available extension's own icon; how to
+style a page, and smaller gaps in the handbook; removing an extension in one press; the remove
+question's two trash icons; what was kept as it is (the empty bin's title, the email bar, what
+no-task.test reads, the guard's reach); the most used words, the cloud at 420, Artifacts' names at
+1100, and what was not reached by hand.
+
+**What I decided.**
+- A sent comment is shown from the mutation's answer at once and the item marked seen; the next
+  look at the feed takes GitHub's own copy.
+- The made-up GitHub keeps what it was sent in a file so that the e2e tests (other processes) can
+  read it, and a desk started again finds its replies still there.
+- An extension's 5xx keeps its words: the handbook already said so, and GitHub's reason is what the
+  person needs.
+- The run's head and the forwarded card change only under 1280; at 1440 nothing moves.
+
+**How it was checked.** `pnpm check`: lint, types and 1447 unit tests pass. `pnpm test:e2e`: 80
+pass (the GitHub spec's reply, comment, resolve and Done, Priya by mouse, the locked conversation;
+the window spec at each size). `pnpm --filter @spot/web build` passes. By mouse on my own demo
+(`pnpm demo --fake --ports 4530,4531,4532 --home /tmp/spot-s29`) in both themes at 1440x900,
+1100x700 and 420x800, with review agents going through S26 to S36 and S28 by hand, each
+finding checked again by me before it was fixed or put in the follow-ups. Nothing was written to
+the real GitHub.
+
+**For the next person.** The made-up GitHub's record is `made-up-sent.json` in
+`<SPOT_HOME>/extension-data/github/`; touch `made-up-away` there to see GitHub not answering. The
+no-network guard covers the unit tests' own processes; the e2e desks are kept from GitHub by
+`SPOT_FAKE_AGENT=1`. S37, S38 and S39 are queued by the owner and change In's rows, chips, times
+and Artifacts: follow-up 158's Artifacts line may go with them.

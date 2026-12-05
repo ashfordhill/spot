@@ -1126,3 +1126,94 @@ A task sent back, revised and started again counts as changed if its last start 
 is not the prompt as last sent. An earlier start with a changed prompt does not count. The hub
 counts every task on each request (`store.allTasks()`); a hub with many thousands of tasks would
 want the numbers kept as tasks change.
+
+
+## 150. GitHub: no editing, deleting, reactions, preview or unresolving (unit S29)
+
+The foot of an open conversation sends a reply or a new comment and resolves a review thread;
+nothing more. Editing or deleting one's own comment, reactions, a preview of GitHub's markup and
+"Unresolve" (`unresolveReviewThread`, `viewerCanUnresolve`) are not built: the owner asked for
+reply, resolve and @, and a resolved thread leaves the feed, so there is nothing to unresolve from.
+
+## 151. Finished by hand with an address that is not the kind asked for (unit S29's review)
+
+A Spot asking for "Pull request · merged", finished by hand with the address of a pull request
+that is still open, is done: the address does not hold as a merged pull request, so it is taken
+as the next kind of that form that holds, a Link (docs/rules.md, "What is given by hand"), and
+finishing by hand is refused only when it holds for none. The Spot's box shows the requested chip
+and the Link handed back, and nothing says the merged pull request was not given. Whether
+finishing by hand should be refused, or say so, when a kind asked for does not hold, is the
+owner's to say; Accept on a run already takes a kind that does not hold "so".
+
+## 152. An extension's page while it is off; its files still served (unit S29's review)
+
+`#/extension/<id>` for an extension switched off shows an empty page with no words; the menu has
+no item for it then, so only an old link or a bookmark leads there. The desk also still serves
+the extension's files (`/extensions/<id>/...`) while it is off, though its routes are gone. Both
+want a decision: a line "<name> is switched off" with a way to Settings, and whether the files
+should stop.
+
+## 153. An available extension's own icon (unit S29's review)
+
+Under Settings, Available, GitHub and Tally show the puzzle piece until they are installed:
+nothing of an extension that is not installed is served (S27), so its icon cannot be. The handbook
+now says so. Showing their own icons would want a route that serves a shipped extension's icon
+alone before it is installed.
+
+## 154. The handbook does not say how to style a page (unit S29's review)
+
+A page loads `/spot-tokens.css`, but the handbook names only a few tokens (`--card`, `--text`,
+`--line-dim`, the rail's) and the classes `.sticker`, `.well` and `.press` without what they do. A
+reviewer who wrote an extension from the handbook alone got a page that looked nothing like Spot:
+`--desk`, `--text-dim`, `--font-title` and `--font-body` were not named, `.press` left a grey
+browser button and `.well` a box without padding. A short section listing the tokens a page may
+use (a table drawn from `design/tokens.css`) and what each class gives would close it. Smaller gaps
+the same reviewer found: `spot.api` cannot call the extension's own routes (404), `spot.tokens` is
+a whole address, a folder that cannot be read is named after the folder, and the artifact row puts
+the kind's `hint` before the value ("Throwaway · the word · …") where the handbook says the hint
+labels the field.
+
+## 155. Removing an extension is one press, with no way back but adding it again (unit S29's review)
+
+✕ removes an extension at once. One Spot ships goes back under Available, its data kept (GitHub
+comes back still connected); one added from a folder is forgotten, and its path must be typed
+again. It is not a bin, so "Bins give back" does not ask for a Restore, but a confirmation or an
+"Add it back" for a folder would be kind.
+
+## 156. The remove question's two buttons share the trash icon (unit S29's review)
+
+"Remove this Spot?" offers "Keep it" and "Remove it", both drawn with the trash can, told apart by
+their titles. The mock draws them so (design/mockup.html, screen 47); a different icon for
+"Keep it" is the owner's choice.
+
+## 157. Kept as they are, after the review (unit S29's review)
+
+- The empty bin's title reads "The bin: 0 withdrawn Spots" (Out) or "0 removed Spots" (In): S30's
+  tests ask for it, and it says what it is.
+- An email handed back reads "Email · sent to <who> | <subject>", the bar the agent wrote
+  (`EMAIL: <who> | <subject>`) shown as it is: S26 and S27's tests ask for it. Its chip now has
+  all its words in its title and more room in a Spot's box.
+- `packages/core/src/no-task.test.ts` reads neither `docs/extensions.md` nor `design/mockup.html`,
+  and looks for "task" alone; a sweep by hand found "proof" in one error and two sentences of the
+  handbook (fixed). A test for the other old words ("proof", "plugin", "Paused") would keep them
+  out.
+- The no-network guard (`tooling/no-network.js`) runs in the unit tests' own processes. The e2e
+  desks are processes of their own, kept from GitHub by `SPOT_FAKE_AGENT=1`, which
+  `extensions/github/no-network.test.js` checks reaches nothing.
+
+## 158. Prompt metrics and Artifacts: what the review saw and left (unit S29's review)
+
+- The most used words hold the halves of folder names: a hyphen does not leave a run of characters
+  out (only a digit, a slash, an underscore, an at sign or a dot does), so `shop-web` and
+  `feed-service` count as "shop", "web", "feed" and "service" when three prompts name them. They
+  are that person's own words and no other's, so nothing leaks; whether a hyphenated name should
+  count is the owner's to say, as is the list of left-out words (`LEFT_OUT` in
+  `packages/core/src/words.ts`), which keeps "which", "each", "every" and "no" on purpose: S35 left
+  out only the articles, pronouns, "be", "have", "do", the commonest prepositions, "and" and "or".
+- At 420 wide the cloud is taller than wide (about 1.4 to 1.8 times), where its stretch asks for
+  1.1: with few words on a narrow screen there is not room for an oval.
+- On Artifacts at 1100 wide a file's short name is cut ("health.m…") while the "Made by" column has
+  room; the whole name is in the chip's title. S37 changes this screen.
+- Not reached by hand in the review, though tests cover them: a lane of Out falling back to "All"
+  when its person's last card leaves (S34's tests), a Dashboard icon starting and stopping without
+  a reload, and Prompt metrics' line for a period with nothing in it.
