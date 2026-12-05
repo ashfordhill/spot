@@ -81,8 +81,10 @@ unfinished work. Do not change, stage or commit either.
   changes", which opens a field; what is typed goes to the agent in the same session and the run
   is running again. "Accept" lets happen what would have happened at the run's end: the task is
   done, or goes to its sender's review.
-- Until then the sender sees the task in Sent's "Waiting", with the line "<Name> is looking at
-  what the agent made."
+- Until then the sender sees the task in Sent's "Waiting" with the Review tile in place of the
+  hourglass (the owner, on seeing the mock: "it should say 'Priya is reviewing her agent' and
+  use the review icon") and the line "<Name> is reviewing their agent." ("their", for everyone:
+  Spot does not know anyone's pronouns.)
 - It does not count in the Inbox's count and is not in the Inbox: the owner put it on the
   Dashboard. The lane's head shows how many it holds, as every lane does.
 - This is a new state of a run. Name it in @spot/core as the others are named, and carry it
@@ -131,7 +133,8 @@ unfinished work. Do not change, stage or commit either.
 --- 6. Tests and records ---
 
 - Unit tests: the Inbox's columns, their order and names; Sent's three lanes, a running task in
-  "Waiting" with its tile and clock, each kind of forwarded task in "Forwarded" and nowhere
+  "Waiting" with its tile and clock, a task its receiver is reviewing with the Review tile and
+  its line, each kind of forwarded task in "Forwarded" and nowhere
   else, the pass on its card (once and twice passed on), a forwarded task done; "Needs review":
   when a run stops there and when it does not (each kind of artifact, by hand), accept, ask for
   changes and running again, the sender's line, a closed desk catching up, the count left alone;
