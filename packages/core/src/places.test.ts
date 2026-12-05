@@ -26,7 +26,7 @@ import {
   wayWords,
 } from "./places.ts";
 import { type Handled, noUsage, type Run, RunState, type Task, TaskStatus } from "./schemas.ts";
-import { newCount, todo, todoItems } from "./todo.ts";
+import { NEEDS_ACTION, newCount, newGroups, todo, todoItems } from "./todo.ts";
 
 /*
  * One place for each task (unit S26; the table of unit S31): the table of the brief, line by line,
@@ -259,11 +259,12 @@ describe("one place for each task: a task that was sent to me (unit S31)", () =>
     ]);
   });
 
-  it("my agent is done and made a file: Dashboard, Needs action, the Review tile", () => {
+  it("my agent is done and made a file: Dashboard, Needs action, the Review tile, and nowhere else (not In's Review, unit S39)", () => {
     const mine = task({ status: "running", review: true });
     const file = { kind: "file", value: "f-1", ok: true, ask: "file" as const, name: "a.md" };
     const runs = [run(mine, { state: "needs-look", proofs: [file] })];
     expect(where(mine, { runs })).toEqual(["dashboard/Needs action"]);
+    expect(todo({ me: ME, tasks: [mine], runs }).review).toEqual([]);
     expect(card(mine, { runs })).toEqual({
       lane: "Needs action",
       tile: "review",
@@ -369,11 +370,16 @@ describe("one place for each task: a task that I sent (unit S31)", () => {
     expect(where(sent({ to: CLEO, via: [BOB], status: "done" }))).toEqual(["sent/Done"]);
   });
 
-  it("handed back for my sign-off: In, To review", () => {
-    expect(where(sent({ status: "in-review", review: true }))).toEqual(["inbox/To review"]);
+  it('handed back for my sign-off: In, Review (unit S39; under New, "To review", before), and nowhere else', () => {
+    expect(where(sent({ status: "in-review", review: true }))).toEqual(["inbox/Review"]);
     expect(where(sent({ status: "in-review", review: true, via: [BOB], to: CLEO }))).toEqual([
-      "inbox/To review",
+      "inbox/Review",
     ]);
+    // Not in New, not on the Dashboard's Needs action: it waits for my sign-off, not for my agent.
+    const one = sent({ status: "in-review", review: true });
+    const set = todo({ me: ME, tasks: [one], runs: [] });
+    expect(newGroups(set)).toEqual([]);
+    expect([set.review.map((item) => item.task.id), set.action]).toEqual([[one.id], []]);
   });
 
   it("sent back to me: In, Sent back to you", () => {
@@ -533,6 +539,23 @@ describe("no task is on two screens (unit S26, S31)", () => {
             expect([status, needs, theirs.length <= 1]).toEqual([status, needs, true]);
           }
         }
+      }
+    }
+  });
+
+  it("keeps the Dashboard's Needs action to my own agent's work: nothing there waits for someone else (unit S39)", () => {
+    for (const status of TaskStatus.options) {
+      for (const state of NEEDS_ACTION) {
+        // A Spot I sent waits for its receiver, or for my sign-off: never in my Needs action, even
+        // with a run of mine on it (one of my own I ran and then passed on, say).
+        const sentOne = task({ from: ME, to: BOB, status, review: true });
+        const mine = todo({ me: ME, tasks: [sentOne], runs: [run(sentOne, { state })] });
+        expect([status, state, mine.action]).toEqual([status, state, []]);
+        // A Spot sent to me is there only while my own run of it waits for me.
+        const toMe = task({ status, review: true });
+        const action = todo({ me: ME, tasks: [toMe], runs: [run(toMe, { state })] }).action;
+        const withMe = ["running", "failed", "stopped"].includes(status);
+        expect([status, state, action.length]).toEqual([status, state, withMe ? 1 : 0]);
       }
     }
   });

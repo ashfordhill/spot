@@ -1,6 +1,7 @@
 import type { FileRef, Task } from "@spot/core";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { Create } from "../create/Create.tsx";
 import { useDesk } from "../store.ts";
 import { goodLink, goodText, TaskBox } from "../taskbox/TaskBox.tsx";
 import { GITHUB_LABELS, withGithubKinds } from "../test/github.ts";
@@ -60,7 +61,7 @@ describe("the inbox without the quick line (unit S30)", () => {
     expect(row.querySelector(".who .name")?.textContent).toBe("You");
     // No tile on the row (unit S38): the group's head says it.
     expect(row.querySelector(".state")).toBeNull();
-    expect(screen.queryByRole("region", { name: "To review" })).toBeNull();
+    expect(within(screen.getByRole("region", { name: "Review" })).queryByRole("button")).toBeNull();
   });
 
   it("adds nothing when several lines are pasted on it", () => {
@@ -397,13 +398,15 @@ describe("done by hand (unit S19)", () => {
   });
 });
 
-describe("a task for myself in the new-task box (unit S19)", () => {
-  beforeEach(() => resetDesk(ash));
+describe("a task for myself on the Create page (unit S19; unit S39, a box before)", () => {
+  beforeEach(() => {
+    resetDesk(ash);
+    window.location.hash = "#/create";
+  });
 
-  it("needs no Definition of Done when I choose myself; the send button is as before", async () => {
+  it("needs no Definition of Done when I choose myself; Send is as before; after it, my own In", async () => {
     const calls = fakeDesk({ "POST /api/tasks": mine({ title: "Water the plants" }) });
-    const onClose = vi.fn();
-    render(<TaskBox use="compose" onClose={onClose} />);
+    render(<Create />);
     type("Title", "Water the plants");
     fireEvent.click(screen.getByRole("radio", { name: "Bob" }));
     expect(button("Send").disabled).toBe(true);
@@ -412,20 +415,20 @@ describe("a task for myself in the new-task box (unit S19)", () => {
     fireEvent.click(screen.getByRole("radio", { name: "You" }));
     expect(screen.getByText("optional for yourself")).toBeTruthy();
     expect(button("Send").disabled).toBe(false);
+    // A task for myself is not reviewed (unit S22): the switch stays, off and fixed (unit S30).
+    const review = screen.getByRole("switch", { name: "Review before done" }) as HTMLButtonElement;
+    expect(review.getAttribute("aria-checked")).toBe("false");
+    expect(review.disabled).toBe(true);
+    expect(screen.getByText("Not for a Spot to yourself.")).toBeTruthy();
     fireEvent.click(button("Send"));
-    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    await waitFor(() => expect(window.location.hash).toBe("#/inbox"));
     expect(calls[0]?.body).toEqual({
       to: ash.id,
       title: "Water the plants",
       prompt: "",
       done: { text: "", proofs: [] },
       fileIds: [],
-      // A task for myself is not reviewed (unit S22): the switch stays, off and fixed (unit S30).
       review: false,
     });
-    const review = screen.getByRole("switch", { name: "Review before done" }) as HTMLButtonElement;
-    expect(review.getAttribute("aria-checked")).toBe("false");
-    expect(review.disabled).toBe(true);
-    expect(screen.getByText("Not for a Spot to yourself.")).toBeTruthy();
   });
 });

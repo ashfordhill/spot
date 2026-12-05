@@ -17,10 +17,10 @@ import {
   ExtensionAddBody,
   ExtensionPatchBody,
   type ExtensionSetting,
+  inCount,
   kindLabel,
   MetricsQuery,
   NoteBody,
-  newCount,
   PassBody,
   PatchMeBody,
   PermitBody,
@@ -153,8 +153,8 @@ export async function buildDesk(options: DeskOptions): Promise<FastifyInstance> 
   // ── what the screens are told ─────────────────────────────────────────────
 
   /**
-   * The todo set (unit S21) counted for the menu (unit S31): In's "New", and the Dashboard's
-   * "Needs action". Out holds nothing that needs me.
+   * The todo set (unit S21) counted for the menu (unit S31): In's "New" and "Review" together
+   * (unit S39), and the Dashboard's "Needs action". Out holds nothing that needs me.
    */
   const signalsOf = (me: string): Signals => {
     if (!config) return { inbox: 0, dashboard: 0 };
@@ -165,7 +165,7 @@ export async function buildDesk(options: DeskOptions): Promise<FastifyInstance> 
       handled: store.handled().map((record) => record.taskId),
       complete: mirror.connected,
     });
-    return { inbox: newCount(set), dashboard: actionCount(set) };
+    return { inbox: inCount(set), dashboard: actionCount(set) };
   };
 
   const state = (): DeskState => {

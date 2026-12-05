@@ -1,12 +1,13 @@
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { App, parseRoute } from "./App.tsx";
-import { useDesk } from "./store.ts";
+import { EMPTY_DRAFT, useDesk } from "./store.ts";
 import { FakeEventSource } from "./test-setup.ts";
 import { ash, bob, deskState, extensionInfo, fakeDesk, run, SPOT_KINDS, task } from "./testing.ts";
 
 describe("the routes", () => {
   it("reads the hash routes of the design", () => {
+    expect(parseRoute("#/create")).toEqual({ screen: "create" });
     expect(parseRoute("#/inbox")).toEqual({ screen: "inbox" });
     expect(parseRoute("#/dashboard")).toEqual({ screen: "dashboard" });
     expect(parseRoute("#/sent")).toEqual({ screen: "sent" });
@@ -46,6 +47,8 @@ describe("the app", () => {
       kinds: [],
       outChosen: {},
       period: "30d",
+      draft: EMPTY_DRAFT,
+      filesFolded: [],
     });
     window.location.hash = "";
   });
@@ -159,10 +162,10 @@ describe("the app", () => {
     ]);
   });
 
-  it("has Send a Spot at the head of the menu on every screen: it opens the new-task box over the screen, and no menu item changes (unit S30)", async () => {
+  it("has Create first in the menu on every screen, then the Dashboard, In and Out: a link to the Create page, marked on there (unit S39; the box Send a Spot opened, S30 to S38)", async () => {
     const tally = extensionInfo("tally");
     const shown = run({ id: "r-1", taskId: "t-1", title: "Fix the flaky checkout test" });
-    const calls = fakeDesk({
+    fakeDesk({
       "GET /api/state": deskState(ash, { people: [ash, bob] }),
       "GET /api/extensions": [tally],
       "GET /api/tasks?box=inbox": [],
@@ -180,6 +183,7 @@ describe("the app", () => {
     await waitFor(() => expect(screen.getByRole("link", { name: "Tally" })).toBeTruthy());
 
     const screens = [
+      ["#/create", "Create a Spot"],
       ["#/inbox", "In"],
       ["#/dashboard", "Dashboard"],
       ["#/sent", "Out"],
@@ -190,58 +194,99 @@ describe("the app", () => {
       ["#/extension/tally", "Tally"],
     ] as const;
     const marked = () =>
-      [...document.querySelectorAll(".rail .tile")].map(
-        (tile) =>
-          `${tile.getAttribute("aria-label")}${tile.classList.contains("on") ? " (on)" : ""}`,
-      );
+      [...document.querySelectorAll(".rail .tile")]
+        .filter((tile) => tile.classList.contains("on"))
+        .map((tile) => tile.getAttribute("aria-label"));
     for (const [hash, on] of screens) {
       act(() => {
         window.location.hash = hash;
         window.dispatchEvent(new HashChangeEvent("hashchange"));
       });
-      const send = screen.getByRole("button", { name: "Send a Spot" });
-      // The first thing in the menu, above In: no banner over it (unit S32); the dot with its
-      // sparkle and the word "Spot".
+      const create = screen.getByRole("link", { name: "Create a Spot" });
+      // The first thing in the menu, above the Dashboard: no banner over it (unit S32); the dot
+      // with its sparkle and the word "Create".
       const tiles = [...document.querySelectorAll(".rail .tile")];
       expect(document.querySelector(".rail-brand")).toBeNull();
-      expect(document.querySelector(".rail")?.firstElementChild).toBe(send);
-      expect(tiles[0]).toBe(send);
-      expect(send.textContent).toBe("Spot");
-      expect(send.querySelector("svg.spot-new")).not.toBeNull();
-      expect(tiles[1]?.getAttribute("aria-label")).toBe("In");
-      const before = marked();
-      expect(before).toContain(`${on} (on)`);
-      const page = document.querySelector("main")?.innerHTML;
-
-      fireEvent.click(send);
-      const box = screen.getByRole("dialog", { name: "Send a Spot" });
-      expect(box.className).toContain("compose");
-      expect(within(box).getByRole("heading", { name: "Send a Spot" })).toBeTruthy();
-      // Over the screen, which stays as it was; the menu is as it was.
-      expect(window.location.hash).toBe(hash);
-      expect(marked()).toEqual(before);
-      expect(send.classList.contains("on")).toBe(false);
-      expect(document.querySelector("main")?.innerHTML).toBe(page);
-      fireEvent.keyDown(document, { key: "Escape" });
-      expect(screen.queryByRole("dialog", { name: "Send a Spot" })).toBeNull();
+      expect(document.querySelector(".rail")?.firstElementChild).toBe(create);
+      expect(tiles.slice(0, 4).map((tile) => tile.getAttribute("aria-label"))).toEqual([
+        "Create a Spot",
+        "Dashboard",
+        "In",
+        "Out",
+      ]);
+      expect(create.textContent).toBe("Create");
+      expect(create.getAttribute("href")).toBe("#/create");
+      expect(create.querySelector("svg.spot-new")).not.toBeNull();
+      expect(marked()).toEqual([on]);
     }
 
-    // A task to "You" from it lands in my In.
-    const mine = task({ id: "t-mine", from: ash.id, to: ash.id, title: "Water the plants" });
-    calls.length = 0;
-    fakeDesk({ "POST /api/tasks": mine });
+    // The page itself: its bar, no box over a screen.
     act(() => {
-      window.location.hash = "#/inbox";
+      window.location.hash = "#/create";
       window.dispatchEvent(new HashChangeEvent("hashchange"));
     });
-    fireEvent.click(screen.getByRole("button", { name: "Send a Spot" }));
-    fireEvent.click(screen.getByRole("radio", { name: "You" }));
-    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Water the plants" } });
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Create");
+    expect(screen.getByRole("region", { name: "Create a Spot" })).toBeTruthy();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("keeps what is typed on Create while the app is open; after Send the page is empty and the app is where the Spot went (unit S39)", async () => {
+    fakeDesk({
+      "GET /api/state": deskState(ash, { people: [ash, bob] }),
+      "GET /api/tasks?box=inbox": [],
+      "GET /api/tasks?box=sent": [],
+      "GET /api/tasks": [],
+      "GET /api/runs": [],
+    });
+    window.location.hash = "#/create";
+    render(<App />);
+    act(() => FakeEventSource.last?.onopen?.());
+    const go = (hash: string) =>
+      act(() => {
+        window.location.hash = hash;
+        window.dispatchEvent(new HashChangeEvent("hashchange"));
+      });
+    const title = () => screen.getByLabelText("Title") as HTMLInputElement;
+    await waitFor(() => expect(title()).toBeTruthy());
+
+    // Typed, then away to Out and the Dashboard, then back: as it was left.
+    fireEvent.click(screen.getByRole("radio", { name: "Bob" }));
+    fireEvent.change(title(), { target: { value: "Rotate the keys" } });
+    fireEvent.change(screen.getByLabelText("The Definition of Done"), {
+      target: { value: "Every key is new." },
+    });
+    go("#/sent");
+    expect(screen.queryByLabelText("Title")).toBeNull();
+    go("#/dashboard");
+    go("#/create");
+    expect(title().value).toBe("Rotate the keys");
+    expect(screen.getByRole("radio", { name: "Bob" }).getAttribute("aria-checked")).toBe("true");
+
+    // Sent to Bob: the app goes to Out, where it waits; the page is empty when I come back.
+    const toBob = task({ id: "t-bob", from: ash.id, to: bob.id, title: "Rotate the keys" });
+    fakeDesk({ "POST /api/tasks": toBob });
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(
-      screen.getByRole("button", { name: /Water the plants/ }).closest(".page.inbox"),
-    ).not.toBeNull();
+    await waitFor(() => expect(window.location.hash).toBe("#/sent"));
+    act(() => window.dispatchEvent(new HashChangeEvent("hashchange")));
+    await waitFor(() => expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Out"));
+    expect(screen.getByRole("button", { name: /Rotate the keys/ })).toBeTruthy();
+    go("#/create");
+    expect(title().value).toBe("");
+    expect(screen.getByRole("radio", { name: "Bob" }).getAttribute("aria-checked")).toBe("false");
+
+    // A Spot to "You": it lands in my In, and the app goes there.
+    const mine = task({ id: "t-mine", from: ash.id, to: ash.id, title: "Water the plants" });
+    fakeDesk({ "POST /api/tasks": mine });
+    fireEvent.click(screen.getByRole("radio", { name: "You" }));
+    fireEvent.change(title(), { target: { value: "Water the plants" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    await waitFor(() => expect(window.location.hash).toBe("#/inbox"));
+    act(() => window.dispatchEvent(new HashChangeEvent("hashchange")));
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: /Water the plants/ }).closest(".page.inbox"),
+      ).not.toBeNull(),
+    );
   });
 
   it("opens Artifacts from the menu: the screen at #/artifacts, its item on (unit S31)", async () => {
@@ -294,16 +339,23 @@ describe("the app", () => {
     expect(calls.map((call) => call.path)).toContain("/api/metrics?period=30d");
   });
 
-  it("keeps the menu's head before joining, off: nobody to send to yet (unit S32)", async () => {
+  it("keeps Create in the menu before joining, off: nobody to send to yet, no page (unit S32; unit S39)", async () => {
     fakeDesk({ "GET /api/state": deskState(null) });
     render(<App />);
     act(() => FakeEventSource.last?.onopen?.());
     await waitFor(() => expect(window.location.hash).toBe("#/settings"));
-    const send = screen.getByRole("button", { name: "Send a Spot" }) as HTMLButtonElement;
-    expect(send.textContent).toBe("Spot");
-    expect(send.disabled).toBe(true);
-    fireEvent.click(send);
-    expect(screen.queryByRole("dialog", { name: "Send a Spot" })).toBeNull();
+    const create = screen.getByRole("link", { name: "Create a Spot" });
+    expect(create.textContent).toBe("Create");
+    expect(create.getAttribute("href")).toBeNull();
+    expect(create.getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(create);
+    expect(window.location.hash).toBe("#/settings");
+    // Its address alone does not open it either: there is nobody to send to.
+    act(() => {
+      window.location.hash = "#/create";
+      window.dispatchEvent(new HashChangeEvent("hashchange"));
+    });
+    expect(screen.queryByRole("region", { name: "Create a Spot" })).toBeNull();
   });
 
   it("moves the menu's Dashboard icon while a run of mine is running, as the lane fills and empties, with no reload (unit S32)", async () => {

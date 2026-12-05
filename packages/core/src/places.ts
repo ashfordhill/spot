@@ -5,6 +5,7 @@ import {
   type ActionItem,
   type ActionWhy,
   latestRuns,
+  REVIEW,
   TODO_GROUPS,
   type TodoGroup,
   type TodoItem,
@@ -18,9 +19,10 @@ import {
  * draw what these say, and the demo's examples are checked against them (unit S23), so the two
  * cannot drift apart. A task is on one of the three screens at a time (their code names are still
  * inbox, dashboard and sent):
- *   In         what came to me: "New" (Sent to you, Forwarded to you, Sent back to you, To review:
- *              the todo set's groups, todo.ts), and the records of what I passed on ("Forwarded")
- *              and sent back ("Sent back").
+ *   In         what came to me: "New" (Sent to you, Forwarded to you, Sent back to you: the todo
+ *              set's groups, todo.ts), "Review" (unit S39: what others handed back for my
+ *              sign-off; "To review" under New before), and the records of what I passed on
+ *              ("Forwarded") and sent back ("Sent back").
  *   Dashboard  my own work: Running, Needs action (stopped, failed, waiting for my look), Done
  *              (with "Under review" while its sender signs it off).
  *   Out        what I asked of others: Waiting, Forwarded, Done; and on its bar the bin, the tasks
@@ -43,7 +45,7 @@ export type BadgeKind = "done" | "sent-back" | "forwarded" | "in-review";
  * The state a tile shows (unit S26: one icon for each state, and nothing else; unit S32: each drawn
  * on the orange dot, the task itself, on one plain tile; apps/web/src/parts/StateTile.tsx):
  *   new          the spot coming into the tray    In, Sent to you
- *   review       under the glass                  In, To review; Dashboard, Needs action (my look)
+ *   review       under the glass                  In, Review; Dashboard, Needs action (my look)
  *   sent-back    the round hook back              In, Sent back to you; In, Sent back
  *   stopped      drawn as Failed (unit S31)       Dashboard, Needs action: every kind of stop
  *   failed       the big dot with the ! on it     Dashboard, Needs action: a failed run
@@ -393,8 +395,8 @@ const passedOn = (task: Pick<Task, "via">): boolean => task.via.length > 0;
  *                for).
  *   "Forwarded": its receiver passed it on to someone else (`via` is not empty), not finished.
  *   "Done":      done only, newest first by when each ended.
- * Work that came for my review, and a task sent back to me, need me: they are in In ("To review",
- * "Sent back to you"), not here. A task of my own is never here (unit S19): `sent` holds none; one
+ * Work that came for my review, and a task sent back to me, need me: they are in In ("Review",
+ * unit S39; "Sent back to you"), not here. A task of my own is never here (unit S19): `sent` holds none; one
  * passed on is an ordinary task from me, `via` empty.
  */
 export function sentLanes(sent: Task[]): Lane<Task>[] {
@@ -614,8 +616,8 @@ type PlacesInput = {
 
 /**
  * Where each task is, by its id (unit S31's table): on one of the three screens, or none (a task
- * between others). In holds "New" (the todo set's groups), the records of what I passed on and
- * sent back, and in its bin the tasks of my own I removed ("The bin", unit S36); the Dashboard my
+ * between others). In holds "New" (the todo set's groups), "Review" (unit S39), the records of
+ * what I passed on and sent back, and in its bin the tasks of my own I removed ("The bin", unit S36); the Dashboard my
  * runs and what I did by hand; Out the tasks I sent to someone else (never a task of my own) in
  * its lanes, and those I withdrew in its bin ("The bin", unit S30). The screens draw the same
  * functions this reads, so a test can see that no task is on two.
@@ -643,6 +645,7 @@ export function placesOf({
     for (const item of set[group] as TodoItem[])
       put(item.task.id, { screen: "inbox", where: name });
   }
+  for (const item of set.review) put(item.task.id, { screen: "inbox", where: REVIEW });
   for (const list of recordLists(handled, byId, me)) {
     for (const record of list.items) put(record.taskId, { screen: "inbox", where: list.name });
   }

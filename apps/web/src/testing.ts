@@ -10,7 +10,7 @@ import {
   type TaskResult,
 } from "@spot/core";
 import { vi } from "vitest";
-import { useDesk } from "./store.ts";
+import { EMPTY_DRAFT, useDesk } from "./store.ts";
 
 /* What the unit tests share: people, tasks, a desk state, and a stand-in for the desk's HTTP API. */
 
@@ -122,6 +122,8 @@ export function resetDesk(me: Person | null = ash): void {
     kinds: SPOT_KINDS,
     outChosen: {},
     period: "30d",
+    draft: EMPTY_DRAFT,
+    filesFolded: [],
   });
 }
 

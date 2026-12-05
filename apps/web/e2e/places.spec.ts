@@ -22,9 +22,9 @@ import {
  * Failed's icon, with the chip "Has a question" (unit S38: no tile on a card), counted on the
  * Dashboard, while Bob's Out has it under Waiting, "In progress", and nothing more. Ash answers; it
  * runs again and ends; both see it Done. A task sent with "Review before done" comes back to its
- * sender's In under "To review", is not on Out, and sits in its maker's Done with "Under review"
- * and the sender's face until it is signed off. At 420 wide In's columns stack: New, then
- * Forwarded, then Sent back. The pull request is GitHub's kind: both desks have the extension
+ * sender's In, in its "Review" column (unit S39; "To review" under New before), is not on Out, and
+ * sits in its maker's Done with "Under review" and the sender's face until it is signed off. At 420
+ * wide In's columns stack: New, then Review, then Forwarded, then Sent back. The pull request is GitHub's kind: both desks have the extension
  * installed (unit S27).
  */
 
@@ -128,7 +128,7 @@ test("a task asking for an open pull request and an email goes New, Running, Nee
   await expect(cardOf(region(bob, "Waiting"), title)).toHaveCount(0);
 });
 
-test("a task sent with Review before done is under To review in its sender's In, not on Out, and Under review in its maker's Done until signed off", async () => {
+test("a task sent with Review before done is in its sender's In's Review column, not on Out, and Under review in its maker's Done until signed off", async () => {
   const title = "Rename the cart badge";
   await compose(bob, {
     to: "Ash",
@@ -155,9 +155,10 @@ test("a task sent with Review before done is under To review in its sender's In,
   await expect(chip).toHaveAttribute("aria-label", "Under review by Bob");
   await expect(chip.locator(".face")).toBeVisible();
 
-  // Bob's In: under "To review", with what was handed back; his Out does not have it.
+  // Bob's In: in Review, with what was handed back, and not in New; his Out does not have it.
   await go(bob, "In");
-  const review = cardOf(region(bob, "To review"), title);
+  const review = cardOf(region(bob, "Review"), title);
+  await expect(cardOf(region(bob, "New"), title)).toHaveCount(0);
   await expect(review).toBeVisible();
   await expect(review.locator(".artifacts-row")).toHaveText(/^Handed back:\s*Link$/);
   await expect(countOn(bob, "In")).toHaveText("1");
@@ -168,14 +169,14 @@ test("a task sent with Review before done is under To review in its sender's In,
   await go(bob, "In");
   await review.click();
   await bob.getByRole("button", { name: "Sign off" }).click();
-  await expect(cardOf(region(bob, "New"), title)).toHaveCount(0);
+  await expect(cardOf(region(bob, "Review"), title)).toHaveCount(0);
   await go(bob, "Out");
   await expect(cardOf(region(bob, "Done"), title)).toBeVisible();
   await expect(doing).toBeVisible();
   await expect(doing.locator(".chip")).toHaveCount(0);
 });
 
-test("at 420 wide In's columns stack, New, then Forwarded, then Sent back; a row keeps its title, person and date, and no line", async ({
+test("at 420 wide In's columns stack, New, then Review, then Forwarded, then Sent back; a row keeps its title, person and date, and no line", async ({
   browser,
 }) => {
   const title = "Check the 420 inbox";
@@ -183,7 +184,7 @@ test("at 420 wide In's columns stack, New, then Forwarded, then Sent back; a row
   const narrow = await browser.newContext({ viewport: { width: 420, height: 800 } });
   const page = await narrow.newPage();
   await page.goto(`${ASH}/#/inbox`);
-  const columns = ["New", "Forwarded", "Sent back"].map((name) => region(page, name));
+  const columns = ["New", "Review", "Forwarded", "Sent back"].map((name) => region(page, name));
   for (const column of columns) await expect(column).toBeVisible();
   const boxes = await Promise.all(columns.map((column) => column.boundingBox()));
   for (const [at, below] of boxes.entries()) {

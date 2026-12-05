@@ -1,6 +1,16 @@
 import { expect, type Page, test } from "@playwright/test";
 import { ASH, BOB } from "./desks.ts";
-import { card, cardOf, chooseFolder, compose, go, open, region, uninstall } from "./helpers.ts";
+import {
+  card,
+  cardOf,
+  chooseFolder,
+  compose,
+  go,
+  open,
+  openCreate,
+  region,
+  uninstall,
+} from "./helpers.ts";
 
 /*
  * Settings and extensions, by mouse: Bob installs Tally from the extensions Spot ships (unit S27),
@@ -51,6 +61,23 @@ async function fromAshToBob(): Promise<number> {
   const state = (await (await fetch(`${BOB}/api/state`)).json()) as State;
   const ashId = state.people.find((person) => person.name === "Ash")?.id;
   return (await sentToBob()).filter((task) => task.from === ashId).length;
+}
+
+/**
+ * What Bob's runs for Ash's Spots cost, as Tally says it ("$0.02"): an earlier spec's runs count
+ * too (create.spec.ts has Bob run one of Ash's, unit S39).
+ */
+async function bobsRunsForAsh(): Promise<string> {
+  const state = (await (await fetch(`${BOB}/api/state`)).json()) as State;
+  const ashId = state.people.find((person) => person.name === "Ash")?.id;
+  const runs = (await (await fetch(`${BOB}/api/runs`)).json()) as {
+    from: string;
+    costUsd: number | null;
+  }[];
+  const usd = runs
+    .filter((one) => one.from === ashId)
+    .reduce((sum, one) => sum + (one.costUsd ?? 0), 0);
+  return `$${usd.toFixed(2)}`;
 }
 
 /** Opens the task from In, chooses the folder and runs it. */
@@ -104,7 +131,8 @@ test("Tally: installed from Available, its item under the line with its count; a
   expect(sent).toBeGreaterThanOrEqual(1);
   const said = `${sent} ${sent === 1 ? "Spot" : "Spots"} sent to me`;
   await expect(from.getByRole("img", { name: said })).toHaveText(String(sent));
-  await expect(from.getByRole("img", { name: "$0.01 for my runs" })).toHaveText("$0.01");
+  const cost = await bobsRunsForAsh();
+  await expect(from.getByRole("img", { name: `${cost} for my runs` })).toHaveText(cost);
   await expect(from.locator(".face svg g")).toHaveCount(1);
 
   // Switched off in Settings: the item and the line go. Removed: back under Available.
@@ -122,10 +150,8 @@ test("Tally: installed from Available, its item under the line with its count; a
 });
 
 test("a new name and a new face: the other desk shows them without reloading", async () => {
-  // Ash's compose box shows Bob's name and face.
-  await go(ash, "Out");
-  await ash.getByRole("button", { name: "Send a Spot", exact: true }).click();
-  const box = ash.getByRole("dialog", { name: "Send a Spot" });
+  // Ash's Create page shows Bob's name and face.
+  const box = await openCreate(ash);
   const before = await box.getByRole("radio", { name: "Bob" }).locator("svg").innerHTML();
 
   await rail(bob).getByRole("link", { name: "Settings" }).click();
@@ -140,18 +166,11 @@ test("a new name and a new face: the other desk shows them without reloading", a
   await expect(bobby).toBeVisible();
   await expect(bobby.locator("svg")).toHaveJSProperty("innerHTML", after);
   await expect(box.getByRole("radio", { name: "Bob", exact: true })).toHaveCount(0);
-  await box.press("Escape");
 
   // Bob's name goes back, for the tests after this one.
   await you.getByLabel("Name").fill("Bob");
   await you.getByLabel("Name").press("Enter");
-  await ash.getByRole("button", { name: "Send a Spot", exact: true }).click();
-  await expect(
-    ash
-      .getByRole("dialog", { name: "Send a Spot" })
-      .getByRole("radio", { name: "Bob", exact: true }),
-  ).toBeVisible();
-  await ash.getByRole("dialog", { name: "Send a Spot" }).press("Escape");
+  await expect(box.getByRole("radio", { name: "Bob", exact: true })).toBeVisible();
 });
 
 test("the permission chosen in Settings is on the chip of a task box opened after", async () => {

@@ -4,13 +4,16 @@ import {
   GROUP_TILES,
   type Handled,
   NOTHING_NEW,
+  NOTHING_TO_REVIEW,
   newCount,
   newGroups,
   type Person,
   passedWay,
   RECORD_LISTS,
+  REVIEW,
   recordLists,
   removedOf,
+  reviewCount,
   type Task,
   type TodoItem,
 } from "@spot/core";
@@ -33,31 +36,38 @@ import { useDesk, usePerson, useTodo } from "../store.ts";
 import { TaskBox } from "../taskbox/TaskBox.tsx";
 
 /*
- * In (design section 8; unit S31, once "Inbox"): what others sent me, and my records of what I
- * passed on or sent back. The bar with "In" (unit S38: no number beside it, the menu has it); then
- * two columns side by side (one under the other when the window is narrow: New, then Forwarded,
- * then Sent back), each headed by a band in its state's colour with its icon, its name and its
- * count (parts/Band.tsx, unit S38). No row has a tile: the head and the group's head carry it.
- *   New (left)     what waits for me (the todo set's groups, `newGroups` in @spot/core), each a
+ * In (design section 8; unit S31, once "Inbox"): what others sent me, what they handed back for
+ * my sign-off, and my records of what I passed on or sent back. The bar with "In" (unit S38: no
+ * number beside it, the menu has it); then three columns side by side, their widths 1.2 to 1 to 1
+ * (unit S39): New; Review; Forwarded over Sent back. Where three do not fit, New at the left and
+ * Review, Forwarded and Sent back one over another at the right; where two do not, one column:
+ * New, Review, Forwarded, Sent back. Each is headed by a band in its state's colour with its icon,
+ * its name and its count (parts/Band.tsx, unit S38). No row has a tile: the head and the group's
+ * head carry it.
+ *   New            what waits for me (the todo set's groups, `newGroups` in @spot/core), each a
  *                  section that folds under its own head (the chevron, its state's icon, its name,
  *                  its count; darker than its rows, unit S38), only when it holds something, oldest
  *                  first:
  *     Sent to you        a task sent straight to me.
  *     Forwarded to you   a task passed to me; the row says "via" and whom before its time.
  *     Sent back to you   a task I sent that came back. Opens the box to revise it.
- *     To review          work done on a task I sent, for my sign-off: "Handed back:" and its
- *                        artifacts' chips. Opens the review box.
  *                  A row, in two lines (unit S38): the title, and at the right the sender's face and
- *                  name; under it "Needs:" and a chip for each kind it asks for (or "Handed back:"
- *                  and its chips), and at the right, level with the last line of chips, the day and
- *                  time it reached me ("12/05 16:10"; "via Priya · " before it on one forwarded to
- *                  me). No line of text. With nothing in it, "Nothing new."
+ *                  name; under it "Needs:" and a chip for each kind it asks for, and at the right,
+ *                  level with the last line of chips, the day and time it reached me ("12/05
+ *                  16:10"; "via Priya · " before it on one forwarded to me). No line of text. With
+ *                  nothing in it, "Nothing new."
+ *   Review         work done on a task I sent, handed back for my sign-off (unit S39; "To review"
+ *                  under New before), oldest first: the title and the person who did it;
+ *                  "Handed back:" and its artifacts' chips, and when it came. Opens the review box.
+ *                  "Nothing to review." (My own agent's work waiting for my look is not here: it
+ *                  is the Dashboard's "Needs action", the owner: "Review is an action".)
  *   Forwarded      what I passed on (the desk's records), newest first: the title, the way in
- *   (right)        faces: its sender → me ⤳ the one I passed it to. No chip, no status. Pressing it
+ *                  faces: its sender → me ⤳ the one I passed it to. No chip, no status. Pressing it
  *                  opens the record's small box. "Nothing forwarded."
  *   Sent back      what I sent back, newest first: the title, the face of the one I sent it back
- *   (right)        to. Pressing it opens its small box, with my reason. "Nothing sent back."
- * A record goes from its list when its task comes back to me.
+ *                  to. Pressing it opens its small box, with my reason. "Nothing sent back."
+ * A record goes from its list when its task comes back to me. The count on In in the menu is New's
+ * and Review's together (unit S39).
  *
  * The bar has, after "In", the bin (unit S36): the Spots of my own that I removed, in no group. Its
  * box, "Removed", is Out's bin's: each row opens the Spot to read, and Restore puts it back in
@@ -378,6 +388,7 @@ export function Inbox() {
   const shown = { ...set, direct: stay(set.direct), forwarded: stay(set.forwarded) };
   const groups = newGroups(shown);
   const count = newCount(shown);
+  const reviews = shown.review;
   const lists = recordLists(handled ?? [], tasks, me);
   const bin = useMemo(() => (me ? removedOf(Object.values(tasks), me) : []), [tasks, me]);
   // Restored, a Spot leaves the bin, and the box opened from it closes.
@@ -475,7 +486,7 @@ export function Inbox() {
       <div className="panel">
         {refused && <Slip>{refused}</Slip>}
         <div className="inbox-columns">
-          <section className="task-queue" aria-label="New">
+          <section className="task-queue in-new" aria-label="New">
             <Band state="new" name="New" count={count} className="queue-title" />
             {groups.map((group) => {
               const shut = folded.has(group.group);
@@ -497,6 +508,11 @@ export function Inbox() {
               );
             })}
             {count === 0 && <p className="queue-none">{NOTHING_NEW}</p>}
+          </section>
+          <section className="task-queue in-review" aria-label={REVIEW}>
+            <Band state="review" name={REVIEW} count={reviewCount(shown)} className="queue-title" />
+            {reviews.map(row)}
+            {reviews.length === 0 && <p className="queue-none">{NOTHING_TO_REVIEW}</p>}
           </section>
           <div className="records">
             {RECORD_LISTS.map((list, at) => {

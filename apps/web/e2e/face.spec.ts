@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { ASH, BOB } from "./desks.ts";
-import { go, open } from "./helpers.ts";
+import { go, open, openCreate } from "./helpers.ts";
 
 /*
  * A robot ninja for a face (unit S38), by mouse: in Settings Ash chooses the robot, then rolls the
@@ -42,11 +42,9 @@ test.afterAll(async () => {
   await bob.context().close();
 });
 
-/** Opens "Send a Spot" from the menu: the faces of the people it may be for. */
+/** Opens the Create page from the menu (unit S39; a box before): the faces of the people it may be for. */
 async function sendBox(page: Page): Promise<Locator> {
-  await go(page, "Out");
-  await page.getByRole("navigation").getByRole("button", { name: "Send a Spot" }).click();
-  return page.getByRole("dialog", { name: "Send a Spot" });
+  return openCreate(page);
 }
 
 /** The face of a person in a box's row of people to send to. */
@@ -56,7 +54,7 @@ const faceIn = (box: Locator, name: string) =>
 const isRobot = (svg: string) => svg.includes(MASK) && SKINS.every((skin) => !svg.includes(skin));
 
 test("Ash chooses a robot ninja and rolls another: the face changes on Ash's desk and on Bob's", async () => {
-  // Bob's box stays open: Ash's face in it follows without a reload.
+  // Bob's Create page stays open: Ash's face on it follows without a reload.
   const bobs = await sendBox(bob);
   const ashOnBobs = faceIn(bobs, "Ash");
 
@@ -101,8 +99,6 @@ test("Ash chooses a robot ninja and rolls another: the face changes on Ash's des
   // Where else my face shows on my desk: myself, "You", among the people to send to.
   const mine = await sendBox(ash);
   await expect(faceIn(mine, "You")).toHaveJSProperty("innerHTML", rolled);
-  await mine.press("Escape");
-  await expect(mine).toBeHidden();
 
   // A person again: the new seed kept, drawn as a person, here and on Bob's desk.
   await go(ash, "Settings");
@@ -113,6 +109,4 @@ test("Ash chooses a robot ninja and rolls another: the face changes on Ash's des
   const again = await face.innerHTML();
   expect(isRobot(again)).toBe(false);
   await expect(ashOnBobs).toHaveJSProperty("innerHTML", again);
-  await bobs.press("Escape");
-  await expect(bobs).toBeHidden();
 });

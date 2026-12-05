@@ -1,6 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { ASH, BOB } from "./desks.ts";
-import { card, cardOf, chooseFolder, countOn, go, open, region } from "./helpers.ts";
+import { card, cardOf, chooseFolder, countOn, go, open, openCreate, region } from "./helpers.ts";
 
 /*
  * Tasks for myself, done by hand (unit S19), by mouse. Ash sends two tasks to "You" from "Send a
@@ -33,16 +33,15 @@ const lunch = "Book the team lunch";
 const load = "Re-run the load test after the cache fix";
 const link = "https://git.example.test/shop-web/pull/482";
 
-/** A task for myself, from "Send a Spot" at the head of the menu: to "You", a title, a prompt. */
+/** A task for myself, from the Create page (unit S39): to "You", a title, a prompt; then In. */
 async function forMe(title: string, prompt = "") {
-  await ash.getByRole("navigation").getByRole("button", { name: "Send a Spot" }).click();
-  const box = ash.getByRole("dialog", { name: "Send a Spot" });
+  const box = await openCreate(ash);
   await box.getByRole("radio", { name: "You" }).click();
   await box.getByLabel("Title").fill(title);
   if (prompt) await box.getByLabel("Prompt").fill(prompt);
   // No Definition of Done is needed for myself.
   await box.getByRole("button", { name: "Send" }).click();
-  await expect(box).toBeHidden();
+  await expect(ash).toHaveURL(/#\/inbox$/);
 }
 
 test("two tasks sent to You from the menu are in my In from You, and neither is on Out", async () => {

@@ -14,11 +14,11 @@
 
 /* ── words ─────────────────────────────────────────────────────────────────── */
 
-/* Headings in the title font at weight 600: the product's name (the menu's head, unit S32), screen
-   names, a column's or a lane's name. Since unit S38 every other title is in the content's type,
+/* Headings in the title font at weight 600: screen names, a column's or a lane's name (the menu's
+   head, "Spot", too from S32 to S38; unit S39 made it the item "Create", in the menu's type). Since unit S38 every other title is in the content's type,
    Figtree: a box's title, a slot's caption, a run's title, Settings' wells (600), a row's and a
    card's (400), with no letter spacing. */
-[data-theme="dark"] :is(.tile.send-task, .topbar h1, .band) {
+[data-theme="dark"] :is(.topbar h1, .band) {
   font-weight: 600;
   letter-spacing: -0.01em;
 }

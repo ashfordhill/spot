@@ -53,7 +53,7 @@
 .ph h1+.binb,.ph .pill+.binb{margin-left:10px}
 .sp .binb .n{position:absolute;top:-6px;right:-6px;min-width:17px;height:17px;padding:0 4px;border-radius:999px;background:var(--up);border:1px solid var(--line-dim);font:700 10px/15px var(--body);text-align:center;box-sizing:border-box}
 .incols{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
-.lanes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:stretch;flex:1;min-height:440px}
+.lanes{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:16px;align-items:stretch;flex:1;min-height:440px}
 .ghcols{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:16px;align-items:start}
 @media (max-width:1040px){.incols,.lanes,.ghcols{grid-template-columns:minmax(0,1fr)} }
 .stack{display:flex;flex-direction:column;gap:16px;min-width:0}
@@ -201,6 +201,7 @@
 .bx .way{gap:7px}
 .bx .way .face{width:34px;height:34px}
 .bx .way .i{width:19px;height:19px}
+@media (max-width:1040px){.lanes{grid-auto-flow:row} }
 </style>
 </helmet>
 <div class="{{root}}" data-theme="{{theme}}" style="min-height: 100vh; display: flex; flex-direction: column; background-color: var(--desk); background-image: var(--grid); background-size: 24px 24px; color: var(--text); font: 400 14px/1.45 var(--body)">
@@ -631,11 +632,9 @@ class Component extends DCLogic {
             { title: 'Add a dark mode to the docs site', who: 'bob' },
             { title: 'Make every /feed route answer within 200 ms', who: 'bob', chip: 'In progress', icon: 'orbit' },
             { title: 'Move shop-web to React 19', who: 'bob', chip: 'In progress', icon: 'orbit' },
-            { title: 'Rewrite the CSV importer to read rows as a stream', who: 'priya' }
-          ]),
-          lane('Forwarded', 'fwd', '#fw-2', [
+            { title: 'Rewrite the CSV importer to read rows as a stream', who: 'priya' },
             { title: 'Add rate limits to the public API', way: ['you', 'priya', 'mo'] },
-            { title: 'Tidy the staging database seeds', way: ['you', 'bob', 'priya'] }
+            { title: 'Tidy the staging database seeds', way: ['you', 'bob', 'priya'], chip: 'In progress', icon: 'orbit' }
           ]),
           lane('Done', 'done', '#d-a', [
             { title: 'Bump the Node image to 24 in shop-web', who: 'bob' },
@@ -818,7 +817,7 @@ class Component extends DCLogic {
       ask: a[0], say: a[1] + ', ' + a[0], name: a[1], got: theme === 'dark' ? 'oklch(0.8 0.12 ' + a[2] + ')' : 'oklch(0.5 0.13 ' + a[2] + ')'
     }));
     const root = ['sp', 'f' + s.font, 's' + s.size, 't' + s.titles, 'h' + s.heads, 'r' + s.rows, 'k' + s.sect, 'c' + s.kinds, 'm' + s.menu, 'a' + s.arts, 'w' + s.newc, 'b' + s.bold, 'z' + s.chip].join(' ');
-    const status = s.note || 'New since you looked: a forwarded Spot shows its way in faces, with no “from” or “via”: on its row under “Forwarded to you” and at the head of its box (press that row, or “Open a Spot’s box”); and your face is at the right of Settings in the menu. Your picks are on, each marked ✓. One choice is open, D: the 24-hour clock (what the app has now) or AM and PM.';
+    const status = s.note || 'New since you looked: Out has two lanes, Waiting and Done; a Spot you sent that its receiver passed on is in Waiting with its way in faces. A Spot forwarded to you shows its way in faces too, on its row and at the head of its box (press the row under “Forwarded to you”); and your face is at the right of Settings. One choice is open, D: the 24-hour clock (what the app has now) or AM and PM.';
     return {
       theme: theme, root: root, status: status, ctl: ctl, asks: asks, nav: nav,
       c: { dark: seg(theme === 'dark'), light: seg(theme === 'light') },

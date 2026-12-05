@@ -804,6 +804,26 @@ Sent with a passed task: Priya's face and the forward arrow, still in Waiting.
 
 ![](visual/2026-12-05-owner-forwarded-from-via.png)
 
+![Dark: Create](visual/2026-12-05-s39-create.png)
+
+![Light: Create](visual/2026-12-05-s39-create-light.png)
+
+![Dark: Create at 420](visual/2026-12-05-s39-create-420.png)
+
+![Dark: In, New, Review, Forwarded and Sent back](visual/2026-12-05-s39-in.png)
+
+![Dark: In at 1100](visual/2026-12-05-s39-in-1100.png)
+
+![Dark: In at 420](visual/2026-12-05-s39-in-420.png)
+
+![Dark: Artifacts](visual/2026-12-05-s39-artifacts.png)
+
+![Dark: Artifacts, Today folded](visual/2026-12-05-s39-artifacts-folded.png)
+
+![Light: Artifacts](visual/2026-12-05-s39-artifacts-light.png)
+
+![Dark: Artifacts at 420](visual/2026-12-05-s39-artifacts-420.png)
+
 ![Dark: Ash's In, served from the demo's Docker image](visual/2026-12-05-s41-ash-in.png)
 
 ![Dark: Bob's In, with the Spot Ash sent, from the demo's Docker image](visual/2026-12-05-s41-bob-in.png)

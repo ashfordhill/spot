@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { ASH, BOB } from "./desks.ts";
-import { card, cardOf, go, install, open, region } from "./helpers.ts";
+import { card, cardOf, go, install, open, openCreate, region } from "./helpers.ts";
 
 /*
  * The kinds' chips (unit S38), by mouse, in two browsers at once. A kind is drawn as its icon on a
@@ -95,10 +95,8 @@ const doneOf = (box: Locator) =>
     .filter({ has: box.page().locator(".cap", { hasText: /^The Definition of Done$/ }) });
 
 test("a new Spot asking for a File and a merged pull request shows both chips with their squares on both desks", async () => {
-  // Ash's box for a new Spot: the picker's two chips pressed, each on its square.
-  await go(ash, "Out");
-  await ash.getByRole("navigation").getByRole("button", { name: "Send a Spot" }).click();
-  const write = ash.getByRole("dialog", { name: "Send a Spot" });
+  // Ash's Create page (unit S39; a box before): the picker's two chips pressed, each on its square.
+  const write = await openCreate(ash);
   await write.getByRole("radio", { name: "Bob" }).click();
   await write.getByLabel("Title").fill(title);
   await write.getByLabel("The Definition of Done").fill("The fix is merged; the sample reads.");
@@ -116,7 +114,7 @@ test("a new Spot asking for a File and a merged pull request shows both chips wi
     ASKED.map((kind) => squareOf(picker.getByRole("button", { name: kind.name, exact: true }))),
   );
   await write.getByRole("button", { name: "Send" }).click();
-  await expect(write).toBeHidden();
+  await expect(ash).toHaveURL(/#\/sent$/);
 
   // Bob's In, under "Sent to you": "Needs:" and the two chips on their squares.
   await go(bob, "In");

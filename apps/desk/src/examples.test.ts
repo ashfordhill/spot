@@ -19,6 +19,7 @@ import {
   type Place,
   passedWay,
   placesOf,
+  REVIEW,
   Receipt,
   type Run,
   receivedAt,
@@ -207,9 +208,11 @@ function places<T>(lanes: Lane<T>[]): [string, T][] {
 const counted = (lanes: Lane<unknown>[]) =>
   Object.fromEntries(lanes.map((lane) => [lane.name, lane.items.length]));
 
-/** In's "New", group by group, and how many each holds. */
-const newCounts = (set: Todo) =>
-  Object.fromEntries(TODO_GROUPS.map(({ group, name }) => [name, set[group].length]));
+/** In's "New", group by group, and "Review" (unit S39), and how many each holds. */
+const newCounts = (set: Todo) => ({
+  ...Object.fromEntries(TODO_GROUPS.map(({ group, name }) => [name, set[group].length])),
+  [REVIEW]: set.review.length,
+});
 
 /**
  * Where the table of docs/rules.md (unit S31, "Each state, from both sides") puts each task of
@@ -219,7 +222,7 @@ const newCounts = (set: Todo) =>
  *   running, dashboard/Running; my run stopped (any kind), failed or waiting for my look,
  *   dashboard/Needs action; done, waiting for its sender's sign-off or not, dashboard/Done.
  *   Sent by me: not finished and not passed on, sent/Waiting; passed on, not finished, sent/
- *   Forwarded; handed back for my sign-off, inbox/To review; sent back to me, inbox/Sent back to
+ *   Forwarded; handed back for my sign-off, inbox/Review (unit S39); sent back to me, inbox/Sent back to
  *   you; done, sent/Done; withdrawn, Out's bin, in no lane.
  *   Mine, removed (unit S36): In's bin, in no group.
  */
@@ -258,7 +261,7 @@ function rulePlaces(v: View): Map<string, string> {
       stopped: passed ? "sent/Forwarded" : "sent/Waiting",
       running: passed ? "sent/Forwarded" : "sent/Waiting",
       done: "sent/Done",
-      "in-review": "inbox/To review",
+      "in-review": "inbox/Review",
       rejected: "inbox/Sent back to you",
       withdrawn: "sent/The bin",
     };
@@ -296,12 +299,12 @@ const titlesAt = (v: View, place: string) =>
 
 describe("the demo's examples on Ash's desk (units S23, S26, S31)", () => {
   it("are counted group by group and lane by lane as the brief has them", () => {
-    // Every group of New holds something (unit S31).
+    // Every group of New holds something (unit S31), and Review (unit S39).
     expect(newCounts(ash.set)).toEqual({
       "Sent to you": 3,
       "Forwarded to you": 1,
       "Sent back to you": 1,
-      "To review": 1,
+      Review: 1,
     });
     // Two passed on, two sent back.
     expect(counted(ash.records)).toEqual({ Forwarded: 2, "Sent back": 2 });

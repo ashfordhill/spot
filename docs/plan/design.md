@@ -746,7 +746,7 @@ and typography. Where each state of a task shows, from both people's sides (scre
 group, tile, badge, time, what pressing opens, what each can do next), what lights the spot and what
 the receipt holds: [the rules on one page](../rules.md) (unit S23). The functions that say where a
 state belongs are `@spot/core`'s (`packages/core/src/places.ts` and `todo.ts`): the screens and the
-demo's examples' test both use them. The app's routes are `#/inbox` (In, S31), `#/dashboard`,
+demo's examples' test both use them. The app's routes are `#/create` (Create, S39), `#/inbox` (In, S31), `#/dashboard`,
 `#/run/<id>`, `#/sent` (Out, S31), `#/artifacts` (S31), `#/settings` and `#/extension/<id>` (S27;
 `#/plugin/<id>` before). It opens on `#/inbox`, or on `#/settings` when the desk has not joined a
 hub. The screens are named In and Out (S31; Inbox and Sent before): the addresses, the API's
@@ -794,24 +794,27 @@ pages included, follow.
 
 **Sidebar** (both themes; the dark one in its own colours, above). The sidebar is 216px wide, the
 full height of the window. Until S32 a banner at its head held the Spot mark and name (the mark the
-theme's own); S32 took it away: the menu's head is Send a Spot (below). In, Dashboard and Out come
-next (S31); then (S27), under a
+theme's own); S32 took it away: the menu's head was Send a Spot (S32 to S38) and is Create since S39 (below).
+Dashboard, In and Out come next, in that order (S39, the owner's "Create, Dashboard, In, Out, from
+top to bottom"; In, Dashboard and Out from S31 to S38); then (S27), under a
 thin line that shows only while some extension has an item, an item for each extension that is on
 and has a page (its icon, or the puzzle piece, and its name). Prompt metrics (S35: the metrics
 icon, `design/icons/metrics.svg`, a line rising over a base; no count), Artifacts (S31: the
 artifacts icon, `design/icons/artifacts.svg`, no count) and Settings sit together at the bottom, in
 that order.
 
-**Send a Spot** (S30, the mock's screens 45 and 52; S32, screen 62; "Send a task" until S33) is the first thing in the
-menu, its head, on every screen, with a little space under it. Since S32 it is the orange dot with
-its sparkle (a new spot is a new task; `design/icons/spot-new.svg`, the owner's c-2), 28px, then
-the word "Spot" in the type the banner had (the title face at 23px, weight 750, tight); S30 drew
-it as the spot with a dark plus and the words "Send a task". Its `title` and `aria-label` are
-"Send a Spot" (S33); under the pointer it lights as a menu item does. It is a button, not a screen:
-pressing it opens the new-task box over whatever screen is open, and no menu item changes. In the
-60px icon layout it is the dot with its sparkle alone. Before the desk has joined a hub it is
-there but cannot be pressed (S32; S30 left it out then, when the banner still held the name). The
-page's title, the favicon and `design/icons/mark.svg` stay as they were. The selected
+**Create** (S39, the owner's M2, the mock's screen 85; the owner: "the Create New Spot should fit
+in more with the other menu items, it's still in banner mode. Call it Create") is the first item
+of the menu, on every screen. It is an item of the size and type of the others: the orange dot with
+its sparkle as its icon (a new spot is a new task; `design/icons/spot-new.svg`, the owner's c-2)
+and the word "Create", with a thin line round it (`--line-dim`, the item's own corners) that the
+others do not have. Its `title` and `aria-label` are "Create a Spot". It is a link to the Create
+page (`#/create`, below), marked as the others are while that page is open. In the 60px icon
+layout it is the dot with its sparkle alone, in its line. Before the desk has joined a hub it is
+there but off: no link, `aria-disabled`, in the menu's dim colour (S32). Before S39 it was the
+menu's head, "Send a Spot" (S30, the mock's screens 45 and 52; S32, screen 62; "Send a task" until
+S33): the dot 28px and the word "Spot" in the title face at 23px, a button that opened the new-task
+box over whatever screen was open. The page's title, the favicon and `design/icons/mark.svg` stay as they were. The selected
 screen has an indigo-tinted background. The three screens' icons (S26) are the spot coming in
 (In: an arrow down into a tray, the spot above it), the stencil (Dashboard: four squares, the
 top-left one in the spot's colour) and the spot going out (Out: an arrow up out of the tray, the
@@ -824,10 +827,12 @@ about a quarter of a second (`.dash.go`, keyframes `lit`, the numbers of the moc
 it is still, the top-left square lit. It starts and stops without a reload, in the icon layout
 too; the count is apart from it. Two items have a count (S31): In and the Dashboard. At the right edge
 of the item, a small round chip in the spot's colour with a dark number, nothing at zero,
-`role="img"`: on In the size of its New (`signals.inbox`), named "<n> new under In"; on the
+`role="img"`: on In the size of its New and its Review together (`signals.inbox`, `inCount`; S39, the owner:
+"the tally for 'In' should include all stuff under New plus all stuff under Review"), named "<n>
+under In: New and Review", beating when either rises; on the
 Dashboard the size of its Needs action (`signals.dashboard`), named "<n> on the Dashboard need action". Each
-beats for the first 10 seconds after its number increases. The In icon's dot is orange while New
-holds anything and a hollow ring when it is empty. Below 700px the sidebar uses a 60px icon layout
+beats for the first 10 seconds after its number increases. The In icon's dot is orange while In's count
+is above zero and a hollow ring when it is nothing. Below 700px the sidebar uses a 60px icon layout
 with accessible labels, and each chip sits on its icon's corner. An extension's item may carry a
 count of its own (`spot.badge`, S27), drawn as In's chip but in the quiet colours, not the spot's,
 and never beating; an extension never changes Spot's counts or In's dot. The quiet colours are the
@@ -835,7 +840,7 @@ menu's own (S28): a fill of `--rail-muted` mixed 35% into `--rail`, the number i
 the chip shows on the menu and on the item chosen in both themes and its number reads at 4.5:1 or
 more (`apps/web/src/theme/theme.test.ts`).
 
-**The page area.** In, Dashboard, Out, Artifacts and Settings start with a page heading and any
+**The page area.** Create, Dashboard, In, Out, Artifacts and Settings start with a page heading and any
 screen controls. Workspace headings are 30px (the title font). In, Dashboard, Out and Artifacts
 have a short description beneath the heading. Controls sit at the right when there is room.
 The page inset is 32px and narrows to 14px in the compact layout. A run and an extension supply
@@ -843,7 +848,7 @@ their own content above their pages.
 
 **Every page scrolls to its foot** (S30). The page area has no padding at its bottom: on every
 screen the part that scrolls runs down to the window's bottom edge, and the page's inset after the
-last row is inside the scroll (In's columns, the lanes of the Dashboard and Out, Artifacts' list, which grow
+last row is inside the scroll (the Create page's panel, In's columns, the lanes of the Dashboard and Out, Artifacts' list, which grow
 with their cards and scroll as one, Settings, a run's side and conversation, an extension's
 frame). Scrolled to its end, the last row is whole with the inset under it.
 
@@ -858,13 +863,15 @@ read, not pressed, and have no Restore; a conversation leaves it when someone wr
 **The todo set** (S21; S26; S31). Everything that needs me, worked out by one rule (`todo` in
 `packages/core/src/todo.ts`) that the screens and the desk's `signals` share, in two parts:
 
-- In's New, in groups (`TODO_GROUPS`, `newGroups`), each oldest first:
+- In's New, in three groups (`TODO_GROUPS`, `newGroups`), each oldest first:
   - "Sent to you" (`direct`): the tasks sent straight to me that are `waiting`, from others or
     from myself.
   - "Forwarded to you" (`forwarded`): the same, when they reached me by a pass (`via` not empty).
   - "Sent back to you" (`sent-back`): the tasks I sent to someone else that are `rejected`.
-  - "To review" (`review`, S22): the tasks I sent to someone else that are `in-review`, by when each
-    came for review (its last `done` event).
+- In's Review (`review`, `REVIEW`; S22; a group of New named "To review" until S39, a column of its
+  own since, the owner: "Reviews from others would still live in the In menu"): the tasks I sent to
+  someone else that are `in-review`, oldest first by when each came for review (its last `done`
+  event).
 - The Dashboard's Needs action (`action`), oldest first by `Run.since`: the latest run of each of my
   tasks that waits for me (`needs-input`, `needs-permission`, `needs-proof`, `needs-look`; a return
   for changes too), was `stopped` or `failed`, only while its task is still with me (sent to me,
@@ -878,11 +885,13 @@ group or list, or a board's lane), and a test of the demo's examples checks that
 places. The whole table is in [the rules](../rules.md).
 
 **In** (S31; "Inbox" from S1 to S30; the mock's screens 18, 19, 51 and 66; S38's look, the mock's
-screens 78 and 79). The bar: "In", In's bin (S36, below) and "What others sent you."; no count
-beside the name (S38, the owner's "Don't have the counts next to the headers"). Right under it, two
-columns side by side, "New" on the left (about three fifths of the width), "Forwarded" and "Sent
-back" one under the other on the right; where the screen is under 760px wide, one column: New, then
-Forwarded, then Sent back. Each column's head is a band (S38, the owner's H3; `parts/Band.tsx`):
+screens 78 and 79; S39's columns, screens 87 and 88). The bar: "In", In's bin (S36, below) and "What others sent you."; no count
+beside the name (S38, the owner's "Don't have the counts next to the headers"). Right under it, three
+columns side by side (S39, the owner: "move items that need their own review into the Inbox, in its
+own column"; two from S31 to S38), their widths 1.2 to 1 to 1: "New", "Review", and "Forwarded"
+over "Sent back"; where three do not fit (In under 960px wide, as in a window 1100 wide), New at the
+left and Review, Forwarded and Sent back one under another at the right; under 760px, one column:
+New, Review, Forwarded, Sent back. Each column's head is a band (S38, the owner's H3; `parts/Band.tsx`):
 the state's colour at 15% over `--well`, at least 56px tall, the state's icon at 23px, the name at
 16px in the title type, the count in a pill of the state's colour at 24%, no dot.
 
@@ -898,9 +907,12 @@ the state's colour at 15% over `--well`, at least 56px tall, the state's icon at
   - Forwarded to you: the same, with "via"; "Received" when passed to me.
   - Sent back to you: who sent it back; "Sent back", when. Pressing it opens the task box to
     revise it.
-  - To review (S22): "Handed back:" and a chip for each artifact that holds (a file's chip with its
-    name); the person who did it; "Received", when it came for review. Pressing it opens the
-    review box.
+- *Review* (S39; New's "To review" from S22 to S38): its head a band in `--state-review` with the
+  review icon and its count. A row as To review's was: "Handed back:" and a chip for each artifact
+  that holds (a file's chip with its name); the person who did it; "Received", when it came for
+  review. Pressing it opens the review box. Empty: "Nothing to review.". My own agent's work that
+  waits for my look is not here: it is the Dashboard's Needs action (the owner: "it should really
+  live in the Dashboards' Needs Action. since Review is an action").
 - *Forwarded*: the desk's records of tasks I passed on (`recordLists`), newest first: the title,
   and at the right the way in faces (below): who sent it, the spot-to arrow, me, the spot-forward
   mark, the one I passed it to; no chip, no word of where it stands. Pressing it opens the record's
@@ -919,9 +931,9 @@ Passed on more than once, the three are the sender, the first receiver and the o
 The whole way in words is the `title` and `aria-label` of the three together ("You sent it to Bob.
 Bob passed it to Mo. Mo passed it to Priya."; `wayWords`).
 
-**A task for myself** (S19; S30). It is sent to "You" from "Send a Spot" in the menu. The quick
+**A task for myself** (S19; S30). It is sent to "You" from the Create page (S39; "Send a Spot" in the menu before). The quick
 line S19 put above the queue ("A task for myself", and what it did with a paste) is gone since S30:
-the new-task box already offers "You". In the queue, From says "You" with my face for a task of my
+the new-task box offered "You" (the Create page since S39). In the queue, From says "You" with my face for a task of my
 own; one with no Definition of Done yet cannot be picked up to pass it on. Removed, it is in In's
 bin (S36), and can be restored from it to New.
 
@@ -939,7 +951,7 @@ demo's content and fails where "Ash" is read.
 
 **Passing a task on** (S13, the mock's screens 33 to 36). A row of In's Sent to you or Forwarded to
 you can be picked up with the mouse (HTML drag and drop; the cursor stays the arrow) when anyone may get it: everyone on the hub
-but me and the task's sender, in the order the new-task box lists people. While it is dragged the
+but me and the task's sender, in the order the Create page lists people. While it is dragged the
 card uses a muted fill and the header shows, right after the screen's name (the nearest the header
 comes to the cards), "pass to" and the target faces, each with its name under it (a `title` does
 not show while something is dragged) and as its `title`. The face under the card grows and gains
@@ -952,23 +964,54 @@ leaves New meanwhile. The card leaves at once; a pass the hub refuses puts it ba
 words show on a red-edged slip at the top of the panel. No question, no reason, no undo (the person
 who got it can pass it back).
 
+**The Create page** (S39, the mock's screens 85 and 86; `create/Create.tsx`, `#/create`; the
+owner: "instead of a popup, we should just make the Create page its own page in the app, that way
+adding more options and customizations won't feel like trying to squish a bunch of junk in there").
+It took the place of the task box's compose (S30 to S38) and does all it did. The bar: "Create".
+Under it one panel, as wide as the page allows up to 1060px, of rows, a thin line between them: at
+the left the label, in a column 190px wide on `--section-head` (the owner: "I want the labels on the
+left side, because clicking in the empty boxes is awkward right now"), at the right its control on
+`--panel`. From the top:
+
+- *To*: the faces to choose from, "You" first (S19).
+- *Attachments* (the owner: "put the Attachments above the Title"): what is attached, each with its
+  ✕, and the dashed `+`; files dropped anywhere on the page are attached too.
+- *Title*, in a larger type; needed.
+- *The Definition of Done*: needed but for a Spot to myself, when "optional for yourself" stands
+  under the label.
+- *Prompt*: the tallest field.
+- *Needs* (the owner: "Requested artifact below the Prompt section"): the kinds' picker, Spot's own
+  kinds on the first line, then for each extension that brings kinds a small head (its icon and its
+  name in a section head's small capitals) over its own line, every line of chips from the same
+  left edge (the owner: "GitHub as a sub header and then its options under it").
+- *Review before done*: the switch, with the box's words beside it.
+- At the foot, at the right: Send (the play icon and "Send", indigo), off until there is someone to
+  send it to, a title, a Definition of Done (but for myself) and every file is uploaded; the hub's
+  refusal on a red-edged slip at its left.
+
+Each label is a real `<label>`: pressing it puts the caret in its field (Review before done's turns
+the switch). After Send the page is empty again and the app goes to where the Spot now is: Out, or
+In for a Spot to myself. What is typed stays while the app is open (the store's `draft`): another
+screen and back finds the page as it was left; a reload starts empty. At 420 wide (under 700px)
+each label stands over its control, the two grounds are one, and Send is as wide as the page.
+
 **The task box.** A centered white dialog over a dim backdrop, with a 16px corner radius, a
 light outline and elevation. Inset sections have compact field labels and a light border.
-Pressing the shade or Escape closes the dialog. One component serves five uses:
+Pressing the shade or Escape closes the dialog. One component serves four uses (five until S39,
+when its compose became the Create page, above):
 
 | Use | Opened from | Title, prompt, Definition of Done | Buttons |
 | --- | --- | --- | --- |
 | receive | a row of In's Sent to you or Forwarded to you | title and Definition of Done read-only (a task of my own: The Definition of Done can be written, S19); prompt can be edited | red-tinted ✕ (send back; a task of my own: the bin, remove, S19), neutral spot-forward (pass it on, S13; the icon since S21), the chips, the neutral check (done by hand, S19), indigo ▶ (run) |
-| compose | "Send a task" at the head of the menu (S30; on Sent's bar before) | the heading "Send a task" at the top left; all can be edited; a row of faces to choose who it is for, "You" first (S19) | indigo ▶ (send); it is dull and does nothing until there is a receiver, a title and a Definition of Done (not needed when the receiver is me, S19: its caption then says "optional for yourself") |
 | revise | a row of In's Sent back to you (S31; the Inbox's Sent back, S26; a rejected card on Sent before) | all can be edited; the reason it came back is shown at the top on a red-edged slip | bin (withdraw, "Withdraw: moves it to the bin", S30) on the left, indigo ▶ (send again) |
-| review (S22, the mock's screen 50) | a row of In's To review (S31; the Inbox's Review, S26) | read-only, as look: The Definition of Done, the prompt (and the prompt as run when it differs), the summary with the Receipt button beside its heading and under it every artifact, its chip (which opens it) and the link or the file's name | red-tinted ✕ "Send back" on the left, indigo check "Sign off" (the main button) on the right; Send back swaps in a slot "What should change?" and turns the check into a red spot-back "Send it back", dull until there are words; ✕, now "Keep it", puts the slot away |
+| review (S22, the mock's screen 50) | a row of In's Review (S39; In's To review, S31; the Inbox's Review, S26) | read-only, as look: The Definition of Done, the prompt (and the prompt as run when it differs), the summary with the Receipt button beside its heading and under it every artifact, its chip (which opens it) and the link or the file's name | red-tinted ✕ "Send back" on the left, indigo check "Sign off" (the main button) on the right; Send back swaps in a slot "What should change?" and turns the check into a red spot-back "Send it back", dull until there are words; ✕, now "Keep it", puts the slot away |
 | look | any card on Out; a file's task on Artifacts when I have no run or record of it (S31) | read-only; shows `runPrompt` when it differs from the prompt; once the run has ended the summary (done: the agent's, with its artifacts' chips; failed: the reason it failed; else "No summary" in the dim colour) with the Receipt button beside its heading (S17) | none (withdraw while it is `waiting`: the bin, "Withdraw: moves it to the bin", S30; S36: while it is `withdrawn`, opened from a bin, Restore at the right, a round quiet button with the icon alone, its `title` and `aria-label` the row's words) |
 
 - Attachments: rounded squares with the file name under each. Pressing one opens it in a new tab. In
-  compose and revise a dashed tile with a `+` adds files (a file picker; dropping files on the
-  box works too) and each attachment tile has a small ✕.
+  revise (and on the Create page) a dashed tile with a `+` adds files (a file picker; dropping
+  files on the box or the page works too) and each attachment tile has a small ✕.
 - The Definition of Done: the text, then, 16px under it, "Needs:" (S38; "Requested artifact:"
-  before) and a chip for each kind asked for (S26). In compose and revise (and on a task of my own)
+  before) and a chip for each kind asked for (S26). On the Create page and in revise (and on a task of my own)
   the picker, labelled "Needs" (S38),
   has a toggle chip for each kind the sender's own desk has (S27, `GET /api/artifact-kinds`), in
   lines (S33, the mock's screen 63; `ArtifactPicker` and `pickLines` in `parts/Proofs.tsx`): the
@@ -976,7 +1019,9 @@ Pressing the shade or Escape closes the dialog. One component serves five uses:
   line for each installed extension that brings kinds, in the order the menu lists the extensions
   (the order installed), starting with the extension's icon (its picture as a mask in the words'
   colour, or the puzzle piece) and its name in the label's dim type, then its kinds as chips (with
-  GitHub installed, "GitHub", "Pull request · open", "Pull request · merged"); in revise, a kind the
+  GitHub installed, "GitHub", "Pull request · open", "Pull request · merged"; on the Create page,
+  S39, the icon and the name are a small head over the line, so every line's chips start at the
+  same left edge); in revise, a kind the
   Spot asks for that the desk does not have keeps its place on a last line of its own, dim and
   dashed as on a row, until it is turned off. A desk with no extension's kinds shows the one line. In a narrow window a line
   wraps inside itself; a new extension still starts a new line. How a chip turns on and off, how it
@@ -987,8 +1032,8 @@ Pressing the shade or Escape closes the dialog. One component serves five uses:
   puzzle piece and the title "From an extension this desk does not have". When the kind's prefix is
   an extension Spot ships, the row of chips ends with a quiet "Install <name>" (in the task box and
   on the run's screen); one press installs it and the chips are drawn as the extension's own.
-- Review before done (S22; S30, the mock's screens 25 and 55): in compose and revise, at the foot
-  of the box, the last thing above the buttons, a switch (`role="switch"`, `aria-label` "Review
+- Review before done (S22; S30, the mock's screens 25 and 55): in revise, at the foot
+  of the box, the last thing above the buttons (on the Create page a row of its own, S39), a switch (`role="switch"`, `aria-label` "Review
   before done", its `title` saying on or off), off by default, with "Review before done" beside it
   and under that the dim line "You sign off before it counts as done."; its words turn it too. For
   a task to myself it stays where it is, off and dim, and cannot be turned on; its line reads "Not
@@ -1006,7 +1051,7 @@ Pressing the shade or Escape closes the dialog. One component serves five uses:
 - Pass it on (S13): beside ✕ a neutral button of the same size, the spot-forward icon (S21),
   "Pass it on" (shown only when anyone may get it). Pressed, it stays pressed in and the slot under
   The Definition of Done (the prompt's, the size it has) holds the caption "Pass to" and the
-  faces as the new-task box has them, each with its name under it; pressing one passes the task and
+  faces as the Create page has them, each with its name under it; pressing one passes the task and
   closes the box. Pressing the button again puts the row away. ✕ and ↪ each put the other's slot
   away; ▶ runs as before.
 - A task of my own (S19, the mock's screen 46): "from" and "You" with my face. The Definition of
@@ -1302,7 +1347,7 @@ three lanes, always shown (`sentLanes`):
   in focus is brought into view, 28px clear of the fade.
 - Not on the Dashboard, not on In, not in the bin; no search; no choosing two people.
 
-Work that came for my review and a task sent back to me need me: they are in In (To review, Sent
+Work that came for my review and a task sent back to me need me: they are in In (Review, Sent
 back to you), not here. A task I passed on is never on Out (it was sent to me: In's Forwarded); a
 task of my own is never here, and one of mine passed on is an ordinary task from me (Waiting).
 Signed off, a task is in "Done"; returned, in "Waiting". Pressing a card opens the task's box
@@ -1315,7 +1360,7 @@ Signed off, a task is in "Done"; returned, in "Waiting". Pressing a card opens t
 | running (any `needs`), failed, stopped | Waiting | Running, named "In progress" |
 | any of those with `via` not empty | Forwarded | Forwarded |
 | done | Done | Done |
-| in-review, rejected | none: In's To review, Sent back to you | Review, Sent back |
+| in-review, rejected | none: In's Review, Sent back to you | Review, Sent back |
 | withdrawn | none: the bin (S30) | none |
 
 **The bin** (S30, the mock's screen 57; `binOf` in `places.ts`). A task I sent to someone else and
@@ -1399,20 +1444,40 @@ Nothing at all in the period (no words, and nobody handled or sent anything): "N
 this period yet." and none of the boxes. Only two colours carry meaning, mine and everyone else's;
 the dot alone besides.
 
-**Artifacts** (S31, the mock's screens 59 and 60; `artifacts/Artifacts.tsx`, `GET /api/artifacts`).
-The bar: "Artifacts" and the count as a quiet pill, and nothing else (S37: no words under the
-name, nothing in their place). One
-list in a panel, with a dim head (File, Size, Spot, Made by, When; S33) and a row for each file handed
-back as an artifact in a task I can read, as its sender or as one who worked on it, newest first:
-the file's name after a small mark for its type (its extension in capitals in a `--well` box, "MD",
-"CSV", "PDF"; "FILE" with none or a long one), pressing it opening the file in a new tab; its size
-("820 B", "14 KB", "1.4 MB"; nothing when not known); the task's title, pressing it opening the task
-as Spot opens it elsewhere (my run of it, my record of a task I did by hand, else the task's box);
-who made it, the tiny face and the name, with the agent's name when an agent made it ("Bob, with
-Claude Code"; mine "You, with Claude Code", S37); and when ("12/03 14:05", S38). Only files handed back: not links, emails, an
-extension's kinds, or a task's attachments. No folders, search, sorting or deleting (the owner:
-"Can figure out organization later."). Empty: "No files yet. A file handed back as an artifact
-shows here." Under 640px the size and the head go, and the maker and the time go under the name.
+**Artifacts** (S31, the mock's screens 59 and 60; S39, the owner's A2, screens 89 to 91;
+`artifacts/Artifacts.tsx`, `artifacts/files.ts`, `GET /api/artifacts`). The bar: "Artifacts" and
+the count as a quiet pill, and nothing else (S37: no words under the name, nothing in their place).
+A row for each file handed back as an artifact in a task I can read, as its sender or as one who
+worked on it; only files handed back: not links, emails, an extension's kinds, or a task's
+attachments. Since S39 (the owner: "make it more like a Linux or Windows file listing system") one
+panel is a file manager's details listing: the columns' names at its head (Name, Spot, Kind, Size,
+From, Handed back; S33's File, Size, Spot, Made by, When before), staying at the top while the
+listing scrolls, then the folders, newest first: Today, Yesterday, Earlier this week, Last week
+(a week starts on Monday; Yesterday wins over the week), then a month at a time ("November 2026");
+a folder with nothing in it is not shown; a file whose time is not known is under "Earlier", last.
+Each folder's head is a section head as In's groups have (the chevron, the name, the count, on
+`--section-head`; the owner: "I like the collapsible sectiosn on theGitHub extension, we should
+adopt it"): pressing it folds the folder or opens it; all are open at first, and one folded stays
+so while the app is open (the store's `filesFolded`). A row, newest first:
+
+- *Name*: the type's icon, tinted, then the file's name in the mono type; pressing it opens the file
+  in a new tab. Four types (`typeOf`): a picture (`design/icons/file-picture.svg`, hue 310), a table
+  (`file-table.svg`, 150), text (`file-text.svg`, 262) and any other (`file-other.svg`, the dim
+  words' colour), tinted as a kind's square is (`oklch(0.80 0.12 <hue>)` in the dark,
+  `oklch(0.50 0.13 <hue>)` in the light).
+- *Spot*: the task's title, a press of its own, opening the task as Spot opens it elsewhere (my run
+  of it, my record of a task I did by hand, else the task's box).
+- *Kind*: in words, from the extension ("PNG image", "CSV table", "Markdown text", "Excel table",
+  "ZIP file"; "File" with none).
+- *Size*: at the right ("820 B", "14 KB", "1.4 MB"; a dash when not known).
+- *From*: the tiny face and the name, with the agent's name when an agent made it ("Bob, with
+  Claude Code"; mine "You, with Claude Code", S37).
+- *Handed back*: in Today and Yesterday the time ("16:10"), else the day ("12/03"); its `title`
+  the day and time in full.
+
+No search, sorting or deleting. Empty: "No files yet. A file handed back as an artifact shows
+here.", with no head and no folder. Under 640px (a container query) the kind, the size and the
+maker's name go: the name with the Spot under it, the face, the time.
 
 **Settings.** The bar: "Settings". Under it the wells, each with a small title in the title font,
 filling the page area's width: in three columns from a page area of 1300px (You and Hub; Agent;
@@ -1496,7 +1561,8 @@ Restore (`restore`) are drawn for Spot and inlined from `design/icons/` (copied 
 | pass it on; a task passed on; via (S13, S21) | spot-forward (`design/icons/spot-forward.svg`, S21) |
 | withdraw; remove a task of my own (S19); the bin on Out's bar (S30) and on In's (S36) | `IconTrash` |
 | restore, from a bin and from the box of a task opened from one (S36) | restore (`design/icons/restore.svg`) |
-| Send a Spot, the menu's head (S30; S32; S33) | spot-new (`design/icons/spot-new.svg`): the dot with its sparkle (c-2) |
+| Create, the menu's first item (S39; Send a Spot, the menu's head, S30 to S38) | spot-new (`design/icons/spot-new.svg`): the dot with its sparkle (c-2) |
+| a file's type on Artifacts: a picture, a table, text, any other (S39) | `design/icons/file-picture.svg`, `file-table.svg`, `file-text.svg`, `file-other.svg`, tinted by the hues 310, 150 and 262, the other dim |
 | jump to the latest, in a run (S30) | `IconArrowDown` |
 | say | `IconArrowUp` |
 | stop (S31: no longer a tile; Stopped is drawn as Failed) | `IconPlayerStopFilled` |
@@ -1618,7 +1684,7 @@ is switched off or removed. The same whole id twice is refused. The check runs i
 kind is handed back and on "check again", with 10 s; without one the kind holds when given and is
 "not checked"; one that throws or takes longer does not hold and is "not checked", with a note.
 `GET /api/artifact-kinds` lists `ArtifactKindInfo` (section 6), and the screens draw every chip, the
-new-task box's picker and the hand-back fields from that list alone. A task carries each kind's
+Create page's picker and the hand-back fields from that list alone. A task carries each kind's
 label (`done.labels`), so a desk that does not have a kind draws its chip dim in that label, and
 offers "Install <name>" when the kind's prefix is an extension Spot ships (section 8).
 
@@ -2941,6 +3007,67 @@ S38 builds the look; S39 the menu (M2), the Create page, In's "Review" column an
   ninja"); the dice draws one of the kind chosen; the hub keeps it; the demo's Ash is one.
 - Contrast: a test reads the tokens and checks every band's words and count (4.5:1), a section's
   head (4.5:1 for words, 3:1 for its chevron) and a kind's icon on its square (3:1), in both themes.
+
+### Create, the menu's order, In's Review, Artifacts in folders by day, 2026-12-05 (unit S39)
+
+The owner, on 2026-12-05 (their words), about what they saw in the app:
+
+> "Umm, I hope that the Create New Spot should fit in more with the other menu items, it's still
+> in banner mode. Call it Create instead of 'Spot' as the menu option."
+>
+> "For the Spot creation, I think I want the labels on the left side, because clicking in the
+> empty boxes is awkward right now. we have the screen space to spread out with wide so why not
+> do that. Actually, instead of a popup, we should just make the Create page its own page in the
+> app, that way adding more options and customizations won't feel like trying to squish a bunch
+> of junk in there. That will give us more freedom as we continue building out features of this
+> app. Ummm, let's also move Dashboard above In, so it goes Create, Dashboard, In, Out, from top
+> to bottom of those top-left menu options."
+>
+> "I like the collapsible sectiosn on theGitHub extension, we should adopt it for On the
+> Artifacts page, make it more like a Linux or Windows file listing system (?)."
+>
+> ""Needs action" should only include self agent stuff. let's move items that need their own
+> review into the Inbox, in its own column."
+
+After the mock (`design/mock-2026-12-05`):
+
+> "And then for the 'Review from your agent', it should really live in the Dashboards' Needs
+> Action. since Review is an action. Though Reviews from others would still live in the In menu.
+> [...] the tally for 'In' should include all stuff under New plus all stuff under Review."
+>
+> "On the Create page, put the Attachments above the Title. And Requested artifact below the
+> Prompt section. For the Requested artifact extension items (like GitHub) it should maybe have
+> GitHub as a sub header and then its options under it, that way all the clickable icons are
+> left-aligned and it looks more organized that way."
+
+What was done (section 8 says the whole of it; `docs/rules.md`, `docs/guide.md` and
+`docs/extensions.md` too; the mock's screens 85 to 91):
+
+- M2: the menu from the top is Create, Dashboard, In, Out; then the line, the extensions, Prompt
+  metrics, Artifacts and Settings. Create took the head's place: an item of the others' size with
+  the dot and its sparkle, the word "Create" and a thin `--line-dim` line round it; "Create a Spot"
+  its title and label; a link to `#/create`, marked while its page is open, off before joining.
+- The Create page (`create/Create.tsx`) took the place of the box's compose: one panel up to
+  1060px, the labels in a 190px column on `--section-head`, real labels, in the order To,
+  Attachments, Title, The Definition of Done, Prompt, Needs, Review before done, then Send. Needs'
+  extensions each a small head over their own line. After Send the page is empty and the app is on
+  Out (In for a Spot to myself); what is typed stays while the app is open (the store's `draft`).
+  At 420, label over control, one ground, Send full width. The box's compose and its tests went.
+- In has three columns, 1.2 to 1 to 1: New (three groups), Review (`REVIEW`, a band in
+  `--state-review`; "To review" under New before), Forwarded over Sent back; at 1100 wide New at
+  the left and the other three stacked at the right; at 420 one column. `todo()`'s `review` is no
+  longer one of `TODO_GROUPS`; `placesOf` says "In, Review"; the menu's count on In is
+  `inCount` (New and Review; the desk's `signals.inbox`), and beats when either rises.
+- The Dashboard's Needs action was checked, as asked: it held nothing that waits for another
+  person. Every item is the latest run of a task still with me (`stillWithMe`), my own agent's
+  work or a stop; work handed back to me for sign-off was never in it (it was In's To review, now
+  In's Review). `todo.test.ts` says so (a Spot of mine in review is in Review, never in Needs
+  action); nothing in it changed.
+- A2: Artifacts is a details listing with a sticky head (Name, Spot, Kind, Size, From, Handed back)
+  in folders by day (Today, Yesterday, Earlier this week, Last week, then months), each a section
+  head that folds, kept folded while the app is open; four tinted icons for a file's type
+  (`design/icons/file-*.svg`); the name and the Spot two presses; at 420 the name with the Spot
+  under it, the face and the time.
 
 ### The demo as a Docker image, 2026-12-05 (unit S41)
 

@@ -2,7 +2,8 @@
 
 What happens to a Spot, written from the code as it is after unit S31 (S34 adds Out's rows of
 faces; S36 the bins' Restore and In's bin; S37 "You" for me everywhere, GitHub's bin of what is
-Done, Prompt metrics that fits the window), for the owner to read and correct. A Spot is what one
+Done, Prompt metrics that fits the window; S39 the Create page, the menu's order, In's Review
+column, Artifacts in folders), for the owner to read and correct. A Spot is what one
 person sends another: on every screen and in every word a person reads it is "a Spot" (S33);
 the code, the routes and what is stored keep `task`. "The receiver" is the person a Spot was sent
 to; "the sender" is the person who sent it. A Spot for myself has me as both.
@@ -11,18 +12,25 @@ to; "the sender" is the person who sent it. A Spot for myself has me as both.
 
 One place for each Spot (S26, S31): a Spot is on one screen at a time, in one group or lane.
 
-- **In**: what came to me, and what I did with it when I did not work on it myself. Two columns
-  side by side (one under the other in a narrow window: New, then Forwarded, then Sent back).
-  - Left, **New**: what waits for me, in groups, each under a small head with its state's icon,
-    its name and its count, shown only when it holds something, oldest first in each: "Sent to
-    you" (sent straight to me), "Forwarded to you" (it reached me by a pass), "Sent back to you"
-    (a receiver sent back what I sent), "To review" (work handed back for my sign-off). Empty, it
-    says "Nothing new."
-  - Right, two lists, one under the other, newest first: **Forwarded** (what came to me and I
-    passed on) and **Sent back** (what came to me and I sent back). These are my desk's records:
-    nothing in them waits for me. A Spot that comes back to me is in New again and its record
-    goes. Empty: "Nothing forwarded." and "Nothing sent back."
-  - The number beside "In", in the menu and at the head of the screen, counts New alone.
+- **In**: what came to me, what was handed back for my sign-off, and what I did with a Spot when
+  I did not work on it myself. Three columns side by side, their widths 1.2 to 1 to 1 (S39): New;
+  Review; Forwarded over Sent back. Where three do not fit, New at the left and Review, Forwarded
+  and Sent back one under another at the right; in a narrow window one column: New, Review,
+  Forwarded, Sent back. Each column's head has its name and its count.
+  - **New**: what waits for me, in groups, each under a small head with its state's icon, its
+    name and its count, shown only when it holds something, oldest first in each: "Sent to you"
+    (sent straight to me), "Forwarded to you" (it reached me by a pass), "Sent back to you" (a
+    receiver sent back what I sent). Empty, it says "Nothing new."
+  - **Review** (S39; "To review", a group of New, before): work done on a Spot I sent with
+    "Review before done", handed back for my sign-off, oldest first. Empty: "Nothing to review."
+    My own agent's work that waits for my look is not here: it is the Dashboard's Needs action
+    (the owner: "Review is an action").
+  - Two lists, one under the other, newest first: **Forwarded** (what came to me and I passed on)
+    and **Sent back** (what came to me and I sent back). These are my desk's records: nothing in
+    them waits for me. A Spot that comes back to me is in New again and its record goes. Empty:
+    "Nothing forwarded." and "Nothing sent back."
+  - The number on In in the menu counts New and Review together (S39; New alone before). In's bar
+    has no number beside its title (S38): the menu has it.
   - On its bar, after the title and the count, the bin: the Spots of my own I removed (S36).
 - **Dashboard**: my own work, three lanes: **Running** (my running runs), **Needs action** (my runs
   that stopped, every kind of stop, or failed, and my runs that wait for my own look at the files
@@ -33,14 +41,27 @@ One place for each Spot (S26, S31): a Spot is on one screen at a time, in one gr
   **Done**. On its bar, after the title, the bin: what I sent and withdrew (S30). Each lane can
   show one teammate's Spots alone, by the row of faces under its head (S34, below).
 
-The menu, top to bottom: **Send a Spot**, **In**, **Dashboard**, **Out**; at its foot, together,
-**Artifacts** and **Settings**. Send a Spot is first on every screen (S30), the menu's head: there
-is no banner above it (S32). It is the orange dot with its sparkle, a new Spot, and the word
-"Spot" in the type the banner had; its title and label are "Send a Spot", and the pointer lights
-it as it lights a menu item. It opens the box for a new Spot over the screen I am on and lights
-no menu item. Before joining a hub it cannot be pressed. Where the menu shows icons alone, it is
-the dot with its sparkle, titled "Send a Spot". The pages' addresses (`#/inbox`, `#/sent`) and the code's
-names keep the old words; a person reads In and Out.
+The menu, top to bottom (S39, the owner: "it goes Create, Dashboard, In, Out"): **Create**,
+**Dashboard**, **In**, **Out**; after a thin line an item for each extension with a page; at its
+foot, together, **Prompt metrics**, **Artifacts** and **Settings**. Create is an item of the size
+and type of the others (no banner since S32, no head "Spot" since S39): the orange dot with its
+sparkle, a new Spot, and the word "Create", with a thin line round it that the others do not
+have. Its title and label are "Create a Spot". It is a link to the Create page (`#/create`, below)
+and is lit, as the others are, while that page is open. Before joining a hub it is there and off.
+Where the menu shows icons alone, it is the dot with its sparkle, keeping its line. The pages'
+addresses (`#/inbox`, `#/sent`) and the code's names keep the old words; a person reads In and
+Out.
+
+**The Create page** (S39; a box over the screen, from S30 to S38): a new Spot is written on a page
+of its own. Its bar says "Create"; under it one panel of rows, each a label at the left (pressing
+it puts the caret in its field) and its control at the right: To (the faces, "You" first),
+Attachments, Title, The Definition of Done, Prompt, Needs (the kinds, below), Review before done;
+at the foot, at the right, Send. Send is off until there is someone to send it to, a title, a
+Definition of Done (not needed for a Spot to myself) and every file is uploaded. After Send the
+page is empty again and the app goes to where the Spot now is: Out, or In for a Spot to myself.
+What is typed stays while the app is open (going to another screen and back finds it); a reload
+starts empty. When the hub refuses or cannot be reached, the page says why and keeps what was
+typed.
 
 **The table.** A Spot that was sent to me:
 
@@ -63,7 +84,7 @@ A Spot that I sent:
 | its receiver has not started it | Out, Waiting |
 | started and not finished, whatever its run does | Out, Waiting |
 | its receiver passed it on, not finished | Out, Forwarded |
-| handed back for my sign-off | In, New, "To review" |
+| handed back for my sign-off | In, Review |
 | sent back to me | In, New, "Sent back to you" |
 | done | Out, Done |
 | withdrawn | Out's bin |
@@ -274,7 +295,7 @@ The receiver
 - Can: nothing; wait.
 
 The sender
-- In, New, "To review". Not on Out.
+- In, Review (S39; In, New, "To review" before). Not on Out. It counts on In in the menu.
 - Under the title "Handed back:" and a chip for each artifact that holds (a file's chip shows its
   name). At the right the person who did it; under them, when it came for review.
 - Pressing opens the review box: the Definition of Done, the prompt as run, the summary, every
@@ -385,6 +406,10 @@ The orange spot means "this needs you", and the Spot itself where it moves.
   sparkle. These are part of their drawings: nothing changes them.
 - In every state's tile, and the way in faces' Forwarded mark, the dot is the Spot itself (S32).
 - Nowhere else: no lane head and no other menu item lights. Artifacts has no count.
+- In's count (S39): everything under New and everything under Review. It beats for ten seconds
+  when it rises, whichever of the two rose. The Dashboard's: its Needs action, every one of them
+  my own agent's work (a run waiting for my look, stopped, or failed); nothing that waits for
+  someone else is there.
 
 ## Artifacts
 
@@ -403,11 +428,13 @@ The orange spot means "this needs you", and the Spot itself where it moves.
   for, the list is labelled "Needs:" (S38), 16px under the text
   above it; where it lists what came back, "Handed back:"; what an agent made, "Made:". A line of text handed back reads "<label> · <the field's words> <the
   text>" ("Email · sent to Dana"). No row or card shows an attachment mark.
-- The picker of the box for a new Spot (and of a Definition of Done I write) is labelled "Needs"
-  and offers the sender's own desk's kinds in lines (S33): Spot's own (File,
-  Link, Email) alone on the first; under it a line for each installed extension that brings kinds,
-  in the order the menu lists the extensions, starting with the extension's icon and name in the
-  label's dim type (GitHub's line: its two pull requests); last, dim, on a line of its own, a kind
+- The picker of the Create page (S39; the box for a new Spot before), and of a Definition of Done
+  I write, is labelled "Needs" and offers the sender's own desk's kinds in lines (S33): Spot's own
+  (File, Link, Email) alone on the first; under it a line for each installed extension that brings
+  kinds, in the order the menu lists the extensions (on the Create page each under a small head,
+  the extension's icon and name in a section head's small capitals, so that every line of chips
+  begins at the same left edge; elsewhere the line starts with the icon and name in the label's
+  dim type; GitHub's line: its two pull requests); last, dim, on a line of its own, a kind
   the Spot asks for already that this desk does not have, until it is turned off. A desk with no
   extension's kinds shows the one line. In a narrow window a line wraps inside itself. Turning a
   chip on or off keeps the kinds in the desk's order, as before; wherever kinds are only shown
@@ -455,17 +482,34 @@ The orange spot means "this needs you", and the Spot itself where it moves.
 
 - In the menu just above Settings, the two together at its foot, with no count (S31).
 - Every file handed back as an artifact in a Spot I can read, as its sender or as one who worked
-  on it, newest first. Only files handed back: not links, emails, an extension's kinds, or the
-  files a Spot was sent with.
-- A row: the file's name, with a small mark for its type (its extension in capitals: "MD", "CSV",
-  "PDF"; "FILE" with none); its size; the Spot, by its title; who made it, the face and the name,
-  with the agent's name when an agent made it ("Bob, with Claude Code"; by hand, the name alone;
-  mine "You, with Claude Code" or "You", S37); when.
+  on it. Only files handed back: not links, emails, an extension's kinds, or the files a Spot was
+  sent with.
 - The bar: "Artifacts" and the count, nothing under them (S37).
+- One panel, a listing as a file manager's details view (S39; the owner: "make it more like a
+  Linux or Windows file listing system"). The columns' names at its head stay at the top while it
+  scrolls: Name (an icon for the file's type, tinted by it, and the name in the mono type), Spot
+  (its title), Kind (in words: "PNG image", "CSV table", "PDF document", "Markdown text"; an ending
+  not known, its letters and "file", "ZIP file"; none, "File"), Size (B, KB or MB, at most one
+  decimal; "-" when not known), From (the face and who made it, with the agent's name when an
+  agent made it: "Bob, with Claude Code"; by hand, the name alone; mine "You, with Claude Code" or
+  "You", S37), Handed back (the time of day in Today and Yesterday, "16:40"; else the day,
+  "12/02").
+- The types: a picture (png, jpg, jpeg, gif, webp, svg; hue 310), a table (csv, tsv, xlsx, xls;
+  150), a text or document (md, txt, log, pdf, doc, docx, rtf, html, json, xml, yaml; 262), and
+  any other file (the dim words' colour), each tinted as a kind's square is.
+- The files are in folders by when they were handed back, on my own calendar, a week beginning on
+  Monday: Today, Yesterday, Earlier this week, Last week, then each month before that ("November
+  2026"); the newest folder first and the newest file first in each. Yesterday is Yesterday even
+  when it was last week. A folder with nothing in it is not there. Each folder's head (the chevron,
+  its name, its count) folds it away or opens it again; all are open at first, and one I folded
+  stays folded while the app is open.
 - Pressing the name opens the file in a new tab. Pressing the title opens the Spot where it opens
-  elsewhere: my run of it, my record of a Spot I did by hand, else the Spot's box.
-- No folders, no search, no sorting, no deleting. Empty: "No files yet. A file handed back as an
-  artifact shows here."
+  elsewhere: my run of it, my record of a Spot I did by hand, else the Spot's box. Two presses: the
+  row itself is not one.
+- In a narrow window: the name, with the Spot under it in the dim colour; the face alone; the
+  time. No Kind, no Size.
+- No search, no sorting, no deleting. Empty: "No files yet. A file handed back as an artifact
+  shows here."
 - Who made a file and when is kept from S31 on (each artifact's `size`, `by` and `at`). An older
   file shows what is known: the receiver of its Spot as the maker, when the Spot ended.
 
@@ -517,17 +561,17 @@ The orange spot means "this needs you", and the Spot itself where it moves.
 
 ## Review before done
 
-- A switch at the foot of the box for a new Spot, the last thing above the buttons (S30), off by
-  default: "You sign off before it counts as done". For a Spot to myself it stays where it is, off
-  and dim, and cannot be turned on: "Not for a Spot to yourself." Choosing myself or anyone else
-  moves nothing in the box.
+- A switch in the last row of the Create page, just above Send (S39; the foot of the box for a
+  new Spot, S30 to S38), off by default: "You sign off before it counts as done". For a Spot to
+  myself it stays where it is, off and dim, and cannot be turned on: "Not for a Spot to
+  yourself." Choosing myself or anyone else moves nothing on the page.
 - When such a Spot would be done, it is in review instead, with its summary and artifacts.
 - Only the sender moves it then: sign off (done) or send back with what should change (1 to
   2,000 characters). Nothing else can be done to it while in review.
 
 ## A Spot for myself
 
-- Sent to "You" from "Send a Spot", at the head of the menu. The quick line the Inbox had (and
+- Sent to "You" from the Create page, the menu's first item (S39; "Send a Spot" before). The quick line the Inbox had (and
   pasting into the inbox) is gone (S30). "From" says "You".
 - It may wait with no Definition of Done; it needs one to be run or passed on, not to be done by
   hand.

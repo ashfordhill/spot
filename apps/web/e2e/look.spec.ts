@@ -20,7 +20,7 @@ import {
  * "Review" and the file's chip (unit S38: no tile on a card), and the menu's Dashboard counts 1.
  * She opens the file from the chip, asks for changes, the run runs again and waits again; she
  * accepts, and the work is in her Done with "Under review" and Bob's face until Bob signs it off
- * from his In's "To review". All the while Bob's Out has it in "Waiting" with the chip "In
+ * from his In's "Review" column (unit S39). All the while Bob's Out has it in "Waiting" with the chip "In
  * progress" and no clock. The file is on the Artifacts screen of both, made by "Ash, with Demo
  * agent" (at Ash's own, "You, with Demo agent", unit S37).
  */
@@ -146,14 +146,14 @@ test("a file my agent made waits for my look; I open it, ask for changes, accept
     const files = page.locator(".file-row").filter({ hasText: file });
     await expect(files).toHaveCount(1);
     await expect(files.locator(".maker .name")).toHaveText(maker);
-    await expect(files.locator(".ext")).toHaveText("CSV");
+    await expect(files.locator(".kind")).toHaveText("CSV table");
     const task = files.getByRole("button", { name: title, exact: true });
     await expect(task).toHaveAttribute("title", `Open the Spot: ${title}`);
   }
 
-  // Bob signs it off from his In's "To review"; Ash's chip goes.
+  // Bob signs it off from his In's Review column (unit S39); Ash's chip goes.
   await go(bob, "In");
-  const toReview = cardOf(region(bob, "To review"), title);
+  const toReview = cardOf(region(bob, "Review"), title);
   await expect(toReview).toBeVisible();
   // The row is one button: its chip names the file ("Handed back:"), the review box opens it.
   await expect(toReview.locator(".chip")).toHaveText([file]);

@@ -1,6 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { ASH, BOB } from "./desks.ts";
-import { card, compose, go, open, uninstall } from "./helpers.ts";
+import { card, compose, go, open, openCreate, uninstall } from "./helpers.ts";
 
 /*
  * Extensions are installed by choice (unit S27), by mouse, in two browsers at once. A desk without
@@ -42,43 +42,39 @@ const rail = (page: Page) => page.getByRole("navigation", { name: "Screens" });
 const extensionsOf = (page: Page) =>
   page.getByRole("main").getByRole("region", { name: "Extensions" });
 
-/** The new-task box's kinds of artifact, by their chips' words; the box is closed again. */
+/** The Create page's kinds of artifact (unit S39; the new-task box's before), by their chips' words. */
 async function offered(page: Page): Promise<string[]> {
-  await go(page, "Out");
-  await page.getByRole("button", { name: "Send a Spot", exact: true }).click();
-  const box = page.getByRole("dialog", { name: "Send a Spot" });
+  const box = await openCreate(page);
   const chips = box.getByRole("group", { name: "Needs" }).getByRole("button");
   await expect(chips.first()).toBeVisible();
   const words = await chips.allTextContents();
-  await box.press("Escape");
-  await expect(box).toBeHidden();
   return words.map((word) => word.trim());
 }
 
 /**
- * The picker's lines (unit S33), each its head's words (an extension's name) and its chips' words,
- * with where each line's top is; the box is closed again.
+ * The picker's lines (unit S33), each its head's words (an extension's name, a small head over its
+ * line since unit S39) and its chips' words, with where each line's top and first chip's left are.
  */
-async function pickLines(page: Page): Promise<{ words: string[]; top: number }[]> {
-  await go(page, "Out");
-  await page.getByRole("button", { name: "Send a Spot", exact: true }).click();
-  const box = page.getByRole("dialog", { name: "Send a Spot" });
+async function pickLines(page: Page): Promise<{ words: string[]; top: number; left: number }[]> {
+  const box = await openCreate(page);
   const lines = box.getByRole("group", { name: "Needs" }).locator(".pick-line");
   await expect(lines.first()).toBeVisible();
-  const found = await lines.evaluateAll((all) =>
-    all.map((line) => ({
-      words: [...line.querySelectorAll(".pick-from, button")].map(
-        (one) => one.textContent?.trim() ?? "",
-      ),
-      top: line.getBoundingClientRect().top,
-    })),
+  return lines.evaluateAll((all) =>
+    all.map((line) => {
+      const head = line.previousElementSibling?.classList.contains("pick-head")
+        ? [line.previousElementSibling.textContent?.trim() ?? ""]
+        : [];
+      const chips = [...line.querySelectorAll("button")];
+      return {
+        words: [...head, ...chips.map((one) => one.textContent?.trim() ?? "")],
+        top: line.getBoundingClientRect().top,
+        left: chips[0]?.getBoundingClientRect().left ?? 0,
+      };
+    }),
   );
-  await box.press("Escape");
-  await expect(box).toBeHidden();
-  return found;
 }
 
-test("a desk without GitHub: Settings has it under Available; the new-task box offers File, Link and Email", async () => {
+test("a desk without GitHub: Settings has it under Available; the Create page offers File, Link and Email", async () => {
   await rail(bob).getByRole("link", { name: "Settings" }).click();
   const extensions = extensionsOf(bob);
   await expect(extensions.getByRole("switch", { name: "GitHub" })).toHaveCount(0);
@@ -112,11 +108,13 @@ test("installed from Settings: its two pull requests are offered too", async () 
     "Pull request · open",
     "Pull request · merged",
   ]);
-  // In lines (unit S33): Spot's own alone on the first, GitHub's under it, headed by its name.
+  // In lines (unit S33): Spot's own alone on the first, GitHub's under it, headed by its name, a
+  // small head over its line (unit S39), its first chip at the same left edge as File.
   const [own, theirs, ...more] = await pickLines(ash);
   expect(own?.words).toEqual(["File", "Link", "Email"]);
   expect(theirs?.words).toEqual(["GitHub", "Pull request · open", "Pull request · merged"]);
   expect(theirs?.top).toBeGreaterThan(own?.top ?? Number.POSITIVE_INFINITY);
+  expect(theirs?.left).toBe(own?.left);
   expect(more).toEqual([]);
 });
 

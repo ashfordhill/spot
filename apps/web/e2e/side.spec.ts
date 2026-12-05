@@ -1,11 +1,11 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { ASH, BOB } from "./desks.ts";
-import { card, chooseFolder, compose, open } from "./helpers.ts";
+import { card, chooseFolder, compose, open, openCreate } from "./helpers.ts";
 
 /*
- * Unit S30, by mouse, in two browsers at once. "Send a Spot" at the head of the menu opens the
- * new-task box over In, the Dashboard and a run's screen, and changes no menu item; a task to
- * "You" from it lands in In. Choosing "You" or "Bob" in the box moves no field. A run gets what
+ * Unit S30, by mouse, in two browsers at once. Create, the menu's first item (unit S39; "Send a
+ * Spot" and its box before), opens its page from In, the Dashboard and a run's screen; a Spot to
+ * "You" from it lands in In. Choosing "You" or "Bob" on the page moves no field. A run gets what
  * Ash sends it on its side, newest last: pressing one goes to it in the conversation, and "Jump to
  * the latest" goes back down. A task Ash withdraws on Out is in the bin and in no lane. Everything
  * made is finished, removed or withdrawn: both In's are as they were (unit S31: In and Out).
@@ -27,8 +27,6 @@ test.afterAll(async () => {
 });
 
 const menu = (page: Page) => page.getByRole("navigation", { name: "Screens" });
-const sendATask = (page: Page) => menu(page).getByRole("button", { name: "Send a Spot" });
-const newTask = (page: Page) => page.getByRole("dialog", { name: "Send a Spot" });
 /** The menu's items, the one lit marked. */
 const lit = (page: Page) =>
   menu(page)
@@ -46,16 +44,15 @@ const longAnswer = (n: number) =>
     ...Array.from({ length: 11 }, (_, i) => `- point ${n}.${i + 1}`),
   ].join("\n");
 
-test("Send a Spot, at the head of the menu, opens the box over In, the Dashboard and a run, changing no menu item", async () => {
+test("Create, first in the menu, opens its page from In, the Dashboard and a run; a Spot to You from it lands in In", async () => {
   // A run to stand on: one of Ash's own, done by the scripted agent.
-  await sendATask(ash).click();
-  let box = newTask(ash);
+  let box = await openCreate(ash);
   await box.getByRole("radio", { name: "You" }).click();
   await box.getByLabel("Title").fill("Sort the release checklist");
   await box.getByLabel("The Definition of Done").fill("The checklist is in order.");
   await box.getByRole("button", { name: "Send" }).click();
-  await expect(box).toBeHidden();
-  await menu(ash).getByRole("link", { name: "In", exact: true }).click();
+  // A Spot for myself: the app goes to my own In.
+  await expect(ash).toHaveURL(`${ASH}/#/inbox`);
   await card(ash, "Sort the release checklist").click();
   const run = ash.getByRole("dialog", { name: "Sort the release checklist" });
   await chooseFolder(ash, run);
@@ -82,22 +79,24 @@ test("Send a Spot, at the head of the menu, opens the box over In, the Dashboard
       where === "In" ? "In" : "Dashboard",
     );
     const before = await lit(ash);
-    // The first thing in the menu.
-    expect(before[0], where).toBe("Send a Spot");
-    await sendATask(ash).click();
-    box = newTask(ash);
-    await expect(box).toBeVisible();
-    await expect(ash).toHaveURL(url);
-    expect(await lit(ash), where).toEqual(before);
+    // The first thing in the menu, then the Dashboard, In and Out (unit S39).
+    expect(before.slice(0, 4), where).toEqual([
+      "Create a Spot",
+      where === "In" ? "Dashboard" : "Dashboard *",
+      where === "In" ? "In *" : "In",
+      "Out",
+    ]);
+    box = await openCreate(ash);
+    // Its own page: Create lit, alone.
+    expect((await lit(ash)).filter((item) => item.endsWith(" *"))).toEqual(["Create a Spot *"]);
+    await expect(ash.getByRole("heading", { level: 1, name: "Create" })).toBeVisible();
 
     if (where === "a run") {
-      // A task to "You", from over a run's screen: it lands in In.
+      // A Spot to "You": it lands in In, where the app goes.
       await box.getByRole("radio", { name: "You" }).click();
       await box.getByLabel("Title").fill("Water the plants on the fourth floor");
       await box.getByRole("button", { name: "Send" }).click();
-      await expect(box).toBeHidden();
-      await expect(ash).toHaveURL(url);
-      await menu(ash).getByRole("link", { name: "In", exact: true }).click();
+      await expect(ash).toHaveURL(`${ASH}/#/inbox`);
       const mine = card(ash, "Water the plants on the fourth floor");
       await expect(mine.locator(".who .name")).toHaveText("You");
       // Removed again, as a task of my own is.
@@ -106,17 +105,12 @@ test("Send a Spot, at the head of the menu, opens the box over In, the Dashboard
       await own.getByRole("button", { name: "Remove" }).click();
       await own.getByRole("button", { name: "Remove it" }).click();
       await expect(own).toBeHidden();
-    } else {
-      await box.press("Escape");
-      await expect(box).toBeHidden();
     }
   }
 });
 
-test("choosing You or Bob in the new-task box moves no field; for You the switch stays, off and fixed", async () => {
-  await menu(ash).getByRole("link", { name: "In", exact: true }).click();
-  await sendATask(ash).click();
-  const box = newTask(ash);
+test("choosing You or Bob on the Create page moves no field; for You the switch stays, off and fixed", async () => {
+  const box = await openCreate(ash);
   const parts: Locator[] = [
     box.getByLabel("Title"),
     box.locator(".files"),
@@ -135,10 +129,12 @@ test("choosing You or Bob in the new-task box moves no field; for You the switch
   await review.click();
   await expect(review).toHaveAttribute("aria-checked", "true");
   const forBob = await where();
-  // At the foot: the last thing above the buttons.
+  // The last row: under the prompt and the kinds, over Send.
   const switchAt = await review.boundingBox();
   const promptAt = await box.getByLabel("Prompt").boundingBox();
+  const sendAt = await box.getByRole("button", { name: "Send" }).boundingBox();
   expect(switchAt?.y ?? 0).toBeGreaterThan((promptAt?.y ?? 0) + (promptAt?.height ?? 0));
+  expect(sendAt?.y ?? 0).toBeGreaterThan((switchAt?.y ?? 0) + (switchAt?.height ?? 0));
 
   await box.getByRole("radio", { name: "You" }).click();
   await expect(review).toHaveAttribute("aria-checked", "false");
@@ -149,8 +145,9 @@ test("choosing You or Bob in the new-task box moves no field; for You the switch
   await box.getByRole("radio", { name: "Bob", exact: true }).click();
   await expect(review).toHaveAttribute("aria-checked", "true");
   expect(await where()).toEqual(forBob);
-  await box.press("Escape");
-  await expect(box).toBeHidden();
+  // Left as found: the switch off again.
+  await review.click();
+  await expect(review).toHaveAttribute("aria-checked", "false");
 });
 
 test("what Ash sends a run joins its side; a prompt pressed is found in the conversation; Jump to the latest goes back down", async () => {

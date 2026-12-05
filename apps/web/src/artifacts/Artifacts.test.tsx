@@ -1,12 +1,20 @@
 import type { ArtifactFile, Handled } from "@spot/core";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it } from "vitest";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { bytes } from "../parts/ago.ts";
 import { useDesk } from "../store.ts";
 import { ash, bob, deskState, fakeDesk, lady, resetDesk, run, task } from "../testing.ts";
-import { Artifacts, madeBy, NO_FILES, typeMark } from "./Artifacts.tsx";
+import { Artifacts, madeBy, NO_FILES } from "./Artifacts.tsx";
 
-/* Artifacts (unit S31): every file handed back as an artifact, newest first, as the desk gives it. */
+/*
+ * Artifacts (unit S31; a file manager's details view in folders, unit S39): every file handed back
+ * as an artifact, as the desk gives it, seen on Friday 4 December 2026 at 18:00.
+ */
+
+/** A time on the viewer's own clock in December 2026 (or another month). */
+const at = (day: number, hour: number, minute = 0, month = 11) =>
+  new Date(2026, month, day, hour, minute).toISOString();
+const NOW = new Date(2026, 11, 4, 18, 0);
 
 const file = (more: Partial<ArtifactFile> & Pick<ArtifactFile, "id" | "name">): ArtifactFile => ({
   size: 820,
@@ -19,9 +27,20 @@ const file = (more: Partial<ArtifactFile> & Pick<ArtifactFile, "id" | "name">): 
   ...more,
 });
 
-/** The desk's list, newest first: one of my runs, one by hand, one I sent, one I have not heard of. */
+/**
+ * The desk's list: one of my runs (today), one by hand (yesterday), one I sent (Tuesday), one I
+ * have not heard of (in November), a picture from last week and an archive from October. Not quite
+ * in order: the screen puts the newest first.
+ */
 const files: ArtifactFile[] = [
-  file({ id: "f-1", name: "notes.md", size: 820, taskId: "t-run", title: "Write the notes" }),
+  file({
+    id: "f-1",
+    name: "notes.md",
+    size: 820,
+    taskId: "t-run",
+    title: "Write the notes",
+    at: at(4, 10),
+  }),
   file({
     id: "f-2",
     name: "sales.csv",
@@ -30,7 +49,7 @@ const files: ArtifactFile[] = [
     title: "Count the sales",
     agent: null,
     byHand: true,
-    at: "2026-12-04T09:00:00.000Z",
+    at: at(3, 9),
   }),
   file({
     id: "f-3",
@@ -40,7 +59,7 @@ const files: ArtifactFile[] = [
     title: "Write the report",
     by: null,
     agent: null,
-    at: "2026-12-04T08:00:00.000Z",
+    at: at(1, 8),
   }),
   file({
     id: "f-4",
@@ -50,7 +69,21 @@ const files: ArtifactFile[] = [
     title: "Fix the build",
     by: "mo",
     agent: "Codex",
-    at: "2026-12-04T07:00:00.000Z",
+    at: at(20, 7, 0, 10),
+  }),
+  file({
+    id: "f-5",
+    name: "trace.png",
+    size: 2_048,
+    title: "Find the slow call",
+    at: at(25, 16, 40, 10),
+  }),
+  file({
+    id: "f-6",
+    name: "build.zip",
+    size: 3_000_000,
+    title: "Pack the build",
+    at: at(30, 12, 0, 9),
   }),
 ];
 
@@ -65,7 +98,7 @@ const byHand: Handled = {
   reason: null,
   summary: "Counted them.",
   artifact: null,
-  at: "2026-12-04T09:00:00.000Z",
+  at: at(3, 9),
 };
 
 /** A task I sent Lady Allady, which the desk knows. */
@@ -94,11 +127,19 @@ function show(list: ArtifactFile[] = files, answers: Record<string, unknown> = {
     tasks: { "t-sent": sent },
   });
   const calls = fakeDesk({ "GET /api/artifacts": list, ...answers });
-  render(<Artifacts />);
+  shown = render(<Artifacts />);
   return calls;
 }
 
+let shown: ReturnType<typeof render> | null = null;
+
 const rows = () => [...document.querySelectorAll<HTMLElement>(".file-rows .file-row")];
+
+/** Leaves the screen and comes back to it, the store as it was. */
+function cleanupAndShow() {
+  shown?.unmount();
+  shown = render(<Artifacts />);
+}
 const part = (row: HTMLElement | undefined, selector: string) =>
   row?.querySelector(selector)?.textContent;
 /** Closes the open box by pressing the shade around it. */
@@ -106,76 +147,200 @@ const closeBox = () => fireEvent.click(document.querySelector(".shade") as HTMLE
 const taskButton = (title: string) =>
   screen.getByRole("button", { name: title }) as HTMLButtonElement;
 
-describe("Artifacts (unit S31)", () => {
+describe("Artifacts (unit S31; unit S39)", () => {
   beforeEach(() => {
     resetDesk(ash);
     window.location.hash = "#/artifacts";
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(NOW);
+  });
+  afterEach(() => vi.useRealTimers());
+
+  /** The folders as shown: each one's name, its head's count, and its rows' files. */
+  const folders = () =>
+    [...document.querySelectorAll<HTMLElement>(".file-folder")].map((folder) => ({
+      name: folder.getAttribute("aria-label"),
+      count: folder.querySelector(".queue-head .count")?.textContent,
+      files: [...folder.querySelectorAll(".file-row")].map((row) => row.getAttribute("data-file")),
+    }));
+
+  it("puts the files in folders, the newest first: Today, Yesterday, Earlier this week, Last week, then each month; the newest file first in each; no empty folder", async () => {
+    show();
+    await waitFor(() => expect(rows()).toHaveLength(6));
+    expect(folders()).toEqual([
+      { name: "Today", count: "1", files: ["f-1"] },
+      { name: "Yesterday", count: "1", files: ["f-2"] },
+      { name: "Earlier this week", count: "1", files: ["f-3"] },
+      { name: "Last week", count: "1", files: ["f-5"] },
+      { name: "November 2026", count: "1", files: ["f-4"] },
+      { name: "October 2026", count: "1", files: ["f-6"] },
+    ]);
+    // Each folder's head is a section's head: the chevron, the name, the count; all open at first.
+    const heads = screen.getAllByRole("button", { expanded: true });
+    expect(heads.map((head) => head.textContent)).toEqual([
+      "Today1",
+      "Yesterday1",
+      "Earlier this week1",
+      "Last week1",
+      "November 20261",
+      "October 20261",
+    ]);
+    expect(heads[0]?.querySelector("svg")?.getAttribute("class")).toContain("chevron");
+    expect(heads[0]?.closest("h3")?.className).toBe("queue-fold");
   });
 
-  it("lists each file in the order the desk gives it: the type, the name, the size, the task, who made it, when", async () => {
+  it("says of each file its type, name, Spot, kind, size, who made it and when it was handed back", async () => {
     show();
-    await waitFor(() => expect(rows()).toHaveLength(4));
-    expect(rows().map((row) => row.getAttribute("data-file"))).toEqual([
-      "f-1",
-      "f-2",
-      "f-3",
-      "f-4",
-    ]);
-    expect(rows().map((row) => part(row, ".file-name .ext"))).toEqual(["MD", "CSV", "PDF", "FILE"]);
+    await waitFor(() => expect(rows()).toHaveLength(6));
     expect(rows().map((row) => part(row, ".file-name .name"))).toEqual([
       "notes.md",
       "sales.csv",
       "report.pdf",
+      "trace.png",
       "Makefile",
+      "build.zip",
     ]);
-    expect(rows().map((row) => part(row, ".size"))).toEqual(["820 B", "14 KB", "1.4 MB", ""]);
+    // The type's icon, tinted by its type; another file's is dim, with no hue of its own.
+    const icons = rows().map((row) => row.querySelector(".file-name svg"));
+    expect(icons.map((icon) => icon?.getAttribute("class"))).toEqual([
+      "i type text file-text",
+      "i type table file-table",
+      "i type text file-text",
+      "i type picture file-picture",
+      "i type other file-other",
+      "i type other file-other",
+    ]);
+    expect(icons.map((icon) => icon?.getAttribute("style") ?? null)).toEqual([
+      "--hue: 262;",
+      "--hue: 150;",
+      "--hue: 262;",
+      "--hue: 310;",
+      null,
+      null,
+    ]);
     expect(rows().map((row) => part(row, ".file-task"))).toEqual([
       "Write the notes",
       "Count the sales",
       "Write the report",
+      "Find the slow call",
       "Fix the build",
+      "Pack the build",
+    ]);
+    expect(rows().map((row) => part(row, ".kind"))).toEqual([
+      "Markdown text",
+      "CSV table",
+      "PDF document",
+      "PNG image",
+      "File",
+      "ZIP file",
+    ]);
+    expect(rows().map((row) => part(row, ".size"))).toEqual([
+      "820 B",
+      "14 KB",
+      "1.4 MB",
+      "2 KB",
+      "-",
+      "3 MB",
     ]);
     expect(rows().map((row) => part(row, ".maker .name"))).toEqual([
       "Bob, with Claude Code",
       "Bob",
       "Someone",
+      "Bob, with Claude Code",
       "Someone, with Codex",
+      "Bob, with Claude Code",
     ]);
-    expect(rows().map((row) => row.querySelector("time")?.getAttribute("dateTime"))).toEqual(
-      files.map((one) => one.at),
+    // The time of day in Today and Yesterday, else the day; the whole of it in the title.
+    expect(rows().map((row) => part(row, "time.when"))).toEqual([
+      "10:00",
+      "09:00",
+      "12/01",
+      "11/25",
+      "11/20",
+      "10/30",
+    ]);
+    const first = rows()[0];
+    expect(first?.querySelector("time")?.getAttribute("dateTime")).toBe(at(4, 10));
+    expect(first?.querySelector("time")?.getAttribute("title")).toBe(
+      "Handed back 12/04/2026 10:00",
     );
     // The face of the one who made it; a blank face when nobody is known.
-    const [first, , third] = rows();
+    const third = rows()[2];
     expect(first?.querySelector(".maker .face.tiny")?.getAttribute("style")).toContain("lilac");
     expect(third?.querySelector(".maker .face.tiny")?.getAttribute("style")).toBeNull();
     expect(first?.querySelector(".maker")?.getAttribute("title")).toBe("Bob, with Claude Code");
+    // The Spot's whole title in its title, for when the column cuts it short.
+    expect(first?.querySelector(".file-task")?.getAttribute("title")).toBe(
+      "Open the Spot: Write the notes",
+    );
   });
 
-  it("has its name and the count of files in its bar, no words under them, and the heads of the columns", async () => {
+  it("has its name and the count of files in its bar, no words under them, and the columns' names at the listing's head", async () => {
     show();
-    await waitFor(() => expect(rows()).toHaveLength(4));
+    await waitFor(() => expect(rows()).toHaveLength(6));
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Artifacts");
     // Its bar has the title and the count only (unit S37): nothing in the words' place.
     expect(screen.queryByText("Every file handed back, newest first.")).toBeNull();
     expect(document.querySelector(".topbar p")).toBeNull();
     const pill = document.querySelector(".topbar .pill") as HTMLElement;
-    expect(pill.textContent).toBe("4");
-    expect(pill.getAttribute("title")).toBe("4 files");
+    expect(pill.textContent).toBe("6");
+    expect(pill.getAttribute("title")).toBe("6 files");
     const head = document.querySelector(".files-head") as HTMLElement;
     expect(head.getAttribute("aria-hidden")).toBe("true");
     expect([...head.children].map((cell) => cell.textContent)).toEqual([
-      "File",
-      "Size",
+      "Name",
       "Spot",
-      "Made by",
-      "When",
+      "Kind",
+      "Size",
+      "From",
+      "Handed back",
     ]);
-    expect(screen.getByRole("region", { name: "Files" })).toBeTruthy();
+    // One panel: the head, then the folders.
+    const listing = screen.getByRole("region", { name: "Files" });
+    expect(listing.firstElementChild).toBe(head);
+  });
+
+  it("folds a folder by its head and opens it again; folded, it stays so while the app is open", async () => {
+    show();
+    await waitFor(() => expect(rows()).toHaveLength(6));
+    const today = () => screen.getByRole("button", { name: /^Today/ });
+    expect(today().getAttribute("title")).toBe("Fold Today");
+    fireEvent.click(today());
+    expect(today().getAttribute("aria-expanded")).toBe("false");
+    expect(today().getAttribute("title")).toBe("Unfold Today");
+    // Its rows are gone, its count stays; the others are open.
+    const folder = screen.getByRole("region", { name: "Today" });
+    expect(folder.className).toContain("shut");
+    expect(within(folder).queryByRole("link")).toBeNull();
+    expect(folders()[0]).toEqual({ name: "Today", count: "1", files: [] });
+    expect(rows()).toHaveLength(5);
+    expect(useDesk.getState().filesFolded).toEqual(["today"]);
+
+    // Away and back: still folded.
+    cleanupAndShow();
+    await waitFor(() => expect(rows()).toHaveLength(5));
+    expect(today().getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(today());
+    expect(today().getAttribute("aria-expanded")).toBe("true");
+    expect(rows()).toHaveLength(6);
+    expect(useDesk.getState().filesFolded).toEqual([]);
+  });
+
+  it("opens a file and its Spot by two presses of their own: the name and the title", async () => {
+    show();
+    await waitFor(() => expect(rows()).toHaveLength(6));
+    const row = rows()[0] as HTMLElement;
+    const name = row.querySelector("a.file-name");
+    const spot = row.querySelector("button.file-task");
+    expect(name).not.toBeNull();
+    expect(spot).not.toBeNull();
+    expect(name?.contains(spot as Node)).toBe(false);
+    expect(spot?.contains(name as Node)).toBe(false);
   });
 
   it("opens a file by its name in a new tab, through the desk", async () => {
     show();
-    await waitFor(() => expect(rows()).toHaveLength(4));
+    await waitFor(() => expect(rows()).toHaveLength(6));
     const link = rows()[0]?.querySelector("a.file-name") as HTMLAnchorElement;
     expect(link.getAttribute("href")).toBe("/api/files/f-1");
     expect(link.getAttribute("target")).toBe("_blank");
@@ -185,7 +350,7 @@ describe("Artifacts (unit S31)", () => {
 
   it("a task of mine opens my run of it", async () => {
     show();
-    await waitFor(() => expect(rows()).toHaveLength(4));
+    await waitFor(() => expect(rows()).toHaveLength(6));
     const button = taskButton("Write the notes");
     expect(button.getAttribute("title")).toBe("Open the Spot: Write the notes");
     fireEvent.click(button);
@@ -195,7 +360,7 @@ describe("Artifacts (unit S31)", () => {
 
   it("a task I did by hand opens my record of it", async () => {
     show();
-    await waitFor(() => expect(rows()).toHaveLength(4));
+    await waitFor(() => expect(rows()).toHaveLength(6));
     fireEvent.click(taskButton("Count the sales"));
     const box = await screen.findByRole("dialog", { name: "Count the sales" });
     expect(box.className).toContain("handled");
@@ -206,7 +371,7 @@ describe("Artifacts (unit S31)", () => {
 
   it("any other task opens its box: the one the desk knows, else read from the desk", async () => {
     const calls = show(files, { "GET /api/tasks/t-far": far });
-    await waitFor(() => expect(rows()).toHaveLength(4));
+    await waitFor(() => expect(rows()).toHaveLength(6));
     fireEvent.click(taskButton("Write the report"));
     const mine = await screen.findByRole("dialog", { name: "Write the report" });
     expect(mine.className).toContain("look");
@@ -222,17 +387,18 @@ describe("Artifacts (unit S31)", () => {
 
   it("says why when a task cannot be read", async () => {
     show();
-    await waitFor(() => expect(rows()).toHaveLength(4));
+    await waitFor(() => expect(rows()).toHaveLength(6));
     fireEvent.click(taskButton("Fix the build"));
     await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("nothing for"));
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("says so when there are no files yet, with no count", async () => {
+  it("says so when there are no files yet, with no count and no folder", async () => {
     show([]);
     await waitFor(() => expect(screen.getByText(NO_FILES)).toBeTruthy());
     expect(NO_FILES).toBe("No files yet. A file handed back as an artifact shows here.");
     expect(document.querySelector(".file-rows")).toBeNull();
+    expect(document.querySelector(".file-folder")).toBeNull();
     expect(document.querySelector(".topbar .pill")).toBeNull();
   });
 
@@ -268,18 +434,6 @@ describe("Artifacts' words (unit S31)", () => {
     expect(bytes(2_500_000_000)).toBe("2.5 GB");
     expect(bytes(null)).toBe("");
     expect(bytes(-1)).toBe("");
-  });
-
-  it("typeMark: the extension in capitals, FILE with none or one too long to be a type", () => {
-    expect(typeMark("notes.md")).toBe("MD");
-    expect(typeMark("sales.csv")).toBe("CSV");
-    expect(typeMark("report.PDF")).toBe("PDF");
-    expect(typeMark("archive.tar.gz")).toBe("GZ");
-    expect(typeMark("page.html")).toBe("HTML");
-    expect(typeMark("Makefile")).toBe("FILE");
-    expect(typeMark(".env")).toBe("FILE");
-    expect(typeMark("notes.")).toBe("FILE");
-    expect(typeMark("data.parquet")).toBe("FILE");
   });
 
   it("madeBy: the person with the agent, the person alone by hand, Someone when nobody is known", () => {

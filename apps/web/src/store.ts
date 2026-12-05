@@ -5,6 +5,7 @@ import {
   type DeskEventName,
   type DeskState,
   type ExtensionInfo,
+  type FileRef,
   keepChoices,
   type LogLine,
   type Period,
@@ -25,6 +26,34 @@ import { you } from "./parts/Face.tsx";
  * the extensions and the kinds of artifact the desk has (unit S27), and the logs and ask
  * transcripts a screen has opened, kept current from the desk's event stream.
  */
+
+/** A file attached on the Create page (unit S39): its name, and its record at the hub once uploaded. */
+export type Attached = { key: number; name: string; ref: FileRef | null };
+
+/**
+ * What is typed on the Create page (unit S39): who it is for, the title, The Definition of Done and
+ * the kinds it needs, the prompt, the files attached and Review before done.
+ */
+export type Draft = {
+  to: string | null;
+  title: string;
+  doneText: string;
+  proofs: string[];
+  prompt: string;
+  files: Attached[];
+  review: boolean;
+};
+
+/** The Create page with nothing typed. */
+export const EMPTY_DRAFT: Draft = {
+  to: null,
+  title: "",
+  doneText: "",
+  proofs: [],
+  prompt: "",
+  files: [],
+  review: false,
+};
 
 export type Desk = {
   /** Null until the desk has answered once. */
@@ -60,6 +89,19 @@ export type Desk = {
    */
   period: Period;
   choosePeriod: (period: Period) => void;
+  /**
+   * What is typed on the Create page (unit S39): held while the app is open, so going to another
+   * screen and coming back finds the page as it was left; kept nowhere, so a reload starts empty;
+   * emptied after Send. A file still uploading when the page is left lands here all the same.
+   */
+  draft: Draft;
+  changeDraft: (change: (now: Draft) => Draft) => void;
+  /**
+   * The folders folded on Artifacts (unit S39), by their keys ("today", "2026-11"): all open at
+   * first; held while the app is open, a reload opens them all again.
+   */
+  filesFolded: string[];
+  foldFiles: (key: string) => void;
   /**
    * Reads the state, the extensions and the kinds of artifact, and the boxes, runs and opened logs
    * and transcripts when joined.
@@ -168,9 +210,23 @@ export const useDesk = create<Desk>((set, get) => ({
   kinds: [],
   outChosen: {},
   period: "30d",
+  draft: EMPTY_DRAFT,
+  filesFolded: [],
 
   choosePeriod(period) {
     set({ period });
+  },
+
+  changeDraft(change) {
+    set((desk) => ({ draft: change(desk.draft) }));
+  },
+
+  foldFiles(key) {
+    set((desk) => ({
+      filesFolded: desk.filesFolded.includes(key)
+        ? desk.filesFolded.filter((one) => one !== key)
+        : [...desk.filesFolded, key],
+    }));
   },
 
   chooseOut(lane, person) {

@@ -413,12 +413,12 @@ describe("You, not my name (unit S37)", () => {
     await waitFor(() => expect(screen.getByRole("dialog")).toBeTruthy());
     expect(ashes()).toEqual([]);
     closeBox();
-    // A new Spot's box: the people to send to, me first as "You".
-    fireEvent.click(screen.getAllByRole("button", { name: "Send a Spot" })[0] as HTMLElement);
-    const compose = await screen.findByRole("dialog", { name: "Send a Spot" });
-    expect(within(compose).getByRole("radio", { name: "You" })).toBeTruthy();
+    // The Create page (unit S39; a box before): the people to send to, me first as "You".
+    fireEvent.click(screen.getAllByRole("link", { name: "Create a Spot" })[0] as HTMLElement);
+    await go("#/create");
+    const create = await screen.findByRole("region", { name: "Create a Spot" });
+    expect(within(create).getByRole("radio", { name: "You" })).toBeTruthy();
     expect(ashes()).toEqual([]);
-    closeBox();
 
     // Prompt metrics: my row and my box are "You".
     await go("#/metrics");

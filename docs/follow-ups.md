@@ -1279,31 +1279,64 @@ A section's head in In (Sent to you, Forwarded to you, ...) folds its rows away 
 in the browser (`spot.in.folded`), as the owner's K1 board did. A folded group still counts in
 New's band and the menu.
 
-## 166. The image's workflow has not run (unit S41)
+## 166. Artifacts' folders stay folded while the app is open, In's sections in the browser (unit S39)
+
+The brief keeps a folded folder of Artifacts "while the app is open": it is in the store
+(`filesFolded`), and a reload opens them all again. In's sections (S38) are kept in the browser
+(`spot.in.folded`) and outlive a reload. The two differ on purpose; if the owner wants one rule, it
+is a line in either place.
+
+## 167. A week on Artifacts starts on Monday (unit S39)
+
+"Earlier this week" is from Monday to the day before yesterday and "Last week" the Monday to Sunday
+before it; Yesterday wins over both, even on a Monday. The folders' names and the months' are in
+English, as the rest of the app. A file whose time is not known is under "Earlier", last. A week
+that starts on Sunday, or a locale's own, would be a change in `folderOf` alone.
+
+## 168. Artifacts has no sorting by its columns' heads (unit S39)
+
+The listing looks like a file manager's details view, and a file manager sorts by pressing a
+column's head. The brief names no sorting (and S31's owner said "Can figure out organization
+later."), so the heads are words, not buttons, and the order is newest first in every folder.
+
+## 169. The mock's older screens keep "Send a Spot" and two columns (unit S39)
+
+Screens 85 to 91 draw the menu with Create, the Create page, In's three columns and Artifacts'
+folders. The older screens keep the menu's head "Spot", the box for a new Spot, In's two columns and
+Artifacts' flat list, as their units drew them (as in 162).
+
+## 170. What is typed on the Create page goes with a reload (unit S39)
+
+The brief keeps the page's draft while the app is open (the store's `draft`), and a reload starts
+empty; attachments already uploaded are left on the desk with nothing pointing at them, as the box
+left them when it was closed. Keeping the draft across a reload would be `localStorage`, and the
+uploads' ids with it.
+
+## 171. The image's workflow has not run (unit S41)
 
 `.github/workflows/docker.yml` was read line by line against Jeeves's `docker.yml` (the same
 actions, pinned to the same commits) and its YAML parsed, but it has never run: the repository has
 no remote, and `actionlint` is not on this machine. Before the first push to `main`: the
-repository's name on GitHub (the image's name follows it, follow-up 170). After the first run: the
+repository's name on GitHub (the image's name follows it, follow-up 175). After the first run: the
 package's visibility on ghcr.io (a new package may start private; it must be public for `docker
 pull` without signing in), and that the arm64 half built, which this machine could not try (its
 buildx has no QEMU; registering one would change the shared machine's kernel settings).
 
-## 167. A real agent in the container (unit S41)
+## 172. A real agent in the container (unit S41)
 
 The image runs the Demo agent only (`--fake`): it holds no Claude Code, no Codex, no key and no
 sign-in, and the brief kept it so. Running a person's real agent in a container (its sign-in, the
 rights it runs with, the folders it would work in, and the desk's 127.0.0.1 with a forwarder in
 front) is a question for the owner and another unit.
 
-## 168. The examples' times in the image follow its clock, UTC (unit S41)
+## 173. The examples' times in the image follow its clock, UTC (unit S41)
 
 The examples are spread over working hours of the clock they are made on (`tools/examples.mjs`
 uses the process's own zone), and a container's is UTC: seen from Chicago, "this morning"'s Spots
 arrived at 02:31. The guide says to add `-e TZ=<zone>` to `docker run` for one's own; the README's
 two lines leave it out. A page cannot tell the container its zone before the examples are made.
 
-## 169. One `docker run` for both desks, not a line for Ash and one for Bob (unit S41)
+## 174. One `docker run` for both desks, not a line for Ash and one for Bob (unit S41)
 
 The owner asked for "1 line as 'Ash' and another as 'Bob'". Not built: the examples are made by
 driving both desks at once on one hub (`seedExamples` needs both addresses), so a container for
@@ -1313,7 +1346,7 @@ container:<name>`), which cannot publish a port of its own: the first line would
 Bob's port too, and could not make the examples until the second line had been run. One command
 and two addresses is as short to type and cannot be run by halves.
 
-## 170. The image's name is the repository's (unit S41)
+## 175. The image's name is the repository's (unit S41)
 
 The workflow names the image after the repository (`ghcr.io/${{ github.repository }}`,
 lowercased), so it needs no change if the repository is named otherwise. The name is written out,

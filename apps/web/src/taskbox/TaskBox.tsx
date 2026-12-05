@@ -50,17 +50,13 @@ import { useRestore, useRestoreWords } from "../sent/Bin.tsx";
 import { useDesk, usePerson } from "../store.ts";
 
 /*
- * The task box (design section 8): one box, five uses.
+ * The task box (design section 8): one box, four uses (unit S39: a new Spot is written on the
+ * Create page, create/Create.tsx, no longer in a box).
  *   receive: from an inbox card. The prompt can be edited; run it, send it back with a reason, or
  *            pass it on to someone else. The ask panel, attached to its right edge, asks my own
  *            agent about the task.
  *            Work its sender returned for changes after I did it by hand (unit S22) says so above
  *            The Definition of Done: "<sender> wants changes: <reason>".
- *   compose: from "Send a Spot" at the head of the menu (unit S30), with that heading, over
- *            whatever screen is open. Everything can be written; ▶ sends it. At the foot, the
- *            last thing above the buttons, the switch "Review before done" (unit S22), off; for a
- *            task to myself it stays where it is, off, dim and fixed: "Not for a Spot to
- *            yourself." (unit S30), so choosing "You" or anyone else moves nothing.
  *   revise:  from a sent-back card in the inbox. The reason at the top; everything can be edited,
  *            the switch too; the bin withdraws it (to the bin on Sent, unit S30), ▶ sends it
  *            again.
@@ -71,7 +67,7 @@ import { useDesk, usePerson } from "../store.ts";
  *   review:  from a card to review (unit S22). As look draws a done task, with every artifact
  *            (each opens); then "Sign off", and "Send back", which opens "What should change?"
  *            and sends once it has words.
- * Every use but compose shows, after the person, who passed the task on ("via" and their faces).
+ * Every use shows, after the person, who passed the task on ("via" and their faces).
  */
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -122,34 +118,38 @@ function Done({ done }: { done: DefinitionOfDone }) {
   );
 }
 
-/**
- * The box for a new Spot, and the menu's head that opens it: their heading, title and label (unit
- * S30; unit S33: what is sent is "a Spot").
- */
-export const SEND = "Send a Spot";
-
 /** The switch's dim line for a Spot to myself (unit S30; unit S33: "Spot"). */
 export const NOT_FOR_ME = "Not for a Spot to yourself.";
+
+/** The switch's dim line for a Spot to someone else (unit S22). */
+export const SIGN_OFF = "You sign off before it counts as done.";
 
 /**
  * Review before done (unit S22): the switch at the foot of the box (unit S30), off at first. On,
  * the work waits for my sign-off before it counts as done. The words press it too. For a task to
- * myself (`mine`) it stays where it is, off and dim, and cannot be turned on.
+ * myself (`mine`) it stays where it is, off and dim, and cannot be turned on. On the Create page
+ * (unit S39) its name is the row's label, so beside the switch is the dim line alone (`named`
+ * false), and the label (`id` the switch's) presses it.
  */
-function ReviewSwitch({
+export function ReviewSwitch({
   on,
   onChange,
   mine = false,
+  named = true,
+  id,
 }: {
   on: boolean;
   onChange: (on: boolean) => void;
   mine?: boolean;
+  named?: boolean;
+  id?: string;
 }) {
   const shown = on && !mine;
   const flip = mine ? undefined : () => onChange(!on);
   return (
     <div className={mine ? "review-switch fixed" : "review-switch"}>
       <button
+        id={id}
         type="button"
         role="switch"
         aria-checked={shown}
@@ -169,8 +169,8 @@ function ReviewSwitch({
       </button>
       {/* biome-ignore lint/a11y/useKeyWithClickEvents lint/a11y/noStaticElementInteractions: the switch beside is the control; its words take the mouse too. */}
       <span className="words" onClick={flip}>
-        <span className="name">Review before done</span>
-        <span className="hint">{mine ? NOT_FOR_ME : "You sign off before it counts as done."}</span>
+        {named && <span className="name">Review before done</span>}
+        <span className="hint">{mine ? NOT_FOR_ME : SIGN_OFF}</span>
       </span>
     </div>
   );
@@ -859,7 +859,7 @@ function Receive({ task, onClose, onPass }: ReceiveProps) {
   );
 }
 
-// ── compose and revise: the fields that can be written ──────────────────────
+// ── revise: the fields that can be written ──────────────────────────────────
 
 type Attached = { key: number; name: string; ref: FileRef | null };
 let attachedKeys = 0;
@@ -881,8 +881,9 @@ type Draft = {
 };
 
 /**
- * What compose and revise write: the title, attachments, The Definition of Done and prompt. The
- * Definition of Done may be left empty for a task of my own (`own`, unit S19).
+ * What revise writes: the title, attachments, The Definition of Done and prompt (the Create page
+ * writes the same, create/Create.tsx). The Definition of Done may be left empty for a task of my
+ * own (`own`, unit S19).
  */
 function useDraft(start: Task | null, onError: (text: string) => void, own = false) {
   const [draft, setDraft] = useState<Draft>(() => ({
@@ -993,76 +994,6 @@ function DraftFields({ tools, optional = false }: { tools: DraftTools; optional?
         />
       </Slot>
     </>
-  );
-}
-
-// ── compose ─────────────────────────────────────────────────────────────────
-
-function Compose({ onClose }: { onClose: () => void }) {
-  const me = useDesk((desk) => desk.state?.me ?? null);
-  const people = usePeople();
-  // I come first, named "You" (unit S19; `you`, unit S37): a task for myself lands in my own inbox.
-  const row = me ? [you(me, me.id) ?? me, ...people.filter((p) => p.id !== me.id)] : people;
-  const [to, setTo] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const mine = to !== null && to === me?.id;
-  const tools = useDraft(null, setError, mine);
-  const ready = to !== null && tools.ready && !busy;
-
-  const send = async () => {
-    if (!ready || !to) return;
-    setBusy(true);
-    setError(null);
-    try {
-      useDesk.getState().putTask(await api.send({ to, ...tools.body() }));
-      onClose();
-    } catch (e) {
-      setError(message(e));
-      setBusy(false);
-    }
-  };
-
-  return (
-    <Box label={SEND} className="compose" onClose={onClose} onDropFiles={tools.add}>
-      <h2 className="heading">{SEND}</h2>
-      <div className="top">
-        <span className="from">to</span>
-        <div className="people" role="radiogroup" aria-label="Who it is for">
-          {row.map((person) => (
-            // biome-ignore lint/a11y/useSemanticElements: a face to press, one of a row.
-            <button
-              key={person.id}
-              type="button"
-              role="radio"
-              aria-checked={to === person.id}
-              aria-label={person.name}
-              title={person.name}
-              className={to === person.id ? "pick on" : "pick"}
-              onClick={() => setTo(person.id)}
-            >
-              <Face avatar={person.avatar} />
-              <span className="name">{person.name}</span>
-            </button>
-          ))}
-        </div>
-      </div>
-      <div className="middle">
-        <DraftFields tools={tools} optional={mine} />
-      </div>
-      {error && <Slip>{error}</Slip>}
-      <ReviewSwitch
-        on={tools.draft.review}
-        onChange={(review) => tools.change({ review })}
-        mine={mine}
-      />
-      <div className="acts">
-        <span className="mid" />
-        <RoundButton tone="go" label="Send" disabled={!ready} onPress={() => void send()}>
-          <I of={IconPlayerPlayFilled} className="fill" />
-        </RoundButton>
-      </div>
-    </Box>
   );
 }
 
@@ -1417,12 +1348,10 @@ function Review({ task, onClose }: { task: Task; onClose: () => void }) {
 // ── the box ─────────────────────────────────────────────────────────────────
 
 export type TaskBoxProps =
-  | { use: "compose"; onClose: () => void }
   | { use: "receive"; task: Task; onClose: () => void; onPass?: (to: string) => void }
   | { use: "revise" | "look" | "review"; task: Task; onClose: () => void };
 
 export function TaskBox(props: TaskBoxProps) {
-  if (props.use === "compose") return <Compose onClose={props.onClose} />;
   if (props.use === "receive") {
     return <Receive task={props.task} onClose={props.onClose} onPass={props.onPass} />;
   }

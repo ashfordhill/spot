@@ -1,6 +1,10 @@
 import type { ComponentType, SVGProps } from "react";
 import artifacts from "./artifacts.svg?raw";
 import dashboard from "./dashboard.svg?raw";
+import fileOther from "./file-other.svg?raw";
+import filePicture from "./file-picture.svg?raw";
+import fileTable from "./file-table.svg?raw";
+import fileText from "./file-text.svg?raw";
 import metrics from "./metrics.svg?raw";
 import restore from "./restore.svg?raw";
 import settings from "./settings.svg?raw";
@@ -21,8 +25,8 @@ import spotTo from "./spot-to.svg?raw";
  * icons, drawn in the text's colour, for both themes (unit S26: In is the spot coming in, Out the
  * spot going out, the Dashboard's top-left square is filled in the spot's colour). Since unit S32
  * every state's icon is drawn on the orange dot, the task itself (parts/StateTile.tsx holds the
- * table of which state draws which), and the menu's head is the dot with its sparkle and the word
- * "Spot"; the menu has no banner, so the two marks (spot.svg, mark.svg) are no longer drawn here.
+ * table of which state draws which), and the menu's Create is the dot with its sparkle (unit S39);
+ * the menu has no banner, so the two marks (spot.svg, mark.svg) are no longer drawn here.
  * The file's own <svg> attributes become the element's; what is inside it is put in as it is.
  */
 
@@ -67,10 +71,10 @@ export const icons = {
   /** Prompt metrics (unit S35): a line rising over its base, the arrow at its end: the mock's i-chart. */
   metrics: fromFile(metrics, "MetricsIcon"),
   /**
-   * The menu's head, "Send a Spot" (unit S30; drawn so since S32): the orange dot, a Spot, with a
-   * small plus at its upper right in the text's colour, its sparkle: a new one.
+   * Create (unit S39; "Send a Spot", the menu's head, from S30; drawn so since S32): the orange dot,
+   * a Spot, with a small plus at its upper right in the text's colour, its sparkle: a new one.
    */
-  send: fromFile(spotNew, "SendIcon"),
+  create: fromFile(spotNew, "CreateIcon"),
   settings: fromFile(settings, "SettingsIcon"),
 };
 
@@ -125,3 +129,16 @@ export const SpotNew = named(fromFile(spotNew, "SpotNew"), "spot-new");
  * was.
  */
 export const Restore = named(fromFile(restore, "Restore"), "restore");
+
+/**
+ * A file's type on Artifacts (unit S39), in the set's lines, each tinted by its type (app.css):
+ *   FilePicture  a picture (PNG, JPEG, GIF, WebP, SVG): a frame, a sun and two hills.
+ *   FileTable    a table (CSV, TSV, Excel): a frame, its first row and first column ruled.
+ *   FileText     a text or document (Markdown, plain text, PDF, Word, HTML, JSON): a sheet with
+ *                its corner turned down and three lines of writing.
+ *   FileOther    any other file: the sheet with its corner turned down, no writing.
+ */
+export const FilePicture = named(fromFile(filePicture, "FilePicture"), "file-picture");
+export const FileTable = named(fromFile(fileTable, "FileTable"), "file-table");
+export const FileText = named(fromFile(fileText, "FileText"), "file-text");
+export const FileOther = named(fromFile(fileOther, "FileOther"), "file-other");

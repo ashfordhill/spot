@@ -208,7 +208,8 @@ for (const theme of THEMES) {
       expect(wide, "Prompt metrics moves sideways").toBeLessThanOrEqual(0);
 
       await go("Artifacts");
-      await expect(ash.locator(".file-row")).toHaveCount(10);
+      // Its ten files, and any an earlier spec left (create.spec.ts hands Ash one, unit S39).
+      await expect(ash.locator(".file-row").nth(9)).toBeVisible();
       await atTheFoot("Artifacts", ".page.artifacts .panel", ".files-head, .file-row", size.height);
 
       await go("Dashboard");

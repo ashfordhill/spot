@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import artifactsIcon from "../icons/artifacts.svg?raw";
 import dashboardIcon from "../icons/dashboard.svg?raw";
@@ -10,7 +10,7 @@ import spotOutIcon from "../icons/spot-out.svg?raw";
 import { LESS_MOTION } from "../parts/motion.ts";
 import { extensionInfo } from "../testing.ts";
 import { setTheme, THEME_KEY } from "../theme/theme.ts";
-import { BEAT_MS, Rail, tiled } from "./Rail.tsx";
+import { BEAT_MS, inWords, Rail, tiled } from "./Rail.tsx";
 
 /** The person's system asks for less motion, or does not (jsdom has no matchMedia of its own). */
 function askLessMotion(less: boolean) {
@@ -22,7 +22,7 @@ function askLessMotion(less: boolean) {
   })) as unknown as typeof window.matchMedia;
 }
 
-/** In's count ("New") and the Dashboard's ("Needs action"), as the desk tells them (unit S31). */
+/** In's count (New and Review, unit S39) and the Dashboard's ("Needs action"), as the desk tells them (unit S31). */
 const signals = (inbox: number, dashboard = 0) => ({ inbox, dashboard });
 const link = (label: string) => screen.getByRole("link", { name: label });
 const countOf = (label: string) => link(label).querySelector(".count");
@@ -54,7 +54,7 @@ describe("the rail", () => {
 
   it("shows the one set of line icons in both themes, and no banner: no mark of either theme (unit S32)", () => {
     setTheme("dark");
-    const { container } = render(<Rail screen="inbox" signals={signals(1)} onSend={() => {}} />);
+    const { container } = render(<Rail screen="inbox" signals={signals(1)} />);
     const shown = () => {
       expect(container.querySelector(".rail-brand")).toBeNull();
       expect(container.querySelector(".mark")).toBeNull();
@@ -63,9 +63,9 @@ describe("the rail", () => {
       expect(iconOf("Out")).toEqual(file(spotOutIcon));
       expect(iconOf("Artifacts")).toEqual(file(artifactsIcon));
       expect(iconOf("Prompt metrics")).toEqual(file(metricsIcon));
-      // The menu's head is the button, its dot with the sparkle, in either theme.
+      // The menu's first item is Create, its dot with the sparkle, in either theme.
       const head = container.querySelector(".rail")?.firstElementChild;
-      expect(head?.getAttribute("aria-label")).toBe("Send a Spot");
+      expect(head?.getAttribute("aria-label")).toBe("Create a Spot");
       expect(drawing(head?.querySelector(":scope > svg"))).toEqual(file(spotNewIcon));
     };
     shown();
@@ -107,28 +107,31 @@ describe("the rail", () => {
     expect(metricsIcon).not.toContain("--spot");
   });
 
-  it("has In, Dashboard and Out, then Prompt metrics, Artifacts and Settings at its foot, and marks the screen you are on (unit S31, S35)", () => {
+  it("has Create, Dashboard, In and Out, then Prompt metrics, Artifacts and Settings at its foot, and marks the screen you are on (unit S31, S35, S39)", () => {
     const { rerender } = render(<Rail screen="sent" signals={signals(0)} />);
     const tiles = screen.getAllByRole("link");
     expect(tiles.map((tile) => tile.getAttribute("aria-label"))).toEqual([
-      "In",
+      "Create a Spot",
       "Dashboard",
+      "In",
       "Out",
       "Prompt metrics",
       "Artifacts",
       "Settings",
     ]);
     expect(tiles.map((tile) => tile.getAttribute("title"))).toEqual([
-      "In",
+      "Create a Spot",
       "Dashboard",
+      "In",
       "Out",
       "Prompt metrics",
       "Artifacts",
       "Settings",
     ]);
     expect(tiles.map((tile) => tile.textContent)).toEqual([
-      "In",
+      "Create",
       "Dashboard",
+      "In",
       "Out",
       "Prompt metrics",
       "Artifacts",
@@ -136,8 +139,9 @@ describe("the rail", () => {
     ]);
     // The addresses keep the code's names.
     expect(tiles.map((tile) => tile.getAttribute("href"))).toEqual([
-      "#/inbox",
+      "#/create",
       "#/dashboard",
+      "#/inbox",
       "#/sent",
       "#/metrics",
       "#/artifacts",
@@ -165,21 +169,29 @@ describe("the rail", () => {
     expect(link("Dashboard").className).toContain("on");
   });
 
-  it("counts New on In, in a chip at its right; nothing at zero (unit S26; New alone, unit S31)", () => {
+  it("counts New and Review on In, in a chip at its right; nothing at zero (unit S26; New alone, unit S31; with Review, unit S39)", () => {
     const { rerender } = render(<Rail screen="inbox" signals={signals(0)} />);
     expect(countOf("In")).toBeNull();
     expect(document.querySelectorAll(".rail .count")).toHaveLength(0);
 
-    // New holds three.
+    // New and Review hold three between them.
     rerender(<Rail screen="inbox" signals={signals(3)} />);
     const chip = countOf("In");
     expect(chip?.textContent).toBe("3");
-    expect(chip?.getAttribute("aria-label")).toBe("3 new under In");
-    expect(chip?.getAttribute("title")).toBe("3 new under In");
+    expect(chip?.getAttribute("aria-label")).toBe("3 under In: New and Review");
+    expect(chip?.getAttribute("title")).toBe(inWords(3));
     expect(link("In").getAttribute("aria-describedby")).toBe(chip?.id);
     expect(link("In").lastElementChild).toBe(chip);
 
-    for (const on of ["dashboard", "sent", "run", "metrics", "artifacts", "settings"] as const) {
+    for (const on of [
+      "create",
+      "dashboard",
+      "sent",
+      "run",
+      "metrics",
+      "artifacts",
+      "settings",
+    ] as const) {
       rerender(<Rail screen={on} signals={signals(3)} />);
       expect(document.querySelectorAll(".rail .count")).toHaveLength(1);
       expect(countOf("In")?.textContent).toBe("3");
@@ -295,8 +307,9 @@ describe("the rail", () => {
     );
     const tiles = screen.getAllByRole("link");
     expect(tiles.map((tile) => tile.getAttribute("aria-label"))).toEqual([
-      "In",
+      "Create a Spot",
       "Dashboard",
+      "In",
       "Out",
       "Tally",
       "Plain",
@@ -374,32 +387,34 @@ describe("the rail", () => {
 
     rerender(<Rail screen="inbox" signals={signals(1)} extensions={tally(9)} />);
     expect(countOf("In")?.textContent).toBe("1");
-    expect(countOf("In")?.getAttribute("aria-label")).toBe("1 new under In");
+    expect(countOf("In")?.getAttribute("aria-label")).toBe("1 under In: New and Review");
     expect(iconOf("In")).toEqual(file(spotInIcon));
     expect(countOf("Tally")?.textContent).toBe("9");
     expect(document.querySelectorAll(".rail .count")).toHaveLength(2);
   });
 
-  it("has no banner: its first thing is Send a Spot, the dot with its sparkle and the word Spot; a button, not a screen (unit S32)", () => {
-    const onSend = vi.fn();
-    const { container } = render(<Rail screen="dashboard" signals={signals(2)} onSend={onSend} />);
-    const send = screen.getByRole("button", { name: "Send a Spot" });
+  it("has Create first, before the Dashboard: an item as the others are, the dot with its sparkle and the word Create, a link to its page (unit S39; Send a Spot, a button, before)", () => {
+    const { container, rerender } = render(<Rail screen="dashboard" signals={signals(2)} />);
+    const create = link("Create a Spot");
     expect(container.querySelector(".rail-brand")).toBeNull();
-    // The first thing in the menu, before In.
-    expect(container.querySelector(".rail")?.firstElementChild).toBe(send);
-    expect(send.nextElementSibling).toBe(link("In"));
-    // Its title and label stay "Send a Spot"; its word is "Spot", hidden where the menu shows
-    // icons alone (app.css), where it is the dot with its sparkle.
-    expect(send.title).toBe("Send a Spot");
-    expect(send.getAttribute("aria-label")).toBe("Send a Spot");
-    expect(send.tagName).toBe("BUTTON");
-    expect(send.getAttribute("href")).toBeNull();
-    expect(send.querySelector(".tile-label")?.textContent).toBe("Spot");
-    expect(send.textContent).toBe("Spot");
-    expect((send as HTMLButtonElement).disabled).toBe(false);
+    // The first thing in the menu, before the Dashboard.
+    expect(container.querySelector(".rail")?.firstElementChild).toBe(create);
+    expect(create.nextElementSibling).toBe(link("Dashboard"));
+    // Its title and label are "Create a Spot"; its word is "Create", hidden where the menu shows
+    // icons alone (app.css), where it is the dot with its sparkle in its line.
+    expect(create.title).toBe("Create a Spot");
+    expect(create.getAttribute("aria-label")).toBe("Create a Spot");
+    expect(create.tagName).toBe("A");
+    expect(create.getAttribute("href")).toBe("#/create");
+    expect(create.querySelector(".tile-label")?.textContent).toBe("Create");
+    expect(create.textContent).toBe("Create");
+    // An item of the others' kind, with the thin line round it the others do not have (app.css).
+    expect(create.className).toBe("tile create");
+    expect(link("Dashboard").className).not.toContain("create");
+    expect(create.getAttribute("aria-disabled")).toBeNull();
     // The drawing (id c-2): the dot in the spot's colour, and at its upper right a small plus in
     // the text's colour, the sparkle.
-    expect(drawing(send.querySelector(":scope > svg"))).toEqual(file(spotNewIcon));
+    expect(drawing(create.querySelector(":scope > svg"))).toEqual(file(spotNewIcon));
     const shapes = new DOMParser().parseFromString(spotNewIcon, "image/svg+xml");
     const dot = shapes.querySelector("circle");
     expect([dot?.getAttribute("cx"), dot?.getAttribute("cy"), dot?.getAttribute("r")]).toEqual([
@@ -412,19 +427,24 @@ describe("the rail", () => {
     expect(plus?.getAttribute("d")).toBe("M19 2.5v6M16 5.5h6");
     expect(plus?.getAttribute("style")).toBeNull();
     expect(shapes.documentElement.getAttribute("stroke")).toBe("currentColor");
-    expect(send.className).not.toContain("on");
-
-    fireEvent.click(send);
-    expect(onSend).toHaveBeenCalledTimes(1);
+    expect(create.className).not.toContain("on");
     expect(link("Dashboard").className).toContain("on");
+
+    // Marked on while its page is open, as the others are.
+    rerender(<Rail screen="create" signals={signals(2)} />);
+    expect(link("Create a Spot").className).toBe("tile create on");
+    expect(link("Create a Spot").getAttribute("aria-current")).toBe("page");
+    expect(link("Dashboard").className).not.toContain("on");
   });
 
-  it("keeps its head before joining, off: there is nobody to send to yet (unit S32)", () => {
-    const { container } = render(<Rail screen="settings" signals={signals(0)} />);
-    const send = screen.getByRole("button", { name: "Send a Spot" }) as HTMLButtonElement;
-    expect(container.querySelector(".rail")?.firstElementChild).toBe(send);
-    expect(send.textContent).toBe("Spot");
-    expect(send.disabled).toBe(true);
+  it("keeps Create before joining, off: there is nobody to send to yet (unit S32; unit S39)", () => {
+    const { container } = render(<Rail screen="settings" signals={signals(0)} joined={false} />);
+    const create = link("Create a Spot");
+    expect(container.querySelector(".rail")?.firstElementChild).toBe(create);
+    expect(create.textContent).toBe("Create");
+    expect(create.getAttribute("href")).toBeNull();
+    expect(create.getAttribute("aria-disabled")).toBe("true");
+    expect(create.className).toBe("tile create off");
   });
 
   describe("the Dashboard's icon (unit S32)", () => {

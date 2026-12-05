@@ -9,7 +9,7 @@ import {
   type Proof,
 } from "@spot/core";
 import { IconPaperclip, IconPuzzle } from "@tabler/icons-react";
-import { type CSSProperties, useState } from "react";
+import { type CSSProperties, Fragment, useState } from "react";
 import { api } from "../api.ts";
 import { useDesk } from "../store.ts";
 import { I } from "./Icon.tsx";
@@ -275,6 +275,10 @@ type PickerProps = {
   /** The labels the Spot carries, for a kind it asks for that this desk does not have. */
   labels?: Record<string, string>;
   onChange: (kinds: string[]) => void;
+  /** Each extension's name a small head over its line (the Create page, unit S39). */
+  heads?: boolean;
+  /** The id of the label that names the group (the Create page's "Needs"); left out, its own. */
+  labelledBy?: string;
 };
 
 /** Where Spot's own kinds come from, in the registry (`ArtifactKindInfo.from`). */
@@ -350,51 +354,86 @@ function LineHead({ extension }: { extension: { name: string; icon: string | nul
 }
 
 /**
- * The picker of the box for a new Spot and of a Definition of Done I write (unit S26): labelled
- * "Needs" (unit S38; "Requested artifact" before), each kind of this desk a chip that turns on and off (unit S27: the desk's
- * kinds alone), in lines (unit S33): Spot's own, then each extension's under its icon and name. A
- * kind asked for already that this desk does not have stays, dim, on a last line of its own, until
- * it is turned off. However the chips are laid out, the kinds are kept in the desk's order.
+ * An extension's icon and name as a small head over its own line of kinds, in the small capitals of
+ * a section's head (unit S39, the Create page; the owner wants an extension "as a sub header and
+ * then its options under it, that way all the clickable icons are left-aligned").
  */
-export function ArtifactPicker({ kinds, labels, onChange }: PickerProps) {
+function SubHead({ extension }: { extension: { name: string; icon: string | null } }) {
+  const style = extension.icon
+    ? ({ "--kind-icon": `url("${extension.icon}")` } as CSSProperties)
+    : undefined;
+  return (
+    <span className="pick-head">
+      {style ? (
+        <span className="i kind-icon" aria-hidden="true" style={style} />
+      ) : (
+        <I of={IconPuzzle} />
+      )}
+      <span>{extension.name}</span>
+    </span>
+  );
+}
+
+/**
+ * The picker of a Definition of Done I write (unit S26; the box for a new Spot until unit S39, the
+ * Create page since): labelled "Needs" (unit S38; "Requested artifact" before), each kind of this
+ * desk a chip that turns on and off (unit S27: the desk's kinds alone), in lines (unit S33): Spot's
+ * own, then each extension's under its icon and name. A kind asked for already that this desk does
+ * not have stays, dim, on a last line of its own, until it is turned off. However the chips are laid
+ * out, the kinds are kept in the desk's order.
+ *
+ * On the Create page (`heads`, unit S39) the page's own label says "Needs" (`labelledBy` is its
+ * id), and each extension's icon and name is a small head over its line, so every line of chips
+ * begins at the same left edge.
+ */
+export function ArtifactPicker({
+  kinds,
+  labels,
+  onChange,
+  heads = false,
+  labelledBy,
+}: PickerProps) {
   const desk = useKinds();
   const extensions = useDesk((state) => state.extensions);
   const order = desk.map((kind) => kind.id);
   const lines = pickLines(desk, extensions, kinds, labels);
+  const named = labelledBy ? { "aria-labelledby": labelledBy } : { "aria-label": "Needs" };
   return (
     // biome-ignore lint/a11y/useSemanticElements: a group of toggles, labelled, not a form's fieldset.
-    <div className="artifacts-pick" role="group" aria-label="Needs">
-      <span className="artifacts-label">Needs</span>
+    <div className={heads ? "artifacts-pick heads" : "artifacts-pick"} role="group" {...named}>
+      {!labelledBy && <span className="artifacts-label">Needs</span>}
       {lines.map((line) => (
-        <span
-          key={line.from}
-          className={line.from === "" ? "proofs pick-line unknown-line" : "proofs pick-line"}
-          data-from={line.from}
-        >
-          {line.extension && <LineHead extension={line.extension} />}
-          {line.chips.map((chip) => {
-            const on = kinds.includes(chip.id);
-            return (
-              <button
-                key={chip.id}
-                type="button"
-                className="chip kind pick press"
-                title={chip.known ? chip.label : `${chip.label}: ${UNKNOWN_KIND}`}
-                aria-label={chip.label}
-                aria-pressed={on}
-                onClick={() => onChange(toggleProof(kinds, chip.id, order))}
-              >
-                <ProofInside chip={chip} />
-              </button>
-            );
-          })}
-          {/* A kind of an extension Spot ships: one press installs it, here too (S29's review:
+        <Fragment key={line.from}>
+          {heads && line.extension && <SubHead extension={line.extension} />}
+          <span
+            className={line.from === "" ? "proofs pick-line unknown-line" : "proofs pick-line"}
+            data-from={line.from}
+          >
+            {!heads && line.extension && <LineHead extension={line.extension} />}
+            {line.chips.map((chip) => {
+              const on = kinds.includes(chip.id);
+              return (
+                <button
+                  key={chip.id}
+                  type="button"
+                  className="chip kind pick press"
+                  title={chip.known ? chip.label : `${chip.label}: ${UNKNOWN_KIND}`}
+                  aria-label={chip.label}
+                  aria-pressed={on}
+                  onClick={() => onChange(toggleProof(kinds, chip.id, order))}
+                >
+                  <ProofInside chip={chip} />
+                </button>
+              );
+            })}
+            {/* A kind of an extension Spot ships: one press installs it, here too (S29's review:
               my own Spot's box and the revise box draw this picker, not the read row). */}
-          {line.from === "" &&
-            toInstall(line.chips, extensions).map((extension) => (
-              <InstallButton key={extension.id} extension={extension} />
-            ))}
-        </span>
+            {line.from === "" &&
+              toInstall(line.chips, extensions).map((extension) => (
+                <InstallButton key={extension.id} extension={extension} />
+              ))}
+          </span>
+        </Fragment>
       ))}
     </div>
   );
