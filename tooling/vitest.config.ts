@@ -19,6 +19,15 @@ export default defineConfig({
           setupFiles: ["tooling/no-network.js"],
         },
       },
+      // The demo's tools keep their tests beside them too (unit S41: the Docker image's forwarder).
+      {
+        test: {
+          name: "tools",
+          environment: "node",
+          include: ["tools/*.test.mjs"],
+          setupFiles: ["tooling/no-network.js"],
+        },
+      },
     ],
   },
 });

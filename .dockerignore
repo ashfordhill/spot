@@ -1,0 +1,40 @@
+# What the image (the Dockerfile; unit S41) is built from: the workspace's sources, the shipped
+# extensions, the demo's tools and design/tokens.css. Nothing of the machine it is built on.
+
+# Dot folders and files: .git, .docs (the visual record), .spot-dev (the demo's homes), .github,
+# .env and any editor's or agent's own.
+.*
+**/.*
+
+# Runs, tests and what tools leave behind.
+runs
+**/node_modules
+**/dist
+**/coverage
+**/test-results
+**/playwright-report
+**/*.tsbuildinfo
+**/*.test.*
+**/*.spec.*
+**/e2e
+**/test
+**/testing.ts
+**/vitest.config.*
+tooling/*
+# Vite reads apps/web/tsconfig.json, which extends this one.
+!tooling/tsconfig.base.json
+
+# Words and pictures: the docs, the design but its tokens, every Markdown file.
+docs
+design
+!design/tokens.css
+**/*.md
+*.png
+
+# The tools the image does not run.
+tools/*.sh
+tools/*.d.mts
+tools/seed-demo.mjs
+
+# The image's own files.
+Dockerfile
