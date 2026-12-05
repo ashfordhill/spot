@@ -128,6 +128,12 @@ issue. It shows, kept small:
   resolved on GitHub leaves by itself. Newest first inside each group.
 - The count on the extension's menu item (S27) is the number of new items. Nothing here touches
   the Inbox's count or its dot.
+- That count cannot be read in the light theme today (S31 saw it on Tally's "19"): the quiet
+  chip (`.tile .count.quiet` in apps/web/src/theme/app.css) takes `--line-dim`, a line of the
+  light page, onto the dark menu, under the menu's pale number. Mend it for every extension: a
+  fill made from the menu's own colours, which shows on the menu and on the chosen item in both
+  themes, and the number in `--rail-text` at 4.5 to 1 or better against it. It stays quiet
+  beside In's orange and never beats. design/mockup.html follows.
 - Empty and trouble, in one dim line each: nothing yet ("No comments for you in the last two
   weeks."); GitHub not answering ("GitHub did not answer. Trying again in a minute."); a token
   GitHub no longer takes (back to "Connect GitHub" with the reason).
@@ -175,7 +181,8 @@ Every picture is taken from it.
 - Unit tests: each way to connect, with the device sign-in's four answers; the token's file
   mode, and that no route, log line or event carries a token; the repositories' choice; bots in
   and out; which group a conversation lands in, for each rule and for the order between them;
-  new, opened, done, coming back, and leaving when resolved; the count; the limit's wait; the
+  new, opened, done, coming back, and leaving when resolved; the count, and the contrast of an
+  extension's count in the menu in both themes; the limit's wait; the
   page filling from the kept feed; the content safety tests of section 3; the made-up source
   answering every question the real one is asked.
 - Mouse tests, on the made-up GitHub: the page of a desk not connected; in the demo, the feed

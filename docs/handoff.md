@@ -2836,3 +2836,18 @@ drawn nowhere, an extension cannot draw Spot's tiles without copying them, a thu
 can hide Running's dot for part of a turn, old rules in the mock. S33 changes "Send a task" and
 every "task" a person reads to "Spot"; the head's title and label are in `Rail.tsx`, its tests
 in `Rail.test.tsx` and `App.test.tsx`, and `TILE_NAMES` is unchanged.
+
+## 2026-12-05 · S31 and S32 looked at; S28's brief gets the count that cannot be read in the light theme
+
+**By the session that queues the units.** S31 and S32 finished and are on the owner's demo
+(commits 6a7e81c and 9b10231); their pictures were looked at against the mock. S33 is running.
+
+**What was done.** `docs/plan/units/s28.txt` (not started), section 3 and its tests: an
+extension's quiet count in the menu is pale on pale in the light theme (S31's note, on Tally's
+"19"); S28 brings GitHub's count to the same place, so it mends the chip for every extension.
+This is this session's addition, not the owner's word; the owner was told.
+
+**Told to the owner, not yet answered:** follow-up 109 (Out's opened box says more of the other
+person's run than its card).
+
+**The queue** (`runs/queue15.sh`): S33 (running), S34, S36, S28, S35, S29.
