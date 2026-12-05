@@ -39,6 +39,11 @@ And after a second look at the same board:
   GitHub as a sub header and then its options under it, that way all the clickable icons are
   left-aligned and it looks more organized that way."
 
+And after a third:
+
+  "Swap "Requested" for Needs" [...] Don't have the counts next to the headers for In/Dashboard
+  because these already have the counts on the left menu. The subheader counts can stay though."
+
 So: M2 is "Create" as a menu item with a line round it; A2 is Artifacts in folders by day; and
 the two kinds of review part ways as the last words say. Unit S38 came just before you and built
 the look (the type, the heads as bands, rows without tiles, a section's head darker than its
@@ -83,10 +88,11 @@ unfinished work. Do not change, stage or commit either.
   - Title.
   - The Definition of Done.
   - Prompt: the tallest field.
-  - Requested (S38 shortened the label): Spot's own kinds on the first line; then, for each
-    extension that brings kinds, a small head (its icon and its name, in the small capitals of a
-    section's head) and under it that extension's kinds. Every line of chips begins at the same
-    left edge. Each kind is a chip to press (S38's chips).
+  - Needs (the label S38 gave what was "Requested artifact"; the owner said "Requested artifact
+    below the Prompt section" before they renamed it): Spot's own kinds on the first line; then,
+    for each extension that brings kinds, a small head (its icon and its name, in the small
+    capitals of a section's head) and under it that extension's kinds. Every line of chips
+    begins at the same left edge. Each kind is a chip to press (S38's chips).
   - Review before done: the switch, with what the box said beside it when it is not for me.
   - At the foot, at the right: Send.
 - A label is a real label: pressing it puts the caret in its field. No hint lines under the
@@ -122,9 +128,10 @@ Where things are, after the owner's last words:
   other lists.
 - New has three groups: "Sent to you", "Forwarded to you", "Sent back to you". "To review" is no
   longer one of them.
-- The tally. The number beside "In" on its bar and the count on In in the menu are one number:
-  everything under New and everything under Review. Each column's head has its own count. The
-  menu's count beats when either rises, as today.
+- The tally. The count on In in the menu is everything under New and everything under Review.
+  It beats when either rises, as today. In's bar has no number beside its title (S38 took it
+  away, by the owner's word, since the menu has it); do not bring it back. Each column's head
+  has its own count.
 - The Dashboard's Needs action is not changed by this unit: a run waiting for my look, one
   stopped, one failed and the rest are all my own agent's, which is what the owner asked of it.
   Check that nothing else is there (nothing that waits for someone else), and say what you found.
@@ -149,7 +156,8 @@ Where things are, after the owner's last words:
   - Size: at the right, in B, KB or MB with at most one decimal; a dash when it is not known.
   - From: the face and name of who handed it back ("You" for me, S37), or the agent's name as
     today's list says it.
-  - Handed back: the time of day inside "Today" and "Yesterday"; elsewhere the date.
+  - Handed back: the time of day inside "Today" and "Yesterday" ("16:40"); elsewhere the date
+    ("12/02"); each written as S38 made `when` write them, by the same functions.
 - The folders: "Today", "Yesterday", "Earlier this week", "Last week", then a folder for each
   month before that ("November 2026"), newest first, and inside each the newest file first. A
   folder with nothing in it is not shown. Each folder's head is a section's head as S38 made it
@@ -175,8 +183,8 @@ Where things are, after the owner's last words:
   words, a fold.
 - Mouse tests, with two desks: Ash creates a Spot for Bob on the page by mouse alone, with a
   file attached and a kind chosen, and lands on Out with it in Waiting; Ash creates one with
-  "Review before done", Bob runs it, and it is in Ash's Review with In's count one higher on the
-  bar and in the menu; Ash signs it off and the count falls. Artifacts: fold "Today", open it,
+  "Review before done", Bob runs it, and it is in Ash's Review with In's count one higher in the
+  menu; Ash signs it off and the count falls. Artifacts: fold "Today", open it,
   open a file, open its Spot.
 - design/mockup.html: the menu; the Create page; In with Review; Artifacts; both themes.
 - Look at it by mouse in both themes at the three sizes. Record under today's date heading in

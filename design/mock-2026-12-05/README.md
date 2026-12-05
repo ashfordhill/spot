@@ -23,9 +23,10 @@ The choices are classes on the board's root (`.sp`), so each can be read in its 
 | C | The kinds of artifact: one colour (now); the icon in its kind's colour; the chip tinted; the icon on its colour | `c0` to `c3` |
 | M | Create in the menu: the banner (now); an item like the others; an item with a line round it | `m0` to `m2` |
 | A | Artifacts as a file listing, in folders by Spot, by day or by person | `a1` to `a3` |
-| W | The colour of New's head in In, after "I don't like that brown color": mint (what S38 is told), green, none, orange (as it was) | `w0` to `w3` |
-| B | How heavy a row's and a card's title is, after "a little too bold/thick": 500 (what S38 is told), 400, 600 (as it was) | `b0` to `b2` |
-| Z | How small the chips are, after "a lot of color and icons going on": smaller (what S38 is told), smallest, as they were | `z0` to `z2` |
+| W | The colour of New's head in In, after "I don't like that brown color": mint, green, none, orange (as it was). The owner chose W2, mint | `w0` to `w3` |
+| B | How heavy a row's and a card's title is, after "a little too bold/thick": 600 (as it was), 500, 400. The owner chose B2, 400 | `b0` to `b2` |
+| Z | How small the chips are, after "a lot of color and icons going on": as they were, smaller, smallest. The owner chose Z2, the smallest | `z0` to `z2` |
+| D | How a time's clock is written, after "MM/DD hh:mm format": 12/05 16:10 (what S38 is told) or 12/05 4:10 PM. Open | in the script: `clock` |
 | N | The owner's face: three robot ninjas (`#n1` hooded, `#n2` masked, `#n3` visor) | in the script: `ninja` |
 
 What the owner changed after choosing, and the board now shows: work of my own agent that waits
@@ -39,11 +40,18 @@ at the right, level with its chips; "Requested artifact:" named "Requested:"; th
 faces smaller; on the Create page Attachments above Title and Requested under Prompt, with an
 extension's name as a small head over its own kinds so that every chip begins at one left edge.
 
+After a third look ("Swap "Requested" for Needs" and B2, Z2, W2. Change the timestamp to be
+MM/DD hh:mm format, maybe shrink it a bit too. Don't have the counts next to the headers for
+In/Dashboard [...] the -> arrow should have a little orange dot on the left side"): the label is
+"Needs:"; a time is written 12/05 16:10 and is smaller; "In" has no number beside its title (the
+menu has it; the columns keep theirs; the Dashboard's title never had one); and in the row of
+faces of a forwarded Spot the first arrow carries the orange dot at its left (`#w-to`).
+
 What is on the board without a choice, because the owner said it in words: the menu's order
 (Create, Dashboard, In, Out); Create as a page of its own with its labels on the left; the GitHub
 page with two groups and a bin for Done that does not give back; Artifacts without its line of
-description and with "You" for my own files; a Spot's box with room above "Requested artifact"
-and smaller chips.
+description and with "You" for my own files; a Spot's box with room above "Needs:" and smaller
+chips.
 
 The kinds' colours (`--k-file`, `--k-link`, `--k-mail`, `--k-open`, `--k-merged`) share one
 lightness and one strength in each theme and differ by hue alone: dark, OKLCH lightness 0.80 and

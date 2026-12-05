@@ -3365,3 +3365,35 @@ icons going on."
 - "Requested:" replaces the label everywhere it stands (rows, a Spot's box, a run's screen, the
   Create page); the word "artifact" stays everywhere else.
 - A forwarded Spot's "via Priya" goes to the foot with the time ("via Priya · Dec 5, 8:55 AM").
+
+## 2026-12-05 · The owner's third look at the board: "Needs:", B2, Z2, W2, short times, no count beside "In", the dot on the way's arrow
+
+Not a unit: the session that talks with the owner and queues the units. S29 was still running
+(held up for two hours by the service's limit) and S37, S38 and S39 had not started, so both
+briefs could still be changed.
+
+**The owner's words:** "Swap "Requested" for Needs" and B2, Z2, W2. Change the timestamp to be
+MM/DD hh:mm format, maybe shrink it a bit too.Don't have the counts next to the headers for
+In/Dashboard because these already have the counts on the left menu. The subheader counts can
+stay though. Ummm...oh for the forwarded in the forwarded menu, the -> arrow should have a little
+orange dot on the left side of the arrow to indicate the spot being passed to you, instead of
+just being a plain arrow there."
+
+**What was done.**
+- The board (`design/mock-2026-12-05/`, and the owner's mock page) opens on all of it; one row
+  of choices is new, D: the 24-hour clock or AM and PM. Its README and pictures are up to date.
+- `docs/plan/units/s38.txt`: "Needs:" for the label; a row's and a card's title at weight 400;
+  chips of 18 px with a square of 12 px; New in mint, now the owner's choice; `when` writes
+  "12/05 16:10" (with the year "12/05/2026 16:10"), 11 px on In's rows; no number beside "In" on
+  its bar; a new icon, `spot-to`, the dot and an arrow, for the first arrow of `WayFaces`.
+- `docs/plan/units/s39.txt`: the Create page's row is "Needs"; In's tally is the menu's count
+  alone; Artifacts writes its times as S38's `when` does.
+
+**This session's readings, told to the owner, not their words:**
+- "hh:mm" with no AM or PM is read as the 24-hour clock; D2 on the board is the other.
+- "The headers for In/Dashboard" is read as each screen's title. Only In has a number there
+  today; the Dashboard's title has none, so nothing changes on it. "The subheader counts" is
+  read as the counts on the columns' and lanes' heads and on the groups inside New.
+- "The -> arrow" is read as the plain arrow between the first two faces of a forwarded Spot's
+  way, on In's Forwarded and on Out's; the Forwarded mark after the second face stays.
+- One form of time everywhere (S16's rule) is kept: the new form is `when`'s, not In's alone.

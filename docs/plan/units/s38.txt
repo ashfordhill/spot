@@ -1,7 +1,8 @@
 UNIT S38: the look the owner chose on 2026-12-05: the content in Figtree, a column's head as a
 band in its state's colour with the state's icon, rows and cards without the tile and with
-lighter titles, a row's time at its foot, "Requested:", a section's head darker than its rows,
-the kinds of artifact in colour and small, smaller bins, a robot ninja's face
+lighter titles, a row's time at its foot and written 12/05 16:10, "Needs:", a section's head
+darker than its rows, the kinds of artifact in colour and small, no count beside "In", smaller
+bins, the dot on the arrow of a forwarded Spot's way, a robot ninja's face
 
 The owner, on 2026-12-05 (their words), first about what they saw in the app:
 
@@ -55,8 +56,21 @@ And after a second look at the same board:
   bold/thick and that makes the screen hard to read. I think the request artifact icons could be
   a bit smaller too. just feel slike there's a lot of color and icons going on."
 
-This unit builds F4, S0, T1, H3, R0, K1, C3 and N2, the colour of New, the smaller bins and that
-second look (but not its words about the Create page, which are S39's). M2
+And after a third look, with three more letters the board then offered (B, how heavy a row's
+title is; Z, how small the chips are; W, the colour of New's head):
+
+  "Swap "Requested" for Needs" and B2, Z2, W2. Change the timestamp to be MM/DD hh:mm format,
+  maybe shrink it a bit too.Don't have the counts next to the headers for In/Dashboard because
+  these already have the counts on the left menu. The subheader counts can stay though.
+  Ummm...oh for the forwarded in the forwarded menu, the -> arrow should have a little orange
+  dot on the left side of the arrow to indicate the spot being passed to you, instead of just
+  being a plain arrow there."
+
+So the label that was "Requested artifact:", and for one look "Requested:", is "Needs:". Where
+this brief and an earlier line of the owner's differ, the later words hold.
+
+This unit builds F4, S0, T1, H3, R0, K1, C3 and N2, B2, Z2 and W2, the smaller bins and the
+second and third looks (but not the second's words about the Create page, which are S39's). M2
 (Create in the menu), A2 (Artifacts in folders by day) and what they said about Review are unit
 S39's, which runs after you: do none of it here. Unit S37 came just before you: read its handoff
 entry. Everything must be right in both themes, with tokens, at 1440x900, 1100x700 and 420x800.
@@ -64,7 +78,7 @@ The decisions below are made; do not reopen them.
 
 The mock. design/mock-2026-12-05/Next.tpl.html is the board as the owner chose it (its script's
 `fresh()` holds the choices; its styles are the classes `f4`, `t1`, `h3`, `r0`, `k1`, `c3`,
-`w2`, `b1`, `z1` and what has no class), and design/mock-2026-12-05/pictures/ shows each screen
+`w2`, `b2`, `z2` and what has no class), and design/mock-2026-12-05/pictures/ shows each screen
 so: in.png, in-light.png, dashboard.png, out.png, github.png, a-spots-box.png, the-face.png. Look
 at them before you start. The pictures also show what S39 builds (the menu's "Create" and its
 order, In's "Review" column, the Create page, Artifacts in folders): build the look, not those.
@@ -93,10 +107,10 @@ unfinished work. Do not change, stage or commit either.
   caption ("The Definition of Done", "Prompt", "Summary"); a section's head; the title's field
   in a new Spot; Settings' wells; Prompt metrics' boxes; a run's screen; the receipt; slips and
   errors; the GitHub page and Tally's (extensions take the token, so check both).
-- The title of a row and of a card is weight 500, not 600 (the owner: "a little too bold/thick
-  and that makes the screen hard to read"). This session chose 500 among three the board offers
-  (`b0` 600, `b1` 500, `b2` 400); the owner may name another before you start, and then this
-  line says so. A box's own title, at its head, stays 600.
+- The title of a row and of a card is weight 400, not 600 (the owner: "a little too bold/thick
+  and that makes the screen hard to read", and then B2 among the three the board offered: `b0`
+  600, `b1` 500, `b2` 400). It keeps the text's own colour, not the dim one, so it still reads
+  as the row's first thing. A box's own title, at its head, stays 600.
 - A person's name beside a face on a row or a card is 12 px, weight 500 (it was 13 px, 600),
   on In, the Dashboard, Out, Artifacts and the GitHub page. In a box's head and in the faces to
   choose from it stays as it is.
@@ -128,16 +142,15 @@ Each column and lane has a state. Its colour, new tokens beside the others (dark
   600, in the title's type; the count in a pill (22 px tall, fully round, its background the
   state's colour at 24%, no border); and at the right end the note where there is one ("You
   passed these on"), dim, as today.
-- New's colour is this session's choice among the "greenish" the owner asked for (a mint, so it
-  is not taken for Done's green); the owner may name another before you start, and then this
-  line says so. It is one token either way.
+- New's colour is a mint (the owner's W2, after "maybe it could be greenish?"), so it is not
+  taken for Done's green.
 - At 420 wide the head keeps its icon, name and count on one line; the note goes under them or
   is left to the head's title, whichever today's head does.
 - The GitHub page's two heads ("Comments", "Review requests") have no state: they stay plain,
   with the name in the title's type at the same size and the count in a neutral pill.
 - docs/rules.md, where it says what a head shows, says this.
 
---- 3. Rows and cards: no tile (R0), the time at a row's foot, "Requested:" ---
+--- 3. Rows and cards: no tile (R0), the time at a row's foot, "Needs:", the way's arrow ---
 
 - In's rows (every group of New, and the lists Forwarded and Sent back), and the cards of the
   Dashboard and of Out: the tile at the left is gone. The title begins at the row's edge. The
@@ -159,16 +172,39 @@ Each column and lane has a state. Its colour, new tokens beside the others (dark
   tiles say where a tile still is.
 
 - A row of In has two lines. The first: the title, and at the right the person's face and name
-  (or the three faces of the way it came). The second: at the left "Requested:" (or "Handed
-  back:") and its chips; at the right, on the same line and at the row's lower right corner, the
-  time, with "via Priya · " before it on a Spot that was forwarded to me. Where the chips take
-  two lines the time stays level with the last. A row with no chips has the time alone on its
-  second line, at the right.
-- "Requested artifact:" is "Requested:" wherever a person reads it as that label: In's rows, a
+  (or the three faces of the way it came). The second: at the left "Needs:" (or "Handed back:")
+  and its chips; at the right, on the same line and at the row's lower right corner, the time,
+  with "via Priya · " before it on a Spot that was forwarded to me. Where the chips take two
+  lines the time stays level with the last. A row with no chips has the time alone on its
+  second line, at the right. The time there is 11 px, weight 400, dim, in tabular figures (the
+  owner: "maybe shrink it a bit too").
+- "Requested artifact:" is "Needs:" wherever a person reads it as that label: In's rows, a
   Spot's box and a run's screen under the Definition of Done (`apps/web/src/parts/Proofs.tsx`
-  holds the words), the group's label in the box for a new Spot ("Requested"), the mock, and
+  holds the words), the group's label in the box for a new Spot ("Needs"), the mock, and
   docs/rules.md and docs/guide.md where they quote it. "Handed back:" and "Made:" stay. The word
   "artifact" stays everywhere else (the Artifacts screen, "Needs an artifact", the handbook).
+- A time is written "12/05 16:10" (the owner: "MM/DD hh:mm format"): the month and the day, two
+  figures each, a slash between; a space; the hour and the minute, two figures each. It is the
+  one form everywhere, as `when` (apps/web/src/parts/ago.ts) has been since S16: change it
+  there, and every place that says a day and a time follows (In's rows, the bins, a run's lines,
+  Artifacts). With the year, where `when` is asked for it (the receipt, the box of something
+  handled, a bin row's title): "12/05/2026 16:10". Still the viewer's own time zone.
+- The clock is the 24-hour one. That is this session's reading of "hh:mm" with no AM or PM
+  beside it; the board offers the other as D2 ("12/05 4:10 PM"). The owner may name it before
+  you start, and then this line says so. Either way one small function says the clock, so that
+  a time of day standing alone is written the same way: the GitHub extension's "Trying again
+  at" and its full time of a comment (extensions/github/view/github.js, feed-service.js; the
+  extension has its own copy, since it imports nothing from the web app). Its "3 h ago" stays.
+  A running run's counting clock (parts/Clock.tsx) and a receipt's lengths are not times of
+  day: leave them.
+- The way a forwarded Spot went (`WayFaces`, apps/web/src/parts/Lanes.tsx: the sender, an
+  arrow, the first receiver, the Forwarded mark, who has it now, on In's Forwarded and Out's):
+  the first arrow is no longer plain. It carries the orange dot at its left end, the Spot on its
+  way to the first receiver (the owner: "a little orange dot on the left side of the arrow to
+  indicate the spot being passed"). A new icon in the set, design/icons/spot-to.svg and the
+  app's icons, drawn as the mock's `#w-to`: the dot (r 2.6 at 4.5, 12 of 24) and after it an
+  arrow to the right (`M10.5 12H21M17 8l4 4-4 4`), the same size as the plain arrow was. The
+  Forwarded mark after the second face stays. The words in the way's title stay.
 
 --- 4. A section's head darker than its rows (K1) ---
 
@@ -185,14 +221,14 @@ Each column and lane has a state. Its colour, new tokens beside the others (dark
 
 --- 5. The kinds of artifact in colour (C3), smaller, with room above them ---
 
-- A chip of a kind is 20 px tall, its words 11 px, weight 600, its corners 6 px. Its icon sits
-  on a square of the kind's colour: 14 px, corners 4 px, the icon inside it 10 px in the ink
+- A chip of a kind is 18 px tall, its words 10.5 px, weight 600, its corners 5 px. Its icon
+  sits on a square of the kind's colour: 12 px, corners 4 px, the icon inside it 9 px in the ink
   `--on-kind` (dark #15131f, light #ffffff). The chip's own background and border stay neutral.
   (The owner, of the first drawing at 22 and 16 px: "could be a bit smaller too. just feel slike
-  there's a lot of color and icons going on"; the board keeps three sizes, `z0` to `z2`, and this
-  is `z1`.) A chip of words alone ("Failed", "In progress", "Under review" with its face at
-  14 px) is the same 20 px. Where a kind's chip is pressed to choose it (a new Spot) it is 26 px
-  tall with the same square.
+  there's a lot of color and icons going on"; then Z2, the smallest of the three the board
+  offered, `z0` to `z2`.) A chip of words alone ("Failed", "In progress", "Under review" with
+  its face at 13 px) is the same 18 px. Where a kind's chip is pressed to choose it (a new Spot)
+  it is 26 px tall, its words 11.5 px, with the same square.
 - The colour is a hue, and only a hue. Spot draws every kind at one lightness and one strength
   in a theme, so that no kind shouts: dark `oklch(0.80 0.12 <hue>)`, light
   `oklch(0.50 0.13 <hue>)`, written so in the styles with the hue as the chip's own property.
@@ -207,16 +243,23 @@ Each column and lane has a state. Its colour, new tokens beside the others (dark
   as today; the square keeps its colour chosen or not.
 - A file's chip (its name on it, in the Dashboard, In, a Spot's box, a run's screen) is File's;
   a link's is Link's; and so on by the kind that holds it.
-- In a Spot's box, "Requested artifact:" and its chips stand 16 px under the text of the
+- In a Spot's box, "Needs:" and its chips stand 16 px under the text of the
   Definition of Done (the owner: "add some spacing between text and the bottom Artifacts
   requested"). The same room wherever the line stands under a text.
 - docs/extensions.md, "A kind is": the field, and one sentence on why it is a hue alone. The
   handbook's example kinds get a hue. Tally has no kinds; leave it.
 
---- 6. The bins smaller, with a gap ---
+--- 6. No count beside "In"; the bins smaller, with a gap ---
 
+- In's bar loses the number beside its title (the pill, `badge` in apps/web/src/inbox/Inbox.tsx):
+  the menu has that count already (the owner: "Don't have the counts next to the headers for
+  In/Dashboard because these already have the counts on the left menu. The subheader counts can
+  stay though."). The Dashboard's bar has no number today and gets none. The count on each
+  column's and each lane's head, and on each group inside New, stays. The count on the menu's
+  In and Dashboard is not changed here. Artifacts keeps the count on its bar: the menu has none
+  for it.
 - The bin's button on In's and on Out's bar is 28 px (it was the title's height), its icon
-  15 px, its corners 8 px, and it stands 20 px from the count before it. The quiet count on its
+  15 px, its corners 8 px, and it stands 20 px from the title before it. The quiet count on its
   corner stays as it is.
 - The GitHub page's three buttons at the right of its head (the bin, Refresh, Settings) are the
   same 28 px, so the row is level.
@@ -248,11 +291,13 @@ Each column and lane has a state. Its colour, new tokens beside the others (dark
 --- 8. Tests and records ---
 
 - Unit tests: a row of In: its two lines, the time on the second at the right, with and without
-  chips, with "via"; "Requested:" in each place and "Requested artifact:" in none; the tokens
-  exist in both themes (the state colours, `--section-head`,
-  `--on-kind`); a head's parts for each column of In, the Dashboard and Out (icon, name, count,
-  note) and no dot; no tile on a row or card of those screens, and a tile still on a box's head
-  and a bin's row; the chip "Review" before a look's files, "In progress" on Out; `hue` on a
+  chips, with "via"; "Needs:" in each place and "Requested artifact:" and "Requested:" in none;
+  `when` for a morning, an afternoon, midnight, noon, a day and a month of one figure, with and
+  without the year; no number beside "In" on its bar, with something new and with nothing; the
+  way's first arrow is the one with the dot, on In and on Out; the tokens exist in both themes
+  (the state colours, `--section-head`, `--on-kind`); a head's parts for each column of In, the
+  Dashboard and Out (icon, name, count, note) and no dot; no tile on a row or card of those
+  screens, and a tile still on a box's head and a bin's row; the chip "Review" before a look's files, "In progress" on Out; `hue` on a
   kind: given, left out, refused when wrong, in the route's answer; a chip's square for each of
   the five kinds and for one without a hue; the avatar's `kind`: left out reads as a person, the
   robot's drawing has no skin colour (none of the person's skin values in its SVG), twenty-four
