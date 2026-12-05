@@ -1,6 +1,5 @@
-UNIT S31: the owner's second look: "Needs action", Sent with "Forwarded" and without
-"Running", my own look at what my agent made, "Under review" inside Done, and a screen for
-artifacts
+UNIT S31: the owner's second and third looks: "In" and "Out", "Needs action" on the Dashboard,
+my own look at what my agent made, "Under review" inside Done, and a screen for artifacts
 
 The owner, on the evening of 2026-12-04, after using what S26 made (their words, whole):
 
@@ -21,89 +20,192 @@ The owner, on the evening of 2026-12-04, after using what S26 made (their words,
   showing items that are getting reviewed by others in the In Review column, that column should
   go away and it should go to done and tehre should be a chip for Under Review (user icon)."
 
-Units S26 (one place for each task; docs/rules.md), S27 (extensions) and S30 (the owner's first
-look: Sent's bar, the bin, a run's side list, the receipt) came before you: read their handoff
-entries. This unit changes S26's table of places again, where the owner now says so. Everything
-must be right in both themes, with tokens, at 1440x900, 1100x700 and 420x800. The decisions
-below are made; do not reopen them. The state icons and a filter by teammate are still being
-chosen by the owner: change neither.
+and later the same evening, on seeing a mock of those screens (their words, whole):
 
-The owner was shown these screens in a mock before you build them. Its source is
+  "for forwarded it should show You -> Person 1 (fwded) Person 2 so it's clear. If You forwarded
+  to someone else, it shouldn't show up in your Sent menu, it should show as Fowarded. Oh alright
+  I see what's confusing here. Rename Inbox to Incoming and then it should have New (for Spots
+  from others), Forwarded (for Spots You forwarded onto others), and Sent Back (for Spots you
+  sent back to others). Dashboard Done should only show your own Spots that were done (or under
+  review per the under Review chip. Don't show the fwded and sent back stuff there since it will
+  show in the Incoming. and Sent should be renamed to Outgoing. Actually instead of
+  Incoming/Outgoing just do In and Out. In can show just new Spots from others, can separate by
+  directly sent vs someone forwded to you (show icons) vs someone rejected something you sent.
+  Priya is Reviewing their agent should be to the left of the user icon, just like the timer.
+  ummm and I suppose the timer for Sent stuff should just show whether its running and not
+  whether they're reviewing it. so it'll show spinning or the hourglass (for something that
+  hasn't been started). that way it'll seem less like surveillance software. No need to show the
+  Waiting/Running chips on the Forwarded thing; you don't care about tracking a forwarded task
+  anymore (though you could maybe open it to click for more details). in the In section, I
+  described what it would look like but just to clarifying, the Needs action section would go.
+  the Dashboard can show the Needs Actions as it does, while either using the excalamation (this
+  could count for stopped items AND errored items) and the review icon. so we don't need a stop
+  icon there anymore but I suppose one would still be used within the agent chat"
+
+Where the first words and the later ones differ, the later hold. The sections below are the two
+read together: build those.
+
+Units S26 (one place for each task; docs/rules.md; packages/core/src/places.ts), S27
+(extensions) and S30 (the owner's first look: the bin, a run's side list, the receipt) came
+before you: read their handoff entries. This unit changes S26's table of places again, where the
+owner now says so. Everything must be right in both themes, with tokens, at 1440x900, 1100x700
+and 420x800. The decisions below are made; do not reopen them. The drawings of the state icons
+and a filter by teammate are still being chosen by the owner: change neither.
+
+The owner was shown these screens in a mock. Its source is
 design/mock-2026-12-04/Screens.tpl.html and its pictures are in design/mock-2026-12-04/pictures/
-(inbox.png, dashboard.png, dashboard-light.png, sent-with-the-bin-open.png, artifacts.png,
-run-waiting-for-my-look.png): look at each before you start. They show section 6 too: titles
-with chips, faces at the right, the lanes' heads. What you build should look like
-them, in Spot's own tokens and parts. The mock's state icons, the arrow between two faces, the
-menu's head ("Spot" with a sparkling dot), the moving Dashboard icon and the "Prompt metrics"
-item are later units' work (S32 and after): use the icons and the menu Spot has. Where the mock and this
-brief differ, the brief holds.
+(in.png, dashboard.png, dashboard-light.png, out-with-the-bin-open.png, artifacts.png,
+run-waiting-for-my-look.png): look at each before you start. They show section 7 too: titles
+with chips, faces at the right, the lanes' heads. What you build should look like them, in
+Spot's own tokens and parts. The mock's state icons, the menu's head ("Spot" with a sparkling
+dot), the moving Dashboard icon and the "Prompt metrics" item are later units' work (S32 and
+after): use the icons and the menu Spot has. Where the mock and this brief differ, the brief
+holds.
 
 The owner's demo runs on ports 4500, 4510 and 4511 from another copy of the repository. Leave it.
 Use your own: pnpm demo --ports 4530,4531,4532 --home /tmp/spot-s31
 README.md is modified and .docs/readme/ is new in the working tree: both are the owner's own
 unfinished work. Do not change, stage or commit either.
 
---- 1. The Inbox: "Needs action" at the left ---
+--- 1. Two names: "In" and "Out" ---
 
-- The column "Stopped or failed" is named "Needs action" and is the left column. "Requests" is
-  the right one. What each holds, their groups and their rows stay.
-- Empty, it says "Nothing needs action." Stacked on a narrow window, "Needs action" comes first.
+- The screen "Inbox" is named "In". The screen "Sent" is named "Out". "Dashboard" keeps its
+  name. Everywhere a person reads the old names they read the new ones: the menu (its words,
+  titles and labels), the screens' heads, the page's title, every sentence of the app that names
+  a screen (say "under In", "under Out"), docs/guide.md, docs/rules.md, docs/plan/design.md,
+  docs/extensions.md, design/mockup.html.
+- This is a change of words. The pages' addresses, the routes of the API and the names in the
+  code stay as they are.
+- The menu's icons stay. The order stays: In, Dashboard, Out.
 
---- 2. Sent: Waiting, Forwarded, Done ---
+--- 2. One place for each task: the new table ---
 
-- The lane "Running" goes. A task I sent is in "Waiting" until it is done, also while the other
-  person's agent works on it: then its card has the Running tile and its clock, as it had in
-  "Running".
-- A new lane, "Forwarded", sits between "Waiting" and "Done". It holds every task that was
-  passed on and that I sent or passed on myself:
-    a task I sent that its receiver passed on to someone else: here until it is done, then in
-    Sent's "Done";
-    a task that came to me and that I passed on (today in the Dashboard's "Done" with
-    "Forwarded to"): it leaves the Dashboard and stays here, also when it is done.
-  Every forwarded card has a small chip at its right that says where the task stands now
-  (Waiting, Running, Done).
-- A forwarded card shows the pass in place of the one face: the face of who passed it on, then
-  the spot going forward (the orange dot and the arrow, design/icons/spot-forward.svg: the dot is
-  the task), then the face of who has it now. Its title and label say it in words ("Bob passed it
-  to Priya"); when it was passed on more than once, the card shows the last pass and the words
-  give the whole way. Its second line says where it stands, as a card in "Waiting" does.
-- A task is still on one screen only. docs/rules.md, "Passed on", says the new place.
+A task is still on one screen at a time, in one group or lane. This is the whole table; where
+docs/rules.md and packages/core/src/places.ts say otherwise today, they change to this.
 
---- 3. The Dashboard: Running, Needs review, Done ---
+A task that was sent to me:
+    waiting for me, sent straight to me              In, New, "Sent to you"
+    waiting for me, reached me by a pass             In, New, "Forwarded to you"
+    I passed it on                                   In, "Forwarded" (it stays there)
+    I sent it back                                   In, "Sent back" (it stays there)
+    my run of it is running                          Dashboard, Running
+    my run stopped (every kind of stop) or failed    Dashboard, Needs action
+    my agent is done and made a file (3.2)           Dashboard, Needs action
+    done, waiting for its sender's sign-off          Dashboard, Done, with "Under review"
+    done                                             Dashboard, Done
 
-3.1 "Needs review": my own look at what my agent made.
+A task that I sent:
+    its receiver has not started it                  Out, Waiting
+    started and not finished, whatever its run does  Out, Waiting
+    its receiver passed it on, not finished          Out, Forwarded
+    handed back for my sign-off                      In, New, "To review"
+    sent back to me                                  In, New, "Sent back to you"
+    done                                             Out, Done
+    withdrawn                                        Out's bin (S30)
+
+A task for myself is never on Out and never "Under review"; for the rest it follows the first
+list.
+
+--- 3. In ---
+
+"In" holds what came to me, and what I did with it when I did not work on it myself. Two
+columns side by side, as the Inbox had (one under the other in a narrow window: New, then
+Forwarded, then Sent back).
+
+3.1 Left, "New": what waits for me.
+- Its groups, in this order, each under a small head with the state's icon, its name and its
+  count, and shown only when it holds something:
+    "Sent to you"         the New tile
+    "Forwarded to you"    the Forwarded tile; the row says "via" and whom, as now
+    "Sent back to you"    the Sent back tile: a receiver sent back what I sent
+    "To review"           the Review tile: work handed back for my sign-off (today's "Review")
+  Oldest first in each. Pressing a row opens what it opens today.
+- Empty, the column says "Nothing new."
+- The column "Stopped or failed" is not on this screen any more (section 4).
+
+3.2 Right, two lists, one under the other: "Forwarded" and "Sent back".
+- "Forwarded": the tasks that came to me and that I passed on. A row: the Forwarded tile, the
+  title, and the way in faces (section 7): who sent it, an arrow, me, the Forwarded mark, the one
+  I passed it to. No chip and no word of where it stands now: the owner, "you don't care about
+  tracking a forwarded task anymore (though you could maybe open it to click for more details)".
+  Pressing it opens my desk's own record of it, as it opens today from the Dashboard's Done.
+- "Sent back": the tasks that came to me and that I sent back. A row: the Sent back tile, the
+  title, the face of the one I sent it back to. Pressing it opens its small box, where the
+  reason is.
+- Newest first in both. These are records: nothing in them waits for me. A task that comes back
+  to me is in "New" again and its record goes, as now.
+- Empty: "Nothing forwarded." and "Nothing sent back."
+
+3.3 The count.
+- The number beside "In" in the menu, and at the head of the screen, counts "New" alone. The
+  icon's dot is orange while "New" holds anything, as it was for the Inbox.
+
+--- 4. The Dashboard: Running, Needs action, Done ---
+
+4.1 "Needs action", the lane between "Running" and "Done": my work that waits for me.
+- It holds every run of mine that stopped (a question, a permission, an artifact, stopped by
+  me, returned for changes) or failed, and every run that waits for my own look (4.2).
+- A stopped run and a failed run show the same tile, the Failed one: the owner, "the excalamation
+  (this could count for stopped items AND errored items)". Its title and label still say
+  "Stopped" or "Failed". The Stopped tile (the square) shows on no row and no card any more; the
+  button that stops a running agent keeps its icon. A chip under the title says why (section 7).
+- A run that waits for my look shows the Review tile and the files it made as chips.
+- Oldest first. Pressing a card opens the run, as its row in the Inbox did, with everything that
+  row's screen let me do. Empty, the lane says "Nothing needs action."
+- The menu's "Dashboard" gets a count, drawn as In's count is: how many cards "Needs action"
+  holds; nothing at zero; it beats when it goes up. Those runs counted in the Inbox's number
+  before; now they count here. docs/rules.md, "What lights the spot", says so.
+
+4.2 My own look at what my agent made.
 - When a run of mine, done by an agent, ends and hands back at least one file (an artifact of
-  the kind "file" that holds), the task does not go on by itself. It waits for me in a new lane,
-  "Needs review", between "Running" and "Done". Not for a run that hands back only a link, an
-  email or an extension's kind, and not for a task finished by hand.
-- The lane's head says, after its name and in the dim text, "Your agent is done" (only while
-  the lane holds a card). The card: the Review tile, the title, the sender's face at the right,
-  and under the title the files handed back as chips with their names. Pressing a chip opens
-  that file. No clock, and no line of text in the card (section 6).
+  the kind "file" that holds), the task does not go on by itself. It waits for me in "Needs
+  action". Not for a run that hands back only a link, an email or an extension's kind, and not
+  for a task finished by hand.
+- The card: the Review tile, the title, the sender's face at the right, and under the title the
+  files handed back as chips with their names. Pressing a chip opens that file. No clock, and no
+  line of text in the card (section 7).
 - Pressing the card opens the run's screen. Its head says "Look at what the agent made", the
   files are there to open, and there are two buttons: "Accept" (the main one) and "Ask for
   changes", which opens a field; what is typed goes to the agent in the same session and the run
   is running again. "Accept" lets happen what would have happened at the run's end: the task is
   done, or goes to its sender's review.
-- Until then the sender sees the task in Sent's "Waiting" with the Review tile in place of the
-  hourglass (the owner, on seeing the mock: "it should say 'Priya is reviewing her agent' and
-  use the review icon") and the line "<Name> is reviewing their agent." ("their", for everyone:
-  Spot does not know anyone's pronouns.)
-- It does not count in the Inbox's count and is not in the Inbox: the owner put it on the
-  Dashboard. The lane's head shows how many it holds, as every lane does.
+- The sender sees nothing of this: until I accept, the task is in their Out as any started task
+  is (section 5).
 - This is a new state of a run. Name it in @spot/core as the others are named, and carry it
   through the machine, the hub, the desk's routes and events, a desk that was closed when it
   happened, the receipt (the waiting is not the agent's time) and docs/extensions.md.
 
-3.2 "Under review" inside Done.
-- The lane "In review" goes. My work that waits for its sender's sign-off is in "Done", and in
-  place of the badge "Done" its card has a chip "Under review" with the sender's face in it.
-  Signed off, the chip gives way to "Done". Returned for changes, it leaves for the Inbox's
-  "Needs action", as now.
+4.3 "Done": my own work that is done, and nothing else.
+- The lane "In review" goes. My work that waits for its sender's sign-off is in "Done", with a
+  chip "Under review" that has the sender's face in it. Signed off, the chip goes. Returned for
+  changes, it leaves for "Needs action".
 - Where the assignee's screens said "In review" for this state (a run's head, the receipt), they
   say "Under review".
+- What I passed on and what I sent back are not on the Dashboard any more: they are in In (3.2).
 
---- 4. Artifacts, a screen ---
+--- 5. Out: Waiting, Forwarded, Done ---
+
+- The lane "Running" goes. A task I sent is in "Waiting" until it is done or passed on.
+- A card in "Waiting" says one thing about the other person's work, by its tile: the hourglass
+  when they have not started it, the Running tile when they have and it is not finished. The
+  Running tile's title and label here are "In progress". Nothing else of their work is on my
+  card: no clock, not that the run stopped or failed, not that they are looking at what their
+  agent made, not that I asked for changes. The owner: "that way it'll seem less like
+  surveillance software."
+- What pressing a card opens does not change in this unit. Write in docs/follow-ups.md, as a
+  question for the owner, that the screen it opens still shows more of the other person's run
+  than the card does.
+- "Forwarded", the lane between "Waiting" and "Done": a task I sent that its receiver passed on
+  to someone else, until it is done; then it is in "Done". A card: the Forwarded tile, the
+  title, and the way in faces (section 7): me, an arrow, the one I sent it to, the Forwarded
+  mark, the one who has it now. No chip, no clock, no word of where it stands. Passed on more
+  than once, the faces are me, the first receiver and the one who has it now, and the words in
+  the card's title and label give the whole way ("You sent it to Bob. Bob passed it to Mo. Mo
+  passed it to Priya.").
+- A task that I passed on is never on Out.
+- "Done" stays as it is.
+
+--- 5. Artifacts, a screen ---
 
 - The menu gets "Artifacts", just above "Settings", the two together at the menu's foot, with an
   icon in the menu's style and no count.
@@ -123,10 +225,10 @@ unfinished work. Do not change, stage or commit either.
 - GET /api/artifacts gives the list (docs/extensions.md). Where the stored data does not say who
   made a file, start keeping it, and show what is known for older ones.
 
---- 5. Two smaller things ---
+--- 6. Two smaller things ---
 
 - A run's screen: the card "The Definition of Done" ends with the line "Requested artifact:" and
-  the chips of what the task asks for, as an Inbox row shows them; nothing when it asks for none.
+  the chips of what the task asks for, as a row of In shows them; nothing when it asks for none.
 - The demo's files: every file the examples name has a name with its extension, and the files
   are of several types, so that a name says what it is (for example `runbook-api-keys.md`,
   `checkout-p95.csv`, `load-test-report.pdf`, `build.log`, `cart-estimate.png`): the files
@@ -134,9 +236,9 @@ unfinished work. Do not change, stage or commit either.
   stands for a file handed back shows the file's name; a file that is only asked for still reads
   "File".
 
---- 6. Rows and cards: a title, chips, a face ---
+--- 7. Rows and cards: a title, chips, a face ---
 
-The owner, on seeing the mock of these screens:
+The owner, on seeing the first mock of these screens:
 
   "In the Needs Review 'Your agent is done. Look at what it made" shouldn't be in the task box,
   it should just be at the top next to Needs Review. might need to move the number count to the
@@ -146,63 +248,84 @@ The owner, on seeing the mock of these screens:
   titles. so no "After a deploy..blah blah" or "You sent it back:" blah blah. the chips and
   other things explain what's going on. it could be too much text on a screen"
 
-- Every row of the Inbox and every card of the Dashboard and of Sent shows its title and no line
-  of text under it: not the Definition of Done, not a summary, not a reason, not "by hand", not
-  the time worked, not the cost. All of that is one press away, in the task's box, on the run's
-  screen or in the receipt.
+("Needs review" has since become part of "Needs action", section 4, so no lane's head carries a
+sentence.)
+
+- Every row of In and every card of the Dashboard and of Out shows its title and no line of text
+  under it: not the Definition of Done, not a summary, not a reason, not "by hand", not the time
+  worked, not the cost. All of that is one press away, in the task's box, on the run's screen or
+  in the receipt.
 - What a line used to say, something else says:
     the state: the tile, and the lane or group it is in;
-    why a run stopped: one chip under the title: "Has a question", "Needs a permission",
-    "Needs an artifact" or "Stopped by you". A failed run has its tile alone;
+    why a run of mine needs action: one chip under the title: "Has a question", "Needs a
+    permission", "Needs an artifact", "Stopped by you", "Wants changes" (its sender returned it)
+    or "Failed";
     what a task asks for, and what was handed back: the labelled chips, as now;
     the files a run made: chips with the files' names;
-    work that waits for its sender's sign-off: the chip "Under review" with the sender's face
-    (3.2). The badges "Done" and "Sent back" go from cards: the tile says it;
-    a forwarded task: the pass and its chip (section 2);
-    a sent task whose receiver is reviewing: the Review tile and the chip "<Name> is reviewing
-    their agent" (3.1);
-    a running run: its tile and its clock.
-- A card is one line: the tile, the title, and at the right the clock when it runs, then the
-  face (on a forwarded card the two faces with the mark between them). No name beside a face on
-  a card: the name is the face's title and label. Chips, when there are any, sit on a second
-  line under the title. A card with no chip is as tall as its title.
-- An Inbox row keeps its right side as it is (the face, the name, "via", the date).
-- A lane's head, on both boards: its name; then a dim line when the lane has one (only "Needs
-  review" has one); and its count at the right end.
+    work that waits for its sender's sign-off: the chip "Under review" with the sender's face.
+    The badges "Done", "Sent back" and "Forwarded to" go from rows and cards: the tile says it;
+    a running run of mine: its tile and its clock.
+- A card is one line: the tile, the title, and at the right the clock (only on a card in the
+  Dashboard's "Running"), then the face. No name beside a face on a card: the name is the face's
+  title and label. Chips, when there are any, sit on a second line under the title. A card with
+  no chip is as tall as its title.
+- The way in faces, on a forwarded row (In) and a forwarded card (Out): three faces in one line
+  at the right, in the order the task went: the sender, a small plain arrow, the first receiver,
+  the Forwarded mark (design/icons/spot-forward.svg: the dot is the task), the one who has it
+  now. My own face stands for me. The owner: "it should show You -> Person 1 (fwded) Person 2 so
+  it's clear". The whole way in words is the title and label of the three together.
+- A row of In's "New" keeps its right side as it is (the face, the name, "via", the date).
+- A lane's head, on both boards: its name, and its count at the right end.
 - docs/rules.md says, state by state, what a row or a card shows: rewrite those lines to this.
 
---- 7. Tests and records ---
+--- 8. Tests and records ---
 
-- Unit tests: no row and no card has a line of text under its title; each chip of section 6
-  where it belongs and nowhere else; a card's face at the right with its name as its label; a
-  lane's head with its count at the right and "Needs review" with its line. Where an existing
-  test or mouse test looked for a line that is gone, mend it to look for what now says the same.
-- Unit tests: the Inbox's columns, their order and names; Sent's three lanes, a running task in
-  "Waiting" with its tile and clock, a task its receiver is reviewing with the Review tile and
-  its line, each kind of forwarded task in "Forwarded" and nowhere
-  else, the pass on its card (once and twice passed on), a forwarded task done; "Needs review":
-  when a run stops there and when it does not (each kind of artifact, by hand), accept, ask for
-  changes and running again, the sender's line, a closed desk catching up, the count left alone;
-  "Under review" in Done, signed off, returned; the Artifacts list (who sees which file, the
-  maker, an old file, empty) and its route; the Definition of Done's line; no task on two
-  screens.
-- Mouse tests: Bob sends Ash a task that asks for a file; Ash runs it; it stops in "Needs
-  review"; Ash opens the file from the chip, asks for changes, it runs again, stops again, Ash
+- Unit tests, the table of section 2: every line of it, from both sides, and no task on two
+  screens; a task for myself.
+- Unit tests, In: the groups of "New", their order, icons, names and counts; a forwarded task
+  that reached me; the lists "Forwarded" and "Sent back", their rows and what pressing them
+  opens; a record going when its task comes back; the count (New alone); each empty line.
+- Unit tests, the Dashboard: "Needs action" with each kind of stop, a failed run and a run
+  waiting for my look, each with its tile, its tile's label and its chip; the menu's count
+  through a rise, a fall and zero; "Done" holding only my own done work; "Under review", signed
+  off, returned. My own look: when a run stops there and when it does not (each kind of
+  artifact, by hand), accept, ask for changes and running again, a closed desk catching up, and
+  that the sender's card does not change with it.
+- Unit tests, Out: the three lanes; a card in "Waiting" with the hourglass, and with the Running
+  tile named "In progress" for a run that is running, stopped, failed, waiting for its
+  receiver's look and returned for changes; no clock on any card of Out; a task its receiver
+  passed on (once, and more than once) in "Forwarded" with its three faces and its words, then
+  in "Done"; a task I passed on, on no lane of Out.
+- Unit tests, rows and cards: no row and no card has a line of text under its title; each chip
+  of section 7 where it belongs and nowhere else; a card's face at the right with its name as
+  its label; a lane's head with its count at the right. The Artifacts list (who sees which file,
+  the maker, an old file, empty) and its route; the Definition of Done's line. Where an existing
+  test or mouse test looked for a name, a line or a place that is gone, mend it to look for what
+  now says the same.
+- Mouse tests: Bob sends Ash a task that asks for a file; it is under Ash's In, "Sent to you";
+  Ash runs it; it stops in "Needs action" with the Review tile and the Dashboard's count shows
+  1; Ash opens the file from the chip, asks for changes, it runs again, stops again, Ash
   accepts; with "Review before done" it sits in Ash's "Done" as "Under review" with Bob's face
-  until Bob signs off. The file is on the Artifacts screen of both, with "Ash, with <agent>".
-  Ash passes a task from Mo on to Priya: it is in Sent's "Forwarded" with the two faces and the
-  spot between, and not on the Dashboard.
-- tools/examples.mjs: the names of section 5; one task waiting in "Needs review"; one "Under
-  review" in Done; two in "Forwarded" (one I sent, one I passed on); enough files for the
-  Artifacts screen to show several types and makers.
-- design/mockup.html: the Inbox with "Needs action" at the left; Sent's lanes and a forwarded
-  card; the Dashboard's lanes, a "Needs review" card and an "Under review" chip; the run's screen
-  waiting for my look; the Artifacts screen; the menu; both themes.
+  until Bob signs off from his In, "To review". All the while Bob's Out shows it in "Waiting"
+  with the Running tile and no clock. The file is on the Artifacts screen of both, with "Ash,
+  with <agent>". Ash passes a task from Mo on to Priya: it is in Ash's In under "Forwarded" with
+  the three faces, on no other screen of Ash's, in Mo's Out under "Forwarded" and in Priya's In
+  under "Forwarded to you". Ash sends one back to Bob: in Ash's In under "Sent back", in Bob's
+  In under "Sent back to you".
+- tools/examples.mjs: the names of section 6; every group of "New" with something in it; two
+  forwarded and two sent back in In; in "Needs action" two kinds of stop, one failed and one
+  waiting for my look; one "Under review" in Done; Out's "Waiting" with one not started and one
+  in progress, and two in "Forwarded"; enough files for the Artifacts screen to show several
+  types and makers.
+- design/mockup.html: In; Out, its lanes and a forwarded card; the Dashboard's lanes, the cards
+  of "Needs action" and an "Under review" chip; the run's screen waiting for my look; the
+  Artifacts screen; the menu with its two names and the Dashboard's count; both themes.
 - Look at it by mouse in both themes at the three sizes. Record under today's date heading in
   .docs/VISUAL_IMPROVEMENTS.md (files .docs/visual/<today>-s31-<name>.png, 1440x900, dark unless
-  said): the Inbox; Sent; the Dashboard; a run waiting for my look; the Artifacts screen; the
-  Artifacts screen in the light theme.
-- docs/rules.md is rewritten where this unit changes it. docs/guide.md and docs/plan/design.md
-  say what now exists; design section 12 gets the owner's words above and one line for each
-  thing done. docs/follow-ups.md for what you left. Your entry at the end of docs/handoff.md.
-  All checks in AGENTS.md pass.
+  said): In; Out; the Dashboard; a run waiting for my look; the Artifacts screen; the Artifacts
+  screen in the light theme.
+- docs/rules.md is rewritten where this unit changes it: "The three screens", each state from
+  both sides, "What lights the spot". docs/guide.md and docs/plan/design.md say what now exists;
+  design section 12 gets the owner's words above and one line for each thing done.
+  docs/follow-ups.md for what you left. Your entry at the end of docs/handoff.md. All checks in
+  AGENTS.md pass.

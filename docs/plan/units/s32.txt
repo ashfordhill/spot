@@ -25,12 +25,19 @@ and after a second round of options:
   would remove the dot spot banner). Because the orange dot will represent a Spot! and that will
   be the task object."
 
+and, when the screens were named "In" and "Out" and "Needs action" went to the Dashboard (S31):
+
+  "the Dashboard can show the Needs Actions as it does, while either using the excalamation (this
+  could count for stopped items AND errored items) and the review icon. so we don't need a stop
+  icon there anymore but I suppose one would still be used within the agent chat"
+
 Look at the picture: .docs/visual/2026-12-04-owner-icon-picks.png. The drawings themselves are
 in design/mock-2026-12-04/optsym.html (each a 24x24 symbol, by id) and
 design/mock-2026-12-04/opt.css (the turning ring, the inks); read design/mock-2026-12-04/README.md.
 
 Units S26 (one icon for each state; apps/web/src/parts/StateTile.tsx; docs/rules.md, "Tiles"),
-S27, S30 and S31 came before you: read their handoff entries. Everything must be right in both
+S27, S30 and S31 came before you: read their handoff entries. S31 named the screens "In" and
+"Out" and gave a stopped run and a failed run one tile. Everything must be right in both
 themes, with tokens, at 1440x900, 1100x700 and 420x800. The decisions below are made; do not
 reopen them.
 
@@ -46,19 +53,22 @@ task stands. Lines are in the text's colour, 2 wide, with round ends; the dot is
 token; anything drawn on top of the dot is in a dark ink that is the same in both themes (the
 mock uses #15131f: give it a token in design/tokens.css, do not write the colour in the app).
 
---- 2. The eight that are decided ---
+--- 2. The seven that are decided ---
 
 - New: as it is (the spot coming into the tray). Nothing changes.
 - Review: under the glass. A magnifying glass with the dot in its lens (id `r-c`):
     <circle cx="10.5" cy="10.5" r="6.5"/> <path d="M15.5 15.5l5 5"/>
     the dot: <circle cx="10.5" cy="10.5" r="2.8"/>
-  The same drawing is the tile of the Dashboard's "Needs review" (S31).
-- Stopped: the dot gone square. A rounded square filled with the spot's colour, no line
-  (id `s-d`): <rect x="5.5" y="5.5" width="13" height="13" rx="3"/>
+  The same drawing is the tile of a run that waits for my own look, in the Dashboard's "Needs
+  action" (S31).
+- Stopped has no drawing of its own: since S31 a stopped run and a failed run show one tile
+  (section 3). The owner had picked a square dot for it (id `s-d`); it is not used. The button
+  that stops a running agent keeps the icon it has.
 - Running: circling. A thin ring in the text's colour at about a third of its strength, with the
   dot riding on it; the ring turns once in 1.5 s, evenly, for ever (`.orbit` in opt.css: a 20 px
   ring with a 2 px line, the dot 8 px, its centre on the line). For a person who asks for less
-  motion it stands still, the dot at the top.
+  motion it stands still, the dot at the top. It is also the tile "In progress" on a card of
+  Out's "Waiting" (S31).
   Wherever the three hopping dots stand for the state Running (a tile, a card, a strip, a badge,
   the task box), the ring takes their place. Where dots show that the agent is writing its
   answer inside a conversation, they are not the state's icon: leave them.
@@ -72,18 +82,20 @@ mock uses #15131f: give it a token in design/tokens.css, do not write the colour
       the dot <circle cx="9" cy="18" r="2.5"/>
     Forwarded (id `fw-2`): <path d="M19 8.5h-9a4.75 4.75 0 0 0 0 9.5h.5M15.5 5L19 8.5 15.5 12"/>
       the dot <circle cx="15" cy="18" r="2.5"/>
-  The Forwarded drawing is also the mark between the two faces on a forwarded card (S31) and
-  wherever else "passed on" is drawn; design/icons/spot-back.svg and spot-forward.svg become
-  these.
+  The Forwarded drawing is also the second mark in the way in faces on a forwarded row or card
+  (S31) and wherever else "passed on" is drawn; design/icons/spot-back.svg and spot-forward.svg
+  become these.
 
---- 3. The one the owner is still choosing ---
+--- 3. The one the owner is still choosing: stopped or failed ---
 
-Failed will carry an exclamation mark; the owner is choosing its style from a third round of
-options. Build what is written here on the day you read it; if nothing below names a new
-drawing, do exactly this:
+One drawing stands for a run that stopped and for a run that failed (S31: both are in the
+Dashboard's "Needs action"). It will carry an exclamation mark; the owner is choosing its style
+from a third round of options. Build what is written here on the day you read it; if nothing
+below names a new drawing, do exactly this:
 
-- Failed: the first round's pick, which has one: the warning triangle with the dot as the point
-  of its mark (id `f-a`).
+- Stopped and Failed: the first round's pick for Failed, which has one: the warning triangle
+  with the dot as the point of its mark (id `f-a`). The tile's title and label still say
+  "Stopped" or "Failed".
 
 Draw every state's icon from one table in one file (kind -> drawing), so that a later change of
 any one of them is a change of one entry and its test.
@@ -113,8 +125,8 @@ any one of them is a change of one entry and its test.
 
 --- 6. Where ---
 
-Every place a state's icon shows: the Inbox's rows, the cards of the Dashboard and Sent, the
-bin's rows, a run's head, the task box, the receipt if it shows one, an extension's page that
+Every place a state's icon shows: the rows and the groups' heads of In, the cards of the
+Dashboard and Out, the bin's rows, a run's head, the task box, the receipt if it shows one, an extension's page that
 uses Spot's tiles, design/icons/ (one file for each drawing, named as the others are), and
 design/mockup.html (every screen that shows a tile; both themes). The menu's icons do not
 change, but for its head (section 5). Titles and labels of the tiles stay as they are.
@@ -127,11 +139,11 @@ change, but for its head (section 5). Titles and labels of the tiles stay as the
   writing dots are untouched; the small mark in a badge.
 - Mouse tests: none new are needed, but every existing one must pass; where one looked for an
   old drawing or a tile's colour, mend the test to the new look.
-- Look at it by mouse in both themes at the three sizes: every state on the Inbox, the
-  Dashboard and Sent. Record under today's date heading in .docs/VISUAL_IMPROVEMENTS.md (files
-  .docs/visual/<today>-s32-<name>.png, 1440x900, dark unless said): the Inbox; the Dashboard;
-  Sent; the Inbox in the light theme; the menu's head, close; one close picture of all nine tiles in a row (make a page
-  or a mock screen for it if no screen holds all nine).
+- Look at it by mouse in both themes at the three sizes: every state on In, the Dashboard and
+  Out. Record under today's date heading in .docs/VISUAL_IMPROVEMENTS.md (files
+  .docs/visual/<today>-s32-<name>.png, 1440x900, dark unless said): In; the Dashboard; Out; In
+  in the light theme; the menu's head, close; one close picture of all eight drawings in a row
+  (make a page or a mock screen for it if no screen holds all eight).
 - docs/rules.md ("Tiles") is rewritten to say the new drawings and the plain tile.
   docs/guide.md and docs/plan/design.md say what now exists; design section 12 gets the owner's
   words above and one line for each thing done. AGENTS.md's line on the dark theme ("the spot and
