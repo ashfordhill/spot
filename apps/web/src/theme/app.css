@@ -127,9 +127,11 @@ svg.i {
 .tile .count.live {
   animation: beat 1.8s ease-in-out infinite;
 }
-/* An extension's count (unit S27): drawn as the Inbox's, in quiet colours; it never beats. */
+/* An extension's count (unit S27): drawn as the Inbox's, in quiet colours; it never beats. Its fill
+   is made from the menu's own colours (unit S28), so it shows on the menu and on the chosen item in
+   both themes, and the number in --rail-text reads on it (at least 4.5:1). */
 .tile .count.quiet {
-  background: var(--line-dim);
+  background: color-mix(in srgb, var(--rail-muted) 35%, var(--rail));
   color: var(--rail-text);
 }
 

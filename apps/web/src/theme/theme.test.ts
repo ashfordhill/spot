@@ -349,3 +349,74 @@ describe("the states on the orange dot", () => {
     );
   });
 });
+
+/* An extension's count in the menu (unit S28): S27 drew it on --line-dim, which in the light theme
+   is nearly the colour of its number. Its fill is now made from the menu's own colours. */
+describe("an extension's count in the menu", () => {
+  const tokens = readFileSync(new URL("tokens.css", design), "utf8");
+  const app = readFileSync(new URL("theme/app.css", src), "utf8");
+  const mock = readFileSync(new URL("mockup.html", design), "utf8");
+  const block = (selector: string) => {
+    const start = tokens.indexOf(`${selector} {`);
+    return tokens.slice(start, tokens.indexOf("}", start));
+  };
+  const themes = {
+    dark: block(":root"),
+    light: block(':root[data-theme="light"]'),
+  };
+  const hex = (theme: keyof typeof themes, name: string): number[] => {
+    const value = new RegExp(`${name}:\\s*(#[0-9a-f]{6})\\b`, "i").exec(themes[theme])?.[1];
+    if (!value) throw new Error(`${name} is not a colour in the ${theme} theme`);
+    return [1, 3, 5].map((at) => Number.parseInt(value.slice(at, at + 2), 16));
+  };
+  /** A colour as the rule says it: var(--x), or color-mix(in srgb, var(--a) p%, var(--b)). */
+  const colour = (theme: keyof typeof themes, value: string): number[] => {
+    const mix = /^color-mix\(in srgb, var\((--[\w-]+)\) (\d+)%, var\((--[\w-]+)\)\)$/.exec(value);
+    if (mix) {
+      const [, a, p, b] = mix;
+      const share = Number(p) / 100;
+      const one = hex(theme, a ?? "");
+      const two = hex(theme, b ?? "");
+      return one.map((channel, i) => channel * share + (two[i] ?? 0) * (1 - share));
+    }
+    const plain = /^var\((--[\w-]+)\)$/.exec(value);
+    if (plain) return hex(theme, plain[1] ?? "");
+    throw new Error(`Not a colour this test reads: ${value}`);
+  };
+  const luminance = (rgb: number[]) => {
+    const [r = 0, g = 0, b = 0] = rgb.map((channel) => {
+      const c = channel / 255;
+      return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const contrast = (a: number[], b: number[]) => {
+    const [high, low] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+    return ((high ?? 0) + 0.05) / ((low ?? 0) + 0.05);
+  };
+  const rule = /\.tile \.count\.quiet \{([^}]*)\}/.exec(app)?.[1] ?? "";
+  const background = /background:\s*([^;]+);/.exec(rule)?.[1]?.trim() ?? "";
+  const words = /\bcolor:\s*([^;]+);/.exec(rule)?.[1]?.trim() ?? "";
+
+  for (const theme of ["dark", "light"] as const) {
+    it(`reads at 4.5:1 or more and shows on the menu and on the chosen item (${theme})`, () => {
+      const fill = colour(theme, background);
+      expect(words).toBe("var(--rail-text)");
+      expect(contrast(colour(theme, words), fill)).toBeGreaterThanOrEqual(4.5);
+      // Its fill is seen: on the menu, and on the item chosen.
+      expect(contrast(fill, hex(theme, "--rail"))).toBeGreaterThanOrEqual(1.4);
+      expect(contrast(fill, hex(theme, "--rail-active"))).toBeGreaterThanOrEqual(1.4);
+      // It stays quiet: never the spot's colour.
+      expect(background).not.toContain("--spot");
+    });
+  }
+
+  it("is drawn the same in the mock", () => {
+    const mocked = /\.rail \.tile \.count\.quiet\{([^}]*)\}/.exec(mock)?.[1] ?? "";
+    expect(mocked.replace(/\s/g, "")).toContain(`background:${background.replace(/\s/g, "")}`);
+    expect(mocked).toContain("color:var(--rail-text)");
+    // It never beats: no animation on a quiet count, here or in the mock.
+    expect(rule).not.toContain("animation");
+    expect(mocked).not.toContain("animation");
+  });
+});
