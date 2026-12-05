@@ -1,12 +1,16 @@
 {
-  "about": "The made-up GitHub (unit S28): the demo's people and repositories. Times are from the moment the made-up GitHub was first used on a desk: \"-2d3h\" is two days and three hours before it.",
+  "about": "The made-up GitHub (unit S28): the demo's people and repositories. Times are from the moment the made-up GitHub was first used on a desk: \"-2d3h\" is two days and three hours before it. A conversation with \"locked\" takes no comments: its reason, as GitHub gives it. The people with a name can be mentioned (unit S29).",
   "host": "https://github.example.test",
   "me": "ash",
   "people": {
-    "ash": { "picture": "ash.svg" },
-    "bob": { "picture": "bob.svg" },
-    "priya": { "picture": "priya.svg" },
-    "mo": { "picture": "mo.svg" },
+    "ash": { "name": "Ash", "picture": "ash.svg" },
+    "bob": { "name": "Bob", "picture": "bob.svg" },
+    "priya": { "name": "Priya", "picture": "priya.svg" },
+    "mo": { "name": "Mo", "picture": "mo.svg" },
+    "cleo": { "name": "Cleo" },
+    "femi": { "name": "Femi" },
+    "jun": { "name": "Jun" },
+    "rosa": { "name": "Rosa" },
     "shop-ci": { "picture": "shop-ci.svg", "bot": true }
   },
   "repositories": [
@@ -182,6 +186,7 @@
       "title": "Invoices show the wrong tax for Quebec",
       "author": "priya",
       "state": "open",
+      "locked": "RESOLVED",
       "opened": "-3d2h",
       "body": "<p dir=\"auto\">A customer in Montreal was charged 5%.</p>",
       "comments": [

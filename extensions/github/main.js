@@ -1,4 +1,5 @@
 import { execFile } from "node:child_process";
+import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { feedService } from "./feed-service.js";
@@ -22,12 +23,16 @@ import { anchorOf, MADE_UP_TOKEN, madeUpFetch, madeUpGh } from "./made-up.js";
  * Its page (unit S28): connecting an account, choosing repositories, and the feed of comments that
  * concern me, read inside Spot (feed-service.js; every call to GitHub is in github.js). Its routes
  * are under /extensions/github/api/, its events `github:state` and `github:feed`, its count the new
- * items of the feed. See README.md beside this file.
+ * items of the feed. Unit S29: a reply, a comment and a resolve, written to GitHub when the person
+ * presses Send or Resolve on the page, and the people who can be named with @. See README.md
+ * beside this file.
  *
  * With SPOT_FAKE_AGENT=1 (the tests) it asks nobody: a pull request's state is the text of
  * `fake-pr-state` in its data folder (OPEN, MERGED or CLOSED), OPEN when there is none, and the
  * GitHub it reads and connects to is the made-up one (made-up.js). With SPOT_SEED=1 (the demo) it
- * is connected to the made-up GitHub until a real account is connected.
+ * is connected to the made-up GitHub until a real account is connected. The made-up GitHub keeps
+ * what it was sent to write in `made-up-sent.json` in the data folder, and does not answer while a
+ * file `made-up-away` is there.
  */
 
 /** A pull request's address on github.com. */
@@ -145,7 +150,10 @@ export function ghToken(command = "gh") {
 /** The made-up GitHub, as the feed uses it: its fetch, its token, its person. */
 export function madeUpOf(home) {
   return {
-    fetch: madeUpFetch(anchorOf(home)),
+    fetch: madeUpFetch(anchorOf(home), {
+      keep: join(home, "made-up-sent.json"),
+      away: () => existsSync(join(home, "made-up-away")),
+    }),
     gh: madeUpGh,
     token: MADE_UP_TOKEN,
     login: "ash",
@@ -183,6 +191,14 @@ export function routes(spot, feed) {
   spot.route("GET", "repositories", () => feed.repositories());
   spot.route("POST", "seen", (request) => feed.mark(String(body(request).id ?? ""), "seen"));
   spot.route("POST", "done", (request) => feed.mark(String(body(request).id ?? ""), "done"));
+  // S29: the writes, each made only when the person presses Send or Resolve on the page.
+  spot.route("POST", "reply", (request) =>
+    feed.reply(String(body(request).id ?? ""), body(request).body),
+  );
+  spot.route("POST", "resolve", (request) => feed.resolve(String(body(request).id ?? "")));
+  spot.route("GET", "mentionable", (request) =>
+    feed.mentionable(String(request.query?.id ?? ""), String(request.query?.q ?? "")),
+  );
   spot.route("GET", "picture", async (request, reply) => {
     const src = String(request.query?.src ?? "");
     let got;

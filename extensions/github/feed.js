@@ -15,6 +15,11 @@
  * are shown. An item is new until it is opened (or I have answered on GitHub since); "Done" puts
  * it away until someone writes in it again; a review thread resolved on GitHub goes as if done,
  * and comes back, saying "resolved", if someone writes in it after.
+ *
+ * What can be written in it (unit S29): a review thread takes a reply where GitHub says I may
+ * (`viewerCanReply`), and is resolved where it says I may (`viewerCanResolve`); a pull request's or
+ * an issue's own comments have no threads, so what is written there is a new comment, unless the
+ * conversation is locked. Only a review thread can be resolved.
  */
 
 export const GROUPS = [
@@ -59,6 +64,25 @@ export function stateOf(node) {
   return node.state === "CLOSED" ? "closed" : "open";
 }
 
+/** GitHub's reasons for a lock, in words. */
+const LOCK_WORDS = {
+  OFF_TOPIC: "off topic",
+  RESOLVED: "resolved",
+  SPAM: "spam",
+  TOO_HEATED: "too heated",
+};
+
+/** Why nothing can be written in a conversation, in one line; null when something can. */
+export function replyRefusal(conversation) {
+  const { head, thread } = conversation;
+  if (head.locked) {
+    const why = LOCK_WORDS[head.lockReason] ?? null;
+    return `Locked on GitHub${why ? ` as ${why}` : ""}: it takes no new comments.`;
+  }
+  if (thread && !thread.canReply) return "GitHub does not let you reply in this thread.";
+  return null;
+}
+
 /** The last `n` lines of a diff's hunk, its "@@" line left out. */
 export function hunkLines(hunk, n = HUNK_LINES) {
   return String(hunk ?? "")
@@ -94,6 +118,8 @@ export function conversationsOf(node) {
     state: stateOf(node),
     repo: node.repository?.nameWithOwner ?? "",
     author: node.author?.login ?? "ghost",
+    locked: Boolean(node.locked),
+    lockReason: node.activeLockReason ?? null,
   };
   const talk = [];
   if (node.bodyHTML) {
@@ -212,7 +238,9 @@ export function buildFeed({
       const seen = [mark.seen ?? "", mineLast ? String(mineLast.at) : ""].sort().at(-1) ?? "";
       const news = new Set(place.news.map((c) => c.id));
       const firstNews = conversation.comments.findIndex((c) => news.has(c.id));
-      const shown = conversation.comments.slice(Math.max(0, firstNews - BEFORE));
+      const from = Math.max(0, firstNews - BEFORE);
+      const shown = conversation.comments.slice(from);
+      const refusal = replyRefusal(conversation);
       groups[place.group].push({
         id: conversation.id,
         group: place.group,
@@ -232,7 +260,15 @@ export function buildFeed({
         resolved: Boolean(thread?.resolved),
         outdated: Boolean(thread?.outdated),
         thread: thread ? { path: thread.path, line: thread.line, hunk: thread.hunk } : null,
-        comments: shown.map((c) => ({
+        // S29: what a reply is here (a reply in the thread, or a new comment on the pull request or
+        // issue), whether it can be written and why not; whether GitHub lets me resolve the thread.
+        reply: {
+          to: conversation.kind === "thread" ? "thread" : conversation.head.type,
+          can: refusal === null,
+          why: refusal,
+        },
+        canResolve: Boolean(thread?.canResolve) && !thread?.resolved,
+        comments: shown.map((c, i) => ({
           id: c.id,
           author: {
             login: c.author.login,
@@ -243,6 +279,8 @@ export function buildFeed({
           html: c.html,
           url: c.url,
           news: news.has(c.id),
+          // Before the news, for context (dimmer); what came after it (my reply) is not.
+          earlier: from + i < firstNews,
           mine: same(c.author.login, me),
           opening: Boolean(c.opening),
           review: c.review ?? null,

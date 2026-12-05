@@ -657,8 +657,8 @@ input[type="checkbox"] {
   height: 17px;
 }
 
-/* An open conversation: the file and its lines, then the comments; the earlier ones dimmer. Its
-   foot is left free (for the reply of a later unit). */
+/* An open conversation: the file and its lines, then the comments; the earlier ones dimmer; at its
+   foot the reply (unit S29). */
 .talk {
   padding: 2px 14px 16px 58px;
   display: flex;
@@ -729,6 +729,112 @@ input[type="checkbox"] {
 .who .login {
   color: var(--text);
   font-weight: 650;
+}
+
+/* The foot of an open conversation (unit S29, view/reply.js): the field, then a row with "@" at its
+   left, a dim line of where it goes, Resolve where GitHub lets me, and Send. The list of people to
+   mention floats under the caret, over the page. */
+.reply {
+  margin-top: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.reply-box {
+  position: relative;
+}
+.field.reply-field {
+  display: block;
+  width: 100%;
+  height: auto;
+  min-height: 72px;
+  padding: 8px 12px;
+  resize: vertical;
+  font: 450 14px / 1.5 var(--font-body);
+}
+.reply-field:disabled {
+  opacity: 0.6;
+  resize: none;
+}
+.reply-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.reply-row .sq.at {
+  width: 32px;
+  height: 32px;
+  font: 600 15px / 1 var(--font-body);
+  color: var(--text-dim);
+}
+.reply-row .sq.at:hover:enabled {
+  color: var(--text);
+}
+.reply-row button:disabled {
+  opacity: 0.5;
+}
+.reply-note {
+  flex: 1 1 180px;
+  min-width: 0;
+  font-size: 12px;
+}
+.reply-row .go {
+  height: 32px;
+}
+.reply-row .go:disabled {
+  background: var(--accent);
+}
+.resolve {
+  border: 1px solid var(--line-dim);
+  color: var(--text);
+}
+.resolve:hover:enabled {
+  border-color: var(--line);
+}
+.reply.off .reply-note {
+  color: var(--text-dim);
+}
+.mentions {
+  position: fixed;
+  z-index: 10;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  max-height: 280px;
+  overflow-y: auto;
+  box-sizing: border-box;
+  background: var(--panel);
+  border: 1px solid var(--line-dim);
+  border-radius: var(--r-tile);
+  box-shadow: var(--float);
+}
+.mention {
+  min-height: 32px;
+  padding: 0 8px;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: 500 13px var(--font-body);
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+.mention .login {
+  color: var(--text);
+  font-weight: 650;
+}
+.mention .name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mention:hover,
+.mention[aria-selected="true"] {
+  background: var(--accent-soft);
+}
+.mention[aria-selected="true"] .login {
+  color: var(--accent);
 }
 
 /* A comment's body, as GitHub wrote it (made safe in safe.js). */
@@ -850,7 +956,7 @@ input[type="checkbox"] {
 [data-theme="dark"] .queue-title {
   background: var(--panel);
 }
-[data-theme="dark"] :is(.sq, .quiet, .go, .choice, .way-icon, .done) {
+[data-theme="dark"] :is(.sq, .quiet, .go, .choice, .way-icon, .done, .mention) {
   border-radius: var(--r-tile);
 }
 [data-theme="dark"] .sq:hover {

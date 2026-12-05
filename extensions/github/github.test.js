@@ -1,7 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterAll, describe, expect, it } from "vitest";
 import { buildFeed } from "./feed.js";
 import {
   ACCESS_TOKEN,
+  BODY_MAX,
   DEVICE_CODE,
   GRAPHQL,
   gitHub,
@@ -261,9 +265,16 @@ describe("the made-up GitHub", () => {
 
   it("answers every question the real one is asked, by its name", async () => {
     const fetch = madeUpFetch(anchor);
+    const VARIABLES = {
+      Heads: { q: "author:@me" },
+      Details: { ids: ["I_feed_7"] },
+      Reply: { thread: "PR_shopweb_39_thread_1", body: "Thanks." },
+      Comment: { subject: "I_feed_7", body: "Thanks." },
+      Resolve: { thread: "PR_shopweb_41_thread_1" },
+      Mentionable: { owner: "shop", name: "billing", q: "" },
+    };
     for (const [name, query] of Object.entries(QUESTIONS)) {
-      const variables =
-        name === "Heads" ? { q: "author:@me" } : name === "Details" ? { ids: ["I_feed_7"] } : {};
+      const variables = VARIABLES[name] ?? {};
       const res = await fetch(GRAPHQL, {
         method: "POST",
         headers: { authorization: `bearer ${MADE_UP_TOKEN}` },
@@ -356,5 +367,255 @@ describe("the made-up GitHub", () => {
     expect(timeAt("-2d3h", anchor)).toBe("2026-12-03T09:00:00.000Z");
     expect(timeAt("+5m", anchor)).toBe("2026-12-05T12:05:00.000Z");
     expect(() => timeAt("yesterday", anchor)).toThrow();
+  });
+});
+
+// ── the writes (unit S29) ────────────────────────────────────────────────────
+
+/** What a GraphQL call was sent: the question's name and its variables. */
+const sentOf = (asked) => {
+  const { query, variables } = JSON.parse(asked.body);
+  return { name: /^\s*(?:query|mutation)\s+(\w+)/.exec(query)?.[1], query, variables };
+};
+
+describe("writing to GitHub (unit S29)", () => {
+  const comment = {
+    id: "IC_1",
+    author: { login: "ash", avatarUrl: null, __typename: "User" },
+    bodyHTML: "<p>Thanks.</p>",
+    createdAt: "2026-12-05T12:00:00Z",
+    url: "https://github.com/o/r/pull/1#discussion_r1",
+  };
+
+  it("replies in a review thread: addPullRequestReviewThreadReply with the thread and the words as typed", async () => {
+    const { fetch, asked } = scripted(
+      json(200, { data: { addPullRequestReviewThreadReply: { comment } } }),
+    );
+    const body = "**Yes**, after.\n\n- one\n- `two` @priya";
+    expect(await gitHub(fetch).reply("t0k3n", "PRRT_1", body)).toEqual(comment);
+    expect(asked).toHaveLength(1);
+    expect(asked[0].url).toBe(GRAPHQL);
+    expect(asked[0].method).toBe("POST");
+    expect(asked[0].headers.get("authorization")).toBe("bearer t0k3n");
+    const sent = sentOf(asked[0]);
+    expect(sent.name).toBe("Reply");
+    expect(sent.query).toContain(
+      "addPullRequestReviewThreadReply(input: { pullRequestReviewThreadId: $thread, body: $body })",
+    );
+    expect(sent.variables).toEqual({ thread: "PRRT_1", body });
+  });
+
+  it("comments on a pull request or an issue: addComment with its id and the words as typed", async () => {
+    const { fetch, asked } = scripted(
+      json(200, { data: { addComment: { commentEdge: { node: comment } } } }),
+    );
+    expect(await gitHub(fetch).comment("t0k3n", "I_1", "Seen.")).toEqual(comment);
+    const sent = sentOf(asked[0]);
+    expect(sent.name).toBe("Comment");
+    expect(sent.query).toContain("addComment(input: { subjectId: $subject, body: $body })");
+    expect(sent.variables).toEqual({ subject: "I_1", body: "Seen." });
+  });
+
+  it("resolves a review thread: resolveReviewThread with its id", async () => {
+    const { fetch, asked } = scripted(
+      json(200, { data: { resolveReviewThread: { thread: { id: "PRRT_1", isResolved: true } } } }),
+    );
+    expect(await gitHub(fetch).resolve("t0k3n", "PRRT_1")).toEqual({
+      id: "PRRT_1",
+      isResolved: true,
+    });
+    const sent = sentOf(asked[0]);
+    expect(sent.name).toBe("Resolve");
+    expect(sent.query).toContain("resolveReviewThread(input: { threadId: $thread })");
+    expect(sent.variables).toEqual({ thread: "PRRT_1" });
+  });
+
+  it("asks who can be named in a repository: mentionableUsers, narrowed, eight at most", async () => {
+    const nodes = Array.from({ length: 10 }, (_, i) => ({
+      login: `p${i}`,
+      name: i === 0 ? null : `P ${i}`,
+      avatarUrl: `https://avatars.githubusercontent.com/u/${i}`,
+    }));
+    const { fetch, asked } = scripted(
+      json(200, { data: { repository: { mentionableUsers: { nodes } } } }),
+    );
+    const found = await gitHub(fetch).mentionable("t0k3n", "shop/billing", "p");
+    expect(found).toHaveLength(8);
+    expect(found[0]).toEqual({
+      login: "p0",
+      name: null,
+      avatarUrl: "https://avatars.githubusercontent.com/u/0",
+    });
+    const sent = sentOf(asked[0]);
+    expect(sent.query).toContain("mentionableUsers(query: $q, first: 8)");
+    expect(sent.query).toContain("nodes { login name avatarUrl(size: 64) }");
+    expect(sent.variables).toEqual({ owner: "shop", name: "billing", q: "p" });
+    // A repository that is no owner/name is asked of nobody.
+    const none = scripted();
+    expect(await gitHub(none.fetch).mentionable("t0k3n", "billing", "")).toEqual([]);
+    expect(none.asked).toEqual([]);
+  });
+
+  it("refuses a write in GitHub's words when GitHub gives any error, even with data", async () => {
+    const { fetch } = scripted(
+      json(200, {
+        data: { addComment: null },
+        errors: [
+          { type: "UNPROCESSABLE", message: "Unable to create comment because issue is locked." },
+        ],
+      }),
+      json(200, { data: { addPullRequestReviewThreadReply: null } }),
+      json(401, { message: "Bad credentials" }),
+      new TypeError("fetch failed"),
+      json(
+        403,
+        { message: "rate limited" },
+        { "x-ratelimit-remaining": "0", "x-ratelimit-reset": "1800000000" },
+      ),
+    );
+    const hub = gitHub(fetch);
+    const locked = await refusalOf(hub.comment("t", "I_1", "x"));
+    expect([locked.kind, locked.message]).toEqual([
+      "said",
+      "Unable to create comment because issue is locked.",
+    ]);
+    const nothing = await refusalOf(hub.reply("t", "PRRT_1", "x"));
+    expect([nothing.kind, nothing.message]).toEqual([
+      "said",
+      "GitHub did not say it made the reply.",
+    ]);
+    expect((await refusalOf(hub.resolve("t", "PRRT_1"))).kind).toBe("refused");
+    expect((await refusalOf(hub.comment("t", "I_1", "x"))).kind).toBe("away");
+    const limit = await refusalOf(hub.comment("t", "I_1", "x"));
+    expect([limit.kind, limit.until]).toEqual(["limit", 1_800_000_000_000]);
+  });
+
+  it("takes a comment of up to 65,536 characters, as GitHub does", () => {
+    expect(BODY_MAX).toBe(65_536);
+  });
+});
+
+describe("the made-up GitHub's writes (unit S29)", () => {
+  const anchor = Date.parse("2026-12-05T12:00:00Z");
+  const base = mkdtempSync(join(tmpdir(), "spot-github-made-up-"));
+  afterAll(() => rmSync(base, { recursive: true, force: true }));
+  const at = Date.parse("2026-12-05T12:30:00Z");
+
+  it("makes a reply and a comment as GitHub would: there on the next look, by me, in GitHub's markup", async () => {
+    const fetch = madeUpFetch(anchor, { now: () => at });
+    const hub = gitHub(fetch);
+    const reply = await hub.reply(
+      MADE_UP_TOKEN,
+      "PR_shopweb_41_thread_1",
+      "Yes: a price change clears `catalog:<id>`.\n\n@priya, <b>see</b> the test.",
+    );
+    const [before] = await hub.details(MADE_UP_TOKEN, ["PR_shopweb_41"]);
+    const first = before.reviewThreads.nodes[0].comments.nodes[0];
+    expect(reply).toMatchObject({
+      author: { login: "ash", __typename: "User" },
+      createdAt: new Date(at).toISOString(),
+      replyTo: { id: first.id },
+    });
+    expect(reply.diffHunk).toContain("cache.set(key, list, { ttl: HOUR });");
+    expect(reply.bodyHTML).toBe(
+      '<p dir="auto">Yes: a price change clears <code class="notranslate">catalog:&lt;id&gt;</code>.</p>\n' +
+        '<p dir="auto"><a class="user-mention notranslate" data-hovercard-type="user" href="https://github.example.test/priya">@priya</a>, &lt;b&gt;see&lt;/b&gt; the test.</p>',
+    );
+    const comment = await hub.comment(MADE_UP_TOKEN, "I_feed_7", "On it.");
+    expect(comment.bodyHTML).toBe('<p dir="auto">On it.</p>');
+
+    const [pr, issue] = await hub.details(MADE_UP_TOKEN, ["PR_shopweb_41", "I_feed_7"]);
+    const thread = pr.reviewThreads.nodes.find((t) => t.id === "PR_shopweb_41_thread_1");
+    expect(thread.comments.nodes.at(-1)).toEqual(reply);
+    expect(issue.comments.nodes.at(-1)).toEqual(comment);
+    expect(pr.updatedAt).toBe(new Date(at).toISOString());
+    expect(issue.updatedAt).toBe(new Date(at).toISOString());
+  });
+
+  it("resolves a thread I may resolve; refuses one I may not, the locked conversation and an empty body", async () => {
+    const fetch = madeUpFetch(anchor);
+    const hub = gitHub(fetch);
+    expect(await hub.resolve(MADE_UP_TOKEN, "PR_shopweb_39_thread_1")).toEqual({
+      id: "PR_shopweb_39_thread_1",
+      isResolved: true,
+    });
+    const [pr] = await hub.details(MADE_UP_TOKEN, ["PR_shopweb_39"]);
+    expect(pr.reviewThreads.nodes[0]).toMatchObject({ isResolved: true, viewerCanResolve: false });
+    // Bob's thread on Mo's pull request: I wrote nothing in it, so it is not mine to resolve.
+    const notMine = await refusalOf(hub.resolve(MADE_UP_TOKEN, "PR_feed_12_thread_1"));
+    expect(notMine.message).toBe("ash does not have permission to resolve this thread.");
+    const [locked] = await hub.details(MADE_UP_TOKEN, ["I_billing_22"]);
+    expect([locked.locked, locked.activeLockReason]).toEqual([true, "RESOLVED"]);
+    const refused = await refusalOf(hub.comment(MADE_UP_TOKEN, "I_billing_22", "Done?"));
+    expect([refused.kind, refused.message]).toEqual([
+      "said",
+      "Unable to create comment because issue is locked.",
+    ]);
+    expect((await refusalOf(hub.comment(MADE_UP_TOKEN, "I_feed_7", "  "))).message).toBe(
+      "Body can't be blank",
+    );
+    // What it was sent, refused or not, in order.
+    expect(fetch.sent.map((one) => [one.name, one.refused])).toEqual([
+      ["Resolve", null],
+      ["Resolve", "ash does not have permission to resolve this thread."],
+      ["Comment", "Unable to create comment because issue is locked."],
+      ["Comment", "Body can't be blank"],
+    ]);
+  });
+
+  it("offers the demo's people to mention, narrowed by login or name, and knows its repositories", async () => {
+    const hub = gitHub(madeUpFetch(anchor));
+    const all = await hub.mentionable(MADE_UP_TOKEN, "shop/shop-web", "");
+    expect(all.map((one) => one.login)).toEqual([
+      "ash",
+      "bob",
+      "priya",
+      "mo",
+      "cleo",
+      "femi",
+      "jun",
+      "rosa",
+    ]);
+    expect(all.find((one) => one.login === "priya")).toEqual({
+      login: "priya",
+      name: "Priya",
+      avatarUrl: "/extensions/github/made-up/priya.svg",
+    });
+    expect(
+      (await hub.mentionable(MADE_UP_TOKEN, "shop/billing", "PRI")).map((p) => p.login),
+    ).toEqual(["priya"]);
+    expect(await hub.mentionable(MADE_UP_TOKEN, "shop/billing", "zz")).toEqual([]);
+    // A repository it does not have: GitHub answers with an error, and nobody is offered.
+    expect(await hub.mentionable(MADE_UP_TOKEN, "shop/nothing", "")).toEqual([]);
+  });
+
+  it("keeps what it was sent in a file, and plays it again when it starts", async () => {
+    const keep = join(base, "made-up-sent.json");
+    const first = madeUpFetch(anchor, { keep, now: () => at });
+    await gitHub(first).comment(MADE_UP_TOKEN, "I_feed_9", "Before the merge step.");
+    await gitHub(first).resolve(MADE_UP_TOKEN, "PR_shopweb_41_thread_1");
+    const kept = JSON.parse(readFileSync(keep, "utf8"));
+    expect(kept.map((one) => [one.name, one.variables])).toEqual([
+      ["Comment", { subject: "I_feed_9", body: "Before the merge step." }],
+      ["Resolve", { thread: "PR_shopweb_41_thread_1" }],
+    ]);
+
+    const again = madeUpFetch(anchor, { keep });
+    expect(again.sent).toHaveLength(2);
+    const [issue, pr] = await gitHub(again).details(MADE_UP_TOKEN, ["I_feed_9", "PR_shopweb_41"]);
+    expect(issue.comments.nodes.at(-1)).toMatchObject({
+      id: "I_feed_9_sent_1",
+      bodyHTML: '<p dir="auto">Before the merge step.</p>',
+      createdAt: new Date(at).toISOString(),
+    });
+    expect(pr.reviewThreads.nodes[0].isResolved).toBe(true);
+  });
+
+  it("does not answer at all while it is told to be away", async () => {
+    let away = true;
+    const hub = gitHub(madeUpFetch(anchor, { away: () => away }));
+    expect((await refusalOf(hub.viewer(MADE_UP_TOKEN))).kind).toBe("away");
+    away = false;
+    expect(await hub.viewer(MADE_UP_TOKEN)).toMatchObject({ login: "ash" });
   });
 });

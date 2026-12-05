@@ -157,7 +157,7 @@ describe("what Spot ships, installed by choice", () => {
     const desk = await newDesk();
     const res = await install(desk, { id: "github" });
     expect(res.statusCode, res.body).toBe(200);
-    // Its page and the routes the page uses (unit S28).
+    // Its page and the routes the page uses (units S28; S29: reply, resolve, mentionable).
     expect(res.json<ExtensionInfo>()).toMatchObject({
       id: "github",
       shipped: true,
@@ -166,7 +166,7 @@ describe("what Spot ships, installed by choice", () => {
       icon: "/extensions/github/github.svg",
       view: "/extensions/github/view/index.html",
       error: null,
-      adds: { kinds: 2, agents: 0, routes: 14 },
+      adds: { kinds: 2, agents: 0, routes: 17 },
     });
     expect((await kinds(desk)).slice(3)).toEqual([
       {

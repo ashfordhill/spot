@@ -9,8 +9,16 @@ export default defineConfig({
     projects: [
       "apps/*",
       "packages/*",
-      // The extensions Spot ships (unit S27) keep their own tests beside them, in plain JS.
-      { test: { name: "extensions", environment: "node", include: ["extensions/*/*.test.js"] } },
+      // The extensions Spot ships (unit S27) keep their own tests beside them, in plain JS. No test
+      // leaves this machine (unit S29): tooling/no-network.js.
+      {
+        test: {
+          name: "extensions",
+          environment: "node",
+          include: ["extensions/*/*.test.js"],
+          setupFiles: ["tooling/no-network.js"],
+        },
+      },
     ],
   },
 });

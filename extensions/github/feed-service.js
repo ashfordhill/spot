@@ -1,5 +1,5 @@
 import { buildFeed, prune, REQUESTED, SEARCHES, sinceOf, withRepos } from "./feed.js";
-import { gitHub, Trouble } from "./github.js";
+import { BODY_MAX, gitHub, Trouble } from "./github.js";
 import { store as openStore } from "./store.js";
 
 /*
@@ -12,6 +12,11 @@ import { store as openStore } from "./store.js";
  *
  * The page learns `{ connected, login, how, picture, … }`, never a token. A token is in no route's
  * answer, no event and no log line.
+ *
+ * It writes to GitHub (unit S29) only when the page asks, which is when a person presses a button:
+ * a reply in a review thread, a comment on a pull request or an issue, a thread resolved. What
+ * GitHub answers is put in the kept feed at once (the comment as GitHub made it, the thread
+ * resolved), and stays there while a look that began before it finishes.
  */
 
 /** How often it looks while it is on. */
@@ -59,6 +64,8 @@ export function feedService({
   let timer = null;
   let stopped = false;
   const pictures = new Map();
+  /** What was written here and is not yet in what GitHub was last asked (S29). */
+  let written = [];
 
   /** The connection: the one kept, else the demo's made-up one. */
   const connection = () => kept.connection() ?? (demo ? MADE_UP : null);
@@ -193,7 +200,7 @@ export function feedService({
       }
       const still = connection();
       if (stopped || still?.how !== one.how || still?.login !== one.login) return;
-      kept.saveFeed(feed);
+      kept.saveFeed(withWritten(feed));
       trouble = null;
       tell();
     } catch (error) {
@@ -268,6 +275,7 @@ export function feedService({
 
   /** Forgets the token and the feed; `reason` is why, when GitHub refused it. */
   function forget(reason = null) {
+    written = [];
     kept.forgetToken();
     kept.saveConnection(null);
     kept.saveReason(reason);
@@ -361,6 +369,169 @@ export function feedService({
     return found;
   }
 
+  // ── writing (unit S29) ──────────────────────────────────────────────────────
+
+  /** The kept pull request or issue a conversation is part of, and its thread if it is one. */
+  function placeIn(feed, change) {
+    const node = feed.nodes?.[change.nodeId];
+    if (!node) return null;
+    const thread = change.threadId
+      ? (node.reviewThreads?.nodes ?? []).find((one) => one?.id === change.threadId)
+      : null;
+    if (change.threadId && !thread) return null;
+    return { node, thread };
+  }
+
+  /**
+   * The feed with what was written here put in: a comment GitHub made and a thread it resolved,
+   * until GitHub's own answer to a look holds them.
+   */
+  function withWritten(feed) {
+    const next = structuredClone(feed);
+    written = written.filter((change) => {
+      const place = placeIn(next, change);
+      if (!place) return false;
+      if (change.comment) {
+        const list = place.thread ? place.thread.comments : place.node.comments;
+        if (!list) return false;
+        list.nodes = list.nodes ?? [];
+        if (list.nodes.some((one) => one?.id === change.comment.id)) return false;
+        list.nodes.push(change.comment);
+        return true;
+      }
+      if (place.thread.isResolved) return false;
+      place.thread.isResolved = true;
+      place.thread.viewerCanResolve = false;
+      return true;
+    });
+    return next;
+  }
+
+  /** Writes `change` into the kept feed at once, and keeps it until a look holds it. */
+  function keepWritten(change) {
+    written.push(change);
+    kept.saveFeed(withWritten(kept.feed()));
+  }
+
+  /** The item the page names, as the page sees it now: 404 when there is none. */
+  function itemOf(id) {
+    const { view } = feedView();
+    const item = view.groups.flatMap((group) => group.items).find((one) => one.id === id);
+    if (!item) throw refusal(404, "There is no such item in the feed.");
+    return item;
+  }
+
+  /** A write's trouble, in words for the page: GitHub's own reason where it gave one. */
+  function writeRefusal(error) {
+    if (!(error instanceof Trouble))
+      return refusal(502, "GitHub did not answer. Try again in a minute.");
+    if (error.kind === "said") return refusal(422, `GitHub did not take it: ${error.message}`);
+    if (error.kind === "refused") {
+      return refusal(422, `GitHub no longer takes this sign-in: ${error.message}`);
+    }
+    if (error.kind === "limit") {
+      const at = new Date(error.until ?? now()).toLocaleTimeString("en-US", {
+        hour: "numeric",
+        minute: "2-digit",
+      });
+      return refusal(429, `GitHub's limit is reached. Try again at ${at}.`);
+    }
+    return refusal(502, "GitHub did not answer. Try again in a minute.");
+  }
+
+  /**
+   * A reply in a review thread, or a new comment on a pull request or an issue: sent to GitHub as
+   * it is written. The comment GitHub made is in the feed at once, and the item counts as seen.
+   */
+  async function reply(id, body) {
+    if (typeof body !== "string" || body.trim() === "")
+      throw refusal(400, "Write something first.");
+    if (body.length > BODY_MAX) {
+      throw refusal(400, `GitHub takes ${BODY_MAX.toLocaleString("en-US")} characters at most.`);
+    }
+    const item = itemOf(id);
+    if (!item.reply.can) throw refusal(409, item.reply.why);
+    const one = connection();
+    const hub = hubOf(one);
+    const nodeId = item.kind === "thread" ? nodeOfThread(item.id) : item.id.replace(/^talk:/, "");
+    let made;
+    try {
+      const token = await tokenOf(one);
+      made =
+        item.kind === "thread"
+          ? await hub.reply(token, item.id, body)
+          : await hub.comment(token, nodeId, body);
+    } catch (error) {
+      log(`GitHub: ${words(error)}`);
+      throw writeRefusal(error);
+    }
+    keepWritten({ nodeId, threadId: item.kind === "thread" ? item.id : null, comment: made });
+    const marks = kept.marks();
+    marks[id] = {
+      ...(marks[id] ?? {}),
+      seen: [marks[id]?.seen ?? "", String(made.createdAt)].sort().at(-1),
+    };
+    kept.saveMarks(marks);
+    void look();
+    return tell();
+  }
+
+  /** The pull request a kept review thread is part of. */
+  function nodeOfThread(threadId) {
+    for (const node of Object.values(kept.feed().nodes ?? {})) {
+      if ((node.reviewThreads?.nodes ?? []).some((one) => one?.id === threadId)) return node.id;
+    }
+    throw refusal(404, "There is no such item in the feed.");
+  }
+
+  /** Resolves a review thread on GitHub, where GitHub lets me: it leaves the feed. */
+  async function resolve(id) {
+    const item = itemOf(id);
+    if (item.kind !== "thread") throw refusal(409, "Only a review thread can be resolved.");
+    if (!item.canResolve) throw refusal(409, "GitHub does not let you resolve this thread.");
+    const one = connection();
+    let done;
+    try {
+      done = await hubOf(one).resolve(await tokenOf(one), id);
+    } catch (error) {
+      log(`GitHub: ${words(error)}`);
+      throw writeRefusal(error);
+    }
+    if (done.isResolved) keepWritten({ nodeId: nodeOfThread(id), threadId: id, resolved: true });
+    void look();
+    return tell();
+  }
+
+  /**
+   * The people who can be named with @ where an item is, narrowed by what was typed: nothing at all
+   * (never an error) when GitHub does not answer.
+   */
+  async function mentionable(id, query) {
+    let item;
+    try {
+      item = itemOf(id);
+    } catch {
+      return [];
+    }
+    const one = connection();
+    try {
+      const people = await hubOf(one).mentionable(
+        await tokenOf(one),
+        item.full,
+        String(query ?? "").slice(0, 40),
+      );
+      return people
+        .filter((person) => person.login.toLowerCase() !== one.login.toLowerCase())
+        .map((person) => ({
+          login: person.login,
+          name: person.name,
+          picture: picture(person.avatarUrl),
+        }));
+    } catch {
+      return [];
+    }
+  }
+
   // ── what the page asks ──────────────────────────────────────────────────────
 
   async function picturePlease(src) {
@@ -440,6 +611,9 @@ export function feedService({
     repositories,
     saveSettings,
     mark,
+    reply,
+    resolve,
+    mentionable,
     /** The token the CLI gives, for "Use the GitHub CLI's sign-in". */
     async connectCli() {
       let token;

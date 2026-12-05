@@ -1,4 +1,5 @@
 import { spot } from "/spot-client.js";
+import { composer } from "./reply.js";
 import { safeBody } from "./safe.js";
 
 /*
@@ -12,7 +13,9 @@ import { safeBody } from "./safe.js";
  *                   columns, as In has: "Comments" in three groups that fold, "Review requests"
  *   the demo        the made-up GitHub, said in the head, with "Connect a real account"
  *
- * A comment is shown through safe.js: never as it comes.
+ * A comment is shown through safe.js: never as it comes. An open conversation ends with its reply
+ * field (reply.js, unit S29): a reply or a comment sent to GitHub, Resolve where GitHub lets me,
+ * the people to mention. Those three are the page's only writes to GitHub.
  */
 
 const API = "/extensions/github/api";
@@ -185,6 +188,8 @@ const ui = {
   said: { cli: null, device: null, token: null, client: null },
   /** The client ID last put in its field from what is saved. */
   clientShown: null,
+  /** The foot of each open conversation, kept while the page is drawn again (S29). */
+  composers: new Map(),
 };
 
 /** The fields keep what is typed in them while the page is drawn again. */
@@ -706,7 +711,7 @@ const REVIEW_WORDS = {
 };
 
 function commentOf(comment) {
-  const classes = ["comment", comment.news ? "news" : "context", comment.mine ? "mine" : ""];
+  const classes = ["comment", comment.earlier ? "context" : "news", comment.mine ? "mine" : ""];
   const extra = comment.opening ? "opened it" : (REVIEW_WORDS[comment.review] ?? null);
   return el(
     "li",
@@ -751,7 +756,28 @@ function talkOf(item) {
     if (item.thread.hunk.length > 0) parts.push(hunkOf(item.thread.hunk));
   }
   parts.push(el("ol", { class: "comments" }, ...item.comments.map(commentOf)));
+  parts.push(composerOf(item).element);
   return el("div", { class: "talk" }, ...parts);
+}
+
+/** The foot of an open conversation: made once, kept with what is typed in it (S29). */
+function composerOf(item) {
+  let one = ui.composers.get(item.id);
+  if (!one) {
+    one = composer(item, {
+      call,
+      login: ui.state.login,
+      madeUp: madeUp(),
+      onFeed: (feed) => {
+        ui.feed = feed;
+        drawFeed();
+      },
+    });
+    ui.composers.set(item.id, one);
+  } else {
+    one.update(item);
+  }
+  return one;
 }
 
 async function seen(item) {
@@ -949,7 +975,22 @@ function drawFeed() {
       ? feed.requests.map(requestOf)
       : [el("p", { class: "none", text: noneWords("No review requests.") })]),
   );
+  // What has the focus, and where its caret is, stays so while the feed is drawn again.
+  const active = document.activeElement;
+  const caret =
+    active && "selectionStart" in active ? [active.selectionStart, active.selectionEnd] : null;
   put(columns, comments, requests);
+  if (active && active !== document.activeElement && active.isConnected) {
+    active.focus({ preventScroll: true });
+    if (caret) active.setSelectionRange(caret[0], caret[1]);
+  }
+  // A conversation gone from the feed (Done, resolved) takes its field with it; one folded away
+  // keeps what was typed in it.
+  const still = new Set(feed.groups.flatMap((group) => group.items.map((one) => one.id)));
+  for (const [id, one] of ui.composers) {
+    if (!one.element.isConnected) one.close();
+    if (!still.has(id)) ui.composers.delete(id);
+  }
 }
 
 function draw() {
@@ -962,6 +1003,13 @@ function draw() {
 
 // ── start ─────────────────────────────────────────────────────────────────────
 
+// An open list of people goes with its caret when the page scrolls or the window changes.
+const follow = () => {
+  for (const one of ui.composers.values()) one.reposition();
+};
+window.addEventListener("scroll", follow, { capture: true, passive: true });
+window.addEventListener("resize", follow);
+
 spot.on("github:state", (state) => {
   const was = ui.state;
   ui.state = state;
@@ -970,6 +1018,7 @@ spot.on("github:state", (state) => {
   if (!state.connected || (was?.connected && was.how !== state.how)) {
     ui.repos = null;
     ui.open.clear();
+    ui.composers.clear();
   }
   if (connecting() && !ui.ways) void loadWays();
   draw();

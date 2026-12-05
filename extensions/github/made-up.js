@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ACCESS_TOKEN, DEVICE_CODE, DEVICE_PAGE, GRAPHQL } from "./github.js";
 
@@ -17,6 +17,17 @@ import { ACCESS_TOKEN, DEVICE_CODE, DEVICE_PAGE, GRAPHQL } from "./github.js";
  * It takes one token, MADE_UP_TOKEN (its stand-in for the GitHub CLI hands it out), and refuses
  * any other as GitHub does: 401, "Bad credentials". Its device sign-in gives a code, says
  * "authorization_pending" once, then a token.
+ *
+ * It takes the three writes (unit S29) as GitHub does and changes its content to match: a reply in
+ * a review thread and a comment on a pull request or an issue are there on the next look, written
+ * by "me" in GitHub's markup turned into HTML (paragraphs, `code`, an @mention of one of its
+ * people); a resolved thread is resolved. It refuses what GitHub would: a comment on the locked
+ * conversation (made-up.json's "locked"), a reply where `viewerCanReply` is false, a resolve where
+ * `viewerCanResolve` is, an empty body. It keeps a list of everything it was sent (`sent`: the
+ * question's name, its variables, when, and what it answered), which the tests read; given a file
+ * (`keep`), the list is kept there and played again when it starts, so a desk started again finds
+ * its replies. It offers the people with a name to mention, narrowed as GitHub narrows them. While
+ * `away()` says so (the demo's `made-up-away` file in the data folder), it does not answer at all.
  */
 
 export const MADE_UP_TOKEN = "made-up-token";
@@ -69,6 +80,8 @@ export function madeUpWorld(anchor) {
   };
   const mention = (html) =>
     new RegExp(`class="[^"]*user-mention[^"]*"[^>]*>@${me}<`, "i").test(html);
+  /** What GitHub refuses, by the conversation's id. */
+  const lockOf = (one) => (one.locked ? String(one.locked) : null);
 
   const nodes = content.conversations.map((one) => {
     const url = `${content.host}/${one.repo}/${one.type === "pr" ? "pull" : "issues"}/${one.number}`;
@@ -108,8 +121,8 @@ export function madeUpWorld(anchor) {
         path: t.path,
         line: t.outdated ? null : t.line,
         originalLine: t.line,
-        viewerCanReply: true,
-        viewerCanResolve: one.author === me || t.comments.some((c) => c.by === me),
+        viewerCanReply: lockOf(one) === null,
+        viewerCanResolve: !t.resolved && (one.author === me || t.comments.some((c) => c.by === me)),
         comments: { nodes: list },
       };
     });
@@ -132,6 +145,8 @@ export function madeUpWorld(anchor) {
       author: who(one.author),
       repository: { nameWithOwner: one.repo },
       bodyHTML: one.body ?? "",
+      locked: lockOf(one) !== null,
+      activeLockReason: lockOf(one),
       comments: { nodes: comments },
     };
     if (one.type === "pr") {
@@ -152,7 +167,7 @@ export function madeUpWorld(anchor) {
       named: everyone.some((one) => mention(one.bodyHTML ?? "")),
       reviewers: one.reviewers ?? [],
     };
-    return { node, search };
+    return { node, search, url };
   });
 
   const head = ({ node }) => {
@@ -185,7 +200,138 @@ export function madeUpWorld(anchor) {
     pushedAt: at(repo.pushed),
   }));
 
-  return { me, nodes, head, search, repositories };
+  // ── the writes (unit S29) ───────────────────────────────────────────────────
+
+  /** GitHub's markup, as GitHub draws it: enough of it for the made-up world. */
+  function render(body) {
+    const escaped = (text) =>
+      text.replace(
+        /[&<>"']/g,
+        (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c],
+      );
+    const inline = (text) =>
+      escaped(text)
+        .replace(/`([^`\n]+)`/g, '<code class="notranslate">$1</code>')
+        .replace(/(^|[^\w/@])@([A-Za-z0-9-]+)/g, (whole, before, login) =>
+          content.people[login.toLowerCase()]
+            ? `${before}<a class="user-mention notranslate" data-hovercard-type="user" href="${content.host}/${login.toLowerCase()}">@${login}</a>`
+            : whole,
+        );
+    return String(body)
+      .trim()
+      .split(/\n{2,}/)
+      .map((part) => `<p dir="auto">${inline(part).replace(/\n/g, "<br>\n")}</p>`)
+      .join("\n");
+  }
+
+  const refuse = (type, message) => {
+    const error = new Error(message);
+    error.type = type;
+    return error;
+  };
+
+  const blank = (body) => {
+    if (String(body ?? "").trim() === "") throw refuse("UNPROCESSABLE", "Body can't be blank");
+  };
+
+  /** A new comment by me on a pull request or an issue. */
+  function addComment(subjectId, body, at, n) {
+    const one = nodes.find((x) => x.node.id === subjectId);
+    if (!one)
+      throw refuse(
+        "NOT_FOUND",
+        `Could not resolve to a node with the global id of '${subjectId}'.`,
+      );
+    blank(body);
+    if (one.node.locked) {
+      throw refuse("UNPROCESSABLE", "Unable to create comment because issue is locked.");
+    }
+    const made = {
+      id: `${one.node.id}_sent_${n}`,
+      author: who(me),
+      bodyHTML: render(body),
+      createdAt: at,
+      url: `${one.url}#issuecomment-${one.node.number}0${n}`,
+    };
+    one.node.comments.nodes.push(made);
+    one.node.updatedAt = at;
+    one.search.wrote = true;
+    return made;
+  }
+
+  function threadOf(threadId) {
+    for (const one of nodes) {
+      const thread = one.node.reviewThreads?.nodes.find((t) => t.id === threadId);
+      if (thread) return { one, thread };
+    }
+    throw refuse("NOT_FOUND", `Could not resolve to a node with the global id of '${threadId}'.`);
+  }
+
+  /** A reply by me in a review thread. */
+  function reply(threadId, body, at, n) {
+    const { one, thread } = threadOf(threadId);
+    blank(body);
+    if (!thread.viewerCanReply) {
+      throw refuse("FORBIDDEN", `${me} does not have permission to reply to this thread.`);
+    }
+    const first = thread.comments.nodes[0] ?? null;
+    const made = {
+      id: `${thread.id}_sent_${n}`,
+      author: who(me),
+      bodyHTML: render(body),
+      createdAt: at,
+      url: `${one.url}#discussion_r${one.node.number}0${n}`,
+      diffHunk: first?.diffHunk ?? "",
+      replyTo: first ? { id: first.id } : null,
+    };
+    thread.comments.nodes.push(made);
+    one.node.updatedAt = at;
+    one.search.wrote = true;
+    return made;
+  }
+
+  /** A review thread resolved. */
+  function resolve(threadId, at) {
+    const { one, thread } = threadOf(threadId);
+    if (!thread.viewerCanResolve) {
+      throw refuse("FORBIDDEN", `${me} does not have permission to resolve this thread.`);
+    }
+    thread.isResolved = true;
+    thread.viewerCanResolve = false;
+    one.node.updatedAt = at;
+    return { id: thread.id, isResolved: true };
+  }
+
+  /** The people who can be named in a repository: those with a name, narrowed as GitHub does. */
+  function mentionable(owner, name, query) {
+    const repo = `${owner}/${name}`.toLowerCase();
+    if (!repositories.some((one) => one.nameWithOwner.toLowerCase() === repo)) {
+      throw refuse(
+        "NOT_FOUND",
+        `Could not resolve to a Repository with the name '${owner}/${name}'.`,
+      );
+    }
+    const q = String(query ?? "").toLowerCase();
+    return Object.entries(content.people)
+      .filter(([, person]) => person.name)
+      .filter(
+        ([login, person]) =>
+          q === "" ||
+          login.startsWith(q) ||
+          person.name
+            .toLowerCase()
+            .split(/\s+/)
+            .some((word) => word.startsWith(q)),
+      )
+      .slice(0, 8)
+      .map(([login, person]) => ({
+        login,
+        name: person.name,
+        avatarUrl: person.picture ? `${FACES}${person.picture}` : null,
+      }));
+  }
+
+  return { me, nodes, head, search, repositories, addComment, reply, resolve, mentionable };
 }
 
 /** A search's time, a day or a moment, as an ISO time to compare. */
@@ -194,13 +340,76 @@ const stamp = (text) => {
   return Number.isFinite(ms) ? new Date(ms).toISOString() : text;
 };
 
+/** The three writes, by their question's name, as GitHub names what each answers. */
+const WRITES = {
+  Reply: "addPullRequestReviewThreadReply",
+  Comment: "addComment",
+  Resolve: "resolveReviewThread",
+};
+
 /**
  * The made-up GitHub as a `fetch`: the GraphQL API, the device sign-in. `anchor` is the moment its
- * times are counted from.
+ * times are counted from. `keep`: a file to keep what it was sent in, played again at the start.
+ * `away()`: true while it does not answer. `now()`: its clock, for the time of what is written.
+ * The fetch carries `sent`, the list of what it was sent.
  */
-export function madeUpFetch(anchor) {
+export function madeUpFetch(
+  anchor,
+  { keep = null, away = () => false, now = () => Date.now() } = {},
+) {
   const world = madeUpWorld(anchor);
   let polls = 0;
+  /** Everything it was sent to write, in order: `{ name, variables, at, answer }`. */
+  const sent = [];
+
+  /** One write: GitHub's answer, `{ data, errors? }`. */
+  function write(name, variables, at) {
+    const n = sent.length + 1;
+    let data;
+    try {
+      if (name === "Reply") {
+        data = { comment: world.reply(variables.thread, variables.body, at, n) };
+      } else if (name === "Comment") {
+        data = {
+          commentEdge: { node: world.addComment(variables.subject, variables.body, at, n) },
+        };
+      } else {
+        data = { thread: world.resolve(variables.thread, at) };
+      }
+    } catch (error) {
+      return {
+        data: { [WRITES[name]]: null },
+        errors: [
+          { type: error.type ?? "UNPROCESSABLE", path: [WRITES[name]], message: error.message },
+        ],
+      };
+    }
+    return { data: { [WRITES[name]]: data } };
+  }
+
+  /** Writes and keeps: in the list, and in the file when there is one. */
+  function record(name, variables, at) {
+    const answer = write(name, variables, at);
+    sent.push({ name, variables, at, refused: answer.errors?.[0]?.message ?? null });
+    if (keep) writeFileSync(keep, JSON.stringify(sent, null, 2));
+    return answer;
+  }
+
+  // What it was sent before this desk started: played again, in order, as it was.
+  if (keep && existsSync(keep)) {
+    let before = [];
+    try {
+      before = JSON.parse(readFileSync(keep, "utf8"));
+    } catch {
+      before = [];
+    }
+    for (const one of Array.isArray(before) ? before : []) {
+      if (one && WRITES[one.name]) {
+        const answer = write(one.name, one.variables ?? {}, one.at);
+        sent.push({ ...one, refused: answer.errors?.[0]?.message ?? null });
+      }
+    }
+  }
 
   async function graphql(init) {
     const auth = String(new Headers(init?.headers).get("authorization") ?? "");
@@ -208,7 +417,19 @@ export function madeUpFetch(anchor) {
       return json(401, { message: "Bad credentials" });
     }
     const { query, variables = {} } = JSON.parse(String(init?.body ?? "{}"));
-    const name = /^\s*query\s+(\w+)/.exec(String(query))?.[1];
+    const name = /^\s*(?:query|mutation)\s+(\w+)/.exec(String(query))?.[1];
+    if (WRITES[name]) return json(200, record(name, variables, new Date(now()).toISOString()));
+    if (name === "Mentionable") {
+      try {
+        const users = world.mentionable(variables.owner, variables.name, variables.q);
+        return json(200, { data: { repository: { mentionableUsers: { nodes: users } } } });
+      } catch (error) {
+        return json(200, {
+          data: { repository: null },
+          errors: [{ type: error.type, path: ["repository"], message: error.message }],
+        });
+      }
+    }
     if (name === "Viewer") {
       return json(200, {
         data: { viewer: { login: world.me, avatarUrl: `${FACES}${world.me}.svg` } },
@@ -244,8 +465,9 @@ export function madeUpFetch(anchor) {
     return json(200, { errors: [{ message: `The made-up GitHub was not asked ${name}.` }] });
   }
 
-  return async function fetch(url, init) {
+  async function fetch(url, init) {
     const address = String(url);
+    if (away()) throw new TypeError("fetch failed");
     if (address === GRAPHQL) return graphql(init);
     if (address === DEVICE_CODE) {
       polls = 0;
@@ -263,7 +485,9 @@ export function madeUpFetch(anchor) {
       return json(200, { access_token: MADE_UP_TOKEN, token_type: "bearer", scope: "repo" });
     }
     return json(404, { message: "Not Found" });
-  };
+  }
+  fetch.sent = sent;
+  return fetch;
 }
 
 /** The made-up GitHub's stand-in for `gh auth token`. */

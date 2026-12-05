@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { EVERY_MS, feedService } from "./feed-service.js";
-import { ACCESS_TOKEN, DEVICE_CODE, GRAPHQL } from "./github.js";
+import { ACCESS_TOKEN, DEVICE_CODE, GRAPHQL, gitHub } from "./github.js";
 import { MADE_UP_TOKEN, madeUpFetch } from "./made-up.js";
 import { routes } from "./main.js";
 
@@ -62,8 +62,12 @@ function clock() {
  * `device` answers the sign-in's token address in turn.
  */
 function gitHubWorld(madeUpAnchor = NOW - 60_000) {
-  const inner = madeUpFetch(madeUpAnchor);
+  const inner = madeUpFetch(madeUpAnchor, { now: () => NOW });
   const world = {
+    /** The made-up GitHub behind it: what it was sent to write is `made.sent` (S29). */
+    made: inner,
+    /** While set, a Details question waits for it (S29: a look that began before a write). */
+    hold: null,
     mode: "ok",
     asked: [],
     device: [],
@@ -98,6 +102,10 @@ function gitHubWorld(madeUpAnchor = NOW - 60_000) {
         }
         if (world.mode === "away") throw new TypeError("fetch failed");
         if (world.mode === "hang") return new Promise(() => {});
+        if (world.hold && String(init?.body ?? "").includes("query Details")) {
+          world.reached?.();
+          await world.hold;
+        }
       }
       return inner(url, init);
     },
@@ -325,6 +333,11 @@ describe("the token", () => {
       await call("POST seen", { id: first.id }),
       await call("POST done", { id: first.id }),
     );
+    answers.push(
+      await call("GET mentionable", {}, { id: first.id, q: "pr" }),
+      await call("POST reply", { id: first.id, body: "Seen, thanks." }),
+      await call("POST resolve", { id: "PR_shopweb_39_thread_1" }),
+    );
     answers.push(await call("PATCH settings", { bots: true }), await call("POST connect/device"));
     answers.push(await call("POST connect/cli"));
     // It goes wrong: GitHub refuses, then is away.
@@ -336,7 +349,7 @@ describe("the token", () => {
     await service.settled();
     answers.push(await call("GET state"), await call("POST disconnect"));
 
-    expect(handlers.size).toBe(14);
+    expect(handlers.size).toBe(17);
     const said = JSON.stringify({ answers, told });
     expect(said).toContain("ash");
     expect(said).not.toContain(MADE_UP_TOKEN);
@@ -519,5 +532,228 @@ describe("the demo", () => {
     await service.look();
     expect(service.stateView()).toMatchObject({ connected: true, how: "made-up" });
     expect(service.feed().trouble.kind).toBe("away");
+  });
+});
+
+// ── writing (unit S29) ─────────────────────────────────────────────────────────
+
+describe("writing to GitHub (unit S29)", () => {
+  const item = (service, id) => items(service.feed()).find((one) => one.id === id);
+  const writes = (world) => world.made.sent.map((one) => [one.name, one.variables]);
+  const connected = async () => {
+    const set = setUp();
+    await set.service.connect("token", MADE_UP_TOKEN);
+    await set.service.settled();
+    return set;
+  };
+
+  it("replies in a review thread: sent as typed; the comment GitHub made shows at once; the item is seen", async () => {
+    const { service, world, told } = await connected();
+    const id = "PR_shopweb_41_thread_1";
+    expect(item(service, id)).toMatchObject({
+      new: true,
+      reply: { to: "thread", can: true, why: null },
+      canResolve: true,
+    });
+    const before = service.feed().count;
+    const body = "Yes: a price change clears it.\n\n@priya, see `cache.ts`.";
+    const view = await service.reply(id, body);
+    expect(writes(world)).toEqual([["Reply", { thread: id, body }]]);
+    const shown = view.groups.flatMap((group) => group.items).find((one) => one.id === id);
+    expect(shown.new).toBe(false);
+    expect(view.count).toBe(before - 1);
+    expect(shown.comments.at(-1)).toMatchObject({
+      author: { login: "ash" },
+      mine: true,
+      earlier: false,
+      at: new Date(NOW).toISOString(),
+    });
+    expect(shown.comments.at(-1).html).toContain(
+      'href="https://github.example.test/priya">@priya</a>',
+    );
+    expect(told.badges.at(-1)).toBe(before - 1);
+    expect(told.events.at(-1)).toEqual(["feed", view]);
+    // On the next look GitHub has it too: once, not twice.
+    await service.settled();
+    await service.look();
+    const again = item(service, id);
+    expect(
+      again.comments.filter((c) => c.mine && c.at === new Date(NOW).toISOString()),
+    ).toHaveLength(1);
+    expect(again.new).toBe(false);
+  });
+
+  it("comments on an issue and on a pull request: their own comments have no threads, so it is a new comment", async () => {
+    const { service, world } = await connected();
+    expect(item(service, "talk:I_feed_7").reply).toEqual({ to: "issue", can: true, why: null });
+    expect(item(service, "talk:PR_billing_18").reply).toEqual({ to: "pr", can: true, why: null });
+    expect(item(service, "talk:I_feed_7").canResolve).toBe(false);
+    await service.reply("talk:I_feed_7", "Every blank: I will fix the importer.");
+    await service.reply("talk:PR_billing_18", "Yes, a follow-up.");
+    expect(writes(world)).toEqual([
+      ["Comment", { subject: "I_feed_7", body: "Every blank: I will fix the importer." }],
+      ["Comment", { subject: "PR_billing_18", body: "Yes, a follow-up." }],
+    ]);
+    expect(item(service, "talk:I_feed_7").comments.at(-1).html).toBe(
+      '<p dir="auto">Every blank: I will fix the importer.</p>',
+    );
+  });
+
+  it("keeps a write in place while a look that began before it finishes", async () => {
+    const { service, world } = await connected();
+    let release;
+    world.hold = new Promise((done) => {
+      release = done;
+    });
+    const reached = new Promise((done) => {
+      world.reached = done;
+    });
+    // Something changed on GitHub, so the look asks for details, and waits there.
+    await gitHub(world.made).comment(MADE_UP_TOKEN, "I_feed_9", "Seen from elsewhere.");
+    const looking = service.look();
+    await reached;
+    world.reached = null;
+    await service.reply("talk:I_feed_7", "On it.");
+    world.hold = null;
+    release();
+    await looking;
+    // The look that began before it has saved what it learnt: the reply is still there.
+    expect(item(service, "talk:I_feed_7").comments.at(-1).html).toBe('<p dir="auto">On it.</p>');
+    expect(item(service, "talk:I_feed_9").comments.at(-1).html).toContain("Seen from elsewhere.");
+    await service.settled();
+    expect(item(service, "talk:I_feed_7").comments.at(-1).html).toBe('<p dir="auto">On it.</p>');
+  });
+
+  it("refuses in GitHub's words, keeps nothing and changes nothing; a word is needed first", async () => {
+    const { service, world } = await connected();
+    const before = JSON.stringify(service.feed());
+    world.mode = "away";
+    const away = await refusalOf(service.reply("talk:I_feed_7", "On it."));
+    expect([away.statusCode, away.message]).toEqual([
+      502,
+      "GitHub did not answer. Try again in a minute.",
+    ]);
+    world.mode = "ok";
+    const empty = await refusalOf(service.reply("talk:I_feed_7", "  \n "));
+    expect([empty.statusCode, empty.message]).toEqual([400, "Write something first."]);
+    const long = await refusalOf(service.reply("talk:I_feed_7", "x".repeat(65_537)));
+    expect(long.statusCode).toBe(400);
+    expect((await refusalOf(service.reply("talk:nothing", "Hello."))).statusCode).toBe(404);
+    expect(JSON.stringify(service.feed())).toBe(before);
+    expect(world.made.sent).toEqual([]);
+  });
+
+  it("says why nothing can be written in the locked conversation, and sends nothing there", async () => {
+    const { service, world } = await connected();
+    const locked = item(service, "talk:I_billing_22");
+    expect(locked.reply).toEqual({
+      to: "issue",
+      can: false,
+      why: "Locked on GitHub as resolved: it takes no new comments.",
+    });
+    const refused = await refusalOf(service.reply("talk:I_billing_22", "Fixed?"));
+    expect([refused.statusCode, refused.message]).toEqual([
+      409,
+      "Locked on GitHub as resolved: it takes no new comments.",
+    ]);
+    expect(world.made.sent).toEqual([]);
+  });
+
+  it("says GitHub's reason when it refuses a write it was sent", async () => {
+    const { service, world } = await connected();
+    // The made-up GitHub locks the issue after the page last looked.
+    const inner = world.made;
+    const fetch = world.fetch;
+    world.fetch = async (url, init) => {
+      if (String(init?.body ?? "").includes("mutation Comment")) {
+        return json(200, {
+          data: { addComment: null },
+          errors: [
+            { type: "FORBIDDEN", message: "Resource not accessible by personal access token" },
+          ],
+        });
+      }
+      return fetch(url, init);
+    };
+    const refused = await refusalOf(service.reply("talk:I_feed_7", "On it."));
+    expect([refused.statusCode, refused.message]).toEqual([
+      422,
+      "GitHub did not take it: Resource not accessible by personal access token",
+    ]);
+    expect(item(service, "talk:I_feed_7").comments.some((c) => c.html.includes("On it."))).toBe(
+      false,
+    );
+    expect(inner.sent).toEqual([]);
+  });
+
+  it("resolves only where GitHub lets me: the thread leaves the feed and the count falls; Done never writes", async () => {
+    const { service, world, told } = await connected();
+    const all = items(service.feed());
+    // Resolve is offered on review threads I may resolve, and nowhere else.
+    expect(
+      all
+        .filter((one) => one.canResolve)
+        .map((one) => one.id)
+        .sort(),
+    ).toEqual(["PR_shopweb_39_thread_1", "PR_shopweb_41_thread_1"]);
+    for (const one of all.filter((x) => x.kind === "talk")) expect(one.canResolve).toBe(false);
+    expect(item(service, "PR_feed_12_thread_1").canResolve).toBe(false);
+
+    // Done puts away here alone: nothing is written.
+    service.mark("talk:PR_billing_18", "done");
+    expect(world.made.sent).toEqual([]);
+    expect(world.asked.filter((one) => one.body.includes("mutation"))).toEqual([]);
+
+    const before = service.feed().count;
+    const view = await service.resolve("PR_shopweb_41_thread_1");
+    expect(writes(world)).toEqual([["Resolve", { thread: "PR_shopweb_41_thread_1" }]]);
+    expect(view.groups.flatMap((g) => g.items).map((one) => one.id)).not.toContain(
+      "PR_shopweb_41_thread_1",
+    );
+    expect(view.count).toBe(before - 1);
+    expect(told.badges.at(-1)).toBe(before - 1);
+    // Gone for good: the next look finds it resolved on GitHub.
+    await service.settled();
+    await service.look();
+    expect(item(service, "PR_shopweb_41_thread_1")).toBeUndefined();
+
+    for (const id of ["talk:I_feed_7", "PR_feed_12_thread_1"]) {
+      expect((await refusalOf(service.resolve(id))).statusCode, id).toBe(409);
+    }
+    expect(world.made.sent).toHaveLength(1);
+  });
+
+  it("offers the people who can be named in the item's repository, narrowed; me left out; nothing on trouble", async () => {
+    const { service, world } = await connected();
+    const people = await service.mentionable("talk:I_billing_22", "");
+    expect(people.map((one) => one.login)).toEqual([
+      "bob",
+      "priya",
+      "mo",
+      "cleo",
+      "femi",
+      "jun",
+      "rosa",
+    ]);
+    expect(people[1]).toEqual({
+      login: "priya",
+      name: "Priya",
+      picture: "/extensions/github/made-up/priya.svg",
+    });
+    expect((await service.mentionable("talk:I_feed_7", "pr")).map((one) => one.login)).toEqual([
+      "priya",
+    ]);
+    const asked = world.asked.filter((one) => one.body.includes("query Mentionable")).at(-1);
+    expect(JSON.parse(asked.body).variables).toEqual({
+      owner: "shop",
+      name: "feed-service",
+      q: "pr",
+    });
+    world.mode = "away";
+    expect(await service.mentionable("talk:I_feed_7", "pr")).toEqual([]);
+    world.mode = "refuse";
+    expect(await service.mentionable("talk:I_feed_7", "pr")).toEqual([]);
+    world.mode = "ok";
+    expect(await service.mentionable("talk:nothing", "")).toEqual([]);
   });
 });

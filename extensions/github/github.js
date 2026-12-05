@@ -7,6 +7,10 @@
  *   repositories(token)               the account's repositories, newest pushed first (300 at most)
  *   search(token, query)              heads of the pull requests and issues a search finds (100)
  *   details(token, ids)               each pull request's or issue's comments, reviews and threads
+ *   reply(token, threadId, body)      a reply in a review thread (S29): the comment GitHub made
+ *   comment(token, subjectId, body)   a new comment on a pull request or an issue (S29)
+ *   resolve(token, threadId)          resolves a review thread (S29): { id, isResolved }
+ *   mentionable(token, repo, query)   the people who can be named in a repository (S29), 8 at most
  *   deviceCode(clientId)              starts the device sign-in
  *   deviceToken(clientId, code)       asks whether the person has agreed yet
  *   picture(url)                      a picture GitHub draws (a face, an image in a comment)
@@ -14,6 +18,9 @@
  * What goes wrong is a `Trouble`: "away" (GitHub did not answer), "refused" (it does not take the
  * token: 401, with its reason), "limit" (its limit is reached; `until` says when to ask again),
  * "said" (anything else it refused, in its words), "ended" (the device sign-in is over).
+ *
+ * The three writes (unit S29) are made only when a person presses a button on their own desk: a
+ * reply, a comment, a resolve. Nothing else here writes to GitHub.
  */
 
 export const GRAPHQL = "https://api.github.com/graphql";
@@ -48,11 +55,13 @@ export class Trouble extends Error {
 
 const WHO = "login avatarUrl(size: 64) __typename";
 const HEAD = `id number title url state createdAt updatedAt author { ${WHO} } repository { nameWithOwner }`;
+/** Whether the conversation takes comments (S29): locked, only those GitHub lets in can write. */
+const LOCK = "locked activeLockReason";
 const COMMENT = `id author { ${WHO} } bodyHTML createdAt url`;
 
 /**
- * Each question is named (`query <Name>`): the made-up GitHub answers by the name. `QUESTIONS`
- * lists them, so a test can see that it answers every one.
+ * Each question is named (`query <Name>`, `mutation <Name>`): the made-up GitHub answers by the
+ * name. `QUESTIONS` lists them, so a test can see that it answers every one.
  */
 export const QUESTIONS = {
   Viewer: "query Viewer { viewer { login avatarUrl(size: 64) } }",
@@ -80,7 +89,7 @@ export const QUESTIONS = {
   nodes(ids: $ids) {
     __typename
     ... on PullRequest {
-      ${HEAD} merged mergedAt bodyHTML
+      ${HEAD} merged mergedAt bodyHTML ${LOCK}
       comments(last: 30) { nodes { ${COMMENT} } }
       reviews(last: 30) { nodes { id author { ${WHO} } state bodyHTML submittedAt url } }
       reviewThreads(last: 30) {
@@ -90,10 +99,31 @@ export const QUESTIONS = {
         }
       }
     }
-    ... on Issue { ${HEAD} bodyHTML comments(last: 30) { nodes { ${COMMENT} } } }
+    ... on Issue { ${HEAD} bodyHTML ${LOCK} comments(last: 30) { nodes { ${COMMENT} } } }
+  }
+}`,
+  Reply: `mutation Reply($thread: ID!, $body: String!) {
+  addPullRequestReviewThreadReply(input: { pullRequestReviewThreadId: $thread, body: $body }) {
+    comment { ${COMMENT} replyTo { id } diffHunk }
+  }
+}`,
+  Comment: `mutation Comment($subject: ID!, $body: String!) {
+  addComment(input: { subjectId: $subject, body: $body }) {
+    commentEdge { node { ${COMMENT} } }
+  }
+}`,
+  Resolve: `mutation Resolve($thread: ID!) {
+  resolveReviewThread(input: { threadId: $thread }) { thread { id isResolved } }
+}`,
+  Mentionable: `query Mentionable($owner: String!, $name: String!, $q: String!) {
+  repository(owner: $owner, name: $name) {
+    mentionableUsers(query: $q, first: 8) { nodes { login name avatarUrl(size: 64) } }
   }
 }`,
 };
+
+/** The longest comment GitHub takes. */
+export const BODY_MAX = 65_536;
 
 // ── asking ──────────────────────────────────────────────────────────────────────
 
@@ -135,7 +165,8 @@ export function gitHub(fetch, { now = () => Date.now() } = {}) {
     }
   }
 
-  async function ask(token, query, variables = {}) {
+  /** `strict` (a write): any error GitHub gives refuses the whole, in its words. */
+  async function ask(token, query, variables = {}, { strict = false } = {}) {
     const res = await send(GRAPHQL, {
       method: "POST",
       headers: {
@@ -170,6 +201,9 @@ export function gitHub(fetch, { now = () => Date.now() } = {}) {
         "GitHub's limit is reached.",
         limitOf(res, now()) ?? now() + 60_000,
       );
+    }
+    if (strict && errors.length > 0) {
+      throw new Trouble("said", errors[0]?.message ?? "GitHub did not take it.");
     }
     // A partial answer (a pull request gone since it was found) is used for what it holds.
     if (!body?.data) {
@@ -246,6 +280,50 @@ export function gitHub(fetch, { now = () => Date.now() } = {}) {
         for (const node of data.nodes ?? []) if (node?.id) found.push(node);
       }
       return found;
+    },
+
+    /** A reply in a review thread: the comment as GitHub made it. */
+    async reply(token, threadId, body) {
+      const data = await ask(token, QUESTIONS.Reply, { thread: threadId, body }, { strict: true });
+      const made = data?.addPullRequestReviewThreadReply?.comment;
+      if (!made?.id) throw new Trouble("said", "GitHub did not say it made the reply.");
+      return made;
+    },
+
+    /** A new comment on a pull request or an issue: the comment as GitHub made it. */
+    async comment(token, subjectId, body) {
+      const data = await ask(
+        token,
+        QUESTIONS.Comment,
+        { subject: subjectId, body },
+        { strict: true },
+      );
+      const made = data?.addComment?.commentEdge?.node;
+      if (!made?.id) throw new Trouble("said", "GitHub did not say it made the comment.");
+      return made;
+    },
+
+    /** Resolves a review thread: `{ id, isResolved }` as GitHub now has it. */
+    async resolve(token, threadId) {
+      const data = await ask(token, QUESTIONS.Resolve, { thread: threadId }, { strict: true });
+      const thread = data?.resolveReviewThread?.thread;
+      if (!thread?.id) throw new Trouble("said", "GitHub did not say it resolved the thread.");
+      return { id: thread.id, isResolved: Boolean(thread.isResolved) };
+    },
+
+    /** The people who can be named in `owner/name`, narrowed by `query`: 8 at most. */
+    async mentionable(token, repo, query) {
+      const [owner, name] = String(repo).split("/");
+      if (!owner || !name) return [];
+      const data = await ask(token, QUESTIONS.Mentionable, { owner, name, q: String(query) });
+      return (data?.repository?.mentionableUsers?.nodes ?? [])
+        .filter((one) => one?.login)
+        .slice(0, 8)
+        .map((one) => ({
+          login: one.login,
+          name: one.name ?? null,
+          avatarUrl: one.avatarUrl ?? null,
+        }));
     },
 
     async deviceCode(clientId) {
