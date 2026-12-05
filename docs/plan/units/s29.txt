@@ -1,5 +1,5 @@
 UNIT S29: the GitHub extension: reply, resolve and mention in place; then a review by use of
-S26, S27, S30 and S28
+S26, S27, S30, S31 and S28
 
 The owner, on 2026-12-04 (their words):
 
@@ -66,9 +66,10 @@ comment is there on the next look; a resolved thread is resolved) and keeps a li
 was sent, which the tests read. It offers the demo's people to mention. It refuses one
 conversation (locked), so the off state can be seen.
 
---- 5. Review by use of S26, S27, S30 and S28 ---
+--- 5. Review by use of S26, S27, S30, S31 and S28 ---
 
-Then go through everything the four units before you made (they ran in that order), as a person would, by mouse, on a
+Then go through everything the five units before you made (they ran in that order; where S31
+changed what S26 made, S31 is what holds), as a person would, by mouse, on a
 demo of your own, in both themes at the three sizes. Fix what is wrong, with a test for each
 fix. At least:
 - S26: every line of its table of places, with real moves between two desks: is any task on two
@@ -87,6 +88,10 @@ fix. At least:
   new-task box switched between "You" and someone else; a run's side list, pressing a prompt,
   "Jump to the latest"; the receipt's prompts and its one "Tokens" line; a task withdrawn, found
   in the bin and nowhere else.
+- S31 (docs/plan/units/s31.txt): the Inbox with "Needs action" at the left; Sent's Waiting,
+  Forwarded and Done, with both kinds of forwarded task; a run stopping in "Needs review", the
+  file opened, changes asked, accepted; "Under review" in Done until its sender signs off; the
+  Artifacts screen from both desks; the demo's file names.
 - S28 and your own: connect, choose repositories, read each kind of item, fold, Done, reply,
   resolve, mention, the off field; the count; what the page says when GitHub does not answer
   (make the made-up source fail). Read every sentence on the page as someone who has never seen

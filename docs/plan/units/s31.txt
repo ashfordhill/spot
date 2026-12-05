@@ -1,0 +1,151 @@
+UNIT S31: the owner's second look: "Needs action", Sent with "Forwarded" and without
+"Running", my own look at what my agent made, "Under review" inside Done, and a screen for
+artifacts
+
+The owner, on the evening of 2026-12-04, after using what S26 made (their words, whole):
+
+  "Instead of stopped or failed, have a Needs Action column to the left. Get rid of the 'Running'
+  section in the Sent menu and add a Forwarded option instead showing who sent to who (with their
+  icons and an arrow and the orange thing, if we pretend the orange dot is the task. one is
+  passing to another. Make sure the dummy data has extensions for each file type in their name so
+  it's more self explanatory. In the Definition of Done on the Running obvservation page, it
+  should say requested artifact. Oh yknow what, we should also have an Artifacts option, maybe
+  just above the Settings options. And thats where files can go. So anything requesting a file
+  artifact can go into there. Umm for now I'm not sure how that should be organized but I suppose
+  it should have file details include who created the artifact. Can figure out organization
+  later. Yeah okay and then that'd be good for the agents because they would be able to have a
+  place to put stuff when they're done and creating the artifact. I suppose, maybe, for an
+  assignee, if they are creating an artifact (so not Mail and not GitHub and not URL) then when
+  the agent is done creating the artifact, there's a Review column in the Dashboard and it would
+  be like Needs Review and then the person can click the artifact(s) created. And instead of
+  showing items that are getting reviewed by others in the In Review column, that column should
+  go away and it should go to done and tehre should be a chip for Under Review (user icon)."
+
+Units S26 (one place for each task; docs/rules.md), S27 (extensions) and S30 (the owner's first
+look: Sent's bar, the bin, a run's side list, the receipt) came before you: read their handoff
+entries. This unit changes S26's table of places again, where the owner now says so. Everything
+must be right in both themes, with tokens, at 1440x900, 1100x700 and 420x800. The decisions
+below are made; do not reopen them. The state icons and a filter by teammate are still being
+chosen by the owner: change neither.
+
+The owner's demo runs on ports 4500, 4510 and 4511 from another copy of the repository. Leave it.
+Use your own: pnpm demo --ports 4530,4531,4532 --home /tmp/spot-s31
+README.md is modified and .docs/readme/ is new in the working tree: both are the owner's own
+unfinished work. Do not change, stage or commit either.
+
+--- 1. The Inbox: "Needs action" at the left ---
+
+- The column "Stopped or failed" is named "Needs action" and is the left column. "Requests" is
+  the right one. What each holds, their groups and their rows stay.
+- Empty, it says "Nothing needs action." Stacked on a narrow window, "Needs action" comes first.
+
+--- 2. Sent: Waiting, Forwarded, Done ---
+
+- The lane "Running" goes. A task I sent is in "Waiting" until it is done, also while the other
+  person's agent works on it: then its card has the Running tile and its clock, as it had in
+  "Running".
+- A new lane, "Forwarded", sits between "Waiting" and "Done". It holds every task that was
+  passed on and that I sent or passed on myself:
+    a task I sent that its receiver passed on to someone else: here until it is done, then in
+    Sent's "Done";
+    a task that came to me and that I passed on (today in the Dashboard's "Done" with
+    "Forwarded to"): it leaves the Dashboard and stays here, with a small chip that says where it
+    stands now (Waiting, Running, Done).
+- A forwarded card shows the pass in place of the one face: the face of who passed it on, then
+  the spot going forward (the orange dot and the arrow, design/icons/spot-forward.svg: the dot is
+  the task), then the face of who has it now. Its title and label say it in words ("Bob passed it
+  to Priya"); when it was passed on more than once, the card shows the last pass and the words
+  give the whole way. Its second line says where it stands, as a card in "Waiting" does.
+- A task is still on one screen only. docs/rules.md, "Passed on", says the new place.
+
+--- 3. The Dashboard: Running, Needs review, Done ---
+
+3.1 "Needs review": my own look at what my agent made.
+- When a run of mine, done by an agent, ends and hands back at least one file (an artifact of
+  the kind "file" that holds), the task does not go on by itself. It waits for me in a new lane,
+  "Needs review", between "Running" and "Done". Not for a run that hands back only a link, an
+  email or an extension's kind, and not for a task finished by hand.
+- The card: the Review tile, the title, the sender, and the files handed back as chips with
+  their names. Pressing a chip opens that file. No clock.
+- Pressing the card opens the run's screen. Its head says "Look at what the agent made", the
+  files are there to open, and there are two buttons: "Accept" (the main one) and "Ask for
+  changes", which opens a field; what is typed goes to the agent in the same session and the run
+  is running again. "Accept" lets happen what would have happened at the run's end: the task is
+  done, or goes to its sender's review.
+- Until then the sender sees the task in Sent's "Waiting", with the line "<Name> is looking at
+  what the agent made."
+- It does not count in the Inbox's count and is not in the Inbox: the owner put it on the
+  Dashboard. The lane's head shows how many it holds, as every lane does.
+- This is a new state of a run. Name it in @spot/core as the others are named, and carry it
+  through the machine, the hub, the desk's routes and events, a desk that was closed when it
+  happened, the receipt (the waiting is not the agent's time) and docs/extensions.md.
+
+3.2 "Under review" inside Done.
+- The lane "In review" goes. My work that waits for its sender's sign-off is in "Done", and in
+  place of the badge "Done" its card has a chip "Under review" with the sender's face in it.
+  Signed off, the chip gives way to "Done". Returned for changes, it leaves for the Inbox's
+  "Needs action", as now.
+- Where the assignee's screens said "In review" for this state (a run's head, the receipt), they
+  say "Under review".
+
+--- 4. Artifacts, a screen ---
+
+- The menu gets "Artifacts", just above "Settings", the two together at the menu's foot, with an
+  icon in the menu's style and no count.
+- The screen lists every file handed back as an artifact in a task I can read, as its sender or
+  as one who worked on it, newest first. A row has: the file's name with its extension and a
+  small mark for its type; its size; the task it belongs to, by its title (pressing it opens the
+  task as Spot opens it elsewhere); who made it: the person's face and name, with the agent's
+  name when an agent made it ("Bob, with Claude Code"); and when. Pressing the name opens the
+  file as artifacts open today.
+- Only files handed back. Not links, emails, an extension's kinds, or the attachments a task was
+  sent with.
+- No folders, no search, no sorting, no deleting. The owner: "for now I'm not sure how that
+  should be organized [...] Can figure out organization later."
+- Empty, it says "No files yet. A file handed back as an artifact shows here."
+- The run prompt's sentence on handing back a file adds that the file is kept under Artifacts,
+  so an agent knows where its work goes.
+- GET /api/artifacts gives the list (docs/extensions.md). Where the stored data does not say who
+  made a file, start keeping it, and show what is known for older ones.
+
+--- 5. Two smaller things ---
+
+- A run's screen: the card "The Definition of Done" ends with the line "Requested artifact:" and
+  the chips of what the task asks for, as an Inbox row shows them; nothing when it asks for none.
+- The demo's files: every file the examples name has a name with its extension, and the files
+  are of several types, so that a name says what it is (for example `runbook-api-keys.md`,
+  `checkout-p95.csv`, `load-test-report.pdf`, `build.log`, `cart-estimate.png`): the files
+  handed back, the attachments, and the words of the examples that speak of them. A chip that
+  stands for a file handed back shows the file's name; a file that is only asked for still reads
+  "File".
+
+--- 6. Tests and records ---
+
+- Unit tests: the Inbox's columns, their order and names; Sent's three lanes, a running task in
+  "Waiting" with its tile and clock, each kind of forwarded task in "Forwarded" and nowhere
+  else, the pass on its card (once and twice passed on), a forwarded task done; "Needs review":
+  when a run stops there and when it does not (each kind of artifact, by hand), accept, ask for
+  changes and running again, the sender's line, a closed desk catching up, the count left alone;
+  "Under review" in Done, signed off, returned; the Artifacts list (who sees which file, the
+  maker, an old file, empty) and its route; the Definition of Done's line; no task on two
+  screens.
+- Mouse tests: Bob sends Ash a task that asks for a file; Ash runs it; it stops in "Needs
+  review"; Ash opens the file from the chip, asks for changes, it runs again, stops again, Ash
+  accepts; with "Review before done" it sits in Ash's "Done" as "Under review" with Bob's face
+  until Bob signs off. The file is on the Artifacts screen of both, with "Ash, with <agent>".
+  Ash passes a task from Mo on to Priya: it is in Sent's "Forwarded" with the two faces and the
+  spot between, and not on the Dashboard.
+- tools/examples.mjs: the names of section 5; one task waiting in "Needs review"; one "Under
+  review" in Done; two in "Forwarded" (one I sent, one I passed on); enough files for the
+  Artifacts screen to show several types and makers.
+- design/mockup.html: the Inbox with "Needs action" at the left; Sent's lanes and a forwarded
+  card; the Dashboard's lanes, a "Needs review" card and an "Under review" chip; the run's screen
+  waiting for my look; the Artifacts screen; the menu; both themes.
+- Look at it by mouse in both themes at the three sizes. Record under today's date heading in
+  .docs/VISUAL_IMPROVEMENTS.md (files .docs/visual/<today>-s31-<name>.png, 1440x900, dark unless
+  said): the Inbox; Sent; the Dashboard; a run waiting for my look; the Artifacts screen; the
+  Artifacts screen in the light theme.
+- docs/rules.md is rewritten where this unit changes it. docs/guide.md and docs/plan/design.md
+  say what now exists; design section 12 gets the owner's words above and one line for each
+  thing done. docs/follow-ups.md for what you left. Your entry at the end of docs/handoff.md.
+  All checks in AGENTS.md pass.
