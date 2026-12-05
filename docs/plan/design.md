@@ -445,6 +445,9 @@ type ExtensionInfo = { id: string; name: string; version: string; description: s
   icon: string | null; view: string | null;                       // URLs under /extensions/<id>/
   error: string | null;                                           // why it is not loaded
   adds: { kinds: number; agents: number; routes: number };        // S27: what it registered while on
+  wouldAdd: { kinds: number; agents: number; routes: number } | null; // S37: what it added the last
+                                                                  // time it was on, while the desk runs;
+                                                                  // null when the desk does not know
   badge: number };                                                // S27: its item's count, 0 for none
 type ArtifactFile = { id: string; name: string;                  // S31: one row of the Artifacts screen
   size: number | null; taskId: string; title: string;             // size: null when not kept (before S31)
@@ -842,7 +845,10 @@ frame). Scrolled to its end, the last row is whole with the inset under it.
 **Bins give back** (S36). Whatever a person can put in a bin, they can restore from it with one
 press, to where it was. A new kind of bin comes with its Restore. There are two bins, one component
 (`sent/Bin.tsx`): Out's ("Withdrawn") and In's ("Removed"), below. No bin is emptied and none has a
-limit on how far back it reaches; both are the owner's to decide.
+limit on how far back it reaches; both are the owner's to decide. One exception, the owner's (S37):
+the GitHub extension's bin of comments marked Done, which a new comment empties (§9): its rows are
+read, not pressed, and have no Restore; a conversation leaves it when someone writes in it again
+(it is then in the feed, new) or when it is older than the feed reaches.
 
 **The todo set** (S21; S26; S31). Everything that needs me, worked out by one rule (`todo` in
 `packages/core/src/todo.ts`) that the screens and the desk's `signals` share, in two parts:
@@ -910,6 +916,18 @@ line S19 put above the queue ("A task for myself", and what it did with a paste)
 the new-task box already offers "You". In the queue, From says "You" with my face for a task of my
 own; one with no Definition of Done yet cannot be picked up to pass it on. Removed, it is in In's
 bin (S36), and can be restored from it to New.
+
+**"You", not my name** (S37; the owner: "Instead of 'ASh' everything should be 'You' in reference
+to the user's account"). Wherever a screen, a box, a title or a label names the person whose desk
+it is, it says "You" ("you" inside a sentence), with their face as before: In, the Dashboard, Out
+and its row of faces, a Spot's box, a run, the receipt, both bins, pass it on, the people to send
+to, Artifacts' "Made by", Prompt metrics, Tally's cards. One helper says a person's name for the
+reader of this desk: core's `called(person, me, inSentence)` (`places.ts`, with `YOU`), used by
+`you()` in `parts/Face.tsx`, by the store's `usePerson` and `usePeople` (me as "You"), by
+`wayWords`, and by every screen that names someone. My name stays where it is mine: the name field
+in Settings, what another person's desk shows of me, what is written to the agent and to the hub,
+and GitHub's own login on the GitHub page. `you.test.tsx` renders each screen as Ash with the
+demo's content and fails where "Ash" is read.
 
 **Passing a task on** (S13, the mock's screens 33 to 36). A row of In's Sent to you or Forwarded to
 you can be picked up with the mouse (HTML drag and drop; the cursor stays the arrow) when anyone may get it: everyone on the hub
@@ -1350,10 +1368,22 @@ everything under it. No filter by person. Under the bar, each part in a box (`--
   prompts in the period, the commonest words left out); core's `oval` places them, the most used
   in the middle, each measured with the canvas once the fonts are in. Sizes run from 15 to 54px in
   even steps of the count, in the title face, 600 from 22px and 500 below; the top 5 in
-  `--accent`, the next 11 in `--text`, the rest in `--text-dim`. SVG text, shrinking with the box;
-  under 700px of room it is nearly round (stretch 1.1) and holds the top 18. A word's `title`:
+  `--accent`, the next 11 in `--text`, the rest in `--text-dim`. SVG text, drawn at its own size;
+  under 700px of room it is nearly round (stretch 1.1) and holds the top 18. The box has a fixed
+  height (S37: `clamp(170px, 29vh, 260px)`, 260px in a window 900px tall) and the cloud is laid
+  out to fit the room under its head (core's `fitOval`): every size scaled down together until the
+  oval's box is inside, every word whole and none touching; while the smallest would be under
+  11px, the least used is left out and the rest tried again. A word's `title`:
   "“maybe”: 14 times in your prompts in the last 30 days". Fewer than five words: "Not enough
   prompts yet."
+- *It fits the window* (S37, the mock's screen 77). Where the three boxes sit side by side (the
+  page at least 780px wide: a window from 1060px), the screen is as tall as the window and never
+  scrolls: the bar, You and the words keep their height, and the three boxes share what is left
+  (at least 140px), as tall as the tallest's rows and no taller. Each box's rows (`.rows`) scroll
+  inside it, by the wheel or a thin scrollbar in `--line-dim`, the columns' names sticky at its
+  top (on `--panel`; `--well` in the dark). Between 780 and 1128px the names column is narrower
+  and every column's name is as tall as two lines (26px), so the rows of the three boxes stay
+  level. One under another, the page scrolls as before and the words keep their fixed height.
 Nothing at all in the period (no words, and nobody handled or sent anything): "Nothing to count in
 this period yet." and none of the boxes. Only two colours carry meaning, mine and everyone else's;
 the dot alone besides.
@@ -1368,7 +1398,7 @@ the file's name after a small mark for its type (its extension in capitals in a 
 ("820 B", "14 KB", "1.4 MB"; nothing when not known); the task's title, pressing it opening the task
 as Spot opens it elsewhere (my run of it, my record of a task I did by hand, else the task's box);
 who made it, the tiny face and the name, with the agent's name when an agent made it ("Bob, with
-Claude Code"); and when ("Dec 3, 2:05 PM"). Only files handed back: not links, emails, an
+Claude Code"; mine "You, with Claude Code", S37); and when ("Dec 3, 2:05 PM"). Only files handed back: not links, emails, an
 extension's kinds, or a task's attachments. No folders, search, sorting or deleting (the owner:
 "Can figure out organization later."). Empty: "No files yet. A file handed back as an artifact
 shows here." Under 640px the size and the head go, and the maker and the time go under the name.
@@ -1389,7 +1419,12 @@ one column of 520px at most, centred (as is the Hub well alone, before joining):
 - *Extensions* (S27; *Plugins* before): "Installed", each with its icon, name and version, its
   description, in dim words what it adds while on ("a page · 2 artifact kinds", made from what it
   registered), an on/off switch and ✕ (remove), and its error in red when it failed to load (or
-  "None yet."); "Available", each extension Spot ships that is not installed, with its icon, name,
+  "None yet."). The line of what it adds is always there (S37, the mock's screen 76): switched off,
+  the same words dimmer still when the desk knows them (`wouldAdd`, kept in the desk's memory from
+  the last time it was on; a switched-off extension is never started to find out), else "Off". The
+  row is drawn from its top: the switch, ✕ and Install level with the name, so a press moves
+  nothing, not the switch, the row's height or the rows under it; an error makes its row taller
+  under the name; "Available", each extension Spot ships that is not installed, with its icon, name,
   description and a quiet "Install" (shown only when there is one); "Add from a folder", a path
   field ("/path/to/an/extension") and `+` ("Add the extension"), and under it the warning "An
   extension runs with your own rights: it can use your agents, read and write your files and start
@@ -1593,12 +1628,15 @@ uses); the page talks to the extension's own routes alone and never learns a tok
 - The settings (the gear): "Repositories", "All I can see" (at first) or "Only these", the
   account's repositories newest pushed first, ticked, with a field that narrows them by name; "Show
   comments by bots", off at first. Kept in the data folder; the feed holds only what is chosen.
-- The feed, in two columns as In's. "Comments": three groups that fold (a chevron on the head;
-  folded is remembered), "On what I opened", "Replies to my comments", "Mentions of me", each head
-  with its count. A conversation is one review thread, or the new comments on one pull request or
-  issue (its text, comments and reviews with words), and is in the first group that holds: a
-  mention, then a reply (another's comment after mine, in a thread or on what someone else
-  opened), then what I opened. My own comments never make an item. Newest first in each group.
+- The feed, in two columns as In's. "Comments": two groups that fold (a chevron on the head;
+  folded is remembered), "Replies to my comments", "Mentions of me", each head with its count
+  (S37; "On what I opened" was the first until then, the owner: "remove the 'On What I opened'
+  section"). A conversation is one review thread, or the new comments on one pull request or issue
+  (its text, comments and reviews with words), and is in the first group that holds: a mention,
+  then a reply (another's comment after mine, in a thread or on a pull request or issue, mine or
+  someone else's). A conversation whose only claim is that I opened it (someone wrote there, did
+  not answer a comment of mine and did not name me) is not in the feed, its count or the bin. My
+  own comments never make an item. Newest first in each group.
   "Review requests": the open pull requests asking my review, with the title, the repository, who
   opened it and when. An item's head: the state's mark (open, merged, closed, with a title), the
   title, the short link `repo#123` (opens the newest comment on GitHub in a new tab), a review
@@ -1606,9 +1644,22 @@ uses); the page talks to the extension's own routes alone and never learns a tok
   own comments share the title and the link), and how long ago; pressed, it opens in place: a review thread's file, line and last four lines of its diff in
   the mono font, then the comments (the picture, the login, when, the text), up to three earlier
   ones dimmer for context; "resolved" and "outdated" in a word. A new item has a small accent dot
-  (never the spot's colour) until it is opened or its link pressed. "Done" (a check: "put away here.
-  Nothing changes on GitHub.") takes it away until someone writes in it again; a thread resolved
-  on GitHub goes by itself. The count on its item is the new items; review requests are not
+  (never the spot's colour) until it is opened or its link pressed. "Done" (a check: "Done: moves
+  it to the bin. Nothing changes on GitHub.", S37) takes it away until someone writes in it again,
+  and into the bin; a thread resolved on GitHub goes by itself, and not into the bin.
+- The bin (S37, the mock's screen 75; `view/bin.js`; the owner: "'done' on a comment can go in the
+  trash for the GitHub Extension, no restoration though"). In the head before Refresh, the same
+  button as In's and Out's bins (the bin's icon, a small quiet count while it holds anything), its
+  title and label "The bin: 3 conversations done" ("1 conversation done"; "The bin: nothing
+  done"). It opens the box "Done" over the extension's page, drawn as `BinBox` with the page's own
+  copy of its styles: a line for each conversation put away, newest done first, its mark (pull
+  request or issue), its title, the repository and number (and a review thread's file), and when
+  it was done ("Done Dec 5, 11:42 AM" in its title); "Nothing done." when empty; a cross, Escape
+  or the shade closes it. A line is read, not pressed, and has no Restore: the one bin in Spot
+  that does not give back, by the owner's word (section 8). A conversation leaves it when someone
+  writes in it again (it is then in the feed, new) or when it is older than the feed reaches (two
+  weeks). The marks (`marks.json`) keep when a conversation was done (`doneAt`); a mark kept
+  before S37 has none and is shown without a time. The feed's route and event carry it (`bin`). The count on its item is the new items; review requests are not
   counted. Empty: "No comments for you in the last two weeks."; GitHub away: "GitHub did not
   answer. Trying again in a minute."; its limit: "GitHub's limit is reached. Trying again at …".
 - Answering in place (S29). An open conversation ends with a field and a row: "@" (a square
@@ -1622,7 +1673,7 @@ uses); the page talks to the extension's own routes alone and never learns a tok
   as read; refused, the words stay and one line under the row says GitHub's reason. "Resolve" (a
   circle with a check; title "Resolves the thread on GitHub") shows only on a review thread GitHub
   says I may resolve (`viewerCanResolve`): `resolveReviewThread`, and the thread leaves the feed.
-  Done stays the check in the row: put away here, nothing on GitHub. Typing @ (or pressing "@")
+  Done stays the check in the row: it moves the conversation to the bin, nothing on GitHub. Typing @ (or pressing "@")
   opens, under the caret and over the page, up to eight people who can be named in the repository
   (`mentionableUsers`, me left out), each with the picture, the login and the name, narrowed as I
   type and asked a quarter of a second after the last key; the arrows and Enter (or Tab) or the
@@ -1637,8 +1688,9 @@ uses); the page talks to the extension's own routes alone and never learns a tok
   http, https or mailto address, opening in a new tab; a picture through the extension's own
   route); the page's Content-Security-Policy allows no script but its own, no frame, no form.
 - Asking. GraphQL at `api.github.com/graphql`: `search(type: ISSUE)` for `author:@me`,
-  `commenter:@me` and `mentions:@me`, each `updated:>=` two weeks back at first and then the last
-  look (less ten minutes), and `is:open is:pr review-requested:@me`; then `nodes(ids:)` for the
+  `commenter:@me` and `mentions:@me` (`author:@me` stays since S37 though "On what I opened" went:
+  a reply to my comment on my own pull request may be found by it alone), each `updated:>=` two
+  weeks back at first and then the last look (less ten minutes), and `is:open is:pr review-requested:@me`; then `nodes(ids:)` for the
   comments, reviews and review threads of what changed, ten at a time. Every minute while on, at
   once when the page opens, and on Refresh; GitHub's limit is waited out to the time it gives. What
   it learnt is kept in the data folder, so the page fills at once; changes reach the page as
@@ -1650,7 +1702,10 @@ uses); the page talks to the extension's own routes alone and never learns a tok
   bot, its repositories (shop-web, billing, feed-service, and two more to tick): three or more
   conversations in each group, a review thread on a file with lines, a resolved thread, an issue
   naming me, a bot's comment, two review requests, a merged pull request with a reply after the
-  merge. It takes the three writes as GitHub would (a reply or a comment shows in what it answers,
+  merge; a conversation on what I opened that answers no comment of mine and names nobody (S37:
+  the tests see it is not shown). Comments listed in `made-up-incoming.json` in its data folder are
+  written in as by its people, each once, the next time it is asked (S37: a done conversation
+  leaves the bin). It takes the three writes as GitHub would (a reply or a comment shows in what it answers,
   a resolved thread is resolved, `@login` becomes a mention), refuses one locked issue, lists the
   demo's people to mention (Bob, Priya, Mo, Cleo, Femi, Jun, Rosa), keeps a record of what it was
   sent (`made-up-sent.json`, read by the tests) and does not answer while `made-up-away` is in its
@@ -2743,3 +2798,52 @@ What was done (section 9 says the whole of it; `docs/extensions.md` and
 - The mock: screen 74 (the reply, the mention list, Resolve beside Done), both themes.
 - Not done: editing or deleting a comment, reactions, a preview of the markup, unresolving
   (docs/follow-ups.md).
+
+### GitHub without "On what I opened", a bin for Done, a switch that stays, "You", Artifacts' bar, Prompt metrics that fits, 2026-12-05 (unit S37)
+
+The owner (their words):
+
+> "For the GitHub extension, remove the 'On What I opened' section."
+>
+> "And 'done on a comment can go in the trash for the GitHub Extension, no restoration though.
+> And that's fine if a fresh comment on the chain puts it back into the list, that's expected
+> behavior."
+>
+> "In the Extensions toggle in the Settings page, when I toggle them, the option jumps because
+> the descriptive text for the Extension expands. That's uhh..bad. lol."
+>
+> "Instead of 'ASh' everything should be 'You' in reference to the user's account, seeing that
+> this is not utilized in Artifacts so fix that."
+>
+> "Don't say "Every file handed back, newest first" at the top. that's weird."
+>
+> "Prompt metrics should not scroll so easily on my full page screen..we can reduce height of
+> the Your most used words section if necessary. For sections on the page that do actually need
+> more room (I think the Your most used words should have a fixed size which will force the
+> content of the word cloud to shrink) like the Handled section if someone had a lot of
+> teammates, then it can have it's own sub-scrollbar. but not the Prompt metrics page itself."
+
+What was done (sections 6, 8 and 9 say the whole of it; docs/rules.md, `docs/extensions.md` and
+`extensions/github/README.md` too):
+
+- GitHub's feed in two groups, "Replies to my comments" and "Mentions of me"; a conversation whose
+  only claim is that I opened it is not shown, counted or binned; the search by `author:@me` stays.
+- GitHub's bin: "Done" moves a conversation to it ("Done: moves it to the bin. Nothing changes on
+  GitHub."); its button before Refresh with a quiet count; its box "Done", newest first, a line to
+  read with no Restore; a new comment or the feed's two weeks take a conversation out; a thread
+  resolved on GitHub is never in it. The rule "Bins give back" has this one exception, the
+  owner's (AGENTS.md, section 8, docs/rules.md).
+- Settings: an installed extension's line of what it adds is always there, dimmer still or "Off"
+  when switched off (`wouldAdd`, in the desk's memory); the row drawn from its top, so a press
+  moves neither the switch nor the row nor the rows under it.
+- "You" for me on every screen, box, title and label, by one helper (core's `called`); my name
+  stays in Settings' field, on other desks, to the agent and the hub, and as GitHub's login.
+- Artifacts' bar: its title and its count, nothing under them.
+- Prompt metrics as tall as the window where the boxes sit side by side: the words' box of a fixed
+  height with the cloud fitted to it (`fitOval`), the three boxes sharing what is left, each
+  scrolling its own rows under sticky column names; stacked, the page scrolls as before.
+- The mock: screens 68 to 70 and 74 in two groups with the bin's button, 75 (the bin open), 76
+  (an extension on and one off), 77 (thirty people, a box scrolled); 60 names my files "You";
+  both themes.
+- Not done: what an extension adds is not kept across a desk's restart (it says "Off" until it is
+  on again); the cloud's stretch is unchanged (docs/follow-ups.md).

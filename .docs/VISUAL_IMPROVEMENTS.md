@@ -763,3 +763,19 @@ Sent with a passed task: Priya's face and the forward arrow, still in Waiting.
 ![Dark, 1100 wide: Out, a forwarded card's title keeps its room beside the way](visual/2026-12-05-s29-fix-forwarded-1100.png)
 
 ![Dark, 1100 wide: a run, its title whole, its chips on a line of their own](visual/2026-12-05-s29-fix-run-head-1100.png)
+
+![Dark: GitHub, two groups, the bin before Refresh](visual/2026-12-05-s37-github.png)
+
+![Dark: GitHub, the bin open](visual/2026-12-05-s37-github-bin.png)
+
+![Light: GitHub, the bin open](visual/2026-12-05-s37-github-bin-light.png)
+
+![Dark: Settings, Tally off and GitHub on](visual/2026-12-05-s37-settings-extensions.png)
+
+![Dark: Artifacts](visual/2026-12-05-s37-artifacts.png)
+
+![Dark: Prompt metrics, thirty people, a box scrolled](visual/2026-12-05-s37-metrics-thirty.png)
+
+![Dark, 1100×700: Prompt metrics, thirty people](visual/2026-12-05-s37-metrics-thirty-1100.png)
+
+![Light: Prompt metrics, thirty people](visual/2026-12-05-s37-metrics-thirty-light.png)

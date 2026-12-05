@@ -198,7 +198,8 @@ motion); **Done**, the big dot with a check; **Forwarded**, the hook going on. A
 - **Artifacts** (unit S31), at the menu's foot above Settings: every file handed back as an
   artifact in a Spot you can read, as its sender or as one who worked on it, newest first. A row:
   the name with a small mark for its type ("MD", "CSV", "PDF"), its size, the Spot's title, who
-  made it ("Bob, with Claude Code"; the name alone for a file handed back by hand) and when.
+  made it ("Bob, with Claude Code"; the name alone for a file handed back by hand; yours "You, with
+  Claude Code", unit S37) and when. The bar holds the title and the count alone.
   Pressing the name opens the file in a new tab; pressing the title opens the Spot as elsewhere
   (your run of it, your record, or its box). No folders, search, sorting or deleting. Empty: "No files yet.
   A file handed back as an artifact shows here."
@@ -211,10 +212,18 @@ motion); **Done**, the big dot with a check; **Forwarded**, the hook going on. A
   back, Prompt changed), each number with a bar, yours in the accent and everyone else's in grey.
   The pointer on a head says what it counts; on a number, whose it is in words. Under them, "Your
   most used words": the words and short phrases of your own prompts in the period, in an oval, the
-  most used largest. [The rules](rules.md) say what each counts.
+  most used largest. [The rules](rules.md) say what each counts. On a window wide enough for the
+  three boxes side by side (from about 1060 px) the screen fits the window and does not scroll
+  (unit S37): the words' box has a fixed height and its words shrink to fit it, and a box with more
+  people than fit scrolls its own rows (the wheel or its thin scrollbar), its column names staying
+  at its top. On a narrower window the parts stand one under another and the page scrolls.
 - **Settings**: three columns on a wide window (You, Theme and Hub; Agent; Folders and
   Extensions), two on a middling one (You, Theme, Hub and Agent; Folders and Extensions), one on a
   narrow one.
+
+Wherever a screen names you, it says "You" ("you" inside a sentence), with your face (unit S37):
+on In, the Dashboard, Out, a Spot's box, a run, the receipt, the bins, Artifacts, Prompt metrics
+and Tally. Your name is in Settings, where you change it, and it is what others see.
 
 **Send a Spot** is the first thing in the menu, its head, on every screen (units S30, S32): there
 is no banner; the orange dot with its sparkle, then "Spot" in large type (the dot alone, its name
@@ -487,12 +496,17 @@ Spot ships two, in the repository's `extensions/` folder, and a new desk has nei
   (`gh pr view`, signed in as you). Its page first says "Connect GitHub": by the GitHub CLI's
   sign-in (when `gh` is signed in here), GitHub's own sign-in with a code (once a client ID is set:
   `SPOT_GITHUB_CLIENT_ID`, or "Advanced" on the page), or a pasted token. Connected, it shows two
-  columns: "Comments", in three groups that fold ("On what I opened", "Replies to my comments",
-  "Mentions of me"), each read in place, and "Review requests". An open conversation ends with a
+  columns: "Comments", in two groups that fold ("Replies to my comments", "Mentions of me"; unit
+  S37: a conversation whose only claim is that you opened it is not shown), each read in place,
+  and "Review requests". An open conversation ends with a
   field (unit S29): Send posts a reply in a review thread, or a new comment on a pull request's or
   an issue's own comments (they have no threads); "@" (or typing @) lists the people who can be
   named in that repository; "Resolve" resolves a review thread on GitHub, where GitHub lets you;
-  the check, "Done", only puts the item away here. A locked conversation has the field off and
+  the check, "Done", moves it to the bin and changes nothing on GitHub. The bin is in the head
+  before Refresh (unit S37), with a small count: it opens "Done", the conversations you put away,
+  newest first, each to read. There is no Restore: this is the one bin in Spot that does not give
+  back (the owner's word); a new comment in a conversation takes it out of the bin and back into
+  the feed, as new, and after two weeks it leaves by itself. A locked conversation has the field off and
   says why. The gear chooses the repositories and whether bots' comments show; its count is the
   new items. How to connect, what each button does on GitHub, and how to set up the sign-in with a
   code, is in [extensions/github/README.md](../extensions/github/README.md). In the demo it starts
@@ -502,8 +516,10 @@ Spot ships two, in the repository's `extensions/` folder, and a new desk has nei
 In Settings, the Extensions well:
 
 - **Installed**: each with its name, version and description, in dim words what it adds ("a page ·
-  2 artifact kinds"), a switch that turns it off and on, and ✕ to remove it. One that failed to load
-  shows why, in red.
+  2 artifact kinds"), a switch that turns it off and on, and ✕ to remove it. Switched off, the line
+  stays, dimmer: the same words if the desk knows them from when it was on, else "Off"; so a press
+  moves nothing, and the switch stays under the pointer (unit S37). One that failed to load shows
+  why, in red.
 - **Available**: each one Spot ships that you have not installed, with its description and
   "Install". It loads at once: its item, its page and its kinds are there without a restart.
   Removed, it is back under Available; its data (`<SPOT_HOME>/extension-data/<id>/`) is kept for

@@ -1,7 +1,8 @@
 # The rules
 
 What happens to a Spot, written from the code as it is after unit S31 (S34 adds Out's rows of
-faces; S36 the bins' Restore and In's bin), for the owner to read and correct. A Spot is what one
+faces; S36 the bins' Restore and In's bin; S37 "You" for me everywhere, GitHub's bin of what is
+Done, Prompt metrics that fits the window), for the owner to read and correct. A Spot is what one
 person sends another: on every screen and in every word a person reads it is "a Spot" (S33);
 the code, the routes and what is stored keep `task`. "The receiver" is the person a Spot was sent
 to; "the sender" is the person who sent it. A Spot for myself has me as both.
@@ -430,8 +431,9 @@ The orange spot means "this needs you", and the Spot itself where it moves.
   files a Spot was sent with.
 - A row: the file's name, with a small mark for its type (its extension in capitals: "MD", "CSV",
   "PDF"; "FILE" with none); its size; the Spot, by its title; who made it, the face and the name,
-  with the agent's name when an agent made it ("Bob, with Claude Code"; by hand, the name alone);
-  when.
+  with the agent's name when an agent made it ("Bob, with Claude Code"; by hand, the name alone;
+  mine "You, with Claude Code" or "You", S37); when.
+- The bar: "Artifacts" and the count, nothing under them (S37).
 - Pressing the name opens the file in a new tab. Pressing the title opens the Spot where it opens
   elsewhere: my run of it, my record of a Spot I did by hand, else the Spot's box.
 - No folders, no search, no sorting, no deleting. Empty: "No files yet. A file handed back as an
@@ -473,6 +475,14 @@ The orange spot means "this needs you", and the Spot itself where it moves.
   is in code marks, addresses, and names of files, branches and keys. English only. Fewer than five
   words: "Not enough prompts yet."
 - Nothing in the period: "Nothing to count in this period yet."
+- **It fits the window** (S37). Where the three boxes sit side by side (a window from 1060 px wide),
+  the screen is as tall as the window and the page never scrolls: the bar, the period, You and the
+  words keep their height, and the three boxes share what is left. A box with more people than fit
+  scrolls its rows inside itself, the columns' names staying at its top; each box by itself; a box
+  with few people is no taller than its rows. "Your most used words" has a fixed height (260 px in
+  a window 900 px tall, less in a lower one, never under 170 px): the words are scaled down
+  together until every one fits, whole and none touching, and the least used are left out while
+  the smallest would be under 11 px. One under another, in a narrow window, the page scrolls.
 - **Who may read:** everyone on a hub reads everyone's numbers, their own included (the owner:
   "everyone can see everyone for now"). A person's words go to that person alone. Nobody's
   prompts, titles, Definitions of Done, reasons or summaries are in the answer, whole or in part.
@@ -502,6 +512,23 @@ Whatever a person can put in a bin, they can restore from it with one press, to 
 new kind of bin comes with its Restore (S36). There are two bins: Out's (the Spots I sent and
 withdrew) and In's (the Spots of my own I removed). No bin is emptied, and none has a limit on how
 far back it reaches.
+
+One exception, the owner's (S37): the GitHub extension's bin of comments marked Done, which a new
+comment empties. "Done" on a GitHub conversation ("Done: moves it to the bin. Nothing changes on
+GitHub.") puts it there; GitHub is not told. The bin's button is in the GitHub page's head, before
+Refresh, with a quiet count ("The bin: 3 conversations done"; empty, "The bin: nothing done"). Its
+box, "Done", lists each conversation put away, newest first: its mark, title, repository and number,
+and when. A row is read, not pressed, and has no Restore. A conversation leaves the bin when
+someone writes in it again (it is in the feed again, new) or when it is older than the feed's two
+weeks. A thread resolved on GitHub is not in it.
+
+## "You"
+
+Wherever a screen names the person whose desk it is, it says "You" ("you" inside a sentence), with
+their face (S37): In, the Dashboard, Out and its row of faces, a Spot's box, a run, the receipt,
+the bins, pass it on, the people to send to, Artifacts, Prompt metrics, Tally. My name stays where
+it is mine to change (Settings' name field), on other people's desks, in what is written to the
+agent and to the hub, and as GitHub's own login on the GitHub page.
 
 ## The receipt
 

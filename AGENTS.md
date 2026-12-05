@@ -27,7 +27,8 @@ done is in [docs/handoff.md](docs/handoff.md). How to run it is in [docs/guide.m
   alone; every icon-only control has a `title` and an `aria-label`. No onboarding tours, no themes
   beyond the two, no analytics.
 - **Bins give back.** Whatever a person can put in a bin, they can restore from it with one press,
-  to where it was. A new kind of bin comes with its Restore.
+  to where it was. A new kind of bin comes with its Restore. One exception, the owner's: the GitHub
+  extension's bin of comments marked Done, which a new comment empties.
 - **The root README belongs to the owner.** Agents never edit it.
 - **Node 24 on PATH:** `export PATH=/home/ash/.nvm/versions/node/v24.21.0/bin:$PATH`, then use
   pnpm (12.16.1) for everything.

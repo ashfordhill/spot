@@ -994,6 +994,12 @@ built yet) puts the comment away on that page; it is not a bin, and S36 did not 
 what is put away there have a way back too, with one press, or is marking a comment Done different
 from putting it away?
 
+Answered by the owner on 2026-12-05 (unit S37): "'done' on a comment can go in the trash for the
+GitHub Extension, no restoration though. And that's fine if a fresh comment on the chain puts it
+back into the list, that's expected behavior." Done puts a conversation in GitHub's own bin, which
+lists it and has no Restore; a new comment empties it from the bin. It is the one exception to
+"Bins give back", written so in AGENTS.md, docs/rules.md and docs/plan/design.md.
+
 ## 132. A restored Spot is "Received" when it came back (unit S36)
 
 `receivedAt` counts the `restored` event as it counts `sent`, `revised` and `passed`: a Spot
@@ -1033,6 +1039,10 @@ GitHub, and the conversation comes back when someone writes in it again. Nothing
 put away, so there is no Restore. Whether "Done" is a bin under the rule "bins give back" (131) is
 still the owner's to say; if it is, a list of what was put away with a Restore on each row is the
 next step.
+
+Answered by the owner on 2026-12-05 (unit S37; 131): it is a bin, and it does not give back. S37
+built the list (the bin's box "Done", newest first) without a Restore; the way back stays a new
+comment in the conversation.
 
 ## 137. Does `commenter:@me` find a pull request where I only wrote in a review thread? (unit S28)
 
@@ -1217,3 +1227,25 @@ their titles. The mock draws them so (design/mockup.html, screen 47); a differen
 - Not reached by hand in the review, though tests cover them: a lane of Out falling back to "All"
   when its person's last card leaves (S34's tests), a Dashboard icon starting and stopping without
   a reload, and Prompt metrics' line for a period with nothing in it.
+
+## 159. What a switched-off extension adds is known only while the desk runs (unit S37)
+
+Settings shows, for a switched-off extension, what it added the last time it was on (`wouldAdd`),
+dimmer still. The desk keeps that in its memory alone: after the desk starts again, an extension
+that is off says "Off" until it is switched on once. The desk does not start a switched-off
+extension to find out (the brief). Keeping the counts in `settings.json` beside `enabled` would
+remember them across restarts; nobody asked for it.
+
+## 160. The cloud keeps its stretch in a box of a fixed height (unit S37)
+
+"Your most used words" is now fitted to a box 260 px tall at 1440 × 900: the words shrink together
+until the oval (2.7 times as wide as tall, S35's) fits the height, so the cloud is about 520 px wide
+in a box of about 1120, with room at both sides. A wider stretch in a low box would keep the words
+larger; S35's oval was the owner's pick, so it is unchanged. A narrow window keeps 1.1 and the top
+18.
+
+## 161. GitHub's bin box covers the extension's page, not the menu (unit S37)
+
+The box "Done" and its shade are drawn by the extension's own page, inside its frame, so the menu
+stays clear and can be pressed while the box is open (Spot's own bins shade the whole window). The
+page cannot draw over the app's menu without the app's help; nobody chose otherwise.
