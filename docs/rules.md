@@ -80,24 +80,30 @@ and of Out shows its title and no line of text under it: not the Definition of D
 summary, not a reason, not "by hand", not the time worked, not the cost. All of that is one press
 away, in the Spot's box, on the run's screen or in the receipt. What a line used to say, something
 else says:
-- the state: the tile, and the lane or group it is in;
+- the state: the head of its column or lane (a band of the state's colour, S38) and the group it is
+  in; no row or card has a tile (S38);
 - why a run of mine needs action: one chip under the title, "Has a question", "Needs a
   permission", "Needs an artifact", "Stopped by you", "Wants changes" (its sender returned it) or
   "Failed";
-- what a Spot asks for, and what was handed back: the labelled chips ("Requested artifact:",
-  "Handed back:");
+- what a Spot asks for, and what was handed back: the labelled chips ("Needs:", S38; "Handed
+  back:");
 - the files a run made: chips with the files' names; pressing one opens the file;
 - work that waits for its sender's sign-off: the chip "Under review" with the sender's face;
-- a running run of mine: its tile and its clock.
+- a run of mine waiting for my look: the chip "Review" before its files (S38);
+- a Spot of mine whose run has started, on Out: the chip "In progress" (S38);
+- a running run of mine: the lane it is in and its clock.
 
-There are no badges on rows or cards: the tile says it. A card is one line: the tile, the title,
-and at the right the clock (only on a card in the Dashboard's Running), then the face. No name
-beside a face on a card: the name is the face's title and label. Chips sit on a second line under
-the title; a card with no chip is as tall as its title. A row of In's New keeps its right side:
-the face, the name, "via" and whom, the date.
+There are no badges on rows or cards: the head says it. A card is one line: the title, and at the
+right the clock (only on a card in the Dashboard's Running), then the face. No name beside a face
+on a card: the name is the face's title and label. Chips sit on a second line under the title; a
+card with no chip is as tall as its title. A row of In's New is two lines (S38): the title, and at
+the right the face and the name; then "Needs:" or "Handed back:" and the chips, and at the right,
+level with the chips' last line, the day and time it came ("12/05 16:10"), with "via" and whom
+before it on a Spot forwarded to me ("via Priya · 12/05 08:55"). No chevron at a row's end.
 
 **The way in faces.** A forwarded row (In) and a forwarded card (Out) show three faces in one line
-at the right, in the order the Spot went: the sender, a small plain arrow, the first receiver,
+at the right, in the order the Spot went: the sender, the arrow with the spot at its left (the
+Spot passed on, S38), the first receiver,
 the Forwarded mark (the spot going on: the dot is the Spot), the one who has it now. My own face
 stands for me. Passed on more than once, the faces are the sender, the first receiver and the one
 who has it now; the whole way in words is the title and label of the three together ("You sent it
@@ -130,8 +136,24 @@ itself:
 - In every view (Large, Thumbnails, List). Not on the Dashboard, not on In, not in the bin. No
   search, no choosing two people.
 
-**Tiles.** Every row and card starts with its state's tile, one icon for each state, named by its
-title (S32): the orange dot is the Spot, and what is drawn around it, or what it has become, says
+**Heads (S38).** Each column of In and each lane of the Dashboard and of Out has a band for its
+head, in its state's colour mixed 15% into --well, at least 56px tall: the state's icon (23px), its
+name in the title's type (16px), its count in a pill of the state's colour at 24%; on In's
+Forwarded and Sent back, their line at the right end in dim words ("You passed these on"). No dot.
+The states and their colours: New (In; the mint), Review (In, S39), Forwarded (In and Out), Sent
+back (In), Running, Needs action and Done (the Dashboard; Out's Done), Waiting (Out). Its icon is
+the drawing its tile had; New's is the dot with its sparkle; Running's ring turns, still for a
+person who asks for less motion. GitHub's two columns, "Comments" and "Review requests", are not a
+Spot's states: their heads stay plain, the name in the title's type at the same size, the count
+in a neutral pill. "In" has no number beside its title; the menu has it. A section that folds (In's
+groups in New; GitHub's groups) has its head darker than its rows (--section-head): the chevron,
+the state's small icon where it has one, the name in dim small capitals, the count; its rows on
+--panel. Pressing the head folds the group or opens it; In keeps what is folded in this browser.
+
+**Tiles.** Tile: on the run's screen's bar, and on a square in Thumbnails (a square has no words);
+nowhere else since S38: not on a row of In, not on a card of the Dashboard or of Out (the head says
+it), and a box's head and a bin's row had none. One icon for each state, named by its title
+(S32): the orange dot is the Spot, and what is drawn around it, or what it has become, says
 where it stands. Lines in the text's colour, 2 wide, round ends; the dot in the spot's colour;
 anything drawn on the dot in a dark ink, the same in both themes.
 - New: the spot coming into the tray.
@@ -155,7 +177,9 @@ same drawing, sized to it.
 **Times.** A card in the Dashboard's Running shows a clock that counts up from the run's last
 start, every second: a failed or stopped run told something starts again, and its clock with it;
 an answer, a permission or an artifact does not start it over (S25). No other card shows a time:
-not Out's (S31), not a done one. Rows of In's New always give their date.
+not Out's (S31), not a done one. Rows of In's New always give their date. A day and a time is
+written "12/05 16:10" (month/day, the 24-hour clock, S38), with the year where it is wanted
+("12/05/2026 16:10": the receipt, a title that holds it); "3 h ago" stays where it was.
 
 **Orders.** In's groups: oldest first. In's Forwarded and Sent back: newest first. Needs action:
 oldest first. Done: newest first, by when each ended. Running (Dashboard): latest started first.
@@ -166,10 +190,9 @@ Out's Waiting and Forwarded: newest sent first.
 ### Waiting (sent, not started)
 
 The receiver
-- In, New, "Sent to you" (the New tile); reached by a pass, "Forwarded to you" (the Forwarded
-  tile; the row says "via" and whom).
-- Under the title: "Requested artifact:" and its chips. At the right the sender's face and name,
-  and when it arrived.
+- In, New, "Sent to you"; reached by a pass, "Forwarded to you" (the row says "via" and whom).
+- Under the title: "Needs:" and its chips. At the right of the title the sender's face and name;
+  at the right of the chips when it arrived ("12/05 16:10").
 - Pressing opens the Spot's box.
 - Can: run it (the prompt can be edited first; agent, folder and permission on chips), ask my own
   agent about it, send it back with a reason, pass it on to someone else (a button, or by dragging
@@ -177,47 +200,47 @@ The receiver
   "Sent to").
 
 The sender
-- Out, Waiting. Tile: Awaiting (the hourglass). The receiver's face at the right. No chip, no time.
+- Out, Waiting (its head has the hourglass). The receiver's face at the right. No chip, no time.
 - Pressing opens the Spot, read-only.
 - Can: withdraw it ("Withdraw: moves it to the bin").
 
 ### Running
 
 The receiver
-- Dashboard, Running. Tile: Running. The clock counts from the last start; the sender's face.
+- Dashboard, Running. The clock counts from the last start; the sender's face.
 - Pressing opens the run.
 - Can: say something to the agent (heard while it works), stop it.
 
 The sender
-- Out, Waiting. Tile: Running, named "In progress". No clock.
+- Out, Waiting, with the chip "In progress". No clock.
 - Pressing opens the Spot, read-only. Can: nothing; wait.
 
 ### Stopped: a question, a permission, an artifact, stopped by me
 
 The receiver
 - Dashboard, Needs action.
-- Tile: Failed's, named "Stopped", whatever the kind of stop. The chip under the title says which:
-  "Has a question", "Needs a permission", "Needs an artifact", "Stopped by you". No clock.
+- The chip under the title says which stop it is: "Has a question", "Needs a permission", "Needs
+  an artifact", "Stopped by you". No clock. (The run's screen's tile is Failed's, named "Stopped".)
 - Pressing opens the run.
 - Can: answer in the field; allow or refuse the tool; give a link, a file or a line of text (an
   email's "Sent to") and "Accept", or "Check again"; stop it; say something to a stopped run, which
   starts it again where it was.
 
 The sender
-- Out, Waiting. Tile: "In progress". Nothing on the card says that it stopped, or why.
+- Out, Waiting, the chip "In progress". Nothing on the card says that it stopped, or why.
 - Pressing opens the Spot, read-only. Can: nothing; wait.
 
 ### Failed
 
 The receiver
 - Dashboard, Needs action. Never in Done.
-- Tile: Failed. The chip "Failed". No clock.
+- The chip "Failed". No clock.
 - Pressing opens the run.
 - Can: say something, which starts the same run again where it was; open the receipt and write
   the sender a line on it.
 
 The sender
-- Out, Waiting. Tile: "In progress". Nothing on the card says that it failed.
+- Out, Waiting, the chip "In progress". Nothing on the card says that it failed.
 - Pressing opens the Spot, read-only, with the summary and the receipt.
 - Can: nothing.
 
@@ -227,8 +250,8 @@ The receiver (S31)
 - When a run of mine, done by an agent, ends and hands back at least one file that holds, the Spot
   does not go on by itself: the run waits for my look (`needs-look`). Not for a run that hands back
   only a link, an email or an extension's kind, and not for a Spot finished by hand.
-- Dashboard, Needs action. Tile: Review. Under the title, a chip for each file the agent made, with
-  its name; pressing one opens the file. No clock.
+- Dashboard, Needs action. Under the title the chip "Review" (S38), then a chip for each file the
+  agent made, with its name, File's chip; pressing one opens the file. No clock.
 - Pressing the card opens the run: its head says "Look at what the agent made"; under the head,
   "The agent made:" and the files, "Kept under Artifacts."; two buttons: "Accept" (the main one)
   and "Ask for changes".
@@ -252,8 +275,8 @@ The receiver
 
 The sender
 - In, New, "To review". Not on Out.
-- Tile: Review. Under the title "Handed back:" and a chip for each artifact that holds (a file's
-  chip shows its name). At the right the person who did it, and when it came for review.
+- Under the title "Handed back:" and a chip for each artifact that holds (a file's chip shows its
+  name). At the right the person who did it; under them, when it came for review.
 - Pressing opens the review box: the Definition of Done, the prompt as run, the summary, every
   artifact (each opens) and the receipt.
 - Can: "Sign off" (it is done), or "Send back" with what should change.
@@ -272,32 +295,31 @@ The sender
 ### Done
 
 The receiver
-- Dashboard, Done. Tile: Done; the sender's face. No chip, no time.
+- Dashboard, Done; the sender's face. No chip, no time.
 - A run: pressing opens the run. Done by hand: pressing opens its small box.
 - Can: write the sender a line on the receipt.
 
 The sender
-- Out, Done. Tile: Done; the receiver's face.
+- Out, Done; the receiver's face.
 - Pressing opens the Spot, read-only: the summary, the artifacts, the receipt.
 
 ### Sent back
 
 The receiver (who sent it back)
-- In, "Sent back": the Sent back tile, the title, the face of the one I sent it back to. Newest
-  first.
+- In, "Sent back": the title, the face of the one I sent it back to. Newest first.
 - Pressing opens its small box, with my reason. Can: nothing more; it comes back to New if the
   sender sends it again, and the record goes.
 
 The sender
 - In, New, "Sent back to you". Not on Out.
-- Tile: Sent back. At the right the face and name of who sent it back, and when.
+- At the right the face and name of who sent it back; under them, when.
 - Pressing opens the box to revise it, the reason at its top.
 - Can: change it and send it again, or withdraw it: it goes to the bin.
 
 ### Passed on
 
-- The one who passed it: In, "Forwarded": the Forwarded tile, the title and the way in faces (who
-  sent it → me ⤳ the one I passed it to). No chip and no word of where it stands now. Pressing it
+- The one who passed it: In, "Forwarded": the title and the way in faces (who sent it → me ⤳ the
+  one I passed it to). No chip and no word of where it stands now. Pressing it
   opens my desk's record of it. The hub no longer lets them read the Spot. If it comes back to
   them, it is in their New again, and the record goes.
 - The new receiver: In, New, "Forwarded to you", with "via" and whom.
@@ -371,12 +393,18 @@ The orange spot means "this needs you", and the Spot itself where it moves.
   to, and its subject) are added the same way as an extension's: GitHub's "Pull request · open" and
   "Pull request · merged". Nothing else in Spot names a kind; the hub knows none.
 - One chip for each kind, the same everywhere: the kind's icon and its label ("File" with the
-  paperclip, "Link", "Email" with the envelope, GitHub's with the GitHub mark). Where a row or a box
-  lists the kinds a Spot asks for, the list is labelled "Requested artifact:"; where it lists what
-  came back, "Handed back:". A line of text handed back reads "<label> · <the field's words> <the
+  paperclip, "Link", "Email" with the envelope, GitHub's with the GitHub mark). Since S38 a kind
+  has its colour: its icon sits on a 12px square of the kind's hue, at one lightness and one
+  strength for every kind in a theme (OKLCH 0.80 and 0.12 in the dark, 0.50 and 0.13 in the
+  light), the icon in --on-kind; the chip itself stays neutral, 18px tall, its words 10.5px. Spot's
+  File is 262, Link 195, Email 75; GitHub's open pull request 150, merged 310. A kind that gives no
+  hue has its square in the dim words' colour; a kind this desk does not have keeps the puzzle and
+  no square. A file the agent made is File's chip. Where a row or a box lists the kinds a Spot asks
+  for, the list is labelled "Needs:" (S38), 16px under the text
+  above it; where it lists what came back, "Handed back:"; what an agent made, "Made:". A line of text handed back reads "<label> · <the field's words> <the
   text>" ("Email · sent to Dana"). No row or card shows an attachment mark.
-- The picker of the box for a new Spot (and of a Definition of Done I write) is labelled
-  "Requested artifact" and offers the sender's own desk's kinds in lines (S33): Spot's own (File,
+- The picker of the box for a new Spot (and of a Definition of Done I write) is labelled "Needs"
+  and offers the sender's own desk's kinds in lines (S33): Spot's own (File,
   Link, Email) alone on the first; under it a line for each installed extension that brings kinds,
   in the order the menu lists the extensions, starting with the extension's icon and name in the
   label's dim type (GitHub's line: its two pull requests); last, dim, on a line of its own, a kind
@@ -529,6 +557,18 @@ their face (S37): In, the Dashboard, Out and its row of faces, a Spot's box, a r
 the bins, pass it on, the people to send to, Artifacts, Prompt metrics, Tally. My name stays where
 it is mine to change (Settings' name field), on other people's desks, in what is written to the
 agent and to the hub, and as GitHub's own login on the GitHub page.
+
+## Faces (S38)
+
+A face is a person or a robot ninja (`avatar.kind`, "person" or "robot"; a face with no kind is a
+person, so every face kept before reads as it did). Settings' "You" has, under the face, two icon
+buttons, "A person" and "A robot ninja", the chosen one marked as the theme's is; the dice draws a
+new face of the chosen kind and keeps the colour, and a colour keeps the kind. The robot ninja is
+drawn from the seed as a person is: four eye colours, an antenna (none, one or two), the mask's
+tail at the right or the left, three shades of steel and three grilles, so that 24 seeds give
+faces told apart at 40px; it reads at 16px. Every face on every screen, on other desks and in the
+extensions (`spot.face`) is drawn by `avatarSvg`. A name beside a face on a row or a card is 12px
+at 500.
 
 ## The receipt
 

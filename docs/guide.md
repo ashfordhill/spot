@@ -125,15 +125,20 @@ Each Spot is in one place (units S26, S31): In holds what others sent you and wh
 it when you did not work on it yourself, the Dashboard your own work, Out what you asked of others.
 The pages' addresses stay `#/inbox` and `#/sent`.
 
-Every row and card shows its state's tile (one icon for each state; its name shows when the
-pointer rests on it), its title and no line of text under it (unit S31): what a line used to say,
-a chip says, or the tile, or the lane. Everything else is one press away.
+Every row and card shows its title and no line of text under it (unit S31): what a line used to
+say, a chip says, or the head of the column or lane it is in. Since unit S38 no row or card has a
+tile: each column's and lane's head is a band of its state's colour with the state's icon, its
+name and its count (New is mint, Review blue, Forwarded lilac, Sent back pink, Running aqua, Needs
+action red, Done green, Waiting yellow), and the icon is not repeated on every row. Everything else
+is one press away. The content is in Figtree; the menu, a screen's large title and a column's head
+in the title's type (Space Grotesk in the dark, the system's own in the light).
 
-Since unit S32 every state is drawn on the orange dot, the Spot itself, on one plain tile (the
-paper's colour, a thin line, no colour behind it): **New**, the dot coming into the tray;
-**Review**, the dot under a magnifying glass; **Sent back**, a round hook back with the dot at its
-tail; **Stopped** and **Failed**, one drawing, the big dot with an exclamation mark; **Awaiting**,
-the hourglass with the dot at the top; **Running** (and Out's "In progress"), a faint ring with the
+Since unit S32 every state is drawn on the orange dot, the Spot itself (on the heads; on a plain
+tile on the run's screen and in Thumbnails, the paper's colour, a thin line, no colour behind it):
+**New**, the dot coming into the tray (its head's, the dot with its sparkle); **Review**, the dot
+under a magnifying glass; **Sent back**, a round hook back with the dot at its tail; **Stopped**
+and **Failed**, one drawing, the big dot with an exclamation mark; **Awaiting**, the hourglass with
+the dot at the top; **Running** (and Out's "In progress"), a faint ring with the
 dot riding round it, once in 2.4 seconds (still, the dot at the top, if your system asks for less
 motion); **Done**, the big dot with a check; **Forwarded**, the hook going on. All eight are in
 `design/icons` (`spot-in`, `spot-review`, `spot-back`, `spot-failed`, `spot-awaiting`,
@@ -141,15 +146,17 @@ motion); **Done**, the big dot with a check; **Forwarded**, the hook going on. A
 
 - **In**: two columns side by side (one under the other on a narrow window: New, then Forwarded,
   then Sent back), beginning right under the bar.
-  - **New**, on the left: what waits for you, in groups, each under a small head with its icon,
-    name and count, oldest first, and only when it holds something; with nothing, "Nothing new."
-    Each row: the tile, the title, its chips under it, and at the right the person's face and
-    name ("via" and whom for a Spot passed to you) and the day and time in your own time ("Dec 3,
-    2:05 PM").
-    - *Sent to you*: the Spots sent straight to you, from others or from yourself, with
-      "Requested artifact:" and a chip for each kind it asks for. Pressing one opens it. A row can
-      be dragged onto a face to pass the Spot on (below).
-    - *Forwarded to you*: a Spot someone passed to you, the Forwarded tile; the same as above.
+  - **New**, on the left: what waits for you, in groups, oldest first, and only when it holds
+    something; with nothing, "Nothing new." Each group's head is darker than its rows: a chevron,
+    its icon, its name and its count; pressing it folds the group away or opens it again, and this
+    browser remembers which are folded. Each row is two lines: the title, and at the right the
+    person's face and name; then its chips, and at the right the day and time in your own time
+    ("12/03 14:05": month/day and the 24-hour clock), with "via" and whom before it for a Spot
+    passed to you ("via Priya · 12/05 08:55").
+    - *Sent to you*: the Spots sent straight to you, from others or from yourself, with "Needs:"
+      and a chip for each kind it asks for. Pressing one opens it. A row can be dragged onto a face
+      to pass the Spot on (below).
+    - *Forwarded to you*: a Spot someone passed to you; the same as above.
     - *Sent back to you*: a Spot you sent that came back. Pressing it opens it to be revised and
       sent again, the reason at the top.
     - *To review* (unit S22): work done on a Spot you sent with "Review before done", waiting for
@@ -157,7 +164,8 @@ motion); **Done**, the big dot with a check; **Forwarded**, the hook going on. A
       (below).
   - **Forwarded** and **Sent back**, on the right, one under the other, newest first: what came to
     you and you passed on, or sent back. A forwarded row shows the way in three faces: who sent
-    it, a small arrow, you, the spot-forward mark, the one you passed it to (the whole way in words
+    it, an arrow with the orange dot at its left, you, the spot-forward mark, the one you passed it
+    to (the whole way in words
     when the pointer rests on them); a sent-back row, the face of the one you sent it back to.
     Pressing one opens a small box that says what you did, when, to whom, and why; nothing can be
     done in it. Your desk keeps these records itself (the hub no longer lets you read a Spot you
@@ -165,16 +173,16 @@ motion); **Done**, the big dot with a check; **Forwarded**, the hook going on. A
     "Nothing sent back."
 
   In the menu, In has a count: an orange chip at the right of its name, how many things New holds
-  (on the icon's corner when the menu shows icons alone); the In icon's dot is a ring when New is
+  (on the icon's corner when the menu shows icons alone); the page's own title has no number beside
+  it (unit S38), only the bin; the In icon's dot is a ring when New is
   empty. Under Spot's items, after a thin line, come the extensions' items (below).
 - **Dashboard**: your own work, three lanes, always shown, each with its name and count at the
   head: **Running** (your running runs, with the clock), **Needs action** (your runs that stopped
   or failed, and those waiting for your own look at what your agent made, oldest first) and
-  **Done** (your own done work, newest first). In Needs action a stopped run and a failed one show
-  the same tile, the big dot with an exclamation mark, named "Stopped" or "Failed", and a chip
-  says why: "Has a question", "Needs a permission", "Needs an artifact", "Stopped by you", "Wants
-  changes" (its sender returned it) or "Failed". A run waiting for your look has the Review tile
-  and a chip for each file it made, with its name: press one to open the file. With nothing in it
+  **Done** (your own done work, newest first). In Needs action a chip under the title says why a
+  run stopped or failed: "Has a question", "Needs a permission", "Needs an artifact", "Stopped by
+  you", "Wants changes" (its sender returned it) or "Failed". A run waiting for your look has the
+  chip "Review", then a chip for each file it made, with its name: press one to open the file. With nothing in it
   the lane says "Nothing needs action." In Done, work waiting for its sender's sign-off has the
   chip "Under review" with the sender's face; signed off, the chip goes. A card opens the run; a
   Spot you did by hand opens its small box. The menu's Dashboard has a count, drawn as In's: how
@@ -183,9 +191,9 @@ motion); **Done**, the big dot with a check; **Forwarded**, the hook going on. A
   your system asks for less motion, it stays on the top-left box. A run whose Spot came back to
   your In, or was sent back, passed on or withdrawn, leaves the board.
 - **Out**: what you asked of others, three lanes: **Waiting** (its receiver has it and has not
-  finished: the hourglass while they have not started, the Running tile named "In progress" once
-  they have; nothing else of their work, no clock), **Forwarded** (its receiver passed it on: the
-  three faces, you, a small arrow, the first receiver, the spot-forward mark, the one who has it
+  finished: nothing but the title and their face while they have not started, the chip "In
+  progress" once they have; nothing else of their work, no clock), **Forwarded** (its receiver
+  passed it on: the three faces, you, the arrow with the orange dot, the first receiver, the spot-forward mark, the one who has it
   now; the whole way in words when the pointer rests on them) and **Done**. Work that came for your
   review and a Spot sent back to you are in In, not here; so is a Spot you passed on. On the bar,
   after the title, the bin (below); the view switch is at the right. Under each lane's head, when
@@ -232,8 +240,8 @@ for a new Spot over the screen you are on; nothing in the menu lights or changes
 box leaves you where you were. Before you join a hub it is there but cannot be pressed.
 
 The Dashboard and Out each have a view switch on the bar, and each keeps its own choice:
-**Large** (the default: the lanes side by side filling the window; a card is one line, the tile,
-the title, and at the right the clock, then the face, its name when the pointer rests on it; its
+**Large** (the default: the lanes side by side filling the window; a card is one line, the title,
+and at the right the clock, then the face, its name when the pointer rests on it; its
 chips on a second line under the title; no badges, no cost, no agent's name: the run's screen and
 the receipt say them), **Thumbnails** (a square with the state and the face for each; the title
 and the name show when the pointer rests on it) and **List** (one list, a row each, the columns in
@@ -295,9 +303,11 @@ and does not check it: wherever an artifact's state shows, it says "not checked"
 extension Spot ships, below) are "Pull request · open" and "Pull request · merged", with the GitHub
 mark, checked with `gh`. When The Definition of Done asks for kinds, each must hold; when it asks
 for none, any one will do. The agent is told so, and how to hand each back. The kinds show as
-chips, the same everywhere, after "Requested artifact:" where a Spot asks for them and "Handed
-back:" where they came back. The box for a new Spot offers your own desk's kinds under "Requested
-artifact", in lines (unit S33): Spot's own File, Link and Email alone on the first; under it a line
+chips, the same everywhere, after "Needs:" where a Spot asks for them and "Handed back:" where they
+came back. Each kind has its colour (unit S38): its icon sits on a small square of the kind's hue
+(File a blue, Link a teal, Email an amber, GitHub's open pull request a green and merged a purple),
+the chip itself neutral; every kind is as strong as every other, in both themes. The box for a new
+Spot offers your own desk's kinds under "Needs", in lines (unit S33): Spot's own File, Link and Email alone on the first; under it a line
 for each extension you installed that brings kinds, in the order the menu lists the extensions,
 starting with the extension's icon and name (GitHub's: its two pull requests); last, dim, a kind
 the Spot asks for already that your desk does not have. Press a chip to turn it on or off.
@@ -322,7 +332,7 @@ you gave is on the receipt, "Accepted by hand".
 
 **Your own look at what your agent made** (unit S31). When a run of yours ends and its agent
 handed back a file that holds, the Spot does not go on by itself: the run waits for you in the
-Dashboard's Needs action, with the Review tile and a chip for each file (press one to open it).
+Dashboard's Needs action, with the chip "Review" and a chip for each file (press one to open it).
 Not for a run that hands back only a link, an email or an extension's kind, and not for a Spot
 done by hand. Its screen says "Look at what the agent made" under the title, lists the files
 under the bar ("The agent made:", "Kept under Artifacts.") and has two buttons: **Accept** (the
@@ -395,10 +405,10 @@ on the receipt any more (unit S30). On a window narrower than
 copies the whole receipt as JSON (the check shows it was copied); another tool can fetch the same
 from `GET /api/tasks/<id>/receipt` on either desk (see [extensions.md](extensions.md)).
 
-**The outcome badge.** On receipts only (unit S31: rows and cards have none; their tile says it):
+**The outcome badge.** On receipts only (unit S31: rows and cards have none; their place says it):
 **Done** (mint) only when the Spot was actually done; **Under review** (sky) on work waiting for
 its sender's sign-off; **Sent back** (pink) and **Forwarded to** with the person's face and name
-(sky), each with its spot icon. The receipt's day and time read "Dec 3, 2026, 2:05 PM".
+(sky), each with its spot icon. The receipt's day and time read "12/03/2026 14:05".
 
 **Passing a Spot on.** A Spot in your In that someone else should do can be passed on instead
 of run or sent back: it stays the sender's, only who has it changes. Drag its card with the mouse:
@@ -459,7 +469,9 @@ to join another, start a desk with another `SPOT_HOME`.
 Once joined, Settings has six wells:
 
 - **You**: your face, your name (saved when you leave the field), seven colours for the circle
-  behind the face, and the dice, which draws a new face. Everyone sees the change at once.
+  behind the face, and the dice, which draws a new face. Under the face, two buttons, a person and a
+  robot, choose what your face is (unit S38): "A person" or "A robot ninja"; the dice then draws a new face of that
+  kind. Everyone sees the change at once.
 - **Theme**: the moon (Dark, the default) or the sun (Light); it changes at once and this browser
   keeps it (localStorage `spot.theme`), extension pages too.
 - **Hub**: the hub's address; the dot is mint while the desk reaches it, red while it does not.

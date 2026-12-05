@@ -57,9 +57,10 @@ typescript 7.0.2, @biomejs/biome 2.5.15, vitest 5.0.0, @playwright/test 1.63.0, 
 tsx 4.23.15, fastify 5.12.7, zod 4.5.4, react 19.2.8, react-dom 19.2.8, @types/react 19.2.18,
 @types/react-dom 19.2.7, vite 8.2.2, @vitejs/plugin-react 6.1.1, @testing-library/react 16.3.3,
 jsdom 29.1.1, zustand 5.0.15, and @tabler/icons-react 3.46.0. The dark theme's type (section 8)
-comes from @fontsource-variable/space-grotesk, @fontsource/ibm-plex-sans (weights 400, 500 and 600)
-and @fontsource-variable/jetbrains-mono, each 5.3.0 (S16b); the light theme uses the system sans and
-monospace font stacks. The database is
+comes from @fontsource-variable/space-grotesk and @fontsource-variable/jetbrains-mono, each 5.3.0
+(S16b), and since unit S38 (the owner's F4) the content's type in both themes from
+@fontsource-variable/figtree 5.3.0, which replaced @fontsource/ibm-plex-sans; the light theme's
+headings use the system sans and both themes' code the monospace stacks. The database is
 Node's built-in `node:sqlite` (`DatabaseSync`): no database package, no Docker.
 
 Tooling is copied in shape from `/home/ash/github/munkee` (read-only reference):
@@ -455,6 +456,7 @@ type ArtifactFile = { id: string; name: string;                  // S31: one row
   at: string };                                                   // when it was handed back
 type ArtifactKindInfo = { id: ProofKind; label: string;           // S27
   icon: string | null;                                            // an SVG's address, or null
+  hue: number | null;                                             // S38: its colour's hue, or null
   ask: ArtifactAsk; hint: string;                                 // what is handed back; the field's words
   from: string };                                                 // the extension's id, or "spot"
 ```
@@ -758,8 +760,9 @@ same in both, only the paint differs. `<html data-theme="dark">` or `"light"`:
   for "this needs you" (and, inside the two spot icons and every state's icon, the task itself;
   S21, S32) and nothing else; small pastel accents for state (the outcome badges, the chips, the
   faces' backgrounds; S32: no longer behind the state tiles); a heading typeface with some personality, Space Grotesk,
-  for headings only (screen names, task titles, lane names, box headings, at weight 600); a faint
-  dot grid on the page (1px dots, 24px apart). Everything else is plain: IBM Plex Sans for the rest,
+  for three things only since unit S38 (the menu, a screen's large title, a column's or lane's head,
+  at weight 600); a faint dot grid on the page (1px dots, 24px apart). Everything else is plain:
+  Figtree for the rest (S38; IBM Plex Sans before), a box's title and a row's title included,
   buttons included, JetBrains Mono for the log, the receipt's lines and code; panels and cards on
   `--panel`/`--card` and inset areas (the log, fields, the box's sections, the inbox's table body,
   the lanes) on `--well`, each with one 1px `--line-dim` line; no outline thicker than 1px, no hard
@@ -777,7 +780,8 @@ same in both, only the paint differs. `<html data-theme="dark">` or `"light"`:
   still shows. The keyboard's place: a 2px `--line` outline, 2px away. Colours change over 100ms;
   nothing bounces, lifts or drops.
 - *Light*: the redesigned workspace of 2026-12-03 as it was: a cool light workspace, white task
-  surfaces, slate text, an indigo accent, the navy sidebar described below and the system's type.
+  surfaces, slate text, an indigo accent, the navy sidebar described below, the system's type for
+  the three title places and Figtree for the rest (S38).
 
 `design/tokens.css` holds both sets of tokens (`:root` dark, `:root[data-theme="light"]` light) and
 the shared rules; `design/dark.css` paints what the dark theme draws differently (every rule under
@@ -872,40 +876,43 @@ all). One place for each task (S26, S31): `placesOf` in `places.ts` says where e
 group or list, or a board's lane), and a test of the demo's examples checks that none is in two
 places. The whole table is in [the rules](../rules.md).
 
-**In** (S31; "Inbox" from S1 to S30; the mock's screens 18, 19, 51 and 66). The bar: "In", the
-count of New (a small indigo-tinted pill), after it In's bin (S36, below), and "What others sent
-you.". Right under it, two columns side
-by side, "New" on the left (about three fifths of the width), "Forwarded" and "Sent back" one under
-the other on the right; where the screen is under 760px wide, one column: New, then Forwarded, then
-Sent back. Each column's head has its name and count (`--well`).
+**In** (S31; "Inbox" from S1 to S30; the mock's screens 18, 19, 51 and 66; S38's look, the mock's
+screens 78 and 79). The bar: "In", In's bin (S36, below) and "What others sent you."; no count
+beside the name (S38, the owner's "Don't have the counts next to the headers"). Right under it, two
+columns side by side, "New" on the left (about three fifths of the width), "Forwarded" and "Sent
+back" one under the other on the right; where the screen is under 760px wide, one column: New, then
+Forwarded, then Sent back. Each column's head is a band (S38, the owner's H3; `parts/Band.tsx`):
+the state's colour at 15% over `--well`, at least 56px tall, the state's icon at 23px, the name at
+16px in the title type, the count in a pill of the state's colour at 24%, no dot.
 
-- *New*: each group that holds anything starts with a small head line, its state's icon, its name
-  and its count; with nothing, "Nothing new.". A row: the state's tile, the title, its chips on a
-  line under it (no line of text), and at the right the person's face and name (and for a task
-  passed to me "via" and their names), over a day and time in the one form ("Dec 3, 2:05 PM",
-  S16), whose `title` says what the time is, and a chevron. In a column under 440px wide the person
-  and the time go under the title.
-  - Sent to you: the New tile; "Requested artifact:" and a chip for each kind it asks for; the
-    sender; "Received" (sent or sent again). Pressing it opens the task box.
-  - Forwarded to you: the Forwarded tile; the same, with "via"; "Received" when passed to me.
-  - Sent back to you: the Sent back tile; who sent it back; "Sent back", when. Pressing it opens
-    the task box to revise it.
-  - To review (S22): the Review tile; "Handed back:" and a chip for each artifact that holds (a
-    file's chip with its name); the person who did it; "Received", when it came for review.
-    Pressing it opens the review box.
-- *Forwarded*: the desk's records of tasks I passed on (`recordLists`), newest first: the Forwarded
-  tile, the title, and at the right the way in faces (below): who sent it, a small arrow, me, the
-  spot-forward mark, the one I passed it to; no chip, no word of where it stands. Pressing it opens
-  the record's small box. Empty: "Nothing forwarded."
-- *Sent back*: the records of tasks I sent back, newest first: the Sent back tile, the title, the
-  face of the one I sent it back to. Pressing it opens its small box, with my reason. Empty:
-  "Nothing sent back."
+- *New*: each group that holds anything is a section (S38, the owner's K1): its head on
+  `--section-head`, darker than the rows on `--panel`, holds a chevron, its state's icon, its name
+  in small caps and its count; pressing it folds the group away or opens it again, and the folded
+  ones are kept in that browser (`spot.in.folded`). With nothing, "Nothing new.". A row has no tile
+  (S38) and two lines: the title (400) and at the right the person's face and name; under it the
+  chips (no line of text) and at the right a day and time in the one form ("12/05 16:10", S38),
+  whose `title` says what the time is, with "via Priya · " before it on a Spot passed to me.
+  - Sent to you: "Needs:" (S38; "Requested artifact:" before) and a chip for each kind it asks
+    for; the sender; "Received" (sent or sent again). Pressing it opens the task box.
+  - Forwarded to you: the same, with "via"; "Received" when passed to me.
+  - Sent back to you: who sent it back; "Sent back", when. Pressing it opens the task box to
+    revise it.
+  - To review (S22): "Handed back:" and a chip for each artifact that holds (a file's chip with its
+    name); the person who did it; "Received", when it came for review. Pressing it opens the
+    review box.
+- *Forwarded*: the desk's records of tasks I passed on (`recordLists`), newest first: the title,
+  and at the right the way in faces (below): who sent it, the spot-to arrow, me, the spot-forward
+  mark, the one I passed it to; no chip, no word of where it stands. Pressing it opens the record's
+  small box. Empty: "Nothing forwarded."
+- *Sent back*: the records of tasks I sent back, newest first: the title, the face of the one I
+  sent it back to. Pressing it opens its small box, with my reason. Empty: "Nothing sent back."
 
 No row shows an attachment mark (S26), a line of text, or a badge (S31).
 
 **The way in faces** (S31; `WayFaces` in `parts/Lanes.tsx`, `sentWay` and `passedWay` in
 `places.ts`). Three tiny faces in one line at the right of a forwarded row (In) or card (Out), in
-the order the task went: the sender, a small plain arrow (`IconArrowRight`), the first receiver,
+the order the task went: the sender, the spot-to arrow (S38, the owner's "a little orange dot on
+the left side"; `design/icons/spot-to.svg`), the first receiver,
 the spot-forward mark (the dot is the task), the one who has it now. My own face stands for me.
 Passed on more than once, the three are the sender, the first receiver and the one who has it now.
 The whole way in words is the `title` and `aria-label` of the three together ("You sent it to Bob.
@@ -959,8 +966,9 @@ Pressing the shade or Escape closes the dialog. One component serves five uses:
 - Attachments: rounded squares with the file name under each. Pressing one opens it in a new tab. In
   compose and revise a dashed tile with a `+` adds files (a file picker; dropping files on the
   box works too) and each attachment tile has a small ✕.
-- The Definition of Done: the text, then "Requested artifact:" and a chip for each kind asked for
-  (S26). In compose and revise (and on a task of my own) the picker, labelled "Requested artifact",
+- The Definition of Done: the text, then, 16px under it, "Needs:" (S38; "Requested artifact:"
+  before) and a chip for each kind asked for (S26). In compose and revise (and on a task of my own)
+  the picker, labelled "Needs" (S38),
   has a toggle chip for each kind the sender's own desk has (S27, `GET /api/artifact-kinds`), in
   lines (S33, the mock's screen 63; `ArtifactPicker` and `pickLines` in `parts/Proofs.tsx`): the
   first holds Spot's own kinds alone, "File", "Link", "Email", in the desk's order; under it one
@@ -1039,7 +1047,7 @@ Large.
 
 - *Large*: equal-width lanes sit side by side, then wrap as space narrows. Cards remain in their
   lanes and long lists can scroll. A card is one line (S31, the owner's "just leave the titles"):
-  the state tile, the title, and at the right the clock (only on a card in the Dashboard's
+  the title (S38: no state tile; the lane's head says the state), and at the right the clock (only on a card in the Dashboard's
   Running), then the face (the person it is from on the Dashboard, the person it is with on Out;
   the way in faces on a forwarded card), with no name beside it: the name is the face's `title`
   and `aria-label`. Chips, when there are any, sit on a second line under the title: why a run of
@@ -1050,7 +1058,9 @@ Large.
   its lower right corner, no words; its `title` is "<title> · <name>" (S16).
 - *List*: one list as wide as the page area; each lane is its head and its rows (an empty one, its
   head and a dashed row saying "No Spots"). A row is a 48px strip with columns in line down the
-  whole list: the state tile (30px), the title, the chips, the clock and the face (S31).
+  whole list: the title, the chips, the clock and the face (S31; S38: no state tile).
+- S38 (the owner's R0): a card's title is in the content's type at 400, its chips 18px; only a
+  Thumbnails square keeps the state tile, since it has no words.
 
 **The time on a card** (S16; the clock since S21; S31). A card shows a time in one case only: in the
 Dashboard's Running, the clock, the minutes and seconds since the run started, counting each
@@ -1062,9 +1072,10 @@ moment the run stops running. One ticking source serves the whole screen (`parts
 interval while any clock shows). No other card shows a time (S31): not Out's, not a done one, not
 one done by hand. In's rows give a day and time, not a card's time.
 
-**The day and time** (S16), one form everywhere, in the viewer's own time: month, day, hour, minute
-and AM or PM, "Dec 3, 2:05 PM"; with the year where it is a record (the receipt, the box of a task
-I handled), "Dec 3, 2026, 2:05 PM" (`when` in `parts/ago.ts`).
+**The day and time** (S16; S38, the owner's "MM/DD hh:mm format"), one form everywhere, in the
+viewer's own time: month and day, then the hour and minute on the 24-hour clock, "12/05 16:10";
+with the year where it is a record (the receipt, the box of a task I handled, a bin row's `title`),
+"12/05/2026 16:10" (`when` in `parts/ago.ts`). Until S38 it was "Dec 3, 2:05 PM".
 
 No row or card has a second line of text (S31): not The Definition of Done, a summary, a reason,
 "by hand", the time worked or the cost. Pressing a card, square or row opens what a card opens,
@@ -1076,10 +1087,10 @@ are doing." and the view switch. Three lanes, always shown (`dashboardLanes`):
 - "Running": my running runs, the latest of each task, with the clock and the sender's face.
 - "Needs action": my runs that stopped (a question, a permission, an artifact, stopped by me,
   returned for changes), that failed, or that wait for my own look (below); oldest first. A stop
-  and a failure show the same tile, Failed's, its `title` and `aria-label` "Stopped" or "Failed";
-  the chip under the title says why: "Has a question", "Needs a permission", "Needs an artifact",
+  and a failure are told by the chip under the title (S38: no tile on the card; the lane's head
+  carries Failed's icon), which says why: "Has a question", "Needs a permission", "Needs an artifact",
   "Stopped by you", "Wants changes" (its sender returned it) or "Failed". A run waiting for my look
-  has the Review tile and a chip for each file it made, with the file's name (`IconPaperclip`);
+  has the chip "Review" (S38; the Review tile before), then a chip for each file it made, with the file's name (`IconPaperclip`);
   pressing a chip opens the file in a new tab, pressing elsewhere on the card the run. No clock.
   Empty: "Nothing needs action." The menu's Dashboard count is this lane's size.
 - "Done": my own done work and nothing else (S31): done runs and the tasks I did by hand, newest
@@ -1126,8 +1137,8 @@ Failed are the same big dot, told apart by the check and the mark; at the smalle
 screen 49). The task itself being moved: on a 24px grid, 2px round strokes, the spot a 5px filled
 circle in `--spot`, the hook in `currentColor`. Since S32 (the owner's bk-2 and fw-2) they are
 mirror images: spot-back an arrow to the left that turns round and down into a hook, the spot at
-its tail, lower left; spot-forward the same to the right, the spot lower right. They are the tile of sent-back and forwarded cards and rows, stand
-before the words in the receipt's Sent back and Forwarded badges, on the task box's send-back and
+its tail, lower left; spot-forward the same to the right, the spot lower right. They are the icon of In's Forwarded and Sent back heads and Out's Forwarded lane (the tile of
+sent-back and forwarded cards and rows until S38), stand before the words in the receipt's Sent back and Forwarded badges, on the task box's send-back and
 pass-on buttons, in the way in faces (S31), on In's Forwarded and Sent back heads, and beside "via".
 
 **A run.** As drawn: back, state tile, title, the clock while it runs (S21), folder chip, model
@@ -1248,14 +1259,14 @@ three lanes, always shown (`sentLanes`):
 
 - "Waiting", newest sent first: the other person has it and has not finished. Its tile says one
   thing about their work (`sentTile`; the owner: "that way it'll seem less like surveillance
-  software"): the hourglass (Awaiting) while they have not started it, the Running tile, named "In
-  progress", once they have, whatever their run does (running, stopped, failed, waiting for their
-  look, or the changes I asked for). No clock, no chip, no word of their run. At the right the face
+  software"): nothing while they have not started it (the lane's head has the hourglass), the chip
+  "In progress" once they have (S38; the Running tile before), whatever their run does (running,
+  stopped, failed, waiting for their look, or the changes I asked for). No clock, no chip, no word of their run. At the right the face
   of the person it is with.
 - "Forwarded", newest sent first: its receiver passed it on (`via` not empty), not finished. The
-  Forwarded tile, the title and the way in faces (me, the first receiver, the one who has it now),
+  title and the way in faces (me, the first receiver, the one who has it now),
   their words as the `title` and `aria-label`. No chip, no clock, no word of where it stands.
-- "Done", newest first by when each ended: the Done tile, the title, the face.
+- "Done", newest first by when each ended: the title, the face.
 
 **Out's rows of faces** (S34, the owner's way A, "faces alone"; the options board of
 `design/mock-2026-12-04/Options.tpl.html`, its `.strip`; the mock's screens 24, 64 and 65;
@@ -1310,7 +1321,7 @@ Signed off, a task is in "Done"; returned, in "Waiting". Pressing a card opens t
 withdrew goes to the bin: in no lane and on no other screen. Pressing the bin's button opens the
 pop-up "Withdrawn" (a box, the close button, Escape and the shade close it): a row for each task,
 newest first by when it was withdrawn, each its title, who it was sent to (the small face and the
-name) and when it was withdrawn ("Dec 4, 8:40 PM"; the `title` with the year). Pressing a row opens
+name) and when it was withdrawn ("12/04 20:40"; the `title` with the year). Pressing a row opens
 the task's box to read, as Out opens any task. Empty, it says "Nothing withdrawn." No emptying. A
 task of my own that I removed is not in it: it is in In's bin.
 
@@ -1329,10 +1340,9 @@ reached, the box says so on its slip (the desk's words, "The hub at <url> cannot
 a round quiet button at the right, the icon alone with the same words; restored, the box closes.
 
 **In's bin** (S36, the mock's screen 66; `removedOf` in `places.ts`). The same button as Out's, on
-In's bar after the title and the count; its `title` "The bin: 2 removed Spots". It holds the tasks
+In's bar after the title (S38: 28px, its icon 15px, 20px from the title, its count at its corner); its `title` "The bin: 2 removed Spots". It holds the tasks
 of my own that I removed ("Remove: moves it to the bin", asked once): in no group and on no other
-screen. Its box is "Removed": each task's title and when it was removed (the `title` "Removed Dec
-4, 4:05 PM, 2026"), newest first, no face; empty, "Nothing removed.". A row opens the task to read;
+screen. Its box is "Removed": each task's title and when it was removed (the `title` "Removed 12/04/2026 16:05"), newest first, no face; empty, "Nothing removed.". A row opens the task to read;
 Restore, "Restore: back to your In", puts it in New under "Sent to you".
 
 **Prompt metrics** (S35, the mock's screens 71 to 73; `metrics/Metrics.tsx` and `Words.tsx`,
@@ -1398,7 +1408,7 @@ the file's name after a small mark for its type (its extension in capitals in a 
 ("820 B", "14 KB", "1.4 MB"; nothing when not known); the task's title, pressing it opening the task
 as Spot opens it elsewhere (my run of it, my record of a task I did by hand, else the task's box);
 who made it, the tiny face and the name, with the agent's name when an agent made it ("Bob, with
-Claude Code"; mine "You, with Claude Code", S37); and when ("Dec 3, 2:05 PM"). Only files handed back: not links, emails, an
+Claude Code"; mine "You, with Claude Code", S37); and when ("12/03 14:05", S38). Only files handed back: not links, emails, an
 extension's kinds, or a task's attachments. No folders, search, sorting or deleting (the owner:
 "Can figure out organization later."). Empty: "No files yet. A file handed back as an artifact
 shows here." Under 640px the size and the head go, and the maker and the time go under the name.
@@ -1407,7 +1417,10 @@ shows here." Under 640px the size and the head go, and the maker and the time go
 filling the page area's width: in three columns from a page area of 1300px (You and Hub; Agent;
 Folders and Extensions), in two from 860px (You, Hub and Agent; Folders and Extensions); narrower,
 one column of 520px at most, centred (as is the Hub well alone, before joining):
-- *You*: the face (large), the name field, seven colour dots, a dice button that draws a new face.
+- *You*: the face (large), the name field, seven colour dots, a dice button that draws a new face
+  of the kind chosen; under the face (S38, the owner's N2) two choices, icons alone drawn as the
+  theme's chips, `IconUser` and `IconRobot`, their `title` and `aria-label` "A person" and "A robot
+  ninja", the one shown checked. The hub keeps the kind with the face.
 - *Theme* (S15): two choices, Dark (`IconMoon`) and Light (`IconSun`), drawn as the permission's
   chips; the one shown is checked. Once joined, it stands after You (You, Theme and Hub in the first
   column).
@@ -1452,6 +1465,15 @@ dark theme the circle has the `--line-dim` line (S16b), in the light the redesig
 A new person's seed is their name; their colour is picked from the seven by the same hash.
 `/spot-client.js`'s `spot.face(avatar)` is a plain-JS copy, kept the same by a test.
 
+*A robot ninja* (S38, the owner's N2: "a robot ninja instead", so that a face need not have a colour
+of skin). `Avatar` has `kind?: "person" | "robot"` (none is a person; the hub keeps it with the
+face, `PATCH /api/me` and join; any other kind is refused). For "robot", `avatarSvg` draws a steel
+head with a black ninja mask whose two tails fly to one side, two glowing eyes, a small grille for a
+mouth, and none, one or two antennas; the seed picks, in this order (`robotParts`), the eyes' glow
+(the spot's orange, aqua, mint, pink), the antenna, the side of the tails, one of three steels and
+the grille (round, half round, three slots). The seed "Ash" draws the owner's choice. The person's
+drawing is as it was, stroke for stroke.
+
 **Icons.** The rail's icons are one set of line icons for both themes, drawn in the text's colour:
 `design/icons/spot-in.svg` (In, S26: the spot coming in; its dot drawn as a hollow ring while
 New is empty), `dashboard.svg` (the stencil; S26: its top-left square in the spot's colour),
@@ -1485,7 +1507,7 @@ Restore (`restore`) are drawn for Spot and inlined from `design/icons/` (copied 
 | ask my agent; the agent's question in the log | `IconMessageQuestion` |
 | use this answer | `IconArrowBarToLeft` |
 | permission: ask, edits, full | `IconLock`, `IconPencil`, `IconBolt` |
-| artifact (S26; S27: each kind's own SVG, drawn in the words' colour, from the registry) | Spot's File, Link and Email: the shapes of `IconPaperclip`, `IconLink`, `IconMail`, served from `/extensions/spot/`; GitHub's mark from its folder |
+| artifact (S26; S27: each kind's own SVG, drawn in the words' colour, from the registry; S38: in `--on-kind` on a square of the kind's hue) | Spot's File, Link and Email: the shapes of `IconPaperclip`, `IconLink`, `IconMail`, served from `/extensions/spot/`; GitHub's mark from its folder |
 | check, allow; done by hand (S19); Accept, sign off (S22) | `IconCheck` |
 | attach a file as the artifact (S19); hand back a file instead (S22); a file's chip (S31) | `IconPaperclip` |
 | an artifact that held, did not (the receipt) | `IconCheck`, `IconX` |
@@ -1503,7 +1525,9 @@ Restore (`restore`) are drawn for Spot and inlined from `design/icons/` (copied 
 | theme: dark, light | `IconMoon`, `IconSun` |
 | an extension with no icon; a kind this desk does not have (S27) | `IconPuzzle` |
 | view: Large, Thumbnails, List | `IconLayoutGrid`, `IconGridDots`, `IconListDetails` |
-| the arrow in the way in faces (S31) | `IconArrowRight` |
+| the arrow in the way in faces (S31) | S38: spot-to (`design/icons/spot-to.svg`), the spot on its left and an arrow |
+| face: a person, a robot ninja (S38) | `IconUser`, `IconRobot` |
+| fold or unfold a group of In (S38) | `IconChevronDown` |
 
 ## 9. Extensions
 
@@ -1571,6 +1595,7 @@ type ArtifactKind = {                     // apps/desk/src/extensions/kinds.ts
   id: string;                             // its name inside the extension; the whole id is <ext>:<id>
   label: string;                          // the chip's words, 1..80 ("Pull request · merged")
   icon?: string;                          // an SVG of the extension, served as its other files
+  hue?: number;                           // S38: its colour as a hue, 0..360; Spot sets the rest
   ask: "link" | "file" | "text";          // what is handed back
   hint: string;                           // the words of its field by hand
   report: string;                         // one sentence for the run prompt
@@ -1580,6 +1605,12 @@ type ArtifactKind = {                     // apps/desk/src/extensions/kinds.ts
     => { holds: boolean; note?: string } | Promise<{ holds: boolean; note?: string }>;
 };
 ```
+
+A kind's colour (S38, the owner's C3): its icon is drawn in `--on-kind` on a 12px square, radius
+4px, of `oklch(0.80 0.12 <hue>)` in the dark and `oklch(0.50 0.13 <hue>)` in the light; the chip
+itself is neutral, 18px tall (26px in the picker, the chosen one with the accent's line). Spot's
+File is 262, Link 195, Email 75; GitHub's open pull request 150, merged 310. A kind with no hue has
+its square in the dim words' colour; a kind the desk does not have, no square (the puzzle piece).
 
 `register` returns a function that takes the kind away; the desk does so itself when the extension
 is switched off or removed. The same whole id twice is refused. The check runs in the desk when the
@@ -1654,7 +1685,7 @@ uses); the page talks to the extension's own routes alone and never learns a tok
   done"). It opens the box "Done" over the extension's page, drawn as `BinBox` with the page's own
   copy of its styles: a line for each conversation put away, newest done first, its mark (pull
   request or issue), its title, the repository and number (and a review thread's file), and when
-  it was done ("Done Dec 5, 11:42 AM" in its title); "Nothing done." when empty; a cross, Escape
+  it was done ("Done 12/05 11:42" in its title, S38's form); "Nothing done." when empty; a cross, Escape
   or the shade closes it. A line is read, not pressed, and has no Restore: the one bin in Spot
   that does not give back, by the owner's word (section 8). A conversation leaves it when someone
   writes in it again (it is then in the feed, new) or when it is older than the feed reaches (two
@@ -2847,3 +2878,52 @@ What was done (sections 6, 8 and 9 say the whole of it; docs/rules.md, `docs/ext
   both themes.
 - Not done: what an extension adds is not kept across a desk's restart (it says "Off" until it is
   on again); the cloud's stretch is unchanged (docs/follow-ups.md).
+
+### Figtree, heads as bands, rows without tiles, sections, kinds in colour, a robot ninja, 2026-12-05 (unit S38)
+
+The owner chose, on the board of `design/mock-2026-12-05` (its README holds the whole of it):
+
+> "F4, S0, T1, H3, R0, K1, C3, M2, A2 V1, N2"
+
+and after looking again (their words):
+
+> "I don't like that brown color"
+>
+> "a little too bold/thick"
+>
+> "a lot of color and icons going on"
+>
+> "Swap "Requested" for Needs [...] Change the timestamp to be MM/DD hh:mm format, maybe shrink it
+> a bit too. Don't have the counts next to the headers for In/Dashboard [...] the -> arrow should
+> have a little orange dot on the left side"
+
+S38 builds the look; S39 the menu (M2), the Create page, In's "Review" column and Artifacts' folders
+(A2). What was done (sections 3, 8 and 9 say the whole of it; `docs/rules.md`, `docs/guide.md` and
+`docs/extensions.md` too; the mock's screens 78 to 84):
+
+- F4, S0: the content's type is Figtree (`@fontsource-variable/figtree` 5.3.0) at 14px in both
+  themes; IBM Plex Sans is gone. Tabular figures stay.
+- T1: the title type only for the menu, a screen's large title and a column's or lane's head; a
+  box's title (600), a row's and a card's (400, the owner's B2), a slot's caption and every other
+  title in the content's type, with no letter spacing; a name beside a face 12px at 500.
+- H3: a column's or lane's head is a band in its state's colour (`--state-*`, a pair for each theme;
+  New mint, the owner's W2): the colour at 15% over `--well`, at least 56px, the state's icon 23px,
+  the name 16px, the count in a pill at 24%, no dot (`parts/Band.tsx`). GitHub's two heads are plain,
+  in the title type, with a neutral pill.
+- R0: no state tile on a row or a card (Thumbnails' squares keep it; so does a run's screen); the
+  Dashboard's look says "Review" in a chip before its files; Out's started Spot says "In progress"
+  in a chip. In's rows are two lines, the title and the person over the chips and the time.
+- K1: In's groups are sections, their head on `--section-head` (darker in the dark, a pale blue grey
+  in the light), the rows on `--panel`; a head folds its group, remembered in the browser.
+- C3: each kind's icon in `--on-kind` on a 12px square of its hue (`hue` on `ArtifactKind`; File
+  262, Link 195, Email 75, GitHub's open 150 and merged 310), the chips neutral and smaller (18px,
+  the owner's Z2; the picker's 26px); with no hue, a dim square; a kind the desk lacks, none.
+- "Needs:" for "Requested artifact:" everywhere a person reads (a test keeps it so), 16px under the
+  Definition of Done's text; the time "12/05 16:10", "12/05/2026 16:10" with the year (Spot's and
+  GitHub's pages); no count beside "In"; the way's first arrow is spot-to, the spot at its left.
+- The bins 28px with a 15px icon, their count at their corner, 20px from the title; GitHub's three
+  buttons 28px.
+- N2: a face may be a robot ninja (`Avatar.kind`), chosen in Settings' You ("A person", "A robot
+  ninja"); the dice draws one of the kind chosen; the hub keeps it; the demo's Ash is one.
+- Contrast: a test reads the tokens and checks every band's words and count (4.5:1), a section's
+  head (4.5:1 for words, 3:1 for its chevron) and a kind's icon on its square (3:1), in both themes.

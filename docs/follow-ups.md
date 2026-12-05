@@ -347,8 +347,10 @@ by hand if the drawing does.
 
 ## 45. The in-between weights in the dark (unit S16b)
 
-app.css asks for weights the system font draws (450, 550, 650). IBM Plex Sans is loaded at 400, 500
-and 600, so the browser takes the nearest: 450 draws at 500, 550 and 650 at 600. `design/dark.css`
+app.css asks for weights the system font draws (450, 550, 650). IBM Plex Sans was loaded at 400,
+500 and 600, so the browser took the nearest: 450 drew at 500, 550 and 650 at 600. Since unit S38
+the content is Figtree, a variable font (300 to 900), which draws each weight as asked in both
+themes, so 450 is 450: the rules below still set running text back to 400 in the dark. `design/dark.css`
 sets running text (second lines, the prompt, fields, the ask transcript) back to 400 and the rail's
 names to 500; names and labels at 550 (the person on a row, an extension's name, the facts) stay
 semibold. If they read heavy, a weight token for labels in app.css would settle it in both themes.
@@ -1249,3 +1251,30 @@ larger; S35's oval was the owner's pick, so it is unchanged. A narrow window kee
 The box "Done" and its shade are drawn by the extension's own page, inside its frame, so the menu
 stays clear and can be pressed while the box is open (Spot's own bins shade the whole window). The
 page cannot draw over the app's menu without the app's help; nobody chose otherwise.
+
+## 162. The mock's older screens keep their older heads (unit S38)
+
+S38 drew its look on new screens, 78 to 84 (In at 1440 and at 420, the Dashboard, Out, a Spot's
+box, the kinds' colours, Settings' You with the robot ninja). The older screens kept their words
+("Needs:", the times, no pill beside "In") and GitHub's screens follow S38 through their shared
+rules, but their heads, tiles and chips are as their unit drew them: they are the record of that
+unit. If the owner wants every screen redrawn, it is a pass over screens 18 to 77.
+
+## 163. A box's head and a bin's row had no tile to keep (unit S38)
+
+The brief said the state's tile stays "on the run screen's head, a box's head and a bin's row".
+The run's screen keeps it; a Spot's box and a bin's row never had one (S30, S36), so none was added
+("no extras"). Say so if one is wanted.
+
+## 164. The face's two choices stand under the face (unit S38)
+
+"A person" and "A robot ninja" are two icons alone (their `title` and `aria-label` the words), as
+the theme's chips, under the large face in Settings' You, the dice at the face's corner as before;
+the brief put them "beside the dice". Under the face reads as a choice of what the face is and
+leaves the name and the colours' line as they were. The mock's screen 84 draws it so.
+
+## 165. In's sections fold (unit S38)
+
+A section's head in In (Sent to you, Forwarded to you, ...) folds its rows away when pressed, kept
+in the browser (`spot.in.folded`), as the owner's K1 board did. A folded group still counts in
+New's band and the menu.

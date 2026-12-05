@@ -133,7 +133,8 @@ or through `/spot-client.js` (below). Tally's page links Spot's stylesheet and i
 ```
 
 `/spot-tokens.css` holds Spot's colours, shapes, type, `.sticker`, `.well` and `.press`, in both
-themes, with the dark theme's fonts (Space Grotesk, IBM Plex Sans). Spot has two themes, dark (the
+themes, with Spot's fonts (Space Grotesk for titles in the dark, Figtree for the content in both,
+since unit S38). Spot has two themes, dark (the
 default) and light, set by `data-theme` on `<html>` and read by the tokens: `var(--card)`,
 `var(--text)` and the rest are each theme's own. The page follows the person's choice: the screen
 puts the same `data-theme` on the page's `<html>` when it loads and whenever the theme changes, and
@@ -177,6 +178,7 @@ merged one:
       id: "pr-merged",
       label: "Pull request · merged",
       icon: "github.svg",
+      hue: 310,
       ask: "link",
       hint: "The pull request's address",
       report:
@@ -207,19 +209,24 @@ A kind is:
 | `id` | Lowercase letters, digits and dashes. Its whole id is `<extension id>:<id>` (`github:pr-merged`); Spot's own have no prefix. Registering the same whole id twice throws. |
 | `label` | The chip's words, 1 to 80 characters. A Spot carries the label of each kind it asks for, so a desk that does not have the kind can still say it. |
 | `icon` | Optional: an SVG of the extension, drawn in the chip in the text's colour. |
+| `hue` | Optional: the kind's colour, as a hue alone, a number from 0 to 360 (0 and 360, both allowed, are the same). Its icon is drawn on a small square of that hue. Anything else (a colour by name or by hex, NaN, -1, 361) throws. Spot's own: File 262, Link 195, Email 75; GitHub's: open 150, merged 310. |
 | `ask` | What is handed back: `"link"` (an http or https address), `"file"` (a file, uploaded to the hub) or `"text"` (one line, at most 500 characters). |
 | `hint` | The words in the field where a person gives it by hand. |
 | `report` | One sentence, on one line, for the run prompt: how an agent hands this kind back. |
 | `line` | Optional: the word the agent's line begins with, in capitals; the id in capitals when left out. Not `SPOT`, `SUMMARY`, `QUESTION` or `REASON`. |
 | `check` | Optional: `(given, context) => ({ holds, note? })`, or a promise of it. |
 
+A kind's colour is a hue alone because Spot sets the lightness and the strength, the same for every
+kind in a theme, so no kind is louder than another and every kind reads in both themes.
+
 How it is used:
 
 - The box for a new Spot offers the kinds of the sender's own desk in lines (unit S33): Spot's own
   alone on the first, then a line for each extension that brings kinds, in the order the menu lists
   the extensions, headed by the extension's icon and name. `GET /api/artifact-kinds` lists them, in
-  the order registered: `{ id, label, icon, ask, hint, from }`, `from` being the extension's id or
-  `"spot"`; a screen of its own groups them by `from` the same way.
+  the order registered: `{ id, label, icon, hue, ask, hint, from }`, `hue` null for a kind without
+  one, `from` being the extension's id or `"spot"`; a screen of its own groups them by `from` the
+  same way.
 - When a Spot asks for the kind, its run prompt has the `report` sentence, and the agent's report
   ends with a line `<line>: <value>` (`PR: https://github.com/acme/shop/pull/3`). A person gives
   one by hand in the field `ask` names, with `hint` as its words, when doing a Spot by hand or
@@ -255,6 +262,7 @@ checked" for it. Spot's own Email, registered the same way an extension's kind i
     id: "email",
     label: "Email",
     icon: "email.svg",
+    hue: 75,
     ask: "text",
     hint: "Sent to",
     report:
@@ -403,7 +411,7 @@ The desk serves a small module for an extension's page:
 | `spot.on(event, fn)` | `fn(data)` for each event of that name. A desk event (`task`, `run`, …) follows the desk's event stream; `<id>:<name>`, an event of the page's own extension, follows its own stream, `/extensions/<id>/events`. Another extension's name throws. Returns a function that stops it (a stream closes with its last listener). |
 | `spot.tokens` | The address of the tokens stylesheet, `/spot-tokens.css`. |
 | (on import) | Puts the person's theme on the page's `<html data-theme>` and follows a change (above). |
-| `spot.face(avatar)` | A person's face, drawn as the screens draw it (a flat portrait, head and shoulders): the inside of a 40×40 `<svg>`. Put it in an `<svg viewBox="0 0 40 40">` that fills a circle of `var(--<avatar.colour>)` with `overflow: hidden`: the circle cuts the shoulders. |
+| `spot.face(avatar)` | A person's face, drawn as the screens draw it (a flat portrait, head and shoulders; a robot ninja for `avatar.kind: "robot"`, unit S38): the inside of a 40×40 `<svg>`. Put it in an `<svg viewBox="0 0 40 40">` that fills a circle of `var(--<avatar.colour>)` with `overflow: hidden`: the circle cuts the shoulders. |
 
 Each request answers the desk's JSON (nothing for 204, a `Blob` for bytes) and throws an `Error`
 with the desk's message and `status` when the desk refuses.
@@ -554,6 +562,9 @@ Notes:
   once, and from what the desk last knew while the hub cannot be reached.
 - `POST /api/join`: `hubUrl` is `http://` or `https://`; a trailing slash is dropped. `avatar` may
   be left out: the hub draws a face from the name.
+- An avatar is `{ seed, colour, kind? }` (unit S38): `kind` is `"person"` or `"robot"` (a robot
+  ninja), and a face with none is a person. `POST /api/join` and `PATCH /api/me` keep it; any other
+  kind is refused (400) and the face is left as it was.
 - `PATCH /api/settings` takes any of `agent`, `model` (a name, or null for the agent's default),
   `permission` (`ask`, `edits`, `full`), `folders` and `extensions`. Any other key is refused (400).
   Each folder must be an absolute path to a folder that exists (400 otherwise); repeats are dropped.
@@ -826,8 +837,8 @@ was on while the desk has run, kept when it is switched off so it is known witho
 - `PATCH /api/extensions/:id` switches the one with that id on or off; 404 when there is none.
 - `DELETE /api/extensions/:id` removes it; 403 for one in `<SPOT_HOME>/extensions/`, 404 when
   there is none.
-- `GET /api/artifact-kinds` lists `ArtifactKindInfo`: `{ id, label, icon, ask, hint, from }`,
-  Spot's own first.
+- `GET /api/artifact-kinds` lists `ArtifactKindInfo`: `{ id, label, icon, hue, ask, hint, from }`,
+  `hue` a number from 0 to 360 or null (unit S38), Spot's own first.
 
 ### Events
 
@@ -895,6 +906,7 @@ extensions/github/
   view/github.css      the page's own rules, on top of the tokens
   view/safe.js         a comment made safe to show: an allow-list, built again node by node
   view/reply.js        an open conversation's foot: the field, @ and its list, Resolve, Send
+  view/clock.js        its times of day, as Spot's screens write them: 16:10, 12/05 16:10
   README.md            connecting, what each button does on GitHub, "Sign in with GitHub"
 ```
 

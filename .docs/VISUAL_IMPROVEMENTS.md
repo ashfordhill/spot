@@ -779,3 +779,25 @@ Sent with a passed task: Priya's face and the forward arrow, still in Waiting.
 ![Dark, 1100×700: Prompt metrics, thirty people](visual/2026-12-05-s37-metrics-thirty-1100.png)
 
 ![Light: Prompt metrics, thirty people](visual/2026-12-05-s37-metrics-thirty-light.png)
+
+![Dark: In](visual/2026-12-05-s38-in.png)
+
+![Light: In](visual/2026-12-05-s38-in-light.png)
+
+![Dark, 420×800: In](visual/2026-12-05-s38-in-420.png)
+
+![Dark: the Dashboard](visual/2026-12-05-s38-dashboard.png)
+
+![Light: the Dashboard](visual/2026-12-05-s38-dashboard-light.png)
+
+![Dark: Out](visual/2026-12-05-s38-out.png)
+
+![Dark: a Spot's box](visual/2026-12-05-s38-box.png)
+
+![Dark: a new Spot's box, File and a merged pull request chosen](visual/2026-12-05-s38-new-box-kinds.png)
+
+![Dark: GitHub](visual/2026-12-05-s38-github.png)
+
+![Dark: Settings, You as a robot ninja](visual/2026-12-05-s38-settings-you.png)
+
+![Dark: Prompt metrics](visual/2026-12-05-s38-metrics.png)
