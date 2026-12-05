@@ -102,6 +102,8 @@ export function activate(spot) {
     return Buffer.from([137, 80, 78, 71]);
   });
   spot.route("GET", "refuse", () => { throw Object.assign(new Error("No."), { statusCode: 418 }); });
+  spot.route("GET", "away", () => { throw Object.assign(new Error("Far off."), { statusCode: 502 }); });
+  spot.route("GET", "broken", () => { throw new Error("A secret inside."); });
 }
 export function deactivate() {
   writeFileSync(join(home, "deactivated"), "yes");
@@ -239,7 +241,7 @@ describe("loading", () => {
         icon: "/extensions/hello/icon.svg",
         view: "/extensions/hello/view/index.html",
         error: null,
-        adds: { kinds: 0, agents: 0, routes: 5 },
+        adds: { kinds: 0, agents: 0, routes: 7 },
         badge: 0,
       },
     ]);
@@ -260,6 +262,14 @@ describe("loading", () => {
     const refused = await desk.inject({ url: "/extensions/hello/api/refuse" });
     expect(refused.statusCode).toBe(418);
     expect(refused.json()).toEqual({ error: "No." });
+    // Its own status and words, a 5xx too (unit S29's review); an error without one says nothing more.
+    const away = await desk.inject({ url: "/extensions/hello/api/away" });
+    expect([away.statusCode, away.json()]).toEqual([502, { error: "Far off." }]);
+    const broken = await desk.inject({ url: "/extensions/hello/api/broken" });
+    expect([broken.statusCode, broken.json()]).toEqual([
+      500,
+      { error: "Something went wrong on the desk." },
+    ]);
     expect((await desk.inject({ url: "/extensions/hello/api/nowhere" })).statusCode).toBe(404);
     expect((await desk.inject({ url: "/extensions/other/api/hello/ash" })).statusCode).toBe(404);
 

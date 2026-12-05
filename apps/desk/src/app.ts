@@ -746,7 +746,18 @@ export async function buildDesk(options: DeskOptions): Promise<FastifyInstance> 
     const found = extensions.route(request.params.id, request.method, request.params["*"]);
     if (!found) throw new HttpError(404, "Not found.");
     (request as { params: unknown }).params = found.params;
-    const answer = await found.handler(request, reply);
+    let answer: unknown;
+    try {
+      answer = await found.handler(request, reply);
+    } catch (error) {
+      // An error with its own status answers with it and its words, a 5xx too (an extension's
+      // "did not answer" from a far service is 502); one without a status stays the desk's 500.
+      const status = (error as { statusCode?: unknown }).statusCode;
+      if (typeof status === "number" && status >= 400 && status < 600 && error instanceof Error) {
+        throw new HttpError(status, error.message);
+      }
+      throw error;
+    }
     if (reply.sent) return reply;
     if (answer === undefined) return reply.code(204).send();
     return answer;
