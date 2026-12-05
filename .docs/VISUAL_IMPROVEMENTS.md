@@ -739,3 +739,5 @@ Sent with a passed task: Priya's face and the forward arrow, still in Waiting.
 ![Light: Prompt metrics](visual/2026-12-05-s35-light.png)
 
 ![Dark, 420 wide: Prompt metrics](visual/2026-12-05-s35-420.png)
+
+![](visual/2026-12-05-owner-spot-box.png)
