@@ -19,7 +19,10 @@ decisions below are made; do not reopen them.
 The mock: design/mock-2026-12-04/Screens-with-restore.tpl.html (the two bins, `restore` in its
 script) and design/mock-2026-12-04/pictures/bin-on-out-with-restore.png and
 bin-on-in-with-restore.png. Look at them before you start. Where the mock and this brief
-differ, the brief holds.
+differ, the brief holds. One difference to know: the mock draws a bin's list in the page, under
+the bar; in the app it is the box that opens over the page (`BinBox` in
+apps/web/src/sent/Bin.tsx, S30) with its cross to close. Keep the app's box; take from the mock
+the row, its button and where a restored Spot goes.
 
 The owner's demo runs on ports 4500, 4510 and 4511 from another copy of the repository. Leave it.
 Use your own: pnpm demo --ports 4530,4531,4532 --home /tmp/spot-s36
@@ -49,6 +52,8 @@ unfinished work. Do not change, stage or commit either.
   and the app's icons), with a title and a label that say what it does: "Restore: sends it to
   Bob again", or "Restore: back to your In, to change and send again" for one that had been
   sent back to me.
+- A row today is one button, which opens the Spot. It becomes two side by side, never one
+  inside the other: the row's own press, and Restore.
 - One press restores; it asks nothing first (it can be withdrawn again). The row leaves the
   list, the box stays open, and the bin's count goes down. When the hub cannot be reached the
   button says so as the app's other actions do, and nothing moves.
