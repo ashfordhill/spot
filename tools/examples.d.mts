@@ -5,7 +5,7 @@ export type ExampleOptions = {
   hubUrl: string;
   /** The hub's invite code: Priya and Mo join with it. */
   invite: string;
-  /** Ash's desk's address, joined already. */
+  /** Ash's desk's address, joined already, with the Tally and GitHub extensions installed. */
   ash: string;
   /** Bob's desk's address, joined already. */
   bob: string;

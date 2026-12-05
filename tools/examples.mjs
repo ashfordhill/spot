@@ -6,6 +6,8 @@
  *   hubUrl, invite  the hub, and its invite code: Priya and Mo join it directly (no desk).
  *   ash, bob        the addresses of the two desks, joined already. Both have the scripted agent
  *                   (SPOT_SCRIPTED_AGENT=1) in its acted way; every example that runs, runs with it.
+ *                   Ash's has the GitHub and Tally extensions installed (tools/demo.mjs); Bob's has
+ *                   none, so the pull request Bob asks Ash for is drawn from the label it carries.
  *   work            a folder holding shop-web, billing and feed-service: the runs' folders.
  *   now             when the demo starts (default: now); the history is laid out before it.
  *
@@ -170,8 +172,16 @@ async function seedAll({ hubUrl, invite, work, desks, pace, times }) {
     );
 
   /** `from` sends `to` a task at `at`; it is waited for in the receiver's inbox. */
-  async function send(from, to, at, { title, done = "", proofs = [], prompt = "", ...more }) {
-    const body = { to: idOf(to), title, prompt, done: { text: done, proofs }, ...more };
+  async function send(
+    from,
+    to,
+    at,
+    { title, done = "", proofs = [], labels, prompt = "", ...more },
+  ) {
+    // A kind of artifact is carried with its label (unit S27): a desk without the kind, or a person
+    // with no desk, still draws its chip.
+    const text = { text: done, proofs, ...(labels ? { labels } : {}) };
+    const body = { to: idOf(to), title, prompt, done: text, ...more };
     const task = desks[from]
       ? await call(desks[from], "/api/tasks", { method: "POST", body, at })
       : await call(hubUrl, "/tasks", { method: "POST", body, token: direct[from].token, at });
@@ -573,7 +583,9 @@ async function seedAll({ hubUrl, invite, work, desks, pace, times }) {
   const sdk = await send("Mo", "Priya", d2(16, 50), {
     title: "Bump the payments SDK to 4.2 in billing",
     done: "billing builds on 4.2, its tests pass and the changelog has a line.",
-    proofs: ["pr-merged"],
+    // GitHub's (unit S27): Ash's desk has the extension; Mo, who has no desk, gives its label.
+    proofs: ["github:pr-merged"],
+    labels: { "github:pr-merged": "Pull request · merged" },
     prompt:
       "The payments SDK 4.2 is out and fixes the retry bug we keep hitting in billing. Bump it in billing, fix whatever the new version breaks, and add a line to the changelog.",
   });
@@ -621,7 +633,9 @@ async function seedAll({ hubUrl, invite, work, desks, pace, times }) {
   await send("Bob", "Ash", after(morning(0), MINUTE), {
     title: "Add a retry to the image upload",
     done: "A failed upload is retried up to three times with a growing wait, and the upload tests pass.",
-    proofs: ["pr-open"],
+    // Bob's desk has not installed GitHub (unit S27): the task carries the kind's label.
+    proofs: ["github:pr-open"],
+    labels: { "github:pr-open": "Pull request · open" },
     review: true,
     prompt:
       "Uploads to the image store in feed-service fail now and then with a 503, and the seller's photo is lost; this morning's log is attached. Retry a failed upload up to three times, waiting longer each time, and leave every other error as it is.",

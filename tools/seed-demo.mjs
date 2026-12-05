@@ -13,8 +13,10 @@
  * (twelve in all, one with a name of 24 characters). Three of them send Ash tasks through the hub
  * and move the tasks Ash sends them. Through Ash's desk it runs tasks into each run state (the
  * scripted agent's marks), asks Ash's agent about one, sends tasks that end in each status, saves
- * folders and adds the Tally plugin and one that fails to load. Among them: a title of 120
- * characters, a task with 20 attachments, a prompt of 300 lines and a run with 500 log lines.
+ * folders and adds an extension that fails to load (the demo installs Tally and GitHub on Ash's
+ * desk; the pull requests asked for here are GitHub's kinds, github:pr-open and github:pr-merged).
+ * Among them: a title of 120 characters, a task with 20 attachments, a prompt of 300 lines and a
+ * run with 500 log lines.
  * Bob's desk is left with nothing at all. The folders the runs use are made under --work (default:
  * a new temporary folder), in projects/.
  */
@@ -125,7 +127,17 @@ for (const name of fileNames) twenty.push((await upload(lady, name, `${name}\n`)
 
 // ── what is sent to Ash: the inbox, and the runs on the dashboard ───────────
 
-const done = (text, proofs = []) => ({ text, proofs });
+// GitHub's kinds are carried with their labels (unit S27), as a desk sends them.
+const LABELS = {
+  "github:pr-open": "Pull request · open",
+  "github:pr-merged": "Pull request · merged",
+};
+const done = (text, proofs = []) => {
+  const labels = Object.fromEntries(
+    proofs.filter((kind) => LABELS[kind]).map((kind) => [kind, LABELS[kind]]),
+  );
+  return { text, proofs, ...(Object.keys(labels).length > 0 ? { labels } : {}) };
+};
 const longPrompt = Array.from(
   { length: 300 },
   (_, i) => `${i + 1}. Check the limiter for route ${i + 1} and note what it answers.`,
@@ -148,19 +160,19 @@ async function sendToAsh(from, title, { prompt = "", proofs = [], fileIds = [], 
 await sendToAsh(lady, "Fix the flaky checkout test", {
   prompt:
     "The checkout test fails about one run in ten on CI. Find why and fix the test or the code, whichever is wrong.",
-  proofs: ["pr-open"],
+  proofs: ["github:pr-open"],
   fileIds: twenty,
 });
 const askAbout = await sendToAsh(keymaster, longTitle, {
   prompt: longPrompt,
-  proofs: ["pr-merged", "link"],
+  proofs: ["github:pr-merged", "link"],
 });
 await sendToAsh(bart, "Write the migration for orders", {
   prompt: "Add the status column to the orders table and back-fill it.",
   proofs: ["file"],
   text: "The migration runs up and down on a copy of production.",
 });
-await sendToAsh(lady, "Bump the SDK to 4.2", { proofs: ["pr-open"] });
+await sendToAsh(lady, "Bump the SDK to 4.2", { proofs: ["github:pr-open"] });
 
 // One question to Ash's agent about a waiting task, for the ask panel.
 await ash(`/api/tasks/${askAbout.id}/ask`, {
@@ -174,9 +186,16 @@ await until(
 );
 
 /** Sends Ash a task and runs it with the scripted agent; `mark` decides how its turn ends. */
-async function runOnAsh(from, title, mark, { proofs = ["pr-open"], where = feed, prompt } = {}) {
+async function runOnAsh(
+  from,
+  title,
+  mark,
+  { proofs = ["github:pr-open"], where = feed, prompt } = {},
+) {
   const task = await sendToAsh(from, title, {
-    prompt: prompt ?? `Do it carefully. ${mark}`.trim(),
+    // The scripted agent hands back the pull request the mark names.
+    prompt:
+      prompt ?? `Do it carefully. [pr: https://github.com/example/shop/pull/7] ${mark}`.trim(),
     proofs,
   });
   return ash(`/api/tasks/${task.id}/execute`, {
@@ -195,7 +214,7 @@ const reach = (run, wanted) =>
 const runs = {
   done: await runOnAsh(lady, "Rename the billing flags", "", {
     where: billing,
-    proofs: ["pr-open", "file"],
+    proofs: ["github:pr-open", "file"],
   }),
   doneLong: await runOnAsh(keymaster, longTitle, "", { where: shop }),
   input: await runOnAsh(lady, "Fix the coupon test as well", "[ask]", { where: shop }),
@@ -203,7 +222,7 @@ const runs = {
     where: billing,
   }),
   proof: await runOnAsh(keymaster, "Merge the docs for the export job", "", {
-    proofs: ["pr-merged", "link"],
+    proofs: ["github:pr-merged", "link"],
   }),
   failed: await runOnAsh(bart, "Make the search page twice as fast", "[fail]", {
     where: shop,
@@ -245,7 +264,7 @@ await until(
 
 // ── what Ash sends: Sent ────────────────────────────────────────────────────
 
-async function fromAsh(to, title, { prompt = "", proofs = ["pr-open"], fileIds = [] } = {}) {
+async function fromAsh(to, title, { prompt = "", proofs = ["github:pr-open"], fileIds = [] } = {}) {
   return ash("/api/tasks", {
     method: "POST",
     body: {
@@ -278,7 +297,16 @@ await hub(lady, `/tasks/${finished.id}/finish`, {
   body: {
     outcome: "done",
     summary: "Added GET /health next to /ready; it answers 200 with the version.",
-    proofs: [{ kind: "pr-open", value: "https://github.com/example/api/pull/12", ok: true }],
+    proofs: [
+      {
+        kind: "github:pr-open",
+        value: "https://github.com/example/api/pull/12",
+        ok: true,
+        ask: "link",
+        label: "Pull request · open",
+        checked: true,
+      },
+    ],
     costUsd: 0.42,
     model: "opus-5-5",
   },
@@ -320,20 +348,31 @@ await hub(keymaster, `/tasks/${back.id}/reject`, {
   body: { reason: "Which queue? We have two: the jobs queue and the mail queue." },
 });
 
-// ── plugins: Tally, and one that fails to load ──────────────────────────────
+// ── extensions: one that fails to load (Tally and GitHub the demo installed) ─
 
 const broken = join(work, "standup");
 mkdirSync(broken, { recursive: true });
 writeFileSync(
-  join(broken, "spot-plugin.json"),
-  JSON.stringify({ id: "standup", name: "Standup", version: "0.2.0", main: "main.js" }),
+  join(broken, "spot-extension.json"),
+  JSON.stringify({
+    id: "standup",
+    name: "Standup",
+    version: "0.2.0",
+    description: "A page with what each person did since yesterday.",
+    main: "main.js",
+  }),
 );
 writeFileSync(
   join(broken, "main.js"),
   'export function activate() { throw new Error("standup.json is missing."); }\n',
 );
-await ash("/api/plugins", { method: "POST", body: { path: join(root, "plugins", "tally") } });
-await ash("/api/plugins", { method: "POST", body: { path: broken } });
+const listed = await ash("/api/extensions");
+for (const id of ["tally", "github"]) {
+  if (!listed.some((one) => one.id === id && one.installed)) {
+    await ash("/api/extensions", { method: "POST", body: { id } });
+  }
+}
+await ash("/api/extensions", { method: "POST", body: { path: broken } });
 
 const after = await ash("/api/state");
 console.log(`Seeded: ${after.people.length} people; signals ${JSON.stringify(after.signals)}.`);

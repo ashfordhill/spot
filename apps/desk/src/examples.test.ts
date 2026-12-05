@@ -58,8 +58,6 @@ async function desk(name: string, port: number): Promise<void> {
     webDist: join(root, "no-screens"),
     hubRetryMs: 100,
     agents: [fakeAgent({ delayMs: 5, acted: true })],
-    // No example that runs asks for a pull request; a checker that would say so if one did.
-    proofs: { checkPullRequest: async () => "CLOSED" },
     seed: true,
   });
   desks.push(app);
@@ -70,6 +68,17 @@ async function desk(name: string, port: number): Promise<void> {
     payload: { hubUrl, invite: INVITE, name },
   });
   expect(joined.statusCode).toBe(200);
+  // As the demo has it (unit S27): Ash's desk has Tally and GitHub installed, Bob's none.
+  if (name === "Ash") {
+    for (const id of ["tally", "github"]) {
+      const installed = await app.inject({
+        method: "POST",
+        url: "/api/extensions",
+        payload: { id },
+      });
+      expect(installed.statusCode).toBe(200);
+    }
+  }
   const config = JSON.parse(readFileSync(join(root, name.toLowerCase(), "config.json"), "utf8"));
   tokens[name] = config.token;
 }
@@ -346,7 +355,14 @@ describe("the demo's examples on Ash's desk (units S23, S26)", () => {
     };
     // 1: twelve lines attached; 2: no prompt; 3: Mo's, passed on by Priya.
     const upload = task("Add a retry to the image upload");
-    expect(upload).toMatchObject({ review: true, done: { proofs: ["pr-open"] } });
+    // Bob's desk has no GitHub (unit S27): the kind is carried with its label.
+    expect(upload).toMatchObject({
+      review: true,
+      done: {
+        proofs: ["github:pr-open"],
+        labels: { "github:pr-open": "Pull request · open" },
+      },
+    });
     expect(upload.files.map((file) => file.name)).toEqual(["upload-errors.log"]);
     const log = await (await fetch(`${ashUrl}/api/files/${upload.files[0]?.id}`)).text();
     expect(log.trimEnd().split("\n")).toHaveLength(12);
@@ -424,9 +440,11 @@ describe("the demo's examples on Ash's desk (units S23, S26)", () => {
     expect(notesTask.result?.proofs.filter((proof) => proof.kind === "email")).toEqual([
       {
         kind: "email",
-        value: "Support team <support@shop.example.test>",
-        subject: "Release notes for 3.1",
+        value: "Support team <support@shop.example.test> | Release notes for 3.1",
         ok: true,
+        ask: "text",
+        label: "Email",
+        checked: false,
       },
     ]);
     // 16.

@@ -13,7 +13,9 @@
  * homes with no examples. Both desks always have the scripted agent (SPOT_SCRIPTED_AGENT=1), in its
  * acted way (SPOT_SCRIPTED_ACTING=1: a run's log, chat and receipt worth reading; unit S18), but
  * their own agent stays Claude Code: a task you run uses the real agent. --fake makes the scripted
- * agent each desk's agent (SPOT_FAKE_AGENT=1: pull requests are read from <home>/<desk>/fake-pr-state).
+ * agent each desk's agent (SPOT_FAKE_AGENT=1: the GitHub extension reads a pull request's state from
+ * <home>/<desk>/extension-data/github/fake-pr-state). The first desk, Ash's, has the Tally and GitHub
+ * extensions installed (unit S27), whatever the mode; the second, Bob's, has none.
  * It prints the two addresses, and Ctrl-C stops everything it started.
  */
 import { spawn, spawnSync } from "node:child_process";
@@ -175,6 +177,14 @@ try {
           ...(person.colour ? { avatar: { seed: person.name, colour: person.colour } } : {}),
         }),
       });
+    }
+    // Extensions are installed by choice (unit S27): Ash's desk has Tally and GitHub; Bob's none.
+    if (person === people[0]) {
+      const listed = await desk(person, "/api/extensions");
+      for (const id of ["tally", "github"]) {
+        if (listed.some((one) => one.id === id && one.installed)) continue;
+        await desk(person, "/api/extensions", { method: "POST", body: JSON.stringify({ id }) });
+      }
     }
     // The scripted agent only with --fake; a desk left on it by an earlier --fake goes back.
     const settings = await desk(person, "/api/settings");
