@@ -157,7 +157,7 @@ found it (section 6). The task is
 `done`, with `result` `{ summary, proofs: [the artifact, held], costUsd: null, model: null, usage:
 none, agent: "", startedAt = endedAt = now, note: "", inputs: [], inputsCut: false, byHand: true }`,
 `costUsd` null and the event `done` with text "". Its receipt says "Done by hand" in the place of the
-agent, model, time, turns and tokens.
+agent, model, time and tokens.
 
 **An artifact always** (unit S22). No task becomes done, or goes to review, without at least one
 artifact that holds, of any kind the desk has (S27: its registry, section 9): Spot's own link (an
@@ -184,8 +184,8 @@ a task in review: no pass, no withdraw, no send-back, no note. A task of my own 
 gives it.
 
 **The counts** (unit S19): *sent back*, the number of `rejected` events of the task; *returned*
-(S22), the number of its `returned` events; *follow-ups*, the inputs of the last run but `stop`.
-All three are in the receipt; a card shows "sent back ×2" and "returned ×2" from 2 on.
+(S22), the number of its `returned` events. Both are in the receipt; a card shows "sent back ×2"
+and "returned ×2" from 2 on. (S30: no *follow-ups*; the receipt lists the prompts instead.)
 
 **Inputs** (unit S17). An input is something the person gave the agent during a run; the agent's
 own words are not kept (they stay in the receiver's log), but for the question an answer answers.
@@ -217,13 +217,17 @@ type Receipt = {
              run: GivenPrompt | null };   // runPrompt, by the receiver, at the "started" event of the
                                           // run; null when done by hand (S19)
   inputs: Input[]; inputsCut: boolean;
-  agent: string; model: string | null; usage: Usage; costUsd: number | null;
+  agent: string; model: string | null; costUsd: number | null;
+  usage: { workMs: number; tokensIn: number | null; tokensOut: number | null }; // S30: no turns
   proofs: Proof[]; files: FileRef[];                                // files: the files handed back
   summary: string; note: string;
   byHand: boolean;                                                  // done by hand (S19)
-  sentBack: number; returned: number; followUps: number;            // the counts (S19; returned S22)
+  sentBack: number; returned: number;                               // the counts (S19; returned S22)
 };
 ```
+
+S30: a receipt has no `followUps` and its `usage` no `turns`; a receipt kept before, with them, is
+read without them (zod drops what it does not name). The run keeps its turns (`Run.usage`).
 
 A task passed on (unit S13) stays the sender's: only who it is with (`to`) changes, and the one
 who passed it is added to the end of `via`. What a run of the one who passed it left on the task
@@ -755,7 +759,14 @@ pages included, follow.
 full height of the window, with the Spot mark and name; the mark is the theme's own (the spot in the
 dark, the redesign's in the light). Inbox, Dashboard and Sent come first; then (S27), under a thin
 line that shows only while some extension has an item, an item for each extension that is on and has
-a page (its icon, or the puzzle piece, and its name). Settings sits at the bottom. The selected
+a page (its icon, or the puzzle piece, and its name). Settings sits at the bottom.
+
+**Send a task** (S30, the mock's screens 45 and 52) is the first thing in the menu, above Inbox,
+on every screen, with a little space under it: the orange spot, large, with a dark plus in it (a
+new spot is a new task; `design/icons/spot-new.svg`), then the words "Send a task". It is a button,
+not a screen: pressing it opens the new-task box over whatever screen is open, and no menu item
+changes. In the 60px icon layout it is the spot alone, with the `title` and `aria-label` "Send a
+task". It is not there before the desk has joined a hub. The selected
 screen has an indigo-tinted background. The three screens' icons (S26) are the spot coming in
 (Inbox: an arrow down into a tray, the spot above it), the stencil (Dashboard: four squares, the
 top-left one in the spot's colour) and the spot going out (Sent: an arrow up out of the tray, the
@@ -773,6 +784,12 @@ screen controls. Workspace headings are 30px (the title font). Inbox, Dashboard 
 have a short description beneath the heading. Controls sit at the right when there is room.
 The page inset is 32px and narrows to 14px in the compact layout. A run and an extension supply
 their own content above their pages.
+
+**Every page scrolls to its foot** (S30). The page area has no padding at its bottom: on every
+screen the part that scrolls runs down to the window's bottom edge, and the page's inset after the
+last row is inside the scroll (the Inbox's columns, the lanes of the Dashboard and Sent, which grow
+with their cards and scroll as one, Settings, a run's side and conversation, an extension's
+frame). Scrolled to its end, the last row is whole with the inset under it.
 
 **The todo set** (S21; its groups and columns S26). Everything that needs me, worked out by one
 rule (`todo` in `packages/core/src/todo.ts`) that the screens and the desk's `signals` share, in
@@ -796,7 +813,8 @@ all). One place for each task (S26): what is in the todo set is on no board; `pl
 examples checks that none is in two places.
 
 **Inbox.** The heading includes a small indigo-tinted count, the size of the todo set, with the
-description "Everything that needs you." Under the quick line, two tables side by side (S26, the
+description "Everything that needs you." Right under the bar (S30: no quick line; the tables'
+tops are as high as the lanes' on the Dashboard and Sent), two tables side by side (S26, the
 mock's screens 18, 19 and 51): "Requests" on the left, "Stopped or failed" on the right; when the
 page is under 640px wide, one under the other, Requests first. Each table's head has its name and
 count (`--well`); each group that holds anything starts with a small head line, its name and count
@@ -823,17 +841,10 @@ and a chevron. In a table under 440px wide the person and the time go under the 
 
 No row shows an attachment mark (S26).
 
-**The quick line** (S19, the mock's screen 45). Above the queue and always there, as wide as it, 12px
-over it (it does not scroll with the list): a field with the placeholder "A task for myself" and, at
-its right end, the plus (`IconPlus` on `--accent`, "Add a task for myself"). Enter or the plus adds
-a task for myself with only that title; the field empties and keeps the focus. Pasting several
-lines adds one at once: the first line that is not empty is its title, cut to 120 characters, the
-rest of that line goes to the top of the prompt, and the other lines are the prompt as pasted. A
-single line pasted goes into the field as in any field; a typed title longer than 120 characters is
-cut the same way. An empty line adds nothing. The new task shows at the bottom of the list, which
-scrolls to show it. A task the desk could not add comes back into the field, and why shows on the
-panel's slip. In the queue, From says "You" with my face for a task of my own; one with no
-Definition of Done yet cannot be picked up to pass it on.
+**A task for myself** (S19; S30). It is sent to "You" from "Send a task" in the menu. The quick
+line S19 put above the queue ("A task for myself", and what it did with a paste) is gone since S30:
+the new-task box already offers "You". In the queue, From says "You" with my face for a task of my
+own; one with no Definition of Done yet cannot be picked up to pass it on.
 
 **Passing a task on** (S13, the mock's screens 33 to 36). An inbox card can be picked up with the
 mouse (HTML drag and drop; the cursor stays the arrow) when anyone may get it: everyone on the hub
@@ -857,10 +868,10 @@ Pressing the shade or Escape closes the dialog. One component serves five uses:
 | Use | Opened from | Title, prompt, Definition of Done | Buttons |
 | --- | --- | --- | --- |
 | receive | an inbox card | title and Definition of Done read-only (a task of my own: The Definition of Done can be written, S19); prompt can be edited | red-tinted ✕ (send back; a task of my own: the bin, remove, S19), neutral spot-forward (pass it on, S13; the icon since S21), the chips, the neutral check (done by hand, S19), indigo ▶ (run) |
-| compose | "Send a task" on Sent's bar | the heading "Send a task" at the top left; all can be edited; a row of faces to choose who it is for, "You" first (S19) | indigo ▶ (send); it is dull and does nothing until there is a receiver, a title and a Definition of Done (not needed when the receiver is me, S19: its caption then says "optional for yourself") |
-| revise | a Sent back row in the Inbox (S26; a rejected card on Sent before) | all can be edited; the reason it came back is shown at the top on a red-edged slip | bin (withdraw) on the left, indigo ▶ (send again) |
+| compose | "Send a task" at the head of the menu (S30; on Sent's bar before) | the heading "Send a task" at the top left; all can be edited; a row of faces to choose who it is for, "You" first (S19) | indigo ▶ (send); it is dull and does nothing until there is a receiver, a title and a Definition of Done (not needed when the receiver is me, S19: its caption then says "optional for yourself") |
+| revise | a Sent back row in the Inbox (S26; a rejected card on Sent before) | all can be edited; the reason it came back is shown at the top on a red-edged slip | bin (withdraw, "Withdraw: moves it to the bin", S30) on the left, indigo ▶ (send again) |
 | review (S22, the mock's screen 50) | a Review row in the Inbox (S26) | read-only, as look: The Definition of Done, the prompt (and the prompt as run when it differs), the summary with the Receipt button beside its heading and under it every artifact, its chip (which opens it) and the link or the file's name | red-tinted ✕ "Send back" on the left, indigo check "Sign off" (the main button) on the right; Send back swaps in a slot "What should change?" and turns the check into a red spot-back "Send it back", dull until there are words; ✕, now "Keep it", puts the slot away |
-| look | any other card on Sent | read-only; shows `runPrompt` when it differs from the prompt; once the run has ended the summary (done: the agent's, with its artifacts' chips; failed: the reason it failed; else "No summary" in the dim colour) with the Receipt button beside its heading (S17) | none (withdraw while it is `waiting`) |
+| look | any other card on Sent | read-only; shows `runPrompt` when it differs from the prompt; once the run has ended the summary (done: the agent's, with its artifacts' chips; failed: the reason it failed; else "No summary" in the dim colour) with the Receipt button beside its heading (S17) | none (withdraw while it is `waiting`: the bin, "Withdraw: moves it to the bin", S30) |
 
 - Attachments: rounded squares with the file name under each. Pressing one opens it in a new tab. In
   compose and revise a dashed tile with a `+` adds files (a file picker; dropping files on the
@@ -876,10 +887,13 @@ Pressing the shade or Escape closes the dialog. One component serves five uses:
   puzzle piece and the title "From an extension this desk does not have". When the kind's prefix is
   an extension Spot ships, the row of chips ends with a quiet "Install <name>" (in the task box and
   on the run's screen); one press installs it and the chips are drawn as the extension's own.
-- Review before done (S22, the mock's screen 25): in compose and revise, under the chips, a switch
-  (`role="switch"`, `aria-label` "Review before done", its `title` saying on or off), off by
-  default, with "Review before done" beside it and under that the dim line "You sign off before it
-  counts as done."; its words turn it too. Not shown for a task to myself (and never sent so).
+- Review before done (S22; S30, the mock's screens 25 and 55): in compose and revise, at the foot
+  of the box, the last thing above the buttons, a switch (`role="switch"`, `aria-label` "Review
+  before done", its `title` saying on or off), off by default, with "Review before done" beside it
+  and under that the dim line "You sign off before it counts as done."; its words turn it too. For
+  a task to myself it stays where it is, off and dim, and cannot be turned on; its line reads "Not
+  for a task to yourself." (and the task is never sent so). Choosing "You" or anyone else moves no
+  field and keeps the box's height.
 - Returned (S22): a task I finished by hand and its sender returned is in my New again; its receive
   box shows "<sender's name> wants changes: <reason>" on a red-edged slip above The Definition of
   Done.
@@ -1031,8 +1045,13 @@ chip, cost chip (coin and dollars to two places; left out when the agent gives n
 button once the run has ended and it is its task's latest run (S17), the sender's face with the name
 beside it (S16; in review, S22: "In review by" before it, and the Awaiting tile in the state tile's
 place, S26), stop (while it can be stopped). The white log follows the bottom unless the person has
-scrolled up. The text uses plain agent lines, muted tool lines with a `›`, neutral user bubbles,
-tinted question panels, italic notes and red errors. In `needs-permission` a tinted panel lists what
+scrolled up. The text uses plain agent lines, muted tool lines with a `›`, neutral user bubbles
+(S30: in the agent's own face, size, weight and line height; the bubble stays), tinted question
+panels, italic notes and red errors. Scrolled up more than a third of its height from the end, a
+round down-arrow button, "Jump to the latest" (S30, the mock's screen 56), shows at the
+conversation's foot, above the field; at the end it goes. While the person reads higher up, new
+lines do not pull the view down, and the button carries a small `--accent` dot when something new
+came. In `needs-permission` a tinted panel lists what
 was refused with ✓ (allow) and ✕ (refuse) buttons. On the right, in a column as wide as the receipt
 (360px) where the window has room (290px at least; it scrolls when it holds more than fits): The
 Definition of Done with one row for each artifact (S26: its chip with its words, yellow while
@@ -1048,7 +1067,14 @@ the fields' place), each field only when the desk has a kind of that form, "Chec
 "Accept" (`IconCheck`, mint while it can be pressed), off until, counting what was just given (one
 of a link, a line of text and a file at most), at least one artifact holds; Enter in either field
 accepts too), then the prompt that was run, then the summary when done (the receipt is not drawn
-here since S17: the button in the head opens it). While the run is going nothing more shows: the
+here since S17: the button in the head opens it). Then (S30, the mock's screens 4 and 56) what I
+sent in this run after its first prompt (`laterPrompts`: my follow-ups, my answers, a sender's
+"wants changes" passed on): a list under the caption "Your prompts", nothing at all (not even the
+caption) before the first; each a small bubble set to the right, its first three lines at most and
+an ellipsis, then its time, the newest last. The list takes the room left in the column and scrolls
+itself, keeping the newest in view. Pressing one scrolls the conversation to that message and
+marks it with a thin `--accent` outline that fades. Where the column goes under the conversation
+(narrow windows) the list goes with the cards, at most 320px high. While the run is going nothing more shows: the
 chips at the top say its cost. The field at the bottom sends with the button or with Enter
 (Shift+Enter makes a new line); it is hidden on a `done` run. On a run returned for changes (S22) it
 starts holding the sender's reason, to be sent as it is or rewritten; any other question leaves it
@@ -1069,7 +1095,9 @@ by two spaces) and shows a check for a second, and the close button. Its body ha
 side when the box is at least 640px wide, otherwise one under the other:
 
 - *The numbers* (300px): the title, the day and time it ended, agent and model when given, the time
-  worked and from start to end, turns, token totals, the artifacts (each its icon and its words,
+  worked and from start to end, one line "Tokens" (S30: what the agent read and wrote added up; its
+  `title` "Everything the agent read and wrote: <in> read, <out> written."; "-" when the agent
+  reports neither; the JSON keeps both numbers), the artifacts (each its icon and its words,
   then a check or a cross; one nobody checked, an email, "not checked", in dim words, S26), the
   files handed back (each opens from its row), the cost and the outcome badge (Done; In review for
   work in review, S22; none for a stopped or failed run since S21; still, as it is opened, not
@@ -1079,14 +1107,15 @@ side when the box is at least 640px wide, otherwise one under the other:
   when there is something to show. A time under a second reads "<1 s"; a cost above zero that two
   places would show as "$0.00" reads "<$0.01", here, on the cards and on the run's cost chip (S14).
   Light lines part its blocks; its lines are in the mono font in the dark theme. After the token
-  lines, "Sent back", "Returned" (S22) and "Follow-ups" (S19), each a number (0 shows as 0). A task
-  done by hand (S19) has none of the agent's lines (agent, model, worked, start to end, turns,
-  tokens): "Done by hand" in their place, then what was done in the body font, then the counts; its
-  artifact is among the artifacts, held.
-- *What the agent was given* (its caption), in order of time. Each entry has a head line (the kind
-  in words, the person's small face (20px) and name, the day and time with the year) and then its
-  words in a well, kept as typed (line breaks kept, the mono font, scrolling inside the entry past
-  12 lines): "Prompt as sent" (the sender's prompt; "No prompt" in the dim colour when empty),
+  line, "Sent back" and "Returned" (S22), each a number (0 shows as 0); no "Turns" and no
+  "Follow-ups" since S30. A task done by hand (S19) has none of the agent's lines (agent, model,
+  worked, start to end, tokens): "Done by hand" in their place, then what was done in the body font,
+  then the counts; its artifact is among the artifacts, held.
+- *Prompts* (its caption; S30, "What the agent was given" before), in order of time. Each entry has
+  a head line (the kind in words, the person's small face (20px) and name, the day and time with the
+  year) and then its words in full in a well, kept as typed (line breaks kept, the mono font); one
+  longer than 12 lines shows its first lines and a small chevron, and a press opens it whole
+  (another closes it): "Prompt as sent" (the sender's prompt; "No prompt" in the dim colour when empty),
   "Prompt as run" (the receiver's; when it is the same text as the one sent the two are one entry,
   "Prompt, run as sent", with the sender and the time it was sent), "Said", "Answered" (the agent's
   question in the dim colour, then the answer), "Allowed" and "Refused" (what was asked for),
@@ -1118,8 +1147,10 @@ no badge: its tile and its lane say it. Thumbnails show none (the square's
 `aria-label` ends with its words).
 
 **Sent.** What I asked of others that does not need me now (S26). The heading is "Sent", with
-"What you asked of others.". To its right are the view switch and an indigo "Send a task" button
-with a plus icon. The button opens the task box to write a new task. My sent tasks, newest first,
+"What you asked of others.". Right after the title (S30), the bin: a quiet square button with
+`IconTrash` and, while it holds anything, a small quiet count; its `title` and `aria-label` "The
+bin: <n> withdrawn tasks". The view switch is at the right. ("Send a task" left this bar for the
+menu in S30.) My sent tasks, newest first,
 in three lanes, always shown (S26; `sentLanes`): "Waiting" (the other person has it and no agent
 works on it: not started; their run waits for them, was stopped or failed; or I returned it for
 changes: the Awaiting tile, or the Failed tile for a failure, and why on its second line, in their
@@ -1140,6 +1171,15 @@ sender's face:
 | running, `needs` null | Running | Running |
 | done | Done | Done |
 | in-review, rejected | none: the Inbox's Review, Sent back | Review, Sent back |
+| withdrawn | none: the bin (S30) | none |
+
+**The bin** (S30, the mock's screen 57; `binOf` in `places.ts`). A task I sent to someone else and
+withdrew goes to the bin: in no lane and on no other screen. Pressing the bin's button opens the
+pop-up "Withdrawn" (a box, the close button, Escape and the shade close it): a row for each task,
+newest first by when it was withdrawn, each its title, who it was sent to (the small face and the
+name) and when it was withdrawn ("Dec 4, 8:40 PM"; the `title` with the year). Pressing a row opens
+the task's box to read, as Sent opens any task. Empty, it says "Nothing withdrawn." No putting
+back, no emptying. A task of my own that I removed is not in it.
 
 **Settings.** The bar: "Settings". Under it the wells, each with a small title in the title font,
 filling the page area's width: in three columns from a page area of 1300px (You and Hub; Agent;
@@ -1200,7 +1240,9 @@ inlined from `design/icons/` (copied into the app). Every other icon comes from 
 | run, send | `IconPlayerPlayFilled` |
 | send back (confirm); a task sent back (S21) | spot-back (`design/icons/spot-back.svg`, S21) |
 | pass it on; a task passed on; via (S13, S21) | spot-forward (`design/icons/spot-forward.svg`, S21) |
-| withdraw; remove a task of my own (S19) | `IconTrash` |
+| withdraw; remove a task of my own (S19); the bin on Sent's bar (S30) | `IconTrash` |
+| Send a task, at the head of the menu (S30) | spot-new (`design/icons/spot-new.svg`): the spot, large, with a dark plus |
+| jump to the latest, in a run (S30) | `IconArrowDown` |
 | say | `IconArrowUp` |
 | stop; the Stopped tile (S26) | `IconPlayerStopFilled` |
 | back | `IconArrowLeft` |
@@ -1927,3 +1969,56 @@ What was done (sections 2 to 10, `docs/extensions.md` and `docs/rules.md` say th
   each example real code from Tally, GitHub or Spot's own kinds;
   `apps/desk/src/extensions/handbook.test.ts` reads each from the file it quotes and runs the
   agent's.
+
+### Pages to their foot, no quick line, my prompts beside a run, the receipt's numbers, a bin, 2026-12-04 (unit S30)
+
+The owner, on the evening of 2026-12-04, after using what S26 made (their words):
+
+> "Move the send a task to the left instead of the right side. [picture] I made a purple line
+> where the scrolled content tucks under. I don't want that at all. why not the full length of
+> the page? and also remove the A Task for myself option and instead we can scoot up the main
+> bit so its height matches the Dashboard and Sent topmost heights. "You" is already an option
+> when sending a task so that's redundant anyway. And move the 'Review before done' to the bottom
+> so that switching between You and others doesn't jump the menu boxes. In the chat menu for
+> viewing a task, change the font of our sent messages (the agent font is good as-is) and when
+> [picture] a user sents a prompt, it should start to record on the side. and when clicking an
+> old prompt on that side, it should jump to that prompt in the chat (and the chat should have
+> like a 'jump to bottom' as well when it's scrolled up to a point. And thenn. yeah those prompts
+> can be part of the read receipt that's sent back to the assigner. "Follow Ups" in the Read
+> Receipt doesn't make sense. Neither does Turns, so remove those. Not sure what 'tokens in,
+> tokens out' means. I guess I would care about total tokens spent and total tokens in..? [...]
+> "Withdraw" a sent task should send it to a garbage can, which can sit next the the Send a Task
+> button."
+
+A little later the same evening:
+
+> "I think the Send a Task can be done a little more clever - let it live above the Inbox menu
+> option on the left and try to use dot symbolism to 'Create'."
+
+The two pictures are `.docs/visual/2026-12-04-owner-inbox-scroll-line.png` and
+`.docs/visual/2026-12-04-owner-run-prompts-on-the-side.png`. The new state icons and the filter by
+teammate on Sent, asked for in the same message, are a later unit's.
+
+What was done (section 8 and `docs/rules.md` say the whole of it):
+
+- Every page scrolls to its foot: the page area has no bottom padding; the inset after the last row
+  is inside each scroller (the Inbox's columns, the lanes, which grow with their cards and scroll as
+  one, Settings, a run's side, its conversation, an extension's frame).
+- The Inbox's quick line ("A task for myself", and its paste) is gone; the columns' tops are the
+  lanes' tops on the Dashboard and Sent at 1440×900, 1100×700 and 420×800.
+- "Send a task" is the first thing in the menu on every screen: the spot with a dark plus
+  (`spot-new.svg`) and the words; it opens the new-task box over the screen and lights no item.
+- Sent's bar: the title, the bin after it, the view switch at the right; no Send a task.
+- The new-task box: "Review before done" at its foot, above the buttons; for "You" it stays, off,
+  dim, "Not for a task to yourself."; choosing You or anyone moves nothing.
+- A run: my messages in the agent's type, in their bubble; "Your prompts" beside the conversation
+  (under it when narrow), three lines each, newest last, pressing one finds it in the conversation
+  with a fading outline; "Jump to the latest" at the conversation's foot once scrolled up a third,
+  with a dot when something new came, and no pulling down while I read.
+- The receipt: "Prompts" (was "What the agent was given"), each in full, a long one opening with a
+  press; one "Tokens" line, their sum, with each in its title; no "Turns", no "Follow-ups" on any
+  screen or in the JSON (`Receipt.usage` is `{ workMs, tokensIn, tokensOut }`; an old receipt is
+  read without them).
+- The bin: a withdrawn task I sent is in no lane, only in the bin on Sent's bar ("Withdrawn",
+  newest first, each opening to read; "Nothing withdrawn." when empty); Withdraw's title is
+  "Withdraw: moves it to the bin".

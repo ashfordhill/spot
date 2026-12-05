@@ -602,7 +602,7 @@ Notes:
     "inputsCut": false,
     "agent": "Claude Code",
     "model": "claude-haiku-5-5",
-    "usage": { "workMs": 72000, "turns": 3, "tokensIn": 48210, "tokensOut": 2115 },
+    "usage": { "workMs": 72000, "tokensIn": 48210, "tokensOut": 2115 },
     "costUsd": 0.06,
     "proofs": [],
     "files": [],
@@ -610,8 +610,7 @@ Notes:
     "note": "Signed with the release key.",
     "byHand": false,
     "sentBack": 0,
-    "returned": 0,
-    "followUps": 3
+    "returned": 0
   }
   ```
 
@@ -621,8 +620,12 @@ Notes:
   the task was done by hand (unit S19). `inputs` are in order (below); `files` are the files handed
   back (`FileRef`); the rest is the result's. The counts (unit S19): `sentBack` is how many times
   the task was sent back (its `rejected` events), `returned` (unit S22) how many times its sender
-  returned the work for changes (its `returned` events), `followUps` the inputs of the last run but
-  `stop`.
+  returned the work for changes (its `returned` events). `usage` is the run's time worked and its
+  tokens, both numbers (the screens show one line, "Tokens", their sum). Since unit S30 a receipt
+  has no `followUps` and its `usage` no `turns` (a run's `usage` still has them): the prompts the
+  receiver sent after the first are the `inputs` of kind `message` and `answer`. The desk reads the
+  hub's answer through the schema, so a receipt from a hub of before, with them, comes without
+  them.
   `byHand` is the result's. The schema is `Receipt` in `packages/core/src/receipt.ts`.
 - `GET /api/folders`: `under` defaults to the home folder; a relative path is read from the home
   folder. `folders` holds names (not paths) of the folders inside it, sorted by name, without files

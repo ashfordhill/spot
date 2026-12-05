@@ -1,6 +1,6 @@
 # The rules
 
-What Spot does with a task, written from the code as it is after unit S27, for the owner to read
+What Spot does with a task, written from the code as it is after unit S30, for the owner to read
 and correct. "The receiver" is the person a task was sent to; "the sender" is the person who sent
 it. A task for myself has me as both.
 
@@ -18,7 +18,11 @@ One place for each task (S26): a task is on one screen at a time, in one group o
   "Sent back" in its title). The number beside "Inbox" is both columns together.
 - **Dashboard**: my work that does not need me now, three lanes: Running, In review, Done.
 - **Sent**: what I asked of others that does not need me now, three lanes: Waiting, Running,
-  Done.
+  Done. On its bar, after the title, the bin: what I sent and withdrew (S30).
+
+**Send a task** is the first thing in the menu, above Inbox, on every screen (S30): the orange
+spot with a dark plus, and the words. It opens the new-task box over the screen I am on and lights
+no menu item. Where the menu shows icons alone, it is the spot, titled "Send a task".
 
 There is no Todo lane: what needs me is in the Inbox, and only there. Only the latest run of a
 task is on a board. A run whose task has since moved on (sent back, passed on, back in my inbox,
@@ -61,7 +65,7 @@ The sender
 - Sent, Waiting.
 - Tile: Awaiting. Under the title: the Definition of Done. No badge, no time.
 - Pressing opens the task, read-only.
-- Can: withdraw it (the bin).
+- Can: withdraw it ("Withdraw: moves it to the bin").
 
 ### Running
 
@@ -166,7 +170,7 @@ The sender
 - Inbox, Requests, Sent back. Not on Sent.
 - Tile: Sent back. Under the title: the reason; "From" is who sent it back.
 - Pressing opens the box to revise it.
-- Can: change it and send it again, or withdraw it (the bin).
+- Can: change it and send it again, or withdraw it: it goes to the bin.
 
 ### Passed on
 
@@ -181,7 +185,17 @@ The sender
 
 ### Withdrawn
 
-- Gone from every screen, on both sides.
+The sender (S30)
+- In the bin, on Sent's bar after the title, and nowhere else: in no lane, on no other screen. The
+  bin's button carries a small quiet count while it holds anything; its title says "The bin: <n>
+  withdrawn tasks".
+- Pressing the bin opens "Withdrawn": each task's title, who it was sent to and when it was
+  withdrawn, newest first. Empty, it says "Nothing withdrawn."
+- Pressing a row opens the task, read-only. Can: nothing more; there is no putting back and no
+  emptying the bin.
+
+The receiver
+- Gone from every screen.
 
 ### A task for myself
 
@@ -250,15 +264,18 @@ The orange spot means "this needs you", and the task itself where it moves.
 
 ## Review before done
 
-- A switch in the new-task box, off by default: "You sign off before it counts as done". Not
-  shown for a task to myself.
+- A switch at the foot of the new-task box, the last thing above the buttons (S30), off by
+  default: "You sign off before it counts as done". For a task to myself it stays where it is, off
+  and dim, and cannot be turned on: "Not for a task to yourself." Choosing myself or anyone else
+  moves nothing in the box.
 - When such a task would be done, it is in review instead, with its result.
 - Only the sender moves it then: sign off (done) or send back with what should change (1 to
   2,000 characters). Nothing else can be done to it while in review.
 
 ## A task for myself
 
-- Written in the inbox's quick line, or sent to myself from the task box. "From" says "You".
+- Sent to "You" from "Send a task", at the head of the menu. The inbox's quick line ("A task for
+  myself", and pasting into the inbox) is gone (S30). "From" says "You".
 - It may wait with no Definition of Done; it needs one to be run or passed on, not to be done by
   hand.
 - It is never sent back: I remove it instead. It never goes to review. It is on no Sent board.
@@ -266,11 +283,18 @@ The orange spot means "this needs you", and the task itself where it moves.
 ## The receipt
 
 - It holds: the task (title, sender, receiver, who passed it, the Definition of Done); how it
-  ended; when it started and ended; the prompt as sent and as run; every input the receiver gave
-  the agent, in order and with its time (answers, messages, permissions, stops, artifacts given
-  by hand); the agent and model; how long it worked, its turns and tokens; the cost; the
-  artifacts and the files handed back; the summary; the receiver's line to the sender; how many
-  times it was sent back and returned.
+  ended; when it started and ended; the agent and model; how long it worked; its tokens; the cost;
+  the artifacts and the files handed back; the summary; the receiver's line to the sender; how
+  many times it was sent back and returned.
+- **Prompts** (S30): the prompt as sent and as run, then every prompt the receiver sent after it
+  (what they said, their answers, a sender's "wants changes" passed on) and every other input
+  (permissions, stops, artifacts given by hand), in order, each with its time and its words in
+  full. A long one shows its first lines and opens whole with a press.
+- **Tokens** (S30): one line, what the agent read and wrote added up; its title says "Everything
+  the agent read and wrote: <in> read, <out> written." The JSON keeps both numbers (`tokensIn`,
+  `tokensOut`).
+- No turns and no follow-ups (S30), on any screen or in the JSON. A receipt kept before, with
+  them, is read without them.
 - Who can read it: the sender and the person the task is with, once a run of it has ended or it
   was done by hand. Nobody else, not even someone who passed it on.
 - It opens from a run that has ended, and from the task's box on Sent.

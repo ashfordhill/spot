@@ -2471,3 +2471,64 @@ check` and no e2e by this session: a builder was working in the tree.
 - Still open, not asked again: "Send a Spot" on In too; emails checked by a copy to Spot; web
   search for builders; "Make it a Spot" from a GitHub comment; whether "One plain tile" (S32) is
   what the owner meant.
+
+## 2026-12-04 · S30: pages to their foot, no quick line, Send a task in the menu, my prompts beside a run, the receipt's numbers, the bin
+
+**What changed.**
+- Every page scrolls to its foot. The cause was `.main`'s bottom padding: every scroller ended an
+  inset above the window. `.main` has none now; each scroller holds the inset inside its scroll
+  (`.page.inbox .panel`, `.lanes`, Settings' `.page`, a run's `.side`, `.said-list` and `.thread`).
+  The lanes no longer scroll one by one: they grow with their cards and `.lanes` scrolls as one.
+- The Inbox's quick line is gone, with its paste (`quickTask` and the rest in `Inbox.tsx`). The
+  columns' tops equal the lanes' tops on the Dashboard and Sent at the three sizes.
+- "Send a task" heads the menu on every screen (`Rail.tsx`, `onSend`; the icon
+  `design/icons/spot-new.svg`, copied to `apps/web/src/icons/`): it opens the compose box over the
+  screen from `App.tsx` and changes no route. Not shown before joining. Sent's bar lost its button
+  and gained the bin after the title.
+- The new-task box: `ReviewSwitch` moved out of `DraftFields` to the foot of compose and revise;
+  for "You" it stays, disabled, off and dim, "Not for a task to yourself." (`NOT_FOR_ME`).
+  `RoundButton` takes an optional `title`; Withdraw's is "Withdraw: moves it to the bin".
+- A run: `.thread` holds the log, the slip and the field; my lines take the agent's type
+  (`font: inherit`); `SaidList` on the side (the log's `me` lines, newest last, three lines each,
+  "Your prompts" only once there is one); pressing one scrolls the log to its `data-seq` and adds
+  `lit` (a fading outline); `useBottom` now returns `away` and `fresh`, and the log shows "Jump to
+  the latest" with a dot when away more than a third of its height.
+- The receipt: "Prompts" (was "What the agent was given"), every entry in full, one longer than 12
+  lines (`LONG_LINES`, estimated at 48 characters a line) opens with a press; one "Tokens" line
+  (`tokensLine`); no Turns, Tokens in/out or Follow-ups. In `@spot/core`: `ReceiptUsage` (no
+  `turns`), `followUps` and `followUpCount` gone, `laterPrompts` added. `HubClient.receipt` parses
+  the hub's answer, so an old receipt with the two fields reads without them.
+- The bin: `binOf` and `withdrawnAt` in `places.ts` (and `placesOf` puts a withdrawn task I sent
+  at "The bin"); `sent/Bin.tsx` (`BinButton`, `BinBox`); Sent opens a row's box to read.
+- design/mockup.html: "Send a task" in all 41 menus, no quick lines, Sent's bars with the bin, the
+  page area to its foot, runs with `.thread`, receipts 41 and 42 with Prompts and Tokens, screen 25
+  with the switch at its foot; new screens 55 (the box to You), 56 (three prompts on the side and
+  the jump with its dot), 57 (the bin). dark.css lost `.quick` and `.send`.
+- Records: six pictures under 2026-12-04 in .docs/VISUAL_IMPROVEMENTS.md.
+
+**How it was checked.**
+- `pnpm check`: lint, types and 1084 unit tests pass (44 files). New tests in places, receipt,
+  hub-client, Rail, App (Send a task from every screen, routes and lit item unchanged), TaskBox
+  (the switch at the foot; You and Bob give the same layout), Run (the side list, the jump),
+  Sent (the bin), mine (no quick line), receipt, theme (`.me` has no type of its own; the clamp).
+- `pnpm test:e2e`: 59 passed. New: `foot.spec.ts` (Inbox, Dashboard and Sent in Large and List,
+  Settings, a run and Tally's page, each wheeled to its end by mouse in both themes at 1440×900,
+  1100×700 and 420×800; the columns' tops equal the lanes'), `side.spec.ts` (Send a task over
+  three screens, the You/Bob switch, the side list and jump on a scripted run, withdraw to the
+  bin).
+- `pnpm --filter @spot/web build` passes.
+- By mouse in my demo (`pnpm demo --fake --ports 4530,4531,4532 --home /tmp/spot-s30`): every
+  screen in both themes at the three sizes. Fixed from that look: the bin's rows used the large
+  face (now the inbox row's 24px one), and at 420 its close button wrapped under the title.
+
+**For the next person.**
+- A new screen must carry the page inset inside its own scroller: `.main` has no bottom padding.
+  `foot.spec.ts` checks each screen; add the new one there.
+- The store's `tasks` keeps withdrawn tasks (the bin reads them); `sent` still leaves them out.
+- foot.spec sends 36 tasks and withdraws what is left after: the e2e desks' bins hold them
+  afterwards. side.spec counts the bin before and after, so it does not mind.
+- theme.test forbids a font or line height on any `.me` rule but `font: inherit`.
+- I ran my demo with `--fake` so no real agent could start; the brief's command has no `--fake`.
+- No dependency was added. README.md and .docs/readme/ are the owner's and were not touched.
+- Left: docs/follow-ups.md 105 to 108. The new state icons and the filter by teammate are not
+  built (a later unit's).

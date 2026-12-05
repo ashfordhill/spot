@@ -775,3 +775,32 @@ pull request stays missing (Accept still takes the run as done once the Link hol
 finishes with the Link). The field's words are the pull request's ("The pull request's address"),
 so someone giving another link learns it became a Link only from the chip afterwards. The row
 could say which kind a link will be before it is given.
+
+## 105. The bin only grows (unit S30)
+
+A withdrawn task stays in the sender's bin for good: the brief asked for no putting back and no
+emptying, and the hub keeps every withdrawn task. Over months the bin's list could grow long; it
+shows all, newest first, scrolling inside its box. The owner may want a way to empty it, to put a
+task back (a withdrawn task cannot be sent again today: a new one has to be written), or a limit
+on how far back it reaches.
+
+## 106. "Your prompts" are read from the run's log (unit S30)
+
+The list beside a run is the log's `me` lines, one for each `say` (what I said, my answers, a
+sender's "wants changes" passed on); the receipt's "Prompts" are the run's `inputs` of kind
+`message` and `answer`. They are the same today, since every `say` writes both; a run's log is
+kept on the receiver's desk only, so a sender looking at the receipt sees the prompts there and
+nowhere else. If a later unit lets a prompt come into a run another way, both places must learn it.
+
+## 107. The jump's threshold is a third of the conversation's height (unit S30)
+
+"Jump to the latest" shows once the conversation is scrolled more than a third of its visible
+height from the end, and new lines stop pulling the view down at the same point (`useBottom` in
+`apps/web/src/parts/useBottom.ts`). Nearer the end than that, a new line still brings the view down
+and there is no button. The owner said "when it's scrolled up to a point"; the point was chosen,
+not asked.
+
+## 108. Not built in S30: the new state icons and the filter by teammate on Sent
+
+The owner asked for both in the same message as S30's changes, and is choosing each from options.
+They are a later unit's.

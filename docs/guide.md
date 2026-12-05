@@ -98,7 +98,9 @@ Where each state shows, from both sides, what lights the spot and what the recei
 [the rules on one page](rules.md) (unit S23).
 
 Each screen begins with a small bar across the page: its name, and its controls at the right.
-What is under the bar fills the window, at any size.
+What is under the bar fills the window, at any size, and the part that scrolls runs down to the
+window's bottom edge: scrolled to its end, its last row is whole, with the page's usual space after
+it (unit S30).
 
 Each task is in one place (unit S26): the Inbox holds what needs you, the Dashboard your work that
 does not need you now, Sent what you asked of others that does not need you now.
@@ -127,8 +129,8 @@ does not need you now, Sent what you asked of others that does not need you now.
     - *Failed*: your runs that failed, with the error. Pressing one opens the run: say something
       to start it again.
 
-  Above the columns, always there, the quick line: a task for yourself (below). In the menu, Inbox
-  alone of Spot's items has a count: an orange chip at the right of its name, how many things are
+  The columns begin right under the bar, as high as the lanes on the Dashboard and Sent. In the
+  menu, Inbox alone of Spot's items has a count: an orange chip at the right of its name, how many things are
   here (on the icon's corner when the menu shows icons alone); the Inbox icon's dot is a ring when
   it is empty. Under Spot's items, after a thin line, come the extensions' items (below).
 - **Dashboard**: your work, three lanes, always shown: Running (your running runs), In review (unit
@@ -141,11 +143,16 @@ does not need you now, Sent what you asked of others that does not need you now.
   on it: not started, or their run has a question, needs a permission or an artifact, was stopped
   or failed; the second line says why in their name, "Bob's run has a question", "Bob's run
   failed: …"), Running (their agent is working), Done (done only). Work that came for your review
-  and a task sent back to you are in your Inbox, not here. "Send a task" on the bar opens the box to
-  write one.
+  and a task sent back to you are in your Inbox, not here. On the bar, after the title, the bin
+  (below); the view switch is at the right.
 - **Settings**: three columns on a wide window (You, Theme and Hub; Agent; Folders and
   Extensions), two on a middling one (You, Theme, Hub and Agent; Folders and Extensions), one on a
   narrow one.
+
+**Send a task** is the first thing in the menu, above Inbox, on every screen (unit S30): the
+orange spot, large, with a dark plus, then the words (the spot alone, with its name when the
+pointer rests on it, where the menu shows icons alone). It opens the new-task box over the screen
+you are on; nothing in the menu lights or changes, and closing the box leaves you where you were.
 
 The Dashboard and Sent each have a view switch on the bar, and each keeps its own choice:
 **Large** (the default: the lanes side by side filling the window, each card with the person at
@@ -166,13 +173,18 @@ a send-back) and its badge. Pressing it opens a small box that says what you did
 whom, and why; nothing can be done in it. Your desk keeps this record itself (the hub no longer
 lets you read a task you passed on); it goes when the task comes back to your inbox.
 
-**A task for yourself.** Type it in the quick line at the top of the inbox ("A task for myself")
-and press Enter or the plus: it is added with that title, from "You", at the bottom of the list,
-which scrolls to it; the line empties and keeps the keyboard, so you can type the next one. Paste
-a message of several lines (from a chat) and it is added at once: the first line that is not
-empty is the title (past 120 characters, the rest of that line starts the prompt), the other lines
-the prompt. You can also choose "You", first among the faces, in "Send a task"; for yourself The
-Definition of Done may be left empty. A task of your own is in your inbox only, never on Sent.
+**The bin** (unit S30). A task you sent and then withdrew ("Withdraw: moves it to the bin", in its
+box on Sent or in the box of a task sent back to you) goes to the bin: in no lane and on no other
+screen. The bin is the button after Sent's title, with a small quiet count while it holds anything
+("The bin: 2 withdrawn tasks" when the pointer rests on it). Pressing it opens "Withdrawn": each
+task's title, who it was sent to and when you withdrew it, newest first; empty, it says "Nothing
+withdrawn." Pressing a row opens the task to read. A withdrawn task cannot be put back, and the
+bin is not emptied. The person it was sent to has no trace of it.
+
+**A task for yourself.** Press "Send a task" in the menu and choose "You", first among the faces;
+for yourself The Definition of Done may be left empty, and "Review before done" stays off and dim
+("Not for a task to yourself."). Choosing "You" or anyone else moves nothing in the box. (Unit
+S30 took away the inbox's quick line, "A task for myself", and pasting a message into the inbox.) A task of your own is in your inbox only, never on Sent.
 Opened, its Definition of Done is yours to write: while it is empty it is marked, and ▶ and the
 forward arrow stay off, since a task is run or passed on only with one. There is no send back:
 the bin removes it, after asking once ("Remove this task?"). Passed on, it is an ordinary task
@@ -222,7 +234,7 @@ not hold (a pull request not merged yet) can still be accepted once another arti
 you gave is on the receipt, "Accepted by hand".
 
 **Review before done** (unit S22). When you send a task to someone else, the switch "Review before
-done" under The Definition of Done (off at first; "You sign off before it counts as done.") makes
+done" at the foot of the box, the last thing above the buttons (unit S30; off at first; "You sign off before it counts as done.") makes
 the finished work come back to you before it counts. When their run ends with its artifacts (or
 they finish it by hand) it is in review: on their Dashboard in "In review", and in your Inbox under
 "Review" (not on Sent). Pressing it opens the review box: The
@@ -240,7 +252,18 @@ Pressing ▶ on a task in the inbox runs it. The run is on the Dashboard, in Run
 (when it needs you, was stopped or failed it is in the Inbox's right column instead, and the
 Inbox's count counts it) and opens at `#/run/<id>`: the log as it is written, what was
 refused (✓ allows, ✕ refuses), the artifacts (a link, "Sent to", the paperclip, check again, Accept), the field to say something
-to the agent (Enter sends, Shift+Enter makes a new line) and stop. Before running, the “Ask my agent”
+to the agent (Enter sends, Shift+Enter makes a new line) and stop. What you say is set in the
+agent's own type, in its bubble (unit S30).
+
+Beside the conversation (under it on a narrow window, where the cards go) a list of **what you
+sent in this run** (unit S30): your follow-ups, your answers and a sender's "wants changes" you
+passed on, not the first prompt; each a small bubble at the right, three lines at most, then its
+time, the newest last. Before the first there is nothing, not even a heading. The list takes the
+room left beside the cards and scrolls itself, keeping the newest in view. Pressing one scrolls
+the conversation to it and marks it with a thin outline that fades. Scrolled up more than a third
+of its height from the end, the conversation shows a round down arrow at its foot, above the
+field: "Jump to the latest". While you read higher up, new lines do not pull the view down, and the
+arrow carries a small dot when something new came; at the end the arrow goes. Before running, the “Ask my agent”
 button in the task box asks your own agent about the task, in the folder chosen; "use" puts an
 answer under the prompt. In the Inbox, a task sent back opens to be revised and sent again; one to
 review, the review box. On Sent, a task opens to look at it: the prompt as it was run, and once its run has ended the summary (for a failed
@@ -250,10 +273,10 @@ run, the reason it failed) with the Receipt button beside its heading.
 the top (folder, agent, cost), and in the box the sender opens from Sent, beside "Summary". It
 opens the receipt over the screen; its close button, Escape or a press on the shade closes it. Both
 people see the same one. On the left, the numbers: which agent and model did it, the time the agent
-worked (time spent waiting for you is not in it), the time from start to end, the turns, the tokens
-in and out, how many times the task was sent back, how many times its sender returned the work
-for changes ("Returned") and how many follow-ups the agent needed (what it was told after the
-prompt: messages, answers, permissions, a run accepted by hand; a stop is not one), each artifact
+worked (time spent waiting for you is not in it), the time from start to end, **Tokens** (unit
+S30: one number, what the agent read and wrote added up; resting the pointer on it says
+"Everything the agent read and wrote: <in> read, <out> written."), how many times the task was
+sent back, how many times its sender returned the work for changes ("Returned"), each artifact
 with a check or a cross (one nobody checked, an email, "not checked"), each file handed back
 (press it to open it), the cost and the outcome badge. A "-" is something the agent did not report
 (Codex gives no cost). A time under a second reads "<1 s"; a cost under half a cent (a short run of
@@ -261,12 +284,14 @@ a small model) reads "<$0.01". The person who ran it can write the sender one li
 the numbers ("A line for …", Enter or the arrow; the edit tile changes it); the sender reads it
 under "from …".
 
-On the right, **what the agent was given**, in order: the prompt as the sender sent it and the
+On the right, **Prompts** (unit S30; "What the agent was given" before), in order: the prompt as the sender sent it and the
 prompt as it was run (one entry, "Prompt, run as sent", when it was not changed), then everything
 the person running it gave the agent on the way: what they said ("Said"), their answers to its
 questions with the question above in grey ("Answered"), permissions allowed or refused, a run
 accepted by hand (with the link or file you gave), a stop. The agent's own words are not in it (they stay in the run's log). Each
-entry has who gave it and when; a long text scrolls inside its entry. On a window narrower than
+entry has who gave it and when, and its words in full; a long one shows its first lines and a
+small arrow, and a press opens it whole (another closes it). There are no turns and no follow-ups
+on the receipt any more (unit S30). On a window narrower than
 700px the receipt fills the window, the numbers above the rest. The button at the top right
 copies the whole receipt as JSON (the check shows it was copied); another tool can fetch the same
 from `GET /api/tasks/<id>/receipt` on either desk (see [extensions.md](extensions.md)).
@@ -686,7 +711,8 @@ until the turn ended or the run was stopped, added up (waiting for you is not co
 are the agent's own totals for the run: Claude Code's from the `modelUsage` of its `result` lines
 (input, cache written and cache read in; output out; its `usage` there is the last turn's alone),
 Codex's from the `usage` of `turn.completed` (already a running total), the scripted agent's 1200
-in and 300 out a turn. The hub is given all of it when the run ends, done, failed or stopped.
+in and 300 out a turn. The hub is given all of it when the run ends, done, failed or stopped. The
+receipt keeps the time and both token numbers, not the turns (unit S30).
 
 ### What you gave the agent
 
