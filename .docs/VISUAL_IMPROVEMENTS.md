@@ -741,3 +741,13 @@ Sent with a passed task: Priya's face and the forward arrow, still in Waiting.
 ![Dark, 420 wide: Prompt metrics](visual/2026-12-05-s35-420.png)
 
 ![](visual/2026-12-05-owner-spot-box.png)
+
+![Dark: GitHub, a reply being typed in a review thread, the mention list open](visual/2026-12-05-s29-reply-mention.png)
+
+![Light: GitHub, a reply being typed, the mention list open](visual/2026-12-05-s29-reply-mention-light.png)
+
+![Dark: GitHub, the thread after the reply](visual/2026-12-05-s29-after-reply.png)
+
+![Dark: GitHub, the feed after a thread is resolved](visual/2026-12-05-s29-after-resolve.png)
+
+![Dark: GitHub, a comment GitHub did not take: its reason, the words kept](visual/2026-12-05-s29-fix-github-away.png)

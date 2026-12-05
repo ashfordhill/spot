@@ -1,7 +1,7 @@
 # GitHub, in Spot
 
-The comments on GitHub that concern you, read inside Spot, and the reviews asked of you. Open
-GitHub from the menu (install it first in Settings, under Extensions).
+The comments on GitHub that concern you, read and answered inside Spot, and the reviews asked of
+you. Open GitHub from the menu (install it first in Settings, under Extensions).
 
 ## Connecting
 
@@ -60,6 +60,35 @@ its line and the last lines of its diff, then the comments, the earlier ones dim
 again; a thread resolved on GitHub goes by itself. **Review requests**: open pull requests that ask
 for your review.
 
+## Replying, resolving, mentioning
+
+An open conversation ends with a field and a row of buttons. What each does on GitHub, as you,
+only when you press it:
+
+- **Send** (or Ctrl+Enter) posts what you wrote, as you wrote it (GitHub's own markup; there is no
+  preview). In a review thread the field says "Reply in this thread": the words become a reply in
+  that thread (GitHub's `addPullRequestReviewThreadReply`). On a pull request's or an issue's own
+  comments it says "Comment on this pull request" (or "issue"): those comments have no threads, so
+  the words become a new comment on the pull request or issue (`addComment`). The comment GitHub
+  made shows at once and the item counts as read. If GitHub does not take it, the words stay in the
+  field and one line under it says GitHub's reason.
+- **@**, or typing `@`, opens a small list of the people who can be named in that repository
+  (`mentionableUsers`), narrowed as you type. Pick one with the mouse, or with the arrows and Enter:
+  it writes `@login`, and GitHub tells that person when the comment is posted. Escape closes the
+  list. If GitHub cannot be asked, the list does not open.
+- **Resolve** resolves the review thread on GitHub (`resolveReviewThread`) and it leaves the feed.
+  It shows only on a review thread GitHub lets you resolve: only a review thread can be resolved.
+- **Done** (the check in the item's row) changes nothing on GitHub: it puts the item away here
+  until someone writes in it again.
+
+Where GitHub takes no reply (a locked conversation, or a thread you may not reply in), the field
+and its buttons are off and one dim line says why, for instance "Locked on GitHub as resolved: it
+takes no new comments."
+
+The token needs the `repo` scope to write (the CLI's sign-in and the device sign-in have it). In the
+demo the made-up GitHub takes the same three writes and keeps a record of them in
+`<SPOT_HOME>/extension-data/github/made-up-sent.json`; nothing goes to github.com.
+
 The gear opens the settings: **Repositories** ("All I can see", or "Only these", ticked from your
 repositories, newest pushed first) and **Show comments by bots** (off at first).
 
@@ -68,7 +97,9 @@ repositories, newest pushed first) and **Show comments by bots** (off at first).
 Every minute while Spot runs, at once when the page opens, and on Refresh, it asks GitHub's GraphQL
 API: four searches (`author:@me`, `commenter:@me`, `mentions:@me`, each since its last look, and
 `is:open is:pr review-requested:@me`), then the comments of what changed, ten at a time. What it
-learnt is kept, so the page fills at once.
+learnt is kept, so the page fills at once. It writes to GitHub only when you press Send or
+Resolve, one call for each press; the list of people to mention is asked as you type, a moment
+after the last key.
 
 Its limits: two weeks back; 50 conversations in a group; 50 review requests; the last 30 comments
 of a conversation, the last 30 reviews and review threads of a pull request; 300 repositories in

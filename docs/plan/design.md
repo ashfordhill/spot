@@ -1561,7 +1561,7 @@ offers "Install <name>" when the kind's prefix is an extension Spot ships (secti
   `task`, `run` and `state`, sets its item's count (every Spot sent to me) and sends the rows to its
   page as `tally:totals`.
 - GitHub (`extensions/github`): a page, the comments on GitHub that concern me read inside Spot
-  (S28, below; replying and resolving are S29); and `github:pr-open` ("Pull request · open") and
+  and answered there (S28 and S29, below); and `github:pr-open` ("Pull request · open") and
   `github:pr-merged` ("Pull request · merged"), with the GitHub mark, handed back on
   `PR: <address>`, checked with
   `gh pr view <address> --json state` (9 s, under the desk's 10). Open holds when it is open or
@@ -1609,7 +1609,27 @@ uses); the page talks to the extension's own routes alone and never learns a tok
   on GitHub goes by itself. The count on its item is the new items; review requests are not
   counted. Empty: "No comments for you in the last two weeks."; GitHub away: "GitHub did not
   answer. Trying again in a minute."; its limit: "GitHub's limit is reached. Trying again at …".
-  The foot of an open conversation is left free (S29's reply).
+- Answering in place (S29). An open conversation ends with a field and a row: "@" (a square
+  button: "Mention someone"), one dim line of where the words go, "Resolve" where it may be, and
+  "Send" (the accent; Ctrl+Enter; off while the field is empty). The field's placeholder says what
+  Send does: "Reply in this thread" (a review thread: `addPullRequestReviewThreadReply`), or
+  "Comment on this pull request" / "Comment on this issue" (their own comments have no threads:
+  `addComment`, a new comment, and the dim line says so: only a review thread can be resolved).
+  Sent as written, GitHub's markup, no preview; while it goes the field and its buttons are off;
+  the comment GitHub made is in the conversation at once, the field empties and the item counts
+  as read; refused, the words stay and one line under the row says GitHub's reason. "Resolve" (a
+  circle with a check; title "Resolves the thread on GitHub") shows only on a review thread GitHub
+  says I may resolve (`viewerCanResolve`): `resolveReviewThread`, and the thread leaves the feed.
+  Done stays the check in the row: put away here, nothing on GitHub. Typing @ (or pressing "@")
+  opens, under the caret and over the page, up to eight people who can be named in the repository
+  (`mentionableUsers`, me left out), each with the picture, the login and the name, narrowed as I
+  type and asked a quarter of a second after the last key; the arrows and Enter (or Tab) or the
+  mouse pick one and write `@login `; Escape closes it; when GitHub cannot be asked, nothing opens.
+  A locked conversation (`locked`, `activeLockReason`) or a thread GitHub takes no reply in
+  (`viewerCanReply`) has the field and its buttons off, and the dim line says why ("Locked on
+  GitHub as resolved: it takes no new comments."). A write kept while a look that began before it
+  ends is put back, so the comment never goes and comes again. Writes happen only when a person
+  presses Send or Resolve on their own desk.
 - A comment's text is GitHub's `bodyHTML`, never put in the page as it comes: read by a DOMParser
   and built again from an allow-list of the tags of written text and a few attributes (a link's
   http, https or mailto address, opening in a new tab; a picture through the extension's own
@@ -1628,7 +1648,11 @@ uses); the page talks to the extension's own routes alone and never learns a tok
   bot, its repositories (shop-web, billing, feed-service, and two more to tick): three or more
   conversations in each group, a review thread on a file with lines, a resolved thread, an issue
   naming me, a bot's comment, two review requests, a merged pull request with a reply after the
-  merge.
+  merge. It takes the three writes as GitHub would (a reply or a comment shows in what it answers,
+  a resolved thread is resolved, `@login` becomes a mention), refuses one locked issue, lists the
+  demo's people to mention (Bob, Priya, Mo, Cleo, Femi, Jun, Rosa), keeps a record of what it was
+  sent (`made-up-sent.json`, read by the tests) and does not answer while `made-up-away` is in its
+  data folder. No test reaches past this machine: `tooling/no-network.js` fails the one that does.
 
 Extensions run with the person's own rights, like an editor's extension: there is no sandbox, and
 `docs/extensions.md` and the Settings well say so.
@@ -2687,3 +2711,33 @@ measure; docs/extensions.md the route):
 - The mock: screens 71 to 73 (the screen, 420 wide, an empty period), both themes.
 - Not done: who reads whose numbers (a manager's view); a tighter packing of the cloud (d3-cloud);
   words in other languages (docs/follow-ups.md).
+
+### GitHub: reply, resolve and mention in place, 2026-12-05 (unit S29)
+
+The owner (their words):
+
+> "Within the extension there should be a user-friendly way to view the comments themselves (no
+> linking to the comments) tied to the PR title and repo (keep it minimalist) and then an option to
+> reply/resolve in-line as well as @/ping options to pingable users. Hopefully the GitHub API allows
+> for all this but if it doesn't then idk."
+
+What was done (section 9 says the whole of it; `docs/extensions.md` and
+`extensions/github/README.md` too):
+
+- GitHub's API allows all three: a reply in a review thread, a new comment on a pull request or an
+  issue, a review thread resolved, and the people who can be named in a repository.
+- A field at the foot of an open conversation, with Send; sent as written; the comment shows at
+  once; the words kept and GitHub's reason said when it is refused.
+- The field says plainly where the words go: "Reply in this thread", or "Comment on this pull
+  request" / "issue", whose own comments have no threads, so a reply there is a new comment.
+- Resolve, only on a review thread GitHub lets me resolve; it leaves the feed. Done stays local.
+- @ (typed, or the "@" button for the mouse alone): a small list under the caret of the people who
+  can be named in that repository, narrowed as I type; mouse, or arrows and Enter; Escape closes.
+- A locked conversation, or a thread that takes no reply: the field off, one dim line says why.
+- The made-up GitHub takes the writes, keeps a record, lists the demo's people, refuses one locked
+  issue; no test reaches the real GitHub.
+- An extension's own 5xx answers with its words (the desk said "Something went wrong" when GitHub
+  was not answering).
+- The mock: screen 74 (the reply, the mention list, Resolve beside Done), both themes.
+- Not done: editing or deleting a comment, reactions, a preview of the markup, unresolving
+  (docs/follow-ups.md).

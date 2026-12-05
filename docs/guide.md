@@ -488,10 +488,16 @@ Spot ships two, in the repository's `extensions/` folder, and a new desk has nei
   sign-in (when `gh` is signed in here), GitHub's own sign-in with a code (once a client ID is set:
   `SPOT_GITHUB_CLIENT_ID`, or "Advanced" on the page), or a pasted token. Connected, it shows two
   columns: "Comments", in three groups that fold ("On what I opened", "Replies to my comments",
-  "Mentions of me"), each read in place, and "Review requests". The gear chooses the repositories
-  and whether bots' comments show; its count is the new items. How to connect, and to set up the
-  sign-in with a code, is in [extensions/github/README.md](../extensions/github/README.md). In the
-  demo it starts on a made-up GitHub; "Connect a real account" switches that desk to yours.
+  "Mentions of me"), each read in place, and "Review requests". An open conversation ends with a
+  field (unit S29): Send posts a reply in a review thread, or a new comment on a pull request's or
+  an issue's own comments (they have no threads); "@" (or typing @) lists the people who can be
+  named in that repository; "Resolve" resolves a review thread on GitHub, where GitHub lets you;
+  the check, "Done", only puts the item away here. A locked conversation has the field off and
+  says why. The gear chooses the repositories and whether bots' comments show; its count is the
+  new items. How to connect, what each button does on GitHub, and how to set up the sign-in with a
+  code, is in [extensions/github/README.md](../extensions/github/README.md). In the demo it starts
+  on a made-up GitHub, which takes replies, comments and resolves without going to github.com;
+  "Connect a real account" switches that desk to yours.
 
 In Settings, the Extensions well:
 

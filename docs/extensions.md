@@ -263,7 +263,9 @@ checked" for it. Spot's own Email, registered the same way an extension's kind i
 path written `:name` matches any one part and is given in `request.params.name`. The handler gets
 Fastify's `request` and `reply`; what it returns is the answer (an object as JSON, a `Buffer` as
 its bytes with the headers set on `reply`, nothing as 204).
-An error it throws answers `{ error }` with the error's `statusCode` (500 when it has none). Tally
+An error it throws answers `{ error }` with the error's `statusCode` and its words, a 5xx too (502
+when a far service did not answer); one with no `statusCode` answers 500 and the desk's own
+"Something went wrong on the desk.", and its words go to the desk's output. Tally
 adds one, and follows the desk's events:
 
 <!-- from extensions/tally/main.js -->
@@ -863,7 +865,7 @@ Spot's own screens have it, and each card and face has the thin `--line-dim` lin
 
 **GitHub** (`extensions/github/`) adds two kinds of artifact, `github:pr-open` and
 `github:pr-merged`, and a page: the comments on GitHub that concern me, read inside Spot (unit
-S28). An agent hands either kind back on a line `PR: <address>`. The check asks the GitHub CLI,
+S28) and answered there: a reply, a comment, a thread resolved, a person mentioned (unit S29). An agent hands either kind back on a line `PR: <address>`. The check asks the GitHub CLI,
 `gh pr view <address> --json state` (9 s, under the desk's 10): an open pull request holds when it
 is open or merged, and also when gh cannot say (no gh, not signed in, another host), with a note
 saying so; a merged one holds only when it is merged.
@@ -882,23 +884,35 @@ extensions/github/
   view/github.js       the page's script
   view/github.css      the page's own rules, on top of the tokens
   view/safe.js         a comment made safe to show: an allow-list, built again node by node
-  README.md            connecting, and how to set up "Sign in with GitHub"
+  view/reply.js        an open conversation's foot: the field, @ and its list, Resolve, Send
+  README.md            connecting, what each button does on GitHub, "Sign in with GitHub"
 ```
 
 Its page talks to its own routes alone, at `/extensions/github/api/`, and never to GitHub:
 `GET state` (`{ connected, login, how, picture, reason, demo, device, settings }`: never a token),
 `GET feed`, `GET ways`, `POST refresh`, `POST connect/cli`, `POST connect/token` (`{ token }`),
 `POST` and `DELETE connect/device`, `POST disconnect`, `PATCH settings` (`{ repos, bots, clientId }`),
-`GET repositories`, `POST seen` and `POST done` (`{ id }`), and `GET picture?src=` (a picture
-GitHub draws, fetched by the desk from GitHub's hosts alone). Its events are `github:state` and
+`GET repositories`, `POST seen` and `POST done` (`{ id }`), `POST reply` (`{ id, body }`: a reply
+in the review thread, or a new comment on the pull request or issue; answers the feed),
+`POST resolve` (`{ id }`: a review thread GitHub lets me resolve; answers the feed),
+`GET mentionable?id=&q=` (up to eight `{ login, name, picture }` who can be named in the item's
+repository, me left out; `[]` when GitHub cannot be asked), and `GET picture?src=` (a picture
+GitHub draws, fetched by the desk from GitHub's hosts alone). A write GitHub refuses answers 422
+with GitHub's reason, 429 at its limit, 502 when it does not answer; a conversation that takes no
+reply answers 409 with why. Its events are `github:state` and
 `github:feed`; its count is the feed's new items. Every call to GitHub is made by its main, in the
 desk, through `github.js`: the GraphQL API at `api.github.com/graphql` (a search for each part of
-the feed, then the comments of what changed, ten at a time) and the device sign-in at
-`github.com/login/`. Its limits: two weeks back, 50 conversations in a group, 50 review requests,
+the feed, then the comments of what changed, ten at a time; `addPullRequestReviewThreadReply`,
+`addComment` and `resolveReviewThread` only when a person presses Send or Resolve;
+`mentionableUsers` as they type after @) and the device sign-in at `github.com/login/`. Its limits: two weeks back, 50 conversations in a group, 50 review requests,
 the last 30 comments of a conversation and 30 review threads of a pull request; it waits for
 GitHub's limit when it is reached. With `SPOT_FAKE_AGENT=1` it asks nobody: the GitHub it reads
 and connects to is the made-up one; with `SPOT_SEED=1` (the demo) it starts connected to the
-made-up one. Its tests are `extensions/github/*.test.js` and `apps/web/e2e/github.spec.ts`.
+made-up one. The made-up GitHub takes the three writes as GitHub would, refuses one locked
+conversation, and keeps a record of what it was sent in its data folder (`made-up-sent.json`, read
+by the tests); while a file `made-up-away` is there, it does not answer. Its tests are
+`extensions/github/*.test.js` and `apps/web/e2e/github.spec.ts`; `tooling/no-network.js` fails any
+unit test that reaches past this machine.
 
 Nothing in either is special to it: Spot's own File, Link and Email
 (`apps/desk/src/spot-artifacts/main.ts`) are registered the same way, and the test
