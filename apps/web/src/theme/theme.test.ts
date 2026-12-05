@@ -25,10 +25,12 @@ describe("the copies of design/", () => {
     // Unit S32: every state drawn on the orange dot, one file for each drawing. The two marks stay
     // (the menu has no banner since S32; nothing else that carries Spot's mark changed).
     // Unit S36: Restore, an arrow turning back on itself, on each row of a bin.
+    // Unit S35: Prompt metrics, at the menu's foot, a line rising over its base (the mock's i-chart).
     expect(icons.sort()).toEqual([
       "artifacts.svg",
       "dashboard.svg",
       "mark.svg",
+      "metrics.svg",
       "restore.svg",
       "settings.svg",
       "spot-awaiting.svg",

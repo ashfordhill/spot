@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import artifactsIcon from "../icons/artifacts.svg?raw";
 import dashboardIcon from "../icons/dashboard.svg?raw";
 import { hollow } from "../icons/index.tsx";
+import metricsIcon from "../icons/metrics.svg?raw";
 import spotInIcon from "../icons/spot-in.svg?raw";
 import spotNewIcon from "../icons/spot-new.svg?raw";
 import spotOutIcon from "../icons/spot-out.svg?raw";
@@ -61,6 +62,7 @@ describe("the rail", () => {
       expect(iconOf("Dashboard")).toEqual(file(dashboardIcon));
       expect(iconOf("Out")).toEqual(file(spotOutIcon));
       expect(iconOf("Artifacts")).toEqual(file(artifactsIcon));
+      expect(iconOf("Prompt metrics")).toEqual(file(metricsIcon));
       // The menu's head is the button, its dot with the sparkle, in either theme.
       const head = container.querySelector(".rail")?.firstElementChild;
       expect(head?.getAttribute("aria-label")).toBe("Send a Spot");
@@ -92,15 +94,27 @@ describe("the rail", () => {
     expect(files.getAttribute("stroke-width")).toBe("1.6");
     expect(files.querySelectorAll("path")).toHaveLength(3);
     expect(artifactsIcon).not.toContain("--spot");
+    // Prompt metrics (unit S35): the mock's i-chart, a line rising over its base, its arrow at the
+    // end; in the menu's line, no colour.
+    const chart = shapes(metricsIcon).documentElement;
+    expect(chart.getAttribute("viewBox")).toBe("0 0 24 24");
+    expect(chart.getAttribute("stroke-width")).toBe("1.6");
+    expect([...chart.querySelectorAll("path")].map((path) => path.getAttribute("d"))).toEqual([
+      "M4 20h16",
+      "M5 15.5l4.5-4.5 3.5 3L19 7",
+      "M15 7h4v4",
+    ]);
+    expect(metricsIcon).not.toContain("--spot");
   });
 
-  it("has In, Dashboard and Out, then Artifacts and Settings at its foot, and marks the screen you are on (unit S31)", () => {
+  it("has In, Dashboard and Out, then Prompt metrics, Artifacts and Settings at its foot, and marks the screen you are on (unit S31, S35)", () => {
     const { rerender } = render(<Rail screen="sent" signals={signals(0)} />);
     const tiles = screen.getAllByRole("link");
     expect(tiles.map((tile) => tile.getAttribute("aria-label"))).toEqual([
       "In",
       "Dashboard",
       "Out",
+      "Prompt metrics",
       "Artifacts",
       "Settings",
     ]);
@@ -108,6 +122,7 @@ describe("the rail", () => {
       "In",
       "Dashboard",
       "Out",
+      "Prompt metrics",
       "Artifacts",
       "Settings",
     ]);
@@ -115,6 +130,7 @@ describe("the rail", () => {
       "In",
       "Dashboard",
       "Out",
+      "Prompt metrics",
       "Artifacts",
       "Settings",
     ]);
@@ -123,15 +139,23 @@ describe("the rail", () => {
       "#/inbox",
       "#/dashboard",
       "#/sent",
+      "#/metrics",
       "#/artifacts",
       "#/settings",
     ]);
     expect(link("Out").className).toContain("on");
     expect(link("In").className).not.toContain("on");
-    // Artifacts just above Settings, the two together at the foot.
+    // Prompt metrics just above Artifacts, Artifacts just above Settings, the three together at
+    // the foot (unit S35).
+    expect(link("Prompt metrics").className).toContain("quiet");
     expect(link("Artifacts").className).toContain("quiet");
     expect(link("Settings").className).toContain("quiet");
+    expect(link("Prompt metrics").nextElementSibling).toBe(link("Artifacts"));
     expect(link("Artifacts").nextElementSibling).toBe(link("Settings"));
+    rerender(<Rail screen="metrics" signals={signals(0)} />);
+    expect(link("Prompt metrics").className).toContain("on");
+    expect(link("Prompt metrics").getAttribute("aria-current")).toBe("page");
+    expect(link("Artifacts").className).not.toContain("on");
     rerender(<Rail screen="artifacts" signals={signals(0)} />);
     expect(link("Artifacts").className).toContain("on");
     expect(link("Artifacts").getAttribute("aria-current")).toBe("page");
@@ -155,12 +179,14 @@ describe("the rail", () => {
     expect(link("In").getAttribute("aria-describedby")).toBe(chip?.id);
     expect(link("In").lastElementChild).toBe(chip);
 
-    for (const on of ["dashboard", "sent", "run", "artifacts", "settings"] as const) {
+    for (const on of ["dashboard", "sent", "run", "metrics", "artifacts", "settings"] as const) {
       rerender(<Rail screen={on} signals={signals(3)} />);
       expect(document.querySelectorAll(".rail .count")).toHaveLength(1);
       expect(countOf("In")?.textContent).toBe("3");
       expect(countOf("Dashboard")).toBeNull();
       expect(countOf("Out")).toBeNull();
+      // Prompt metrics has no count (unit S35).
+      expect(countOf("Prompt metrics")).toBeNull();
       expect(countOf("Artifacts")).toBeNull();
     }
   });
@@ -274,6 +300,7 @@ describe("the rail", () => {
       "Out",
       "Tally",
       "Plain",
+      "Prompt metrics",
       "Artifacts",
       "Settings",
     ]);

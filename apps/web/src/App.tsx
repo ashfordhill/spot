@@ -2,6 +2,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { Artifacts } from "./artifacts/Artifacts.tsx";
 import { Dashboard } from "./dashboard/Dashboard.tsx";
 import { Inbox } from "./inbox/Inbox.tsx";
+import { Metrics } from "./metrics/Metrics.tsx";
 import { RunScreen } from "./run/Run.tsx";
 import { Sent } from "./sent/Sent.tsx";
 import { Settings } from "./settings/Settings.tsx";
@@ -12,7 +13,8 @@ import { TaskBox } from "./taskbox/TaskBox.tsx";
 
 /*
  * The screens and their hash routes (design section 8): #/inbox (In), #/dashboard, #/run/<id>,
- * #/sent (Out), #/artifacts (unit S31), #/settings, #/extension/<id>. The addresses keep the names
+ * #/sent (Out), #/metrics (Prompt metrics, unit S35), #/artifacts (unit S31), #/settings,
+ * #/extension/<id>. The addresses keep the names
  * In and Out had before unit S31. The app opens on #/inbox, or on #/settings while the desk has not
  * joined a hub.
  *
@@ -21,12 +23,12 @@ import { TaskBox } from "./taskbox/TaskBox.tsx";
  * mine is running, the menu's Dashboard icon moves (unit S32).
  */
 
-type Plain = "inbox" | "dashboard" | "sent" | "artifacts" | "settings";
+type Plain = "inbox" | "dashboard" | "sent" | "metrics" | "artifacts" | "settings";
 
 export type Route = { screen: Plain } | { screen: "run" | "extension"; id: string };
 
 export function parseRoute(hash: string): Route | null {
-  const plain = /^#\/(inbox|dashboard|sent|artifacts|settings)$/.exec(hash);
+  const plain = /^#\/(inbox|dashboard|sent|metrics|artifacts|settings)$/.exec(hash);
   if (plain) return { screen: plain[1] as Plain };
   const withId = /^#\/(run|extension)\/([^/]+)$/.exec(hash);
   if (withId?.[2]) {
@@ -81,6 +83,7 @@ export function App() {
         {screen === "dashboard" && joined && <Dashboard />}
         {route?.screen === "run" && joined && <RunScreen key={route.id} id={route.id} />}
         {screen === "sent" && joined && <Sent />}
+        {screen === "metrics" && joined && <Metrics />}
         {screen === "artifacts" && joined && <Artifacts />}
         {screen === "settings" && <Settings />}
         {route?.screen === "extension" && joined && <ExtensionScreen id={route.id} />}

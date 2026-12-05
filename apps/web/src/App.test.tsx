@@ -10,6 +10,7 @@ describe("the routes", () => {
     expect(parseRoute("#/inbox")).toEqual({ screen: "inbox" });
     expect(parseRoute("#/dashboard")).toEqual({ screen: "dashboard" });
     expect(parseRoute("#/sent")).toEqual({ screen: "sent" });
+    expect(parseRoute("#/metrics")).toEqual({ screen: "metrics" });
     expect(parseRoute("#/artifacts")).toEqual({ screen: "artifacts" });
     expect(parseRoute("#/settings")).toEqual({ screen: "settings" });
     expect(parseRoute("#/run/r-1")).toEqual({ screen: "run", id: "r-1" });
@@ -19,6 +20,16 @@ describe("the routes", () => {
     expect(parseRoute("#/nowhere")).toBeNull();
   });
 });
+
+/** Prompt metrics with nothing in the period (unit S35). */
+const nothingYet = {
+  period: "30d",
+  since: "2026-11-05T12:00:00.000Z",
+  until: "2026-12-05T12:00:00.000Z",
+  me: ash.id,
+  people: [],
+  words: [],
+};
 
 describe("the app", () => {
   beforeEach(() => {
@@ -34,6 +45,7 @@ describe("the app", () => {
       extensions: [],
       kinds: [],
       outChosen: {},
+      period: "30d",
     });
     window.location.hash = "";
   });
@@ -160,6 +172,7 @@ describe("the app", () => {
       "GET /api/runs/r-1/log?after=0": [],
       "GET /api/tasks/t-1": task({ id: "t-1", title: shown.title }),
       "GET /api/artifacts": [],
+      "GET /api/metrics?period=30d": nothingYet,
     });
     window.location.hash = "#/inbox";
     render(<App />);
@@ -170,6 +183,7 @@ describe("the app", () => {
       ["#/inbox", "In"],
       ["#/dashboard", "Dashboard"],
       ["#/sent", "Out"],
+      ["#/metrics", "Prompt metrics"],
       ["#/artifacts", "Artifacts"],
       ["#/settings", "Settings"],
       ["#/run/r-1", "Dashboard"],
@@ -251,6 +265,33 @@ describe("the app", () => {
     expect(screen.getByRole("link", { name: "Artifacts" }).getAttribute("href")).toBe(
       "#/artifacts",
     );
+  });
+
+  it("opens Prompt metrics from the menu: the screen at #/metrics, its item on, at the last 30 days (unit S35)", async () => {
+    const calls = fakeDesk({
+      "GET /api/state": deskState(ash),
+      "GET /api/tasks?box=inbox": [],
+      "GET /api/tasks?box=sent": [],
+      "GET /api/runs": [],
+      "GET /api/metrics?period=30d": nothingYet,
+    });
+    window.location.hash = "#/inbox";
+    render(<App />);
+    act(() => FakeEventSource.last?.onopen?.());
+    const item = await screen.findByRole("link", { name: "Prompt metrics" });
+    expect(item.getAttribute("href")).toBe("#/metrics");
+    act(() => {
+      window.location.hash = "#/metrics";
+      window.dispatchEvent(new HashChangeEvent("hashchange"));
+    });
+    await waitFor(() =>
+      expect(screen.getByText("Nothing to count in this period yet.")).toBeTruthy(),
+    );
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Prompt metrics");
+    expect(screen.getByRole("link", { name: "Prompt metrics" }).classList.contains("on")).toBe(
+      true,
+    );
+    expect(calls.map((call) => call.path)).toContain("/api/metrics?period=30d");
   });
 
   it("keeps the menu's head before joining, off: nobody to send to yet (unit S32)", async () => {

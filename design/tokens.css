@@ -43,6 +43,8 @@
   --accent-hover: #b0a4f7;
   --accent-soft: #262240;
   --on-accent: #15131f;
+  /* everyone but me in the numbers of "Prompt metrics" (unit S35): mine are --accent */
+  --rest: #7e7e8b;
 
   /* the spot: "this needs you", and nothing else; drawn in every state's icon, it is the task
      itself (unit S32) */
@@ -99,6 +101,7 @@
   --accent-hover: #4037b8;
   --accent-soft: #eeedff;
   --on-accent: #ffffff;
+  --rest: #6b7488;
   --line: var(--accent);
   --hand: var(--text-dim);
 

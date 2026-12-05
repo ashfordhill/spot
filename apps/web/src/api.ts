@@ -11,6 +11,8 @@ import type {
   FileRef,
   FolderList,
   LogLine,
+  Metrics,
+  Period,
   Permission,
   Person,
   Receipt,
@@ -148,6 +150,8 @@ export const api = {
   fileUrl: (fileId: string) => `/api/files/${id(fileId)}`,
   /** Every file handed back as an artifact in a task I can read, newest first (unit S31). */
   artifacts: () => call<ArtifactFile[]>("GET", "/api/artifacts"),
+  /** Prompt metrics (unit S35): everyone's numbers and my own words, over a period. */
+  metrics: (period: Period) => call<Metrics>("GET", `/api/metrics?period=${period}`),
   settings: () => call<Settings>("GET", "/api/settings"),
   patchSettings: (patch: SettingsPatch) => call<Settings>("PATCH", "/api/settings", patch),
   folders: (under?: string) =>

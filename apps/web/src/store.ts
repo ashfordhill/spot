@@ -7,6 +7,7 @@ import {
   type ExtensionInfo,
   keepChoices,
   type LogLine,
+  type Period,
   type Person,
   type Run,
   sentLanes,
@@ -52,6 +53,12 @@ export type Desk = {
   outChosen: Record<string, string>;
   /** Chooses a face in a lane of Out, or "All" (null). */
   chooseOut: (lane: string, person: string | null) => void;
+  /**
+   * The period "Prompt metrics" shows (unit S35): "Last 30 days" at first, held while the app is
+   * open; a reload starts at it again.
+   */
+  period: Period;
+  choosePeriod: (period: Period) => void;
   /**
    * Reads the state, the extensions and the kinds of artifact, and the boxes, runs and opened logs
    * and transcripts when joined.
@@ -159,6 +166,11 @@ export const useDesk = create<Desk>((set, get) => ({
   extensions: [],
   kinds: [],
   outChosen: {},
+  period: "30d",
+
+  choosePeriod(period) {
+    set({ period });
+  },
 
   chooseOut(lane, person) {
     set((desk) => {

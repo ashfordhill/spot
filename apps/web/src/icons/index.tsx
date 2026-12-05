@@ -1,6 +1,7 @@
 import type { ComponentType, SVGProps } from "react";
 import artifacts from "./artifacts.svg?raw";
 import dashboard from "./dashboard.svg?raw";
+import metrics from "./metrics.svg?raw";
 import restore from "./restore.svg?raw";
 import settings from "./settings.svg?raw";
 import spotAwaiting from "./spot-awaiting.svg?raw";
@@ -62,6 +63,8 @@ export const icons = {
   sent: fromFile(spotOut, "SentIcon"),
   /** Artifacts (unit S31): two sheets, one over the other: the files handed back. */
   artifacts: fromFile(artifacts, "ArtifactsIcon"),
+  /** Prompt metrics (unit S35): a line rising over its base, the arrow at its end: the mock's i-chart. */
+  metrics: fromFile(metrics, "MetricsIcon"),
   /**
    * The menu's head, "Send a Spot" (unit S30; drawn so since S32): the orange dot, a Spot, with a
    * small plus at its upper right in the text's colour, its sparkle: a new one.

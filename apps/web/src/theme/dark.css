@@ -100,6 +100,12 @@
   background: var(--panel);
 }
 
+/* ── prompt metrics: its boxes are inset, as the inbox's tables (unit S35) ── */
+
+[data-theme="dark"] .metrics-box {
+  background: var(--well);
+}
+
 /* ── a box over the screen ─────────────────────────────────────────────────── */
 
 /* The shade: the page's colour at 70%, so the screen behind still shows. */

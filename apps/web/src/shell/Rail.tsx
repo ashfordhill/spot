@@ -18,7 +18,7 @@ import { SEND } from "../taskbox/TaskBox.tsx";
  * Then Spot's own items, In, Dashboard and Out (unit S31: the Inbox and Sent before; their
  * addresses are still #/inbox and #/sent); below them, after a thin line, an item for each
  * extension that is on and has a page (its icon, or the puzzle piece; unit S27). At the menu's
- * foot, together, Artifacts (unit S31) and Settings. The line shows only when an extension has an
+ * foot, together, Prompt metrics (unit S35; no count), Artifacts (unit S31) and Settings. The line shows only when an extension has an
  * item.
  *
  * In's count (unit S26; "New" alone since S31): at the right edge of its item, a small round chip
@@ -133,7 +133,14 @@ export function Rail({
   extensions = [],
   extension = null,
 }: RailProps) {
-  const { dashboard: Dashboard, sent: Out, artifacts: Files, settings: Cog, send: New } = icons;
+  const {
+    dashboard: Dashboard,
+    sent: Out,
+    metrics: Chart,
+    artifacts: Files,
+    settings: Cog,
+    send: New,
+  } = icons;
   const In = signals.inbox > 0 ? icons.inbox : icons.inboxEmpty;
   const still = useLessMotion();
   const moving = running && !still;
@@ -180,6 +187,13 @@ export function Rail({
           className="extension"
         />
       ))}
+      <Tile
+        href="#/metrics"
+        label="Prompt metrics"
+        icon={<Chart />}
+        on={screen === "metrics"}
+        className="quiet"
+      />
       <Tile
         href="#/artifacts"
         label="Artifacts"

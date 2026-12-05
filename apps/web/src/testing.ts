@@ -121,6 +121,7 @@ export function resetDesk(me: Person | null = ash): void {
     extensions: [],
     kinds: SPOT_KINDS,
     outChosen: {},
+    period: "30d",
   });
 }
 
