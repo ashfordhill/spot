@@ -1,0 +1,767 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Spot: the next look, to choose from</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;500;600&amp;family=DM+Sans:wght@400;500;600&amp;family=Figtree:wght@400;500;600&amp;family=Geist:wght@400;500;600&amp;family=IBM+Plex+Sans:wght@400;500;600&amp;family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@500&amp;family=Source+Sans+3:wght@400;500;600&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+@@HELMET@@
+@@OPTCSS@@
+.sp{--fs:14px;--ctitle:var(--title);--well2:#0b0a12;--on-kc:#15131f;--sec-h:var(--queue);--sec-b:var(--queue);--sec-t:var(--text-dim);--s-new:var(--spot);--s-rev:#9ccdf5;--s-fwd:#c9bbf7;--s-back:#f1b8c4;--s-run:#93dde4;--s-need:#f08a8f;--s-done:#a8e6b4;--s-wait:#f1d98c;--s-plain:var(--text-dim);--k-file:#9bbeff;--k-link:#44d6d6;--k-mail:#ebb25f;--k-open:#83d494;--k-merged:#d5a8f8}
+.sp[data-theme="light"]{--well2:#e8ecf3;--on-kc:#ffffff;--s-new:#d9730d;--s-rev:#2f6fca;--s-fwd:#6b5bd6;--s-back:#c2497a;--s-run:#1d8a96;--s-need:#c8323c;--s-done:#2b8a4e;--s-wait:#a47a10;--k-file:#3860ac;--k-link:#0e7272;--k-mail:#865900;--k-open:#137738;--k-merged:#7a4b9a}
+.sp.f1{--body:"Inter",system-ui,sans-serif}
+.sp.f2{--body:"Source Sans 3",system-ui,sans-serif}
+.sp.f3{--body:"Atkinson Hyperlegible Next",system-ui,sans-serif}
+.sp.f4{--body:"Figtree",system-ui,sans-serif}
+.sp.f5{--body:"Geist",system-ui,sans-serif}
+.sp.f6{--body:"DM Sans",system-ui,sans-serif}
+.sp.s1{--fs:15px}
+.sp.t1{--ctitle:var(--body)}
+.sp .rail{--body:"IBM Plex Sans",system-ui,sans-serif}
+.sp[data-theme="light"] .rail{--body:system-ui,-apple-system,"Segoe UI",sans-serif}
+.sp.k1{--sec-h:var(--well2);--sec-b:var(--panel)}
+.sp.k2{--sec-h:var(--up);--sec-b:var(--queue)}
+.sp[data-theme="light"].k2{--sec-h:#ffffff;--sec-b:#f1f3f8}
+.sp.k3{--sec-h:var(--accent-soft);--sec-t:var(--accent)}
+.sp.k4{--sec-b:var(--well2)}
+.ctl{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.ctl>span.cl{min-width:0;color:#b9b4d2}
+.sp .ctl .seg{height:26px;padding:0 9px;font-size:11.5px}
+.sp .seg.fc{display:inline-flex;align-items:center;gap:7px;height:44px;padding:0 10px 0 4px}
+.sp .seg.fc .face{width:36px;height:36px}
+.sw{display:inline-block;width:16px;height:16px;border-radius:4px;border:1px solid #4a4470;vertical-align:-3px}
+.face{flex:none;width:26px;height:26px;border-radius:50%;display:block}
+.face.sm{width:22px;height:22px}.face.lg{width:44px;height:44px}
+.sp .nav.create2{border:1px solid var(--line-dim);color:var(--rail-text)}
+.sp .nav .i.dotd rect{fill:none}
+.ph{display:flex;align-items:center;gap:10px;min-height:38px}
+.ph h1{margin:0;font:600 22px/34px var(--title);letter-spacing:-.01em}
+.pill{min-width:22px;height:22px;padding:0 7px;border-radius:999px;background:var(--accent-soft);color:var(--accent);font:600 12px/22px var(--body);text-align:center;box-sizing:border-box}
+.sub{margin:-10px 0 0;color:var(--text-dim);font-size:var(--fs)}
+.grow{flex:1}
+.sp .binb{position:relative;display:grid;place-items:center;flex:none;width:34px;height:34px;border-radius:9px;border:1px solid var(--line-dim);background:var(--paper);color:var(--text);box-sizing:border-box}
+.sp .binb:hover{background:var(--up)}
+.sp .binb .n{position:absolute;top:-6px;right:-6px;min-width:17px;height:17px;padding:0 4px;border-radius:999px;background:var(--up);border:1px solid var(--line-dim);font:700 10px/15px var(--body);text-align:center;box-sizing:border-box}
+.incols{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
+.lanes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:stretch;flex:1;min-height:440px}
+.ghcols{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:16px;align-items:start}
+@media (max-width:1040px){.incols,.lanes,.ghcols{grid-template-columns:minmax(0,1fr)} }
+.stack{display:flex;flex-direction:column;gap:16px;min-width:0}
+.col{display:flex;flex-direction:column;min-width:0;overflow:hidden;background:var(--queue);border:1px solid var(--line-dim);border-radius:12px;box-sizing:border-box}
+.col-h{display:flex;align-items:center;gap:9px;min-height:44px;padding:0 14px;background:var(--qhead)}
+.col-h h2{margin:0;font:600 14px var(--title);letter-spacing:-.01em}
+.col-h .n{color:var(--text-dim);font:500 13px var(--body)}
+.col-h .note{margin-left:auto;color:var(--text-dim);font-size:12px}
+.col-h .hd{display:none;flex:none;width:7px;height:7px;border-radius:50%;background:var(--st)}
+.col-h .ht{display:grid;place-items:center;flex:none;color:var(--text)}
+.col-h .ht .i{width:15px;height:15px}
+.col-h .ht .orbit{width:14px;height:14px;border-width:1.5px}
+.col-h .ht .orbit i{top:-4px;width:6px;height:6px;margin-left:-3px}
+.h0 .col-h.lane .ht,.h0 .col-h.bare .ht,.col-h.nohi .ht{display:none}
+.h0 .col-h.lane .hd{display:block}
+.h1 .col-h,.h2 .col-h,.h3 .col-h{min-height:56px;gap:11px}
+.h1 .col-h h2,.h2 .col-h h2,.h3 .col-h h2{font-size:16px}
+.h1 .col-h .ht{width:34px;height:34px;border-radius:9px;background:var(--paper);border:1px solid var(--line-dim);box-sizing:border-box}
+.h1 .col-h .ht .i,.h2 .col-h .ht .i,.h3 .col-h .ht .i{width:20px;height:20px}
+.h2 .col-h .ht .i,.h3 .col-h .ht .i{width:23px;height:23px}
+.h1 .col-h .ht .orbit,.h2 .col-h .ht .orbit,.h3 .col-h .ht .orbit{width:20px;height:20px;border-width:2px}
+.h1 .col-h .ht .orbit i,.h2 .col-h .ht .orbit i,.h3 .col-h .ht .orbit i{top:-5px;width:8px;height:8px;margin-left:-4px}
+.h1 .col-h .n,.h2 .col-h .n,.h3 .col-h .n{min-width:24px;height:22px;padding:0 8px;border-radius:999px;background:var(--up);border:1px solid var(--line-dim);color:var(--text);font:600 12px/20px var(--body);text-align:center;box-sizing:border-box}
+.h2 .col-h{background:var(--queue);box-shadow:inset 0 -2px 0 var(--st)}
+.h3 .col-h{background:color-mix(in srgb,var(--st) 15%,var(--queue))}
+.h3 .col-h .n{background:color-mix(in srgb,var(--st) 24%,transparent);border-color:transparent}
+.col-h.nohi{min-height:44px}
+.sp .sec-h{display:flex;align-items:center;gap:8px;width:100%;min-height:34px;padding:0 14px;background:var(--sec-h);color:var(--sec-t);border-top:1px solid var(--line-dim);font:600 11px var(--body);letter-spacing:.07em;text-transform:uppercase;box-sizing:border-box}
+.sp .sec-h:hover{color:var(--text)}
+.sec-h .n{letter-spacing:0;font-weight:500}
+.sec-h .cv{width:14px;height:14px;transition:transform .12s}
+.sec-h.shut .cv{transform:rotate(-90deg)}
+.sp .sec-h.plain{min-height:40px;letter-spacing:0;text-transform:none;font:600 13px var(--ctitle);color:var(--text)}
+.sp.k3 .sec-h.plain{color:var(--accent)}
+.sec-h .meta{margin-left:auto;font:500 12px var(--body);color:var(--text-dim);letter-spacing:0;text-transform:none}
+.sec-b{background:var(--sec-b)}
+.rw{display:flex;align-items:flex-start;gap:12px;padding:12px 14px;border-top:1px solid var(--line-dim)}
+.k4 .sec-b{display:flex;flex-direction:column;gap:8px;padding:10px;border-top:1px solid var(--line-dim)}
+.k4 .rw{border:1px solid var(--line-dim);border-radius:10px;background:var(--panel)}
+.tl{background:var(--paper);border-color:var(--line-dim)}
+.rw .tl,.cd .tl{display:none}
+.r1 .rw .tl,.r1 .cd .tl{display:grid}
+.rmain{flex:1;min-width:0}
+.rt{display:block;font:600 var(--fs)/1.35 var(--ctitle);letter-spacing:-.005em}
+.sp .rt{font:600 var(--fs)/1.35 var(--ctitle)}
+.sp button.rt:hover{color:var(--accent)}
+.rs{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:9px;font:500 11.5px var(--body);color:var(--text-dim)}
+.rwho{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:3px;font:500 11.5px var(--body);color:var(--text-dim)}
+.who{display:inline-flex;align-items:center;gap:7px;font:600 13px var(--body);color:var(--text)}
+.way{flex:none;display:inline-flex;align-items:center;gap:4px;color:var(--text-dim)}
+.kc{display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 8px;border-radius:7px;background:var(--paper);border:1px solid var(--line-dim);font:600 11.5px var(--body);color:var(--text);white-space:nowrap;box-sizing:border-box}
+.kc .i{width:14px;height:14px}
+.c1 .kc .i,.c2 .kc .i{color:var(--kc)}
+.c2 .kc{background:color-mix(in srgb,var(--kc) 13%,var(--paper));border-color:color-mix(in srgb,var(--kc) 40%,var(--line-dim))}
+.c3 .kc{padding-left:3px}
+.c3 .kc .i{width:16px;height:16px;padding:2px;border-radius:5px;background:var(--kc);color:var(--on-kc);box-sizing:border-box}
+.kf{--kc:var(--k-file)}.kl{--kc:var(--k-link)}.km{--kc:var(--k-mail)}.ko{--kc:var(--k-open)}.kg{--kc:var(--k-merged)}
+.sp button.kc{background:var(--paper);border:1px solid var(--line-dim);color:var(--text);font:600 12px var(--body)}
+.sp.c2 button.kc{background:color-mix(in srgb,var(--kc) 13%,var(--paper));border-color:color-mix(in srgb,var(--kc) 40%,var(--line-dim))}
+.sp .kc.pick{height:28px;padding:0 10px}
+.sp.c3 .kc.pick{padding-left:4px}
+.sp button.kc:hover{background:var(--up)}
+.sp .kc.pick.on{border-color:var(--line);box-shadow:inset 0 0 0 1px var(--line)}
+.st{display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 8px;border-radius:7px;background:var(--paper);border:1px solid var(--line-dim);font:600 11.5px var(--body);color:var(--text);white-space:nowrap;box-sizing:border-box}
+.st .face{width:16px;height:16px}
+.cards{display:flex;flex-direction:column;gap:8px;flex:1;padding:10px;background:var(--well);border-top:1px solid var(--line-dim)}
+.cd{display:flex;align-items:flex-start;gap:11px;padding:11px 12px;border:1px solid var(--line-dim);border-radius:10px;background:var(--panel)}
+.clock{flex:none;font:500 12.5px var(--mono);color:var(--text-dim)}
+.gt{display:grid;place-items:center;flex:none;width:30px;height:30px;border-radius:8px;background:var(--paper);border:1px solid var(--line-dim);color:var(--text-dim);box-sizing:border-box}
+.udot{flex:none;align-self:center;width:8px;height:8px;border-radius:50%;background:var(--accent)}
+.sp .ib{display:grid;place-items:center;flex:none;align-self:center;width:30px;height:30px;border-radius:8px;color:var(--text-dim)}
+.sp .ib:hover{background:var(--up);color:var(--text)}
+.tag{padding:0 6px;border-radius:5px;border:1px solid var(--line-dim);font:600 10.5px/16px var(--body)}
+.mono{font-family:var(--mono)}
+.flw{overflow-x:auto}
+.flist{min-width:780px}
+.fl-h,.fl-r{display:grid;align-items:center;gap:0 14px;padding:0 14px}
+.fl-h{min-height:34px;background:var(--qhead);font:600 11px var(--body);letter-spacing:.06em;text-transform:uppercase;color:var(--text-dim)}
+.fl-r{min-height:40px;border-top:1px solid var(--line-dim);font-size:13px}
+.sp .fl-r:hover{background:var(--up)}
+.fl-r .nm{display:flex;align-items:center;gap:9px;min-width:0;font:500 12.5px var(--mono);color:var(--text)}
+.fl-r .nm.in{padding-left:24px}
+.fl-r .fn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fi{flex:none;color:var(--fi)}
+.c0 .fi{color:var(--text-dim)}
+.dim{color:var(--text-dim)}
+.ell{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.num{font-variant-numeric:tabular-nums;text-align:right}
+.k4 .flist .sec-b{padding:0;gap:0;display:block}
+.shade{position:absolute;inset:0;z-index:3;display:flex;justify-content:center;align-items:flex-start;padding:36px 16px;background:rgba(8,7,13,.66);box-sizing:border-box}
+.sp[data-theme="light"] .shade{background:rgba(32,38,55,.34)}
+.bx{width:min(690px,100%);display:flex;flex-direction:column;gap:16px;padding:24px 26px;background:var(--panel);border:1px solid var(--line-dim);border-radius:16px;box-shadow:0 24px 60px rgba(0,0,0,.45);box-sizing:border-box}
+.bx.sm{width:min(540px,100%);gap:12px}
+.bt{flex:1;margin:0;font:600 22px/1.25 var(--ctitle);letter-spacing:-.01em}
+.slot{padding:14px 16px 16px;background:var(--queue);border:1px solid var(--line-dim);border-radius:12px}
+.cap{margin:0 0 8px;font:600 13.5px var(--body)}
+.tx{margin:0;font:400 var(--fs)/1.55 var(--body)}
+.req{margin-top:16px}
+.hand{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:10px;color:var(--text-dim);font-size:13px}
+.sp .fb{display:grid;place-items:center;width:46px;height:46px;border-radius:10px;border:1px solid var(--line-dim);background:var(--paper);box-sizing:border-box}
+.sp .fb.ok{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.sp .fb.no{color:#f08a8f}
+.form{display:grid;grid-template-columns:190px minmax(0,1fr);gap:0;max-width:1060px;background:var(--queue);border:1px solid var(--line-dim);border-radius:12px;overflow:hidden}
+.form>.fl-l{padding:18px 16px 18px 20px;border-top:1px solid var(--line-dim);background:var(--sec-h);font:600 13.5px var(--body)}
+.form>.fl-l small{display:block;margin-top:3px;font:400 12px/1.35 var(--body);color:var(--text-dim)}
+.form>.fl-c{min-width:0;padding:12px 16px;border-top:1px solid var(--line-dim);background:var(--sec-b)}
+.form>.fl-l.first,.form>.fl-c.first{border-top:0}
+.sp .field{display:block;width:100%;min-height:40px;padding:9px 12px;border-radius:9px;border:1px solid var(--line-dim);background:var(--paper);color:var(--text);font:400 var(--fs)/1.5 var(--body);box-sizing:border-box;resize:vertical}
+.sp .field:focus{outline:2px solid var(--line);outline-offset:0}
+.sp .field.big{min-height:150px}
+.sp .field.mid{min-height:76px}
+.sp .field.ttl{font:600 16px var(--ctitle)}
+.sp .to{display:inline-flex;flex-direction:column;align-items:center;gap:5px;width:66px;padding:7px 0 6px;border-radius:10px;border:1px solid transparent;font:600 12px var(--body)}
+.sp .to:hover{background:var(--up)}
+.sp .to.on{border-color:var(--line);background:var(--accent-soft)}
+.kline{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.kline+.kline{margin-top:9px}
+.kline .src{display:inline-flex;align-items:center;gap:6px;min-width:76px;font:500 12px var(--body);color:var(--text-dim)}
+.sp .sw2{position:relative;flex:none;width:42px;height:24px;border-radius:999px;background:var(--line-dim)}
+.sp .sw2::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:var(--text)}
+.sp .sw2.on{background:var(--accent)}
+.sp .sw2.on::after{left:21px;background:var(--on-accent)}
+.sp .btn{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 16px;border-radius:10px;border:1px solid var(--line-dim);background:var(--paper);font:600 14px var(--body)}
+.sp .btn.main{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+</style>
+</helmet>
+<div class="{{root}}" data-theme="{{theme}}" style="min-height: 100vh; display: flex; flex-direction: column; background-color: var(--desk); background-image: var(--grid); background-size: 24px 24px; color: var(--text); font: 400 14px/1.45 var(--body)">
+<svg aria-hidden="true" style="position: absolute; width: 0; height: 0; overflow: hidden">
+@@SYMBOLS@@
+@@FACES@@
+@@OPTSYM@@
+<symbol id="x-dash" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1" class="dot" style="stroke: var(--spot); stroke-width: 1.8"></rect><rect x="14" y="3.5" width="6.5" height="6.5" rx="1"></rect><rect x="3.5" y="14" width="6.5" height="6.5" rx="1"></rect><rect x="14" y="14" width="6.5" height="6.5" rx="1"></rect></symbol>
+<symbol id="x-chd" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"></path></symbol>
+<symbol id="x-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"></path></symbol>
+<symbol id="x-x" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"></path></symbol>
+<symbol id="x-pr" viewBox="0 0 24 24"><circle cx="6" cy="18" r="2"></circle><circle cx="6" cy="6" r="2"></circle><circle cx="18" cy="18" r="2"></circle><path d="M6 8v8M11 6h5a2 2 0 0 1 2 2v8M14 9l-3-3 3-3"></path></symbol>
+<symbol id="x-issue" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="1.4" class="fl"></circle></symbol>
+<symbol id="x-refresh" viewBox="0 0 24 24"><path d="M20 11A8.1 8.1 0 0 0 4.5 9M4 5v4h4M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4"></path></symbol>
+<symbol id="x-folder" viewBox="0 0 24 24"><path d="M5 4h4l3 3h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2"></path></symbol>
+<symbol id="x-img" viewBox="0 0 24 24"><path d="M15 8h.01"></path><rect x="3" y="3" width="18" height="18" rx="3"></rect><path d="M3 16l5-5c.9-.9 2.1-.9 3 0l5 5M14 14l1-1c.9-.9 2.1-.9 3 0l3 3"></path></symbol>
+<symbol id="x-table" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"></rect><path d="M3 10h18M10 3v18"></path></symbol>
+<symbol id="x-text" viewBox="0 0 24 24"><path d="M14 3v4a1 1 0 0 0 1 1h4"></path><path d="M17 21H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7l5 5v11a2 2 0 0 1-2 2zM9 9h1M9 13h6M9 17h6"></path></symbol>
+<symbol id="x-receipt" viewBox="0 0 24 24"><path d="M5 21V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16l-3-2-2 2-2-2-2 2-2-2-3 2M9 7h6M9 11h6M13 15h2"></path></symbol>
+<symbol id="x-send" viewBox="0 0 24 24"><path d="M7 4v16l13-8z" class="fl"></path></symbol>
+<symbol id="n1" viewBox="0 0 40 40"><g stroke="none" transform="matrix(1.1 0 0 1.1 -2 -2.3)"><path d="M26.4 11.4L33.4 8.8L32.2 12.8L27 13.8Z" fill="#ff9a1f"></path><path d="M26.8 12.8L32.8 15.2L30.8 17.8L26.6 14.8Z" fill="#d97a0a"></path><path d="M16.7 22H23.3V30H16.7Z" fill="#7d8796"></path><path d="M3.6 41C4 32.6 10.4 28.6 20 28.6S36 32.6 36.4 41Z" fill="#262a36"></path><path d="M16.2 28.8L20 33.4L23.8 28.8L22.6 28.6H17.4Z" fill="#9aa4b3"></path><ellipse cx="20" cy="17.2" rx="8.6" ry="9.6" fill="#262a36"></ellipse><path d="M12.9 15.2C15 13.9 25 13.9 27.1 15.2L26.9 19.6C24.6 20.7 15.4 20.7 13.1 19.6Z" fill="#c5ccd8"></path><path d="M14.3 15.8L18.9 16.9V19L14.7 18.7Z" fill="#171a22"></path><path d="M25.7 15.8L21.1 16.9V19L25.3 18.7Z" fill="#171a22"></path><circle cx="17.3" cy="17.8" r="0.8" fill="#35d6e6"></circle><circle cx="22.7" cy="17.8" r="0.8" fill="#35d6e6"></circle><path d="M13.5 10.9C16.4 9.5 23.6 9.5 26.5 10.9L27.9 13.4C24.4 12 15.6 12 12.1 13.4Z" fill="#ff9a1f"></path></g></symbol>
+<symbol id="n2" viewBox="0 0 40 40"><g stroke="none" transform="matrix(1.1 0 0 1.1 -2 -2.3)"><path d="M27 15.2L33.8 12.8L32.6 16.4L27.2 17.4Z" fill="#171a22"></path><path d="M27 17.2L33 20L30.8 21.8L26.8 18.8Z" fill="#2f3442"></path><path d="M19.4 5.6H20.6V9.6H19.4Z" fill="#7d8796"></path><circle cx="20" cy="5.2" r="1.4" fill="#ff9a1f"></circle><path d="M17.2 24H22.8V30H17.2Z" fill="#7d8796"></path><path d="M3.6 41C4 32.6 10.4 28.6 20 28.6S36 32.6 36.4 41Z" fill="#262a36"></path><path d="M15.6 28.9L20 34.2L24.4 28.9L23 28.6H17Z" fill="#9aa4b3"></path><circle cx="12.2" cy="18" r="1.9" fill="#7d8796"></circle><circle cx="27.8" cy="18" r="1.9" fill="#7d8796"></circle><path d="M16.4 9.2H23.6A4 4 0 0 1 27.6 13.2V21.8A4 4 0 0 1 23.6 25.8H16.4A4 4 0 0 1 12.4 21.8V13.2A4 4 0 0 1 16.4 9.2Z" fill="#c5ccd8"></path><path d="M12.4 14.2H27.6V19.6H12.4Z" fill="#171a22"></path><circle cx="16.8" cy="16.9" r="1.35" fill="#ff9a1f"></circle><circle cx="23.2" cy="16.9" r="1.35" fill="#ff9a1f"></circle><path d="M16.6 21.6H23.4A0.7 0.7 0 0 1 24.1 22.3V23.3A0.7 0.7 0 0 1 23.4 24H16.6A0.7 0.7 0 0 1 15.9 23.3V22.3A0.7 0.7 0 0 1 16.6 21.6Z" fill="#7d8796"></path><path d="M17.9 21.6H18.5V24H17.9ZM19.7 21.6H20.3V24H19.7ZM21.5 21.6H22.1V24H21.5Z" fill="#c5ccd8"></path></g></symbol>
+<symbol id="n3" viewBox="0 0 40 40"><g stroke="none" transform="matrix(1.1 0 0 1.1 -2 -2.3)"><path d="M12.8 27.4L6 30.4L7.4 33.8L13.6 30.4Z" fill="#d97a0a"></path><path d="M16.7 22H23.3V30H16.7Z" fill="#59616f"></path><path d="M3.6 41C4 32.6 10.4 28.6 20 28.6S36 32.6 36.4 41Z" fill="#262a36"></path><path d="M13 27.2C16.6 29.6 23.4 29.6 27 27.2L27.8 30.2C23.6 33 16.4 33 12.2 30.2Z" fill="#ff9a1f"></path><ellipse cx="20" cy="17.4" rx="8" ry="9.2" fill="#aab3c1"></ellipse><path d="M12.4 19.4C15.4 21 24.6 21 27.6 19.4C27.2 24 24 26.6 20 26.6S12.8 24 12.4 19.4Z" fill="#262a36"></path><path d="M12.4 14.9C15.2 13.4 24.8 13.4 27.6 14.9L27.4 19.2C24.6 20.5 15.4 20.5 12.6 19.2Z" fill="#171a22"></path><path d="M14.4 16.4H25.6V17.7H14.4Z" fill="#35d6e6"></path><path d="M16.6 9.4H23.4L22.6 13H17.4Z" fill="#e3e8ef"></path><circle cx="20" cy="11.2" r="1.05" fill="#ff9a1f"></circle></g></symbol>
+</svg>
+<div style="display: flex; flex-direction: column; gap: 7px; padding: 10px 16px; background: #0c0b12; color: #d8d4ea; border-bottom: 1px solid #2f2a47; font: 500 12px/1.4 system-ui, sans-serif">
+<div class="ctl" style="gap: 8px 18px">
+<strong style="font-weight: 700; color: #ffffff">Mock controls</strong>
+<span class="ctl">Theme
+<button type="button" class="{{c.dark}}" aria-pressed="{{p.dark}}" onClick="{{ setDark }}">Dark</button>
+<button type="button" class="{{c.light}}" aria-pressed="{{p.light}}" onClick="{{ setLight }}">Light</button>
+</span>
+<button type="button" class="seg" onClick="{{ openBox }}">Open a Spot’s box</button>
+<button type="button" class="seg" onClick="{{ reset }}">Start over</button>
+</div>
+<div class="ctl" style="gap: 7px 22px">
+<sc-for list="{{ ctl }}" as="g" hint-placeholder-count="11">
+<span class="ctl" style="gap: 4px"><span class="cl">{{g.label}}</span>
+<sc-for list="{{ g.opts }}" as="o" hint-placeholder-count="4"><button type="button" class="{{o.cls}}" title="{{o.say}}" aria-pressed="{{o.on}}" onClick="{{ o.pick }}"><sc-if value="{{ o.hasFace }}" hint-placeholder-val="{{ false }}"><svg class="face" viewBox="0 0 40 40" aria-hidden="true" style="background: #f1d98c"><use href="{{o.face}}"></use></svg></sc-if>{{o.label}}</button></sc-for>
+</span>
+</sc-for>
+<span class="ctl" style="gap: 5px"><span class="cl">An extension’s own colour: Spot keeps the hue and sets the rest</span>
+<sc-for list="{{ asks }}" as="a" hint-placeholder-count="4"><span class="ctl" style="gap: 3px"><span class="sw" style="background: {{a.ask}}" title="{{a.say}}"></span><svg class="i s" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-arrow"></use></svg><span class="kc" style="--kc: {{a.got}}; color: var(--text)"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-gh"></use></svg>{{a.name}}</span></span></sc-for>
+</span>
+</div>
+<div role="status" style="color: #ffd9a8">{{status}}</div>
+</div>
+<div style="flex: 1; min-height: 900px; display: flex; flex-wrap: wrap; align-items: stretch">
+<nav class="rail" aria-label="Screens" style="flex: 1 0 200px; display: flex; flex-direction: column; gap: 4px; padding: 22px 14px 16px; background: var(--rail); border-right: 1px solid var(--line-dim); box-sizing: border-box">
+<sc-for list="{{ nav }}" as="n" hint-placeholder-count="10">
+<sc-if value="{{ n.isSep }}" hint-placeholder-val="{{ false }}"><span role="separator" style="height: 1px; margin: 8px 6px; background: var(--line-dim)"></span></sc-if>
+<sc-if value="{{ n.isGap }}" hint-placeholder-val="{{ false }}"><span aria-hidden="true" style="flex: 1; min-height: 24px"></span></sc-if>
+<sc-if value="{{ n.isItem }}" hint-placeholder-val="{{ true }}"><button type="button" class="{{n.cls}}" title="{{n.title}}" onClick="{{ n.go }}"><svg class="{{n.icls}}" viewBox="0 0 24 24" aria-hidden="true"><use href="{{n.icon}}"></use></svg><span>{{n.name}}</span><sc-if value="{{ n.hasCount }}" hint-placeholder-val="{{ false }}"><span class="{{n.ccls}}">{{n.count}}</span></sc-if></button></sc-if>
+</sc-for>
+</nav>
+<main style="position: relative; flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 16px; padding: 24px 28px 40px; box-sizing: border-box">
+
+<sc-if value="{{ is.create }}" hint-placeholder-val="{{ false }}">
+<header class="ph"><h1>Create</h1></header>
+<div class="form">
+<span class="fl-l first">To</span>
+<div class="fl-c first" role="radiogroup" aria-label="To" style="display: flex; flex-wrap: wrap; gap: 4px">
+<sc-for list="{{ create.people }}" as="t" hint-placeholder-count="4"><button type="button" role="radio" class="{{t.cls}}" aria-checked="{{t.on}}" onClick="{{ t.pick }}"><svg class="face lg" viewBox="0 0 40 40" aria-hidden="true" style="background: {{t.bg}}"><use href="{{t.face}}"></use></svg>{{t.name}}</button></sc-for>
+</div>
+<label class="fl-l" for="nx-title">Title</label>
+<div class="fl-c"><input id="nx-title" class="field ttl" type="text" value="Merge the import fix"></div>
+<span class="fl-l">Attachments</span>
+<div class="fl-c"><button type="button" class="binb" title="Attach a file" aria-label="Attach a file"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-plus"></use></svg></button></div>
+<label class="fl-l" for="nx-dod">The Definition of Done</label>
+<div class="fl-c"><textarea id="nx-dod" class="field mid">The import reads every file the old one read, and the fix is merged.</textarea></div>
+<span class="fl-l">Requested artifact</span>
+<div class="fl-c">
+<sc-for list="{{ create.lines }}" as="l" hint-placeholder-count="2"><div class="kline"><sc-if value="{{ l.hasSrc }}" hint-placeholder-val="{{ false }}"><span class="src"><svg class="i s" viewBox="0 0 24 24" aria-hidden="true"><use href="{{l.icon}}"></use></svg>{{l.src}}</span></sc-if><sc-for list="{{ l.kinds }}" as="k" hint-placeholder-count="3"><button type="button" class="{{k.cls}}" aria-pressed="{{k.on}}" onClick="{{ k.pick }}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="{{k.icon}}"></use></svg>{{k.name}}</button></sc-for></div></sc-for>
+</div>
+<label class="fl-l" for="nx-prompt">Prompt</label>
+<div class="fl-c"><textarea id="nx-prompt" class="field big">The importer in tools/import drops the last row of a file with no newline at its end. Fix it, add a test, and open a pull request.</textarea></div>
+<span class="fl-l">Review before done</span>
+<div class="fl-c" style="display: flex; align-items: center"><button type="button" role="switch" class="{{create.swCls}}" aria-checked="{{create.review}}" title="Review before done" aria-label="Review before done" onClick="{{ create.toggle }}"></button></div>
+<span class="fl-l"></span>
+<div class="fl-c" style="display: flex; justify-content: flex-end"><button type="button" class="btn main" onClick="{{ create.send }}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#x-send"></use></svg>Send</button></div>
+</div>
+</sc-if>
+
+<sc-if value="{{ is.inbox }}" hint-placeholder-val="{{ true }}">
+<header class="ph"><h1>In</h1><span class="pill">{{inbox.count}}</span><button type="button" class="binb" title="The bin: 1 removed Spot" aria-label="The bin: 1 removed Spot"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-bin"></use></svg><span class="n">1</span></button></header>
+<p class="sub">What others sent you.</p>
+<div class="incols">
+<sc-for list="{{ inbox.cols }}" as="col" hint-placeholder-count="3">
+<div class="stack">
+<sc-for list="{{ col.boxes }}" as="b" hint-placeholder-count="1">
+<section class="col" aria-label="{{b.name}}" style="--st: {{b.st}}">
+<header class="{{b.hcls}}"><span class="hd" aria-hidden="true"></span><span class="ht" aria-hidden="true"><sc-if value="{{ b.isSvg }}" hint-placeholder-val="{{ true }}"><svg class="i b" viewBox="0 0 24 24"><use href="{{b.icon}}"></use></svg></sc-if><sc-if value="{{ b.isOrbit }}" hint-placeholder-val="{{ false }}"><span class="orbit"><i></i></span></sc-if></span><h2>{{b.name}}</h2><span class="n">{{b.count}}</span><sc-if value="{{ b.hasNote }}" hint-placeholder-val="{{ false }}"><span class="note">{{b.note}}</span></sc-if></header>
+<sc-for list="{{ b.secs }}" as="g" hint-placeholder-count="2">
+<sc-if value="{{ g.hasHead }}" hint-placeholder-val="{{ true }}"><button type="button" class="{{g.hcls}}" aria-expanded="{{g.open}}" onClick="{{ g.toggle }}"><svg class="i cv" viewBox="0 0 24 24" aria-hidden="true"><use href="#x-chd"></use></svg><svg class="i s" viewBox="0 0 24 24" aria-hidden="true"><use href="{{g.icon}}"></use></svg><span>{{g.name}}</span><span class="n">{{g.count}}</span></button></sc-if>
+<sc-if value="{{ g.isOpen }}" hint-placeholder-val="{{ true }}"><div class="sec-b">
+<sc-for list="{{ g.rows }}" as="r" hint-placeholder-count="3">
+<div class="rw">
+<span class="tl" aria-hidden="true"><sc-if value="{{ r.isSvg }}" hint-placeholder-val="{{ true }}"><svg class="i b" viewBox="0 0 24 24"><use href="{{r.icon}}"></use></svg></sc-if><sc-if value="{{ r.isOrbit }}" hint-placeholder-val="{{ false }}"><span class="orbit"><i></i></span></sc-if></span>
+<div class="rmain"><button type="button" class="rt" onClick="{{ r.open }}">{{r.title}}</button>
+<sc-if value="{{ r.hasChips }}" hint-placeholder-val="{{ true }}"><div class="rs"><span>{{r.chipsLabel}}</span><sc-for list="{{ r.chips }}" as="k" hint-placeholder-count="2"><span class="{{k.cls}}"><sc-if value="{{ k.hasIcon }}" hint-placeholder-val="{{ true }}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="{{k.icon}}"></use></svg></sc-if><sc-if value="{{ k.hasFace }}" hint-placeholder-val="{{ false }}"><svg class="face" viewBox="0 0 40 40" aria-hidden="true" style="background: {{k.bg}}"><use href="{{k.face}}"></use></svg></sc-if>{{k.name}}</span></sc-for></div></sc-if>
+</div>
+<sc-if value="{{ r.hasWay }}" hint-placeholder-val="{{ false }}"><span class="way" title="{{r.wayWords}}"><sc-for list="{{ r.way }}" as="w" hint-placeholder-count="5"><sc-if value="{{ w.isFace }}" hint-placeholder-val="{{ true }}"><svg class="face sm" viewBox="0 0 40 40" aria-hidden="true" style="background: {{w.bg}}"><use href="{{w.face}}"></use></svg></sc-if><sc-if value="{{ w.isArrow }}" hint-placeholder-val="{{ false }}"><svg class="i s" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-arrow"></use></svg></sc-if><sc-if value="{{ w.isFwd }}" hint-placeholder-val="{{ false }}"><svg class="i s" viewBox="0 0 24 24" aria-hidden="true"><use href="#fw-2"></use></svg></sc-if></sc-for></span></sc-if>
+<sc-if value="{{ r.hasWho }}" hint-placeholder-val="{{ true }}"><div class="rwho"><span class="who"><svg class="face" viewBox="0 0 40 40" aria-hidden="true" style="background: {{r.bg}}"><use href="{{r.face}}"></use></svg>{{r.who}}</span><sc-if value="{{ r.hasVia }}" hint-placeholder-val="{{ false }}"><span>{{r.via}}</span></sc-if><span>{{r.when}}</span></div></sc-if>
+</div>
+</sc-for>
+</div></sc-if>
+</sc-for>
+</section>
+</sc-for>
+</div>
+</sc-for>
+</div>
+</sc-if>
+
+<sc-if value="{{ is.board }}" hint-placeholder-val="{{ false }}">
+<header class="ph"><h1>{{board.name}}</h1><sc-if value="{{ board.hasBin }}" hint-placeholder-val="{{ false }}"><button type="button" class="binb" title="The bin: 2 withdrawn Spots" aria-label="The bin: 2 withdrawn Spots"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-bin"></use></svg><span class="n">2</span></button></sc-if></header>
+<p class="sub">{{board.sub}}</p>
+<div class="lanes">
+<sc-for list="{{ board.lanes }}" as="b" hint-placeholder-count="3">
+<section class="col" aria-label="{{b.name}}" style="--st: {{b.st}}">
+<header class="{{b.hcls}}"><span class="hd" aria-hidden="true"></span><span class="ht" aria-hidden="true"><sc-if value="{{ b.isSvg }}" hint-placeholder-val="{{ true }}"><svg class="i b" viewBox="0 0 24 24"><use href="{{b.icon}}"></use></svg></sc-if><sc-if value="{{ b.isOrbit }}" hint-placeholder-val="{{ false }}"><span class="orbit"><i></i></span></sc-if></span><h2>{{b.name}}</h2><span class="n">{{b.count}}</span><sc-if value="{{ b.hasNote }}" hint-placeholder-val="{{ false }}"><span class="note">{{b.note}}</span></sc-if></header>
+<div class="cards">
+<sc-for list="{{ b.cards }}" as="r" hint-placeholder-count="4">
+<div class="cd">
+<span class="tl" aria-hidden="true"><sc-if value="{{ r.isSvg }}" hint-placeholder-val="{{ true }}"><svg class="i b" viewBox="0 0 24 24"><use href="{{r.icon}}"></use></svg></sc-if><sc-if value="{{ r.isOrbit }}" hint-placeholder-val="{{ false }}"><span class="orbit"><i></i></span></sc-if></span>
+<div class="rmain"><span class="rt">{{r.title}}</span>
+<sc-if value="{{ r.hasChips }}" hint-placeholder-val="{{ false }}"><div class="rs"><sc-for list="{{ r.chips }}" as="k" hint-placeholder-count="2"><span class="{{k.cls}}"><sc-if value="{{ k.hasIcon }}" hint-placeholder-val="{{ true }}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="{{k.icon}}"></use></svg></sc-if><sc-if value="{{ k.hasFace }}" hint-placeholder-val="{{ false }}"><svg class="face" viewBox="0 0 40 40" aria-hidden="true" style="background: {{k.bg}}"><use href="{{k.face}}"></use></svg></sc-if>{{k.name}}</span></sc-for></div></sc-if>
+</div>
+<sc-if value="{{ r.hasClock }}" hint-placeholder-val="{{ false }}"><span class="clock">{{r.clock}}</span></sc-if>
+<sc-if value="{{ r.hasWay }}" hint-placeholder-val="{{ false }}"><span class="way" title="{{r.wayWords}}"><sc-for list="{{ r.way }}" as="w" hint-placeholder-count="5"><sc-if value="{{ w.isFace }}" hint-placeholder-val="{{ true }}"><svg class="face sm" viewBox="0 0 40 40" aria-hidden="true" style="background: {{w.bg}}"><use href="{{w.face}}"></use></svg></sc-if><sc-if value="{{ w.isArrow }}" hint-placeholder-val="{{ false }}"><svg class="i s" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-arrow"></use></svg></sc-if><sc-if value="{{ w.isFwd }}" hint-placeholder-val="{{ false }}"><svg class="i s" viewBox="0 0 24 24" aria-hidden="true"><use href="#fw-2"></use></svg></sc-if></sc-for></span></sc-if>
+<sc-if value="{{ r.hasWho }}" hint-placeholder-val="{{ true }}"><span title="{{r.who}}"><svg class="face" viewBox="0 0 40 40" aria-hidden="true" style="background: {{r.bg}}"><use href="{{r.face}}"></use></svg></span></sc-if>
+</div>
+</sc-for>
+</div>
+</section>
+</sc-for>
+</div>
+</sc-if>
+
+<sc-if value="{{ is.github }}" hint-placeholder-val="{{ false }}">
+<header class="ph"><h1>GitHub</h1><span class="grow"></span><span class="who"><svg class="face" viewBox="0 0 40 40" aria-hidden="true" style="background: {{gh.bg}}"><use href="{{gh.face}}"></use></svg>ash</span><span class="dim" style="font-size: 12.5px">Made-up GitHub, for the demo</span>
+<button type="button" class="binb" title="{{gh.binTitle}}" aria-label="{{gh.binTitle}}" aria-expanded="{{gh.binOpen}}" onClick="{{ gh.toggleBin }}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-bin"></use></svg><sc-if value="{{ gh.hasBin }}" hint-placeholder-val="{{ true }}"><span class="n">{{gh.binCount}}</span></sc-if></button>
+<button type="button" class="binb" title="Refresh" aria-label="Refresh"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#x-refresh"></use></svg></button>
+<button type="button" class="binb" title="Settings for GitHub" aria-label="Settings for GitHub"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-set"></use></svg></button>
+</header>
+<div class="ghcols">
+<section class="col" aria-label="Comments">
+<header class="col-h nohi"><h2>Comments</h2><span class="n">{{gh.count}}</span></header>
+<sc-for list="{{ gh.groups }}" as="g" hint-placeholder-count="2">
+<button type="button" class="{{g.hcls}}" aria-expanded="{{g.open}}" onClick="{{ g.toggle }}"><svg class="i cv" viewBox="0 0 24 24" aria-hidden="true"><use href="#x-chd"></use></svg><span>{{g.name}}</span><span class="n">{{g.count}}</span></button>
+<sc-if value="{{ g.isOpen }}" hint-placeholder-val="{{ true }}"><div class="sec-b">
+<sc-for list="{{ g.rows }}" as="r" hint-placeholder-count="3">
+<div class="rw"><span class="gt" aria-hidden="true"><svg class="i s" viewBox="0 0 24 24"><use href="{{r.icon}}"></use></svg></span>
+<div class="rmain"><span class="rt">{{r.title}}</span><div class="rs" style="margin-top: 4px"><b style="font-weight: 600; color: var(--text)">{{r.ref}}</b><span>·</span><span>{{r.when}}</span><sc-if value="{{ r.outdated }}" hint-placeholder-val="{{ false }}"><span class="tag">outdated</span></sc-if></div></div>
+<sc-if value="{{ r.unread }}" hint-placeholder-val="{{ true }}"><span class="udot" title="New"></span></sc-if>
+<button type="button" class="ib" title="Done: moves it to the bin" aria-label="Done: moves it to the bin" onClick="{{ r.done }}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#x-check"></use></svg></button>
+</div>
+</sc-for>
+<sc-if value="{{ g.none }}" hint-placeholder-val="{{ false }}"><p style="margin: 0; padding: 14px; border-top: 1px solid var(--line-dim); color: var(--text-dim)">Nothing here.</p></sc-if>
+</div></sc-if>
+</sc-for>
+</section>
+<section class="col" aria-label="Review requests">
+<header class="col-h nohi"><h2>Review requests</h2><span class="n">2</span></header>
+<div class="sec-b">
+<sc-for list="{{ gh.requests }}" as="r" hint-placeholder-count="2">
+<div class="rw"><span class="gt" aria-hidden="true"><svg class="i s" viewBox="0 0 24 24"><use href="#x-pr"></use></svg></span>
+<div class="rmain"><span class="rt">{{r.title}}</span><div class="rs" style="margin-top: 4px"><b style="font-weight: 600; color: var(--text)">{{r.ref}}</b><span>·</span><svg class="face sm" viewBox="0 0 40 40" aria-hidden="true" style="width: 16px; height: 16px; background: {{r.bg}}"><use href="{{r.face}}"></use></svg><span>{{r.who}}</span><span>·</span><span>{{r.when}}</span></div></div>
+</div>
+</sc-for>
+</div>
+</section>
+</div>
+<sc-if value="{{ gh.showBin }}" hint-placeholder-val="{{ false }}">
+<div class="shade"><div class="bx sm" role="dialog" aria-label="Done">
+<div style="display: flex; align-items: center; gap: 12px"><h2 class="bt" style="font-size: 20px">Done</h2><button type="button" class="binb" title="Close" aria-label="Close" onClick="{{ gh.toggleBin }}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#x-x"></use></svg></button></div>
+<div class="col">
+<sc-for list="{{ gh.bin }}" as="r" hint-placeholder-count="2">
+<div class="rw" style="align-items: center"><span class="gt" aria-hidden="true"><svg class="i s" viewBox="0 0 24 24"><use href="{{r.icon}}"></use></svg></span><div class="rmain"><span class="rt">{{r.title}}</span></div><span class="dim" style="font-size: 12px"><b style="font-weight: 600">{{r.ref}}</b> · {{r.when}}</span></div>
+</sc-for>
+</div>
+</div></div>
+</sc-if>
+</sc-if>
+
+<sc-if value="{{ is.arts }}" hint-placeholder-val="{{ false }}">
+<header class="ph"><h1>Artifacts</h1></header>
+<section class="col flw" aria-label="Files">
+<div class="flist">
+<div class="fl-h" style="grid-template-columns: {{art.grid}}"><span>Name</span><sc-if value="{{ art.showSpot }}" hint-placeholder-val="{{ false }}"><span>Spot</span></sc-if><span>Kind</span><span class="num">Size</span><sc-if value="{{ art.showFrom }}" hint-placeholder-val="{{ true }}"><span>From</span></sc-if><span>Handed back</span></div>
+<sc-for list="{{ art.groups }}" as="g" hint-placeholder-count="4">
+<button type="button" class="{{g.hcls}}" aria-expanded="{{g.open}}" onClick="{{ g.toggle }}"><svg class="i cv" viewBox="0 0 24 24" aria-hidden="true"><use href="#x-chd"></use></svg><sc-if value="{{ g.isFolder }}" hint-placeholder-val="{{ true }}"><svg class="i s" viewBox="0 0 24 24" aria-hidden="true"><use href="#x-folder"></use></svg></sc-if><sc-if value="{{ g.isPerson }}" hint-placeholder-val="{{ false }}"><svg class="face sm" viewBox="0 0 40 40" aria-hidden="true" style="background: {{g.bg}}"><use href="{{g.face}}"></use></svg></sc-if><span class="ell">{{g.name}}</span><span class="n">{{g.count}}</span><sc-if value="{{ g.hasMeta }}" hint-placeholder-val="{{ false }}"><span class="meta">{{g.meta}}</span></sc-if></button>
+<sc-if value="{{ g.isOpen }}" hint-placeholder-val="{{ true }}"><div class="sec-b">
+<sc-for list="{{ g.files }}" as="f" hint-placeholder-count="2">
+<div class="fl-r" style="grid-template-columns: {{f.grid}}"><span class="{{f.nmCls}}"><svg class="i s fi" viewBox="0 0 24 24" aria-hidden="true" style="--fi: {{f.tint}}"><use href="{{f.icon}}"></use></svg><span class="fn">{{f.name}}</span></span><sc-if value="{{ f.showSpot }}" hint-placeholder-val="{{ false }}"><span class="dim ell">{{f.spot}}</span></sc-if><span class="dim">{{f.kind}}</span><span class="dim num">{{f.size}}</span><sc-if value="{{ f.showFrom }}" hint-placeholder-val="{{ true }}"><span class="who" style="font-size: 12.5px"><svg class="face" viewBox="0 0 40 40" aria-hidden="true" style="background: {{f.bg}}"><use href="{{f.face}}"></use></svg>{{f.who}}</span></sc-if><span class="dim">{{f.when}}</span></div>
+</sc-for>
+</div></sc-if>
+</sc-for>
+</div>
+</section>
+</sc-if>
+
+<sc-if value="{{ box.open }}" hint-placeholder-val="{{ false }}">
+<div class="shade"><div class="bx" role="dialog" aria-label="Show the delivery estimate on the cart page">
+<div style="display: flex; align-items: center; gap: 12px"><h2 class="bt">Show the delivery estimate on the cart page</h2><span class="dim">to</span><svg class="face lg" viewBox="0 0 40 40" aria-hidden="true" style="background: var(--lilac)"><use href="#f4"></use></svg><b style="font-weight: 600">Bob</b></div>
+<div class="slot"><h3 class="cap">The Definition of Done</h3><p class="tx">The cart page shows the delivery estimate under the total when the shipping service gives one, and nothing when it does not.</p>
+<div class="rs req"><span>Requested artifact:</span><sc-for list="{{ box.wants }}" as="k" hint-placeholder-count="2"><span class="{{k.cls}}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="{{k.icon}}"></use></svg>{{k.name}}</span></sc-for></div></div>
+<div class="slot"><h3 class="cap">Prompt</h3><p class="tx">The shipping service now returns an estimated delivery date with each quote. In shop-web, show it on the cart page under the total, as ‘Arrives by’ and the date, and show nothing when a quote has no estimate. Hand back a link to the preview and a picture of the cart, cart-estimate.png.</p></div>
+<div class="slot"><div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px"><h3 class="cap" style="margin: 0">Summary</h3><span class="st"><svg class="i s" viewBox="0 0 24 24" aria-hidden="true"><use href="#x-receipt"></use></svg>Receipt</span></div>
+<p class="tx">The cart shows ‘Arrives by &lt;date&gt;’ under the total, from the estimate the shipping service returns; hidden when there is none.</p>
+<div class="hand"><sc-for list="{{ box.link }}" as="k" hint-placeholder-count="1"><span class="{{k.cls}}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="{{k.icon}}"></use></svg>{{k.name}}</span></sc-for><span>https://shop-web.example.test/preview/cart-eta</span></div>
+<div class="hand"><sc-for list="{{ box.file }}" as="k" hint-placeholder-count="1"><span class="{{k.cls}}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="{{k.icon}}"></use></svg>{{k.name}}</span></sc-for></div></div>
+<div style="display: flex; justify-content: space-between; padding-top: 16px; border-top: 1px solid var(--line-dim)"><button type="button" class="fb no" title="Close" aria-label="Close" onClick="{{ box.close }}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#x-x"></use></svg></button><button type="button" class="fb ok" title="Sign off" aria-label="Sign off" onClick="{{ box.close }}"><svg class="i b" viewBox="0 0 24 24" aria-hidden="true"><use href="#x-check"></use></svg></button></div>
+</div></div>
+</sc-if>
+
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"$preview":{"width":1440,"height":1100}}'>
+class Component extends DCLogic {
+  state = this.fresh();
+
+  fresh() {
+    return {
+      theme: null, screen: 'inbox', font: '1', size: '0', titles: '0', heads: '1', rows: '0', sect: '1', kinds: '1', menu: '1',
+      arts: '1', ninja: '1', review: '1', shut: {}, done: { g0: true }, binOpen: false, box: false, to: 'bob',
+      wants: { merged: true }, sign: false, note: ''
+    };
+  }
+
+  theme() {
+    return this.state.theme ?? this.props.theme ?? 'dark';
+  }
+
+  people() {
+    const mine = this.state.ninja === '0' ? '#f1' : '#n' + this.state.ninja;
+    return {
+      you: { name: 'You', face: mine, bg: 'var(--yellow)' },
+      bob: { name: 'Bob', face: '#f4', bg: 'var(--lilac)' },
+      priya: { name: 'Priya', face: '#f2', bg: 'var(--pink)' },
+      mo: { name: 'Mo', face: '#f3', bg: 'var(--aqua)' }
+    };
+  }
+
+  kinds() {
+    return {
+      file: { name: 'File', icon: '#i-clip', k: 'kf' },
+      link: { name: 'Link', icon: '#i-link', k: 'kl' },
+      mail: { name: 'Email', icon: '#i-mail', k: 'km' },
+      open: { name: 'Pull request · open', icon: '#i-gh', k: 'ko' },
+      merged: { name: 'Pull request · merged', icon: '#i-gh', k: 'kg' }
+    };
+  }
+
+  chip(kind, name) {
+    const d = this.kinds()[kind];
+    return { cls: 'kc ' + d.k, hasIcon: true, icon: d.icon, hasFace: false, face: '', bg: '', name: name || d.name };
+  }
+
+  word(name, who) {
+    const p = who ? this.people()[who] : null;
+    return { cls: 'st', hasIcon: false, icon: '', hasFace: !!p, face: p ? p.face : '', bg: p ? p.bg : '', name: name };
+  }
+
+  options() {
+    return [
+      { key: 'font', label: 'F · Content type', opts: [['0', 'F0 Plex (now)', 'IBM Plex Sans, as now'], ['1', 'F1 Inter', 'Inter'], ['2', 'F2 Source Sans', 'Source Sans 3'], ['3', 'F3 Atkinson', 'Atkinson Hyperlegible Next'], ['4', 'F4 Figtree', 'Figtree'], ['5', 'F5 Geist', 'Geist'], ['6', 'F6 DM Sans', 'DM Sans']] },
+      { key: 'size', label: 'S · Size', opts: [['0', 'S0 14 px (now)', '14 px, as now'], ['1', 'S1 15 px', '15 px']] },
+      { key: 'titles', label: 'T · Titles in a page or box', opts: [['0', 'T0 Space Grotesk (now)', 'Space Grotesk, as now'], ['1', 'T1 Content type', 'The same type as the content']] },
+      { key: 'heads', label: 'H · Column head', opts: [['0', 'H0 As now', 'As now'], ['1', 'H1 State’s tile', 'The state’s tile, moved up from the rows'], ['2', 'H2 Icon + rule', 'A large icon and a rule in the state’s colour'], ['3', 'H3 Band', 'A band in the state’s colour']] },
+      { key: 'rows', label: 'R · Icon on each row', opts: [['0', 'R0 Gone', 'Gone: the head has it'], ['1', 'R1 Kept (now)', 'Kept, as now']] },
+      { key: 'sect', label: 'K · Section head / rows', opts: [['0', 'K0 As now', 'As now: one flat colour'], ['1', 'K1 Head darker', 'The head darker, the rows lighter'], ['2', 'K2 Head lighter', 'The head lighter, the rows darker'], ['3', 'K3 Head in accent', 'The head in the accent’s tint'], ['4', 'K4 Cards in a well', 'Each row a card, in a darker well']] },
+      { key: 'kinds', label: 'C · Artifact kinds', opts: [['0', 'C0 One colour (now)', 'One colour, as now'], ['1', 'C1 Icon coloured', 'The icon in its kind’s colour'], ['2', 'C2 Chip tinted', 'The whole chip tinted'], ['3', 'C3 Icon on colour', 'The icon on a square of its colour']] },
+      { key: 'menu', label: 'M · Create', opts: [['0', 'M0 Banner (now)', 'The banner, as now'], ['1', 'M1 Like the others', 'A menu item like the others'], ['2', 'M2 With a line', 'A menu item with a line round it']] },
+      { key: 'arts', label: 'A · Artifacts folders', opts: [['1', 'A1 By Spot', 'A folder for each Spot'], ['2', 'A2 By day', 'Grouped by day'], ['3', 'A3 By person', 'Grouped by who made it']] },
+      { key: 'review', label: 'V · Review holds', opts: [['1', 'V1 Mine + others’', 'My agent’s work, and others’ work to sign off'], ['2', 'V2 Mine alone', 'My agent’s work alone; others’ stays under New']] },
+      { key: 'ninja', label: 'N · Your face', faces: true, opts: [['1', 'N1', 'Hooded'], ['2', 'N2', 'Masked'], ['3', 'N3', 'Visor'], ['0', 'N0 (now)', 'As now']] }
+    ];
+  }
+
+  go(screen) {
+    this.setState({ screen: screen, box: false, binOpen: false, note: '' });
+  }
+
+  fold(key) {
+    const shut = Object.assign({}, this.state.shut);
+    shut[key] = !shut[key];
+    this.setState({ shut: shut });
+  }
+
+  head(name, count, st, icon, more) {
+    const m = more || {};
+    return {
+      name: name, count: count, st: 'var(--s-' + st + ')', isSvg: icon !== 'orbit', isOrbit: icon === 'orbit', icon: icon === 'orbit' ? '' : icon,
+      hcls: 'col-h' + (m.lane ? ' lane' : '') + (m.bare ? ' bare' : ''), hasNote: !!m.note, note: m.note || ''
+    };
+  }
+
+  tile(icon) {
+    return { isSvg: icon !== 'orbit', isOrbit: icon === 'orbit', icon: icon === 'orbit' ? '' : icon };
+  }
+
+  way(ids) {
+    if (!ids) return { hasWay: false, way: [], wayWords: '' };
+    const people = this.people();
+    const said = (id, first) => (id === 'you' ? (first ? 'You' : 'you') : people[id].name);
+    const list = [];
+    ids.forEach((id, i) => {
+      if (i === 1) list.push({ isFace: false, isArrow: true, isFwd: false, face: '', bg: '' });
+      if (i === 2) list.push({ isFace: false, isArrow: false, isFwd: true, face: '', bg: '' });
+      list.push({ isFace: true, isArrow: false, isFwd: false, face: people[id].face, bg: people[id].bg });
+    });
+    return { hasWay: true, way: list, wayWords: said(ids[0], true) + ' sent it to ' + said(ids[1], false) + '. ' + said(ids[1], true) + ' passed it to ' + said(ids[2], false) + '.' };
+  }
+
+  inRow(item, icon, label) {
+    const people = this.people();
+    const p = item.from ? people[item.from] : item.to ? people[item.to] : null;
+    const chips = (item.wants || []).map((k) => this.chip(k)).concat((item.handed || []).map((h) => this.chip(h[0], h[1])));
+    return Object.assign(this.tile(icon), this.way(item.way), {
+      title: item.title, open: () => this.open(item.id), hasChips: chips.length > 0, chips: chips, chipsLabel: label,
+      hasWho: !!p && !item.way, who: p ? p.name : '', face: p ? p.face : '', bg: p ? p.bg : '', hasVia: !!item.via, via: item.via ? 'via ' + item.via : '',
+      when: item.when || ''
+    });
+  }
+
+  open(id) {
+    if (id === 'rev1') this.setState({ box: true, note: '' });
+    else this.setState({ note: 'The mock opens one box: “Show the delivery estimate on the cart page”, under Review in In (or “Open a Spot’s box” above).' });
+  }
+
+  inbox() {
+    const s = this.state;
+    const sec = (key, name, icon, rows, label, rowIcon) => ({
+      hasHead: true, name: name, icon: icon, count: rows.length, isOpen: !s.shut[key], open: String(!s.shut[key]),
+      hcls: 'sec-h' + (s.shut[key] ? ' shut' : ''), toggle: () => this.fold(key), rows: rows.map((r) => this.inRow(r, rowIcon || icon, label))
+    });
+    const bare = (rows, icon) => ({ hasHead: false, name: '', icon: '', count: 0, isOpen: true, open: 'true', hcls: 'sec-h', toggle: () => {}, rows: rows.map((r) => this.inRow(r, icon, '')) });
+    const sent = [
+      { id: 'a1', title: 'Add a retry to the image upload', from: 'bob', when: 'Dec 5, 8:31 AM', wants: ['open'] },
+      { id: 'a2', title: 'Reply to Dana about the staging outage', from: 'you', when: 'Dec 5, 9:02 AM', wants: ['mail'] },
+      { id: 'a3', title: 'Re-run the load test after the cache fix', from: 'you', when: 'Dec 5, 9:10 AM', wants: ['file'] }
+    ];
+    const fwd = [{ id: 'a4', title: 'Bump the payments SDK to 4.2 in billing', from: 'mo', via: 'Priya', when: 'Dec 5, 8:55 AM', wants: ['merged'] }];
+    const back = [{ id: 'a5', title: 'Audit the S3 bucket policies', from: 'bob', when: 'Dec 4, 4:10 PM' }];
+    const mine = [
+      { id: 'm1', title: 'Find out why checkout p95 doubled on Tuesday', from: 'priya', when: 'Dec 5, 9:20 AM', handed: [['file', 'checkout-p95.csv']] },
+      { id: 'm2', title: 'Draw the refund flow as a diagram', from: 'you', when: 'Dec 5, 7:48 AM', handed: [['file', 'refund-flow.png']] }
+    ];
+    const sign = [{ id: 'rev1', title: 'Show the delivery estimate on the cart page', from: 'bob', when: 'Dec 4, 3:15 PM', handed: [['link', 'Link'], ['file', 'cart-estimate.png']] }];
+    const passed = [
+      { id: 'p1', title: 'Translate the onboarding emails to German', way: ['bob', 'you', 'mo'] },
+      { id: 'p2', title: 'Update the status page copy for Sunday’s maintenance', way: ['mo', 'you', 'priya'] }
+    ];
+    const returned = [{ id: 'q1', title: 'Check the VAT rounding on invoices', to: 'priya' }, { id: 'q2', title: 'Clean up the old feature flags', to: 'bob' }];
+    const both = s.review === '1';
+    const newSecs = [sec('in-sent', 'Sent to you', '#i-in', sent, 'Requested artifact:'), sec('in-fwd', 'Forwarded to you', '#fw-2', fwd, 'Requested artifact:'), sec('in-back', 'Sent back to you', '#bk-2', back, '')];
+    if (!both) newSecs.push(sec('in-sign', 'To review', '#r-c', sign, 'Handed back:'));
+    const revSecs = both
+      ? [sec('rv-mine', 'From your agent', '#r-c', mine, 'Made:'), sec('rv-sign', 'From others', '#r-c', sign, 'Handed back:')]
+      : [Object.assign(bare(mine, '#r-c'), { rows: mine.map((r) => this.inRow(r, '#r-c', 'Made:')) })];
+    const newCount = sent.length + fwd.length + back.length + (both ? 0 : sign.length);
+    const cols = [
+      { boxes: [Object.assign(this.head('New', newCount, 'new', '#c-2', { bare: true }), { secs: newSecs })] },
+      { boxes: [Object.assign(this.head('Review', both ? mine.length + sign.length : mine.length, 'rev', '#r-c', { bare: true }), { secs: revSecs })] },
+      { boxes: [
+        Object.assign(this.head('Forwarded', passed.length, 'fwd', '#fw-2', { note: 'You passed these on' }), { secs: [bare(passed, '#fw-2')] }),
+        Object.assign(this.head('Sent back', returned.length, 'back', '#bk-2', { note: 'You sent these back' }), { secs: [bare(returned, '#bk-2')] })
+      ] }
+    ];
+    return { count: newCount, cols: cols };
+  }
+
+  card(item, icon) {
+    const people = this.people();
+    const p = item.who ? people[item.who] : null;
+    const chips = [];
+    if (item.chip) chips.push(this.word(item.chip));
+    if (item.under) chips.push(this.word('Under review', item.under));
+    (item.handed || []).forEach((h) => chips.push(this.chip(h[0], h[1])));
+    return Object.assign(this.tile(item.icon || icon), this.way(item.way), {
+      title: item.title, hasChips: chips.length > 0, chips: chips, hasClock: !!item.clock, clock: item.clock || '',
+      hasWho: !!p, who: p ? p.name : '', face: p ? p.face : '', bg: p ? p.bg : ''
+    });
+  }
+
+  board() {
+    const lane = (name, st, icon, cards) => Object.assign(this.head(name, cards.length, st, icon, { lane: true }), { cards: cards.map((c) => this.card(c, icon)) });
+    if (this.state.screen === 'out') {
+      return {
+        name: 'Out', sub: 'What you asked of others.', hasBin: true,
+        lanes: [
+          lane('Waiting', 'wait', '#w-1', [
+            { title: 'Add a dark mode to the docs site', who: 'bob' },
+            { title: 'Make every /feed route answer within 200 ms', who: 'bob', chip: 'In progress', icon: 'orbit' },
+            { title: 'Move shop-web to React 19', who: 'bob', chip: 'In progress', icon: 'orbit' },
+            { title: 'Rewrite the CSV importer to read rows as a stream', who: 'priya' }
+          ]),
+          lane('Forwarded', 'fwd', '#fw-2', [
+            { title: 'Add rate limits to the public API', way: ['you', 'priya', 'mo'] },
+            { title: 'Tidy the staging database seeds', way: ['you', 'bob', 'priya'] }
+          ]),
+          lane('Done', 'done', '#d-a', [
+            { title: 'Bump the Node image to 24 in shop-web', who: 'bob' },
+            { title: 'Renew the staging TLS certificate', who: 'mo' }
+          ])
+        ]
+      };
+    }
+    return {
+      name: 'Dashboard', sub: 'The work you are doing.', hasBin: false,
+      lanes: [
+        lane('Running', 'run', 'orbit', [{ title: 'Cut the image proxy’s cold start', who: 'bob', clock: '05:45' }]),
+        lane('Needs action', 'need', '#f-2', [
+          { title: 'Make the product search endpoint twice as fast', who: 'bob', chip: 'Failed' },
+          { title: 'Write the runbook for rotating the API keys', who: 'mo', chip: 'Needs an artifact' },
+          { title: 'Rename the billing feature flags to the new scheme', who: 'bob', chip: 'Has a question' },
+          { title: 'Backfill the currency column on orders', who: 'priya', chip: 'Needs a permission' },
+          { title: 'Move the nightly report job onto the queue', who: 'priya', chip: 'Stopped by you' }
+        ]),
+        lane('Done', 'done', '#d-a', [
+          { title: 'Add a health endpoint to feed-service', who: 'bob', under: 'bob' },
+          { title: 'Share last week’s checkout load test report', who: 'priya' },
+          { title: 'Merge the hotfix for the login redirect', who: 'you' },
+          { title: 'Fix the empty last page in the product list', who: 'bob' },
+          { title: 'Write the release notes for 3.1', who: 'mo' }
+        ])
+      ]
+    };
+  }
+
+  comments() {
+    return [
+      { id: 'g0', group: 'replies', kind: 'pr', title: 'Cache the product list for an hour', ref: 'shop-web#41', when: '3 h ago', unread: false },
+      { id: 'g1', group: 'replies', kind: 'pr', title: 'Page the export by 500 rows', ref: 'feed-service#12', when: '55 min ago', unread: true },
+      { id: 'g2', group: 'replies', kind: 'pr', title: 'Move the cart total into one function', ref: 'shop-web#39', when: '2 h ago', unread: true },
+      { id: 'g3', group: 'replies', kind: 'issue', title: 'Invoices show the wrong tax for Quebec', ref: 'billing#22', when: '4 h ago', unread: true },
+      { id: 'g4', group: 'mentions', kind: 'pr', title: 'Round tax per line, not per invoice', ref: 'billing#20', when: '35 min ago', unread: true },
+      { id: 'g5', group: 'mentions', kind: 'pr', title: 'Page the export by 500 rows', ref: 'feed-service#12', when: '1 h ago', unread: true, outdated: true },
+      { id: 'g6', group: 'mentions', kind: 'issue', title: 'Archived items come back after a reindex', ref: 'feed-service#9', when: '3 h ago', unread: false }
+    ];
+  }
+
+  github() {
+    const s = this.state;
+    const people = this.people();
+    const all = this.comments().map((c) => Object.assign({}, c, {
+      icon: c.kind === 'pr' ? '#x-pr' : '#x-issue', outdated: !!c.outdated,
+      done: () => { const done = Object.assign({}, this.state.done); done[c.id] = true; this.setState({ done: done, note: '“' + c.title + '” is in GitHub’s bin. A new comment on it would bring it back to the list.' }); }
+    }));
+    const live = all.filter((c) => !s.done[c.id]);
+    const bin = all.filter((c) => s.done[c.id]);
+    const group = (key, name) => {
+      const rows = live.filter((c) => c.group === key);
+      return { name: name, count: rows.length, rows: rows, none: rows.length === 0, isOpen: !s.shut['gh-' + key], open: String(!s.shut['gh-' + key]), hcls: 'sec-h' + (s.shut['gh-' + key] ? ' shut' : ''), toggle: () => this.fold('gh-' + key) };
+    };
+    return {
+      face: people.you.face, bg: people.you.bg, count: live.length, fresh: live.filter((c) => c.unread).length,
+      groups: [group('replies', 'Replies to my comments'), group('mentions', 'Mentions of me')],
+      requests: [
+        { title: 'Round tax per line, not per invoice', ref: 'billing#20', who: 'priya', face: people.priya.face, bg: people.priya.bg, when: '5 h ago' },
+        { title: 'Move the cart total into one function', ref: 'shop-web#39', who: 'bob', face: people.bob.face, bg: people.bob.bg, when: '2 d ago' }
+      ],
+      bin: bin, binCount: bin.length, hasBin: bin.length > 0, binOpen: String(s.binOpen), showBin: s.binOpen && s.screen === 'github',
+      binTitle: 'The bin: ' + bin.length + (bin.length === 1 ? ' comment done' : ' comments done'), toggleBin: () => this.setState({ binOpen: !this.state.binOpen })
+    };
+  }
+
+  files() {
+    const a = 'Show the delivery estimate on the cart page';
+    const b = 'Find out why checkout p95 doubled on Tuesday';
+    const c = 'Share last week’s checkout load test report';
+    return [
+      { name: 'cart-estimate.png', type: 'img', kind: 'PNG image', size: '184 KB', spot: a, from: 'bob', day: 'Today', time: '3:15 PM' },
+      { name: 'Preview of the cart', type: 'link', kind: 'Link', size: '-', spot: a, from: 'bob', day: 'Today', time: '3:15 PM' },
+      { name: 'checkout-p95.csv', type: 'table', kind: 'CSV table', size: '42 KB', spot: b, from: 'you', day: 'Today', time: '9:20 AM' },
+      { name: 'refund-flow.png', type: 'img', kind: 'PNG image', size: '96 KB', spot: 'Draw the refund flow as a diagram', from: 'you', day: 'Today', time: '7:48 AM' },
+      { name: 'load-test-report.pdf', type: 'text', kind: 'PDF document', size: '1.2 MB', spot: c, from: 'priya', day: 'Yesterday', time: '4:40 PM' },
+      { name: 'load-test-raw.csv', type: 'table', kind: 'CSV table', size: '3.4 MB', spot: c, from: 'priya', day: 'Yesterday', time: '4:40 PM' },
+      { name: 'refunds-november.csv', type: 'table', kind: 'CSV table', size: '18 KB', spot: 'Export November’s refund totals for the accountant', from: 'priya', day: 'Earlier this week', time: 'Dec 2' },
+      { name: 'release-notes-3.1.md', type: 'text', kind: 'Markdown text', size: '6 KB', spot: 'Write the release notes for 3.1', from: 'mo', day: 'Earlier this week', time: 'Dec 1' },
+      { name: 'rota-january.pdf', type: 'text', kind: 'PDF document', size: '88 KB', spot: 'Draft the on-call rota for January', from: 'mo', day: 'Last week', time: 'Nov 27' }
+    ];
+  }
+
+  artifacts() {
+    const s = this.state;
+    const people = this.people();
+    const by = s.arts;
+    const grid = by === '1' ? 'minmax(0, 2.4fr) 130px 84px 150px 160px' : by === '2' ? 'minmax(0, 1.6fr) minmax(0, 1.8fr) 120px 76px 130px 100px' : 'minmax(0, 1.7fr) minmax(0, 1.9fr) 130px 84px 160px';
+    const showSpot = by !== '1';
+    const showFrom = by !== '3';
+    const look = { img: ['#x-img', 'var(--k-merged)'], table: ['#x-table', 'var(--k-open)'], text: ['#x-text', 'var(--k-file)'], link: ['#i-link', 'var(--k-link)'] };
+    const keyOf = (f) => (by === '1' ? f.spot : by === '2' ? f.day : f.from);
+    const groups = [];
+    this.files().forEach((f) => {
+      let g = groups.find((one) => one.key === keyOf(f));
+      if (!g) { g = { key: keyOf(f), files: [] }; groups.push(g); }
+      const p = people[f.from];
+      g.files.push({
+        name: f.name, icon: look[f.type][0], tint: look[f.type][1], kind: f.kind, size: f.size, spot: f.spot, who: p.name, face: p.face, bg: p.bg,
+        when: by === '2' ? f.time : (f.time.indexOf(':') > 0 ? f.day + ', ' + f.time : f.time), grid: grid, showSpot: showSpot, showFrom: showFrom, nmCls: 'nm in'
+      });
+    });
+    return {
+      grid: grid, showSpot: showSpot, showFrom: showFrom,
+      groups: groups.map((g) => {
+        const key = 'ar' + by + '-' + g.key;
+        const p = by === '3' ? people[g.key] : null;
+        return {
+          name: p ? p.name : g.key, count: g.files.length, files: g.files, isFolder: by === '1', isPerson: by === '3', face: p ? p.face : '', bg: p ? p.bg : '',
+          hasMeta: false, meta: '', isOpen: !s.shut[key], open: String(!s.shut[key]), hcls: 'sec-h plain' + (s.shut[key] ? ' shut' : ''), toggle: () => this.fold(key)
+        };
+      })
+    };
+  }
+
+  creating() {
+    const s = this.state;
+    const people = this.people();
+    const kinds = this.kinds();
+    const pick = (k) => ({
+      cls: 'kc pick ' + kinds[k].k + (s.wants[k] ? ' on' : ''), on: String(!!s.wants[k]), icon: kinds[k].icon, name: kinds[k].name,
+      pick: () => { const wants = Object.assign({}, this.state.wants); wants[k] = !wants[k]; this.setState({ wants: wants }); }
+    });
+    return {
+      people: ['you', 'bob', 'priya', 'mo'].map((id) => ({ name: people[id].name, face: people[id].face, bg: people[id].bg, cls: 'to' + (s.to === id ? ' on' : ''), on: String(s.to === id), pick: () => this.setState({ to: id }) })),
+      lines: [
+        { hasSrc: false, src: '', icon: '', kinds: ['file', 'link', 'mail'].map(pick) },
+        { hasSrc: true, src: 'GitHub', icon: '#i-gh', kinds: ['open', 'merged'].map(pick) }
+      ],
+      swCls: 'sw2' + (s.sign ? ' on' : ''), review: String(s.sign), toggle: () => this.setState({ sign: !this.state.sign }),
+      send: () => this.setState({ screen: 'out', note: 'Sent. In the app the new Spot would be in Out, under Waiting.' })
+    };
+  }
+
+  renderVals() {
+    const s = this.state;
+    const theme = this.theme();
+    const seg = (on) => 'seg' + (on ? ' on' : '');
+    const ctl = this.options().map((g) => ({
+      label: g.label,
+      opts: g.opts.map((o) => ({
+        cls: seg(s[g.key] === o[0]) + (g.faces ? ' fc' : ''), on: String(s[g.key] === o[0]), label: o[1], say: o[2], hasFace: !!g.faces, face: g.faces ? (o[0] === '0' ? '#f1' : '#n' + o[0]) : '',
+        pick: () => { const next = {}; next[g.key] = o[0]; this.setState(next); }
+      }))
+    }));
+    const inbox = this.inbox();
+    const gh = this.github();
+    const item = (id, name, icon, more) => Object.assign({
+      isItem: true, isSep: false, isGap: false, name: name, icon: icon, icls: 'i b', title: name, cls: 'nav' + (s.screen === id ? ' on' : ''),
+      hasCount: false, count: '', ccls: 'count', go: () => this.go(id)
+    }, more || {});
+    const inert = (name, icon) => item('none', name, icon, { icls: 'i', go: () => this.setState({ note: name + ' is not drawn in this mock.' }) });
+    const create = s.menu === '0'
+      ? item('create', 'Spot', '#c-2', { cls: 'nav head', icls: 'i h', title: 'Send a Spot' })
+      : item('create', 'Create', '#c-2', { cls: 'nav' + (s.menu === '2' ? ' create2' : '') + (s.screen === 'create' ? ' on' : ''), title: 'Create a Spot' });
+    const nav = [
+      create,
+      item('dash', 'Dashboard', '#x-dash', { hasCount: true, count: 5 }),
+      item('inbox', 'In', '#i-in', { hasCount: true, count: inbox.count }),
+      item('out', 'Out', '#i-out'),
+      { isItem: false, isSep: true, isGap: false },
+      item('github', 'GitHub', '#i-gh', { icls: 'i', hasCount: gh.fresh > 0, count: gh.fresh, ccls: 'count q' }),
+      { isItem: false, isSep: false, isGap: true },
+      inert('Prompt metrics', '#i-chart'),
+      item('arts', 'Artifacts', '#i-files', { icls: 'i' }),
+      inert('Settings', '#i-set')
+    ];
+    const asks = [['#39ff14', 'Lime', 142], ['#ff00aa', 'Hot pink', 350], ['#2da44e', 'GitHub’s green', 148], ['#0000ff', 'Pure blue', 264]].map((a) => ({
+      ask: a[0], say: a[1] + ', ' + a[0], name: a[1], got: theme === 'dark' ? 'oklch(0.8 0.12 ' + a[2] + ')' : 'oklch(0.5 0.13 ' + a[2] + ')'
+    }));
+    const root = ['sp', 'f' + s.font, 's' + s.size, 't' + s.titles, 'h' + s.heads, 'r' + s.rows, 'k' + s.sect, 'c' + s.kinds, 'm' + s.menu, 'a' + s.arts].join(' ');
+    const status = s.note || 'Nothing here is built yet: each letter above is one choice, and the board opens on the ones I would take. The menu works (Create, Dashboard, In, Out, GitHub, Artifacts); a section’s head folds it; the tick on a GitHub comment puts it in the bin.';
+    return {
+      theme: theme, root: root, status: status, ctl: ctl, asks: asks, nav: nav,
+      c: { dark: seg(theme === 'dark'), light: seg(theme === 'light') },
+      p: { dark: String(theme === 'dark'), light: String(theme === 'light') },
+      setDark: () => this.setState({ theme: 'dark' }),
+      setLight: () => this.setState({ theme: 'light' }),
+      reset: () => this.setState(this.fresh()),
+      openBox: () => this.setState({ screen: 'inbox', box: true, note: '' }),
+      is: { create: s.screen === 'create', inbox: s.screen === 'inbox', board: s.screen === 'dash' || s.screen === 'out', github: s.screen === 'github', arts: s.screen === 'arts' },
+      inbox: inbox, board: this.board(), gh: gh, art: this.artifacts(), create: this.creating(),
+      box: { open: s.box, close: () => this.setState({ box: false }), wants: [this.chip('link'), this.chip('file')], link: [this.chip('link')], file: [this.chip('file', 'cart-estimate.png')] }
+    };
+  }
+}
+</script>
+</body>
+</html>

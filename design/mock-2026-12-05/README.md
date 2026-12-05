@@ -1,0 +1,45 @@
+# The mock of 2026-12-05
+
+The source of the board the owner was shown after their look of 2026-12-05 (it is a page on
+another service; this is its template, not runnable here). `@@HELMET@@`, `@@SYMBOLS@@`,
+`@@FACES@@`, `@@OPTSYM@@` and `@@OPTCSS@@` mark where the shared files of
+[../mock-2026-12-04](../mock-2026-12-04) are put in (`helmet.css`, `symbols.html`, `optsym.html`,
+`opt.css`).
+
+`Next.tpl.html` is one board with a working menu (Create, Dashboard, In, Out, GitHub, Artifacts)
+and, above it, rows of numbered choices. Nothing on it is built until the owner has chosen;
+`pictures/the-board-with-its-choices.png` shows the board as it opens, on the choices its
+author would take. The choices are classes on the board's root (`.sp`), so each can be read in
+its styles:
+
+| Letter | What it chooses | Classes |
+| --- | --- | --- |
+| F | The content's type: IBM Plex Sans (now), Inter, Source Sans 3, Atkinson Hyperlegible Next, Figtree, Geist, DM Sans. The menu and a screen's large title keep Space Grotesk. | `f0` to `f6` |
+| S | Its size: 14 px (now) or 15 px | `s0`, `s1` |
+| T | Titles inside a page or a box: Space Grotesk (now) or the content's type | `t0`, `t1` |
+| H | A column's head: as now; the state's tile; a large icon and a rule in the state's colour; a band in the state's colour | `h0` to `h3` |
+| R | The state's icon on each row and card: gone (the head has it) or kept (now) | `r0`, `r1` |
+| K | A section's head against its rows: flat (now); head darker; head lighter; head in the accent; rows as cards in a well | `k0` to `k4` |
+| C | The kinds of artifact: one colour (now); the icon in its kind's colour; the chip tinted; the icon on its colour | `c0` to `c3` |
+| M | Create in the menu: the banner (now); an item like the others; an item with a line round it | `m0` to `m2` |
+| A | Artifacts as a file listing, in folders by Spot, by day or by person | `a1` to `a3` |
+| V | In's "Review" column: my agent's work and others' work to sign off, or my agent's alone | in the script: `review` |
+| N | The owner's face: three robot ninjas (`#n1` hooded, `#n2` masked, `#n3` visor) | in the script: `ninja` |
+
+What is on the board without a choice, because the owner said it in words: the menu's order
+(Create, Dashboard, In, Out); Create as a page of its own with its labels on the left; the
+Dashboard's "Needs action" holding only what my own agent needs from me; a "Review" column in
+In; the GitHub page with two groups and a bin for Done that does not give back; Artifacts
+without its line of description and with "You" for my own files; a Spot's box with room above
+"Requested artifact" and smaller chips.
+
+The kinds' colours (`--k-file`, `--k-link`, `--k-mail`, `--k-open`, `--k-merged`) share one
+lightness and one strength in each theme and differ by hue alone: dark, OKLCH lightness 0.80 and
+chroma 0.12; light, 0.50 and 0.13. An extension that asks for a colour of its own gives a hue;
+Spot sets the lightness and the strength, so a lime green asked for is drawn as a soft green
+(the strip at the foot of the board's choices shows four such).
+
+`pictures/`: `in.png`, `in-light.png`, `dashboard.png`, `out.png`, `create.png`, `github.png`,
+`github-done-bin.png`, `artifacts.png`, `a-spots-box.png` (dark unless named, 1440 wide), each
+on the choices the board opens with. Unit S37 builds from the two GitHub pictures; the rest
+waits for the owner's choices.

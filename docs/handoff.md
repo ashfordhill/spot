@@ -3230,3 +3230,56 @@ themes, no sideways scroll, no head cut. The mock's screens in Chromium in both 
 **For the next person.** Who may read whose numbers is the owner's question before a team uses it
 (142); now everyone reads everyone's. The words are English only (144). Prompt changed counts a
 Spot's last start alone, and the hub counts every Spot on each request (149).
+
+## 2026-12-05 · The owner's look of the morning: a board of choices, and S37 for what needed none
+
+**By the session that queues the units.** S33, S34, S36, S28 and S35 finished and are on the
+owner's demo (commits 81cc161, 5738d56, dafa1d0, 6957a62 and b331c27). S29 is running.
+
+**The owner's words** are in `docs/plan/units/s37.txt` for the six things that unit builds. The
+rest of that look, to be chosen from a mock first: "the font probably needs swapping cause this
+is a little hard on the eyes. Something more professional/readable?" (the content and the boxes,
+not the menu or a screen's large title); "add some spacing between text and the bottom Artifacts
+requested and maybe make them a little smaller"; "I like the collapsible sectiosn on theGitHub
+extension, we should adopt it for On the Artifacts page, make it more like a Linux or Windows
+file listing system (?)"; "I want to be a ninja so make Ash's picture a ninja lol. a robot ninja
+so that we aren't showing human skin tones"; ""Needs action" should only include self agent
+stuff. let's move items that need their own review into the Inbox, in its own column"; "For the
+requested Artifact icons, let's maybe use slightly different colors from one another (use
+mockup) and for extensions like GitHub they can configure their own colors, though it should
+fall under similar styling somehow and prevent stuff like lime green from blinding people's
+eyes"; "the headers for New, Forwarded and Sent Back all are so similar (for New we should have
+the sparkle dot)"; "I hope that the Create New Spot should fit in more with the other menu items,
+it's still in banner mode. Call it Create instead of 'Spot'"; "Have some color contrast between
+collapsible banners and their content"; "instead of the icons being on each task/Spot, we move
+them up to the headers instead of those generic blue/grey/green dots"; "So maybe we kill the
+icons on those tasks" (In's rows too); "For the Spot creation, I think I want the labels on the
+left side"; "instead of a popup, we should just make the Create page its own page in the app";
+"let's also move Dashboard above In, so it goes Create, Dashboard, In, Out".
+
+**What was done.**
+- A board of choices on the owner's mock, kept in `design/mock-2026-12-05/` (its README lists
+  each letter and what it chooses; `pictures/` shows each screen). It is the page the mock now
+  opens on.
+- `docs/plan/units/s37.txt`, queued behind S29 (`runs/queue16.sh`): the GitHub page without "On
+  what I opened"; "Done" there goes to a bin that does not give back; an extension's switch that
+  stays where it is; "You" in place of my own name on every screen; Artifacts without its line;
+  Prompt metrics that fits the window. `common.txt` names it.
+
+**This session's readings, told to the owner, not their words:**
+- Without "On what I opened", a comment on my own pull request that neither answers a comment of
+  mine nor names me is shown nowhere.
+- The bin for "Done" is a list to read: no press on a row, no Restore. It is the one exception to
+  "Bins give back", and S37 writes it into AGENTS.md beside the rule.
+- Prompt metrics: each of the three boxes scrolls by itself; the page still scrolls where the
+  boxes are stacked (narrow windows), since the owner spoke of their full screen.
+- An extension's own colour for a kind of artifact: it gives a hue, and Spot sets the lightness
+  and the strength, the same for every kind in a theme. By a chart's standard those colours are
+  too alike to tell apart by colour alone; every chip keeps its icon and its word.
+
+**For the next person.** S38 is not written: it waits for the owner's choices on the board (the
+content's type and size, the columns' heads, the rows without icons, a section's head against its
+rows, the kinds' colours, Create in the menu and as a page, Artifacts in folders, what In's
+"Review" holds, the face). "Why is there a Summary page?" was answered in words: it is the slot
+in a Spot's box and on a run's screen that holds the agent's closing summary, the receipt and
+what was handed back; whether it keeps that name is the owner's to say.

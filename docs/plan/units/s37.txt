@@ -1,0 +1,172 @@
+UNIT S37: the owner's look of 2026-12-05, the part that needs no choosing: GitHub without "On
+what I opened" and with a bin for Done; a switch that stays where it is; "You", not my name;
+Artifacts without its line; Prompt metrics that fits the window
+
+The owner, on 2026-12-05 (their words), about each thing in turn:
+
+  "For the GitHub extension, remove the 'On What I opened' section."
+
+  "And 'done on a comment can go in the trash for the GitHub Extension, no restoration though.
+  And that's fine if a fresh comment on the chain puts it back into the list, that's expected
+  behavior."
+
+  "In the Extensions toggle in the Settings page, when I toggle them, the option jumps because
+  the descriptive text for the Extension expands. That's uhh..bad. lol."
+
+  "Instead of 'ASh' everything should be 'You' in reference to the user's account, seeing that
+  this is not utilized in Artifacts so fix that."
+
+  "Don't say "Every file handed back, newest first" at the top. that's weird."
+
+  "Prompt metrics should not scroll so easily on my full page screen..we can reduce height of
+  the Your most used words section if necessary. For sections on the page that do actually need
+  more room (I think the Your most used words should have a fixed size which will force the
+  content of the word cloud to shrink) like the Handled section if someone had a lot of
+  teammates, then it can have it's own sub-scrollbar. but not the Prompt metrics page itself."
+
+Unit S29 came just before you: it gave the GitHub page reply, resolve and mention, and went
+through every unit since S26 by use. Read its handoff entry, S28's and S35's. Everything must be
+right in both themes, with tokens, at 1440x900, 1100x700 and 420x800. The decisions below are
+made; do not reopen them. More of that day's look (the content's type, the columns' heads, the
+kinds' colours, Create as a page, Artifacts as a file listing, a Review column in In) waits for
+the owner to choose from a mock and is a later unit's: do none of it here.
+
+The mock, for the GitHub page alone: design/mock-2026-12-05/pictures/github.png and
+github-done-bin.png (the source is Next.tpl.html beside them, `github()` in its script). Where
+the mock and this brief differ, the brief holds. The mock's page has no reply field and no
+"Resolve": keep what S29 built.
+
+The owner's demo runs on ports 4500, 4510 and 4511 from another copy of the repository. Leave it.
+Use your own: pnpm demo --ports 4530,4531,4532 --home /tmp/spot-s37
+README.md is modified and .docs/readme/ is new in the working tree: both are the owner's own
+unfinished work. Do not change, stage or commit either.
+You never write to the real GitHub and never read it for a test or a look: the made-up GitHub
+alone, as in S28's and S29's briefs (docs/plan/units/s28.txt, section 0).
+
+--- 1. GitHub: no "On what I opened" ---
+
+- The feed has two groups, in this order: "Replies to my comments", "Mentions of me". "Review
+  requests" stays as it is. `GROUPS` in extensions/github/feed.js loses `opened`.
+- A conversation whose only claim was that I opened its pull request or issue (someone wrote
+  there, did not answer a comment of mine and did not name me) is not in the feed, not in the
+  menu's count and not in the bin. Nothing else about the rules changes: a reply to my comment or
+  a mention of me on something I opened is still found, so the search by `author:@me` stays
+  where the other two groups need it (docs/follow-ups.md, item 137). If a search is left that
+  nothing uses, take it out.
+- The made-up GitHub keeps a conversation of that kind, so a test proves it is not shown.
+- The page's own words, extensions/github's own page of help, docs/guide.md and
+  docs/plan/design.md say two groups.
+
+--- 2. GitHub: "Done" goes to a bin, and the bin does not give back ---
+
+- "Done" works as now (it puts the conversation away here; nothing changes on GitHub; a new
+  comment in it brings it back to the feed, as new). What is new: what was put away can be seen.
+- The page's head gets the bin, before "Refresh": the same button as the bin on In and on Out
+  (the icon, the quiet count on its corner, no count when it is empty), with the title "The bin:
+  3 conversations done" ("1 conversation done"; "The bin: nothing done").
+- It opens the box "Done", drawn as the app's other bin box (`BinBox`, apps/web/src/sent/Bin.tsx:
+  use its styles from the extension's own page, as the page uses the tokens; the page is the
+  extension's, so it does not import the web app's components): each row the conversation's
+  icon (pull request or issue), its title, the repository and number, and when it was put away;
+  newest first; "Nothing done." when empty; a cross to close.
+- A row is a line to read: it is not pressed and has no Restore. This is the one bin in Spot
+  that does not give back, by the owner's word. A conversation leaves the bin when someone
+  writes in it again (it is then in the feed) or when it is older than the feed reaches (two
+  weeks, `WINDOW_MS`).
+- In the bin: what I pressed "Done" on. Not in it: a review thread resolved on GitHub, by me
+  with "Resolve" (S29) or by someone else; that is GitHub's state, not something I put away.
+- "Done" on a row and in an open conversation gets the title "Done: moves it to the bin. Nothing
+  changes on GitHub." It must still not be mistaken for "Resolve" (S29's section 2).
+- The extension's route that gives the feed gives the bin too (or a route of its own beside it:
+  the simplest that fits what S28 built). The marks it keeps (`marks.json`) get the time a
+  conversation was done if they do not have it; a mark without a time is shown without one.
+- The rule. AGENTS.md's "Bins give back" gets one sentence after it: "One exception, the
+  owner's: the GitHub extension's bin of comments marked Done, which a new comment empties."
+  docs/rules.md and docs/plan/design.md say the same where they hold the rule.
+  docs/follow-ups.md, items 131 and 136, are answered: say what the owner decided, and when.
+
+--- 3. Settings, Extensions: a switch that stays where it is ---
+
+- Today `addsWords` (apps/web/src/settings/Settings.tsx) gives nothing for an extension that
+  is off, and `About` leaves the line out, so a row grows by a line when it is switched on and
+  the switch under the pointer moves.
+- Pressing a switch moves nothing: not the switch, not its row's height, not the rows under it,
+  in either direction, at each size. The same when "Install" turns a row into an installed one
+  as far as its place in the list allows (a row that moves from one list to the other moves;
+  the rows that stay do not change height).
+- The way: the line is always there for an installed extension. Switched on it says what it
+  adds, as now. Switched off it says the same words in the dim colour if the desk knows what
+  the extension would add without starting it; if it does not, the line says "Off". Choose by
+  what the desk knows; do not start a switched-off extension to find out.
+- An extension that fails to start shows its error as now; the row may be taller then, but the
+  switch does not move within it (it sits level with the name, at the row's top line).
+- A test that measures: the switch's box and the row's height, before and after a press, for
+  GitHub and for Tally, by mouse, at 1440x900 and 420x800.
+
+--- 4. "You", not my name ---
+
+- Wherever a screen names the person whose desk it is, it says "You" ("you" inside a sentence),
+  with their face as now. The Artifacts screen's "From" is the place the owner saw; fix it, then
+  go through every screen, box, title and label that names a person: In, the Dashboard, Out and
+  its row of faces, a Spot's box, a run's screen, the receipt, both bins, pass it on, the people
+  to send to, Prompt metrics, Settings, and the GitHub page where it names Spot's people.
+- Where it stays my name: the field in Settings where I change it; what another person's desk
+  shows of me; what is written to the agent and to the hub; GitHub's own name for my account
+  (the login on the GitHub page).
+- One helper says a person's name for the reader of this desk; every place uses it. There is
+  one already, in apps/web/src/parts/Face.tsx (unit S19: "I am "You" wherever a task of my own
+  names me"), and Prompt metrics and the new Spot's box each do it by hand: bring them all to
+  the one helper, and the Artifacts screen's `madeBy` with them.
+- A test renders each screen as Ash with the demo's content and fails where the text "Ash" is
+  read outside the places above; the same for a title or a label.
+
+--- 5. Artifacts: no line under the title ---
+
+- The screen's bar has its title and its count, and no description. Nothing is put in its place.
+- The list itself is not changed here.
+
+--- 6. Prompt metrics fits the window ---
+
+Where the three boxes sit side by side (1440x900 and 1100x700 among them), the page never
+scrolls, however many people there are:
+
+- The screen is as tall as the window. Its bar, the period, and the box "You" keep their height.
+- "Your most used words" has a fixed height: about 260 px at 900 tall, less in a lower window
+  (never under 170 px). Choose the numbers by eye at the three sizes. The cloud is laid out to
+  fit that box: the words are scaled down together until every one is inside, none cut, no two
+  touching. If the smallest word would then be under 11 px, the least used are left out until it
+  is not. It is still an oval, and still each person's own words alone.
+- The three boxes share the height that is left. When a box has more people than fit, its rows
+  scroll inside it, with its own scrollbar; the row of the columns' names stays at its top. Each
+  box scrolls by itself. A box with few people is no taller than its rows.
+- A scrollbar inside a box is thin and in the tokens' colours, in both themes, and the rows can
+  be scrolled by the wheel and by dragging the bar (mouse alone).
+- Where the boxes are stacked one over another (420x800 and any width where they do not fit
+  side by side), the page scrolls as it does today, and "Your most used words" keeps a fixed
+  height there too.
+- The demo has few people. For the tests and the pictures, a hub answer with thirty people.
+
+--- 7. Tests and records ---
+
+- Unit tests: the feed's two groups, and the conversation that is no longer shown or counted;
+  the bin: what is in it, its order, its count and title, a done conversation leaving it on a
+  new comment and on age, a resolved thread not in it, no Restore and no press on a row; the
+  route; the extension row's line on and off; the helper for "You" and the test of section 4;
+  the cloud fitted to a fixed box (every word inside, none touching, the smallest size, the
+  least used left out first); a box of thirty people scrolling inside itself.
+- Mouse tests: on the made-up GitHub, press "Done", open the bin and read the row, see the count
+  on the bin; a new comment arrives and the row has left. Settings: the switch pressed four
+  times with the pointer never moved, each press landing on it. Prompt metrics with thirty
+  people at 1440x900 and 1100x700: the page's scroll height is the window's, a box scrolls, the
+  columns' names stay.
+- design/mockup.html: the GitHub page with two groups and the bin open; an extension's row on
+  and off; Prompt metrics with a box that scrolls; both themes.
+- Look at it by mouse in both themes at the three sizes. Record under today's date heading in
+  .docs/VISUAL_IMPROVEMENTS.md (files .docs/visual/<today>-s37-<name>.png, 1440x900, dark unless
+  said): the GitHub page; the same with the bin open; the bin open in the light theme; Settings
+  with one extension on and one off; Artifacts; Prompt metrics with thirty people; the same at
+  1100x700; the same in the light theme.
+- docs/extensions.md where a route or what the extension gives changed; docs/guide.md,
+  docs/rules.md and docs/plan/design.md say what now exists; design section 12 gets the owner's
+  words above and one line for each thing done. docs/follow-ups.md for what you left. Your
+  entry at the end of docs/handoff.md. All checks in AGENTS.md pass.
