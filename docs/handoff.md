@@ -3331,3 +3331,37 @@ for 'In' should include all stuff under New plus all stuff under Review."
 **For the next person.** If the owner names another colour for New before S38 starts
 (`ls runs/s38.prompt.txt`), it is one line in section 2 of its brief; after, a token in
 design/tokens.css and design/dark.css.
+
+## 2026-12-05 · The owner's second look at the board: lighter rows, and the Create page's order
+
+**By the session that queues the units.** S29 is running; S37, S38 and S39 wait behind it, so
+both briefs could still be changed.
+
+**The owner's words:** "For those timestamps, move them more to the bottom right to be aligned
+with the Requested artifact:. and let's rename that to just be Requested:. On the Create page,
+put the Attachments above the Title. And Requested artifact below the Prompt section. For the
+Requested artifact extension items (like GitHub) it should maybe have GitHub as a sub header and
+then its options under it, that way all the clickable icons are left-aligned and it looks more
+organized that way. On the tasks in the other screens, for the names that are next to the icons,
+we should probably shrink the text a bit. I'm still not super happy about the font used in the
+task titles..it's a little too bold/thick and that makes the screen hard to read. I think the
+request artifact icons could be a bit smaller too. just feel slike there's a lot of color and
+icons going on."
+
+**What was done.**
+- The board (`design/mock-2026-12-05/`, and the owner's mock page) shows all of it, with two new
+  rows of choices: B, how heavy a row's title is (500, 400, or the 600 it was), and Z, how small
+  the chips are. Its README and pictures are brought up to date.
+- `docs/plan/units/s38.txt`: a row's and a card's title at weight 500; a name beside a face at
+  12 px, weight 500; a row of In in two lines with the time at its foot, at the right;
+  "Requested:" for "Requested artifact:"; chips of 20 px with a square of 14 px.
+- `docs/plan/units/s39.txt`: the Create page runs To, Attachments, Title, The Definition of
+  Done, Prompt, Requested, Review before done; an extension's name is a small head over its own
+  kinds.
+
+**This session's readings, told to the owner, not their words:**
+- "The names that are next to the icons" is read as the people's names beside their faces.
+- "Too bold/thick" is answered by weight (500), not by another type; 400 is on the board.
+- "Requested:" replaces the label everywhere it stands (rows, a Spot's box, a run's screen, the
+  Create page); the word "artifact" stays everywhere else.
+- A forwarded Spot's "via Priya" goes to the foot with the time ("via Priya · Dec 5, 8:55 AM").

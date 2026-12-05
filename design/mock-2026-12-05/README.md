@@ -24,6 +24,8 @@ The choices are classes on the board's root (`.sp`), so each can be read in its 
 | M | Create in the menu: the banner (now); an item like the others; an item with a line round it | `m0` to `m2` |
 | A | Artifacts as a file listing, in folders by Spot, by day or by person | `a1` to `a3` |
 | W | The colour of New's head in In, after "I don't like that brown color": mint (what S38 is told), green, none, orange (as it was) | `w0` to `w3` |
+| B | How heavy a row's and a card's title is, after "a little too bold/thick": 500 (what S38 is told), 400, 600 (as it was) | `b0` to `b2` |
+| Z | How small the chips are, after "a lot of color and icons going on": smaller (what S38 is told), smallest, as they were | `z0` to `z2` |
 | N | The owner's face: three robot ninjas (`#n1` hooded, `#n2` masked, `#n3` visor) | in the script: `ninja` |
 
 What the owner changed after choosing, and the board now shows: work of my own agent that waits
@@ -31,6 +33,11 @@ for my look stays in the Dashboard's "Needs action" ("since Review is an action"
 "Review"; In's "Review" column holds only what others handed back for my sign-off; the number
 beside "In" is everything under New and under Review; the bins are smaller and stand off from
 the count. (The letter V, which asked what Review holds, is gone from the board.)
+
+After a second look the owner asked for more, and the board shows it: a row's time at its foot,
+at the right, level with its chips; "Requested artifact:" named "Requested:"; the names beside
+faces smaller; on the Create page Attachments above Title and Requested under Prompt, with an
+extension's name as a small head over its own kinds so that every chip begins at one left edge.
 
 What is on the board without a choice, because the owner said it in words: the menu's order
 (Create, Dashboard, In, Out); Create as a page of its own with its labels on the left; the GitHub

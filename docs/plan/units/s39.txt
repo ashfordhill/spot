@@ -32,6 +32,13 @@ sign-off:
   gap between them and the tally for 'In' should include all stuff under New plus all stuff under
   Review."
 
+And after a second look at the same board:
+
+  "On the Create page, put the Attachments above the Title. And Requested artifact below the
+  Prompt section. For the Requested artifact extension items (like GitHub) it should maybe have
+  GitHub as a sub header and then its options under it, that way all the clickable icons are
+  left-aligned and it looks more organized that way."
+
 So: M2 is "Create" as a menu item with a line round it; A2 is Artifacts in folders by day; and
 the two kinds of review part ways as the last words say. Unit S38 came just before you and built
 the look (the type, the heads as bands, rows without tiles, a section's head darker than its
@@ -70,14 +77,16 @@ unfinished work. Do not change, stage or commit either.
   that was sent back, passing one on, done by hand.
 - The bar says "Create". Under it one panel, as wide as the page allows up to 1060 px, of rows: a
   label at the left (a column 190 px wide, on the darker ground of a section's head), its
-  control at the right. From the top, the order the box had:
+  control at the right. From the top, in the order the owner gave:
   - To: the faces to choose from, "You" first, as in the box.
-  - Title.
   - Attachments: what is attached and "+".
+  - Title.
   - The Definition of Done.
-  - Requested artifact: the kinds in lines, Spot's own first, then a line for each extension
-    headed by its icon and name (S33), each kind a chip to press (S38's chips).
   - Prompt: the tallest field.
+  - Requested (S38 shortened the label): Spot's own kinds on the first line; then, for each
+    extension that brings kinds, a small head (its icon and its name, in the small capitals of a
+    section's head) and under it that extension's kinds. Every line of chips begins at the same
+    left edge. Each kind is a chip to press (S38's chips).
   - Review before done: the switch, with what the box said beside it when it is not for me.
   - At the foot, at the right: Send.
 - A label is a real label: pressing it puts the caret in its field. No hint lines under the

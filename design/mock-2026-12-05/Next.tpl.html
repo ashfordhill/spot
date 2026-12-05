@@ -102,7 +102,7 @@
 .sp button.rt:hover{color:var(--accent)}
 .rs{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:9px;font:500 11.5px var(--body);color:var(--text-dim)}
 .rwho{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:3px;font:500 11.5px var(--body);color:var(--text-dim)}
-.who{display:inline-flex;align-items:center;gap:7px;font:600 13px var(--body);color:var(--text)}
+.who{display:inline-flex;align-items:center;gap:6px;flex:none;font:500 12px var(--body);color:var(--text)}
 .way{flex:none;display:inline-flex;align-items:center;gap:4px;color:var(--text-dim)}
 .kc{display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 8px;border-radius:7px;background:var(--paper);border:1px solid var(--line-dim);font:600 11.5px var(--body);color:var(--text);white-space:nowrap;box-sizing:border-box}
 .kc .i{width:14px;height:14px}
@@ -178,6 +178,25 @@
 .sp .sw2.on::after{left:21px;background:var(--on-accent)}
 .sp .btn{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 16px;border-radius:10px;border:1px solid var(--line-dim);background:var(--paper);font:600 14px var(--body)}
 .sp .btn.main{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.r1{display:flex;align-items:flex-start;gap:12px}
+.sp .r1 .rt{flex:1;min-width:0}
+.r2{display:flex;align-items:flex-end;gap:12px;margin-top:8px}
+.r2 .rs{flex:1;min-width:0;margin-top:0}
+.rwhen{flex:none;font:500 11.5px/20px var(--body);color:var(--text-dim);white-space:nowrap}
+.ksub{display:flex;align-items:center;gap:6px;margin:14px 0 8px;font:600 11px var(--body);letter-spacing:.07em;text-transform:uppercase;color:var(--text-dim)}
+.sp.b1 .rt{font-weight:500}
+.sp.b2 .rt{font-weight:400}
+.sp.z1 .kc:not(.pick),.sp.z1 .st{height:20px;padding:0 7px;border-radius:6px;font-size:11px}
+.sp.z1 .kc .i{width:12px;height:12px}
+.sp.z1.c3 .kc:not(.pick){padding-left:3px}
+.sp.z1.c3 .kc .i{width:14px;height:14px;padding:2px;border-radius:4px}
+.sp.z1 .st .face{width:14px;height:14px}
+.sp.z2 .kc:not(.pick),.sp.z2 .st{height:18px;padding:0 6px;border-radius:5px;font-size:10.5px}
+.sp.z2 .kc .i{width:11px;height:11px}
+.sp.z2.c3 .kc:not(.pick){padding-left:3px}
+.sp.z2.c3 .kc .i{width:12px;height:12px;padding:1.5px;border-radius:4px}
+.sp.z2 .st .face{width:13px;height:13px}
+.sp.z1 .kc.pick,.sp.z2 .kc.pick{height:26px;font-size:11.5px}
 </style>
 </helmet>
 <div class="{{root}}" data-theme="{{theme}}" style="min-height: 100vh; display: flex; flex-direction: column; background-color: var(--desk); background-image: var(--grid); background-size: 24px 24px; color: var(--text); font: 400 14px/1.45 var(--body)">
@@ -241,18 +260,18 @@
 <div class="fl-c first" role="radiogroup" aria-label="To" style="display: flex; flex-wrap: wrap; gap: 4px">
 <sc-for list="{{ create.people }}" as="t" hint-placeholder-count="4"><button type="button" role="radio" class="{{t.cls}}" aria-checked="{{t.on}}" onClick="{{ t.pick }}"><svg class="face lg" viewBox="0 0 40 40" aria-hidden="true" style="background: {{t.bg}}"><use href="{{t.face}}"></use></svg>{{t.name}}</button></sc-for>
 </div>
-<label class="fl-l" for="nx-title">Title</label>
-<div class="fl-c"><input id="nx-title" class="field ttl" type="text" value="Merge the import fix"></div>
 <span class="fl-l">Attachments</span>
 <div class="fl-c"><button type="button" class="binb" title="Attach a file" aria-label="Attach a file"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-plus"></use></svg></button></div>
+<label class="fl-l" for="nx-title">Title</label>
+<div class="fl-c"><input id="nx-title" class="field ttl" type="text" value="Merge the import fix"></div>
 <label class="fl-l" for="nx-dod">The Definition of Done</label>
 <div class="fl-c"><textarea id="nx-dod" class="field mid">The import reads every file the old one read, and the fix is merged.</textarea></div>
-<span class="fl-l">Requested artifact</span>
-<div class="fl-c">
-<sc-for list="{{ create.lines }}" as="l" hint-placeholder-count="2"><div class="kline"><sc-if value="{{ l.hasSrc }}" hint-placeholder-val="{{ false }}"><span class="src"><svg class="i s" viewBox="0 0 24 24" aria-hidden="true"><use href="{{l.icon}}"></use></svg>{{l.src}}</span></sc-if><sc-for list="{{ l.kinds }}" as="k" hint-placeholder-count="3"><button type="button" class="{{k.cls}}" aria-pressed="{{k.on}}" onClick="{{ k.pick }}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="{{k.icon}}"></use></svg>{{k.name}}</button></sc-for></div></sc-for>
-</div>
 <label class="fl-l" for="nx-prompt">Prompt</label>
 <div class="fl-c"><textarea id="nx-prompt" class="field big">The importer in tools/import drops the last row of a file with no newline at its end. Fix it, add a test, and open a pull request.</textarea></div>
+<span class="fl-l">Requested</span>
+<div class="fl-c">
+<sc-for list="{{ create.lines }}" as="l" hint-placeholder-count="2"><sc-if value="{{ l.hasSrc }}" hint-placeholder-val="{{ false }}"><div class="ksub"><svg class="i s" viewBox="0 0 24 24" aria-hidden="true"><use href="{{l.icon}}"></use></svg>{{l.src}}</div></sc-if><div class="kline"><sc-for list="{{ l.kinds }}" as="k" hint-placeholder-count="3"><button type="button" class="{{k.cls}}" aria-pressed="{{k.on}}" onClick="{{ k.pick }}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="{{k.icon}}"></use></svg>{{k.name}}</button></sc-for></div></sc-for>
+</div>
 <span class="fl-l">Review before done</span>
 <div class="fl-c" style="display: flex; align-items: center"><button type="button" role="switch" class="{{create.swCls}}" aria-checked="{{create.review}}" title="Review before done" aria-label="Review before done" onClick="{{ create.toggle }}"></button></div>
 <span class="fl-l"></span>
@@ -275,11 +294,10 @@
 <sc-for list="{{ g.rows }}" as="r" hint-placeholder-count="3">
 <div class="rw">
 <span class="tl" aria-hidden="true"><sc-if value="{{ r.isSvg }}" hint-placeholder-val="{{ true }}"><svg class="i b" viewBox="0 0 24 24"><use href="{{r.icon}}"></use></svg></sc-if><sc-if value="{{ r.isOrbit }}" hint-placeholder-val="{{ false }}"><span class="orbit"><i></i></span></sc-if></span>
-<div class="rmain"><button type="button" class="rt" onClick="{{ r.open }}">{{r.title}}</button>
-<sc-if value="{{ r.hasChips }}" hint-placeholder-val="{{ true }}"><div class="rs"><span>{{r.chipsLabel}}</span><sc-for list="{{ r.chips }}" as="k" hint-placeholder-count="2"><span class="{{k.cls}}"><sc-if value="{{ k.hasIcon }}" hint-placeholder-val="{{ true }}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="{{k.icon}}"></use></svg></sc-if><sc-if value="{{ k.hasFace }}" hint-placeholder-val="{{ false }}"><svg class="face" viewBox="0 0 40 40" aria-hidden="true" style="background: {{k.bg}}"><use href="{{k.face}}"></use></svg></sc-if>{{k.name}}</span></sc-for></div></sc-if>
+<div class="rmain">
+<div class="r1"><button type="button" class="rt" onClick="{{ r.open }}">{{r.title}}</button><sc-if value="{{ r.hasWay }}" hint-placeholder-val="{{ false }}"><span class="way" title="{{r.wayWords}}"><sc-for list="{{ r.way }}" as="w" hint-placeholder-count="5"><sc-if value="{{ w.isFace }}" hint-placeholder-val="{{ true }}"><svg class="face sm" viewBox="0 0 40 40" aria-hidden="true" style="background: {{w.bg}}"><use href="{{w.face}}"></use></svg></sc-if><sc-if value="{{ w.isArrow }}" hint-placeholder-val="{{ false }}"><svg class="i s" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-arrow"></use></svg></sc-if><sc-if value="{{ w.isFwd }}" hint-placeholder-val="{{ false }}"><svg class="i s" viewBox="0 0 24 24" aria-hidden="true"><use href="#fw-2"></use></svg></sc-if></sc-for></span></sc-if><sc-if value="{{ r.hasWho }}" hint-placeholder-val="{{ true }}"><span class="who"><svg class="face" viewBox="0 0 40 40" aria-hidden="true" style="background: {{r.bg}}"><use href="{{r.face}}"></use></svg>{{r.who}}</span></sc-if></div>
+<sc-if value="{{ r.hasFoot }}" hint-placeholder-val="{{ true }}"><div class="r2"><div class="rs"><sc-if value="{{ r.hasChips }}" hint-placeholder-val="{{ true }}"><span>{{r.chipsLabel}}</span><sc-for list="{{ r.chips }}" as="k" hint-placeholder-count="2"><span class="{{k.cls}}"><sc-if value="{{ k.hasIcon }}" hint-placeholder-val="{{ true }}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="{{k.icon}}"></use></svg></sc-if><sc-if value="{{ k.hasFace }}" hint-placeholder-val="{{ false }}"><svg class="face" viewBox="0 0 40 40" aria-hidden="true" style="background: {{k.bg}}"><use href="{{k.face}}"></use></svg></sc-if>{{k.name}}</span></sc-for></sc-if></div><span class="rwhen">{{r.foot}}</span></div></sc-if>
 </div>
-<sc-if value="{{ r.hasWay }}" hint-placeholder-val="{{ false }}"><span class="way" title="{{r.wayWords}}"><sc-for list="{{ r.way }}" as="w" hint-placeholder-count="5"><sc-if value="{{ w.isFace }}" hint-placeholder-val="{{ true }}"><svg class="face sm" viewBox="0 0 40 40" aria-hidden="true" style="background: {{w.bg}}"><use href="{{w.face}}"></use></svg></sc-if><sc-if value="{{ w.isArrow }}" hint-placeholder-val="{{ false }}"><svg class="i s" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-arrow"></use></svg></sc-if><sc-if value="{{ w.isFwd }}" hint-placeholder-val="{{ false }}"><svg class="i s" viewBox="0 0 24 24" aria-hidden="true"><use href="#fw-2"></use></svg></sc-if></sc-for></span></sc-if>
-<sc-if value="{{ r.hasWho }}" hint-placeholder-val="{{ true }}"><div class="rwho"><span class="who"><svg class="face" viewBox="0 0 40 40" aria-hidden="true" style="background: {{r.bg}}"><use href="{{r.face}}"></use></svg>{{r.who}}</span><sc-if value="{{ r.hasVia }}" hint-placeholder-val="{{ false }}"><span>{{r.via}}</span></sc-if><span>{{r.when}}</span></div></sc-if>
 </div>
 </sc-for>
 </div></sc-if>
@@ -383,7 +401,7 @@
 <div class="shade"><div class="bx" role="dialog" aria-label="Show the delivery estimate on the cart page">
 <div style="display: flex; align-items: center; gap: 12px"><h2 class="bt">Show the delivery estimate on the cart page</h2><span class="dim">to</span><svg class="face lg" viewBox="0 0 40 40" aria-hidden="true" style="background: var(--lilac)"><use href="#f4"></use></svg><b style="font-weight: 600">Bob</b></div>
 <div class="slot"><h3 class="cap">The Definition of Done</h3><p class="tx">The cart page shows the delivery estimate under the total when the shipping service gives one, and nothing when it does not.</p>
-<div class="rs req"><span>Requested artifact:</span><sc-for list="{{ box.wants }}" as="k" hint-placeholder-count="2"><span class="{{k.cls}}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="{{k.icon}}"></use></svg>{{k.name}}</span></sc-for></div></div>
+<div class="rs req"><span>Requested:</span><sc-for list="{{ box.wants }}" as="k" hint-placeholder-count="2"><span class="{{k.cls}}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="{{k.icon}}"></use></svg>{{k.name}}</span></sc-for></div></div>
 <div class="slot"><h3 class="cap">Prompt</h3><p class="tx">The shipping service now returns an estimated delivery date with each quote. In shop-web, show it on the cart page under the total, as ‘Arrives by’ and the date, and show nothing when a quote has no estimate. Hand back a link to the preview and a picture of the cart, cart-estimate.png.</p></div>
 <div class="slot"><div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px"><h3 class="cap" style="margin: 0">Summary</h3><span class="st"><svg class="i s" viewBox="0 0 24 24" aria-hidden="true"><use href="#x-receipt"></use></svg>Receipt</span></div>
 <p class="tx">The cart shows ‘Arrives by &lt;date&gt;’ under the total, from the estimate the shipping service returns; hidden when there is none.</p>
@@ -404,7 +422,7 @@ class Component extends DCLogic {
   fresh() {
     return {
       theme: null, screen: 'inbox', font: '4', size: '0', titles: '1', heads: '3', rows: '0', sect: '1', kinds: '3', menu: '2',
-      arts: '2', ninja: '2', newc: '2', shut: {}, done: { g0: true }, binOpen: false, box: false, to: 'bob',
+      arts: '2', ninja: '2', newc: '2', bold: '1', chip: '1', shut: {}, done: { g0: true }, binOpen: false, box: false, to: 'bob',
       wants: { merged: true }, sign: false, note: ''
     };
   }
@@ -445,6 +463,8 @@ class Component extends DCLogic {
 
   options() {
     return [
+      { key: 'bold', label: 'B · A row’s title (open)', opts: [['1', 'B1 Medium', 'Medium (500): what the build is told'], ['2', 'B2 Regular', 'Regular (400)'], ['0', 'B0 Semibold (was)', 'Semibold (600), as you saw it']] },
+      { key: 'chip', label: 'Z · Chips (open)', opts: [['1', 'Z1 Smaller', 'Smaller: what the build is told'], ['2', 'Z2 Smallest', 'Smallest'], ['0', 'Z0 As they were', 'As you saw them']] },
       { key: 'newc', label: 'W · New’s colour (open)', opts: [['2', 'W2 Mint', 'Mint: what the build is told, unless you say otherwise'], ['1', 'W1 Green', 'Green: close to Done’s green on the Dashboard'], ['3', 'W3 No colour', 'No colour: the dot alone carries it'], ['0', 'W0 Orange (was)', 'Orange, as you saw it']] },
       { key: 'font', label: 'F · Content type', opts: [['0', 'F0 Plex (now)', 'IBM Plex Sans, as now'], ['1', 'F1 Inter', 'Inter'], ['2', 'F2 Source Sans', 'Source Sans 3'], ['3', 'F3 Atkinson', 'Atkinson Hyperlegible Next'], ['4', 'F4 Figtree', 'Figtree'], ['5', 'F5 Geist', 'Geist'], ['6', 'F6 DM Sans', 'DM Sans']] },
       { key: 'size', label: 'S · Size', opts: [['0', 'S0 14 px (now)', '14 px, as now'], ['1', 'S1 15 px', '15 px']] },
@@ -501,7 +521,7 @@ class Component extends DCLogic {
     return Object.assign(this.tile(icon), this.way(item.way), {
       title: item.title, open: () => this.open(item.id), hasChips: chips.length > 0, chips: chips, chipsLabel: label,
       hasWho: !!p && !item.way, who: p ? p.name : '', face: p ? p.face : '', bg: p ? p.bg : '', hasVia: !!item.via, via: item.via ? 'via ' + item.via : '',
-      when: item.when || ''
+      when: item.when || '', hasFoot: chips.length > 0 || !!item.when, foot: (item.via ? 'via ' + item.via + ' · ' : '') + (item.when || '')
     });
   }
 
@@ -533,7 +553,7 @@ class Component extends DCLogic {
       { id: 'p2', title: 'Update the status page copy for Sunday’s maintenance', way: ['mo', 'you', 'priya'] }
     ];
     const returned = [{ id: 'q1', title: 'Check the VAT rounding on invoices', to: 'priya' }, { id: 'q2', title: 'Clean up the old feature flags', to: 'bob' }];
-    const newSecs = [sec('in-sent', 'Sent to you', '#i-in', sent, 'Requested artifact:'), sec('in-fwd', 'Forwarded to you', '#fw-2', fwd, 'Requested artifact:'), sec('in-back', 'Sent back to you', '#bk-2', back, '')];
+    const newSecs = [sec('in-sent', 'Sent to you', '#i-in', sent, 'Requested:'), sec('in-fwd', 'Forwarded to you', '#fw-2', fwd, 'Requested:'), sec('in-back', 'Sent back to you', '#bk-2', back, '')];
     const revSecs = [Object.assign(bare(sign, '#r-c'), { rows: sign.map((r) => this.inRow(r, '#r-c', 'Handed back:')) })];
     const newCount = sent.length + fwd.length + back.length;
     const cols = [
@@ -748,8 +768,8 @@ class Component extends DCLogic {
     const asks = [['#39ff14', 'Lime', 142], ['#ff00aa', 'Hot pink', 350], ['#2da44e', 'GitHub’s green', 148], ['#0000ff', 'Pure blue', 264]].map((a) => ({
       ask: a[0], say: a[1] + ', ' + a[0], name: a[1], got: theme === 'dark' ? 'oklch(0.8 0.12 ' + a[2] + ')' : 'oklch(0.5 0.13 ' + a[2] + ')'
     }));
-    const root = ['sp', 'f' + s.font, 's' + s.size, 't' + s.titles, 'h' + s.heads, 'r' + s.rows, 'k' + s.sect, 'c' + s.kinds, 'm' + s.menu, 'a' + s.arts, 'w' + s.newc].join(' ');
-    const status = s.note || 'Your picks are on, each marked ✓ (the others are kept to compare). One choice is open: W, the colour of New’s head in In (it opens on mint, which is what the build is told unless you say otherwise; green is nearly Done’s green). Changed since you looked: work of your own agent that waits for your review is in the Dashboard’s Needs action; In’s Review holds what others handed back; In’s count is New and Review together; the bins are smaller, with a gap.';
+    const root = ['sp', 'f' + s.font, 's' + s.size, 't' + s.titles, 'h' + s.heads, 'r' + s.rows, 'k' + s.sect, 'c' + s.kinds, 'm' + s.menu, 'a' + s.arts, 'w' + s.newc, 'b' + s.bold, 'z' + s.chip].join(' ');
+    const status = s.note || 'Your picks are on, each marked ✓. Changed since you looked: a row’s time is at its foot, level with “Requested:” (the new name); the names beside faces are smaller; Create runs To, Attachments, Title, The Definition of Done, Prompt, Requested, with GitHub as a small head over its own kinds. Three choices are open, each opening on what the build is told: B, how heavy a row’s title is; Z, how small the chips are; W, the colour of New’s head.';
     return {
       theme: theme, root: root, status: status, ctl: ctl, asks: asks, nav: nav,
       c: { dark: seg(theme === 'dark'), light: seg(theme === 'light') },
