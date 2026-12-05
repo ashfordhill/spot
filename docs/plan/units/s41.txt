@@ -1,0 +1,145 @@
+UNIT S41: the demo as a Docker image: one command starts the hub and the two desks, Ash's and
+Bob's, with the examples; a workflow that publishes it as the owner's other images are published
+
+The owner, on 2026-12-05 (their words):
+
+  "Ummm I need you to make these demos runnable via Docker image and that might mean pushing
+  stuff up to my repo so it can get published similar to other Docker images. So yeah. And
+  basically in my README in the Demo Usage section I want a snippet of like docker pull image.
+  and then to run 1 line as 'Ash' and another as 'Bob' or something so they can use it locally.
+  MAke sense? So add that to more work; actually that could be executed in parallel to be
+  honest"
+
+You work in parallel with the other units, and that changes how you work. Read this first.
+
+--- 0. Where you work, and what you leave alone ---
+
+- Your copy of the repository is ~/.cache/spot-docker (a clone, on the branch `docker`). Work,
+  test and commit there, on that branch. Wherever a rule says "commit on main", read "on
+  `docker`". Never push; the session that queued you merges your branch and asks the owner
+  about publishing.
+- /home/ash/github/spot is another builder's at this moment: do not write there, do not run
+  anything there, do not read its working tree for the state of the code (it is half-way
+  through a unit). Your copy starts from the last commit on main.
+- Ports. The owner's demo has 4500, 4510 and 4511 on this machine; the other builder has 4530
+  to 4532 and the tests' 4501, 4512 and 4513. Yours are 4540 to 4549, for everything.
+- So: do not run `pnpm check` or `pnpm test:e2e` whole. Both use the tests' ports, and the other
+  builder runs them at times you cannot know. Run `pnpm lint`, the type checks, and the unit
+  tests of the files you add or change, one file at a time (never
+  apps/desk/src/examples.test.ts, which takes those ports). Say in your handoff entry exactly
+  what you ran; the whole checks are run when your branch is merged.
+- Docker on this machine is shared with other projects (Jeeves, Munkee and others). Name every
+  image and container of yours `spot-demo` or `spot-demo-<something>`. Touch no other
+  container, image, network or volume. Never `docker system prune`, never `docker rm` or `rmi`
+  with a filter that could match another project. Remove your own containers when you finish.
+- The owner's tools/show.sh stops every process on this machine whose command line ends in
+  `tools/demo.mjs`. Processes in a container are seen by it too: start the demo in yours with
+  its flags after that name, never bare.
+- Change as little outside new files as the work allows: the other units are changing the web
+  app, tools/demo.mjs and tools/examples.mjs at this moment (unit S40 will stop the demo from
+  installing Tally and make both desks start with GitHub), and your branch must merge with
+  theirs. Call tools/demo.mjs as it is, with its flags; if it needs a new flag, add it without
+  moving what is there. Add your handoff entry at the end of docs/handoff.md as always.
+- The root README is the owner's (AGENTS.md). You do not edit it. You write the snippet they
+  asked for into docs/guide.md and at the head of your handoff entry, ready to paste.
+
+--- 1. What a person does ---
+
+  docker pull ghcr.io/ashfordhill/spot:latest
+  docker run --rm -p 127.0.0.1:4510:4510 -p 127.0.0.1:4511:4511 ghcr.io/ashfordhill/spot:latest
+
+and then opens http://localhost:4510 as Ash and http://localhost:4511 as Bob, in two windows.
+That is all: no clone, no Node, no key, no account.
+
+- The owner wrote "1 line as 'Ash' and another as 'Bob' or something". This brief chooses one
+  command and two addresses: the examples are made by driving both desks at once, the two desks
+  must reach one hub, and two containers would need a network made first, a third command. If
+  you find a way to two commands that is as dependable (one line each, nothing made first,
+  nothing published beyond the host's loopback), build it as a second form and say so;
+  otherwise say in the handoff entry why not.
+- The container prints, when everything is up and the examples are in, the two addresses and
+  who each is, and how to stop it. Until then it prints what it is doing, one line a step.
+- Ctrl-C and `docker stop` stop it within a few seconds (signals reach the processes; an init
+  such as tini, or Node handling SIGTERM and SIGINT).
+- Each start is a fresh demo: the examples are made at the start, so their times are of today.
+  No volume is needed and none is declared.
+- Another host port works as well (`-p 127.0.0.1:8080:4510`): nothing in the page may depend on
+  the port in the address being the desk's own. Prove it; you will use 4540 and 4541 yourself.
+
+--- 2. The image ---
+
+- A Dockerfile at the repository's root (the owner's other projects build from the root) and a
+  .dockerignore. Node 24 on a slim base, its version pinned as exactly as the base's tags allow;
+  pnpm 12.16.1; `pnpm install --frozen-lockfile`. Several stages if that makes the image
+  smaller: what runs needs the workspace's source (internal packages have no build step), the
+  built web app, the shipped extensions, tools/ and git if the demo's work folders need it.
+- It runs what `pnpm demo --fake` runs (tools/demo.mjs: the hub, two desks, the examples, the
+  scripted agent as each desk's agent), not a second way of starting things. `--fake` because
+  the image holds no real agent: no Claude Code, no Codex, no key, no token. A Spot run in the
+  container runs with the Demo agent.
+- The GitHub extension is the made-up GitHub, as in the demo. Nothing in the image reads or
+  writes the real GitHub, and the image holds no sign-in.
+- "The desk binds to 127.0.0.1 only" (AGENTS.md) holds inside the container as outside: the
+  desk's and the hub's code and defaults do not change. What reaches a published port is a
+  small forwarder that the image's entry starts, which listens on the container's own address
+  and passes each connection to 127.0.0.1 inside. Plain Node, no dependency. Only the two
+  desks' ports are forwarded; the hub's is not.
+- Every command the docs give publishes on the host's loopback (`-p 127.0.0.1:…`), and the
+  guide says in one sentence why: a desk can run agents with your rights, and must not be
+  reachable from the network.
+- The processes do not run as root. The demo's homes are in a folder that user owns.
+- A HEALTHCHECK that is healthy when both desks answer.
+- Labels as the metadata action gives them; none written by hand but a description.
+- Nothing from this machine goes in: no runs/, no .spot-dev/, no .docs/, no node_modules, no
+  .git, no .env. Look at the built image's files and its history for anything that should not
+  be there, and say what you looked at.
+- Say the image's size in the handoff entry, and what you did to keep it small.
+
+--- 3. Publishing, as the owner's other images are ---
+
+- .github/workflows/docker.yml, after the pattern of /home/ash/github/jeeves/.github/workflows/
+  docker.yml (read it; change nothing there): on a push to main and by hand; ghcr.io, signed in
+  with the workflow's own token; amd64 and arm64; tagged with the commit first; the container
+  started from that digest and checked (both desks answer, the page loads, Ash's In has the
+  examples, a Spot sent by Ash through the desk's route arrives on Bob's desk); only then
+  `latest`. The actions pinned to commits as that file pins them. Pushes that change only
+  Markdown or .docs/ do not build.
+- The check the workflow runs is a script in the repository, tools/docker-smoke.sh <image>
+  [<port> <port>], so that it is the same one you run here. Run it here against the image you
+  built, on ports 4540 and 4541.
+- You cannot run the workflow: this repository has no remote yet. Read it against the
+  pattern line by line, and run `actionlint` on it if it is on this machine (do not install
+  it). Say in the handoff entry that the workflow has not run.
+- The image's name follows the repository's on GitHub: ghcr.io/<owner>/<repository>. The docs
+  write ghcr.io/ashfordhill/spot; if the owner names the repository otherwise the docs change
+  with it, so keep the name in as few places as you can and list them in the handoff entry.
+
+--- 4. The words ---
+
+- docs/guide.md gets "The demo, with Docker" beside how the demo is run with pnpm: the two
+  lines of section 1, the two addresses, what the demo is (made-up people and work, the Demo
+  agent, the made-up GitHub; nothing leaves the machine), how to stop it, another port, and how
+  to build the image from a clone (`docker build -t spot-demo .`).
+- The snippet for the owner's README, under "### Demo Usage": the two lines in one fenced block
+  and one sentence with the two addresses. In your handoff entry, at its head.
+- AGENTS.md: the Dockerfile and the script named where the demo is; the ports table says what
+  the image publishes. docs/plan/design.md, section 10 (the demo) and section 12 (the owner's
+  words above and one line for each thing done).
+
+--- 5. Checks and records ---
+
+- Build the image here (`docker build -t spot-demo:s41 .`) from a clean checkout of your
+  branch, so that nothing untracked gets in.
+- Run it as section 1 says on 4540 and 4541 and look at it in a browser by mouse, in both
+  themes: Ash's In, the Dashboard, Out, the GitHub page; create a Spot as Ash for Bob and see it
+  in Bob's In; run it as Bob with the Demo agent and see it done on both. Stop it with Ctrl-C
+  and with `docker stop`, and time both.
+- tools/docker-smoke.sh passes against it. Start it twice in a row: the second start is as
+  good as the first.
+- If this machine can build for arm64 (buildx with QEMU), build it once to see that it builds;
+  if it cannot, say so.
+- Record under today's date heading in .docs/VISUAL_IMPROVEMENTS.md (files
+  .docs/visual/<today>-s41-<name>.png, 1440x900, dark): Ash's In served from the container;
+  Bob's In with the Spot Ash sent.
+- docs/follow-ups.md for what you left (the workflow not yet run; anything about a real agent
+  in a container, which is not this unit). Your entry at the end of docs/handoff.md.

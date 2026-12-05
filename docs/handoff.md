@@ -3655,3 +3655,41 @@ chosen, GitHub, Settings with the robot, Prompt metrics and Artifacts.
 **For the next person.** S39 is next: Create in the menu and as a page (M2), the menu's order,
 In's "Review" column and Artifacts in folders by day (A2). `image.png` at the root (a picture of
 another app's menu) and `.docs/readme/` are not this unit's and were left alone, not committed.
+
+## 2026-12-05 · The owner's look at S38: S40 (a forwarded Spot's way in faces, the examples, GitHub from the start, my face on Settings) and S41 (the demo as a Docker image)
+
+Not a unit: the session that talks with the owner and queues the units. S39 was running (held
+up for two hours by the service's limit); S40 is queued after it; S41 is built at the same time
+in a copy of the repository of its own (`~/.cache/spot-docker`, branch `docker`, ports 4540 to
+4549), to be merged into main when the queue is idle.
+
+**The owner's words:** "Ummm I need you to make these demos runnable via Docker image and that
+might mean pushing stuff up to my repo so it can get published similar to other Docker images. So
+yeah. And basically in my README in the Demo Usage section I want a snippet of like docker pull
+image. and then to run 1 line as 'Ash' and another as 'Bob' or something so they can use it
+locally. MAke sense? So add that to more work; actually that could be executed in parallel to be
+honest but I know we're close to the usage limit." And, with a picture
+(`.docs/visual/2026-12-05-owner-forwarded-from-via.png`): "so like for a view in the task in an
+inbox or something, for forwarded, maybe make this more clear? just use icons? like Priya -> Mo
+(fwd) -> You. Also the dummy data doesn't have the latest Spot creation format for the tasks when
+I click of them. So maybe revise that. And take out Tally so it's not enabled by default (but
+GitHub should be enabled by default). and the settings menu option on the left should maybe
+include the user's icon just so it's clear who 'you' are at all times. don't add any text, just
+the icon. like right-aligned in that menu option or something."
+
+**What was done.**
+- The board (`design/mock-2026-12-05/`, and the owner's mock page) draws the forwarded Spot's
+  row and box with the way in faces, and my face on Settings.
+- `docs/plan/units/s40.txt` and `s41.txt`; the history in `common.txt`.
+
+**This session's readings, told to the owner, not their words:**
+- The way in faces goes on In's row under "Forwarded to you" as well as on the box's head.
+- "The dummy data doesn't have the latest Spot creation format" is read as the examples lacking
+  parts the Create page asks for (about half have no Definition of Done, twenty-five ask for no
+  artifact, one has a file). If they meant the layout of an opened Spot, that is a later unit.
+- "GitHub should be enabled by default" is read as where every new desk starts, the demo's two
+  desks among them; Tally stays an example to install.
+- One Docker command and two addresses, not one command each for Ash and Bob: two containers
+  would need a network made first. S41 may add the two-command form if it is as dependable.
+- Nothing is pushed. The repository has no remote; the owner is asked before one is made
+  (its name, public or private) and before anything is published.

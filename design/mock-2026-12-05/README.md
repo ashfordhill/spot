@@ -47,6 +47,13 @@ In/Dashboard [...] the -> arrow should have a little orange dot on the left side
 menu has it; the columns keep theirs; the Dashboard's title never had one); and in the row of
 faces of a forwarded Spot the first arrow carries the orange dot at its left (`#w-to`).
 
+After seeing the look built (S38), with a picture of a box's head that read "from Mo, via"
+("for forwarded, maybe make this more clear? just use icons? like Priya -> Mo (fwd) -> You", and
+"the settings menu option on the left should maybe include the user's icon"): a Spot forwarded
+to me shows the way it came in faces and no words, on its row under "Forwarded to you" and at
+the head of its box (press that row; `pictures/a-forwarded-spots-box.png`), and my face stands
+at the right of Settings in the menu. Unit S40 builds both.
+
 What is on the board without a choice, because the owner said it in words: the menu's order
 (Create, Dashboard, In, Out); Create as a page of its own with its labels on the left; the GitHub
 page with two groups and a bin for Done that does not give back; Artifacts without its line of

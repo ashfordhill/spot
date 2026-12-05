@@ -197,6 +197,10 @@
 .sp.z2.c3 .kc .i{width:12px;height:12px;padding:1.5px;border-radius:4px}
 .sp.z2 .st .face{width:13px;height:13px}
 .sp.z1 .kc.pick,.sp.z2 .kc.pick{height:26px;font-size:11.5px}
+.sp .nav .face.nf{margin-left:auto;width:24px;height:24px}
+.bx .way{gap:7px}
+.bx .way .face{width:34px;height:34px}
+.bx .way .i{width:19px;height:19px}
 </style>
 </helmet>
 <div class="{{root}}" data-theme="{{theme}}" style="min-height: 100vh; display: flex; flex-direction: column; background-color: var(--desk); background-image: var(--grid); background-size: 24px 24px; color: var(--text); font: 400 14px/1.45 var(--body)">
@@ -249,7 +253,7 @@
 <sc-for list="{{ nav }}" as="n" hint-placeholder-count="10">
 <sc-if value="{{ n.isSep }}" hint-placeholder-val="{{ false }}"><span role="separator" style="height: 1px; margin: 8px 6px; background: var(--line-dim)"></span></sc-if>
 <sc-if value="{{ n.isGap }}" hint-placeholder-val="{{ false }}"><span aria-hidden="true" style="flex: 1; min-height: 24px"></span></sc-if>
-<sc-if value="{{ n.isItem }}" hint-placeholder-val="{{ true }}"><button type="button" class="{{n.cls}}" title="{{n.title}}" onClick="{{ n.go }}"><svg class="{{n.icls}}" viewBox="0 0 24 24" aria-hidden="true"><use href="{{n.icon}}"></use></svg><span>{{n.name}}</span><sc-if value="{{ n.hasCount }}" hint-placeholder-val="{{ false }}"><span class="{{n.ccls}}">{{n.count}}</span></sc-if></button></sc-if>
+<sc-if value="{{ n.isItem }}" hint-placeholder-val="{{ true }}"><button type="button" class="{{n.cls}}" title="{{n.title}}" onClick="{{ n.go }}"><svg class="{{n.icls}}" viewBox="0 0 24 24" aria-hidden="true"><use href="{{n.icon}}"></use></svg><span>{{n.name}}</span><sc-if value="{{ n.hasCount }}" hint-placeholder-val="{{ false }}"><span class="{{n.ccls}}">{{n.count}}</span></sc-if><sc-if value="{{ n.hasFace }}" hint-placeholder-val="{{ false }}"><svg class="face nf" viewBox="0 0 40 40" aria-hidden="true" style="background: {{n.bg}}"><use href="{{n.face}}"></use></svg></sc-if></button></sc-if>
 </sc-for>
 </nav>
 <main style="position: relative; flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 16px; padding: 24px 28px 40px; box-sizing: border-box">
@@ -399,16 +403,21 @@
 </sc-if>
 
 <sc-if value="{{ box.open }}" hint-placeholder-val="{{ false }}">
-<div class="shade"><div class="bx" role="dialog" aria-label="Show the delivery estimate on the cart page">
-<div style="display: flex; align-items: center; gap: 12px"><h2 class="bt">Show the delivery estimate on the cart page</h2><span class="dim">to</span><svg class="face lg" viewBox="0 0 40 40" aria-hidden="true" style="background: var(--lilac)"><use href="#f4"></use></svg><b style="font-weight: 600">Bob</b></div>
-<div class="slot"><h3 class="cap">The Definition of Done</h3><p class="tx">The cart page shows the delivery estimate under the total when the shipping service gives one, and nothing when it does not.</p>
+<div class="shade"><div class="bx" role="dialog" aria-label="{{box.title}}">
+<div style="display: flex; align-items: center; gap: 12px"><h2 class="bt">{{box.title}}</h2><sc-if value="{{ box.isReview }}" hint-placeholder-val="{{ false }}"><span class="dim">to</span><svg class="face lg" viewBox="0 0 40 40" aria-hidden="true" style="background: var(--lilac)"><use href="#f4"></use></svg><b style="font-weight: 600">Bob</b></sc-if><sc-if value="{{ box.hasWay }}" hint-placeholder-val="{{ false }}"><span class="way" title="{{box.wayWords}}"><sc-for list="{{ box.way }}" as="w" hint-placeholder-count="5"><sc-if value="{{ w.isFace }}" hint-placeholder-val="{{ true }}"><svg class="face sm" viewBox="0 0 40 40" aria-hidden="true" style="background: {{w.bg}}"><use href="{{w.face}}"></use></svg></sc-if><sc-if value="{{ w.isArrow }}" hint-placeholder-val="{{ false }}"><svg class="i s" viewBox="0 0 24 24" aria-hidden="true"><use href="#w-to"></use></svg></sc-if><sc-if value="{{ w.isFwd }}" hint-placeholder-val="{{ false }}"><svg class="i s" viewBox="0 0 24 24" aria-hidden="true"><use href="#fw-2"></use></svg></sc-if></sc-for></span></sc-if></div>
+<div class="slot"><h3 class="cap">The Definition of Done</h3><p class="tx">{{box.dod}}</p>
 <div class="rs req"><span>Needs:</span><sc-for list="{{ box.wants }}" as="k" hint-placeholder-count="2"><span class="{{k.cls}}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="{{k.icon}}"></use></svg>{{k.name}}</span></sc-for></div></div>
-<div class="slot"><h3 class="cap">Prompt</h3><p class="tx">The shipping service now returns an estimated delivery date with each quote. In shop-web, show it on the cart page under the total, as ‘Arrives by’ and the date, and show nothing when a quote has no estimate. Hand back a link to the preview and a picture of the cart, cart-estimate.png.</p></div>
+<div class="slot"><h3 class="cap">Prompt</h3><p class="tx">{{box.prompt}}</p></div>
+<sc-if value="{{ box.isReview }}" hint-placeholder-val="{{ false }}">
 <div class="slot"><div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px"><h3 class="cap" style="margin: 0">Summary</h3><span class="st"><svg class="i s" viewBox="0 0 24 24" aria-hidden="true"><use href="#x-receipt"></use></svg>Receipt</span></div>
 <p class="tx">The cart shows ‘Arrives by &lt;date&gt;’ under the total, from the estimate the shipping service returns; hidden when there is none.</p>
 <div class="hand"><sc-for list="{{ box.link }}" as="k" hint-placeholder-count="1"><span class="{{k.cls}}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="{{k.icon}}"></use></svg>{{k.name}}</span></sc-for><span>https://shop-web.example.test/preview/cart-eta</span></div>
 <div class="hand"><sc-for list="{{ box.file }}" as="k" hint-placeholder-count="1"><span class="{{k.cls}}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="{{k.icon}}"></use></svg>{{k.name}}</span></sc-for></div></div>
 <div style="display: flex; justify-content: space-between; padding-top: 16px; border-top: 1px solid var(--line-dim)"><button type="button" class="fb no" title="Close" aria-label="Close" onClick="{{ box.close }}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#x-x"></use></svg></button><button type="button" class="fb ok" title="Sign off" aria-label="Sign off" onClick="{{ box.close }}"><svg class="i b" viewBox="0 0 24 24" aria-hidden="true"><use href="#x-check"></use></svg></button></div>
+</sc-if>
+<sc-if value="{{ box.isNew }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; justify-content: space-between; padding-top: 16px; border-top: 1px solid var(--line-dim)"><button type="button" class="fb no" title="Close" aria-label="Close" onClick="{{ box.close }}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#x-x"></use></svg></button><button type="button" class="fb ok" title="Run" aria-label="Run" onClick="{{ box.close }}"><svg class="i b" viewBox="0 0 24 24" aria-hidden="true"><use href="#x-send"></use></svg></button></div>
+</sc-if>
 </div></div>
 </sc-if>
 
@@ -539,8 +548,27 @@ class Component extends DCLogic {
   }
 
   open(id) {
-    if (id === 'rev1') this.setState({ box: true, note: '' });
-    else this.setState({ note: 'The mock opens one box: “Show the delivery estimate on the cart page”, under Review in In (or “Open a Spot’s box” above).' });
+    if (id === 'rev1' || id === 'a4') this.setState({ box: id, note: '' });
+    else this.setState({ note: 'The mock opens two boxes: “Bump the payments SDK to 4.2 in billing”, forwarded to you, and “Show the delivery estimate on the cart page”, under Review.' });
+  }
+
+  spotBox() {
+    const s = this.state;
+    const close = () => this.setState({ box: false });
+    if (s.box === 'a4') {
+      return Object.assign(this.way(['mo', 'priya', 'you']), {
+        open: true, close: close, isNew: true, isReview: false, title: 'Bump the payments SDK to 4.2 in billing',
+        dod: 'billing builds on 4.2, its tests pass and the changelog has a line.', wants: [this.chip('merged')],
+        prompt: 'The payments SDK 4.2 is out and fixes the retry bug we keep hitting in billing. Bump it in billing, fix whatever the new version breaks, and add a line to the changelog.',
+        link: [], file: []
+      });
+    }
+    return Object.assign(this.way(null), {
+      open: !!s.box, close: close, isNew: false, isReview: true, title: 'Show the delivery estimate on the cart page',
+      dod: 'The cart page shows the delivery estimate under the total when the shipping service gives one, and nothing when it does not.', wants: [this.chip('link'), this.chip('file')],
+      prompt: 'The shipping service now returns an estimated delivery date with each quote. In shop-web, show it on the cart page under the total, as ‘Arrives by’ and the date, and show nothing when a quote has no estimate. Hand back a link to the preview and a picture of the cart, cart-estimate.png.',
+      link: [this.chip('link')], file: [this.chip('file', 'cart-estimate.png')]
+    });
   }
 
   inbox() {
@@ -555,7 +583,7 @@ class Component extends DCLogic {
       { id: 'a2', title: 'Reply to Dana about the staging outage', from: 'you', when: [12, 5, 9, 2], wants: ['mail'] },
       { id: 'a3', title: 'Re-run the load test after the cache fix', from: 'you', when: [12, 5, 9, 10], wants: ['file'] }
     ];
-    const fwd = [{ id: 'a4', title: 'Bump the payments SDK to 4.2 in billing', from: 'mo', via: 'Priya', when: [12, 5, 8, 55], wants: ['merged'] }];
+    const fwd = [{ id: 'a4', title: 'Bump the payments SDK to 4.2 in billing', way: ['mo', 'priya', 'you'], when: [12, 5, 8, 55], wants: ['merged'] }];
     const back = [{ id: 'a5', title: 'Audit the S3 bucket policies', from: 'bob', when: [12, 4, 16, 10] }];
     const sign = [
       { id: 'rev1', title: 'Show the delivery estimate on the cart page', from: 'bob', when: [12, 4, 15, 15], handed: [['link', 'Link'], ['file', 'cart-estimate.png']] },
@@ -767,9 +795,10 @@ class Component extends DCLogic {
     const gh = this.github();
     const item = (id, name, icon, more) => Object.assign({
       isItem: true, isSep: false, isGap: false, name: name, icon: icon, icls: 'i b', title: name, cls: 'nav' + (s.screen === id ? ' on' : ''),
-      hasCount: false, count: '', ccls: 'count', go: () => this.go(id)
+      hasCount: false, count: '', ccls: 'count', hasFace: false, face: '', bg: '', go: () => this.go(id)
     }, more || {});
-    const inert = (name, icon) => item('none', name, icon, { icls: 'i', go: () => this.setState({ note: name + ' is not drawn in this mock.' }) });
+    const inert = (name, icon, more) => item('none', name, icon, Object.assign({ icls: 'i', go: () => this.setState({ note: name + ' is not drawn in this mock.' }) }, more || {}));
+    const me = this.people().you;
     const create = s.menu === '0'
       ? item('create', 'Spot', '#c-2', { cls: 'nav head', icls: 'i h', title: 'Send a Spot' })
       : item('create', 'Create', '#c-2', { cls: 'nav' + (s.menu === '2' ? ' create2' : '') + (s.screen === 'create' ? ' on' : ''), title: 'Create a Spot' });
@@ -783,13 +812,13 @@ class Component extends DCLogic {
       { isItem: false, isSep: false, isGap: true },
       inert('Prompt metrics', '#i-chart'),
       item('arts', 'Artifacts', '#i-files', { icls: 'i' }),
-      inert('Settings', '#i-set')
+      inert('Settings', '#i-set', { hasFace: true, face: me.face, bg: me.bg, title: 'Settings (you are the robot ninja)' })
     ];
     const asks = [['#39ff14', 'Lime', 142], ['#ff00aa', 'Hot pink', 350], ['#2da44e', 'GitHub’s green', 148], ['#0000ff', 'Pure blue', 264]].map((a) => ({
       ask: a[0], say: a[1] + ', ' + a[0], name: a[1], got: theme === 'dark' ? 'oklch(0.8 0.12 ' + a[2] + ')' : 'oklch(0.5 0.13 ' + a[2] + ')'
     }));
     const root = ['sp', 'f' + s.font, 's' + s.size, 't' + s.titles, 'h' + s.heads, 'r' + s.rows, 'k' + s.sect, 'c' + s.kinds, 'm' + s.menu, 'a' + s.arts, 'w' + s.newc, 'b' + s.bold, 'z' + s.chip].join(' ');
-    const status = s.note || 'Your picks are on, each marked ✓ (now B2, Z2 and W2 too). Changed since you looked: “Needs:” where “Requested:” stood; a time is written 12/05 16:10 and is smaller; no count beside “In” (the menu has it; the columns keep theirs); in a forwarded Spot’s row of faces the first arrow carries the orange dot. One choice is open, D: the 24-hour clock (what the build is told) or AM and PM.';
+    const status = s.note || 'New since you looked: a forwarded Spot shows its way in faces, with no “from” or “via”: on its row under “Forwarded to you” and at the head of its box (press that row, or “Open a Spot’s box”); and your face is at the right of Settings in the menu. Your picks are on, each marked ✓. One choice is open, D: the 24-hour clock (what the app has now) or AM and PM.';
     return {
       theme: theme, root: root, status: status, ctl: ctl, asks: asks, nav: nav,
       c: { dark: seg(theme === 'dark'), light: seg(theme === 'light') },
@@ -797,10 +826,10 @@ class Component extends DCLogic {
       setDark: () => this.setState({ theme: 'dark' }),
       setLight: () => this.setState({ theme: 'light' }),
       reset: () => this.setState(this.fresh()),
-      openBox: () => this.setState({ screen: 'inbox', box: true, note: '' }),
+      openBox: () => this.setState({ screen: 'inbox', box: 'a4', note: '' }),
       is: { create: s.screen === 'create', inbox: s.screen === 'inbox', board: s.screen === 'dash' || s.screen === 'out', github: s.screen === 'github', arts: s.screen === 'arts' },
       inbox: inbox, board: this.board(), gh: gh, art: this.artifacts(), create: this.creating(),
-      box: { open: s.box, close: () => this.setState({ box: false }), wants: [this.chip('link'), this.chip('file')], link: [this.chip('link')], file: [this.chip('file', 'cart-estimate.png')] }
+      box: this.spotBox()
     };
   }
 }
