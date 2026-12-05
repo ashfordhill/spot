@@ -153,3 +153,73 @@ test("asked of a desk without GitHub: a dim chip and Install GitHub; one press d
     "true",
   );
 });
+
+/** Where an extension's switch is, and how tall its row is, in the window. */
+async function where(page: Page, name: string) {
+  const row = extensionsOf(page).locator("li.extension", {
+    has: page.getByRole("switch", { name, exact: true }),
+  });
+  const knob = await row.getByRole("switch", { name, exact: true }).boundingBox();
+  const box = await row.boundingBox();
+  if (!knob || !box) throw new Error(`${name}'s row is not drawn`);
+  return { switch: knob, row: box.height };
+}
+
+for (const size of [
+  { width: 1440, height: 900 },
+  { width: 420, height: 800 },
+]) {
+  test(`the switch stays under the mouse (unit S37), ${size.width}×${size.height}: four presses, the pointer never moved`, async ({
+    browser,
+  }) => {
+    const context = await browser.newContext({ viewport: size });
+    const page = await context.newPage();
+    try {
+      await page.goto(`${ASH}/`);
+      await rail(page).getByRole("link", { name: "Settings" }).click();
+      const extensions = extensionsOf(page);
+      await expect(extensions.getByRole("switch", { name: "GitHub" })).toBeVisible();
+
+      // Install: the rows that stay keep their height.
+      const install = extensions.getByRole("button", { name: "Install Tally" });
+      if ((await install.count()) > 0) {
+        await install.scrollIntoViewIfNeeded();
+        const before = await where(page, "GitHub");
+        await install.click();
+        await expect(extensions.getByRole("switch", { name: "Tally" })).toBeVisible();
+        expect((await where(page, "GitHub")).row).toBe(before.row);
+      }
+
+      for (const name of ["GitHub", "Tally"]) {
+        const toggle = extensions.getByRole("switch", { name, exact: true });
+        await toggle.scrollIntoViewIfNeeded();
+        const first = await where(page, name);
+        const x = first.switch.x + first.switch.width / 2;
+        const y = first.switch.y + first.switch.height / 2;
+        await page.mouse.move(x, y);
+        let on = (await toggle.getAttribute("aria-checked")) === "true";
+        for (let press = 0; press < 4; press++) {
+          await page.mouse.down();
+          await page.mouse.up();
+          on = !on;
+          // Each press lands: the switch turned.
+          await expect(toggle).toHaveAttribute("aria-checked", String(on));
+          await expect(
+            extensions
+              .locator("li.extension", { has: page.getByRole("switch", { name, exact: true }) })
+              .locator(".adds"),
+          ).toHaveClass(on ? /^adds$/ : /\boff\b/);
+          const now = await where(page, name);
+          expect(now.switch, `${name}, press ${press + 1}`).toEqual(first.switch);
+          expect(now.row, `${name}, press ${press + 1}`).toBe(first.row);
+        }
+        // Four presses: as it was.
+        await expect(toggle).toHaveAttribute("aria-checked", "true");
+      }
+    } finally {
+      await context.close();
+      // Tally is not the next spec's: as a new desk has it, under Available.
+      await uninstall(ASH, "tally");
+    }
+  });
+}

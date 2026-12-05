@@ -242,6 +242,7 @@ describe("loading", () => {
         view: "/extensions/hello/view/index.html",
         error: null,
         adds: { kinds: 0, agents: 0, routes: 7 },
+        wouldAdd: { kinds: 0, agents: 0, routes: 7 },
         badge: 0,
       },
     ]);
@@ -707,6 +708,7 @@ describe("the example, extensions/tally", () => {
       view: "/extensions/tally/view/index.html",
       error: null,
       adds: { kinds: 0, agents: 0, routes: 1 },
+      wouldAdd: { kinds: 0, agents: 0, routes: 1 },
       badge: 0,
     });
     const view = await ash.inject({ url: "/extensions/tally/view/index.html" });

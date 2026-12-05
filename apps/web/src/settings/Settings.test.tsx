@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { useDesk } from "../store.ts";
 import { ash, bob, deskState, extensionInfo, fakeDesk, lady, resetDesk } from "../testing.ts";
 import { THEME_KEY } from "../theme/theme.ts";
-import { Settings } from "./Settings.tsx";
+import { addsWords, Settings } from "./Settings.tsx";
 
 const saved = (more: Partial<SettingsShape> = {}): SettingsShape => ({
   agent: "claude-code",
@@ -397,8 +397,11 @@ describe("Settings, joined", () => {
       "Counts what you tell it to.",
     );
     expect(rows[0]?.querySelector(".adds")?.textContent).toBe("a page · 2 artifact kinds");
-    // One that is off adds nothing.
-    expect(rows[1]?.querySelector(".adds")).toBeNull();
+    expect(rows[0]?.querySelector(".adds")?.classList.contains("off")).toBe(false);
+    // One that is off adds nothing: its line is still there (unit S37), dim, "Off" while the desk
+    // does not know what it would add.
+    expect(rows[1]?.querySelector(".adds")?.textContent).toBe("Off");
+    expect(rows[1]?.querySelector(".adds")?.classList.contains("off")).toBe(true);
     expect(rows[1]?.querySelector(".description")).toBeNull();
     expect(installed.queryByRole("button", { name: /^Install/ })).toBeNull();
 
@@ -448,6 +451,57 @@ describe("Settings, joined", () => {
     expect(
       within(box.getByRole("list", { name: "Installed" })).getAllByRole("listitem"),
     ).toHaveLength(3);
+  });
+
+  it("Extensions: the line of what it adds is there on and off, so the switch stays put (unit S37)", () => {
+    const adds = { kinds: 2, agents: 0, routes: 17 };
+    const on = extensionInfo("github", { name: "GitHub", adds, wouldAdd: adds });
+    // Off, after it was on: the desk knows what it would add without starting it.
+    const known = extensionInfo("tally", {
+      name: "Tally",
+      enabled: false,
+      wouldAdd: { kinds: 1, agents: 1, routes: 1 },
+    });
+    // Off, never on while the desk has run: "Off".
+    const unknown = extensionInfo("quiet", { name: "Quiet", enabled: false });
+    // On, and it did not load: its line is there, empty; its error says why.
+    const broken = extensionInfo("broken", { name: "Broken", error: "boom", wouldAdd: adds });
+    act(() => useDesk.setState({ extensions: [on, known, unknown, broken] }));
+    render(<Settings />);
+    const rows = [...well("Extensions").querySelectorAll<HTMLElement>("li.extension")];
+    const line = (row: HTMLElement | undefined) => row?.querySelector<HTMLElement>(".what .adds");
+    expect(rows.map((row) => line(row)?.textContent)).toEqual([
+      "a page · 2 artifact kinds",
+      "a page · 1 artifact kind · 1 agent",
+      "Off",
+      "\u00a0",
+    ]);
+    expect(rows.map((row) => line(row)?.classList.contains("off"))).toEqual([
+      false,
+      true,
+      true,
+      false,
+    ]);
+    expect(line(rows[1])?.title).toBe("a page · 1 artifact kind · 1 agent");
+    expect(line(rows[2])?.hasAttribute("title")).toBe(false);
+    expect(rows[3]?.querySelector(".trouble")?.textContent).toBe("boom");
+
+    // Switched off, the same words, dim; on again, as they were.
+    act(() =>
+      useDesk
+        .getState()
+        .take("extensions", [{ ...on, enabled: false, adds: { kinds: 0, agents: 0, routes: 0 } }]),
+    );
+    const off = well("Extensions").querySelector<HTMLElement>("li.extension .adds");
+    expect(off?.textContent).toBe("a page · 2 artifact kinds");
+    expect(off?.classList.contains("off")).toBe(true);
+    act(() => useDesk.getState().take("extensions", [on]));
+    expect(well("Extensions").querySelector("li.extension .adds")?.classList.contains("off")).toBe(
+      false,
+    );
+
+    // One Spot ships that is not installed has no such line.
+    expect(addsWords({ ...on, installed: false, enabled: false })).toBe("");
   });
 
   it("Extensions: 'None yet.' when none is installed, and no Available when Spot ships none to install", () => {

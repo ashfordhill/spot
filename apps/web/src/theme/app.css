@@ -2791,6 +2791,31 @@ a.sq:hover {
 .item .what .adds {
   font: 500 12px / 1.35 var(--font-body);
   color: var(--text-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* Switched off (unit S37): the same words, or "Off", dimmer still. */
+.item .what .adds.off {
+  color: color-mix(in srgb, var(--text-dim) 60%, transparent);
+}
+/* The switch stays where it is (unit S37): an extension's row is drawn from the top, its switch,
+   ✕ and Install level with the name (the name's line is centred on the 36px picture), so a row
+   that grows (an error under it) or a line that changes never moves them. */
+.item.extension {
+  align-items: flex-start;
+}
+.item.extension .what.stacked {
+  padding-top: 8px;
+}
+.item.extension .what.stacked .name {
+  line-height: 20px;
+}
+.item.extension .switch {
+  margin-top: 5px;
+}
+.item.extension :is(.sq.small, .install) {
+  margin-top: 3px;
 }
 .item .install {
   flex: none;

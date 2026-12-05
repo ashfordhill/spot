@@ -4,6 +4,7 @@ import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import {
   DUPLICATE_EXTENSION,
+  type ExtensionAdds,
   type ExtensionInfo,
   ExtensionManifest,
   type ExtensionSetting,
@@ -67,6 +68,8 @@ type Entry = {
   module: Module | null;
   /** On and loaded (an extension with no main is loaded once it is on). */
   live: boolean;
+  /** What it registered when it was last on, while the desk has run (unit S37). */
+  known: ExtensionAdds | null;
 };
 
 /** One that Spot ships. */
@@ -431,6 +434,7 @@ export class Extensions {
         runtime: null,
         module: null,
         live: false,
+        known: null,
       };
       entry.origin = one.origin;
       entry.enabled = one.enabled;
@@ -493,6 +497,8 @@ export class Extensions {
 
   private async switchOff(entry: Entry): Promise<void> {
     const { runtime, module } = entry;
+    // Kept, so Settings can say what it would add while it is off (unit S37).
+    if (entry.live) entry.known = this.addsOf(entry);
     entry.live = false;
     entry.runtime = null;
     entry.module = null;
@@ -512,11 +518,23 @@ export class Extensions {
     runtime?.dispose();
   }
 
+  /** What it has registered while on: its kinds, its agents, its routes. */
+  private addsOf(entry: Entry): ExtensionAdds {
+    const live = entry.manifest !== null && !entry.duplicate && entry.live;
+    return {
+      kinds: live ? this.host.kinds.count(this.idOf(entry)) : 0,
+      agents: entry.runtime?.adds.agents ?? 0,
+      routes: entry.runtime?.adds.routes ?? 0,
+    };
+  }
+
   private info(entry: Entry): ExtensionInfo {
     const { manifest, runtime } = entry;
     const id = this.idOf(entry);
     const own = manifest !== null && !entry.duplicate;
     const live = own && entry.live;
+    const adds = this.addsOf(entry);
+    if (live) entry.known = adds;
     return {
       id,
       name: manifest?.name ?? basename(entry.path),
@@ -529,11 +547,8 @@ export class Extensions {
       icon: own && manifest.icon ? fileUrl(id, manifest.icon) : null,
       view: own && manifest.view ? fileUrl(id, manifest.view) : null,
       error: entry.problem ?? (entry.duplicate ? DUPLICATE : null) ?? entry.failed,
-      adds: {
-        kinds: live ? this.host.kinds.count(id) : 0,
-        agents: runtime?.adds.agents ?? 0,
-        routes: runtime?.adds.routes ?? 0,
-      },
+      adds,
+      wouldAdd: entry.known,
       badge: live ? (runtime?.count ?? 0) : 0,
     };
   }
@@ -553,6 +568,7 @@ export class Extensions {
       view: null,
       error: null,
       adds: { kinds: 0, agents: 0, routes: 0 },
+      wouldAdd: null,
       badge: 0,
     };
   }

@@ -167,6 +167,7 @@ export const extensionInfo = (id: string, more: Partial<ExtensionInfo> = {}): Ex
   view: `/extensions/${id}/view/index.html`,
   error: null,
   adds: { kinds: 0, agents: 0, routes: 0 },
+  wouldAdd: null,
   badge: 0,
   ...more,
 });

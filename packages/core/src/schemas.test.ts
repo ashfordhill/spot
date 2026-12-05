@@ -60,6 +60,7 @@ describe("an extension's manifest (unit S27)", () => {
       view: null,
       error: null,
       adds: { kinds: 0, agents: 0, routes: 1 },
+      wouldAdd: { kinds: 0, agents: 0, routes: 1 },
       badge: 0,
     };
     expect(ExtensionInfo.parse(info)).toEqual(info);

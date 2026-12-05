@@ -24,7 +24,10 @@ Settings has a well called Extensions with two lists:
 
 - **Installed**: each extension this desk has, with its name, version and description, in dim
   words what it adds while it is on ("a page · 2 artifact kinds"), a switch, and ✕ to remove it.
-  One that cannot be loaded says why, in red.
+  One that cannot be loaded says why, in red. The line of what it adds is always there (unit S37):
+  while it is off it holds the same words, dimmer, when the desk knows them without starting it
+  (`wouldAdd`, from the last time it was on), else "Off"; so the row keeps its height and the
+  switch stays under the mouse, level with the name.
 - **Available**: the extensions Spot ships (the repository's `extensions/` folder) that are not
   installed, each with "Install". A new desk has none installed: nothing is installed but by that
   press.
@@ -807,11 +810,14 @@ with the Spot: `me` (the question), then `agent` (the answer, `open` while it is
 ### Extensions
 
 `ExtensionInfo` is `{ id, name, version, description, path, shipped, installed, enabled, icon, view,
-error, adds, badge }`: `shipped` when Spot ships it, `installed` when this desk has it (one Spot
+error, adds, wouldAdd, badge }`: `shipped` when Spot ships it, `installed` when this desk has it (one Spot
 ships that is not installed is listed as available, after the installed ones); `icon` and `view`
 are addresses under `/extensions/<id>/` (null when it has none, or cannot be read); `error` says
 why it is not loaded (null when it is, or is only switched off); `adds` counts what it registered
-while on, `{ kinds, agents, routes }`; `badge` is its item's count (0 for none).
+while on, `{ kinds, agents, routes }`; `wouldAdd` (unit S37) the same counts from the last time it
+was on while the desk has run, kept when it is switched off so it is known without starting it
+(null when the desk has not had it on: a desk started with it off does not start it to learn);
+`badge` is its item's count (0 for none).
 
 - `POST /api/extensions` takes `{ id }`, one Spot ships (404 when it ships none with that id), or
   `{ path }`, a folder's absolute path (400 when it is not absolute or not a folder). 409 when it is
@@ -894,9 +900,13 @@ extensions/github/
 
 Its page talks to its own routes alone, at `/extensions/github/api/`, and never to GitHub:
 `GET state` (`{ connected, login, how, picture, reason, demo, device, settings }`: never a token),
-`GET feed`, `GET ways`, `POST refresh`, `POST connect/cli`, `POST connect/token` (`{ token }`),
+`GET feed` (`{ groups, requests, count, bin }`, as is the event `github:feed`: two groups since
+unit S37, "Replies to my comments" and "Mentions of me"; `bin`, newest done first, what was put away
+with Done, each `{ id, kind, type, state, title, repo, full, number, ref, file, at, doneAt }`,
+`doneAt` null for a mark kept before S37), `GET ways`, `POST refresh`, `POST connect/cli`, `POST connect/token` (`{ token }`),
 `POST` and `DELETE connect/device`, `POST disconnect`, `PATCH settings` (`{ repos, bots, clientId }`),
-`GET repositories`, `POST seen` and `POST done` (`{ id }`), `POST reply` (`{ id, body }`: a reply
+`GET repositories`, `POST seen` and `POST done` (`{ id }`; done keeps when, `doneAt`, and puts it
+in the bin: nothing is written to GitHub, and nothing gives it back but a new comment in it), `POST reply` (`{ id, body }`: a reply
 in the review thread, or a new comment on the pull request or issue; answers the feed),
 `POST resolve` (`{ id }`: a review thread GitHub lets me resolve; answers the feed),
 `GET mentionable?id=&q=` (up to eight `{ login, name, picture }` who can be named in the item's
@@ -914,7 +924,10 @@ GitHub's limit when it is reached. With `SPOT_FAKE_AGENT=1` it asks nobody: the 
 and connects to is the made-up one; with `SPOT_SEED=1` (the demo) it starts connected to the
 made-up one. The made-up GitHub takes the three writes as GitHub would, refuses one locked
 conversation, and keeps a record of what it was sent in its data folder (`made-up-sent.json`, read
-by the tests); while a file `made-up-away` is there, it does not answer. Its tests are
+by the tests); while a file `made-up-away` is there, it does not answer; the comments listed in a
+file `made-up-incoming.json` there (`[{ by, on, html }]`: one of its people, a pull request's,
+issue's or review thread's id, the words) are written in as by them, each once, the next time it
+is asked (unit S37: the tests and the demo see a conversation leave the bin). Its tests are
 `extensions/github/*.test.js` and `apps/web/e2e/github.spec.ts`; `tooling/no-network.js` fails any
 unit test that reaches past this machine.
 

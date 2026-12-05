@@ -203,6 +203,8 @@ describe("what Spot ships, installed by choice", () => {
       installed: true,
       enabled: false,
       adds: { kinds: 0 },
+      // What it added while on, kept so Settings can say it while it is off (unit S37).
+      wouldAdd: { kinds: 2, agents: 0, routes: 17 },
     });
     expect(await kindIds(desk)).toEqual(["file", "link", "email"]);
     await switchTo(desk, "github", true);
@@ -217,6 +219,14 @@ describe("what Spot ships, installed by choice", () => {
     desk = await newDesk();
     expect((await list(desk)).map(brief)).toEqual(["github:installed", "tally:available"]);
     expect(await kindIds(desk)).toContain("github:pr-merged");
+    // Off when the desk starts: it is not started to learn what it would add (unit S37).
+    await switchTo(desk, "github", false);
+    await closeDesk(desk);
+    desk = await newDesk();
+    const [github] = await list(desk);
+    expect(github).toMatchObject({ enabled: false, adds: { kinds: 0 }, wouldAdd: null });
+    expect(await kindIds(desk)).toEqual(["file", "link", "email"]);
+    await closeDesk(desk);
   });
 
   it("removing one Spot ships puts it back under Available and keeps its data folder", async () => {

@@ -515,17 +515,24 @@ function Folders({ settings, home, patch, onChange }: FoldersProps) {
 
 const counted = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
-/** What an extension that is on adds, in dim words: "a page · 2 artifact kinds". */
+/**
+ * What an installed extension adds, in dim words: "a page · 2 artifact kinds". While it is off
+ * (unit S37) the same words, which the desk knows from the last time it was on (`wouldAdd`), or
+ * "Off" when it does not know; nothing while it is on and did not load (its error says why).
+ */
 export function addsWords(extension: ExtensionInfo): string {
-  if (!extension.installed || !extension.enabled || extension.error) return "";
-  const { kinds, agents } = extension.adds;
-  return [
+  if (!extension.installed) return "";
+  const adds = !extension.enabled ? extension.wouldAdd : extension.error ? null : extension.adds;
+  if (!adds) return extension.enabled ? "" : "Off";
+  const { kinds, agents } = adds;
+  const words = [
     extension.view && "a page",
     kinds > 0 && counted(kinds, "artifact kind"),
     agents > 0 && counted(agents, "agent"),
   ]
     .filter(Boolean)
     .join(" · ");
+  return words === "" && !extension.enabled ? "Off" : words;
 }
 
 /**
@@ -547,7 +554,11 @@ function Picture({ extension }: { extension: ExtensionInfo }) {
   );
 }
 
-/** Its name and version, what it does, and (installed) what it adds. */
+/**
+ * Its name and version, what it does, and (installed) what it adds. The line of what it adds is
+ * always there for one installed, on or off, so the row keeps its height when it is switched and
+ * the switch stays under the mouse (unit S37); off, its words are dimmer.
+ */
 function About({ extension }: { extension: ExtensionInfo }) {
   const adds = addsWords(extension);
   return (
@@ -561,7 +572,14 @@ function About({ extension }: { extension: ExtensionInfo }) {
           {extension.description}
         </span>
       )}
-      {adds && <span className="adds">{adds}</span>}
+      {extension.installed && (
+        <span
+          className={extension.enabled ? "adds" : "adds off"}
+          title={adds === "" || adds === "Off" ? undefined : adds}
+        >
+          {adds || "\u00a0"}
+        </span>
+      )}
     </span>
   );
 }

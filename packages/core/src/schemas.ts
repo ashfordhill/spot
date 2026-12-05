@@ -634,10 +634,20 @@ export type Settings = z.infer<typeof Settings>;
 
 export const defaultSettings = (): Settings => Settings.parse({});
 
+/** What an extension registered: kinds of artifact, agents, routes. */
+export const ExtensionAdds = z.object({
+  kinds: z.number().int().nonnegative(),
+  agents: z.number().int().nonnegative(),
+  routes: z.number().int().nonnegative(),
+});
+export type ExtensionAdds = z.infer<typeof ExtensionAdds>;
+
 /**
  * One extension in `GET /api/extensions` (unit S27): each installed, then each Spot ships that is
  * not. `icon` and `view` are URLs under `/extensions/<id>/`. `adds`: what it registered while on;
- * `badge`: its item's count (`spot.badge`), 0 for none.
+ * `wouldAdd` (unit S37): what it registered when it was last on while the desk has run, so it is
+ * known without starting it (Settings says it, dim, while it is off); null when the desk has not
+ * had it on. `badge`: its item's count (`spot.badge`), 0 for none.
  */
 export const ExtensionInfo = z.object({
   id: ExtensionId,
@@ -652,11 +662,8 @@ export const ExtensionInfo = z.object({
   icon: z.string().nullable(),
   view: z.string().nullable(),
   error: z.string().nullable(),
-  adds: z.object({
-    kinds: z.number().int().nonnegative(),
-    agents: z.number().int().nonnegative(),
-    routes: z.number().int().nonnegative(),
-  }),
+  adds: ExtensionAdds,
+  wouldAdd: ExtensionAdds.nullable(),
   badge: z.number().int().nonnegative(),
 });
 export type ExtensionInfo = z.infer<typeof ExtensionInfo>;
