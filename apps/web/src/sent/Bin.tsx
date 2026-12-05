@@ -7,6 +7,7 @@ import { when } from "../parts/ago.ts";
 import { Box } from "../parts/Box.tsx";
 import { Who } from "../parts/Face.tsx";
 import { I } from "../parts/Icon.tsx";
+import { usePeople } from "../parts/Passed.tsx";
 import { Slip } from "../parts/Slip.tsx";
 import { useDesk, usePerson } from "../store.ts";
 
@@ -66,8 +67,8 @@ export function useRestore() {
 
 /** What Restore says it does: "Restore: sends it to Bob again", "Restore: back to your In". */
 export function useRestoreWords(task: Task): string {
-  const people = useDesk((desk) => desk.state?.people);
-  return restoreWords(task, (id) => people?.find((person) => person.id === id)?.name ?? "");
+  const people = usePeople();
+  return restoreWords(task, (id) => people.find((person) => person.id === id)?.name ?? "");
 }
 
 /** Restore on a row of a bin: a quiet square, the icon alone. */

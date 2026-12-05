@@ -1,6 +1,7 @@
 import {
   type AgentInfo,
   type AskLine,
+  called,
   type DefinitionOfDone,
   type FileRef,
   GivenText,
@@ -10,6 +11,7 @@ import {
   type Person,
   type Settings,
   type Task,
+  YOU,
 } from "@spot/core";
 import {
   IconArrowBarToLeft,
@@ -176,7 +178,7 @@ function ReviewSwitch({
 
 /** Work returned for changes (unit S22): "<sender> wants changes: <reason>". */
 export const wantsChanges = (name: string, reason: string): string =>
-  `${name} wants changes: ${reason}`;
+  `${name} ${name === YOU ? "want" : "wants"} changes: ${reason}`;
 
 // ── the ask panel ───────────────────────────────────────────────────────────
 
@@ -998,11 +1000,9 @@ function DraftFields({ tools, optional = false }: { tools: DraftTools; optional?
 
 function Compose({ onClose }: { onClose: () => void }) {
   const me = useDesk((desk) => desk.state?.me ?? null);
-  const people = useDesk((desk) => desk.state?.people);
-  // I come first, named "You" (unit S19): a task for myself lands in my own inbox.
-  const row = me
-    ? [{ ...me, name: "You" }, ...(people ?? []).filter((p) => p.id !== me.id)]
-    : (people ?? []);
+  const people = usePeople();
+  // I come first, named "You" (unit S19; `you`, unit S37): a task for myself lands in my own inbox.
+  const row = me ? [you(me, me.id) ?? me, ...people.filter((p) => p.id !== me.id)] : people;
   const [to, setTo] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -1252,7 +1252,7 @@ function Look({ task, onClose }: { task: Task; onClose: () => void }) {
       {receipt && (
         <ReceiptBox
           taskId={task.id}
-          reader={{ side: "sender", from: receiver?.name ?? "the receiver" }}
+          reader={{ side: "sender", from: called(receiver, me, true) || "the receiver" }}
           onClose={() => setReceipt(false)}
         />
       )}
@@ -1287,6 +1287,7 @@ function Look({ task, onClose }: { task: Task; onClose: () => void }) {
  * buttons' meaning: the arrow sends it once it has words. Either closes the box.
  */
 function Review({ task, onClose }: { task: Task; onClose: () => void }) {
+  const me = useDesk((desk) => desk.state?.me?.id);
   const receiver = usePerson(task.to);
   const [back, setBack] = useState(false);
   const [reason, setReason] = useState("");
@@ -1374,7 +1375,7 @@ function Review({ task, onClose }: { task: Task; onClose: () => void }) {
       {receipt && (
         <ReceiptBox
           taskId={task.id}
-          reader={{ side: "sender", from: receiver?.name ?? "the receiver" }}
+          reader={{ side: "sender", from: called(receiver, me, true) || "the receiver" }}
           onClose={() => setReceipt(false)}
         />
       )}

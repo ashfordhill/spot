@@ -183,13 +183,32 @@ export function recordLists(
  */
 export type Way = { faces: [string, string, string]; words: string };
 
+/** What a screen calls the desk's own person (unit S37). */
+export const YOU = "You";
+
+/**
+ * The name a screen gives a person (unit S19; everywhere since unit S37): the desk's own person
+ * is "You", "you" inside a sentence (`inSentence`), with their face; anyone else their name.
+ * Their own name stays where it is theirs to read and change (Settings' name field), in what
+ * another desk shows of them, and in what is written to an agent or the hub.
+ */
+export function called(
+  person: { id: string; name: string } | null | undefined,
+  me: string | null | undefined,
+  inSentence = false,
+): string {
+  if (!person) return "";
+  if (me && person.id === me) return inSentence ? YOU.toLowerCase() : YOU;
+  return person.name;
+}
+
 /**
  * The whole way in words: "You sent it to Bob. Bob passed it to Mo. Mo passed it to Priya." `chain`
  * is everyone it went through, in order, the sender first; I am "You".
  */
 export function wayWords(chain: readonly string[], me: string, name: (id: string) => string) {
   const named = (id: string, start: boolean) =>
-    id === me ? (start ? "You" : "you") : name(id) || "someone";
+    called({ id, name: name(id) || "someone" }, me, !start);
   return chain
     .slice(1)
     .map((id, at) => {

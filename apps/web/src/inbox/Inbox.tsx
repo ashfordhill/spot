@@ -1,4 +1,5 @@
 import {
+  called,
   doneMissing,
   GROUP_TILES,
   type Handled,
@@ -101,8 +102,14 @@ function Tail({
 /** "via Priya" (or "via Priya, Bob"): who passed a task on before it reached me. */
 function ViaWords({ via }: { via: string[] }) {
   const people = usePeople();
+  const me = useDesk((desk) => desk.state?.me?.id);
   if (via.length === 0) return null;
-  const name = (id: string) => people.find((person) => person.id === id)?.name ?? "someone";
+  const name = (id: string) =>
+    called(
+      people.find((person) => person.id === id),
+      me,
+      true,
+    ) || "someone";
   const words = `via ${via.map(name).join(", ")}`;
   return (
     <span className="via-words" title={words}>

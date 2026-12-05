@@ -913,7 +913,8 @@ describe("the receipt's note on a run", () => {
     open("running", "Notes are in the file.");
     const numbers = await screen.findByRole("region", { name: "The numbers" });
     expect(screen.queryByLabelText("A line for Bob")).toBeNull();
-    expect(numbers.querySelector(".by")?.textContent).toBe("from Ash");
+    // Mine: "from you", not my name (unit S37).
+    expect(numbers.querySelector(".by")?.textContent).toBe("from you");
     expect(numbers.querySelector(".said")?.textContent).toBe("Notes are in the file.");
   });
 });

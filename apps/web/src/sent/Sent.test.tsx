@@ -426,9 +426,10 @@ describe("Forwarded (unit S31)", () => {
     const whom = top.querySelector(".whom") as HTMLElement;
     expect([...whom.children].map((child) => child.className)).toEqual(["from", "who", "via"]);
     expect(top.querySelector(".who .name")?.textContent).toBe("Bob");
+    // I am "You" there too (unit S37).
     expect([...top.querySelectorAll(".via .one")].map((one) => one.getAttribute("title"))).toEqual([
       "Lady Allady",
-      "Ash",
+      "You",
     ]);
   });
 

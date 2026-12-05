@@ -1,4 +1,4 @@
-import type { Metrics as Numbers, Period, PersonMeasures } from "@spot/core";
+import { called, type Metrics as Numbers, type Period, type PersonMeasures } from "@spot/core";
 import { useEffect, useState } from "react";
 import { api } from "../api.ts";
 import { Bar } from "../parts/Bar.tsx";
@@ -168,7 +168,7 @@ export function rowsOf(numbers: Numbers): (PersonMeasures & { mine: boolean })[]
     .filter((one) => one.id !== numbers.me)
     .sort((a, b) => a.name.localeCompare(b.name, "en"));
   return [
-    ...mine.map((one) => ({ ...one, name: "You", mine: true })),
+    ...mine.map((one) => ({ ...one, name: called(one, numbers.me), mine: true })),
     ...others.map((one) => ({ ...one, mine: false })),
   ];
 }

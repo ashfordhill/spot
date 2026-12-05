@@ -18,6 +18,7 @@ import {
 import { useMemo } from "react";
 import { create } from "zustand";
 import { api, listen } from "./api.ts";
+import { you } from "./parts/Face.tsx";
 
 /*
  * What the screens know: the desk's state (me, the hub, people, signals), the two boxes, my runs,
@@ -322,9 +323,14 @@ export function follow(): () => void {
   );
 }
 
-/** A person by id, from the people the desk knows. */
+/**
+ * A person by id, from the people the desk knows, as a screen names them: me as "You" (unit S37,
+ * `you`). My own name is `state.me.name`.
+ */
 export function usePerson(id: string): Person | null {
-  return useDesk((desk) => desk.state?.people.find((person) => person.id === id) ?? null);
+  const person = useDesk((desk) => desk.state?.people.find((one) => one.id === id) ?? null);
+  const me = useDesk((desk) => desk.state?.me?.id);
+  return useMemo(() => you(person, me), [person, me]);
 }
 
 /**

@@ -1,6 +1,7 @@
 import {
   allowed,
   anyArtifact,
+  called,
   checkedProof,
   type FileRef,
   heldFile,
@@ -575,7 +576,8 @@ export function RunScreen({ id }: { id: string }) {
   const latest = useDesk((desk) =>
     run ? desk.runs.find((r) => r.taskId === run.taskId)?.id === run.id : false,
   );
-  const myName = useDesk((desk) => desk.state?.me?.name ?? "me");
+  // Me, as a screen names me (unit S37): "you" in the receipt's words.
+  const mine = usePerson(me ?? "");
   const [receipt, setReceipt] = useState(false);
   // "Ask for changes" pressed: the field at the foot is open for what should change.
   const [asking, setAsking] = useState(false);
@@ -661,12 +663,12 @@ export function RunScreen({ id }: { id: string }) {
     task && me && allowed(task, me, "note")
       ? {
           side: "receiver",
-          to: sender?.name ?? "the sender",
+          to: called(sender, me, true) || "the sender",
           onSave: async (text) => {
             useDesk.getState().putTask(await api.note(task.id, text));
           },
         }
-      : { side: "sender", from: myName };
+      : { side: "sender", from: called(mine, me, true) || "you" };
 
   return (
     <>
@@ -700,7 +702,7 @@ export function RunScreen({ id }: { id: string }) {
           {sender && (
             <span
               className="sender"
-              title={inReview ? `Under review by ${sender.name}` : sender.name}
+              title={inReview ? `Under review by ${called(sender, me, true)}` : sender.name}
             >
               {inReview && <span className="by">Under review by</span>}
               <Face avatar={sender.avatar} small />

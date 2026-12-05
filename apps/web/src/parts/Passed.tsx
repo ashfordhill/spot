@@ -1,7 +1,8 @@
-import type { Person, Task } from "@spot/core";
+import { called, type Person, type Task } from "@spot/core";
+import { useMemo } from "react";
 import { SpotForward } from "../icons/index.tsx";
 import { useDesk } from "../store.ts";
-import { Face } from "./Face.tsx";
+import { Face, you } from "./Face.tsx";
 
 /*
  * Passing a task on (unit S13): who may get it, and who it went through. The receiver of a waiting
@@ -17,12 +18,24 @@ export function passTargets(task: Task, me: string | null | undefined, people: P
   return people.filter((person) => person.id !== me && person.id !== task.from);
 }
 
-/** The people on the hub, as the desk knows them. */
-export const usePeople = (): Person[] => useDesk((desk) => desk.state?.people ?? nobody);
+/**
+ * The people on the hub, as the desk knows them and as a screen names them: me as "You" (unit S37,
+ * `you`).
+ */
+export function usePeople(): Person[] {
+  const people = useDesk((desk) => desk.state?.people ?? nobody);
+  const me = useDesk((desk) => desk.state?.me?.id);
+  return useMemo(() => people.map((person) => you(person, me) ?? person), [people, me]);
+}
 
-/** "Passed on by Priya, Bob": the names of those in `via`, in order. */
-export function passedBy(via: string[], people: Person[]): string {
-  const name = (id: string) => people.find((person) => person.id === id)?.name ?? "someone";
+/** "Passed on by Priya, Bob": the names of those in `via`, in order; me as "you". */
+export function passedBy(via: string[], people: Person[], me?: string | null): string {
+  const name = (id: string) =>
+    called(
+      people.find((person) => person.id === id),
+      me,
+      true,
+    ) || "someone";
   return `Passed on by ${via.map(name).join(", ")}`;
 }
 
@@ -32,8 +45,9 @@ export function passedBy(via: string[], people: Person[]): string {
  */
 export function Passed({ via }: { via: string[] }) {
   const people = usePeople();
+  const me = useDesk((desk) => desk.state?.me?.id);
   if (via.length === 0) return null;
-  const words = passedBy(via, people);
+  const words = passedBy(via, people, me);
   return (
     <span className="passed" role="img" title={words} aria-label={words}>
       <SpotForward className="i" />

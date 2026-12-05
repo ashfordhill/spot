@@ -134,9 +134,10 @@ test("the box's button passes one on: Bob passes it back to Ash", async () => {
     }),
   ).toBeVisible();
 
-  // With Ash again: under "Forwarded to you", via both; her record of passing it on goes.
+  // With Ash again: under "Forwarded to you", via both (she is "you" there, unit S37); her record
+  // of passing it on goes.
   const back = cardOf(region(ash, "Forwarded to you"), title);
-  await expect(back.locator(".via-words")).toHaveText("via Ash, Bob");
+  await expect(back.locator(".via-words")).toHaveText("via you, Bob");
   await expect(cardOf(region(ash, "Forwarded"), title)).toHaveCount(0);
   // Cleo takes it back, so nothing is new with Ash again.
   await asCleo("POST", `/tasks/${passed.id}/withdraw`);

@@ -4,6 +4,7 @@ import {
   type BoardItem,
   boardClock,
   boardTile,
+  called,
   dashboardLanes,
   type Handled,
   heldFile,
@@ -16,8 +17,9 @@ import {
 import { useMemo, useState } from "react";
 import { Bar } from "../parts/Bar.tsx";
 import { Chip } from "../parts/Chip.tsx";
-import { Face, you } from "../parts/Face.tsx";
+import { Face } from "../parts/Face.tsx";
 import { type Lane, Lanes, type Shown } from "../parts/Lanes.tsx";
+import { usePeople } from "../parts/Passed.tsx";
 import { FileChip } from "../parts/Proofs.tsx";
 import { Tile } from "../parts/StateTile.tsx";
 import { useView, ViewSwitch } from "../parts/ViewSwitch.tsx";
@@ -52,7 +54,8 @@ export const openRun = (id: string) => {
 
 /** "Under review", with the face of the one who signs it off (unit S31). */
 export function UnderReview({ person }: { person: Person | null }) {
-  const label = person ? `Under review by ${person.name}` : "Under review";
+  const me = useDesk((desk) => desk.state?.me?.id);
+  const label = person ? `Under review by ${called(person, me, true)}` : "Under review";
   return (
     <Chip label={label}>
       {person && <Face avatar={person.avatar} tiny />}
@@ -83,7 +86,8 @@ export function Dashboard() {
   const inbox = useDesk((desk) => desk.inbox ?? nobody);
   const sent = useDesk((desk) => desk.sent ?? nobody);
   const handled = useDesk((desk) => desk.state?.handled ?? noRecords);
-  const people = useDesk((desk) => desk.state?.people);
+  // As a screen names them: me as "You" (unit S37).
+  const people = usePeople();
   const me = useDesk((desk) => desk.state?.me?.id ?? "");
   const complete = useDesk((desk) => desk.state?.hub.connected ?? false);
   const [view, setView] = useView("dashboard");
@@ -97,7 +101,7 @@ export function Dashboard() {
   }, [known, sent, inbox]);
   // A task of my own came from me: its card says "You".
   const person = (id: string | null): Person | null =>
-    you((id && people?.find((p) => p.id === id)) || null, me);
+    (id && people.find((p) => p.id === id)) || null;
 
   const chipsOf = (item: BoardItem) => {
     if ("run" in item && item.why) return <ActionChips run={item.run} why={item.why} />;

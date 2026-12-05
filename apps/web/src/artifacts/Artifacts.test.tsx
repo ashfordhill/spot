@@ -151,11 +151,13 @@ describe("Artifacts (unit S31)", () => {
     expect(first?.querySelector(".maker")?.getAttribute("title")).toBe("Bob, with Claude Code");
   });
 
-  it("has its name, its words, the heads of the columns and the count of files", async () => {
+  it("has its name and the count of files in its bar, no words under them, and the heads of the columns", async () => {
     show();
     await waitFor(() => expect(rows()).toHaveLength(4));
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Artifacts");
-    expect(screen.getByText("Every file handed back, newest first.")).toBeTruthy();
+    // Its bar has the title and the count only (unit S37): nothing in the words' place.
+    expect(screen.queryByText("Every file handed back, newest first.")).toBeNull();
+    expect(document.querySelector(".topbar p")).toBeNull();
     const pill = document.querySelector(".topbar .pill") as HTMLElement;
     expect(pill.textContent).toBe("4");
     expect(pill.getAttribute("title")).toBe("4 files");

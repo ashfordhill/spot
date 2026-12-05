@@ -14,6 +14,7 @@ import { useMemo, useState } from "react";
 import { Bar } from "../parts/Bar.tsx";
 import { you } from "../parts/Face.tsx";
 import { Lanes, type Shown, type ShownLane } from "../parts/Lanes.tsx";
+import { usePeople } from "../parts/Passed.tsx";
 import { Tile } from "../parts/StateTile.tsx";
 import { useView, ViewSwitch } from "../parts/ViewSwitch.tsx";
 import { useDesk } from "../store.ts";
@@ -51,7 +52,8 @@ export function Sent() {
   const sent = useDesk((desk) => desk.sent);
   const tasks = useDesk((desk) => desk.tasks);
   const me = useDesk((desk) => desk.state?.me?.id ?? "");
-  const people = useDesk((desk) => desk.state?.people);
+  // As a screen names them: me as "You" (unit S37).
+  const people = usePeople();
   const [view, setView] = useView("sent");
   // The task whose box is open, and where it was opened: a lane or the bin.
   const [open, setOpen] = useState<{ id: string; from: "lane" | "bin" } | null>(null);

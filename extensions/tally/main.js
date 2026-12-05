@@ -17,6 +17,8 @@ async function totals(spot) {
   ]);
   const rows = state.people.map((person) => ({
     person,
+    // Me: the page names me "You", as Spot's screens do (unit S37).
+    mine: person.id === me.id,
     // Sent to me and not taken back.
     tasks: tasks.filter(
       (task) => task.from === person.id && task.to === me.id && task.status !== "withdrawn",

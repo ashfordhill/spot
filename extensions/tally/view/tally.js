@@ -68,16 +68,18 @@ function chip(name, text, label, tone) {
 
 const dollars = (usd) => `$${usd.toFixed(2)}`;
 
-function card({ person, tasks, costUsd }) {
+function card({ person, mine, tasks, costUsd }) {
+  // I am "You", as on Spot's own screens (unit S37).
+  const name = mine ? "You" : person.name;
   const node = el("article", "tally sticker");
-  node.setAttribute("aria-label", person.name);
+  node.setAttribute("aria-label", name);
   const counts = el("div", "counts");
   counts.append(
     chip("edit", String(tasks), `${tasks} ${tasks === 1 ? "Spot" : "Spots"} sent to me`),
     chip("coin", dollars(costUsd), `${dollars(costUsd)} for my runs`, "mint"),
   );
   const side = el("div", "side");
-  side.append(el("span", "name", person.name), counts);
+  side.append(el("span", "name", name), counts);
   node.append(face(person.avatar), side);
   return node;
 }

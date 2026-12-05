@@ -500,6 +500,7 @@ describe("the receipt's pop-up (unit S17)", () => {
 
   it("Prompts (unit S30), in order: the two prompts, then each prompt sent and each input in words", async () => {
     open();
+    // Mine are by "You" (unit S37).
     expect(await entries()).toEqual([
       {
         head: "Prompt as sent",
@@ -510,48 +511,48 @@ describe("the receipt's pop-up (unit S17)", () => {
       },
       {
         head: "Prompt as run",
-        by: "Ash",
+        by: "You",
         at: when(given.prompts.run?.at ?? "", true),
         asked: null,
         words: "It fails one run in ten. Look at the clock.",
       },
       {
         head: "Answered",
-        by: "Ash",
+        by: "You",
         at: "Dec 3, 2026, 2:01 PM",
         asked: "Which branch should I use?",
         words: "Use main.",
       },
       {
         head: "Said",
-        by: "Ash",
+        by: "You",
         at: "Dec 3, 2026, 2:02 PM",
         asked: null,
         words: "Also the coupon test.",
       },
       {
         head: "Allowed",
-        by: "Ash",
+        by: "You",
         at: "Dec 3, 2026, 2:03 PM",
         asked: null,
         words: "Bash git push",
       },
       {
         head: "Refused",
-        by: "Ash",
+        by: "You",
         at: "Dec 3, 2026, 2:04 PM",
         asked: null,
         words: "Bash rm -rf dist\nWrite x",
       },
       {
         head: "Accepted by hand",
-        by: "Ash",
+        by: "You",
         at: "Dec 3, 2026, 2:04 PM",
         asked: null,
         words: "a merged pull request",
       },
       // A stop gives no words.
-      { head: "Stopped", by: "Ash", at: "Dec 3, 2026, 2:05 PM", asked: null, words: null },
+      { head: "Stopped", by: "You", at: "Dec 3, 2026, 2:05 PM", asked: null, words: null },
     ]);
     // Each person's small face.
     const part = screen.getByRole("region", { name: "Prompts" });

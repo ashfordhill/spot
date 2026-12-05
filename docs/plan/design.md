@@ -1359,7 +1359,8 @@ this period yet." and none of the boxes. Only two colours carry meaning, mine an
 the dot alone besides.
 
 **Artifacts** (S31, the mock's screens 59 and 60; `artifacts/Artifacts.tsx`, `GET /api/artifacts`).
-The bar: "Artifacts", "Every file handed back, newest first." and the count as a quiet pill. One
+The bar: "Artifacts" and the count as a quiet pill, and nothing else (S37: no words under the
+name, nothing in their place). One
 list in a panel, with a dim head (File, Size, Spot, Made by, When; S33) and a row for each file handed
 back as an artifact in a task I can read, as its sender or as one who worked on it, newest first:
 the file's name after a small mark for its type (its extension in capitals in a `--well` box, "MD",

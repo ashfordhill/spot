@@ -34,7 +34,10 @@ export function typeMark(name: string): string {
   return ext === "" || ext.length > 4 ? "FILE" : ext.toUpperCase();
 }
 
-/** Who made a file: "Bob, with Claude Code"; "Bob" by hand; "Someone" when nobody is known. */
+/**
+ * Who made a file: "Bob, with Claude Code"; "Bob" by hand; "Someone" when nobody is known. `person`
+ * is named as a screen names people (`usePeople`): I am "You, with Claude Code" (unit S37).
+ */
 export function madeBy(file: Pick<ArtifactFile, "agent" | "byHand">, person: Person | null) {
   const name = person?.name ?? "Someone";
   return file.agent && !file.byHand ? `${name}, with ${file.agent}` : name;
@@ -120,7 +123,6 @@ export function Artifacts() {
     <div className="page artifacts">
       <Bar
         name="Artifacts"
-        description="Every file handed back, newest first."
         badge={
           count > 0 && (
             <span className="pill" title={`${count} files`}>

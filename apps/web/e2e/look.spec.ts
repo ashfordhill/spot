@@ -20,7 +20,8 @@ import {
  * for changes, the run runs again and waits again; she accepts, and the work is in her Done with
  * "Under review" and Bob's face until Bob signs it off from his In's "To review". All the while
  * Bob's Out has it in "Waiting" with the Running tile named "In progress" and no clock. The file
- * is on the Artifacts screen of both, made by "Ash, with Demo agent".
+ * is on the Artifacts screen of both, made by "Ash, with Demo agent" (at Ash's own, "You, with Demo
+ * agent", unit S37).
  */
 
 test.describe.configure({ mode: "serial" });
@@ -136,12 +137,16 @@ test("a file my agent made waits for my look; I open it, ask for changes, accept
   await expect(under.locator(".face")).toBeVisible();
   await expect(cardOf(region(ash, "Needs action"), title)).toHaveCount(0);
 
-  // The file is on Artifacts for both: "Ash, with Demo agent".
-  for (const page of [ash, bob]) {
+  // The file is on Artifacts for both: "Ash, with Demo agent" at Bob's; "You, with Demo agent" at
+  // Ash's own (unit S37).
+  for (const [page, maker] of [
+    [ash, "You, with Demo agent"],
+    [bob, "Ash, with Demo agent"],
+  ] as const) {
     await go(page, "Artifacts");
     const files = page.locator(".file-row").filter({ hasText: file });
     await expect(files).toHaveCount(1);
-    await expect(files.locator(".maker .name")).toHaveText("Ash, with Demo agent");
+    await expect(files.locator(".maker .name")).toHaveText(maker);
     await expect(files.locator(".ext")).toHaveText("CSV");
     const task = files.getByRole("button", { name: title, exact: true });
     await expect(task).toHaveAttribute("title", `Open the Spot: ${title}`);

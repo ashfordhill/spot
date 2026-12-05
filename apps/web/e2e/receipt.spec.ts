@@ -215,7 +215,8 @@ test("a question answered, a message said, a permission allowed: both see them u
     ["Said", "Try once more, from main."],
     ["Allowed", "Bash git push"],
   ];
-  const read = async (box: Locator) => {
+  // Who wrote each, as the desk that reads it names them: its own person is "You" (unit S37).
+  const read = async (box: Locator, [sender, worker]: [string, string]) => {
     const entries = given(box);
     await expect(entries).toHaveCount(expected.length);
     const seen: string[][] = [];
@@ -225,17 +226,17 @@ test("a question answered, a message said, a permission allowed: both see them u
         (await entry.locator(".kind").textContent()) ?? "",
         (await entry.locator(".words").textContent()) ?? "",
       ]);
-      await expect(entry.locator(".by")).toHaveText(i === 0 ? "Bob" : "Ash");
+      await expect(entry.locator(".by")).toHaveText(i === 0 ? sender : worker);
     }
     return seen;
   };
   const mine = await openReceipt(ash);
-  expect(await read(mine)).toEqual(expected);
+  expect(await read(mine, ["Bob", "You"])).toEqual(expected);
   await expect(mine.locator(".entry .asked")).toHaveText("Which branch should I use?");
   await ash.keyboard.press("Escape");
 
   const { look, receipt } = await bobsReceipt(title);
-  expect(await read(receipt)).toEqual(expected);
+  expect(await read(receipt, ["You", "Ash"])).toEqual(expected);
   await bob.keyboard.press("Escape");
   await bob.keyboard.press("Escape");
   await expect(look).toBeHidden();

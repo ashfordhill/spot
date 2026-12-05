@@ -1,4 +1,4 @@
-import { type Avatar, avatarSvg, type Person } from "@spot/core";
+import { type Avatar, avatarSvg, called, type Person } from "@spot/core";
 import { type ReactNode, useMemo } from "react";
 
 /* A person's face (design section 8, "Faces"): their portrait in a circle of their colour. */
@@ -32,9 +32,12 @@ export function Face({
   );
 }
 
-/** I am "You" wherever a task of my own names me (unit S19): my face, that word. */
+/**
+ * A person as a screen names them: I am "You" (unit S19; on every screen since unit S37), with my
+ * face; `called` (@spot/core) is the one rule, and `usePerson` and `usePeople` give people so.
+ */
 export const you = (person: Person | null, me: string | null | undefined): Person | null =>
-  person && me && person.id === me ? { ...person, name: "You" } : person;
+  person && me && person.id === me ? { ...person, name: called(person, me) } : person;
 
 /**
  * A face with the name beside it; `children` (the small forward arrow) sit right after the face,
