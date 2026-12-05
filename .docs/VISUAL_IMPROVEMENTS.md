@@ -824,6 +824,10 @@ Sent with a passed task: Priya's face and the forward arrow, still in Waiting.
 
 ![Dark: Artifacts at 420](visual/2026-12-05-s39-artifacts-420.png)
 
+![Dark: Ash's In, served from the demo's Docker image](visual/2026-12-05-s41-ash-in.png)
+
+![Dark: Bob's In, with the Spot Ash sent, from the demo's Docker image](visual/2026-12-05-s41-bob-in.png)
+
 ![Dark: In with a Spot forwarded to me](visual/2026-12-05-s40-in-forwarded.png)
 
 ![Dark: the forwarded Spot's box](visual/2026-12-05-s40-forwarded-box.png)

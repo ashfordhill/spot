@@ -1,10 +1,13 @@
 #!/usr/bin/env node
 /*
  * pnpm demo [--fake] [--keep | --empty] [--ports <hub>,<desk>,<desk>] [--home <folder>]
+ *           [--no-build]
  *
  * Builds the web app, then starts one hub and two desks, Ash and Bob, joined to it (design section
  * 10). Their homes are <home>/hub, <home>/ash and <home>/bob (default .spot-dev/); the ports default
  * to 4500, 4510 and 4511.
+ * --no-build starts them on the web app already in apps/web/dist, without building it (the Docker
+ * image builds it once; unit S41).
  *
  * Fresh homes with examples each start: it deletes those three folders (and nothing else in
  * <home>), starts everything, and fills it with examples (tools/examples.mjs): tasks waiting, runs
@@ -36,6 +39,7 @@ const { values } = parseArgs({
     empty: { type: "boolean", default: false },
     ports: { type: "string", default: "4500,4510,4511" },
     home: { type: "string", default: ".spot-dev" },
+    "no-build": { type: "boolean", default: false },
   },
 });
 
@@ -128,11 +132,15 @@ async function desk(person, path, init) {
 }
 
 try {
-  const build = spawnSync("pnpm", ["--filter", "@spot/web", "build"], {
-    cwd: root,
-    stdio: "inherit",
-  });
-  if (build.status !== 0) throw new Error("The web app did not build.");
+  if (!values["no-build"]) {
+    const build = spawnSync("pnpm", ["--filter", "@spot/web", "build"], {
+      cwd: root,
+      stdio: "inherit",
+    });
+    if (build.status !== 0) throw new Error("The web app did not build.");
+  } else if (!existsSync(join(root, "apps/web/dist/index.html"))) {
+    throw new Error("--no-build needs the web app built first: pnpm --filter @spot/web build");
+  }
 
   // Fresh homes: the hub's and the two desks' folders only, never <home> itself or anything else.
   if (!values.keep) {

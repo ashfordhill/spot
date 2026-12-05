@@ -1356,3 +1356,50 @@ No box head with a way of four faces is drawn; the CSS for it is in the mock and
 says where it goes. On the mock's 420-wide screens 51, 79, 86 and 91, In's count on the icon's
 corner is hidden by a rule that was there before S40 (the Settings face shows through it); the app
 shows the count.
+
+## 177. The image's workflow has not run (unit S41)
+
+`.github/workflows/docker.yml` was read line by line against Jeeves's `docker.yml` (the same
+actions, pinned to the same commits) and its YAML parsed, but it has never run: the repository has
+no remote, and `actionlint` is not on this machine. Before the first push to `main`: the
+repository's name on GitHub (the image's name follows it, follow-up 181). After the first run: the
+package's visibility on ghcr.io (a new package may start private; it must be public for `docker
+pull` without signing in), and that the arm64 half built, which this machine could not try (its
+buildx has no QEMU; registering one would change the shared machine's kernel settings).
+
+Done on 2026-12-05 by the session that talks with the owner: the repository is
+`ashfordhill/spot`, public; the workflow's first run (commit 989d40b) passed, both halves, amd64
+and arm64; `ghcr.io/ashfordhill/spot:latest` pulls without signing in, and `tools/docker-smoke.sh`
+passes against the pulled image. `actionlint` was never run.
+
+## 178. A real agent in the container (unit S41)
+
+The image runs the Demo agent only (`--fake`): it holds no Claude Code, no Codex, no key and no
+sign-in, and the brief kept it so. Running a person's real agent in a container (its sign-in, the
+rights it runs with, the folders it would work in, and the desk's 127.0.0.1 with a forwarder in
+front) is a question for the owner and another unit.
+
+## 179. The examples' times in the image follow its clock, UTC (unit S41)
+
+The examples are spread over working hours of the clock they are made on (`tools/examples.mjs`
+uses the process's own zone), and a container's is UTC: seen from Chicago, "this morning"'s Spots
+arrived at 02:31. The guide says to add `-e TZ=<zone>` to `docker run` for one's own; the README's
+two lines leave it out. A page cannot tell the container its zone before the examples are made.
+
+## 180. One `docker run` for both desks, not a line for Ash and one for Bob (unit S41)
+
+The owner asked for "1 line as 'Ash' and another as 'Bob'". Not built: the examples are made by
+driving both desks at once on one hub (`seedExamples` needs both addresses), so a container for
+Ash alone could not make them. Two containers could share one hub only through a network made
+first (a third command), or by the second joining the first's network (`--network
+container:<name>`), which cannot publish a port of its own: the first line would have to publish
+Bob's port too, and could not make the examples until the second line had been run. One command
+and two addresses is as short to type and cannot be run by halves.
+
+## 181. The image's name is the repository's (unit S41)
+
+The workflow names the image after the repository (`ghcr.io/${{ github.repository }}`,
+lowercased), so it needs no change if the repository is named otherwise. The name is written out,
+as `ghcr.io/ashfordhill/spot`, in two places only: docs/guide.md ("The demo, with Docker") and the
+snippet at the head of S41's handoff entry (for the owner's README). If the repository is not
+`ashfordhill/spot`, those two (and the README) change with it.
