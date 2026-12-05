@@ -635,3 +635,7 @@ Sent with a passed task: Priya's face and the forward arrow, still in Waiting.
 ![Dark: the Inbox at 420x800](visual/2026-12-04-s26-inbox-420.png)
 
 ![Dark: a task box with its requested artifact](visual/2026-12-04-s26-task-box.png)
+
+![](visual/2026-12-04-owner-inbox-scroll-line.png)
+
+![](visual/2026-12-04-owner-run-prompts-on-the-side.png)
