@@ -52,7 +52,10 @@ After seeing the look built (S38), with a picture of a box's head that read "fro
 "the settings menu option on the left should maybe include the user's icon"): a Spot forwarded
 to me shows the way it came in faces and no words, on its row under "Forwarded to you" and at
 the head of its box (press that row; `pictures/a-forwarded-spots-box.png`), and my face stands
-at the right of Settings in the menu. Unit S40 builds both.
+at the right of Settings in the menu. Unit S40 builds both. Later that day ("rm the 'forwarded'
+section from Out. this is covered by the In page already"): Out has two lanes, Waiting and Done,
+and a Spot I sent that its receiver passed on is in Waiting with its way in faces
+(`pictures/out.png`). S40 builds that too.
 
 What is on the board without a choice, because the owner said it in words: the menu's order
 (Create, Dashboard, In, Out); Create as a page of its own with its labels on the left; the GitHub

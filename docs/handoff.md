@@ -3779,3 +3779,15 @@ My demo is stopped; only the owner's 4500, 4510 and 4511 listen.
 
 **For the next person.** S40 is next. The mock's older screens keep the old menu head and In's two
 columns (follow-up 169). `README.md` and `.docs/readme/` are the owner's and were left alone.
+
+## 2026-12-05 · The owner: no "Forwarded" on Out (added to S40 before it started)
+
+Not a unit: the session that talks with the owner. Their words: "rm the 'forwarded' section from
+Out. this is covered by the In page already. shove those changes in an existing plan". It went
+into `docs/plan/units/s40.txt` as section 5, twenty seconds before S40 began; the board and its
+`pictures/out.png` show Out with two lanes.
+
+This session's reading, told to the owner: In's "Forwarded" holds what came to me and I passed
+on; Out's lane held other Spots, those I sent that their receiver passed on. They are not lost
+with the lane: they stand in Waiting, with their way in faces, and then in Done. In the row of
+faces that filters a lane they count under whoever has them now.
