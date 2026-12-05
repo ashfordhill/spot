@@ -35,9 +35,9 @@ import { type RowFace, Whose } from "./Whose.tsx";
  *   "Done":      done only, newest first by when each ended.
  * Work that came for my review and a task sent back to me need me: they are on In ("To review",
  * "Sent back to you"), not here. A task someone sent me that I passed on is on no lane here: it is
- * In's record. The bar has, after its title, the bin (unit S30: the tasks I withdrew, in no lane),
- * and at the right the view switch; "Send a Spot" is at the head of the menu. A card opens the task
- * to look at it (withdraw while it waits).
+ * In's record. The bar has, after its title, the bin (unit S30: the tasks I withdrew, in no lane;
+ * each can be restored from it, unit S36), and at the right the view switch; "Send a Spot" is at
+ * the head of the menu. A card opens the task to look at it (withdraw while it waits).
  * Each lane may be filtered by teammate (unit S34): a row of faces between its head and its cards
  * (`Whose`), each lane by itself; the choice is the store's (`outChosen`), so it holds on every
  * screen until a reload, and goes back to "All" when its person's last card leaves the lane.

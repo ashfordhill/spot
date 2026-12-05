@@ -1,6 +1,7 @@
 import type { ComponentType, SVGProps } from "react";
 import artifacts from "./artifacts.svg?raw";
 import dashboard from "./dashboard.svg?raw";
+import restore from "./restore.svg?raw";
 import settings from "./settings.svg?raw";
 import spotAwaiting from "./spot-awaiting.svg?raw";
 import spotBack from "./spot-back.svg?raw";
@@ -103,3 +104,10 @@ export const SpotFailed = named(fromFile(spotFailed, "SpotFailed"), "spot-failed
 export const SpotAwaiting = named(fromFile(spotAwaiting, "SpotAwaiting"), "spot-awaiting");
 export const SpotRunning = named(fromFile(spotRunning, "SpotRunning"), "spot-running");
 export const SpotDone = named(fromFile(spotDone, "SpotDone"), "spot-done");
+
+/**
+ * Restore (unit S36): an arrow turning back on itself, the mock's `i-restore`, in the set's lines.
+ * On each row of a bin and in the box of a Spot opened from one: out of the bin, back to where it
+ * was.
+ */
+export const Restore = named(fromFile(restore, "Restore"), "restore");

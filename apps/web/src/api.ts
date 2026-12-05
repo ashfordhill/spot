@@ -101,6 +101,8 @@ export const api = {
   revise: (taskId: string, body: ReviseInput) =>
     call<Task>("POST", `/api/tasks/${id(taskId)}/revise`, body),
   withdraw: (taskId: string) => call<Task>("POST", `/api/tasks/${id(taskId)}/withdraw`),
+  /** Out of the bin, back to where it was (unit S36). */
+  restore: (taskId: string) => call<Task>("POST", `/api/tasks/${id(taskId)}/restore`),
   reject: (taskId: string, reason: string) =>
     call<Task>("POST", `/api/tasks/${id(taskId)}/reject`, { reason }),
   /** The receiver hands a waiting task to someone else. */

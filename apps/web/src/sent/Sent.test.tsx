@@ -535,7 +535,7 @@ describe("the bin (unit S30)", () => {
     expect(within(box).queryByRole("listitem")).toBeNull();
   });
 
-  it("opens Withdrawn: each title, who it was sent to and when it was withdrawn, newest first; nothing to put back or empty", () => {
+  it("opens Withdrawn: each title, who it was sent to and when it was withdrawn, newest first; Restore on each, nothing to empty", () => {
     tell(
       withdrawn("Rewrite the importer", "2026-12-04T10:00:00.000Z", { to: lady.id }),
       withdrawn("Move the cron jobs", "2026-12-04T11:30:00.000Z"),
@@ -555,13 +555,19 @@ describe("the bin (unit S30)", () => {
     const time = rows[0]?.querySelector("time") as HTMLTimeElement;
     expect(time.dateTime).toBe("2026-12-04T11:30:00.000Z");
     expect(time.title).toMatch(/^Withdrawn /);
-    // The rows and Close: nothing more.
+    // Close, and each row's own press and its Restore (unit S36): nothing to empty.
     expect(
       within(box)
         .getAllByRole("button")
         .map((b) => b.getAttribute("aria-label") ?? ""),
-    ).toEqual(["Close", "", ""]);
-    expect(within(box).queryByRole("button", { name: /Restore|Put back|Empty/ })).toBeNull();
+    ).toEqual([
+      "Close",
+      "",
+      "Restore: sends it to Bob again",
+      "",
+      "Restore: sends it to Lady Allady again",
+    ]);
+    expect(within(box).queryByRole("button", { name: /Put back|Empty/ })).toBeNull();
   });
 
   it("opens a task in it to read, as a done task is opened; it cannot be withdrawn again", () => {

@@ -29,7 +29,7 @@ import {
 } from "@tabler/icons-react";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { api, type ByHandInput, type ReviseInput } from "../api.ts";
-import { SpotBack, SpotForward } from "../icons/index.tsx";
+import { Restore, SpotBack, SpotForward } from "../icons/index.tsx";
 import { Box } from "../parts/Box.tsx";
 import { Chip } from "../parts/Chip.tsx";
 import { AddDiamond, Diamond } from "../parts/Diamond.tsx";
@@ -44,6 +44,7 @@ import { RoundButton } from "../parts/RoundButton.tsx";
 import { Slip } from "../parts/Slip.tsx";
 import { Slot } from "../parts/Slot.tsx";
 import { useBottom } from "../parts/useBottom.ts";
+import { useRestore, useRestoreWords } from "../sent/Bin.tsx";
 import { useDesk, usePerson } from "../store.ts";
 
 /*
@@ -63,7 +64,8 @@ import { useDesk, usePerson } from "../store.ts";
  *            again.
  *   look:    from any other card on Sent. Read-only: the prompt as run; once its run has ended
  *            (done, failed or stopped) the summary, with the button that opens the receipt beside
- *            its heading (unit S17); the bin withdraws it while it waits.
+ *            its heading (unit S17); the bin withdraws it while it waits. Opened from a bin (Out's,
+ *            or In's for a Spot of my own, unit S36), Restore takes it back to where it was.
  *   review:  from a card to review (unit S22). As look draws a done task, with every artifact
  *            (each opens); then "Sign off", and "Send back", which opens "What should change?"
  *            and sends once it has words.
@@ -747,6 +749,8 @@ function Receive({ task, onClose, onPass }: ReceiveProps) {
           <RoundButton
             tone="no"
             label={removing ? "Keep it" : "Remove"}
+            // Unit S36: where a removed Spot goes, In's bin, from which it can be restored.
+            title={removing ? undefined : "Remove: moves it to the bin"}
             pressed={removing}
             onPress={() => toggle("remove")}
           >
@@ -1173,8 +1177,26 @@ function summaryOf(task: Task): string {
   return "";
 }
 
+/**
+ * Restore, in the box of a Spot opened from a bin (unit S36): the same as the row's, its words
+ * saying where it goes. Restored, the Spot leaves the bin and its box closes; when the hub cannot
+ * be reached the box says so and nothing moves.
+ */
+function RestoreAct({ task, busy, onPress }: { task: Task; busy: boolean; onPress: () => void }) {
+  const said = useRestoreWords(task);
+  return (
+    <RoundButton tone="paper" label={said} disabled={busy} onPress={onPress}>
+      <Restore className="i" />
+    </RoundButton>
+  );
+}
+
 function Look({ task, onClose }: { task: Task; onClose: () => void }) {
+  const me = useDesk((desk) => desk.state?.me?.id);
   const receiver = usePerson(task.to);
+  // A Spot of my own (opened from In's bin, unit S36): from "You", as In says it.
+  const own = task.from === task.to;
+  const back = useRestore();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [receipt, setReceipt] = useState(false);
@@ -1185,7 +1207,12 @@ function Look({ task, onClose }: { task: Task; onClose: () => void }) {
   const summary = summaryOf(task);
   return (
     <Box label={task.title} className="look" onClose={onClose}>
-      <Top title={task.title} word="to" person={receiver} via={task.via} />
+      <Top
+        title={task.title}
+        word={own ? "from" : "to"}
+        person={own ? you(receiver, me) : receiver}
+        via={task.via}
+      />
       <div className="middle">
         <Attachments files={task.files} />
         <Done done={task.done} />
@@ -1234,6 +1261,17 @@ function Look({ task, onClose }: { task: Task; onClose: () => void }) {
         <div className="acts">
           <Withdraw task={task} busy={busy} setBusy={setBusy} onDone={onClose} onError={setError} />
           <span className="mid" />
+        </div>
+      )}
+      {back.error && <Slip>{back.error}</Slip>}
+      {task.status === "withdrawn" && (
+        <div className="acts">
+          <span className="mid" />
+          <RestoreAct
+            task={task}
+            busy={back.busy !== null}
+            onPress={() => void back.restore(task).then((done) => done && onClose())}
+          />
         </div>
       )}
     </Box>

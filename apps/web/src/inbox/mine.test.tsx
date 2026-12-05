@@ -153,10 +153,12 @@ describe("the task box of a task of my own (unit S19)", () => {
     });
     expect(within(box).queryByRole("button", { name: "Send back" })).toBeNull();
     const remove = button("Remove");
-    expect(remove.title).toBe("Remove");
+    // Unit S36: its title says where it goes; it asks once, as before.
+    expect(remove.title).toBe("Remove: moves it to the bin");
 
     fireEvent.click(remove);
     expect(within(box).getByText("Remove this Spot?")).toBeTruthy();
+    expect(button("Keep it").title).toBe("Keep it");
     // Only the two bins: keep it, or remove it.
     expect(within(box).queryByRole("button", { name: "Run" })).toBeNull();
     expect(within(box).queryByRole("button", { name: "Pass it on" })).toBeNull();

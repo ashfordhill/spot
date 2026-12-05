@@ -9,11 +9,12 @@ import {
   passedWay,
   RECORD_LISTS,
   recordLists,
+  removedOf,
   type Task,
   type TodoItem,
 } from "@spot/core";
 import { IconChevronRight } from "@tabler/icons-react";
-import { type DragEvent, type ReactNode, useState } from "react";
+import { type DragEvent, type ReactNode, useMemo, useState } from "react";
 import { api } from "../api.ts";
 import { HandledBox } from "../dashboard/HandledBox.tsx";
 import { SpotBack, SpotForward } from "../icons/index.tsx";
@@ -26,6 +27,7 @@ import { passTargets, usePeople } from "../parts/Passed.tsx";
 import { HandedBack, Requested } from "../parts/Proofs.tsx";
 import { Slip } from "../parts/Slip.tsx";
 import { StateIcon, Tile } from "../parts/StateTile.tsx";
+import { BinBox, BinButton } from "../sent/Bin.tsx";
 import { useDesk, usePerson, useTodo } from "../store.ts";
 import { TaskBox } from "../taskbox/TaskBox.tsx";
 
@@ -53,6 +55,10 @@ import { TaskBox } from "../taskbox/TaskBox.tsx";
  *   (right)        one I sent it back to. Pressing it opens its small box, with my reason. "Nothing
  *                  sent back."
  * A record goes from its list when its task comes back to me.
+ *
+ * The bar has, after "In" and its count, the bin (unit S36): the Spots of my own that I removed,
+ * in no group. Its box, "Removed", is Out's bin's: each row opens the Spot to read, and Restore
+ * puts it back in "New", under "Sent to you".
  *
  * Passing it on (unit S13): a row sent or forwarded to me can be picked up with the mouse. While it
  * is dragged the bar says "pass to" and shows the faces of everyone who may get it; dropping it on
@@ -300,6 +306,9 @@ export function Inbox() {
   const [reviseId, setReviseId] = useState<string | null>(null);
   const [reviewId, setReviewId] = useState<string | null>(null);
   const [recordId, setRecordId] = useState<string | null>(null);
+  // In's bin (unit S36): open or not, and the Spot opened from it to read.
+  const [binOpen, setBinOpen] = useState(false);
+  const [binnedId, setBinnedId] = useState<string | null>(null);
   const [dragged, setDragged] = useState<Task | null>(null);
   const [over, setOver] = useState<string | null>(null);
   // Rows on their way to someone else: gone from here at once, back if the hub says no.
@@ -312,6 +321,9 @@ export function Inbox() {
   const groups = newGroups(shown);
   const count = newCount(shown);
   const lists = recordLists(handled ?? [], tasks, me);
+  const bin = useMemo(() => (me ? removedOf(Object.values(tasks), me) : []), [tasks, me]);
+  // Restored, a Spot leaves the bin, and the box opened from it closes.
+  const binned = bin.find((item) => item.task.id === binnedId)?.task ?? null;
   const fresh = [...shown.direct, ...shown.forwarded];
   // A task that leaves In's "New" (run, sent back, passed on, withdrawn) closes its box; one sent
   // back to me closes its box once it is sent again or withdrawn.
@@ -386,11 +398,14 @@ export function Inbox() {
         name="In"
         description="What others sent you."
         badge={
-          count > 0 && (
-            <span className="pill" title={`${count} new`}>
-              {count}
-            </span>
-          )
+          <>
+            {count > 0 && (
+              <span className="pill" title={`${count} new`}>
+                {count}
+              </span>
+            )}
+            <BinButton kind="removed" count={bin.length} onOpen={() => setBinOpen(true)} />
+          </>
         }
         after={
           still &&
@@ -485,6 +500,17 @@ export function Inbox() {
         />
       )}
       {record && <HandledBox record={record} onClose={() => setRecordId(null)} />}
+      {binOpen && (
+        <BinBox kind="removed" items={bin} onOpen={setBinnedId} onClose={() => setBinOpen(false)} />
+      )}
+      {binned && (
+        <TaskBox
+          key={`${binned.id}-${binned.status}`}
+          use="look"
+          task={binned}
+          onClose={() => setBinnedId(null)}
+        />
+      )}
     </div>
   );
 }

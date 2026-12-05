@@ -1,25 +1,110 @@
-import type { Binned } from "@spot/core";
+import { type Binned, restoreWords, type Task } from "@spot/core";
 import { IconTrash, IconX } from "@tabler/icons-react";
+import { useState } from "react";
+import { api } from "../api.ts";
+import { Restore } from "../icons/index.tsx";
 import { when } from "../parts/ago.ts";
 import { Box } from "../parts/Box.tsx";
 import { Who } from "../parts/Face.tsx";
 import { I } from "../parts/Icon.tsx";
-import { usePerson } from "../store.ts";
+import { Slip } from "../parts/Slip.tsx";
+import { useDesk, usePerson } from "../store.ts";
 
 /*
- * The bin (unit S30): where a task I sent goes when I withdraw it. A button with the bin on Sent's
- * bar, after the page's title, with a small quiet count while it holds anything; its title and
- * label say how many. Pressing it opens "Withdrawn": each task's title, who it was sent to and
- * when it was withdrawn, newest first; pressing one opens its box to read, as Sent opens a done
- * task. Empty, it says "Nothing withdrawn." Nothing more: no putting back, no emptying.
+ * The bins (unit S30; one component for both since unit S36). A button with the bin on a screen's
+ * bar, after its title (and on In after its count), with a small quiet count while it holds
+ * anything; its title and label say how many. Pressing it opens the box: each Spot's title, on
+ * Out who it was sent to, and when it went in, newest first; pressing a row opens the Spot to
+ * read. Empty, it says so.
+ *   Out's ("withdrawn"): the Spots I sent to someone and withdrew. The box is "Withdrawn".
+ *   In's ("removed"):    the Spots of my own that I removed. The box is "Removed".
+ * Bins give back (unit S36): at the right end of each row, beside the row's own press and never
+ * inside it, Restore, an icon alone whose title and label say where the Spot goes. One press
+ * restores, asking nothing first (it can be withdrawn again): the row leaves the list, the box
+ * stays open, the count goes down. When the hub cannot be reached, the box says so on its slip, as
+ * the app's other moves do, and nothing moves. The box of a Spot opened from a row has the same
+ * Restore. Nothing else: no emptying.
  */
 
-/** "The bin: 3 withdrawn Spots". */
-export const binWords = (count: number): string =>
-  `The bin: ${count} withdrawn ${count === 1 ? "Spot" : "Spots"}`;
+export type BinKind = "withdrawn" | "removed";
 
-export function BinButton({ count, onOpen }: { count: number; onOpen: () => void }) {
-  const said = binWords(count);
+/** Each bin's words: the box's name, a row's time, and what the empty box says. */
+const WORDS: Record<BinKind, { name: string; none: string }> = {
+  withdrawn: { name: "Withdrawn", none: "Nothing withdrawn." },
+  removed: { name: "Removed", none: "Nothing removed." },
+};
+
+/** "The bin: 3 withdrawn Spots", "The bin: 1 removed Spot". */
+export const binWords = (count: number, kind: BinKind = "withdrawn"): string =>
+  `The bin: ${count} ${kind} ${count === 1 ? "Spot" : "Spots"}`;
+
+const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
+
+/**
+ * Restores a Spot from its bin: the desk's answer goes to the store, so the Spot leaves the bin and
+ * is where it was. `error` is what went wrong last (the hub cannot be reached, a refusal); nothing
+ * moves then.
+ */
+export function useRestore() {
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const restore = async (task: Task): Promise<boolean> => {
+    setBusy(task.id);
+    setError(null);
+    try {
+      useDesk.getState().putTask(await api.restore(task.id));
+      return true;
+    } catch (e) {
+      setError(message(e));
+      return false;
+    } finally {
+      setBusy(null);
+    }
+  };
+  return { restore, busy, error };
+}
+
+/** What Restore says it does: "Restore: sends it to Bob again", "Restore: back to your In". */
+export function useRestoreWords(task: Task): string {
+  const people = useDesk((desk) => desk.state?.people);
+  return restoreWords(task, (id) => people?.find((person) => person.id === id)?.name ?? "");
+}
+
+/** Restore on a row of a bin: a quiet square, the icon alone. */
+function RestoreButton({
+  task,
+  busy,
+  onPress,
+}: {
+  task: Task;
+  busy: boolean;
+  onPress: () => void;
+}) {
+  const said = useRestoreWords(task);
+  return (
+    <button
+      type="button"
+      className="restore sq small sticker press"
+      title={said}
+      aria-label={said}
+      disabled={busy}
+      onClick={onPress}
+    >
+      <Restore className="i" />
+    </button>
+  );
+}
+
+export function BinButton({
+  count,
+  onOpen,
+  kind = "withdrawn",
+}: {
+  count: number;
+  onOpen: () => void;
+  kind?: BinKind;
+}) {
+  const said = binWords(count, kind);
   return (
     <button type="button" className="bin press" title={said} aria-label={said} onClick={onOpen}>
       <I of={IconTrash} />
@@ -32,36 +117,53 @@ export function BinButton({ count, onOpen }: { count: number; onOpen: () => void
   );
 }
 
-/** A withdrawn task: its title, who it was sent to, when it was withdrawn. */
-function BinnedRow({ item, onOpen }: { item: Binned; onOpen: () => void }) {
+/** A Spot in a bin: its title, on Out who it was sent to, when it went in; then Restore. */
+function BinnedRow({
+  item,
+  kind,
+  busy,
+  onOpen,
+  onRestore,
+}: {
+  item: Binned;
+  kind: BinKind;
+  busy: boolean;
+  onOpen: () => void;
+  onRestore: () => void;
+}) {
   const to = usePerson(item.task.to);
+  const said = WORDS[kind].name;
   return (
-    <li>
-      <button type="button" className="binned press" data-task={item.task.id} onClick={onOpen}>
+    <li className="binned">
+      <button type="button" className="binned-open press" data-task={item.task.id} onClick={onOpen}>
         <span className="title" title={item.task.title}>
           {item.task.title}
         </span>
-        <Who person={to} />
-        <time dateTime={item.at} title={`Withdrawn ${when(item.at, true)}`}>
+        {kind === "withdrawn" && <Who person={to} />}
+        <time dateTime={item.at} title={`${said} ${when(item.at, true)}`}>
           {when(item.at)}
         </time>
       </button>
+      <RestoreButton task={item.task} busy={busy} onPress={onRestore} />
     </li>
   );
 }
 
 type BinBoxProps = {
   items: Binned[];
-  /** Opens a task's box to read. */
+  kind?: BinKind;
+  /** Opens a Spot's box to read. */
   onOpen: (taskId: string) => void;
   onClose: () => void;
 };
 
-export function BinBox({ items, onOpen, onClose }: BinBoxProps) {
+export function BinBox({ items, kind = "withdrawn", onOpen, onClose }: BinBoxProps) {
+  const { restore, busy, error } = useRestore();
+  const { name, none } = WORDS[kind];
   return (
-    <Box label="Withdrawn" className="bin-box" onClose={onClose}>
+    <Box label={name} className={`bin-box ${kind}`} onClose={onClose}>
       <div className="top">
-        <h2>Withdrawn</h2>
+        <h2>{name}</h2>
         <button
           type="button"
           className="sq small sticker press"
@@ -72,13 +174,21 @@ export function BinBox({ items, onOpen, onClose }: BinBoxProps) {
           <I of={IconX} />
         </button>
       </div>
+      {error && <Slip>{error}</Slip>}
       <div className="middle">
         {items.length === 0 ? (
-          <p className="none">Nothing withdrawn.</p>
+          <p className="none">{none}</p>
         ) : (
           <ul className="binned-list">
             {items.map((item) => (
-              <BinnedRow key={item.task.id} item={item} onOpen={() => onOpen(item.task.id)} />
+              <BinnedRow
+                key={item.task.id}
+                item={item}
+                kind={kind}
+                busy={busy === item.task.id}
+                onOpen={() => onOpen(item.task.id)}
+                onRestore={() => void restore(item.task)}
+              />
             ))}
           </ul>
         )}
