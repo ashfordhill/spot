@@ -440,6 +440,28 @@ describe("moving the faces (unit S34)", () => {
     expect(place.at()).toBe(0);
   });
 
+  it("chooses a face pressed by the mouse where it stands, half under the fade: the row does not slide under the pointer (S29's review)", () => {
+    show(OUT());
+    const slide = lane("Waiting").querySelector(".slide") as HTMLElement;
+    const place = laidOut(slide, 100, 260);
+    const priyas = face("Waiting", "Priya: 1 Spot");
+    Object.defineProperty(priyas, "offsetLeft", { configurable: true, get: () => 80 });
+    Object.defineProperty(priyas, "offsetWidth", { configurable: true, get: () => 40 });
+    // As a browser does it: the press, the focus it gives, then the click.
+    fireEvent.pointerDown(priyas);
+    act(() => priyas.focus());
+    expect(place.at()).toBe(0);
+    fireEvent.click(priyas);
+    expect(priyas.getAttribute("aria-pressed")).toBe("true");
+    // The keyboard's focus still brings a face into view.
+    act(() => priyas.blur());
+    const bobs = face("Waiting", "Bob: 3 Spots");
+    Object.defineProperty(bobs, "offsetLeft", { configurable: true, get: () => 190 });
+    Object.defineProperty(bobs, "offsetWidth", { configurable: true, get: () => 40 });
+    act(() => bobs.focus());
+    expect(place.at()).toBe(190 + 40 + FADE - 100);
+  });
+
   it("works out where the faces stand from the wheel's turn", () => {
     const at = { left: 0, max: 200, width: 120 };
     expect(sideways({ deltaX: 0, deltaY: 40, deltaMode: 0 }, at)).toBe(40);

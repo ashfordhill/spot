@@ -125,9 +125,13 @@ export function Whose({ lane, faces, total, chosen, onChoose }: WhoseProps) {
   // biome-ignore lint/correctness/useExhaustiveDependencies: measured again when the faces change.
   useLayoutEffect(measure, [measure, people]);
 
+  // A face pressed by the mouse is chosen where it stands: brought into view as it took the focus,
+  // the row would slide under the pointer and the press land on the next face (S29's review). Only
+  // the keyboard's focus brings a face into view.
+  const pressing = useRef(false);
   const bring = (face: HTMLElement) => {
     const row = slide.current;
-    if (!row) return;
+    if (!row || pressing.current) return;
     const to = inView({ left: face.offsetLeft, width: face.offsetWidth }, where(row));
     if (to !== row.scrollLeft) row.scrollLeft = to;
   };
@@ -159,7 +163,16 @@ export function Whose({ lane, faces, total, chosen, onChoose }: WhoseProps) {
               aria-pressed={on}
               title={words}
               aria-label={words}
-              onClick={() => onChoose(on ? null : person.id)}
+              onPointerDown={() => {
+                pressing.current = true;
+              }}
+              onClick={() => {
+                pressing.current = false;
+                onChoose(on ? null : person.id);
+              }}
+              onBlur={() => {
+                pressing.current = false;
+              }}
               onFocus={(event) => bring(event.currentTarget)}
             >
               <Face avatar={person.avatar} mini />
