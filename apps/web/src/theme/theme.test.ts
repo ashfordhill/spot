@@ -202,6 +202,19 @@ describe("app.css", () => {
     expect(selectors.filter((selector) => /\.fill(?![\w-])/.test(selector))).toEqual([]);
   });
 
+  // A card's words are raised over its open button (z-index 1). The shade, the box and the pair
+  // stand higher, so nothing on the screen is drawn over an open box (S33's look found Out's cards
+  // drawn over the box for a new Spot).
+  it("draws the shade and the box above every layer of the screen", () => {
+    const raised = [...css.matchAll(/z-index:\s*(\d+)/g)].map((match) => Number(match[1]));
+    const top = Math.max(...raised);
+    for (const name of ["shade", "box", "pair"]) {
+      const body = new RegExp(`(?:^|\\})\\s*\\.${name}\\s*\\{([^}]*)\\}`).exec(css)?.[1] ?? "";
+      expect(body, name).toContain(`z-index: ${top};`);
+    }
+    expect(top).toBeGreaterThan(1);
+  });
+
   // Every coloured surface is one solid colour (tokens.css). The shade over the screens when a box
   // is open is the one thing that lets what is under it through.
   it("has nothing see-through but the shade", () => {

@@ -632,8 +632,10 @@ svg.i {
   width: 14px;
   height: 14px;
 }
-/* An extension's label is longer than Spot's own (unit S27): room for it; the row wraps. */
-.artifacts-row .chip span {
+/* An extension's label is longer than Spot's own (unit S27): room for it, in a row and (unit S33)
+   in the picker's lines; the row or the line wraps. */
+.artifacts-row .chip span,
+.artifacts-pick .chip span {
   max-width: 200px;
 }
 /* A kind's own icon (unit S27): its SVG as a mask, in the colour of the words around it. */
@@ -712,8 +714,9 @@ svg.i {
   width: 14px;
   height: 14px;
 }
-/* The last line's chips, kinds this desk does not have: dim and dashed, as their chips elsewhere. */
-.artifacts-pick .pick-line.unknown-line .chip {
+/* The last line's chips, kinds this desk does not have: dim and dashed, as their chips elsewhere,
+   on or off (above the dark theme's light words for a chip that is on). */
+.artifacts-pick .proofs.pick-line.unknown-line .chip {
   color: var(--text-dim);
   border-style: dashed;
   border-color: var(--line);
@@ -787,9 +790,12 @@ svg.i {
 
 /* ── the task box ──────────────────────────────────────────────────────────── */
 
+/* The shade and the box stand above every layer of the screen under them (a card's words are
+   raised over its open button), so nothing on the screen shows through an open box. */
 .shade {
   position: fixed;
   inset: 0;
+  z-index: 2;
   background: rgba(13, 10, 28, 0.46);
 }
 /* A box over a box: the second shade is lighter, so the two do not make night. */
@@ -799,6 +805,7 @@ svg.i {
 
 .box {
   position: fixed;
+  z-index: 2;
   left: 50%;
   top: 50%;
   transform: translate(-50%, -50%);
@@ -2187,6 +2194,7 @@ a.sq:hover {
 
 .pair {
   position: fixed;
+  z-index: 2;
   left: 50%;
   top: 50%;
   transform: translate(-50%, -50%);

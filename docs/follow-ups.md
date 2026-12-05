@@ -913,8 +913,10 @@ the API.
 
 The brief left comments alone. Where a comment quoted the words on a screen ("Send a task" in
 `Rail.tsx`, `TaskBox.tsx` and `app.css`), the quote was changed to match the screen; every other
-comment still says task, as the code's names do. The prose of `docs/plan/design.md` also keeps
-"task" where it means the code's `Task` and in "task box", the name of the component.
+comment still says task, as the code's names do, and so do the names of the tests (the e2e's
+"a task withdrawn on Out is in the bin", say); what the tests look for on the screen says Spot.
+The prose of `docs/plan/design.md` also keeps "task" where it means the code's `Task` and in "task
+box", the name of the component.
 
 ## 122. What the word check cannot see (unit S33)
 
