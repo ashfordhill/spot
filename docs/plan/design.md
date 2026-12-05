@@ -20,7 +20,7 @@ written with those words and capitals) and attachments (optional).
 | --- | --- |
 | Hub | The shared mailbox a team runs once. It holds people, tasks and files. It runs no agents. |
 | Desk | The app each person runs on their own machine: the screens, their agents, their extensions. |
-| Task | What one person sends another. |
+| Spot | What one person sends another (S33; "task" before). The owner: "the orange dot will represent a Spot! and that will be the task object" and "Spot should be used, never Task". In every word a person reads (the screens, what the desk and the hub say, what Spot writes to the agent, the extensions' pages and manifests, the guide, the rules, the mock) it is "a Spot", "the Spot", "Spots", always with a capital S, and never "task". Names in the code, of files, routes, events, stored data and the extension API keep `task` (`Task`, `/api/tasks`, `taskId`, the event `task`), and so does this design's prose where it speaks of them: "the task" here is the code's `Task`. Where a sentence would hold the product and the thing and read badly, it is turned to hold one ("Send a Spot", not "Spot sends a Spot"). |
 | The Definition of Done | What it means for the task to be finished: a sentence or two, plus the kinds of artifact it asks for, if any. |
 | Artifact | Something handed back that shows the work, of a kind the desk has (S27): Spot's own file, link and email, or an extension's (GitHub's pull request, open or merged). No task is done without one that holds (S22). The screens, the guide and this design say "artifact"; the code, the stored data and the routes keep the older word, proof (`Proof`, `proofs`, `ProofKind`, `needs-proof`), as they are (S22). |
 | Review before done | A task's switch (S22): its sender signs the work off before it counts as done; until then the task is in review. |
@@ -290,7 +290,7 @@ artifact handed back by hand that does not hold, S27). A
 task sent or revised to someone else with an empty Definition of Done is 400 (S19). A sign-off or a
 return by anyone but the sender, or of a task that is not in review, is 403, as any move the table
 forbids (S22). A move refused for the task's state says so in the screens' words (S25;
-`moveRefusal` in `machine.ts`), as the person reads it in a slip: "You cannot pass this task on now:
+`moveRefusal` in `machine.ts`), as the person reads it in a slip: "You cannot pass this Spot on now:
 it has been sent back.", never "rejected" or "in-review".
 
 | Route | Body | Returns |
@@ -590,10 +590,13 @@ any later turn given for real measures. The hub is told each move at the run's o
 
 The run's first message is built by `buildRunPrompt` in `@spot/core`, which names no kind (S27):
 the desk gives it the label and the `report` sentence of each kind asked for, from its registry.
+Spot's own words around what the sender wrote call it a Spot (S33), and its second line says once
+what a Spot is (`SPOT_IS`), for an agent that has never met the word; the title, the prompt and The
+Definition of Done are given as they were written.
 
 ```
-# Task: <title>
-From <sender's name>, sent through Spot.
+# Spot: <title>
+From <sender's name>, sent through Spot. A Spot is a piece of work one person sends another.
 
 <the prompt as the receiver left it; when empty: "No prompt was written. Work from the title and
 The Definition of Done.">
@@ -611,22 +614,22 @@ SPOT: done
 SUMMARY: <one or two sentences>
 Put any file you hand back in <out folder>. Spot keeps each file handed back under Artifacts.  (S31)
 <the kind's report sentence>              (one for each kind asked for, S27; for one this desk does
-                                           not have: "This task also asks for <label>, which this
+                                           not have: "This Spot also asks for <label>, which this
                                            desk cannot check: hand back what you can.")
-Whatever the task, hand back at least one artifact that shows the work, a link or a file: LINK:
+Whatever the Spot, hand back at least one artifact that shows the work, a link or a file: LINK:
 <address> (http or https), or FILE: <path>.     (always, S22; from Spot's own kinds, S27)
 If you cannot go on without the person, end with:
 SPOT: ask
 QUESTION: <what you need from them>
-If the task cannot be done, end with:
+If the Spot cannot be done, end with:
 SPOT: failed
 REASON: <why>
 ```
 
-The sentences, as registered: File "This task asks for a file: hand each one back on a line of its
-own, FILE: <its path>."; Link "This task asks for a link: give it on a line LINK: <address> (http or
-https)."; Email "This task asks for an email: once it is sent, say so with EMAIL: <who it went to> |
-<its subject> (the subject may be left out)."; GitHub's "This task asks for an open pull request:
+The sentences, as registered: File "This Spot asks for a file: hand each one back on a line of its
+own, FILE: <its path>."; Link "This Spot asks for a link: give it on a line LINK: <address> (http or
+https)."; Email "This Spot asks for an email: once it is sent, say so with EMAIL: <who it went to> |
+<its subject> (the subject may be left out)."; GitHub's "This Spot asks for an open pull request:
 once it is open, give its address on a line PR: <the pull request's address>." (and the merged
 one's, "a merged pull request: once it is merged").
 
@@ -719,7 +722,7 @@ on `POST /api/runs/:id/check`. The kinds' checks are the registry's, so tests re
 
 `POST /api/tasks/:id/ask` runs the person's agent with permission `read` in the chosen folder. Its
 first message is the task (title, prompt, The Definition of Done, attachment paths) followed by
-"The person who received this task asks you about it. Answer them; change nothing." and the
+"The person who received this Spot asks you about it. Answer them; change nothing." and the
 question. Later questions resume the same session. The transcript is kept in `asks`.
 
 ## 8. The screens
@@ -775,19 +778,19 @@ pages included, follow.
 
 **Sidebar** (both themes; the dark one in its own colours, above). The sidebar is 216px wide, the
 full height of the window. Until S32 a banner at its head held the Spot mark and name (the mark the
-theme's own); S32 took it away: the menu's head is Send a task (below). In, Dashboard and Out come
+theme's own); S32 took it away: the menu's head is Send a Spot (below). In, Dashboard and Out come
 next (S31); then (S27), under a
 thin line that shows only while some extension has an item, an item for each extension that is on
 and has a page (its icon, or the puzzle piece, and its name). Artifacts (S31: the artifacts icon,
 `design/icons/artifacts.svg`, no count) and Settings sit together at the bottom, Artifacts just
 above Settings.
 
-**Send a task** (S30, the mock's screens 45 and 52; S32, screen 62) is the first thing in the
+**Send a Spot** (S30, the mock's screens 45 and 52; S32, screen 62; "Send a task" until S33) is the first thing in the
 menu, its head, on every screen, with a little space under it. Since S32 it is the orange dot with
 its sparkle (a new spot is a new task; `design/icons/spot-new.svg`, the owner's c-2), 28px, then
 the word "Spot" in the type the banner had (the title face at 23px, weight 750, tight); S30 drew
 it as the spot with a dark plus and the words "Send a task". Its `title` and `aria-label` are
-"Send a task"; under the pointer it lights as a menu item does. It is a button, not a screen:
+"Send a Spot" (S33); under the pointer it lights as a menu item does. It is a button, not a screen:
 pressing it opens the new-task box over whatever screen is open, and no menu item changes. In the
 60px icon layout it is the dot with its sparkle alone. Before the desk has joined a hub it is
 there but cannot be pressed (S32; S30 left it out then, when the banner still held the name). The
@@ -884,7 +887,7 @@ Passed on more than once, the three are the sender, the first receiver and the o
 The whole way in words is the `title` and `aria-label` of the three together ("You sent it to Bob.
 Bob passed it to Mo. Mo passed it to Priya."; `wayWords`).
 
-**A task for myself** (S19; S30). It is sent to "You" from "Send a task" in the menu. The quick
+**A task for myself** (S19; S30). It is sent to "You" from "Send a Spot" in the menu. The quick
 line S19 put above the queue ("A task for myself", and what it did with a paste) is gone since S30:
 the new-task box already offers "You". In the queue, From says "You" with my face for a task of my
 own; one with no Definition of Done yet cannot be picked up to pass it on.
@@ -921,11 +924,19 @@ Pressing the shade or Escape closes the dialog. One component serves five uses:
   box works too) and each attachment tile has a small ✕.
 - The Definition of Done: the text, then "Requested artifact:" and a chip for each kind asked for
   (S26). In compose and revise (and on a task of my own) the picker, labelled "Requested artifact",
-  has a toggle chip for each kind the sender's own desk has (S27, `GET /api/artifact-kinds`):
-  Spot's first, "File", "Link", "Email", then each extension's in the order registered (with
-  GitHub installed, "Pull request · open", "Pull request · merged"); in revise, a kind the task
-  asks for that the desk does not have comes last, dim. Any may be chosen together (S26's "never
-  both pull requests" went with S27). With none chosen any one artifact will do (S22).
+  has a toggle chip for each kind the sender's own desk has (S27, `GET /api/artifact-kinds`), in
+  lines (S33, the mock's screen 63; `ArtifactPicker` and `pickLines` in `parts/Proofs.tsx`): the
+  first holds Spot's own kinds alone, "File", "Link", "Email", in the desk's order; under it one
+  line for each installed extension that brings kinds, in the order the menu lists the extensions
+  (the order installed), starting with the extension's icon (its picture as a mask in the words'
+  colour, or the puzzle piece) and its name in the label's dim type, then its kinds as chips (with
+  GitHub installed, "GitHub", "Pull request · open", "Pull request · merged"); in revise, a kind the
+  Spot asks for that the desk does not have keeps its place on a last line of its own, dim and
+  dashed as on a row, until it is turned off. A desk with no extension's kinds shows the one line. In a narrow window a line
+  wraps inside itself; a new extension still starts a new line. How a chip turns on and off, how it
+  looks and the order the kinds are kept in (the registry's) are as before, and wherever kinds are
+  only shown (rows, cards, this card) they stay one run of chips. Any may be chosen together (S26's
+  "never both pull requests" went with S27). With none chosen any one artifact will do (S22).
 - A kind this desk does not have (S27): its chip is dim, in the label the task carries, with the
   puzzle piece and the title "From an extension this desk does not have". When the kind's prefix is
   an extension Spot ships, the row of chips ends with a quiet "Install <name>" (in the task box and
@@ -935,7 +946,7 @@ Pressing the shade or Escape closes the dialog. One component serves five uses:
   before done", its `title` saying on or off), off by default, with "Review before done" beside it
   and under that the dim line "You sign off before it counts as done."; its words turn it too. For
   a task to myself it stays where it is, off and dim, and cannot be turned on; its line reads "Not
-  for a task to yourself." (and the task is never sent so). Choosing "You" or anyone else moves no
+  for a Spot to yourself." (S33; and the task is never sent so). Choosing "You" or anyone else moves no
   field and keeps the box's height.
 - Returned (S22): a task I finished by hand and its sender returned is in my In's New again; its receive
   box shows "<sender's name> wants changes: <reason>" on a red-edged slip above The Definition of
@@ -957,7 +968,7 @@ Pressing the shade or Escape closes the dialog. One component serves five uses:
   and its caption says "needed to run it or pass it on", and ▶ and ↪ are dull. What I write is kept
   (a revise: I am its sender) before it is run, passed on or done by hand. There is no send back:
   the bin (`IconTrash`, "Remove") takes ✕'s place; pressed, the chips go and the row asks once,
-  "Remove this task?", with a red bin ("Remove it", withdraw) in ▶'s place, and the left bin, now
+  "Remove this Spot?" (S33), with a red bin ("Remove it", withdraw) in ▶'s place, and the left bin, now
   "Keep it", puts the question away.
 - Done by hand (S19, the mock's screen 47): for any waiting task, a round neutral button with
   `IconCheck` beside ▶, `title` and `aria-label` "Done by hand". Pressed, it stays pressed in and
@@ -980,7 +991,7 @@ Pressing the shade or Escape closes the dialog. One component serves five uses:
 
 **Lanes and views (Dashboard and Out).** Lanes have a pale slate fill, rounded corners and a
 light border. A lane's head: its name, and its count at the right end (0 too; S31). Empty lanes
-say "No tasks" (the Dashboard's Needs action, "Nothing needs action."). There is no "Todo" lane
+say "No Spots" (S33; the Dashboard's Needs action, "Nothing needs action."). There is no "Todo" lane
 (S26): what needs me is in In's New and the Dashboard's Needs action. The three icon buttons in
 the view switch (`parts/ViewSwitch.tsx`) highlight the selected view in pale indigo. Each board
 remembers its selection in `localStorage` (`spot.view.dashboard`, `spot.view.sent`) and starts in
@@ -998,7 +1009,7 @@ Large.
 - *Thumbnails*: the same lanes; a card is a 76px square holding the state tile with the face over
   its lower right corner, no words; its `title` is "<title> · <name>" (S16).
 - *List*: one list as wide as the page area; each lane is its head and its rows (an empty one, its
-  head and a dashed row saying "No tasks"). A row is a 48px strip with columns in line down the
+  head and a dashed row saying "No Spots"). A row is a 48px strip with columns in line down the
   whole list: the state tile (30px), the title, the chips, the clock and the face (S31).
 
 **The time on a card** (S16; the clock since S21; S31). A card shows a time in one case only: in the
@@ -1192,7 +1203,7 @@ Since S21 there is no "Not done" and no "Stopped" badge.
 **Out** (S31; "Sent" from S4 to S30; the mock's screens 24, 28 and 35). What I asked of others.
 The heading is "Out", with "What you asked of others.". Right after the title (S30), the bin: a
 quiet square button with `IconTrash` and, while it holds anything, a small quiet count; its `title`
-and `aria-label` "The bin: <n> withdrawn tasks". The view switch is at the right. My sent tasks in
+and `aria-label` "The bin: <n> withdrawn Spots" (S33). The view switch is at the right. My sent tasks in
 three lanes, always shown (`sentLanes`):
 
 - "Waiting", newest sent first: the other person has it and has not finished. Its tile says one
@@ -1232,7 +1243,7 @@ back, no emptying. A task of my own that I removed is not in it.
 
 **Artifacts** (S31, the mock's screens 59 and 60; `artifacts/Artifacts.tsx`, `GET /api/artifacts`).
 The bar: "Artifacts", "Every file handed back, newest first." and the count as a quiet pill. One
-list in a panel, with a dim head (File, Size, Task, Made by, When) and a row for each file handed
+list in a panel, with a dim head (File, Size, Spot, Made by, When; S33) and a row for each file handed
 back as an artifact in a task I can read, as its sender or as one who worked on it, newest first:
 the file's name after a small mark for its type (its extension in capitals in a `--well` box, "MD",
 "CSV", "PDF"; "FILE" with none or a long one), pressing it opening the file in a new tab; its size
@@ -1307,7 +1318,7 @@ and inlined from `design/icons/` (copied into the app). Every other icon comes f
 | send back (confirm); a task sent back (S21) | spot-back (`design/icons/spot-back.svg`, S21) |
 | pass it on; a task passed on; via (S13, S21) | spot-forward (`design/icons/spot-forward.svg`, S21) |
 | withdraw; remove a task of my own (S19); the bin on Out's bar (S30) | `IconTrash` |
-| Send a task, the menu's head (S30; S32) | spot-new (`design/icons/spot-new.svg`): the dot with its sparkle (c-2) |
+| Send a Spot, the menu's head (S30; S32; S33) | spot-new (`design/icons/spot-new.svg`): the dot with its sparkle (c-2) |
 | jump to the latest, in a run (S30) | `IconArrowDown` |
 | say | `IconArrowUp` |
 | stop (S31: no longer a tile; Stopped is drawn as Failed) | `IconPlayerStopFilled` |
@@ -1426,9 +1437,9 @@ offers "Install <name>" when the kind's prefix is an extension Spot ships (secti
 
 **The two Spot ships.**
 
-- Tally (`extensions/tally`): a page that shows, for each person, how many tasks they sent me and
+- Tally (`extensions/tally`): a page that shows, for each person, how many Spots they sent me and
   what my runs for them cost; a `main` that adds `GET /extensions/tally/api/totals`, counts again on
-  `task`, `run` and `state`, sets its item's count (every task sent to me) and sends the rows to its
+  `task`, `run` and `state`, sets its item's count (every Spot sent to me) and sends the rows to its
   page as `tally:totals`.
 - GitHub (`extensions/github`; a manifest, an icon, a `main`, no page yet: its page, sign-in and
   feed are S28 and S29): `github:pr-open` ("Pull request · open") and `github:pr-merged` ("Pull
@@ -2245,3 +2256,45 @@ What was done (section 8 and `docs/rules.md` say the whole of it):
   menu's head "Spot", the Dashboard's icon moving on the screens where a run of mine runs, and a
   new screen 62 with the eight drawings on their tile, large and small, the menu's head, and the
   Dashboard's icon still and moving.
+
+### What is sent is called a Spot; the kinds of artifact in lines, 2026-12-04 (unit S33)
+
+The owner, on the evening of 2026-12-04, when the menu's head became the orange dot and the word
+"Spot" (their words):
+
+> "the orange dot will represent a Spot! and that will be the task object."
+
+and, asked whether "task" becomes "Spot" in every word of the app or only in the menu's head:
+
+> "Spot should be used, never Task."
+
+and, of the box for a new Spot:
+
+> "In the Requested artifact for Create a Spot, the core ones should be on their own line and
+> additinal types beneath that. Since GitHub is a plugin/extension (or will be) then just show
+> that on its own lines"
+
+What was done (sections 2, 5, 7, 8 and 9 say the whole of it):
+
+- The rule (section 2): what one person sends another is "a Spot" in every word a person reads,
+  always with a capital S, never "task"; where a sentence would hold the product and the thing, it
+  is turned to hold one. Names in the code, the routes, the events, what is stored and the
+  extension API keep `task`, so no extension and no desk's store breaks.
+- The screens: the menu's head and the box it opens are "Send a Spot"; "Not for a Spot to
+  yourself."; "Remove this Spot?"; an empty lane says "No Spots"; the bin is "The bin: <n>
+  withdrawn Spots"; the Artifacts screen's column is "Spot", its titles "Open the Spot: <title>";
+  every refusal ("You cannot pass this Spot on now: it has been sent back.").
+- What the desk and the hub say (their errors), and the scripted agent's lines.
+- What Spot writes to the agent (section 7): "# Spot: <title>", then "From <sender>, sent through
+  Spot. A Spot is a piece of work one person sends another." once; "If the Spot cannot be done";
+  every kind's sentence ("This Spot asks for a file: …"). The sender's words are as written.
+- The extensions kept here: Tally's description and its page's counts; GitHub's sentences.
+- The documents: the guide, the rules, the handbook's prose (which says once that a Spot is a
+  `task` in the API), the mock, AGENTS.md. A test (`packages/core/src/no-task.test.ts`) reads what
+  a person reads in the web app, @spot/core, the desk, the hub, the extensions, the demo's tools,
+  the guide and the rules, and fails on the word.
+- "Requested artifact" in lines (section 8; the mock's screen 63): Spot's own kinds alone on the
+  first; a line for each installed extension that brings kinds, under its icon and name; last, dim,
+  a kind asked for that this desk does not have. Nothing else about the chips changed.
+- Asked back to the owner (`docs/follow-ups.md`): whether the code and the API should be renamed
+  too, and what that would break.

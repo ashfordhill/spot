@@ -883,3 +883,56 @@ The mock keeps a few rules and symbols no screen now uses: the hopping dots' siz
 and the List view's strips, the banner's `r-spot` and `d-spot` symbols (the marks' drawings),
 and S26's tile icons `eye-check`, `warn`, `glass` and `stop-filled` (`check` still serves
 buttons; the stop button draws `stop`). They do no harm; a tidy of the mock could take them out.
+
+## 120. Should the code and the API say Spot too? A question for the owner (unit S33)
+
+Since S33 every word a person reads says "a Spot"; the code, the API and what is stored keep
+`task`, as the brief said. Renaming them as well is possible, and it would break this:
+
+- **Every extension, and anything else built on the desk's API.** The extension API is the desk's
+  HTTP API: the routes under `/api/tasks` (fourteen of them, from `/api/tasks/:id/execute` to
+  `/withdraw`), the event stream's `task` event, and the fields `task`, `taskId` and the receipt's
+  `"task"` key. GitHub's `main.js` and Tally's page use them; an extension made outside the
+  repository would stop working on the day it changed. The way through is to answer to both names
+  for a while and say so in `docs/extensions.md`.
+- **Desks and the hub of different ages.** The hub speaks the same words to every desk. A desk
+  renamed before its hub (or the other way) would not understand it, so the hub would have to
+  answer to both names until every desk had moved.
+- **What is stored.** The hub's database keeps a `tasks` table; the desk's store has `task_id`
+  columns in its runs, asks and handled tables. Renaming them needs a migration that runs once
+  on start, and a way back for a desk that is put back to an older Spot.
+- **The code.** The `Task` type, `TaskBox`, `taskLines`, `apps/web/src/taskbox/` and the rest: a
+  large mechanical change that touches nearly every file. It is easy to do but hard to merge with
+  work going on at the same time, so it is best done between units.
+
+If the owner wants it, the word check (`packages/core/src/no-task.test.ts`) could then check code
+names as well. Until then, `docs/extensions.md` says once near its top that a Spot is a `task` in
+the API.
+
+## 121. Comments in the code still say task (unit S33)
+
+The brief left comments alone. Where a comment quoted the words on a screen ("Send a task" in
+`Rail.tsx`, `TaskBox.tsx` and `app.css`), the quote was changed to match the screen; every other
+comment still says task, as the code's names do. The prose of `docs/plan/design.md` also keeps
+"task" where it means the code's `Task` and in "task box", the name of the component.
+
+## 122. What the word check cannot see (unit S33)
+
+`no-task.test.ts` tells words from code without a parser (its head says how). It would miss the
+word where the words are built at run time from pieces that are each code-like (a lowercase
+`"task"` joined to other words, say), and it reads one string inside a template as words only
+when the template's own text is words. It does not read the desk's and hub's API answers that
+are only data, or `docs/extensions.md` (whose prose speaks of the `task` in the API on purpose),
+`docs/plan/design.md` or the mock; those were changed by hand. Its list of exceptions is empty.
+
+## 123. An extension's page must say Spot too (unit S33)
+
+The word check reads every file under `extensions/`, so the GitHub page S28 is to build (and any
+page an extension brings) fails the check if it says task. `docs/extensions.md` says so for
+extensions made outside the repository too, but nothing can check those.
+
+## 124. The order of the extensions' lines in the picker (unit S33)
+
+The lines under Spot's own follow the order of the menu, which is the order the extensions were
+installed. Nothing lets a person reorder them; if the owner wants GitHub always first, or the
+lines sorted by name, it is one line in `pickLines` (`apps/web/src/parts/Proofs.tsx`).

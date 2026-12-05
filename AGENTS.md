@@ -1,8 +1,8 @@
 # Working on Spot
 
-Spot sends a task from one person to another person's coding agent. The person who gets the task
-stays in charge: they read it, change the prompt or ask their own agent about it, then run it or
-send it back with a reason. It replaces "hey, go do this in xyz repo" on Teams or Slack and the
+With Spot, one person sends a piece of work, a Spot, to another person's coding agent. The person
+who gets the Spot stays in charge: they read it, change the prompt or ask their own agent about it,
+then run it or send it back with a reason. It replaces "hey, go do this in xyz repo" on Teams or Slack and the
 copying and pasting that follows.
 
 What it is and how it is built is in [docs/plan/design.md](docs/plan/design.md). The look is in
@@ -61,6 +61,9 @@ temporary folders.
 - The desk binds to `127.0.0.1` only. Never put keys or tokens in the repository.
 - The desk's HTTP API is the extension API: the web app uses nothing an extension could not use.
   When the API changes, [docs/extensions.md](docs/extensions.md) changes with it.
+- What one person sends another is "a Spot" in every word a person reads, never "task"; names in
+  the code and in the API keep `task`. `packages/core/src/no-task.test.ts` fails when the word comes
+  back.
 
 ## Ports
 
