@@ -639,3 +639,11 @@ Sent with a passed task: Priya's face and the forward arrow, still in Waiting.
 ![](visual/2026-12-04-owner-inbox-scroll-line.png)
 
 ![](visual/2026-12-04-owner-run-prompts-on-the-side.png)
+
+![Dark: Settings' Extensions, one installed and one available](visual/2026-12-04-s27-settings-extensions.png)
+
+![Dark: the menu's line, and Tally's item with its count](visual/2026-12-04-s27-menu-divider.png)
+
+![Dark: a task box on a desk without GitHub: the dim chip and Install GitHub](visual/2026-12-04-s27-task-box-install.png)
+
+![Dark: the new-task box's picker with GitHub installed](visual/2026-12-04-s27-new-task-picker.png)
