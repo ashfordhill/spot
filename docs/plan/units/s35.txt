@@ -219,8 +219,8 @@ and unit tests, so that it can be tuned without touching the hub or the screen.
   kept; its other forms (B2 to B6, and B0) are not built. Keep a cell one small component.
 - The boxes share the page's width by their number of columns (three, two, two) and are as
   tall as each other. A column's name stays on one line, so that the rows of the three boxes
-  are level with each other. Where they do not fit side by side they go one under the other, each the
-  full width; a box never moves sideways and has no scrollbar.
+  are level with each other. Where they do not fit side by side they go one under the other,
+  each the full width; a box never moves sideways and has no scrollbar.
 
 5.3 "Your most used words": a cloud in the shape of an oval, in a box across the page.
 - Its head is those four words and nothing else: no line beside them, no faces. The words are
@@ -268,8 +268,8 @@ other; the three boxes go one under the other.
   surface and still clearly apart from the accent; use these values as they are.
 - The orange is the colour of no bar, number or word here. It is the Spot itself, and on this
   screen that is the dot in the heads and labels.
-- The numbers in the three boxes have their bar's colour (the owner asked). Every other number, name and
-  head is in the text tokens. The cloud's words are its marks (5.3).
+- The numbers in the three boxes have their bar's colour (the owner asked). Every other
+  number, name and head is in the text tokens. The cloud's words are its marks (5.3).
 - Bars are thin, 4 px, rounded at the far end, square at the base, and start at zero.
 - Numbers line up (tabular figures). Tokens read in thousands with a K and no decimals ("64K"),
   from a million with an M and one decimal ("2.5M"), under a thousand as they are; prompts per
@@ -316,8 +316,8 @@ other; the three boxes go one under the other.
   formats of the numbers; the empty period.
 - Mouse tests: with two desks, Bob sends Ash Spots; Ash runs one with one prompt, one with
   three, sends one back; the screen, opened from the menu, shows those numbers in "You" and in
-  the three boxes, and the period changes them; Ash's cloud holds words from Ash's prompts and Bob's
-  desk shows Bob's.
+  the three boxes, and the period changes them; Ash's cloud holds words from Ash's prompts and
+  Bob's desk shows Bob's.
 - The sample extension Tally stays as it is.
 - design/mockup.html: the screen, both themes. docs/extensions.md: the route and its answer.
   docs/rules.md: "Prompt metrics" (sections 3 and 4) and who may read. docs/guide.md and
