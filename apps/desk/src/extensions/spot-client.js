@@ -12,7 +12,8 @@
  * function that stops it; an event named `<extension id>:<name>` is one the extension's main sent
  * with `spot.emit(name, data)`, and only that extension's own page (served under
  * `/extensions/<id>/`) hears it. `tokens` is the address of Spot's tokens stylesheet.
- * `face(avatar)` draws a person's face as the screens do: the inside of a 40×40 <svg>.
+ * `face(avatar)` draws a person's face as the screens do: the inside of a 40×40 <svg>; a robot
+ * ninja for an avatar of the kind "robot".
  *
  * Importing it puts the person's theme on the page (`<html data-theme>`, which the tokens read)
  * and keeps it there when the person changes it: the screens remember it in localStorage
@@ -234,8 +235,113 @@ const BEARD =
 const GLASSES =
   "M14.15 18.2a2.75 2.75 0 1 0 5.5 0a2.75 2.75 0 1 0-5.5 0ZM14.95 18.2a1.95 1.95 0 1 0 3.9 0a1.95 1.95 0 1 0-3.9 0ZM20.35 18.2a2.75 2.75 0 1 0 5.5 0a2.75 2.75 0 1 0-5.5 0ZM21.15 18.2a1.95 1.95 0 1 0 3.9 0a1.95 1.95 0 1 0-3.9 0ZM19.5 17.7H20.5V18.6H19.5Z";
 
-/** The inside of a 40×40 SVG: the portrait, to sit in a circle of the person's colour. */
+// ── the robot ninja (unit S38) ──
+
+/** The eyes' glow on the black mask: the tokens' orange and three of their pastels. */
+const robotEyes = ["#ff9a1f", "#93dde4", "#a8e6b4", "#f1b8c4"];
+
+const antennas = ["none", "one", "two"];
+
+/** The side the mask's two tails fly at. */
+const tailSides = ["right", "left"];
+
+/** Steel, darkest first: the head, the darker parts (neck, ears, antenna, grille), the collar. */
+const steels = [
+  ["#8e98a8", "#555d6c", "#6f7989"],
+  ["#aab3c1", "#69727f", "#8790a0"],
+  ["#c5ccd8", "#7d8796", "#9aa4b3"],
+];
+
+/** The mouth, a small grille: a round one, a half round, or a bar of three slots. */
+const grilles = ["round", "smile", "slots"];
+
+/** Each part of the robot, chosen from the seed (`mulberry32(fnv1a(seed))`), in this order. */
+function robotParts(seed) {
+  const random = mulberry32(fnv1a(seed));
+  return {
+    eyes: index(robotEyes.length, random),
+    antenna: pick(antennas, random),
+    tails: pick(tailSides, random),
+    steel: index(steels.length, random),
+    grille: pick(grilles, random),
+  };
+}
+
+const MASK = "#171a22";
+const TAIL = "#2f3442";
+const SUIT = "#262a36";
+
+/** The mask's two tails: the upper in the mask's black, the lower a little lighter. */
+const tailsOf = {
+  right: ["M27 15.2L33.8 12.8L32.6 16.4L27.2 17.4Z", "M27 17.2L33 20L30.8 21.8L26.8 18.8Z"],
+  left: ["M13 15.2L6.2 12.8L7.4 16.4L12.8 17.4Z", "M13 17.2L7 20L9.2 21.8L13.2 18.8Z"],
+};
+
+/** Each antenna: its stalks and its balls ([cx, cy, r, the light's r]), in the darker steel. */
+const antennaOf = {
+  none: { stalks: "", balls: [] },
+  one: { stalks: "M19.4 5.6H20.6V9.6H19.4Z", balls: [[20, 5.2, 1.5, 1]] },
+  two: {
+    stalks: "M16.3 9.6L14.4 6.1L15.4 5.6L17.5 9.6ZM23.7 9.6L25.6 6.1L24.6 5.6L22.5 9.6Z",
+    balls: [
+      [14.8, 5.6, 1.35, 0.85],
+      [25.2, 5.6, 1.35, 0.85],
+    ],
+  },
+};
+
+/** Each grille: its plate, in the darker steel, and its slots, in the head's steel. */
+const grilleOf = {
+  round: ["M20 20.9a2 2 0 1 0 0.01 0Z", "M19 21.7H19.6V24.1H19ZM20.4 21.7H21V24.1H20.4Z"],
+  smile: [
+    "M15.9 21.4H24.1C24.1 23.7 22.3 25 20 25S15.9 23.7 15.9 21.4Z",
+    "M17.9 21.4H18.5V23.9H17.9ZM19.7 21.4H20.3V24.4H19.7ZM21.5 21.4H22.1V23.9H21.5Z",
+  ],
+  slots: [
+    "M16.6 21.6H23.4A0.7 0.7 0 0 1 24.1 22.3V23.3A0.7 0.7 0 0 1 23.4 24H16.6A0.7 0.7 0 0 1 15.9 23.3V22.3A0.7 0.7 0 0 1 16.6 21.6Z",
+    "M17.9 21.6H18.5V24H17.9ZM19.7 21.6H20.3V24H19.7ZM21.5 21.6H22.1V24H21.5Z",
+  ],
+};
+
+const SHOULDERS = "M3.6 41C4 32.6 10.4 28.6 20 28.6S36 32.6 36.4 41Z";
+const HEAD =
+  "M16.4 9.2H23.6A4 4 0 0 1 27.6 13.2V21.8A4 4 0 0 1 23.6 25.8H16.4A4 4 0 0 1 12.4 21.8V13.2A4 4 0 0 1 16.4 9.2Z";
+
+/** A little larger than drawn, so the face reads at 28px; the circle it sits in cuts the rest. */
+const framed = (parts) =>
+  `<g stroke="none" transform="matrix(1.1 0 0 1.1 -2 -2.3)">${parts.join("")}</g>`;
+
+/** The robot ninja: nowhere a colour of skin. */
+function robot(seed) {
+  const parts = robotParts(seed);
+  const glow = robotEyes[parts.eyes] ?? robotEyes[0];
+  const [steel, dark, collar] = steels[parts.steel] ?? steels[0];
+  const [upper, lower] = tailsOf[parts.tails];
+  const antenna = antennaOf[parts.antenna];
+  const [plate, slots] = grilleOf[parts.grille];
+  // The mask's tails behind it all; the antenna.
+  const drawn = [path(upper, MASK), path(lower, TAIL)];
+  if (antenna.stalks) drawn.push(path(antenna.stalks, dark));
+  for (const [cx, cy, r, light] of antenna.balls) {
+    drawn.push(circle(cx, cy, r, dark), circle(cx, cy, light, glow));
+  }
+  // The neck, dark shoulders, the collar's opening; the ears' bolts, the head.
+  drawn.push(path("M17.2 24H22.8V30H17.2Z", dark), path(SHOULDERS, SUIT));
+  drawn.push(path("M15.6 28.9L20 34.2L24.4 28.9L23 28.6H17Z", collar));
+  drawn.push(circle(12.2, 18, 1.9, dark), circle(27.8, 18, 1.9, dark), path(HEAD, steel));
+  // The mask across the eyes, the eyes, the grille.
+  drawn.push(path("M12.4 14.2H27.6V19.6H12.4Z", MASK));
+  drawn.push(circle(16.8, 16.9, 1.35, glow), circle(23.2, 16.9, 1.35, glow));
+  drawn.push(path(plate, dark), path(slots, steel));
+  return framed(drawn);
+}
+
+/**
+ * The inside of a 40×40 SVG: the portrait, to sit in a circle of the person's colour. A robot
+ * ninja for the kind "robot"; a person otherwise, a face without a kind too.
+ */
 function face(avatar) {
+  if (avatar.kind === "robot") return robot(avatar.seed);
   const face = faceParts(avatar.seed);
   const [skin, shade, lips] = skins[face.skin] ?? skins[0];
   const [hair, brow] = hairColours[face.hairColour] ?? hairColours[0];
@@ -261,8 +367,7 @@ function face(avatar) {
   parts.push(circle(16.9, 18.2, 1.25, EYE), circle(23.1, 18.2, 1.25, EYE));
   if (face.glasses) parts.push(`<path d="${GLASSES}" fill="${EYE}" fill-rule="evenodd"/>`);
   parts.push(path(mouthOf[face.mouth], lips));
-  // A little larger than drawn, so the face reads at 28px; the circle it sits in cuts the rest.
-  return `<g stroke="none" transform="matrix(1.1 0 0 1.1 -2 -2.3)">${parts.join("")}</g>`;
+  return framed(parts);
 }
 
 export const spot = {

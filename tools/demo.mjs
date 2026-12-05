@@ -51,13 +51,14 @@ if (ports.length !== 3 || !ports.every((port) => Number.isInteger(port) && port 
 const [hubPort, ...deskPorts] = ports;
 const home = resolve(root, values.home);
 const hubUrl = `http://127.0.0.1:${hubPort}`;
-// Ash keeps the colour drawn from the name (yellow); Bob's is lilac, so the two faces differ.
+// Ash keeps the colour drawn from the name (yellow) and is a robot ninja (unit S38, the owner's
+// choice: no colour of skin shown); Bob's is lilac, so the two faces differ, and Bob is a person.
 const people = [
-  ["Ash", null],
-  ["Bob", "lilac"],
-].map(([name, colour], i) => ({
+  ["Ash", "yellow", "robot"],
+  ["Bob", "lilac", null],
+].map(([name, colour, kind], i) => ({
   name,
-  colour,
+  avatar: { seed: name, colour, ...(kind ? { kind } : {}) },
   port: deskPorts[i],
   home: resolve(home, name.toLowerCase()),
   url: `http://127.0.0.1:${deskPorts[i]}`,
@@ -170,12 +171,14 @@ try {
     if (!state.me) {
       await desk(person, "/api/join", {
         method: "POST",
-        body: JSON.stringify({
-          hubUrl,
-          invite,
-          name: person.name,
-          ...(person.colour ? { avatar: { seed: person.name, colour: person.colour } } : {}),
-        }),
+        body: JSON.stringify({ hubUrl, invite, name: person.name, avatar: person.avatar }),
+      });
+    } else if (person.avatar.kind && !state.me.avatar.kind) {
+      // A kept desk from before faces had a kind (unit S38): Ash becomes the robot ninja, with the
+      // face's own seed and colour. A kind chosen since in Settings stays.
+      await desk(person, "/api/me", {
+        method: "PATCH",
+        body: JSON.stringify({ avatar: { ...state.me.avatar, kind: person.avatar.kind } }),
       });
     }
     // Extensions are installed by choice (unit S27): Ash's desk has Tally and GitHub; Bob's none.

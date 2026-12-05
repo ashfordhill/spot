@@ -1,6 +1,7 @@
 import {
   type AgentInfo,
   type Avatar,
+  type AvatarKind,
   type Colour,
   colours,
   DUPLICATE_EXTENSION,
@@ -21,6 +22,7 @@ import {
   IconPuzzle,
   IconRobot,
   IconSun,
+  IconUser,
   IconX,
   type TablerIcon,
 } from "@tabler/icons-react";
@@ -36,8 +38,9 @@ import { setTheme, type Theme, useTheme } from "../theme/theme.ts";
 
 /*
  * Settings (design section 8): the bar, then the wells: You (the face, the name, the colour, a new
- * face), Theme (dark or light, kept in this browser), Hub (the address and whether it is reached),
- * Agent (which agent, its model, the permission), Folders (the saved folders) and Extensions (unit
+ * face, and whether it is a person or a robot ninja, unit S38), Theme (dark or light, kept in this
+ * browser), Hub (the address and whether it is reached), Agent (which agent, its model, the
+ * permission), Folders (the saved folders) and Extensions (unit
  * S27: those installed, those Spot ships to install, and adding one from a folder); in three
  * columns (You, Theme, Hub; Agent; Folders, Extensions) when the page area is 1300px wide or more,
  * in two (You, Theme, Hub, Agent; Folders, Extensions) from 860px, in one otherwise. Before
@@ -143,6 +146,12 @@ function Joined() {
 /** A new seed for the dice: a few random letters. */
 const newSeed = () => Math.random().toString(36).slice(2, 10);
 
+/** What my face is (unit S38): a person, or a robot ninja; a face without a kind is a person. */
+const kinds: { id: AvatarKind; label: string; icon: TablerIcon }[] = [
+  { id: "person", label: "A person", icon: IconUser },
+  { id: "robot", label: "A robot ninja", icon: IconRobot },
+];
+
 function You() {
   const me = useDesk((desk) => desk.state?.me ?? null);
   const [name, setName] = useState(me?.name ?? "");
@@ -185,20 +194,35 @@ function You() {
     void save({ name: trimmed });
   };
 
+  // The dice, a colour and a kind each change one thing of the face and keep the others.
+  const kind = me.avatar.kind ?? "person";
   return (
     <Well title="You">
       <div className="me">
-        <span className="portrait">
-          <Face avatar={me.avatar} large />
-          <button
-            type="button"
-            className="sq small sticker press dice"
-            title="New face"
-            aria-label="New face"
-            onClick={() => void save({ avatar: { seed: newSeed(), colour: me.avatar.colour } })}
-          >
-            <I of={IconDice5} />
-          </button>
+        <span className="my-face">
+          <span className="portrait">
+            <Face avatar={me.avatar} large />
+            <button
+              type="button"
+              className="sq small sticker press dice"
+              title="New face"
+              aria-label="New face"
+              onClick={() => void save({ avatar: { ...me.avatar, seed: newSeed() } })}
+            >
+              <I of={IconDice5} />
+            </button>
+          </span>
+          <span className="face-kinds" role="radiogroup" aria-label="Face">
+            {kinds.map(({ id, label, icon }) => (
+              <Choice
+                key={id}
+                label={label}
+                icon={icon}
+                on={kind === id}
+                onPress={() => kind !== id && void save({ avatar: { ...me.avatar, kind: id } })}
+              />
+            ))}
+          </span>
         </span>
         <div className="mine">
           <label className="field">
@@ -227,8 +251,7 @@ function You() {
                 title={colour}
                 aria-label={colour}
                 onClick={() =>
-                  colour !== me.avatar.colour &&
-                  void save({ avatar: { seed: me.avatar.seed, colour } })
+                  colour !== me.avatar.colour && void save({ avatar: { ...me.avatar, colour } })
                 }
               >
                 {colour === me.avatar.colour && <I of={IconCheck} />}

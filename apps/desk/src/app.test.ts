@@ -320,6 +320,22 @@ describe("the life of a task, seen from two desks", () => {
     });
     expectError(await call(bob.desk, "PATCH", "/api/me", { name: "ASH FORD" }), 409);
   });
+
+  it("keeps my face's kind and the other desk sees it; refuses a kind that is neither (unit S38)", async () => {
+    const ash = await joined("Ash");
+    const bob = await joined("Bob");
+    const robot = { seed: "Ash", colour: "yellow", kind: "robot" };
+    const res = await call(ash.desk, "PATCH", "/api/me", { avatar: robot });
+    expect(res.json()).toEqual({ ...ash.me, avatar: robot });
+    expect((await state(ash)).me?.avatar).toEqual(robot);
+    await eventually(async () => {
+      const people = (await state(bob)).people;
+      expect(people.find((p) => p.id === ash.me.id)?.avatar).toEqual(robot);
+    });
+    const wrong = { avatar: { ...robot, kind: "cyborg" } };
+    expectError(await call(ash.desk, "PATCH", "/api/me", wrong), 400);
+    expect((await state(ash)).me?.avatar).toEqual(robot);
+  });
 });
 
 describe("restore: out of the bin, back to where it was (unit S36)", () => {

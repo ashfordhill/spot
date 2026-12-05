@@ -1,4 +1,4 @@
-import type { AgentInfo, Settings as SettingsShape } from "@spot/core";
+import { type AgentInfo, type Avatar, avatarSvg, type Settings as SettingsShape } from "@spot/core";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { useDesk } from "../store.ts";
@@ -153,7 +153,7 @@ describe("Settings, joined", () => {
     // The person is the new one in the people too, so every face and name follows.
     expect(useDesk.getState().state?.people.find((p) => p.id === ash.id)).toEqual(renamed);
 
-    const colours = you.getAllByRole("radio");
+    const colours = within(you.getByRole("radiogroup", { name: "Colour" })).getAllByRole("radio");
     expect(colours.map((dot) => dot.getAttribute("aria-label"))).toEqual([
       "lilac",
       "yellow",
@@ -175,6 +175,70 @@ describe("Settings, joined", () => {
     expect(dice.avatar.colour).toBe("mint");
     expect(dice.avatar.seed).not.toBe("Ash");
     expect(dice.avatar.seed.length).toBeGreaterThan(3);
+  });
+
+  it("You: a person or a robot ninja, the chosen one marked; the dice and a colour keep it (unit S38)", async () => {
+    const calls = desk({ "PATCH /api/me": (body: object) => ({ ...ash, ...body }) });
+    render(<Settings />);
+    const you = within(well("You"));
+    const kinds = within(you.getByRole("radiogroup", { name: "Face" }));
+    const person = kinds.getByRole("radio", { name: "A person" });
+    const robot = kinds.getByRole("radio", { name: "A robot ninja" });
+    // Beside the dice, an icon alone each, titled, as Theme's two choices; the chosen one marked.
+    expect(person.closest(".my-face")?.querySelector(".dice")).toBeTruthy();
+    for (const [chip, label] of [
+      [person, "A person"],
+      [robot, "A robot ninja"],
+    ] as const) {
+      expect(chip.getAttribute("title")).toBe(label);
+      expect(chip.getAttribute("aria-label")).toBe(label);
+      expect(chip.textContent).toBe("");
+      expect(chip.querySelector("svg")).toBeTruthy();
+    }
+    // A face without a kind is a person.
+    expect(person.className).toBe("chip sky press");
+    expect(person.getAttribute("aria-checked")).toBe("true");
+    expect(robot.className).toBe("chip press");
+    expect(robot.getAttribute("aria-checked")).toBe("false");
+    const face = () => well("You").querySelector(".face.large svg")?.innerHTML;
+    // What the face would show for an avatar, as the page writes it.
+    const drawn = (avatar: Avatar) => {
+      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      svg.innerHTML = avatarSvg(avatar);
+      return svg.innerHTML;
+    };
+    expect(face()).toBe(drawn(ash.avatar));
+
+    // The chosen one again saves nothing; the other saves the kind, the seed and colour kept.
+    fireEvent.click(person);
+    fireEvent.click(robot);
+    await waitFor(() => expect(useDesk.getState().state?.me?.avatar.kind).toBe("robot"));
+    const patches = () => calls.filter((call) => call.method === "PATCH").map((call) => call.body);
+    expect(patches()).toEqual([{ avatar: { seed: "Ash", colour: "lilac", kind: "robot" } }]);
+    expect(robot.className).toBe("chip sky press");
+    expect(robot.getAttribute("aria-checked")).toBe("true");
+    expect(person.getAttribute("aria-checked")).toBe("false");
+    expect(face()).toBe(drawn({ seed: "Ash", colour: "lilac", kind: "robot" }));
+    expect(face()).not.toBe(drawn(ash.avatar));
+
+    // The dice rolls a new robot; a colour keeps the robot too.
+    fireEvent.click(you.getByRole("button", { name: "New face" }));
+    await waitFor(() => expect(useDesk.getState().state?.me?.avatar.seed).not.toBe("Ash"));
+    const rolled = useDesk.getState().state?.me?.avatar as Avatar;
+    expect(calls.at(-1)?.body).toEqual({ avatar: rolled });
+    expect(rolled).toEqual({ seed: expect.any(String), colour: "lilac", kind: "robot" });
+    expect(face()).toBe(drawn(rolled));
+    fireEvent.click(you.getByRole("radio", { name: "mint" }));
+    await waitFor(() => expect(useDesk.getState().state?.me?.avatar.colour).toBe("mint"));
+    expect(calls.at(-1)?.body).toEqual({ avatar: { ...rolled, colour: "mint" } });
+    expect(robot.getAttribute("aria-checked")).toBe("true");
+
+    // Back to a person, the new seed and the colour kept.
+    fireEvent.click(person);
+    await waitFor(() => expect(useDesk.getState().state?.me?.avatar.kind).toBe("person"));
+    expect(calls.at(-1)?.body).toEqual({ avatar: { ...rolled, colour: "mint", kind: "person" } });
+    expect(person.getAttribute("aria-checked")).toBe("true");
+    expect(patches()).toHaveLength(4);
   });
 
   it("You: a name that is taken is said, and an empty one goes back", async () => {

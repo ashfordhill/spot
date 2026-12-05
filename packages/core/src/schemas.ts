@@ -16,7 +16,15 @@ export const Colour = z.enum(["lilac", "yellow", "pink", "peach", "aqua", "mint"
 export type Colour = z.infer<typeof Colour>;
 export const colours: readonly Colour[] = Colour.options;
 
-export const Avatar = z.object({ seed: z.string().min(1).max(200), colour: Colour });
+/** What a face is (unit S38): a person, or a robot ninja. A face without a kind is a person. */
+export const AvatarKind = z.enum(["person", "robot"]);
+export type AvatarKind = z.infer<typeof AvatarKind>;
+
+export const Avatar = z.object({
+  seed: z.string().min(1).max(200),
+  colour: Colour,
+  kind: AvatarKind.optional(),
+});
 export type Avatar = z.infer<typeof Avatar>;
 
 /** 1..24 characters once trimmed. Unique on a hub without regard to case. */
@@ -712,12 +720,15 @@ export type ExtensionPatchBody = z.infer<typeof ExtensionPatchBody>;
 /**
  * One kind of artifact this desk has, in `GET /api/artifact-kinds` (unit S27). `id`: Spot's own
  * have no prefix, an extension's are `<extension>:<name>`. `icon`: the address of an SVG, or null.
- * `ask`: what is handed back; `hint`: the field's dim words. `from`: the extension's id, or "spot".
+ * `hue` (unit S38): its colour as a hue alone, 0 to 360, or null; the screens set the lightness and
+ * the strength, one for every kind in a theme. `ask`: what is handed back; `hint`: the field's dim
+ * words. `from`: the extension's id, or "spot".
  */
 export const ArtifactKindInfo = z.object({
   id: ProofKind,
   label: z.string(),
   icon: z.string().nullable(),
+  hue: z.number().min(0).max(360).nullable().optional(),
   ask: ArtifactAsk,
   hint: z.string(),
   from: z.string(),

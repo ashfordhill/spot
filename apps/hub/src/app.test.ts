@@ -168,6 +168,49 @@ describe("join", () => {
     const people = (await call(bob, "GET", "/people")).json<Person[]>();
     expect(people.map((p) => p.name)).toEqual(["bobbobber", "Keymaster99"]);
   });
+
+  it("keeps a face's kind, a robot ninja or a person, and refuses any other (unit S38)", async () => {
+    const ash = await joinHub("Ash");
+    // A face drawn for the name has no kind: it is a person.
+    expect(ash.person.avatar).toEqual(defaultAvatar("Ash"));
+    expect(ash.person.avatar.kind).toBeUndefined();
+    const robot = { seed: "Ash", colour: "yellow", kind: "robot" };
+    const res = await call(ash, "PATCH", "/me", { avatar: robot });
+    expect(res.statusCode).toBe(200);
+    expect(res.json<Person>().avatar).toEqual(robot);
+    const people = (await call(ash, "GET", "/people")).json<Person[]>();
+    expect(people.find((p) => p.id === ash.person.id)?.avatar).toEqual(robot);
+    // Kept in the hub's store: a hub started again on the same home still has it.
+    await hub.close();
+    hub = await buildHub({ home, invite: INVITE });
+    expect((await call(ash, "GET", "/me")).json<Person>().avatar).toEqual(robot);
+    // Back to a person; a kind that is neither is refused, and the face stays as it was.
+    const person = { ...robot, kind: "person" };
+    expect((await call(ash, "PATCH", "/me", { avatar: person })).json<Person>().avatar).toEqual(
+      person,
+    );
+    expectError(await call(ash, "PATCH", "/me", { avatar: { ...robot, kind: "ninja" } }), 400);
+    expect((await call(ash, "GET", "/me")).json<Person>().avatar).toEqual(person);
+    // A person may join as a robot.
+    const joined = await hub.inject({
+      method: "POST",
+      url: "/join",
+      payload: {
+        invite: INVITE,
+        name: "Bob",
+        avatar: { seed: "b", colour: "lilac", kind: "robot" },
+      },
+    });
+    expect(joined.json<JoinResult>().person.avatar.kind).toBe("robot");
+    expectError(
+      await hub.inject({
+        method: "POST",
+        url: "/join",
+        payload: { invite: INVITE, name: "Mo", avatar: { seed: "m", colour: "mint", kind: "" } },
+      }),
+      400,
+    );
+  });
 });
 
 describe("tokens", () => {
