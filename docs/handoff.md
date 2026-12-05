@@ -3084,3 +3084,86 @@ the row stayed). The mock's screens 57 and 66 in Chromium in both themes. Pictur
 after the desk's 15 s may still make the move after the slip said it did not (follow-up 135; true
 of every move). "Done" on a GitHub comment (S28) is the owner's question (follow-up 131).
 
+
+## 2026-12-05 · S28: the GitHub extension: connecting an account, choosing repositories, and the feed of comments, read inside Spot
+
+**What changed.** GitHub (`extensions/github`, now 0.2.0) has a page, so an item in the menu under
+the line, with a count of its new items. It uses only what `docs/extensions.md` gives; nothing in
+`apps/` or `packages/` names GitHub.
+
+- **In the desk** (the extension's main): `github.js` makes every call to GitHub, given the `fetch`
+  it uses (the GraphQL API, the device sign-in, the pictures GitHub draws; github.com and its
+  hosts alone); `feed.js` holds the feed's rules (the three groups, what is new, Done, a resolved
+  thread leaving, bots, the repositories); `feed-service.js` connects, looks every 60 s, on opening
+  and on Refresh, waits out GitHub's limit and tells the page (`github:state`, `github:feed`) and
+  the menu (`spot.badge`); `store.js` keeps its data folder: the token in `token`, mode 0600 (and
+  in no log line, event, route's answer or the hub), the account, the settings, the feed, the
+  marks; `made-up.js` with `made-up/` is the made-up GitHub (a stand-in `fetch` and `gh`).
+  `main.js` adds 14 routes for the page.
+- **The page** (`view/`): "Connect GitHub" and its three ways (the GitHub CLI's sign-in, "Sign in
+  with GitHub" once a client ID is set, a pasted token; "Advanced" holds "Client ID"); the head
+  with the picture, the login, Refresh, the gear and a quiet "Disconnect"; the settings; the feed in
+  two columns with its three folding groups and "Review requests"; a conversation read in place.
+  `view/safe.js` rebuilds a comment's HTML from an allow-list; `index.html` has its own
+  Content-Security-Policy. Its README says how to connect and how to set up the OAuth app.
+- **Spot itself, for every extension:** an extension's count in the menu was hard to read; it is
+  now made of the menu's own colours (`apps/web/src/theme/app.css`), 4.5:1 or more in both themes,
+  with a test in `theme.test.ts`; the mock has the same rule. The handbook now says a route may
+  return a `Buffer` (the desk always sent it as its bytes; now a test says so).
+- **Design and docs.** The mock's screens 67 to 70 (Connect GitHub, the feed, an open review
+  thread, the settings), both themes. `docs/extensions.md` (the count's colours, a Buffer, a
+  secret in the data folder, GitHub's files, routes, events and limits), `extensions/github/README.md`,
+  `docs/guide.md`, `docs/plan/design.md` (sections 8 and 9, and a section 12 entry with the
+  owner's words), `docs/follow-ups.md` (136 to 141).
+
+**Commits.** 726dcc7 (the desk side and its tests, the handbook), 78a570e (the page, its README,
+the mouse tests), 0a0221c (the count mended for every extension), aff3326 (the mock and the docs),
+d61748e (tests for a route's Buffer, GitHub's picture route and token route), and this one (the
+visual record and this entry).
+
+**How it was checked.** `pnpm check` (lint, types, 1327 unit tests; new: `github.test.js` (only
+github.com is asked, the searches, paging, GitHub's limit, a refused token, the device sign-in,
+pictures from GitHub's hosts alone), `feed.test.js` (the groups and their order, a mention before a
+reply before what I opened, my own comments make no item, new and Done, a new comment brings an
+item back, resolved leaves, bots, repositories, 50 a group), `feed-service.test.js` (connecting
+each way, the token file 0600 and in no answer, event or log line, Disconnect, a refused token
+back to Connect with its reason, every minute and from the last look, GitHub's limit and GitHub
+away, the repositories and bots, seen and Done, the made-up GitHub giving way to a real account), `safe.test.js` (a hostile
+body in jsdom runs nothing), more in `main.test.js` and the desk's `extensions.test.ts` and
+`install.test.ts`). `pnpm test:e2e` (70 passed; new `github.spec.ts`, 7 tests: Connect GitHub, a
+wrong token refused in GitHub's words, Advanced's client ID and the device code; connected by the
+CLI, two columns, the count 10 and In's untouched; a fold kept over a reload; a review thread read;
+Done; Only these with one repository; a hostile body in the browser). `pnpm --filter @spot/web
+build`. By mouse in my demo (`pnpm demo --fake --ports 4530,4531,4532 --home /tmp/spot-s28`):
+every screen in both themes at 1440x900, 1100x700 and 420x800. The mock's new screens in Chromium
+in both themes. Pictures in `.docs/VISUAL_IMPROVEMENTS.md` under 2026-12-05. Once against the real
+GitHub with this machine's `gh` sign-in, reads only, from a desk of my own under /tmp (deleted
+after): it worked.
+
+**What I decided** (the brief left these open):
+- `SPOT_FAKE_AGENT=1` makes the extension ask nobody: its only GitHub is the made-up one (the
+  mouse tests). `SPOT_SEED=1` (the demo) starts connected to the made-up one; "Connect a real
+  account" leads to the real ways.
+- The feed asks each search for the heads alone (id, when updated), then only what changed, by id,
+  ten at a time.
+- A conversation is one review thread, or the comments on one pull request or issue (a review's
+  own words and the opening text count among them). An open one shows its new comments with up to
+  three earlier ones before them, dimmer.
+- A thread resolved on GitHub leaves the feed, and comes back marked "resolved" if someone writes
+  in it after; Done is kept by the desk and lifted by a new comment.
+- The count is the new items in the three groups; review requests are not counted.
+- Which groups are folded is the page's own (`localStorage`, `spot.github.folded`).
+- Changing the repositories looks again from the start; connecting another account, and
+  Disconnect, forget the feed, the marks and the chosen repositories.
+- Pictures (faces, images in comments) come through the extension's own route, fetched by the
+  desk from GitHub's hosts alone, so the page needs nothing from elsewhere.
+- The menu icon's fill is a light grey, to read on the menu in both themes.
+
+**No new dependency.** `safe.test.js` borrows the web app's jsdom (`createRequire`), since the
+extension has no packages of its own.
+
+**For the next person.** S29 (reply, resolve, @ to ping) goes at the foot of an open conversation,
+left empty for it; `viewerCanReply` and `viewerCanResolve` are asked for and kept in `feed.json`.
+Nothing in the extension writes to GitHub yet. "Done" has no list to restore from (follow-up 136).
+Whether `commenter:@me` finds a pull request where I wrote only in a review thread could not be
+seen (137). "Sign in with GitHub" needs an OAuth app of the owner's (139).

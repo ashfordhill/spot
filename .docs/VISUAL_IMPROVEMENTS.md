@@ -719,3 +719,15 @@ Sent with a passed task: Priya's face and the forward arrow, still in Waiting.
 ![Dark, 420 wide: In, its bin open](visual/2026-12-05-s36-in-bin-420.png)
 
 ![Light: Out, the bin open](visual/2026-12-05-s36-out-bin-light.png)
+
+![Dark: GitHub, "Connect GitHub"](visual/2026-12-05-s28-connect.png)
+
+![Dark: GitHub, the feed](visual/2026-12-05-s28-feed.png)
+
+![Light: GitHub, the feed](visual/2026-12-05-s28-feed-light.png)
+
+![Dark: GitHub, a review thread open](visual/2026-12-05-s28-thread.png)
+
+![Dark: GitHub, the settings, two repositories ticked](visual/2026-12-05-s28-settings.png)
+
+![Dark, 420 wide: GitHub, the feed](visual/2026-12-05-s28-feed-420.png)
