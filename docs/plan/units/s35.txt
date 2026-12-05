@@ -218,7 +218,8 @@ and unit tests, so that it can be tuned without touching the hub or the screen.
   title: who, which measure, the number. This is the mock's form B1, the one the owner saw and
   kept; its other forms (B2 to B6, and B0) are not built. Keep a cell one small component.
 - The boxes share the page's width by their number of columns (three, two, two) and are as
-  tall as each other. Where they do not fit side by side they go one under the other, each the
+  tall as each other. A column's name stays on one line, so that the rows of the three boxes
+  are level with each other. Where they do not fit side by side they go one under the other, each the
   full width; a box never moves sideways and has no scrollbar.
 
 5.3 "Your most used words": a cloud in the shape of an oval, in a box across the page.
