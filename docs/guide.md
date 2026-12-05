@@ -8,7 +8,8 @@ shared mailbox the desks talk through. This page is all a new person needs: try 
 a team, join it, choose an agent, install an extension. The reference after that says the rest.
 
 Spot needs Node 24 and pnpm 12.16.1, and for real work a coding agent you already use (Claude
-Code or Codex) signed in on your machine. On the owner's machine:
+Code or Codex) signed in on your machine. To only try it, Docker is enough: see "The demo, with
+Docker" below. On the owner's machine:
 
 ```sh
 export PATH=/home/ash/.nvm/versions/node/v24.21.0/bin:$PATH
@@ -98,6 +99,7 @@ Spot of your own, choose "Demo agent" on the agent chip of its box (it comes las
 | `--fake` | off | The scripted agent as each desk's agent (`SPOT_FAKE_AGENT=1`, and each desk's agent setting); the GitHub extension reads a pull request's state from a file (below). |
 | `--ports <hub>,<desk>,<desk>` | `4500,4510,4511` | The three ports. |
 | `--home <folder>` | `.spot-dev` | The folder holding `hub/`, `ash/`, `bob/` and `work/`. |
+| `--no-build` | off | Start on the screens already built in `apps/web/dist`, without building them (the Docker image builds them once; unit S41). |
 
 Without `--fake`, a desk left on the scripted agent by an earlier `--fake --keep` goes back to
 Claude Code.
@@ -110,6 +112,62 @@ with nothing). A slow scripted agent keeps the running runs running:
 SPOT_FAKE_DELAY=1000 pnpm demo --fake --empty --home /tmp/spot-look
 node tools/seed-demo.mjs --home /tmp/spot-look    # in a second terminal
 ```
+
+### The demo, with Docker
+
+The same demo as `pnpm demo --fake`, in one image (unit S41): nothing to clone or install but
+Docker; no Node, no key, no account.
+
+```sh
+docker pull ghcr.io/ashfordhill/spot:latest
+docker run --rm -p 127.0.0.1:4510:4510 -p 127.0.0.1:4511:4511 ghcr.io/ashfordhill/spot:latest
+```
+
+While it starts it says what it is doing, one line a step (about a minute: the examples are made
+at each start), then:
+
+```
+Spot's demo is ready. Open each desk in a window of its own:
+  Ash  http://localhost:4510
+  Bob  http://localhost:4511
+```
+
+Open <http://localhost:4510> as Ash and <http://localhost:4511> as Bob, in two windows side by side.
+
+It is the hub and the two desks of `pnpm demo --fake`, filled with the same examples: the made-up
+shop, its people and their work. Each desk's agent is the Demo agent, so a Spot you run there is
+run by it, and GitHub's page shows the made-up GitHub. Nothing leaves your machine: the image holds
+no agent, key, token or sign-in, and nothing in it reads or writes the real GitHub. Each start is a
+fresh demo, with times of today; nothing is kept when it stops.
+
+- **Stopping it.** Ctrl-C in its terminal, or `docker stop` with its name or id (`docker ps`
+  shows them) from another. It stops within a few seconds.
+- **Another port.** Publish each desk on a port of your own, `-p 127.0.0.1:8080:4510 -p
+  127.0.0.1:8081:4511`, and open <http://localhost:8080> and <http://localhost:8081>. Inside the
+  container they stay 4510 and 4511 (it prints those); the screens work on any port.
+- **Your time zone.** The examples' times are in working hours of the container's clock, UTC. Add
+  `-e TZ=Europe/Berlin` (your zone) to the `docker run` to have them in yours.
+- **Your machine only.** Every command here publishes on `127.0.0.1`, because a desk can run agents
+  with your rights and must not be reachable from the network. The hub's port is not published at
+  all: the desks reach it inside the container.
+
+To build the image from a clone instead, at the top of the repository:
+
+```sh
+docker build -t spot-demo .
+docker run --rm -p 127.0.0.1:4510:4510 -p 127.0.0.1:4511:4511 spot-demo
+tools/docker-smoke.sh spot-demo    # the image's checks, the same as before it is published
+```
+
+How it is made: the `Dockerfile` builds the screens once and holds the workspace's sources, the
+extensions and `tools/`. Its entry, `tools/docker-entry.mjs`, runs `tools/demo.mjs --fake
+--no-build` as the user `node` under tini, the homes in `/home/node/demo` (the demo's own output in
+`/home/node/demo.log`). The desks still listen on 127.0.0.1 inside; once the examples are in,
+`tools/docker-forward.mjs` listens on the container's own address at 4510 and 4511 and passes each
+connection on to them, and the image is healthy when both answer that way
+(`tools/docker-health.mjs`). `.github/workflows/docker.yml` publishes it on a push to `main`, for
+amd64 and arm64, as `ghcr.io/<owner>/<repository>`: tagged with the commit, checked by
+`tools/docker-smoke.sh`, and only then `latest`.
 
 ### The screens
 

@@ -61,7 +61,8 @@ comes from @fontsource-variable/space-grotesk and @fontsource-variable/jetbrains
 (S16b), and since unit S38 (the owner's F4) the content's type in both themes from
 @fontsource-variable/figtree 5.3.0, which replaced @fontsource/ibm-plex-sans; the light theme's
 headings use the system sans and both themes' code the monospace stacks. The database is
-Node's built-in `node:sqlite` (`DatabaseSync`): no database package, no Docker.
+Node's built-in `node:sqlite` (`DatabaseSync`): no database package, and nothing needs Docker
+(the demo also comes as an image, section 10).
 
 Tooling is copied in shape from `/home/ash/github/munkee` (read-only reference):
 `tooling/biome.config.json`, `tooling/tsconfig.base.json`, `tooling/vitest.config.ts`, and the root
@@ -1784,6 +1785,19 @@ Extensions run with the person's own rights, like an editor's extension: there i
   Friday before or the Monday after.
   A test (`apps/desk/src/examples.test.ts`) makes the examples on the test ports and checks them
   against the rules with the app's own placement functions, and the history's numbers and words.
+- The demo as a Docker image (S41; the guide's "The demo, with Docker"): the `Dockerfile` at the
+  root, Node 24.21.0 on Debian's slim image, the screens built once on the builder's own platform,
+  the hub's and the desks' dependencies without dev ones, tini, the user `node`. Its entry
+  (`tools/docker-entry.mjs`) runs `tools/demo.mjs --fake --no-build` (`--no-build`: the screens as
+  built) with the homes in `/home/node/demo`, fresh each start, and says one line a step; once the
+  examples are in, `tools/docker-forward.mjs` listens on the container's own address at 4510 and
+  4511 and passes each connection to 127.0.0.1, where the desks still listen (the hub's 4500 is not
+  forwarded), and it prints the two addresses. `docker run --rm -p 127.0.0.1:4510:4510 -p
+  127.0.0.1:4511:4511 <image>`; any host port works; Ctrl-C and `docker stop` stop it in about a
+  second; it is healthy when both desks answer through the forwarder (`tools/docker-health.mjs`).
+  `.github/workflows/docker.yml` publishes it as `ghcr.io/<owner>/<repository>` on a push to main
+  (not one of Markdown or `.docs/` alone) and by hand, for amd64 and arm64: tagged with the commit,
+  started from that digest and checked by `tools/docker-smoke.sh`, then `latest`.
 - Tests (`pnpm test:e2e`) start a hub and two desks of their own (not the demo) on ports 4501,
   4512 and 4513 with temporary homes and the scripted agent; the hub in seed mode (S35), the desks
   not.
@@ -2927,3 +2941,32 @@ S38 builds the look; S39 the menu (M2), the Create page, In's "Review" column an
   ninja"); the dice draws one of the kind chosen; the hub keeps it; the demo's Ash is one.
 - Contrast: a test reads the tokens and checks every band's words and count (4.5:1), a section's
   head (4.5:1 for words, 3:1 for its chevron) and a kind's icon on its square (3:1), in both themes.
+
+### The demo as a Docker image, 2026-12-05 (unit S41)
+
+The owner (their words):
+
+> "Ummm I need you to make these demos runnable via Docker image and that might mean pushing
+> stuff up to my repo so it can get published similar to other Docker images. So yeah. And
+> basically in my README in the Demo Usage section I want a snippet of like docker pull image.
+> and then to run 1 line as 'Ash' and another as 'Bob' or something so they can use it locally.
+> MAke sense? So add that to more work; actually that could be executed in parallel to be
+> honest"
+
+What was done (section 10 and the guide's "The demo, with Docker" say the whole of it):
+
+- One image: `docker pull` and one `docker run` start the hub and Ash's and Bob's desks with the
+  examples; Ash at localhost:4510, Bob at localhost:4511, in two windows.
+- One command and two addresses, not a line each for Ash and Bob: the examples are made by driving
+  both desks at once on one hub, and two containers would need a network made first.
+- It runs what `pnpm demo --fake` runs, `tools/demo.mjs` (given `--no-build`): the Demo agent, the
+  made-up GitHub; no agent, key, token or sign-in in it; nothing leaves the machine.
+- The desks still bind 127.0.0.1: a small forwarder passes the two published ports on; the hub's
+  is not published; every command the docs give publishes on the host's loopback.
+- Not root, under tini; Ctrl-C and `docker stop` stop it in about a second; each start is fresh; a
+  health check through the forwarder.
+- `tools/docker-smoke.sh <image> [<port> <port>]`: the image's checks, the same here and in the
+  workflow.
+- `.github/workflows/docker.yml`: published to ghcr.io as the owner's other images are; it has not
+  run yet (the repository has no remote).
+- The snippet for the README's "Demo Usage" is at the head of S41's handoff entry.

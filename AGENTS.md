@@ -8,6 +8,9 @@ copying and pasting that follows.
 What it is and how it is built is in [docs/plan/design.md](docs/plan/design.md). The look is in
 [design/](design/): `tokens.css`, the rail icons and `mockup.html` (open it in a browser). What was
 done is in [docs/handoff.md](docs/handoff.md). How to run it is in [docs/guide.md](docs/guide.md).
+The demo also runs as one Docker image: the `Dockerfile` at the root, checked by
+`tools/docker-smoke.sh` and published by `.github/workflows/docker.yml` (the guide's "The demo,
+with Docker").
 
 ## Rules
 
@@ -47,6 +50,8 @@ done is in [docs/handoff.md](docs/handoff.md). How to run it is in [docs/guide.m
 2. `pnpm test:e2e` once the web app exists.
 3. `pnpm --filter @spot/web build` once the web app exists.
 4. For anything visible: look at the running app in a browser and try the change by mouse.
+5. When the demo, its tools or the `Dockerfile` change: `docker build -t spot-demo .`, then
+   `tools/docker-smoke.sh spot-demo`. Name every image and container of Spot's `spot-demo…`.
 
 Unit tests and e2e tests need no network, no Docker and no real agent: they use the scripted
 agent. Tests never touch `~/.spot` or `~/.spot-hub`: they set `SPOT_HOME` and `SPOT_HUB_HOME` to
@@ -61,7 +66,8 @@ temporary folders.
   cannot be done sensibly without it; say why in the handoff entry.
 - The UI uses plain CSS with the tokens. No component library, no CSS framework.
 - Every action works by mouse alone. The cursor stays an arrow over things that can be pressed.
-- The desk binds to `127.0.0.1` only. Never put keys or tokens in the repository.
+- The desk binds to `127.0.0.1` only, in the demo's image too, where a forwarder passes the two
+  published ports on to it. Never put keys or tokens in the repository.
 - The desk's HTTP API is the extension API: the web app uses nothing an extension could not use.
   When the API changes, [docs/extensions.md](docs/extensions.md) changes with it.
 - What one person sends another is "a Spot" in every word a person reads, never "task"; names in
@@ -78,3 +84,4 @@ temporary folders.
 | Demo: second desk | 4511 |
 | Tests: hub, desks | 4501, 4512, 4513 |
 | An agent's own demo | 4530, 4531, 4532 |
+| The demo's image: Ash's and Bob's desks, published on the host's 127.0.0.1 (its hub's 4500 is not published) | 4510, 4511 |

@@ -803,3 +803,7 @@ Sent with a passed task: Priya's face and the forward arrow, still in Waiting.
 ![Dark: Prompt metrics](visual/2026-12-05-s38-metrics.png)
 
 ![](visual/2026-12-05-owner-forwarded-from-via.png)
+
+![Dark: Ash's In, served from the demo's Docker image](visual/2026-12-05-s41-ash-in.png)
+
+![Dark: Bob's In, with the Spot Ash sent, from the demo's Docker image](visual/2026-12-05-s41-bob-in.png)
