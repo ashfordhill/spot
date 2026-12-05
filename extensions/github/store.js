@@ -9,7 +9,8 @@ import { join } from "node:path";
  *                 settings (which repositories, bots, a client ID) and what went wrong last
  *   feed.json     what GitHub last said (the pull requests and issues, the review requests) and
  *                 when it last looked, so the page fills at once
- *   marks.json    what the person did with each item: seen, done; a thread found resolved
+ *   marks.json    what the person did with each item: seen, done (and since S37 when Done was
+ *                 pressed, `doneAt`); a thread found resolved
  *
  * A token from the GitHub CLI is never written: it is asked of `gh` each time.
  */

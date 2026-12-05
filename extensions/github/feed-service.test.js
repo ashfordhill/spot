@@ -62,10 +62,13 @@ function clock() {
  * `device` answers the sign-in's token address in turn.
  */
 function gitHubWorld(madeUpAnchor = NOW - 60_000) {
-  const inner = madeUpFetch(madeUpAnchor, { now: () => NOW });
+  const incoming = [];
+  const inner = madeUpFetch(madeUpAnchor, { now: () => NOW, incoming: () => incoming });
   const world = {
     /** The made-up GitHub behind it: what it was sent to write is `made.sent` (S29). */
     made: inner,
+    /** Comments by others, written in when GitHub is next asked (S37). */
+    incoming,
     /** While set, a Details question waits for it (S29: a look that began before a write). */
     hold: null,
     mode: "ok",
@@ -179,7 +182,7 @@ describe("connecting", () => {
     expect(readFileSync(join(home, "token"), "utf8")).toBe(MADE_UP_TOKEN);
     expect(readFileSync(join(home, "github.json"), "utf8")).not.toContain(MADE_UP_TOKEN);
     await service.settled();
-    expect(counts(service.feed())).toEqual([4, 3, 3]);
+    expect(counts(service.feed())).toEqual([6, 3]);
     service.stop();
   });
 
@@ -418,7 +421,7 @@ describe("looking", () => {
     await service.look();
     const feed = service.feed();
     expect(feed.trouble.kind).toBe("away");
-    expect(counts(feed)).toEqual([4, 3, 3]);
+    expect(counts(feed)).toEqual([6, 3]);
     world.mode = "ok";
     await service.look();
     expect(service.feed().trouble).toBeNull();
@@ -435,10 +438,10 @@ describe("looking", () => {
     const again = setUp({ home: first.home, world });
     again.service.start();
     const feed = again.service.feed();
-    expect(counts(feed)).toEqual([4, 3, 3]);
+    expect(counts(feed)).toEqual([6, 3]);
     expect(feed.requests).toHaveLength(2);
     expect(feed.lookedAt).not.toBeNull();
-    expect(again.told.badges).toEqual([10]);
+    expect(again.told.badges).toEqual([9]);
     again.service.stop();
   });
 
@@ -459,9 +462,10 @@ describe("looking", () => {
 
     service.saveSettings({ repos: "all" });
     await service.settled();
-    expect(counts(service.feed())).toEqual([4, 3, 3]);
+    expect(counts(service.feed())).toEqual([6, 3]);
     service.saveSettings({ bots: true });
-    expect(counts(service.feed())).toEqual([5, 3, 3]);
+    // The made-up bot names the pull request's author: a mention, once bots are shown.
+    expect(counts(service.feed())).toEqual([6, 4]);
 
     for (const bad of [{ repos: "some" }, { repos: [1] }, { bots: "yes" }]) {
       expect(
@@ -474,19 +478,87 @@ describe("looking", () => {
     const { service, told } = setUp();
     await service.connect("token", MADE_UP_TOKEN);
     await service.settled();
-    expect(service.feed().count).toBe(10);
+    expect(service.feed().count).toBe(9);
+    expect(service.feed().bin).toEqual([]);
     const [one, two] = items(service.feed());
     service.mark(one.id, "seen");
-    expect(service.feed().count).toBe(9);
+    expect(service.feed().count).toBe(8);
     expect(items(service.feed()).find((item) => item.id === one.id).new).toBe(false);
     service.mark(two.id, "done");
     expect(items(service.feed()).map((item) => item.id)).not.toContain(two.id);
-    expect(service.feed().count).toBe(8);
-    expect(told.badges.at(-1)).toBe(8);
+    expect(service.feed().count).toBe(7);
+    expect(told.badges.at(-1)).toBe(7);
     expect(told.events.at(-1)[0]).toBe("feed");
+    // S37: it is in the bin, with when Done was pressed; the feed's route and event carry it.
+    expect(service.feed().bin.map((line) => [line.id, line.title, line.doneAt])).toEqual([
+      [two.id, two.title, new Date(NOW).toISOString()],
+    ]);
+    expect(told.events.at(-1)[1].bin.map((line) => line.id)).toEqual([two.id]);
     expect(
       (await refusalOf(Promise.resolve().then(() => service.mark("nothing", "done")))).statusCode,
     ).toBe(404);
+  });
+});
+
+describe("the bin (S37)", () => {
+  it("gives a done conversation back to the feed, new, when someone writes in it again; nothing else does", async () => {
+    const { service, world } = setUp();
+    await service.connect("token", MADE_UP_TOKEN);
+    await service.settled();
+    const thread = items(service.feed()).find((item) => item.id === "PR_shopweb_41_thread_1");
+    service.mark(thread.id, "seen");
+    service.mark(thread.id, "done");
+    expect(service.feed().bin.map((line) => line.id)).toEqual([thread.id]);
+    // Looking again, with nothing new, changes nothing.
+    await service.look();
+    expect(service.feed().bin.map((line) => line.id)).toEqual([thread.id]);
+    // Priya writes in it.
+    world.incoming.push({ by: "priya", on: thread.id, html: "<p>One more thing.</p>" });
+    await service.look();
+    const feed = service.feed();
+    expect(feed.bin).toEqual([]);
+    const back = items(feed).find((item) => item.id === thread.id);
+    expect(back).toMatchObject({ new: true, group: "replies" });
+    expect(back.comments.at(-1).author.login).toBe("priya");
+    // Nothing was written to GitHub for any of it.
+    expect(world.made.sent).toEqual([]);
+  });
+
+  it("does not hold a thread resolved on GitHub, by Resolve or by someone else", async () => {
+    const { service } = setUp();
+    await service.connect("token", MADE_UP_TOKEN);
+    await service.settled();
+    await service.resolve("PR_shopweb_39_thread_1");
+    await service.settled();
+    const feed = service.feed();
+    expect(items(feed).map((item) => item.id)).not.toContain("PR_shopweb_39_thread_1");
+    expect(feed.bin).toEqual([]);
+  });
+});
+
+describe("what I opened (S37)", () => {
+  it("is asked for and kept, but a conversation whose only claim is that I opened it is shown nowhere", async () => {
+    const { service, world, home } = setUp();
+    await service.connect("token", MADE_UP_TOKEN);
+    await service.settled();
+    // The search by author stays: a reply in a review thread on my own pull request needs it.
+    const asked = world.asked
+      .filter((one) => one.body.includes("query Heads"))
+      .map((one) => JSON.parse(one.body).variables.q);
+    expect(asked.some((q) => q.startsWith("author:@me "))).toBe(true);
+    // Bob's comment on Ash's shop-web#41 answers nothing of Ash's and names nobody.
+    const kept = JSON.parse(readFileSync(join(home, "feed.json"), "utf8"));
+    expect(Object.keys(kept.nodes)).toContain("PR_shopweb_41");
+    const feed = service.feed();
+    expect(items(feed).map((item) => item.id)).not.toContain("talk:PR_shopweb_41");
+    expect(feed.bin.map((line) => line.id)).not.toContain("talk:PR_shopweb_41");
+    expect(feed.count).toBe(items(feed).filter((item) => item.new).length);
+    // Its review thread, where Ash asked first, is a reply.
+    expect(feed.groups[0].items.map((item) => item.id)).toContain("PR_shopweb_41_thread_1");
+    const done = await refusalOf(
+      Promise.resolve().then(() => service.mark("talk:PR_shopweb_41", "done")),
+    );
+    expect(done.statusCode).toBe(404);
   });
 });
 
@@ -505,7 +577,7 @@ describe("the demo", () => {
     service.start();
     await service.settled();
     expect(service.stateView()).toMatchObject({ connected: true, how: "made-up", demo: true });
-    expect(counts(service.feed())).toEqual([4, 3, 3]);
+    expect(counts(service.feed())).toEqual([6, 3]);
     // The made-up GitHub is not the world the ways use.
     expect(world.asked).toEqual([]);
 

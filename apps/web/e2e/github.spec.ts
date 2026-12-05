@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, type FrameLocator, type Locator, type Page, test } from "@playwright/test";
 import { ASH } from "./desks.ts";
@@ -10,6 +10,10 @@ import { install, menuLink, open } from "./helpers.ts";
  * CLI is signed in as "ash". Not connected at first: "Connect GitHub" and its ways; connected by
  * the CLI's sign-in, the feed in two columns; a group folded stays folded; a review thread read
  * in place; Done; the settings' "Only these". It disconnects at the end; GitHub stays installed.
+ *
+ * Unit S37: two groups, no "On what I opened" (Bob's comment on Ash's shop-web#41 is shown
+ * nowhere); Done moves a conversation to the bin, read in its box, which gives nothing back; a new
+ * comment by someone else (the made-up GitHub's `made-up-incoming.json`) takes it out again.
  *
  * Unit S29: a reply in a review thread, a comment on an issue, a thread resolved, Priya mentioned
  * by mouse alone, the locked conversation. What the page sent is read from the made-up GitHub's
@@ -31,16 +35,18 @@ type Sent = {
   variables: Record<string, unknown>;
   refused: string | null;
 };
+/** A file in Ash's GitHub data folder. */
+const dataFile = (name: string) =>
+  join(process.env.SPOT_E2E_BASE ?? "", "spot", "ash", "extension-data", "github", name);
+
 function sent(): Sent[] {
-  const file = join(
-    process.env.SPOT_E2E_BASE ?? "",
-    "spot",
-    "ash",
-    "extension-data",
-    "github",
-    "made-up-sent.json",
-  );
+  const file = dataFile("made-up-sent.json");
   return existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as Sent[]) : [];
+}
+
+/** Someone else writes on the made-up GitHub (S37): it is there when GitHub is next asked. */
+function someoneWrites(comments: { by: string; on: string; html: string }[]) {
+  writeFileSync(dataFile("made-up-incoming.json"), JSON.stringify(comments));
 }
 
 /** An item of the feed, opened (pressing its title opens it, and pressing again closes it). */
@@ -71,6 +77,7 @@ test.beforeAll(async ({ browser }) => {
 test.afterAll(async () => {
   await post("settings", { repos: "all", bots: false }, "PATCH");
   await post("disconnect");
+  rmSync(dataFile("made-up-incoming.json"), { force: true });
   await ash.context().close();
 });
 
@@ -125,11 +132,21 @@ test("connected by the CLI's sign-in: the feed in two columns, its count in the 
 
   const comments = column(ash, "Comments");
   const requests = column(ash, "Review requests");
+  // Two groups (S37): no "On what I opened".
   await expect(comments.locator(".group-head")).toHaveText([
-    /On what I opened\s*4/,
-    /Replies to my comments\s*3/,
+    /Replies to my comments\s*6/,
     /Mentions of me\s*3/,
   ]);
+  await expect(comments).not.toContainText("On what I opened");
+  // Bob's comment on Ash's own pull request answers nothing of Ash's and names nobody: not shown.
+  await expect(comments.locator('article[data-id="talk:PR_shopweb_41"]')).toHaveCount(0);
+  // The bin is in the head, before Refresh, empty.
+  const bin = page.getByRole("button", { name: "The bin: nothing done" });
+  await expect(bin).toBeVisible();
+  await expect(bin.locator(".count")).toBeHidden();
+  const refresh = page.getByRole("button", { name: /^Refresh/ });
+  const [binBox, refreshBox] = [await bin.boundingBox(), await refresh.boundingBox()];
+  expect(binBox?.x ?? 0).toBeLessThan(refreshBox?.x ?? 0);
   await expect(requests.getByRole("article")).toHaveCount(2);
   await expect(requests.getByRole("article").first()).toContainText(
     "Round tax per line, not per invoice",
@@ -141,7 +158,7 @@ test("connected by the CLI's sign-in: the feed in two columns, its count in the 
   expect(right?.x ?? 0).toBeGreaterThan((left?.x ?? 0) + (left?.width ?? 0) - 1);
 
   const count = menuLink(ash, "GitHub").locator(".count");
-  await expect(count).toHaveText("10");
+  await expect(count).toHaveText("9");
   await expect(count).toHaveClass(/\bquiet\b/);
   // In's count is In's own: the feed does not touch it.
   expect(await inCount.allTextContents()).toEqual(inBefore);
@@ -160,10 +177,10 @@ test("a group folded stays folded after the page is loaded again", async () => {
     name: /Replies to my comments/,
   });
   await expect(again).toHaveAttribute("aria-expanded", "false");
-  await expect(column(ash, "Comments").getByRole("article")).toHaveCount(7);
+  await expect(column(ash, "Comments").getByRole("article")).toHaveCount(3);
   await again.click();
   await expect(again).toHaveAttribute("aria-expanded", "true");
-  await expect(column(ash, "Comments").getByRole("article")).toHaveCount(10);
+  await expect(column(ash, "Comments").getByRole("article")).toHaveCount(9);
 });
 
 test("a review thread read in place: its file, its lines, its comments; and it is no longer new", async () => {
@@ -187,22 +204,72 @@ test("a review thread read in place: its file, its lines, its comments; and it i
   await expect(comment.locator(".login")).toHaveText("priya");
   await expect(comment.locator(".body code")).toHaveText(/^catalog:\$\{store\.id\}$/);
   await expect(thread.getByRole("img", { name: "New" })).toHaveCount(0);
-  await expect(menuLink(ash, "GitHub").locator(".count")).toHaveText("9");
+  await expect(menuLink(ash, "GitHub").locator(".count")).toHaveText("8");
   // The short link opens the comment on GitHub, in a new tab.
   const link = thread.getByRole("link", { name: "shop-web#41" });
   await expect(link).toHaveAttribute("target", "_blank");
   await expect(link).toHaveAttribute("href", /\/shop\/shop-web\/pull\/41#discussion_r/);
 });
 
-test("Done puts an item away here, and the menu's count goes down", async () => {
+test("Done moves an item to the bin: read there, nothing to press; a new comment takes it out", async () => {
+  const page = view(ash);
   const item = column(ash, "Comments").getByRole("article", {
     name: "Retry failed refunds once",
   });
   await expect(item.getByRole("img", { name: "New" })).toBeVisible();
-  await item.getByRole("button", { name: /^Done/ }).click();
+  const done = item.getByRole("button", { name: /^Done/ });
+  await expect(done).toHaveAttribute(
+    "title",
+    "Done: moves it to the bin. Nothing changes on GitHub.",
+  );
+  const written = sent().length;
+  await done.click();
   await expect(item).toHaveCount(0);
+  await expect(menuLink(ash, "GitHub").locator(".count")).toHaveText("7");
+  await expect(column(ash, "Comments").locator(".group-head").first()).toContainText("5");
+  expect(sent()).toHaveLength(written);
+
+  // The bin's count, and its box.
+  const bin = page.getByRole("button", { name: "The bin: 1 conversation done" });
+  await expect(bin.locator(".count")).toHaveText("1");
+  await bin.click();
+  const box = page.getByRole("dialog", { name: "Done" });
+  await expect(box).toBeVisible();
+  const rows = box.getByRole("listitem");
+  await expect(rows).toHaveCount(1);
+  const row = rows.first();
+  await expect(row.locator(".binned-title")).toHaveText("Retry failed refunds once");
+  await expect(row.locator(".ref")).toHaveText("billing#18");
+  await expect(row.getByRole("img", { name: "Pull request · merged" })).toBeVisible();
+  await expect(row.locator("time")).toHaveText("just now");
+  await expect(row.locator("time")).toHaveAttribute("title", /^Done [A-Z][a-z]{2} \d+, \d{4}/);
+  // A line to read: nothing on it is pressed, and nothing gives it back.
+  await expect(row.locator("button, a, input")).toHaveCount(0);
+  await expect(box.getByRole("button")).toHaveText([""]);
+  await expect(box.getByRole("button", { name: "Close" })).toBeVisible();
+  await expect(box.getByRole("button", { name: /Restore/ })).toHaveCount(0);
+  await row.click();
+  await expect(box).toBeVisible();
+  await box.getByRole("button", { name: "Close" }).click();
+  await expect(box).toBeHidden();
+
+  // Priya writes in it again: on the next look it is back in the feed, new, and the bin is empty.
+  someoneWrites([
+    {
+      by: "priya",
+      on: "PR_billing_18",
+      html: '<p dir="auto">The follow-up is up: billing#23.</p>',
+    },
+  ]);
+  await page.getByRole("button", { name: /^Refresh/ }).click();
+  const back = column(ash, "Comments").getByRole("article", { name: "Retry failed refunds once" });
+  await expect(back.getByRole("img", { name: "New" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "The bin: nothing done" })).toBeVisible();
   await expect(menuLink(ash, "GitHub").locator(".count")).toHaveText("8");
-  await expect(column(ash, "Comments").locator(".group-head").first()).toContainText("3");
+  await page.getByRole("button", { name: "The bin: nothing done" }).click();
+  await expect(box.getByText("Nothing done.")).toBeVisible();
+  await ash.keyboard.press("Escape");
+  await expect(box).toBeHidden();
 });
 
 test("the settings: Only these, one repository ticked, and the feed follows", async () => {
@@ -219,8 +286,8 @@ test("the settings: Only these, one repository ticked, and the feed follows", as
   await settings.getByLabel("Narrow by name").fill("bill");
   await expect(repos.getByRole("checkbox")).toHaveCount(1);
   await repos.getByRole("checkbox").check();
-  // billing#18 was put away with Done: billing's two others are left.
-  await expect(column(ash, "Comments").getByRole("article")).toHaveCount(2);
+  // billing#18 came back from the bin when Priya wrote in it: billing's three.
+  await expect(column(ash, "Comments").getByRole("article")).toHaveCount(3);
   for (const link of await column(ash, "Comments").locator(".short").allTextContents()) {
     expect(link).toMatch(/^billing#/);
   }
@@ -348,7 +415,7 @@ test("Resolve: the thread leaves the feed and the counts fall; Done writes nothi
   const replies = column(ash, "Comments").getByRole("button", {
     name: /Replies to my comments/,
   });
-  await expect(replies).toContainText("3");
+  await expect(replies).toContainText("6");
   const thread = await opened(
     column(ash, "Comments").locator('article[data-id="PR_shopweb_39_thread_1"]'),
     "Move the cart total into one function",
@@ -358,12 +425,17 @@ test("Resolve: the thread leaves the feed and the counts fall; Done writes nothi
   const resolve = thread.getByRole("button", { name: /^Resolve/ });
   const done = thread.getByRole("button", { name: /^Done/ });
   await expect(resolve).toHaveAttribute("title", "Resolves the thread on GitHub");
-  await expect(done).toHaveAttribute("title", "Done: put away here. Nothing changes on GitHub.");
+  await expect(done).toHaveAttribute(
+    "title",
+    "Done: moves it to the bin. Nothing changes on GitHub.",
+  );
   await resolve.click();
   await expect(
     column(ash, "Comments").locator('article[data-id="PR_shopweb_39_thread_1"]'),
   ).toHaveCount(0);
-  await expect(replies).toContainText("2");
+  await expect(replies).toContainText("5");
+  // Not in the bin: resolved is GitHub's state, not something put away here (S37).
+  await expect(view(ash).getByRole("button", { name: "The bin: nothing done" })).toBeVisible();
   // Bob's review request on the same pull request stays: it is not the thread.
   await expect(column(ash, "Review requests")).toContainText("shop-web#39");
   expect(sent().at(-1)).toMatchObject({
@@ -378,14 +450,17 @@ test("Resolve: the thread leaves the feed and the counts fall; Done writes nothi
     .getByRole("article", { name: "Page the export by 500 rows" });
   await page.getByRole("button", { name: /^Done/ }).click();
   await expect(page).toHaveCount(0);
-  await expect(replies).toContainText("1");
+  await expect(replies).toContainText("4");
+  await expect(
+    view(ash).getByRole("button", { name: "The bin: 1 conversation done" }),
+  ).toBeVisible();
   expect(sent()).toHaveLength(written);
 });
 
 test("Priya mentioned by mouse alone: the @ button, her name in the list, Send", async () => {
   const pr = await opened(
-    column(ash, "Comments").locator('article[data-id="talk:PR_shopweb_41"]'),
-    "Cache the product list for an hour",
+    column(ash, "Comments").locator('article[data-id="talk:PR_billing_18"]'),
+    "Retry failed refunds once",
   );
   const field = pr.getByRole("textbox", {
     name: "Comment on this pull request",
@@ -396,7 +471,7 @@ test("Priya mentioned by mouse alone: the @ button, her name in the list, Send",
   await at.click();
   const list = view(ash).getByRole("listbox", { name: "People to mention" });
   await expect(list).toBeVisible();
-  // The people who can be named in shop-web, Ash left out.
+  // The people who can be named in billing, Ash left out.
   await expect(list.getByRole("option")).toHaveCount(7);
   await expect(list.getByRole("option").first()).toContainText("bob");
   await list.getByRole("option", { name: /priya/ }).click();
@@ -409,7 +484,7 @@ test("Priya mentioned by mouse alone: the @ button, her name in the list, Send",
   await expect(field).toHaveValue("");
   expect(sent().at(-1)).toMatchObject({
     name: "Comment",
-    variables: { subject: "PR_shopweb_41", body: "@priya " },
+    variables: { subject: "PR_billing_18", body: "@priya " },
   });
 });
 

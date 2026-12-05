@@ -7,14 +7,21 @@
  * only, the first of these that holds, and only for comments by others in the last two weeks:
  *
  *   mentions  a comment by someone else names me with @
- *   replies   a comment by someone else after one of mine, in a review thread, or in the talk of a
- *             pull request or issue I did not open
- *   opened    a comment by someone else on a pull request or issue I opened
+ *   replies   a comment by someone else after one of mine, in a review thread or in the talk of a
+ *             pull request or issue, whoever opened it (the text I opened one with is not a
+ *             comment of mine: an answer to a comment is an answer to what I wrote in the talk)
+ *
+ * Since S37 there is no third group, "On what I opened" (the owner: "remove the 'On What I opened'
+ * section"): a conversation whose only claim was that I opened its pull request or issue is in no
+ * group, not counted and not in the bin.
  *
  * Those comments are the conversation's news. My own never make an item; a bot's only when bots
- * are shown. An item is new until it is opened (or I have answered on GitHub since); "Done" puts
- * it away until someone writes in it again; a review thread resolved on GitHub goes as if done,
- * and comes back, saying "resolved", if someone writes in it after.
+ * are shown. An item is new until it is opened (or I have answered on GitHub since). "Done" puts
+ * it away here, in the bin (S37: `bin`, newest done first), until someone writes in it again; the
+ * bin gives nothing back (the owner's one exception to "bins give back"), and what is older than
+ * the feed reaches leaves it with the feed. A review thread resolved on GitHub goes as if done but
+ * is not in the bin (that is GitHub's state, not something put away here), and comes back, saying
+ * "resolved", if someone writes in it after.
  *
  * What can be written in it (unit S29): a review thread takes a reply where GitHub says I may
  * (`viewerCanReply`), and is resolved where it says I may (`viewerCanResolve`); a pull request's or
@@ -23,7 +30,6 @@
  */
 
 export const GROUPS = [
-  { key: "opened", name: "On what I opened" },
   { key: "replies", name: "Replies to my comments" },
   { key: "mentions", name: "Mentions of me" },
 ];
@@ -177,18 +183,42 @@ export function placeOf(conversation, me, { bots = false, since = "" } = {}) {
   if (others.length === 0) return null;
   const named = others.filter((c) => namesMe(c.html, me));
   if (named.length > 0) return { group: "mentions", news: named };
-  const mine = conversation.comments.filter((c) => same(c.author.login, me));
-  const iOpened = same(conversation.head.author, me);
-  if (mine.length > 0 && (conversation.kind === "thread" || !iOpened)) {
+  // What I wrote: my comments and reviews, not the text I opened it with.
+  const mine = conversation.comments.filter((c) => same(c.author.login, me) && !c.opening);
+  if (mine.length > 0) {
     const first = String(mine[0].at);
     const after = others.filter((c) => String(c.at) > first);
     if (after.length > 0) return { group: "replies", news: after };
   }
-  if (iOpened) return { group: "opened", news: others };
+  // That I opened it is no claim of its own (S37).
   return null;
 }
 
 const shortName = (repo) => String(repo).split("/").pop() ?? "";
+
+/**
+ * A line of the bin (S37): the conversation's mark (pull request or issue, as its state draws it),
+ * its title, the repository and number (`ref`; a review thread's file too, as its row in the feed
+ * names it), and when Done was pressed (null for a mark kept before S37). A line to read: nothing
+ * on it is pressed, and nothing gives it back.
+ */
+function binned(conversation, mark, at) {
+  const { head } = conversation;
+  return {
+    id: conversation.id,
+    kind: conversation.kind,
+    type: head.type,
+    state: head.state,
+    title: head.title,
+    repo: shortName(head.repo),
+    full: head.repo,
+    number: head.number,
+    ref: `${shortName(head.repo)}#${head.number}`,
+    file: conversation.thread?.path ?? null,
+    at,
+    doneAt: typeof mark.doneAt === "string" ? mark.doneAt : null,
+  };
+}
 
 /** Is this repository in the choice ("all", or a list of `owner/name`)? */
 export const chosen = (repos, repo) =>
@@ -196,8 +226,10 @@ export const chosen = (repos, repo) =>
 
 /**
  * What the page draws. `kept`: `{ nodes: { [id]: node }, requests: head[] }`; `marks`: `{ [item id]:
- * { seen?, done?, resolved? } }`. Returns `{ view, marks }`: the marks with what this look learnt
- * (a thread found resolved), to be kept.
+ * { seen?, done?, doneAt?, resolved? } }` (`done`: the newest comment's time when Done was pressed;
+ * `doneAt`, S37: when it was pressed, which a mark kept before S37 does not have). Returns `{ view,
+ * marks }`: the marks with what this look learnt (a thread found resolved), to be kept. `view.bin`
+ * (S37) is what Done put away and nobody has written in since: a line each to read.
  */
 export function buildFeed({
   kept,
@@ -210,6 +242,7 @@ export function buildFeed({
   const since = new Date(now - WINDOW_MS).toISOString();
   const next = structuredClone(marks);
   const groups = Object.fromEntries(GROUPS.map((group) => [group.key, []]));
+  const bin = [];
   /** Every conversation kept: what was done with any other is forgotten. */
   const known = new Set();
 
@@ -233,7 +266,10 @@ export function buildFeed({
         delete mark.resolved;
         next[conversation.id] = mark;
       }
-      if (mark.done !== undefined && at <= mark.done) continue;
+      if (mark.done !== undefined && at <= mark.done) {
+        bin.push(binned(conversation, mark, at));
+        continue;
+      }
       const mineLast = conversation.comments.filter((c) => same(c.author.login, me)).at(-1);
       const seen = [mark.seen ?? "", mineLast ? String(mineLast.at) : ""].sort().at(-1) ?? "";
       const news = new Set(place.news.map((c) => c.id));
@@ -315,6 +351,11 @@ export function buildFeed({
     .sort((a, b) => String(b.at).localeCompare(String(a.at)))
     .slice(0, REQUESTS);
 
+  bin.sort(
+    (a, b) =>
+      String(b.doneAt ?? "").localeCompare(String(a.doneAt ?? "")) || b.at.localeCompare(a.at),
+  );
+
   const count = Object.values(groups).reduce(
     (sum, items) => sum + items.filter((item) => item.new).length,
     0,
@@ -324,17 +365,18 @@ export function buildFeed({
       groups: GROUPS.map((group) => ({ ...group, items: groups[group.key] })),
       requests,
       count,
+      bin,
     },
     marks: next,
   };
 }
 
-/** The search for each part of the feed: `<base> updated:>=<since>`, and the repositories chosen. */
-export const SEARCHES = {
-  opened: "author:@me",
-  wrote: "commenter:@me",
-  mentions: "mentions:@me",
-};
+/**
+ * The search for each part of the feed: `<base> updated:>=<since>`, and the repositories chosen.
+ * `mine` (what I opened) is no group of its own since S37, but a reply to my comment in a review
+ * thread on my own pull request may be found by it alone (docs/follow-ups.md, 137).
+ */
+export const SEARCHES = { mine: "author:@me", wrote: "commenter:@me", mentions: "mentions:@me" };
 export const REQUESTED = "is:open is:pr review-requested:@me";
 
 /** GitHub keeps a search to 256 characters: the repositories are named in it only when they fit. */

@@ -1,4 +1,5 @@
 import { spot } from "/spot-client.js";
+import { binBox, binButton, countBin } from "./bin.js";
 import { composer } from "./reply.js";
 import { safeBody } from "./safe.js";
 
@@ -9,13 +10,17 @@ import { safeBody } from "./safe.js";
  *
  *   not connected   "Connect GitHub" and the ways there are: the GitHub CLI's sign-in, GitHub's
  *                   device sign-in (with a client ID), a pasted token; "Advanced" for the client ID
- *   connected       the account in the head, Refresh, the settings (a gear), Disconnect; then two
- *                   columns, as In has: "Comments" in three groups that fold, "Review requests"
+ *   connected       the account in the head, the bin (S37), Refresh, the settings (a gear),
+ *                   Disconnect; then two columns, as In has: "Comments" in two groups that fold
+ *                   (S37: no "On what I opened"), "Review requests"
  *   the demo        the made-up GitHub, said in the head, with "Connect a real account"
  *
  * A comment is shown through safe.js: never as it comes. An open conversation ends with its reply
  * field (reply.js, unit S29): a reply or a comment sent to GitHub, Resolve where GitHub lets me,
  * the people to mention. Those three are the page's only writes to GitHub.
+ *
+ * "Done" puts a conversation away here (nothing changes on GitHub) and into the bin (bin.js, S37),
+ * which lists what was put away and gives nothing back: a new comment brings it back to the feed.
  */
 
 const API = "/extensions/github/api";
@@ -55,6 +60,13 @@ const ICONS = {
     "M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0",
   ],
   check: ["M5 12l5 5l10 -10"],
+  trash: [
+    "M4 7l16 0",
+    "M10 11l0 6",
+    "M14 11l0 6",
+    "M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12",
+    "M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3",
+  ],
   chevron: ["M6 9l6 6l6 -6"],
   copy: [
     "M7 9.667a2.667 2.667 0 0 1 2.667 -2.667h8.666a2.667 2.667 0 0 1 2.667 2.667v8.666a2.667 2.667 0 0 1 -2.667 2.667h-8.666a2.667 2.667 0 0 1 -2.667 -2.667l0 -8.666",
@@ -190,7 +202,29 @@ const ui = {
   clientShown: null,
   /** The foot of each open conversation, kept while the page is drawn again (S29). */
   composers: new Map(),
+  /** The bin's box while it is open (S37). */
+  bin: null,
 };
+
+/** Done's words: it moves a conversation to the bin; GitHub is not told (S37). */
+export const DONE_WORDS = "Done: moves it to the bin. Nothing changes on GitHub.";
+
+/** The bin's button in the head (S37): its count and words follow the feed. */
+const theBin = binButton({ onOpen: () => openBin(), icon });
+
+const drawBinButton = () => countBin(theBin, ui.feed?.bin?.length ?? 0);
+
+function openBin() {
+  if (ui.bin) return;
+  ui.bin = binBox({ lines: ui.feed?.bin ?? [], onClose: closeBin, mark, icon, ago, when });
+}
+
+function closeBin() {
+  if (!ui.bin) return;
+  ui.bin.close();
+  ui.bin = null;
+  if (theBin.isConnected) theBin.focus({ preventScroll: true });
+}
 
 /** The fields keep what is typed in them while the page is drawn again. */
 const fields = {
@@ -276,7 +310,9 @@ function drawHead() {
       }),
     );
   }
+  drawBinButton();
   parts.push(
+    theBin,
     iconButton("refresh", "Refresh: ask GitHub again now", () => void call("POST", "refresh")),
     iconButton(
       "settings",
@@ -864,8 +900,8 @@ function itemOf(item) {
         {
           type: "button",
           class: "done",
-          title: "Done: put away here. Nothing changes on GitHub.",
-          "aria-label": "Done: put away here. Nothing changes on GitHub.",
+          title: DONE_WORDS,
+          "aria-label": DONE_WORDS,
           on: () => void call("POST", "done", { id: item.id }),
         },
         icon("check"),
@@ -964,8 +1000,14 @@ function noneWords(words) {
 function drawFeed() {
   const columns = document.querySelector(".columns");
   columns.hidden = !(ui.state?.connected && !connecting());
-  if (columns.hidden || !ui.feed) return;
+  if (columns.hidden || !ui.feed) {
+    if (ui.bin) closeBin();
+    return;
+  }
   const feed = ui.feed;
+  // The bin follows the feed: its count, and its lines while it is open (S37).
+  drawBinButton();
+  ui.bin?.update(feed.bin ?? []);
   const groups = feed.groups.filter((group) => group.items.length > 0);
   const total = feed.groups.reduce((sum, group) => sum + group.items.length, 0);
   const comments = el(

@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { feedService } from "./feed-service.js";
@@ -32,7 +32,8 @@ import { anchorOf, MADE_UP_TOKEN, madeUpFetch, madeUpGh } from "./made-up.js";
  * GitHub it reads and connects to is the made-up one (made-up.js). With SPOT_SEED=1 (the demo) it
  * is connected to the made-up GitHub until a real account is connected. The made-up GitHub keeps
  * what it was sent to write in `made-up-sent.json` in the data folder, and does not answer while a
- * file `made-up-away` is there.
+ * file `made-up-away` is there; comments by its other people listed in `made-up-incoming.json`
+ * there are written in as they are added (S37).
  */
 
 /** A pull request's address on github.com. */
@@ -153,6 +154,10 @@ export function madeUpOf(home) {
     fetch: madeUpFetch(anchorOf(home), {
       keep: join(home, "made-up-sent.json"),
       away: () => existsSync(join(home, "made-up-away")),
+      incoming: () => {
+        const file = join(home, "made-up-incoming.json");
+        return existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : [];
+      },
     }),
     gh: madeUpGh,
     token: MADE_UP_TOKEN,

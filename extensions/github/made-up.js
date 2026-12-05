@@ -28,6 +28,12 @@ import { ACCESS_TOKEN, DEVICE_CODE, DEVICE_PAGE, GRAPHQL } from "./github.js";
  * (`keep`), the list is kept there and played again when it starts, so a desk started again finds
  * its replies. It offers the people with a name to mention, narrowed as GitHub narrows them. While
  * `away()` says so (the demo's `made-up-away` file in the data folder), it does not answer at all.
+ *
+ * Someone else can write too (unit S37): `incoming()` gives a list of comments by its people,
+ * `{ by, on, html }` (`on`: a pull request's or an issue's id for a comment, a review thread's id
+ * for a reply in it), and each new one in the list is written there, as by them, the next time it
+ * is asked anything (the demo's and the tests' `made-up-incoming.json` in the data folder). So a
+ * conversation put away with Done can be seen to come back when someone writes in it again.
  */
 
 export const MADE_UP_TOKEN = "made-up-token";
@@ -290,6 +296,34 @@ export function madeUpWorld(anchor) {
     return made;
   }
 
+  /** A comment by someone else (S37): in a review thread, or on a pull request or an issue. */
+  function arrive({ by, on, html }, at, n) {
+    if (!content.people[by]) throw refuse("NOT_FOUND", `There is no one called ${by} here.`);
+    const made = { author: who(by), bodyHTML: String(html ?? ""), createdAt: at };
+    const subject = nodes.find((x) => x.node.id === on);
+    if (subject) {
+      subject.node.comments.nodes.push({
+        ...made,
+        id: `${on}_in_${n}`,
+        url: `${subject.url}#issuecomment-${subject.node.number}9${n}`,
+      });
+      subject.node.updatedAt = at;
+      if (mention(made.bodyHTML)) subject.search.named = true;
+      return;
+    }
+    const { one, thread } = threadOf(on);
+    const first = thread.comments.nodes[0] ?? null;
+    thread.comments.nodes.push({
+      ...made,
+      id: `${thread.id}_in_${n}`,
+      url: `${one.url}#discussion_r${one.node.number}9${n}`,
+      diffHunk: first?.diffHunk ?? "",
+      replyTo: first ? { id: first.id } : null,
+    });
+    one.node.updatedAt = at;
+    if (mention(made.bodyHTML)) one.search.named = true;
+  }
+
   /** A review thread resolved. */
   function resolve(threadId, at) {
     const { one, thread } = threadOf(threadId);
@@ -331,7 +365,7 @@ export function madeUpWorld(anchor) {
       }));
   }
 
-  return { me, nodes, head, search, repositories, addComment, reply, resolve, mentionable };
+  return { me, nodes, head, search, repositories, addComment, reply, resolve, mentionable, arrive };
 }
 
 /** A search's time, a day or a moment, as an ISO time to compare. */
@@ -350,15 +384,36 @@ const WRITES = {
 /**
  * The made-up GitHub as a `fetch`: the GraphQL API, the device sign-in. `anchor` is the moment its
  * times are counted from. `keep`: a file to keep what it was sent in, played again at the start.
- * `away()`: true while it does not answer. `now()`: its clock, for the time of what is written.
- * The fetch carries `sent`, the list of what it was sent.
+ * `away()`: true while it does not answer. `incoming()`: comments by others to write (S37), each
+ * once, as the list grows. `now()`: its clock, for the time of what is written. The fetch carries
+ * `sent`, the list of what it was sent.
  */
 export function madeUpFetch(
   anchor,
-  { keep = null, away = () => false, now = () => Date.now() } = {},
+  { keep = null, away = () => false, incoming = () => [], now = () => Date.now() } = {},
 ) {
   const world = madeUpWorld(anchor);
   let polls = 0;
+  /** How many of `incoming()` are written already. */
+  let arrived = 0;
+
+  /** Someone else's comments that have come since it was last asked (S37). */
+  function others() {
+    let list = [];
+    try {
+      list = incoming() ?? [];
+    } catch {
+      list = [];
+    }
+    if (!Array.isArray(list)) return;
+    for (; arrived < list.length; arrived += 1) {
+      try {
+        world.arrive(list[arrived] ?? {}, new Date(now()).toISOString(), arrived + 1);
+      } catch {
+        // Not a comment it can place: left out.
+      }
+    }
+  }
   /** Everything it was sent to write, in order: `{ name, variables, at, answer }`. */
   const sent = [];
 
@@ -416,6 +471,7 @@ export function madeUpFetch(
     if (auth.replace(/^bearer\s+/i, "") !== MADE_UP_TOKEN) {
       return json(401, { message: "Bad credentials" });
     }
+    others();
     const { query, variables = {} } = JSON.parse(String(init?.body ?? "{}"));
     const name = /^\s*(?:query|mutation)\s+(\w+)/.exec(String(query))?.[1];
     if (WRITES[name]) return json(200, record(name, variables, new Date(now()).toISOString()));

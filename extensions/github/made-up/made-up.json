@@ -1,5 +1,5 @@
 {
-  "about": "The made-up GitHub (unit S28): the demo's people and repositories. Times are from the moment the made-up GitHub was first used on a desk: \"-2d3h\" is two days and three hours before it. A conversation with \"locked\" takes no comments: its reason, as GitHub gives it. The people with a name can be mentioned (unit S29).",
+  "about": "The made-up GitHub (unit S28): the demo's people and repositories. Times are from the moment the made-up GitHub was first used on a desk: \"-2d3h\" is two days and three hours before it. A conversation with \"locked\" takes no comments: its reason, as GitHub gives it. The people with a name can be mentioned (unit S29). Bob's comment on shop-web#41 neither answers Ash nor names Ash: since S37 it is in no group, so the tests can see it is not shown.",
   "host": "https://github.example.test",
   "me": "ash",
   "people": {
@@ -45,6 +45,11 @@
           "hunk": "@@ -20,6 +20,12 @@ export async function loadCatalog(store: Store) {\n   const key = `catalog:${store.id}`;\n-  return fetchCatalog(store);\n+  const hit = cache.get(key);\n+  if (hit) return hit;\n+  const list = await fetchCatalog(store);\n+  cache.set(key, list, { ttl: HOUR });\n+  return list;",
           "comments": [
             {
+              "by": "ash",
+              "at": "-4h",
+              "html": "<p dir=\"auto\">An hour is a guess. Is there a case where it is too long?</p>"
+            },
+            {
               "by": "priya",
               "at": "-3h",
               "html": "<p dir=\"auto\">This keeps the list after a price change. Should a price change clear <code class=\"notranslate\">catalog:${store.id}</code>?</p>"
@@ -81,7 +86,7 @@
         {
           "by": "shop-ci",
           "at": "-1h40m",
-          "html": "<p dir=\"auto\">The preview is up: <a href=\"https://shop-web.example.test/pr-44\" rel=\"nofollow\">shop-web.example.test/pr-44</a>. Checks: 212 passed.</p>"
+          "html": "<p dir=\"auto\"><a class=\"user-mention notranslate\" data-hovercard-type=\"user\" href=\"https://github.example.test/ash\">@ash</a> The preview is up: <a href=\"https://shop-web.example.test/pr-44\" rel=\"nofollow\">shop-web.example.test/pr-44</a>. Checks: 212 passed.</p>"
         }
       ]
     },
@@ -105,6 +110,11 @@
         }
       ],
       "comments": [
+        {
+          "by": "ash",
+          "at": "-1d1h",
+          "html": "<p dir=\"auto\">Merged. I will watch tonight's refunds that time out.</p>"
+        },
         {
           "by": "priya",
           "at": "-20h",

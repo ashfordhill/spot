@@ -13,8 +13,9 @@ import {
 } from "./feed.js";
 
 /*
- * The feed's rules (feed.js): which group a conversation is in, what is new, Done, a resolved
- * thread, the count. The pull requests and issues are written here in GitHub's shapes, small.
+ * The feed's rules (feed.js): which group a conversation is in, what is new, Done and the bin, a
+ * resolved thread, the count. The pull requests and issues are written here in GitHub's shapes,
+ * small.
  */
 
 const NOW = Date.parse("2026-12-05T12:00:00Z");
@@ -41,7 +42,7 @@ const comment = (by, minutes, html = "<p>A word.</p>", extra = {}) => ({
 function node(
   id,
   author,
-  { repo = "shop", comments = [], threads = [], issue = false, state = "OPEN" } = {},
+  { repo = "shop", comments = [], threads = [], issue = false, state = "OPEN", body = "" } = {},
 ) {
   return {
     __typename: issue ? "Issue" : "PullRequest",
@@ -55,7 +56,7 @@ function node(
     updatedAt: ago(1),
     author: person(author),
     repository: { nameWithOwner: `o/${repo}` },
-    bodyHTML: "",
+    bodyHTML: body,
     comments: { nodes: comments },
     ...(issue
       ? {}
@@ -94,13 +95,43 @@ const groupOf = (view, id) =>
   view.groups.find((g) => g.items.some((item) => item.id === id))?.key ?? null;
 
 describe("the group a conversation is in", () => {
-  it("is 'On what I opened' for others' comments on my pull request or issue", () => {
+  it("is none when its only claim is that I opened it (S37): not shown, not counted, not in the bin", () => {
+    const opened = [
+      node("PR1", "ash", { body: "<p>The change.</p>", comments: [comment("bob", 30)] }),
+      node("I2", "ash", { issue: true, body: "<p>It breaks.</p>", comments: [comment("mo", 20)] }),
+      node("PR3", "ash", { threads: [{ comments: [comment("priya", 10)] }] }),
+    ];
+    const { view } = feedOf(opened);
+    expect(view.groups.flatMap((g) => g.items)).toEqual([]);
+    expect(view.count).toBe(0);
+    // Done on it before S37 changes nothing: it is not in the bin either.
+    const marks = { "talk:PR1": { done: ago(30), doneAt: ago(25) } };
+    expect(feedOf(opened, { marks }).view.bin).toEqual([]);
+  });
+
+  it("still finds a reply to my comment, and a mention of me, on what I opened", () => {
     const { view } = feedOf([
-      node("PR1", "ash", { comments: [comment("bob", 30)] }),
-      node("I2", "ash", { issue: true, comments: [comment("mo", 20)] }),
+      node("PR1", "ash", {
+        body: "<p>The change.</p>",
+        comments: [comment("ash", 50), comment("bob", 40)],
+      }),
+      node("I2", "ash", {
+        issue: true,
+        body: "<p>It breaks.</p>",
+        comments: [comment("mo", 30, `<p>${mention("ash")} which build?</p>`)],
+      }),
     ]);
-    expect(groupOf(view, "talk:PR1")).toBe("opened");
-    expect(groupOf(view, "talk:I2")).toBe("opened");
+    expect(groupOf(view, "talk:PR1")).toBe("replies");
+    expect(groupOf(view, "I2")).toBe(null);
+    expect(groupOf(view, "talk:I2")).toBe("mentions");
+    expect(view.count).toBe(2);
+  });
+
+  it("does not take the text I opened it with for a comment of mine", () => {
+    const { view } = feedOf([
+      node("PR2", "ash", { body: "<p>The change.</p>", comments: [comment("bob", 40)] }),
+    ]);
+    expect(groupOf(view, "talk:PR2")).toBe(null);
   });
 
   it("is 'Replies to my comments' for others' comments after mine, on what someone else opened", () => {
@@ -140,14 +171,10 @@ describe("the group a conversation is in", () => {
         comments: [comment("ash", 50), comment("bob", 10, `<p>${mention("ash")}</p>`)],
       }),
     ]);
-    expect(view.groups.map((g) => g.key)).toEqual(["opened", "replies", "mentions"]);
-    expect(view.groups.map((g) => g.name)).toEqual([
-      "On what I opened",
-      "Replies to my comments",
-      "Mentions of me",
-    ]);
+    expect(view.groups.map((g) => g.key)).toEqual(["replies", "mentions"]);
+    expect(view.groups.map((g) => g.name)).toEqual(["Replies to my comments", "Mentions of me"]);
     expect(view.groups.flatMap((g) => g.items.map((item) => item.id))).toEqual(["talk:PR8"]);
-    expect(GROUPS).toHaveLength(3);
+    expect(GROUPS).toHaveLength(2);
   });
 
   it("never comes of my own comments, nor of comments older than two weeks", () => {
@@ -159,11 +186,13 @@ describe("the group a conversation is in", () => {
   });
 
   it("leaves bots out unless they are shown", () => {
-    const nodes = [node("PR11", "ash", { comments: [comment("shop-ci[bot]", 5)] })];
+    const nodes = [
+      node("PR11", "ash", { comments: [comment("ash", 9), comment("shop-ci[bot]", 5)] }),
+    ];
     expect(feedOf(nodes).view.groups.flatMap((g) => g.items)).toEqual([]);
     const shown = feedOf(nodes, { settings: { repos: "all", bots: true } }).view;
-    expect(groupOf(shown, "talk:PR11")).toBe("opened");
-    expect(shown.groups[0].items[0].comments[0].author.bot).toBe(true);
+    expect(groupOf(shown, "talk:PR11")).toBe("replies");
+    expect(shown.groups[0].items[0].comments.at(-1).author.bot).toBe(true);
     expect(isBot({ login: "renovate[bot]" })).toBe(true);
     expect(isBot({ login: "x", __typename: "Bot" })).toBe(true);
     expect(isBot({ login: "bob", __typename: "User" })).toBe(false);
@@ -171,8 +200,8 @@ describe("the group a conversation is in", () => {
 
   it("holds the chosen repositories only", () => {
     const nodes = [
-      node("PR12", "ash", { repo: "shop", comments: [comment("bob", 5)] }),
-      node("PR13", "ash", { repo: "billing", comments: [comment("bob", 5)] }),
+      node("PR12", "ash", { repo: "shop", comments: [comment("ash", 9), comment("bob", 5)] }),
+      node("PR13", "ash", { repo: "billing", comments: [comment("ash", 9), comment("bob", 5)] }),
     ];
     const { view } = feedOf(nodes, { settings: { repos: ["O/Billing"], bots: false } });
     expect(view.groups.flatMap((g) => g.items.map((item) => item.id))).toEqual(["talk:PR13"]);
@@ -186,7 +215,7 @@ describe("an item", () => {
       node("PR14", "ash", {
         repo: "billing",
         state: "MERGED",
-        comments: [comment("bob", 9), newest],
+        comments: [comment("ash", 12), comment("bob", 9), newest],
       }),
     ]);
     const [item] = view.groups[0].items;
@@ -200,14 +229,14 @@ describe("an item", () => {
       link: { text: "billing#14", url: newest.url },
       new: true,
     });
-    expect(item.comments.map((c) => c.author.login)).toEqual(["bob", "priya"]);
+    expect(item.comments.map((c) => c.author.login)).toEqual(["ash", "bob", "priya"]);
   });
 
   it("of a review thread shows its file, line and the last lines of its diff", () => {
     const { view } = feedOf([
       node("PR15", "ash", { threads: [{ comments: [comment("ash", 50), comment("priya", 10)] }] }),
     ]);
-    const [item] = view.groups[1].items;
+    const [item] = view.groups[0].items;
     expect(item.thread).toEqual({ path: "src/a.ts", line: 12, hunk: ["-c", "+d", "+e", " f"] });
     expect(hunkLines("@@ -1 +1 @@\n a\n+b", 4)).toEqual([" a", "+b"]);
   });
@@ -215,7 +244,7 @@ describe("an item", () => {
   it("shows up to three earlier comments for context, the news marked", () => {
     const old = [comment("bob", 100), ...[99, 98, 97, 96].map((m) => comment("ash", m))];
     const { view } = feedOf([node("PR16", "bob", { comments: [...old, comment("bob", 2)] })]);
-    const [item] = view.groups[1].items;
+    const [item] = view.groups[0].items;
     expect(item.comments.map((c) => [c.author.login, c.news, c.mine])).toEqual([
       ["ash", false, true],
       ["ash", false, true],
@@ -226,7 +255,7 @@ describe("an item", () => {
 
   it("comes newest first in each group, fifty at most", () => {
     const many = Array.from({ length: PER_GROUP + 5 }, (_, i) =>
-      node(`PR${100 + i}`, "ash", { comments: [comment("bob", 1000 - i)] }),
+      node(`PR${100 + i}`, "ash", { comments: [comment("ash", 2000), comment("bob", 1000 - i)] }),
     );
     const items = feedOf(many).view.groups[0].items;
     expect(items).toHaveLength(PER_GROUP);
@@ -237,7 +266,7 @@ describe("an item", () => {
 });
 
 describe("new, opened, done, coming back", () => {
-  const first = node("PR20", "ash", { comments: [comment("bob", 30)] });
+  const first = node("PR20", "ash", { comments: [comment("ash", 40), comment("bob", 30)] });
   const later = { ...first, comments: { nodes: [...first.comments.nodes, comment("mo", 5)] } };
 
   it("is new until it is opened; the count is the new items", () => {
@@ -254,7 +283,9 @@ describe("new, opened, done, coming back", () => {
   });
 
   it("is not new when I answered on GitHub after it", () => {
-    const answered = node("PR21", "ash", { comments: [comment("bob", 30), comment("ash", 10)] });
+    const answered = node("PR21", "ash", {
+      comments: [comment("ash", 40), comment("bob", 30), comment("ash", 10)],
+    });
     expect(feedOf([answered]).view.groups[0].items[0].new).toBe(false);
   });
 
@@ -271,14 +302,16 @@ describe("new, opened, done, coming back", () => {
       threads: [{ comments: [comment("ash", 50), comment("bob", 20)] }],
     });
     let { view, marks } = feedOf([open]);
-    expect(view.groups[1].items.map((i) => i.id)).toEqual(["PR22_t0"]);
+    expect(view.groups[0].items.map((i) => i.id)).toEqual(["PR22_t0"]);
     const thread = open.reviewThreads.nodes[0];
     const resolved = {
       ...open,
       reviewThreads: { nodes: [{ ...thread, isResolved: true }] },
     };
     ({ view, marks } = feedOf([resolved], { marks }));
-    expect(view.groups[1].items).toEqual([]);
+    expect(view.groups[0].items).toEqual([]);
+    // Resolved on GitHub is GitHub's state, not something put away here: not in the bin.
+    expect(view.bin).toEqual([]);
     const writtenAfter = {
       ...resolved,
       reviewThreads: {
@@ -297,7 +330,7 @@ describe("new, opened, done, coming back", () => {
       },
     };
     ({ view } = feedOf([writtenAfter], { marks }));
-    expect(view.groups[1].items.map((i) => [i.id, i.resolved])).toEqual([["PR22_t0", true]]);
+    expect(view.groups[0].items.map((i) => [i.id, i.resolved])).toEqual([["PR22_t0", true]]);
   });
 
   it("forgets what was done with a conversation no longer kept", () => {
@@ -305,6 +338,97 @@ describe("new, opened, done, coming back", () => {
       marks: { "talk:gone": { done: ago(9) }, "talk:PR20": { seen: ago(40) } },
     });
     expect(Object.keys(marks)).toEqual(["talk:PR20"]);
+  });
+});
+
+describe("the bin (S37): what Done put away, a line each to read", () => {
+  const talk = node("PR50", "bob", {
+    repo: "billing",
+    state: "MERGED",
+    comments: [comment("ash", 60), comment("bob", 50)],
+  });
+  const thread = node("PR51", "ash", {
+    threads: [{ comments: [comment("ash", 45), comment("priya", 40)] }],
+  });
+  const issue = node("I52", "mo", {
+    issue: true,
+    comments: [comment("mo", 35, `<p>${mention("ash")} look</p>`)],
+  });
+  const done = (view, id, at) => ({
+    done: view.groups.flatMap((g) => g.items).find((i) => i.id === id).at,
+    doneAt: at,
+  });
+
+  it("holds what Done was pressed on: its mark, title, repository and number, file, and when", () => {
+    const { view } = feedOf([talk, thread, issue]);
+    const marks = { "talk:PR50": done(view, "talk:PR50", ago(20)) };
+    const after = feedOf([talk, thread, issue], { marks }).view;
+    expect(after.bin).toEqual([
+      {
+        id: "talk:PR50",
+        kind: "talk",
+        type: "pr",
+        state: "merged",
+        title: "Title of PR50",
+        repo: "billing",
+        full: "o/billing",
+        number: 50,
+        ref: "billing#50",
+        file: null,
+        at: ago(50),
+        doneAt: ago(20),
+      },
+    ]);
+    // Out of the feed, and out of its count.
+    expect(after.groups.flatMap((g) => g.items.map((i) => i.id))).not.toContain("talk:PR50");
+    expect(after.count).toBe(2);
+    // Nothing on a line can be pressed or given back: the line has no address and no move.
+    expect(Object.keys(after.bin[0])).not.toContain("link");
+  });
+
+  it("comes newest done first; a mark kept before S37 has no time and comes last", () => {
+    const { view } = feedOf([talk, thread, issue]);
+    const marks = {
+      "talk:PR50": done(view, "talk:PR50", ago(20)),
+      PR51_t0: done(view, "PR51_t0", ago(10)),
+      "talk:I52": { done: done(view, "talk:I52").done },
+    };
+    const { bin } = feedOf([talk, thread, issue], { marks }).view;
+    expect(bin.map((line) => [line.id, line.doneAt])).toEqual([
+      ["PR51_t0", ago(10)],
+      ["talk:PR50", ago(20)],
+      ["talk:I52", null],
+    ]);
+    expect(bin[0]).toMatchObject({ kind: "thread", type: "pr", file: "src/a.ts" });
+    expect(bin[2]).toMatchObject({ kind: "talk", type: "issue", ref: "shop#52" });
+  });
+
+  it("lets go of a conversation when someone writes in it again: it is in the feed, new", () => {
+    const { view } = feedOf([talk]);
+    const marks = { "talk:PR50": done(view, "talk:PR50", ago(20)) };
+    expect(feedOf([talk], { marks }).view.bin.map((line) => line.id)).toEqual(["talk:PR50"]);
+    const again = { ...talk, comments: { nodes: [...talk.comments.nodes, comment("priya", 5)] } };
+    const after = feedOf([again], { marks }).view;
+    expect(after.bin).toEqual([]);
+    expect(after.groups[0].items.map((i) => [i.id, i.new])).toEqual([["talk:PR50", true]]);
+  });
+
+  it("lets go of what is older than the feed reaches (two weeks)", () => {
+    const { view } = feedOf([talk]);
+    const marks = { "talk:PR50": done(view, "talk:PR50", ago(20)) };
+    const later = { now: NOW + WINDOW_MS };
+    expect(feedOf([talk], { marks, ...later }).view.bin).toEqual([]);
+  });
+
+  it("holds only the repositories chosen, as the feed does", () => {
+    const { view } = feedOf([talk]);
+    const marks = { "talk:PR50": done(view, "talk:PR50", ago(20)) };
+    const settings = { repos: ["o/shop"], bots: false };
+    expect(feedOf([talk], { marks, settings }).view.bin).toEqual([]);
+  });
+
+  it("is empty with nothing done", () => {
+    expect(feedOf([talk, thread, issue]).view.bin).toEqual([]);
   });
 });
 

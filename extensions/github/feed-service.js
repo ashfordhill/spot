@@ -584,13 +584,17 @@ export function feedService({
     return stateView();
   }
 
-  /** Marks an item seen (`seen`) or done (`done`), as of its newest comment. */
+  /**
+   * Marks an item seen (`seen`) or done (`done`), as of its newest comment. Done also keeps when it
+   * was pressed (`doneAt`, S37), for the bin's line.
+   */
   function mark(id, what) {
     const { view } = feedView();
     const item = view.groups.flatMap((group) => group.items).find((one) => one.id === id);
     if (!item) throw refusal(404, "There is no such item in the feed.");
     const marks = kept.marks();
     marks[id] = { ...(marks[id] ?? {}), [what]: item.at };
+    if (what === "done") marks[id].doneAt = new Date(now()).toISOString();
     kept.saveMarks(marks);
     return tell();
   }
