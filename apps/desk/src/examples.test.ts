@@ -8,9 +8,11 @@ import {
   boardClock,
   boardTile,
   dashboardLanes,
+  faceWords,
   type Handled,
   type Lane,
   type LogLine,
+  laneFaces,
   type Person,
   type Place,
   passedWay,
@@ -55,7 +57,7 @@ let root: string;
 let hub: FastifyInstance;
 const desks: FastifyInstance[] = [];
 const started = new Date();
-/** Each person's hub token: Ash's and Bob's from their desks, Priya's and Mo's from the seeding. */
+/** Each person's hub token: Ash's and Bob's from their desks, everyone else's from the seeding. */
 const tokens: Record<string, string> = {};
 
 async function desk(name: string, port: number): Promise<void> {
@@ -290,8 +292,9 @@ describe("the demo's examples on Ash's desk (units S23, S26, S31)", () => {
     // Two passed on, two sent back.
     expect(counted(ash.records)).toEqual({ Forwarded: 2, "Sent back": 2 });
     expect(counted(ash.board)).toEqual({ Running: 1, "Needs action": 6, Done: 6 });
-    // Waiting holds 21 and 22, the task Bob's desk has in New and the one Bob's agent works on.
-    expect(counted(ash.sentBoard)).toEqual({ Waiting: 4, Forwarded: 2, Done: 1 });
+    // Waiting holds 21 and 22, the task Bob's desk has in New and the one Bob's agent works on, and
+    // (unit S34) one each for Mo, Cleo, Femi, Jun and Rosa; Done Bob's, and Priya's and Mo's.
+    expect(counted(ash.sentBoard)).toEqual({ Waiting: 9, Forwarded: 2, Done: 3 });
   });
 
   it("are the examples of the brief, each in its place", () => {
@@ -354,6 +357,12 @@ describe("the demo's examples on Ash's desk (units S23, S26, S31)", () => {
         ["Move shop-web to React 19", "in-progress"],
         ["Add a dark mode to the docs site", "awaiting"],
         ["Make every /feed route answer within 200 ms", "in-progress"],
+        // Unit S34: the rows of faces.
+        ["Raise the disk alert on feed-service to 85%", "awaiting"],
+        ["Write the help page for the delivery estimate", "awaiting"],
+        ["Draw the empty state for the order history page", "awaiting"],
+        ["Test the refund flow on staging before Friday's release", "in-progress"],
+        ["Check the words of the new checkout error messages", "awaiting"],
       ].sort(),
     );
     expect(sentAt("Forwarded").sort()).toEqual(
@@ -362,12 +371,41 @@ describe("the demo's examples on Ash's desk (units S23, S26, S31)", () => {
         ["Add rate limits to the public API", "forwarded"],
       ].sort(),
     );
-    expect(sentAt("Done")).toEqual([["Bump the Node image to 24 in shop-web", "done"]]);
+    expect(sentAt("Done")).toEqual([
+      ["Export November's refund totals for the accountant", "done"],
+      ["Renew the staging TLS certificate", "done"],
+      ["Bump the Node image to 24 in shop-web", "done"],
+    ]);
     // What came for my review and what was sent back to me are not on Out (unit S26).
     expect(titlesAt(ash, "sent/Waiting")).not.toContain("Audit the S3 bucket policies");
     expect(
       [...ash.places.values()].flat().filter((place) => place.startsWith("sent/")),
-    ).toHaveLength(7);
+    ).toHaveLength(14);
+  });
+
+  it("give each lane of Out its row of faces, most cards first, one of them long (unit S34)", () => {
+    const name = (id: string) => named(ash, id) ?? "";
+    const row = (lane: string) =>
+      laneFaces(ash.sentBoard.find((one) => one.name === lane)?.items ?? [], name).map(
+        ({ id, count }) => faceWords(name(id), count),
+      );
+    // At least four people in Waiting, more than a window 420 wide shows: its row moves there.
+    expect(row("Waiting")).toEqual([
+      "Bob: 3 Spots",
+      "Cleo: 1 Spot",
+      "Femi: 1 Spot",
+      "Jun: 1 Spot",
+      "Mo: 1 Spot",
+      "Priya: 1 Spot",
+      "Rosa: 1 Spot",
+    ]);
+    // Forwarded: the one who has it now.
+    expect(row("Forwarded")).toEqual(["Mo: 1 Spot", "Priya: 1 Spot"]);
+    // At least three in Done.
+    expect(row("Done")).toEqual(["Bob: 1 Spot", "Mo: 1 Spot", "Priya: 1 Spot"]);
+    // Bob's Out: Waiting and Forwarded hold Ash's alone, so they have no row.
+    const bobName = (id: string) => named(bob, id) ?? "";
+    for (const lane of bob.sentBoard) expect(laneFaces(lane.items, bobName), lane.name).toEqual([]);
   });
 
   it("show the way a task went in faces and words (unit S31)", () => {
@@ -708,12 +746,16 @@ describe("the demo's examples follow the rules (docs/rules.md)", () => {
     const people = await get<Person[]>(hubUrl, "/people", tokens.Ash);
     const id = (name: string) => people.find((person) => person.name === name)?.id ?? "";
     const known = new Map<string, Task>();
-    for (const name of ["Ash", "Bob", "Priya", "Mo"])
+    for (const name of Object.keys(tokens))
       for (const task of await get<Task[]>(hubUrl, "/tasks", tokens[name]))
         known.set(task.id, task);
     expect(known.size).toBeGreaterThan(25);
+    // Everyone: the two desks, Priya and Mo, and the four teammates of unit S34.
+    expect(Object.keys(tokens).sort()).toEqual(
+      ["Ash", "Bob", "Cleo", "Femi", "Jun", "Mo", "Priya", "Rosa"].sort(),
+    );
     for (const task of known.values()) {
-      for (const name of ["Ash", "Bob", "Priya", "Mo"]) {
+      for (const name of Object.keys(tokens)) {
         const res = await fetch(`${hubUrl}/tasks/${task.id}`, {
           headers: { authorization: `Bearer ${tokens[name]}` },
         });
@@ -733,7 +775,7 @@ describe("the demo's examples follow the rules (docs/rules.md)", () => {
     const people = await get<Person[]>(hubUrl, "/people", tokens.Ash);
     const tokenOf = (id: string) => tokens[people.find((person) => person.id === id)?.name ?? ""];
     const tasks = new Map<string, Task>();
-    for (const name of ["Ash", "Bob", "Priya", "Mo"])
+    for (const name of Object.keys(tokens))
       for (const task of await get<Task[]>(hubUrl, "/tasks", tokens[name]))
         tasks.set(task.id, task);
     let read = 0;

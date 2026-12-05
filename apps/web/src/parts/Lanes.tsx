@@ -22,9 +22,20 @@ import type { View } from "./ViewSwitch.tsx";
  *               clock, the face, in columns in line down the list.
  * A card's chips may open something of their own (a file the agent made): the card is then a frame
  * with one button under its words that opens the card, and the chips stand above it.
+ * A lane of Out may have a row between its head and its cards (unit S34: "All" and the faces of
+ * the people with a card in it), and then a count of its own ("2 of 7"); the Dashboard's have
+ * neither.
  */
 
 export type { Lane } from "@spot/core";
+
+/** A lane as drawn: its cards, and on Out the row of faces and the count it gives (unit S34). */
+export type ShownLane = Lane<Shown> & {
+  /** Between the head and the cards: Out's row of faces; none, and the cards follow the head. */
+  row?: ReactNode;
+  /** The count at the head's right end; how many cards, else. */
+  count?: string;
+};
 
 /** What a lane with nothing in it says, unless it has words of its own (unit S33: never "task"). */
 export const NO_SPOTS = "No Spots";
@@ -92,12 +103,12 @@ function End({ item }: { item: Shown }) {
   );
 }
 
-function Head({ lane }: { lane: Lane<unknown> }) {
+function Head({ lane }: { lane: ShownLane }) {
   const tone = lane.name.toLowerCase().replaceAll(" ", "-");
   return (
     <h2 className={`head ${tone}`}>
       <span>{lane.name}</span>
-      <span className="count">{lane.items.length}</span>
+      <span className="count">{lane.count ?? lane.items.length}</span>
     </h2>
   );
 }
@@ -178,20 +189,21 @@ function Row({ item }: { item: Shown }) {
 }
 
 type LanesProps = {
-  lanes: Lane<Shown>[];
+  lanes: ShownLane[];
   view: View;
   /** What an empty lane says, by its name; "No Spots" else. */
   none?: Record<string, string>;
 };
 
 export function Lanes({ lanes, view, none = {} }: LanesProps) {
-  const empty = (lane: Lane<Shown>) => none[lane.name] ?? NO_SPOTS;
+  const empty = (lane: ShownLane) => none[lane.name] ?? NO_SPOTS;
   if (view === "list") {
     return (
       <div className="lanes list">
         {lanes.map((lane) => (
           <section key={lane.name} className="lane" aria-label={lane.name}>
             <Head lane={lane} />
+            {lane.row}
             <div className="cards">
               {lane.items.length === 0 ? (
                 <p className="none strip">{empty(lane)}</p>
@@ -212,6 +224,7 @@ export function Lanes({ lanes, view, none = {} }: LanesProps) {
       {lanes.map((lane) => (
         <section key={lane.name} className="lane" aria-label={lane.name}>
           <Head lane={lane} />
+          {lane.row}
           {lane.items.length === 0 ? (
             <p className="none">{empty(lane)}</p>
           ) : (

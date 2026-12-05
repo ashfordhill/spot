@@ -3,7 +3,8 @@
  * S23): a believable week of one small team, a shop, made by driving the hub's and the desks' real
  * routes, so each task is in the state the rules (docs/rules.md) give it.
  *
- *   hubUrl, invite  the hub, and its invite code: Priya and Mo join it directly (no desk).
+ *   hubUrl, invite  the hub, and its invite code: Priya, Mo and the four teammates of unit S34 join
+ *                   it directly (no desk).
  *   ash, bob        the addresses of the two desks, joined already. Both have the scripted agent
  *                   (SPOT_SCRIPTED_AGENT=1) in its acted way; every example that runs, runs with it.
  *                   Ash's has the GitHub and Tally extensions installed (tools/demo.mjs); Bob's has
@@ -13,7 +14,10 @@
  *
  * The people: Ash (the first desk; backend, looks after billing and feed-service), Bob (the second
  * desk; frontend, looks after shop-web), Priya (data and payments) and Mo (operations), who join the
- * hub directly. The hub and the desks run in seed mode (SPOT_SEED=1, which tools/demo.mjs alone
+ * hub directly; and since unit S34, so that Out's rows of faces show (one of them too long for a
+ * narrow window), four more who join it directly too: Cleo (support), Femi (testing), Jun (design)
+ * and Rosa (the shop's words). Ash's Out has seven people's cards in "Waiting" and three people's
+ * in "Done". The hub and the desks run in seed mode (SPOT_SEED=1, which tools/demo.mjs alone
  * sets): each call gives the time it happened (x-spot-at), spread over the two working days before
  * the demo in working hours, in an order that makes sense; the tasks that wait arrived this
  * morning. Each run of the scripted agent is started with pretend figures (how long it worked, its
@@ -39,8 +43,8 @@
  * desk, still waits. Ash's In has something in each group of New and two records in each list;
  * Ash's Out has two tasks its receivers passed on, one of them twice.
  *
- * Gives the number of runs on each desk, and the hub tokens of Priya and Mo (the test reads the
- * tasks as each of them).
+ * Gives the number of runs on each desk, and the hub tokens of everyone with no desk (the test reads
+ * the tasks as each of them).
  */
 import { join } from "node:path";
 import { call, until } from "./seed-lib.mjs";
@@ -52,6 +56,17 @@ const QUICK = 20;
 const WATCHABLE = 300;
 
 const MINUTE = 60_000;
+
+/**
+ * The four teammates of unit S34, who join the hub directly and are only sent something: Cleo
+ * (support), Femi (testing), Jun (design) and Rosa (the shop's words), with their faces' colours.
+ */
+export const TEAMMATES = [
+  ["Cleo", "peach"],
+  ["Femi", "mint"],
+  ["Jun", "sky"],
+  ["Rosa", "yellow"],
+];
 const DAY = 24 * 60 * MINUTE;
 
 /**
@@ -163,12 +178,10 @@ async function seedAll({ hubUrl, invite, work, desks, pace, times }) {
     if (!me[name]) throw new Error(`${name}'s desk has not joined the hub.`);
   }
 
-  // Priya and Mo have no desk: they join the hub, two days before, and send through it.
+  // Priya and Mo have no desk: they join the hub, two days before, and send through it. So do the
+  // four teammates of unit S34, who are only ever sent something.
   const direct = {};
-  for (const [name, colour] of [
-    ["Priya", "pink"],
-    ["Mo", "aqua"],
-  ]) {
+  for (const [name, colour] of [["Priya", "pink"], ["Mo", "aqua"], ...TEAMMATES]) {
     const { token, person } = await call(hubUrl, "/join", {
       method: "POST",
       body: { invite, name, avatar: { seed: name, colour } },
@@ -184,7 +197,7 @@ async function seedAll({ hubUrl, invite, work, desks, pace, times }) {
     await call(url, "/api/settings", { method: "PATCH", body: { folders: projects } });
   }
 
-  /** A move on a task, by `who` (through their desk, or the hub for Priya and Mo), at `at`. */
+  /** A move on a task, by `who` (through their desk, or the hub for everyone else), at `at`. */
   const move = (who, task, action, body, at) =>
     desks[who]
       ? call(desks[who], `/api/tasks/${task.id}/${action}`, { method: "POST", body, at })
@@ -730,6 +743,83 @@ async function seedAll({ hubUrl, invite, work, desks, pace, times }) {
   });
   await move("Priya", limits, "pass", { to: idOf("Mo") }, d2(12, 40));
 
+  // Out's rows of faces (unit S34): Ash's Waiting holds the cards of seven people (Bob's three,
+  // Priya's, and one each for Mo, Cleo, Femi, Jun and Rosa), more than a narrow window shows, so its
+  // row moves; Done holds three people's (Bob's, and Priya's and Mo's, each done by hand).
+  const linkOf = (value) => ({
+    kind: "link",
+    value,
+    ok: true,
+    ask: "link",
+    label: "Link",
+    checked: true,
+  });
+  const refunds = await send("Ash", "Priya", d1(16, 30), {
+    title: "Export November's refund totals for the accountant",
+    done: "The accountant has November's refunds, by day and by payment method, from the billing database.",
+    prompt:
+      "The accountant asked for November's refund totals before the month is closed. Take them from billing's refunds table, by day and by payment method, and put them where the accountant can open them.",
+  });
+  await move(
+    "Priya",
+    refunds,
+    "done-by-hand",
+    {
+      summary: "The report is in the admin's reports, with a row for each day and payment method.",
+      artifact: linkOf("https://shop-web.example.test/admin/reports/refunds?month=2026-11"),
+    },
+    d2(9, 25),
+  );
+  const tls = await send("Ash", "Mo", d1(17, 25), {
+    title: "Renew the staging TLS certificate",
+    done: "staging.shop-web.example.test serves a certificate valid for at least 60 more days.",
+    prompt:
+      "The certificate on staging runs out on Friday and the renewal job failed last time. Renew it, and check the job so it renews by itself next time.",
+  });
+  await move(
+    "Mo",
+    tls,
+    "done-by-hand",
+    {
+      summary: "Renewed for 90 days; the renewal job had lost its DNS token, which is back.",
+      artifact: linkOf("https://git.example.test/shop/infra/commit/4e1c9a2"),
+    },
+    d2(8, 55),
+  );
+  await send("Ash", "Mo", d2(15, 50), {
+    title: "Raise the disk alert on feed-service to 85%",
+    done: "The disk alert for the feed-service hosts fires at 85% full, and a test alert reached the on-call channel.",
+    prompt:
+      "The feed-service hosts alert at 70% full, which pages someone every night when the logs roll over. Raise it to 85%, and send a test alert to be sure it still reaches on-call.",
+  });
+  await send("Ash", "Cleo", d2(16, 5), {
+    title: "Write the help page for the delivery estimate",
+    done: "The help centre has a page saying how the cart's delivery estimate is worked out and what to do when it is wrong.",
+    proofs: ["link"],
+    prompt:
+      "The cart page will show a delivery estimate from next week. Write the help centre's page for it: where the estimate comes from, why it can change, and who to ask when a parcel is late.",
+  });
+  await send("Ash", "Jun", d2(16, 25), {
+    title: "Draw the empty state for the order history page",
+    done: "A picture of the order history page with no orders yet, in the light and the dark look, as order-history-empty.png.",
+    proofs: ["file"],
+    prompt:
+      "A new customer's order history page is a blank table. Draw what it should show instead: a line saying there are no orders yet, and a way back to the shop.",
+  });
+  const refundTest = await send("Ash", "Femi", d2(16, 40), {
+    title: "Test the refund flow on staging before Friday's release",
+    done: "Every refund path on the release checklist was tried on staging, with what passed and what did not.",
+    prompt:
+      "Friday's release changes how refunds are booked in billing. Go through the refund paths on the release checklist on staging (full, partial, to a gift card) and note what passed and what did not.",
+  });
+  await move("Femi", refundTest, "start", { runPrompt: refundTest.prompt }, d2(17, 10));
+  await send("Ash", "Rosa", d2(17, 15), {
+    title: "Check the words of the new checkout error messages",
+    done: "Each checkout error message says in plain words what went wrong and what to do next.",
+    prompt:
+      "Billing's checkout has six new error messages, written by developers. Read them as a customer would, and rewrite any that do not say what to do next.",
+  });
+
   // ── This morning ───────────────────────────────────────────────────────────
 
   // 1 Bob's upload log, then the task with it.
@@ -815,6 +905,6 @@ async function seedAll({ hubUrl, invite, work, desks, pace, times }) {
   return {
     ashRuns: runs.Ash,
     bobRuns: runs.Bob,
-    tokens: { Priya: direct.Priya.token, Mo: direct.Mo.token },
+    tokens: Object.fromEntries(Object.entries(direct).map(([name, { token }]) => [name, token])),
   };
 }

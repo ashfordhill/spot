@@ -406,6 +406,97 @@ export function sentTile(task: Pick<Task, "status" | "via">): TileKind {
   return started(task) ? "in-progress" : "awaiting";
 }
 
+// ── Out's row of faces (unit S34) ───────────────────────────────────────────
+
+/*
+ * Each lane of Out may be filtered by teammate (the owner's way A, "faces alone"): between its
+ * head and its cards a row holds "All", then one face for each person who has a card in the lane,
+ * most cards first, then by name. Pressing a face shows only that person's cards; pressing "All",
+ * or the chosen face again, brings everyone back; one person at a time, each lane by itself. A lane
+ * whose cards are all one person's, or that has none, has no row; when the chosen person's last
+ * card leaves the lane, the lane is back at "All". No names and no counts in the row: a face's
+ * title and label say both ("Bob: 3 Spots").
+ */
+
+/**
+ * Whose face stands for a card of Out's lanes: in "Waiting" and "Done" the one the task was sent
+ * to, in "Forwarded" the one who has it now. Both are `to`, the face the card shows at its right
+ * (a task passed on and then done is the one who did it: its Done card shows them).
+ */
+export const outFaceOf = (task: Pick<Task, "to">): string => task.to;
+
+/** A face in a lane's row: the person, and how many of the lane's cards are theirs. */
+export type LaneFace = { id: string; count: number };
+
+/**
+ * The faces of a lane's row, most cards first, then by name (`name` gives a person's; then by id,
+ * so the order never wavers); none when the lane's cards are all one person's or it has none.
+ */
+export function laneFaces(items: readonly Task[], name: (id: string) => string): LaneFace[] {
+  const counts = new Map<string, number>();
+  for (const task of items) counts.set(outFaceOf(task), (counts.get(outFaceOf(task)) ?? 0) + 1);
+  if (counts.size < 2) return [];
+  return [...counts]
+    .map(([id, count]) => ({ id, count }))
+    .sort(
+      (a, b) =>
+        b.count - a.count ||
+        name(a.id).localeCompare(name(b.id), "en", { sensitivity: "base" }) ||
+        (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+    );
+}
+
+/**
+ * The person a lane shows as it stands: the one chosen while the lane has a row and they still
+ * have a card in it; else null, "All".
+ */
+export function laneChoice(
+  items: readonly Task[],
+  chosen: string | null | undefined,
+): string | null {
+  if (!chosen) return null;
+  const theirs = items.filter((task) => outFaceOf(task) === chosen).length;
+  return theirs > 0 && theirs < items.length ? chosen : null;
+}
+
+/** The cards a lane shows: every one at "All", else the chosen person's alone, in its order. */
+export function laneShown<T extends Pick<Task, "to">>(
+  items: readonly T[],
+  chosen: string | null,
+): T[] {
+  return chosen === null ? [...items] : items.filter((task) => outFaceOf(task) === chosen);
+}
+
+/** A lane's count: how many it holds, or with a face chosen how many are shown of how many ("2 of 7"). */
+export const laneCount = (shown: number, all: number, chosen: boolean): string =>
+  chosen ? `${shown} of ${all}` : String(all);
+
+/** A face's title and label in a lane's row: the name and how many ("Bob: 3 Spots", "Mo: 1 Spot"). */
+export const faceWords = (name: string, count: number): string =>
+  `${name}: ${count} ${count === 1 ? "Spot" : "Spots"}`;
+
+/** "All"'s title: everyone, and how many the lane holds ("Everyone: 7 Spots"). */
+export const allWords = (count: number): string => faceWords("Everyone", count);
+
+/**
+ * Each lane's choice after the lanes changed, by the lane's name: a choice whose person has no card
+ * left in the lane, or whose lane no longer has a row, is let go ("All"). The same object when
+ * nothing changed.
+ */
+export function keepChoices(
+  chosen: Readonly<Record<string, string>>,
+  lanes: readonly Lane<Task>[],
+): Record<string, string> {
+  const kept: Record<string, string> = {};
+  for (const [lane, id] of Object.entries(chosen)) {
+    const items = lanes.find((one) => one.name === lane)?.items ?? [];
+    if (laneChoice(items, id) !== null) kept[lane] = id;
+  }
+  return Object.keys(kept).length === Object.keys(chosen).length
+    ? (chosen as Record<string, string>)
+    : kept;
+}
+
 /** A task in the bin: a task I sent and withdrew (unit S30), and when I withdrew it. */
 export type Binned = { task: Task; at: string };
 

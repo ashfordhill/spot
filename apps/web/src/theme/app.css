@@ -1347,6 +1347,7 @@ a.sq:hover {
   color: var(--text-dim);
   font: 650 11px / 19px var(--font-body);
   text-align: center;
+  white-space: nowrap;
 }
 /* The cards, a little room left for their shadows. */
 .lane .cards {
@@ -1365,6 +1366,105 @@ a.sq:hover {
   place-items: center;
   font: 450 13px var(--font-body);
   color: var(--text-dim);
+}
+
+/* Out's row of faces (unit S34; the owner's way A, the mock's `.strip`): between a lane's head and
+   its cards, "All", then a 32px face for each person with a card in the lane. "All" stays at the
+   row's start while the faces move sideways under it (the wheel, or a pad): no scrollbar; an end
+   where faces are hidden fades. The one chosen has the accent's ring, "All" too at the start;
+   while a face is chosen the others are grey until the pointer is on them. The faces' strip keeps
+   4px round each face, so neither the ring nor the keyboard's line is cut. */
+.whose {
+  flex: none;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: -4px -4px -4px 0;
+}
+.whose .all {
+  flex: none;
+  height: 34px;
+  padding: 0 13px;
+  border: 1px solid var(--line-dim);
+  border-radius: 17px;
+  background: var(--paper);
+  color: var(--text-dim);
+  font: 600 12px var(--font-body);
+}
+.whose .all:hover {
+  background: var(--card-up);
+  color: var(--text);
+}
+.whose .all.on,
+.whose .all.on:hover {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+  background: var(--accent-soft);
+  color: var(--text);
+}
+.whose .slide {
+  --fade-start: 0px;
+  --fade-end: 0px;
+  flex: 1 1 auto;
+  min-width: 0;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(
+    90deg,
+    transparent,
+    black var(--fade-start),
+    black calc(100% - var(--fade-end)),
+    transparent
+  );
+  mask-image: linear-gradient(
+    90deg,
+    transparent,
+    black var(--fade-start),
+    black calc(100% - var(--fade-end)),
+    transparent
+  );
+}
+.whose .slide::-webkit-scrollbar {
+  display: none;
+}
+.whose .slide.fade-start {
+  --fade-start: 28px;
+}
+.whose .slide.fade-end {
+  --fade-end: 28px;
+}
+.whose .teammate {
+  flex: none;
+  display: block;
+  padding: 2px;
+  margin: 0;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  background: none;
+}
+.whose .teammate .face {
+  display: grid;
+}
+.whose .teammate.on,
+.whose .teammate.on:hover {
+  border-color: var(--accent);
+}
+.whose .teammate.dim {
+  filter: grayscale(0.9);
+}
+.whose .teammate:hover {
+  filter: none;
+}
+.lanes.list .whose {
+  padding-left: 6px;
 }
 
 /* A card, a square or a row. Ink at 80% and 70% is mixed with what is under it (--under), so the

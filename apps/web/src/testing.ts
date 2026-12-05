@@ -120,6 +120,7 @@ export function resetDesk(me: Person | null = ash): void {
     asks: {},
     extensions: [],
     kinds: SPOT_KINDS,
+    outChosen: {},
   });
 }
 

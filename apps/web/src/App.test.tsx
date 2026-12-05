@@ -33,6 +33,7 @@ describe("the app", () => {
       asks: {},
       extensions: [],
       kinds: [],
+      outChosen: {},
     });
     window.location.hash = "";
   });

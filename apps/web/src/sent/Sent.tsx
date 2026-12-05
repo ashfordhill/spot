@@ -1,13 +1,25 @@
-import { binOf, type Person, sentLanes, sentTile, sentWay, type Task } from "@spot/core";
+import {
+  binOf,
+  laneChoice,
+  laneCount,
+  laneFaces,
+  laneShown,
+  type Person,
+  sentLanes,
+  sentTile,
+  sentWay,
+  type Task,
+} from "@spot/core";
 import { useMemo, useState } from "react";
 import { Bar } from "../parts/Bar.tsx";
 import { you } from "../parts/Face.tsx";
-import { type Lane, Lanes, type Shown } from "../parts/Lanes.tsx";
+import { Lanes, type Shown, type ShownLane } from "../parts/Lanes.tsx";
 import { Tile } from "../parts/StateTile.tsx";
 import { useView, ViewSwitch } from "../parts/ViewSwitch.tsx";
 import { useDesk } from "../store.ts";
 import { TaskBox } from "../taskbox/TaskBox.tsx";
 import { BinBox, BinButton } from "./Bin.tsx";
+import { type RowFace, Whose } from "./Whose.tsx";
 
 /*
  * Out (design section 8; unit S31, once "Sent"): what I asked of others, in three lanes always
@@ -26,6 +38,9 @@ import { BinBox, BinButton } from "./Bin.tsx";
  * In's record. The bar has, after its title, the bin (unit S30: the tasks I withdrew, in no lane),
  * and at the right the view switch; "Send a Spot" is at the head of the menu. A card opens the task
  * to look at it (withdraw while it waits).
+ * Each lane may be filtered by teammate (unit S34): a row of faces between its head and its cards
+ * (`Whose`), each lane by itself; the choice is the store's (`outChosen`), so it holds on every
+ * screen until a reload, and goes back to "All" when its person's last card leaves the lane.
  */
 
 // The lanes and a card's tile are @spot/core's (places.ts): the examples' test reads the same rules
@@ -41,6 +56,8 @@ export function Sent() {
   // The task whose box is open, and where it was opened: a lane or the bin.
   const [open, setOpen] = useState<{ id: string; from: "lane" | "bin" } | null>(null);
   const [binOpen, setBinOpen] = useState(false);
+  const outChosen = useDesk((desk) => desk.outChosen);
+  const chooseOut = useDesk((desk) => desk.chooseOut);
   const person = (id: string): Person | null => people?.find((p) => p.id === id) ?? null;
   const name = (id: string) => person(id)?.name ?? "";
   const lanes = sentLanes(sent);
@@ -69,7 +86,29 @@ export function Sent() {
       open: () => setOpen({ id: task.id, from: "lane" }),
     };
   };
-  const shown = lanes.map((lane): Lane<Shown> => ({ ...lane, items: lane.items.map(shownOf) }));
+  // Each lane with its row of faces, when it has one, and the cards of the one chosen (unit S34).
+  const shown = lanes.map((lane): ShownLane => {
+    const chosen = laneChoice(lane.items, outChosen[lane.name]);
+    const items = laneShown(lane.items, chosen).map(shownOf);
+    const faces = laneFaces(lane.items, name).flatMap(({ id, count }): RowFace[] => {
+      const who = person(id);
+      return who ? [{ person: who, count }] : [];
+    });
+    return {
+      name: lane.name,
+      items,
+      count: laneCount(items.length, lane.items.length, chosen !== null),
+      row: faces.length > 0 && (
+        <Whose
+          lane={lane.name}
+          faces={faces}
+          total={lane.items.length}
+          chosen={chosen}
+          onChoose={(id) => chooseOut(lane.name, id)}
+        />
+      ),
+    };
+  });
 
   return (
     <div className="page board">

@@ -5,9 +5,11 @@ import {
   type DeskEventName,
   type DeskState,
   type ExtensionInfo,
+  keepChoices,
   type LogLine,
   type Person,
   type Run,
+  sentLanes,
   type Task,
   type Todo,
   todo,
@@ -43,6 +45,13 @@ export type Desk = {
   extensions: ExtensionInfo[];
   /** The kinds of artifact the desk has (unit S27), as `GET /api/artifact-kinds` lists them. */
   kinds: ArtifactKindInfo[];
+  /**
+   * The face chosen in each lane of Out, by the lane's name (unit S34): a person's id; a lane not
+   * named is at "All". Held while the app is open, on every screen; a reload starts at "All".
+   */
+  outChosen: Record<string, string>;
+  /** Chooses a face in a lane of Out, or "All" (null). */
+  chooseOut: (lane: string, person: string | null) => void;
   /**
    * Reads the state, the extensions and the kinds of artifact, and the boxes, runs and opened logs
    * and transcripts when joined.
@@ -149,6 +158,14 @@ export const useDesk = create<Desk>((set, get) => ({
   asks: {},
   extensions: [],
   kinds: [],
+  outChosen: {},
+
+  chooseOut(lane, person) {
+    set((desk) => {
+      const { [lane]: _was, ...rest } = desk.outChosen;
+      return { outChosen: person === null ? rest : { ...rest, [lane]: person } };
+    });
+  },
 
   async load() {
     // The screens work without the extensions' list: a desk that cannot give it shows no items.
@@ -169,6 +186,7 @@ export const useDesk = create<Desk>((set, get) => ({
         runs: [],
         logs: {},
         asks: {},
+        outChosen: {},
       });
       return;
     }
@@ -274,6 +292,14 @@ export const useDesk = create<Desk>((set, get) => ({
     }));
   },
 }));
+
+// Out's choices follow its lanes (unit S34): when the chosen person's last card leaves a lane, or
+// the lane's row goes, that lane is back at "All", whichever screen is open at the time.
+useDesk.subscribe((desk, before) => {
+  if (desk.sent === before.sent) return;
+  const kept = keepChoices(desk.outChosen, sentLanes(desk.sent));
+  if (kept !== desk.outChosen) useDesk.setState({ outChosen: kept });
+});
 
 /** Opens the event stream and keeps the store current. Returns a function that stops it. */
 export function follow(): () => void {
