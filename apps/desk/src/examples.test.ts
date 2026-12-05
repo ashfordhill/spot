@@ -27,10 +27,10 @@ import {
   removedOf,
   sentLanes,
   sentTile,
-  sentWay,
   type Task,
   TODO_GROUPS,
   type Todo,
+  taskWay,
   todo,
   underReview,
 } from "@spot/core";
@@ -48,7 +48,7 @@ import { buildDesk } from "./app.ts";
  * demo has it: no network, no real agent. Then checked against the rules (docs/rules.md), from what
  * each desk's API gives the screens, with the app's own functions that say where a state belongs
  * (@spot/core: `todo`, `recordLists`, `dashboardLanes`, `sentLanes`, `placesOf`, `boardTile`,
- * `boardClock`, `underReview`, `sentTile`, `sentWay`), so the examples and the screens cannot
+ * `boardClock`, `underReview`, `sentTile`, `taskWay`), so the examples and the screens cannot
  * drift apart; and the place of each task against the table of docs/rules.md (unit S31), written
  * out here from the states alone.
  */
@@ -81,17 +81,16 @@ async function desk(name: string, port: number): Promise<void> {
     payload: { hubUrl, invite: INVITE, name },
   });
   expect(joined.statusCode).toBe(200);
-  // As the demo has it (unit S27): Ash's desk has Tally and GitHub installed, Bob's none.
-  if (name === "Ash") {
-    for (const id of ["tally", "github"]) {
-      const installed = await app.inject({
-        method: "POST",
-        url: "/api/extensions",
-        payload: { id },
-      });
-      expect(installed.statusCode).toBe(200);
-    }
-  }
+  // As the demo has it (unit S40): both desks start as every new desk does, GitHub installed and
+  // on, nothing else.
+  const listed = (await app.inject({ url: "/api/extensions" })).json() as {
+    id: string;
+    installed: boolean;
+    enabled: boolean;
+  }[];
+  expect(listed.filter((one) => one.installed).map((one) => [one.id, one.enabled])).toEqual([
+    ["github", true],
+  ]);
   const config = JSON.parse(readFileSync(join(root, name.toLowerCase(), "config.json"), "utf8"));
   tokens[name] = config.token;
 }
@@ -221,9 +220,9 @@ const newCounts = (set: Todo) => ({
  *   Forwarded to you; I passed it on, inbox/Forwarded; I sent it back, inbox/Sent back; my run
  *   running, dashboard/Running; my run stopped (any kind), failed or waiting for my look,
  *   dashboard/Needs action; done, waiting for its sender's sign-off or not, dashboard/Done.
- *   Sent by me: not finished and not passed on, sent/Waiting; passed on, not finished, sent/
- *   Forwarded; handed back for my sign-off, inbox/Review (unit S39); sent back to me, inbox/Sent back to
- *   you; done, sent/Done; withdrawn, Out's bin, in no lane.
+ *   Sent by me: not finished, sent/Waiting, passed on by its receiver or not (unit S40: Out has
+ *   no lane "Forwarded"); handed back for my sign-off, inbox/Review (unit S39); sent back to me,
+ *   inbox/Sent back to you; done, sent/Done; withdrawn, Out's bin, in no lane.
  *   Mine, removed (unit S36): In's bin, in no group.
  */
 function rulePlaces(v: View): Map<string, string> {
@@ -254,12 +253,11 @@ function rulePlaces(v: View): Map<string, string> {
       continue;
     }
     if (task.from !== v.me) continue;
-    const passed = task.via.length > 0;
     const place: Record<Task["status"], string | null> = {
-      waiting: passed ? "sent/Forwarded" : "sent/Waiting",
-      failed: passed ? "sent/Forwarded" : "sent/Waiting",
-      stopped: passed ? "sent/Forwarded" : "sent/Waiting",
-      running: passed ? "sent/Forwarded" : "sent/Waiting",
+      waiting: "sent/Waiting",
+      failed: "sent/Waiting",
+      stopped: "sent/Waiting",
+      running: "sent/Waiting",
       done: "sent/Done",
       "in-review": "inbox/Review",
       rejected: "inbox/Sent back to you",
@@ -313,7 +311,8 @@ describe("the demo's examples on Ash's desk (units S23, S26, S31)", () => {
     // Waiting holds 21 and 22, the task Bob's desk has in New and the one Bob's agent works on, and
     // (unit S34) one each for Mo, Cleo, Femi, Jun and Rosa; Done Bob's, and Priya's and Mo's, and
     // the fifteen Ash sent in the weeks before (unit S35).
-    expect(counted(ash.sentBoard)).toEqual({ Waiting: 9, Forwarded: 2, Done: 3 + ASH_SENT_BEFORE });
+    // Unit S40: the two its receivers passed on wait in Waiting too (Out has no lane "Forwarded").
+    expect(counted(ash.sentBoard)).toEqual({ Waiting: 11, Done: 3 + ASH_SENT_BEFORE });
     expect(ASH_SENT_BEFORE).toBe(15);
     // In's bin (unit S36): one of Ash's own, removed; Out's bin is empty.
     expect(removedOf(ash.tasks, ash.me).map((item) => item.task.title)).toEqual([
@@ -390,14 +389,12 @@ describe("the demo's examples on Ash's desk (units S23, S26, S31)", () => {
         ["Draw the empty state for the order history page", "awaiting"],
         ["Test the refund flow on staging before Friday's release", "in-progress"],
         ["Check the words of the new checkout error messages", "awaiting"],
+        // Passed on by their receivers (unit S40: Waiting, with their way in faces).
+        ["Tidy the staging database seeds", "awaiting"],
+        ["Add rate limits to the public API", "awaiting"],
       ].sort(),
     );
-    expect(sentAt("Forwarded").sort()).toEqual(
-      [
-        ["Tidy the staging database seeds", "forwarded"],
-        ["Add rate limits to the public API", "forwarded"],
-      ].sort(),
-    );
+    expect(ash.sentBoard.map((lane) => lane.name)).toEqual(["Waiting", "Done"]);
     // The two working days', newest first; then the weeks before (unit S35), newest first.
     expect(sentAt("Done")).toEqual([
       ["Export November's refund totals for the accountant", "done"],
@@ -421,17 +418,16 @@ describe("the demo's examples on Ash's desk (units S23, S26, S31)", () => {
         ({ id, count }) => faceWords(name(id), count),
       );
     // At least four people in Waiting, more than a window 420 wide shows: its row moves there.
+    // A Spot its receiver passed on counts under whoever has it now (unit S40): Priya and Mo.
     expect(row("Waiting")).toEqual([
       "Bob: 3 Spots",
+      "Mo: 2 Spots",
+      "Priya: 2 Spots",
       "Cleo: 1 Spot",
       "Femi: 1 Spot",
       "Jun: 1 Spot",
-      "Mo: 1 Spot",
-      "Priya: 1 Spot",
       "Rosa: 1 Spot",
     ]);
-    // Forwarded: the one who has it now.
-    expect(row("Forwarded")).toEqual(["Mo: 1 Spot", "Priya: 1 Spot"]);
     // At least three in Done; with the weeks before (unit S35), all seven, Rosa with the one Jun
     // passed on to her.
     expect(row("Done")).toEqual([
@@ -443,14 +439,15 @@ describe("the demo's examples on Ash's desk (units S23, S26, S31)", () => {
       "Rosa: 2 Spots",
       "Jun: 1 Spot",
     ]);
-    // Bob's Out: Waiting and Forwarded hold Ash's alone, so they have no row; Done, since the weeks
-    // before, has one.
+    // Bob's Out: Waiting holds Ash's, and since unit S40 the one Ash passed on to Mo, who has it
+    // now: a row of two. Done, since the weeks before, has one too.
     const bobName = (id: string) => named(bob, id) ?? "";
-    for (const lane of bob.sentBoard) {
-      const faces = laneFaces(lane.items, bobName);
-      if (lane.name === "Done") expect(faces.length, lane.name).toBeGreaterThan(1);
-      else expect(faces, lane.name).toEqual([]);
-    }
+    const bobRow = (lane: string) =>
+      laneFaces(bob.sentBoard.find((one) => one.name === lane)?.items ?? [], bobName).map(
+        ({ id, count }) => faceWords(bobName(id), count),
+      );
+    expect(bobRow("Waiting")).toEqual(["Ash: 4 Spots", "Mo: 1 Spot"]);
+    expect(bobRow("Done").length).toBeGreaterThan(1);
   });
 
   it("show the way a task went in faces and words (unit S31)", () => {
@@ -458,11 +455,13 @@ describe("the demo's examples on Ash's desk (units S23, S26, S31)", () => {
     const way = (title: string) => {
       const task = ash.sent.find((t) => t.title === title);
       if (!task) throw new Error(`no task "${title}"`);
-      const { faces, words } = sentWay(task, ash.me, name);
-      return [faces.map((id) => (id === ash.me ? "You" : name(id))), words];
+      const shown = taskWay(task, ash.me, name);
+      if (!shown) throw new Error(`"${title}" was not passed on`);
+      return [shown.faces.map((id) => (id === ash.me ? "You" : name(id))), shown.words];
     };
+    // The whole way (unit S40): passed on twice, four faces.
     expect(way("Tidy the staging database seeds")).toEqual([
-      ["You", "Bob", "Priya"],
+      ["You", "Bob", "Mo", "Priya"],
       "You sent it to Bob. Bob passed it to Mo. Mo passed it to Priya.",
     ]);
     expect(way("Add rate limits to the public API")).toEqual([
@@ -538,7 +537,7 @@ describe("the demo's examples on Ash's desk (units S23, S26, S31)", () => {
     };
     // 1: twelve lines attached; 2: no prompt; 3: Mo's, passed on by Priya.
     const upload = task("Add a retry to the image upload");
-    // Bob's desk has no GitHub (unit S27): the kind is carried with its label.
+    // The kind is carried with its label (unit S27), as Bob's desk has it (GitHub, unit S40).
     expect(upload).toMatchObject({
       review: true,
       done: {
@@ -719,7 +718,9 @@ describe("the demo's examples on Bob's desk (units S23, S26, S31)", () => {
     const rename = bob.sent.find((t) => t.title.startsWith("Rename the billing feature flags"));
     expect(titlesAt(bob, "sent/Waiting")).toContain(rename?.title);
     expect(rename && sentTile(rename)).toBe("in-progress");
-    expect(titlesAt(bob, "sent/Forwarded")).toEqual(["Translate the onboarding emails to German"]);
+    // Bob's Spot that Ash passed on to Mo: in Bob's Waiting, its way in faces (unit S40).
+    expect(titlesAt(bob, "sent/Waiting")).toContain("Translate the onboarding emails to German");
+    expect(titlesAt(bob, "sent/Forwarded")).toEqual([]);
     // Bob passed the seeds on: his record, nowhere on his Out.
     expect(titlesAt(bob, "inbox/Forwarded")).toEqual([]);
     expect(bob.records[0]?.items.map((record) => record.title)).toEqual([

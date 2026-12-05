@@ -76,16 +76,23 @@ const doneBy = (to: string, more: Partial<Task> = {}) =>
 const ids = (faces: { id: string; count: number }[]) => faces.map((face) => [face.id, face.count]);
 
 describe("whose face stands for a card (unit S34)", () => {
-  it("in Waiting and Done the one it was sent to; in Forwarded the one who has it now", () => {
+  it("is the one who has it now: in Waiting the one it was sent to, or whoever it was passed on to (unit S40); in Done the one who did it", () => {
     const waiting = sent("bob", { status: "running" });
     const forwarded = sent("mo", { via: ["bob"] });
     const done = doneBy("priya");
     const lanes = sentLanes([waiting, forwarded, done]);
     expect(lanes.map((lane) => [lane.name, lane.items.map(outFaceOf)])).toEqual([
-      ["Waiting", ["bob"]],
-      ["Forwarded", ["mo"]],
+      ["Waiting", ["bob", "mo"]],
       ["Done", ["priya"]],
     ]);
+    // In Waiting's row, the Spot Bob passed on counts under Mo, who has it now, not under Bob.
+    const names: Record<string, string> = { bob: "Bob", mo: "Mo" };
+    const waitingLane = lanes[0]?.items ?? [];
+    expect(laneFaces(waitingLane, (id) => names[id] ?? "")).toEqual([
+      { id: "bob", count: 1 },
+      { id: "mo", count: 1 },
+    ]);
+    expect(laneShown(waitingLane, "mo").map((task) => task.via)).toEqual([["bob"]]);
   });
 
   it("is the face the card shows: a Spot passed on, then done, is the one who did it", () => {
@@ -182,7 +189,7 @@ describe("each lane's choice after the lanes change (unit S34)", () => {
       doneBy("bob"),
       doneBy("priya"),
     ]);
-    const chosen = { Waiting: "mo", Forwarded: "cleo", Done: "bob" };
+    const chosen = { Waiting: "cleo", Done: "bob" };
     expect(keepChoices(chosen, lanes)).toBe(chosen);
   });
 

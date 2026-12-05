@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { feedService } from "./feed-service.js";
-import { anchorOf, MADE_UP_TOKEN, madeUpFetch, madeUpGh } from "./made-up.js";
+import { anchorOf, MADE_UP_TOKEN, madeUpFetch, madeUpGh, madeUpMe } from "./made-up.js";
 
 /*
  * GitHub, an extension Spot ships.
@@ -152,8 +152,10 @@ export function ghToken(command = "gh") {
 
 /** The made-up GitHub, as the feed uses it: its fetch, its token, its person. */
 export function madeUpOf(home) {
+  const me = madeUpMe(home);
   return {
     fetch: madeUpFetch(anchorOf(home), {
+      me: me.login,
       keep: join(home, "made-up-sent.json"),
       away: () => existsSync(join(home, "made-up-away")),
       incoming: () => {
@@ -163,8 +165,8 @@ export function madeUpOf(home) {
     }),
     gh: madeUpGh,
     token: MADE_UP_TOKEN,
-    login: "ash",
-    avatarUrl: "/extensions/github/made-up/ash.svg",
+    login: me.login,
+    avatarUrl: me.avatarUrl,
   };
 }
 

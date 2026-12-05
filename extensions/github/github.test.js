@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
@@ -14,7 +14,7 @@ import {
   SCOPES,
   Trouble,
 } from "./github.js";
-import { MADE_UP_TOKEN, madeUpFetch, madeUpWorld, timeAt } from "./made-up.js";
+import { MADE_UP_TOKEN, madeUpFetch, madeUpMe, madeUpWorld, timeAt } from "./made-up.js";
 
 /*
  * Every call to GitHub (github.js), with a `fetch` of the test's own, and the made-up GitHub that
@@ -361,6 +361,41 @@ describe("the made-up GitHub", () => {
     const merged = world.nodes.find(({ node }) => node.merged)?.node;
     expect(merged.comments.nodes.some((c) => c.createdAt > merged.mergedAt)).toBe(true);
     expect(world.search("is:open is:pr review-requested:@me")).toHaveLength(2);
+  });
+
+  it("may be Bob's account on Bob's desk (unit S40): made-up-me in the data folder", async () => {
+    const home = mkdtempSync(join(tmpdir(), "spot-made-up-me-"));
+    try {
+      // Nothing written: Ash, its own.
+      expect(madeUpMe(home)).toEqual({
+        login: "ash",
+        avatarUrl: "/extensions/github/made-up/ash.svg",
+      });
+      writeFileSync(join(home, "made-up-me"), "Bob\n");
+      expect(madeUpMe(home)).toEqual({
+        login: "bob",
+        avatarUrl: "/extensions/github/made-up/bob.svg",
+      });
+      // One with no picture, a bot, or nobody: Ash.
+      for (const who of ["cleo", "shop-ci", "nobody"]) {
+        writeFileSync(join(home, "made-up-me"), who);
+        expect(madeUpMe(home).login, who).toBe("ash");
+      }
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+    }
+    const hub = gitHub(madeUpFetch(anchor, { me: "bob" }));
+    expect(await hub.viewer(MADE_UP_TOKEN)).toMatchObject({ login: "bob" });
+    // Bob's own: what he opened, what he wrote in, what names him; not Ash's.
+    const world = madeUpWorld(anchor, "bob");
+    const ids = (q) =>
+      world
+        .search(q)
+        .map((one) => one.node.id)
+        .sort();
+    expect(ids("author:@me")).toEqual(["PR_shopweb_39"]);
+    expect(ids("commenter:@me")).toContain("PR_shopweb_41");
+    expect(ids("is:open is:pr review-requested:@me")).toEqual([]);
   });
 
   it("counts its times from the moment given: -2d3h is two days and three hours before", () => {

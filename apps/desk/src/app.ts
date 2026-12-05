@@ -1,6 +1,6 @@
-import { mkdirSync } from "node:fs";
+import { existsSync, mkdirSync } from "node:fs";
 import { homedir } from "node:os";
-import { isAbsolute, resolve } from "node:path";
+import { isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   AcceptBody,
@@ -48,6 +48,7 @@ import { type Config, readConfig, writeConfig } from "./config.ts";
 import { HttpError, parse } from "./errors.ts";
 import { Events } from "./events.ts";
 import { carryOver } from "./extensions/carry.ts";
+import { FIRST_EXTENSIONS, startWith } from "./extensions/first.ts";
 import { ArtifactKinds } from "./extensions/kinds.ts";
 import { Extensions } from "./extensions/loader.ts";
 import { clientScript, tokensSheet } from "./extensions/page.ts";
@@ -102,6 +103,12 @@ export type DeskOptions = {
   agents?: AgentAdapter[];
   /** The extensions Spot ships, available to install (unit S27). Default: `extensions/`. */
   shipped?: string;
+  /**
+   * The extensions Spot ships that a home made for the first time starts with, installed and on
+   * (unit S40): GitHub (`FIRST_EXTENSIONS`). A desk on a home that has a `desk.db` keeps what it
+   * has. A test that wants a desk with none gives [].
+   */
+  startWith?: readonly string[];
   /** How long a kind of artifact's check may take (unit S27): 10 s (tests: less). */
   checkMs?: number;
   /**
@@ -134,6 +141,8 @@ export async function buildDesk(options: DeskOptions): Promise<FastifyInstance> 
   mkdirSync(home, { recursive: true });
 
   let config: Config | null = readConfig(home);
+  // A home made for the first time (unit S40): no desk.db until the store makes it.
+  const fresh = !existsSync(join(home, "desk.db"));
   const store = new Store(home);
   const events = new Events();
   const mirror = new Mirror();
@@ -375,6 +384,8 @@ export async function buildDesk(options: DeskOptions): Promise<FastifyInstance> 
 
   // A home kept before unit S27 is carried over once: plugins are extensions now.
   carryOver(home, store, shipped, log);
+  // A new desk starts with GitHub installed and on (unit S40); Tally is installed by choice.
+  startWith(store, shipped, options.startWith ?? FIRST_EXTENSIONS, fresh, log);
   const extensions = new Extensions(
     { home, app, events, agents, kinds, settings: () => store.settings(), log },
     (list) => store.patchSettings({ extensions: list }),

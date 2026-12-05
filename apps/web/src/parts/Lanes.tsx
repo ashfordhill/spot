@@ -41,8 +41,11 @@ export type ShownLane = Lane<Shown> & {
 /** What a lane with nothing in it says, unless it has words of its own (unit S33: never "task"). */
 export const NO_SPOTS = "No Spots";
 
-/** The way a task went, in three faces (unit S31): who sent it, who got it, who has it now. */
-export type ShownWay = { people: [Person | null, Person | null, Person | null]; words: string };
+/**
+ * The way a task went, in faces (unit S31; its whole way since unit S40): who sent it, who got it
+ * first, then each who got it when it was passed on; the last has it now. `words` says all of it.
+ */
+export type ShownWay = { people: (Person | null)[]; words: string };
 
 /** What a card, square or row shows of a run, a sent task, or a task I did by hand. */
 export type Shown = {
@@ -56,7 +59,7 @@ export type Shown = {
   clock?: string | null;
   /** The face at the right: the sender of a run, the receiver of a sent task. */
   person: Person | null;
-  /** Out's "Forwarded": the way in three faces, in place of the one face. */
+  /** A Spot passed on (unit S40: on Out, one its receiver passed on): its way in faces, in place of the one face. */
   way?: ShownWay | null;
   /** Done: the card is dimmed. */
   over: boolean;
@@ -76,22 +79,37 @@ export function FaceAt({ person }: { person: Person }) {
 }
 
 /**
- * The way a task went, in three faces in one line (unit S31): the sender, an arrow carrying the
- * orange dot at its left end (unit S38: the Spot on its way to the first receiver), the first
- * receiver, the Forwarded mark (the dot is the task), the one who has it now. The whole way in
- * words is the title and label of the three together.
+ * The way a Spot went, in faces and two marks, no words (unit S31; the whole way since unit S40,
+ * the owner: "just use icons? like Priya -> Mo (fwd) -> You"): from the left the sender, the arrow
+ * carrying the orange dot at its left end (unit S38: the Spot on its way to the first receiver),
+ * the first receiver, then for each time it was passed on the Forwarded mark and the one who got
+ * it. The last face is who has it now. The whole way in words is the title and label of the faces
+ * together; no face has a title of its own: each is told apart by its place. `large`: the faces at
+ * 32px and the marks at 19px (the head of a Spot's box, a run's head); else 22px (rows and cards).
+ * A way of four faces or more is `long`: it goes under the title, at its left.
  */
-export function WayFaces({ way }: { way: ShownWay }) {
-  const [from, first, now] = way.people;
-  const face = (person: Person | null) =>
-    person ? <Face avatar={person.avatar} tiny /> : <span className="face tiny" />;
+export function WayFaces({ way, large = false }: { way: ShownWay; large?: boolean }) {
+  const face = (person: Person | null, at: number) =>
+    person ? (
+      <Face key={`face-${at}`} avatar={person.avatar} tiny={!large} mini={large} />
+    ) : (
+      <span key={`face-${at}`} className={large ? "face mini" : "face tiny"} />
+    );
+  const classes = ["way", large && "large", way.people.length > 3 && "long"]
+    .filter(Boolean)
+    .join(" ");
   return (
-    <span className="way" role="img" title={way.words} aria-label={way.words}>
-      {face(from)}
-      <SpotTo className="i arrow" />
-      {face(first)}
-      <SpotForward className="i mark" />
-      {face(now)}
+    <span className={classes} role="img" title={way.words} aria-label={way.words}>
+      {way.people.flatMap((person, at) => {
+        if (at === 0) return [face(person, at)];
+        const mark =
+          at === 1 ? (
+            <SpotTo key={`mark-${at}`} className="i arrow" />
+          ) : (
+            <SpotForward key={`mark-${at}`} className="i mark" />
+          );
+        return [mark, face(person, at)];
+      })}
     </span>
   );
 }

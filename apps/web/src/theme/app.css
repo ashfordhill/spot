@@ -1427,6 +1427,7 @@ a.sq:hover {
   }
 }
 @container board (width < 514px) {
+  .lanes.of-2,
   .lanes.of-3,
   .lanes.of-4 {
     grid-template-columns: minmax(0, 1fr);

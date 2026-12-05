@@ -7,9 +7,9 @@ import {
   type Person,
   sentLanes,
   sentTile,
-  sentWay,
   sentWords,
   type Task,
+  taskWay,
 } from "@spot/core";
 import { useMemo, useState } from "react";
 import { Bar } from "../parts/Bar.tsx";
@@ -25,22 +25,22 @@ import { BinBox, BinButton } from "./Bin.tsx";
 import { type RowFace, Whose } from "./Whose.tsx";
 
 /*
- * Out (design section 8; unit S31, once "Sent"): what I asked of others, in three lanes always
- * shown:
- *   "Waiting":   the person I sent it to has it, not finished. Its head has the hourglass. Started,
- *                whatever its run does (running, stopped, failed, waiting for its maker's look,
- *                returned for changes): the chip "In progress" (unit S38; the Running tile before,
- *                so named); not started, none. Nothing else: no clock, no stop, no failure.
- *   "Forwarded": its receiver passed it on and it is not finished: the Forwarded tile, the title,
- *                and the way in three faces, me → the first receiver ⤳ the one who has it now; the
- *                way in words is their title and label ("You sent it to Bob. Bob passed it to Mo.
- *                Mo passed it to Priya.").
- *   "Done":      done only, newest first by when each ended.
+ * Out (design section 8; unit S31, once "Sent"): what I asked of others, in two lanes always shown
+ * (unit S40, the owner: "rm the 'forwarded' section from Out. this is covered by the In page
+ * already"):
+ *   "Waiting":   someone has it, not finished. Its head has the hourglass. Started, whatever its
+ *                run does (running, stopped, failed, waiting for its maker's look, returned for
+ *                changes): the chip "In progress" (unit S38; the Running tile before, so named);
+ *                not started, none. Nothing else: no clock, no stop, no failure. A Spot its
+ *                receiver passed on waits here too: at the right its way in faces, me → the first
+ *                receiver ⤳ … ⤳ the one who has it now, where another card has one face; the way
+ *                in words is their title and label ("You sent it to Bob. Bob passed it to Mo.").
+ *   "Done":      done only, newest first by when each ended, the face of the one who did it.
  * Work that came for my review and a task sent back to me need me: they are on In ("To review",
  * "Sent back to you"), not here. A task someone sent me that I passed on is on no lane here: it is
  * In's record. The bar has, after its title, the bin (unit S30: the tasks I withdrew, in no lane;
- * each can be restored from it, unit S36), and at the right the view switch; "Send a Spot" is at
- * the head of the menu. A card opens the task to look at it (withdraw while it waits).
+ * each can be restored from it, unit S36), and at the right the view switch; Create is the menu's
+ * first item. A card opens the task to look at it (withdraw while it waits).
  * Each lane may be filtered by teammate (unit S34): a row of faces between its head and its cards
  * (`Whose`), each lane by itself; the choice is the store's (`outChosen`), so it holds on every
  * screen until a reload, and goes back to "All" when its person's last card leaves the lane.
@@ -75,8 +75,8 @@ export function Sent() {
         : (lanes.flatMap((lane) => lane.items).find((t) => t.id === open.id) ?? null);
 
   const shownOf = (task: Task): Shown => {
-    const passed = task.via.length > 0 && task.status !== "done";
-    const way = passed ? sentWay(task, me, name) : null;
+    // Not finished, a Spot passed on shows its way; done, the face of the one who did it.
+    const way = task.status !== "done" ? taskWay(task, me, name) : null;
     const words = sentWords(task);
     return {
       id: task.id,
@@ -84,10 +84,7 @@ export function Sent() {
       tile: <Tile kind={sentTile(task)} />,
       chips: words && <Chip>{words}</Chip>,
       person: person(task.to),
-      way: way && {
-        people: [you(person(way.faces[0]), me), person(way.faces[1]), person(way.faces[2])],
-        words: way.words,
-      },
+      way: way && { people: way.faces.map((id) => you(person(id), me)), words: way.words },
       over: task.status === "done",
       open: () => setOpen({ id: task.id, from: "lane" }),
     };

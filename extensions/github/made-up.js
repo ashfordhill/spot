@@ -9,6 +9,7 @@ import { ACCESS_TOKEN, DEVICE_CODE, DEVICE_PAGE, GRAPHQL } from "./github.js";
  * The demo reads it, and so does every test: nothing reaches GitHub.
  *
  * Its people are the demo's (Bob, Priya, Mo and the demo's own person, Ash, who is "me") and a bot;
+ * since unit S40 "me" may be Bob instead, on Bob's desk (`madeUpMe`: `made-up-me` in the data folder);
  * its repositories shop-web, billing and feed-service, and two more to tick. Its pictures are files
  * of the extension (made-up/*.svg), its addresses on a made-up host, never fetched. Its times are
  * from the moment it was first used on a desk (kept in the data folder as `made-up-since`), so the
@@ -72,10 +73,27 @@ const json = (status, body, headers = {}) =>
     headers: { "content-type": "application/json", ...headers },
   });
 
-/** The made-up world, its times from `anchor`: GitHub's shapes, built once. */
-export function madeUpWorld(anchor) {
+/**
+ * Who "me" is on the made-up GitHub (unit S40: "Bob has a made-up GitHub account as Ash has"): the
+ * login written in `made-up-me` in the data folder when it is one of its people with a picture
+ * (the demo writes "bob" on Bob's desk), else its own, Ash. With their picture's address.
+ */
+export function madeUpMe(home) {
+  let login = "";
+  try {
+    login = readFileSync(join(home, "made-up-me"), "utf8").trim().toLowerCase();
+  } catch {
+    // Ash, then.
+  }
+  const person = content.people[login];
+  const me = person?.picture && !person.bot ? login : content.me;
+  return { login: me, avatarUrl: `${FACES}${content.people[me]?.picture ?? `${me}.svg`}` };
+}
+
+/** The made-up world, its times from `anchor`: GitHub's shapes, built once; `me` its viewer. */
+export function madeUpWorld(anchor, viewer = content.me) {
   const at = (offset) => timeAt(offset, anchor);
-  const me = content.me;
+  const me = content.people[viewer] ? viewer : content.me;
   const who = (login) => {
     const person = content.people[login] ?? {};
     return {
@@ -390,9 +408,15 @@ const WRITES = {
  */
 export function madeUpFetch(
   anchor,
-  { keep = null, away = () => false, incoming = () => [], now = () => Date.now() } = {},
+  {
+    keep = null,
+    away = () => false,
+    incoming = () => [],
+    now = () => Date.now(),
+    me = content.me,
+  } = {},
 ) {
-  const world = madeUpWorld(anchor);
+  const world = madeUpWorld(anchor, me);
   let polls = 0;
   /** How many of `incoming()` are written already. */
   let arrived = 0;

@@ -104,6 +104,8 @@ async function newDesk(home: string, more: Partial<DeskOptions> = {}): Promise<F
     webDist: join(root, "no-screens"),
     hubRetryMs: 100,
     agents: [recorded],
+    // No extension unless a test installs one (unit S40: a new desk starts with GitHub).
+    startWith: [],
     ...more,
   });
   desks.push(desk);

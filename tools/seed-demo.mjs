@@ -13,8 +13,8 @@
  * (twelve in all, one with a name of 24 characters). Three of them send Ash tasks through the hub
  * and move the tasks Ash sends them. Through Ash's desk it runs tasks into each run state (the
  * scripted agent's marks), asks Ash's agent about one, sends tasks that end in each status, saves
- * folders and adds an extension that fails to load (the demo installs Tally and GitHub on Ash's
- * desk; the pull requests asked for here are GitHub's kinds, github:pr-open and github:pr-merged).
+ * folders, installs Tally (a new desk has GitHub alone, unit S40) and adds an extension that fails
+ * to load (the pull requests asked for here are GitHub's kinds, github:pr-open and github:pr-merged).
  * Among them: a title of 120 characters, a task with 20 attachments, a prompt of 300 lines and a
  * run with 500 log lines.
  * Bob's desk is left with nothing at all. The folders the runs use are made under --work (default:
@@ -348,7 +348,7 @@ await hub(keymaster, `/tasks/${back.id}/reject`, {
   body: { reason: "Which queue? We have two: the jobs queue and the mail queue." },
 });
 
-// ── extensions: one that fails to load (Tally and GitHub the demo installed) ─
+// ── extensions: Tally, by choice (unit S40: GitHub is there from the start), and one that fails ─
 
 const broken = join(work, "standup");
 mkdirSync(broken, { recursive: true });

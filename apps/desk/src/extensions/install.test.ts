@@ -42,6 +42,9 @@ async function newDesk(more: Partial<DeskOptions> = {}): Promise<FastifyInstance
     webDist: join(root, "no-screens"),
     hubRetryMs: 100,
     shipped: SHIPPED,
+    // A desk with nothing installed, as every desk was before unit S40; a new desk's own start,
+    // GitHub, is tested by itself below.
+    startWith: [],
     ...more,
   });
   desks.push(desk);
@@ -102,8 +105,78 @@ export function activate(spot) {
 }
 `;
 
+describe("where a new desk starts (unit S40: GitHub there from the start, Tally by choice)", () => {
+  /** A desk as `pnpm desk` makes it: no `startWith`, so the desk's own. */
+  const asMade = () => newDesk({ startWith: undefined });
+
+  it("a home made for the first time has GitHub installed and on, and nothing else", async () => {
+    const desk = await asMade();
+    expect((await list(desk)).map(brief)).toEqual(["github:installed", "tally:available"]);
+    expect((await list(desk))[0]).toMatchObject({
+      id: "github",
+      installed: true,
+      enabled: true,
+      error: null,
+      view: "/extensions/github/view/index.html",
+    });
+    expect((await get<Settings>(desk, "/api/settings")).extensions).toEqual([
+      { id: "github", enabled: true },
+    ]);
+    // Its kinds are there beside Spot's own, its page is served.
+    expect(await kindIds(desk)).toEqual([
+      "file",
+      "link",
+      "email",
+      "github:pr-open",
+      "github:pr-merged",
+    ]);
+    expect((await desk.inject({ url: "/extensions/github/github.svg" })).statusCode).toBe(200);
+    expect((await desk.inject({ url: "/extensions/tally/view/index.html" })).statusCode).toBe(404);
+  });
+
+  it("is the same after a restart, and Tally is installed by choice", async () => {
+    await closeDesk(await asMade());
+    const again = await asMade();
+    expect((await list(again)).map(brief)).toEqual(["github:installed", "tally:available"]);
+    expect((await install(again, { id: "tally" })).statusCode).toBe(200);
+    await closeDesk(again);
+    const third = await asMade();
+    expect((await list(third)).map(brief)).toEqual(["github:installed", "tally:installed"]);
+  });
+
+  it("GitHub removed stays removed, and switched off stays off, across restarts", async () => {
+    const desk = await asMade();
+    expect((await remove(desk, "github")).statusCode).toBe(204);
+    await closeDesk(desk);
+    const again = await asMade();
+    expect((await list(again)).map(brief)).toEqual(["github:available", "tally:available"]);
+    expect(await kindIds(again)).toEqual(["file", "link", "email"]);
+    // Installed again and switched off: off it stays.
+    expect((await install(again, { id: "github" })).statusCode).toBe(200);
+    expect((await switchTo(again, "github", false)).statusCode).toBe(200);
+    await closeDesk(again);
+    const third = await asMade();
+    expect((await list(third))[0]).toMatchObject({ id: "github", installed: true, enabled: false });
+  });
+
+  it("a desk that exists already keeps what it has: nothing is added to it", async () => {
+    // A desk of an earlier unit, with nothing installed.
+    await closeDesk(await newDesk());
+    const again = await asMade();
+    expect((await list(again)).map(brief)).toEqual(["github:available", "tally:available"]);
+  });
+
+  it("starts with none of those Spot does not ship in its folder", async () => {
+    const empty = join(root, "nothing-shipped");
+    mkdirSync(empty);
+    const desk = await newDesk({ startWith: undefined, shipped: empty });
+    expect(await list(desk)).toEqual([]);
+    expect((await get<Settings>(desk, "/api/settings")).extensions).toEqual([]);
+  });
+});
+
 describe("what Spot ships, installed by choice", () => {
-  it("a new desk has none installed: Spot's own three kinds, and what Spot ships available", async () => {
+  it("a desk with none installed: Spot's own three kinds, and what Spot ships available", async () => {
     const desk = await newDesk();
     expect((await list(desk)).map(brief)).toEqual(["github:available", "tally:available"]);
     const github = (await list(desk))[0];

@@ -14,8 +14,10 @@
  * acted way (SPOT_SCRIPTED_ACTING=1: a run's log, chat and receipt worth reading; unit S18), but
  * their own agent stays Claude Code: a task you run uses the real agent. --fake makes the scripted
  * agent each desk's agent (SPOT_FAKE_AGENT=1: the GitHub extension reads a pull request's state from
- * <home>/<desk>/extension-data/github/fake-pr-state). The first desk, Ash's, has the Tally and GitHub
- * extensions installed (unit S27), whatever the mode; the second, Bob's, has none.
+ * <home>/<desk>/extension-data/github/fake-pr-state). Both desks start as every new desk does (unit
+ * S40): with the GitHub extension installed and on, and nothing else; Tally is installed by choice,
+ * in Settings. GitHub runs on the made-up GitHub (SPOT_SEED=1): Ash's desk as Ash, Bob's as Bob
+ * (`made-up-me` in Bob's GitHub data folder, written before his desk first starts).
  * It prints the two addresses, and Ctrl-C stops everything it started.
  */
 import { spawn, spawnSync } from "node:child_process";
@@ -152,6 +154,12 @@ try {
   );
 
   for (const person of people) {
+    // Bob's made-up GitHub account is his own (unit S40); Ash's is the made-up GitHub's own.
+    if (person.name !== "Ash") {
+      const data = join(person.home, "extension-data", "github");
+      mkdirSync(data, { recursive: true });
+      writeFileSync(join(data, "made-up-me"), `${person.name.toLowerCase()}\n`);
+    }
     await start(
       person.name.toLowerCase(),
       "apps/desk/src/main.ts",
@@ -180,14 +188,6 @@ try {
         method: "PATCH",
         body: JSON.stringify({ avatar: { ...state.me.avatar, kind: person.avatar.kind } }),
       });
-    }
-    // Extensions are installed by choice (unit S27): Ash's desk has Tally and GitHub; Bob's none.
-    if (person === people[0]) {
-      const listed = await desk(person, "/api/extensions");
-      for (const id of ["tally", "github"]) {
-        if (listed.some((one) => one.id === id && one.installed)) continue;
-        await desk(person, "/api/extensions", { method: "POST", body: JSON.stringify({ id }) });
-      }
     }
     // The scripted agent only with --fake; a desk left on it by an earlier --fake goes back.
     const settings = await desk(person, "/api/settings");

@@ -13,14 +13,15 @@ import {
   placesOf,
   RECORD_LISTS,
   recordLists,
+  recordWay,
   removedOf,
   restoreWords,
   runTile,
   sentLanes,
   sentTile,
-  sentWay,
   sentWords,
   TILE_NAMES,
+  taskWay,
   todoTile,
   underReview,
   wayWords,
@@ -355,19 +356,22 @@ describe("one place for each task: a task that I sent (unit S31)", () => {
     expect([where(returned), sentTile(returned)]).toEqual([["sent/Waiting"], "in-progress"]);
   });
 
-  it("its receiver passed it on, not finished: Out, Forwarded; done, Out, Done", () => {
+  it("its receiver passed it on, not finished: Out, Waiting, as any other (unit S40); done, Out, Done", () => {
     for (const status of ["waiting", "running", "stopped", "failed"] as const) {
       const passed = sent({ to: CLEO, via: [BOB], status });
-      expect([status, where(passed), sentTile(passed)]).toEqual([
-        status,
-        ["sent/Forwarded"],
-        "forwarded",
-      ]);
-      // Its lane's head says Forwarded; the card says nothing more of its state.
-      expect(sentWords(passed)).toBeNull();
+      const tile = status === "waiting" ? "awaiting" : "in-progress";
+      expect([status, where(passed), sentTile(passed)]).toEqual([status, ["sent/Waiting"], tile]);
+      // Started by whoever has it now: "In progress", as any other; not started, nothing.
+      expect(sentWords(passed)).toBe(status === "waiting" ? null : "In progress");
     }
     expect(sentWords(sent({ status: "done" }))).toBeNull();
     expect(where(sent({ to: CLEO, via: [BOB], status: "done" }))).toEqual(["sent/Done"]);
+    // No lane of Out is "Forwarded" (the owner: "this is covered by the In page already").
+    const lanes = sentLanes([sent({ to: CLEO, via: [BOB] }), sent({ status: "done" })]);
+    expect(lanes.map((lane) => [lane.name, lane.items.length])).toEqual([
+      ["Waiting", 1],
+      ["Done", 1],
+    ]);
   });
 
   it('handed back for my sign-off: In, Review (unit S39; under New, "To review", before), and nowhere else', () => {
@@ -589,7 +593,6 @@ describe("no task is on two screens (unit S26, S31)", () => {
       ["Needs action", 2],
       ["Done", 0],
       ["Waiting", 0],
-      ["Forwarded", 0],
       ["Done", 0],
     ]);
     expect(todoItems(todo({ me: ME, tasks, runs }))).toHaveLength(2);
@@ -626,13 +629,13 @@ describe("no task is on two screens (unit S26, S31)", () => {
     expect(dashboardLanes(quiet)[0]?.items).toEqual([]);
   });
 
-  it("names three lanes on each board", () => {
+  it("names three lanes on the Dashboard and two on Out (unit S40)", () => {
     expect(dashboardLanes({ runs: [] }).map((lane) => lane.name)).toEqual([
       "Running",
       "Needs action",
       "Done",
     ]);
-    expect(sentLanes([]).map((lane) => lane.name)).toEqual(["Waiting", "Forwarded", "Done"]);
+    expect(sentLanes([]).map((lane) => lane.name)).toEqual(["Waiting", "Done"]);
     expect(NOTHING_NEEDS_ACTION).toBe("Nothing needs action.");
   });
 });
@@ -671,27 +674,45 @@ describe("In's records (unit S31)", () => {
       faces: [BOB, ME, CLEO],
       words: "Bob sent it to you. You passed it to Cleo.",
     });
-    // Mo had passed it to me first.
+    // Mo had passed it to me first: the whole way, four faces (unit S40).
     const record = handled(passed, "forwarded", { via: ["person-mo"] });
     expect(passedWay(record, ME, name)).toEqual({
-      faces: [BOB, ME, CLEO],
+      faces: [BOB, "person-mo", ME, CLEO],
       words: "Bob sent it to Mo. Mo passed it to you. You passed it to Cleo.",
     });
+    expect(recordWay(record, ME, name)).toEqual(passedWay(record, ME, name));
+    // One I sent back, which had reached me by a pass: its way ends with me.
+    const back = handled(task({ status: "rejected" }), "sent-back", { via: ["person-mo"] });
+    expect(recordWay(back, ME, name)).toEqual({
+      faces: [BOB, "person-mo", ME],
+      words: "Bob sent it to Mo. Mo passed it to you.",
+    });
+    expect(recordWay(handled(task({ status: "rejected" }), "sent-back"), ME, name)).toBeNull();
   });
 
-  it("gives Out's way: me, the first receiver, the one who has it now; the words say all of it", () => {
+  it("gives a task's whole way (unit S40): me first on one I sent, me last on one passed to me", () => {
     const names: Record<string, string> = { [BOB]: "Bob", [CLEO]: "Priya", "person-mo": "Mo" };
     const name = (id: string) => names[id] ?? "";
+    // Sent by me, passed on once: three faces, me first.
     const once = task({ from: ME, to: CLEO, via: [BOB] });
-    expect(sentWay(once, ME, name)).toEqual({
+    expect(taskWay(once, ME, name)).toEqual({
       faces: [ME, BOB, CLEO],
       words: "You sent it to Bob. Bob passed it to Priya.",
     });
+    // Passed on twice: four faces, two Forwarded marks between them.
     const twice = task({ from: ME, to: CLEO, via: [BOB, "person-mo"] });
-    expect(sentWay(twice, ME, name)).toEqual({
-      faces: [ME, BOB, CLEO],
+    expect(taskWay(twice, ME, name)).toEqual({
+      faces: [ME, BOB, "person-mo", CLEO],
       words: "You sent it to Bob. Bob passed it to Mo. Mo passed it to Priya.",
     });
+    // Mo sent it to Priya, who passed it to me: me last.
+    const tome = task({ from: "person-mo", to: ME, via: [CLEO] });
+    expect(taskWay(tome, ME, name)).toEqual({
+      faces: ["person-mo", CLEO, ME],
+      words: "Mo sent it to Priya. Priya passed it to you.",
+    });
+    // Nobody passed it on: no way.
+    expect(taskWay(task({ from: ME, to: BOB }), ME, name)).toBeNull();
     expect(wayWords([ME, BOB], ME, name)).toBe("You sent it to Bob.");
   });
 });

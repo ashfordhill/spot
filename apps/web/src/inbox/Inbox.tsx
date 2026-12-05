@@ -196,7 +196,7 @@ function ForwardedRow({ record, onOpen }: { record: Handled; onOpen: () => void 
   const people = usePeople();
   const name = (id: string) => people.find((person) => person.id === id)?.name ?? "";
   const way = passedWay(record, me, name);
-  const [from, mine, to] = useFaces(way.faces);
+  const faces = useFaces(way.faces);
   return (
     <button
       type="button"
@@ -205,7 +205,7 @@ function ForwardedRow({ record, onOpen }: { record: Handled; onOpen: () => void 
       onClick={onOpen}
     >
       <First title={record.title}>
-        <WayFaces way={{ people: [from ?? null, mine ?? null, to ?? null], words: way.words }} />
+        <WayFaces way={{ people: faces, words: way.words }} />
       </First>
     </button>
   );

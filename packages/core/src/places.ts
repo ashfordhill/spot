@@ -25,8 +25,9 @@ import {
  *              ("Forwarded") and sent back ("Sent back").
  *   Dashboard  my own work: Running, Needs action (stopped, failed, waiting for my look), Done
  *              (with "Under review" while its sender signs it off).
- *   Out        what I asked of others: Waiting, Forwarded, Done; and on its bar the bin, the tasks
- *              I sent and withdrew (unit S30), in no lane.
+ *   Out        what I asked of others: Waiting and Done (unit S40: no lane "Forwarded"; a task its
+ *              receiver passed on waits in Waiting, its way in faces); and on its bar the bin, the
+ *              tasks I sent and withdrew (unit S30), in no lane.
  * In has a bin on its bar too (unit S36): the tasks of my own that I removed. Whatever is in a bin
  * can be restored from it, to where it was.
  */
@@ -53,7 +54,7 @@ export type BadgeKind = "done" | "sent-back" | "forwarded" | "in-review";
  *   running      the dot riding a turning ring    Dashboard, Running
  *   in-progress  drawn as Running (unit S31)      Out, Waiting: started and not finished
  *   done         the big dot with the check       Dashboard and Out, Done
- *   forwarded    the round hook on                In, Forwarded to you; In, Forwarded; Out, Forwarded
+ *   forwarded    the round hook on                In, Forwarded to you; In, Forwarded
  */
 export type TileKind =
   | "new"
@@ -180,11 +181,13 @@ export function recordLists(
 // ── the way a task went, in faces and words ─────────────────────────────────
 
 /**
- * The way a task went (unit S31): three faces in one line, in the order it went (the sender, a
- * plain arrow, the first receiver, the Forwarded mark, the one who has it now), and the whole way
- * in words, the title and label of the three together.
+ * The way a task went (unit S31; its whole way since unit S40): every face in one line, in the
+ * order it went: the sender, the arrow carrying the dot, the first receiver, then for each time it
+ * was passed on the Forwarded mark and the one who got it. The last face is the one who has it
+ * now. The whole way in words is the title and label of the faces together; each face is told
+ * apart by its place, not by a title of its own.
  */
-export type Way = { faces: [string, string, string]; words: string };
+export type Way = { faces: string[]; words: string };
 
 /** What a screen calls the desk's own person (unit S37). */
 export const YOU = "You";
@@ -223,22 +226,41 @@ export function wayWords(chain: readonly string[], me: string, name: (id: string
 }
 
 /**
- * The way of a task I sent that its receiver passed on (Out, Forwarded): me, the first receiver,
- * the one who has it now.
+ * The way of a task that was passed on (unit S40: wherever the app says so): its sender, everyone
+ * who passed it on (`via`, oldest first), and the one who has it now. A task I sent that its
+ * receiver passed on starts with me; one passed to me ends with me. Null for a task nobody passed
+ * on: it has no way to draw.
  */
-export function sentWay(task: Task, me: string, name: (id: string) => string): Way {
+export function taskWay(
+  task: Pick<Task, "from" | "to" | "via">,
+  me: string,
+  name: (id: string) => string,
+): Way | null {
+  if (task.via.length === 0) return null;
   const chain = [task.from, ...task.via, task.to];
-  return { faces: [task.from, task.via[0] ?? task.to, task.to], words: wayWords(chain, me, name) };
+  return { faces: chain, words: wayWords(chain, me, name) };
 }
 
 /**
- * The way of a task that came to me and that I passed on (In, Forwarded): who sent it, me, the
- * one I passed it to.
+ * The way of a task that came to me and that I passed on (In, Forwarded): who sent it, those who
+ * passed it on before me, me, the one I passed it to.
  */
 export function passedWay(record: Handled, me: string, name: (id: string) => string): Way {
   const to = record.to ?? "";
   const chain = [record.from, ...record.via, me, to];
-  return { faces: [record.from, me, to], words: wayWords(chain, me, name) };
+  return { faces: chain, words: wayWords(chain, me, name) };
+}
+
+/**
+ * The way of a task I handled, as its record keeps it (unit S40, the small box of a record): one I
+ * passed on, as `passedWay`; one I sent back or did by hand that had reached me by a pass, from its
+ * sender through those who passed it to me. Null when nobody passed it on.
+ */
+export function recordWay(record: Handled, me: string, name: (id: string) => string): Way | null {
+  if (record.what === "forwarded") return passedWay(record, me, name);
+  if (record.via.length === 0) return null;
+  const chain = [record.from, ...record.via, me];
+  return { faces: chain, words: wayWords(chain, me, name) };
 }
 
 // ── the Dashboard ───────────────────────────────────────────────────────────
@@ -384,28 +406,26 @@ const ended = (task: Task) => task.result?.endedAt ?? task.updatedAt;
 const notFinished = (task: Pick<Task, "status">): boolean =>
   ["waiting", "running", "failed", "stopped"].includes(task.status);
 
-/** Has its receiver passed it on (unit S13)? */
-const passedOn = (task: Pick<Task, "via">): boolean => task.via.length > 0;
-
 /**
- * Out's three lanes (unit S31: what I asked of others), each keeping the order of `sent` (newest
- * first) but Done:
- *   "Waiting":   its receiver has it, not finished: not started, or started (whatever their run
- *                does: running, stopped, failed, waiting for their look; or the changes I asked
- *                for).
- *   "Forwarded": its receiver passed it on to someone else (`via` is not empty), not finished.
+ * Out's two lanes (unit S31: what I asked of others; unit S40, the owner: "rm the 'forwarded'
+ * section from Out. this is covered by the In page already"), each keeping the order of `sent`
+ * (newest first) but Done:
+ *   "Waiting":   someone has it, not finished: not started, or started (whatever their run does:
+ *                running, stopped, failed, waiting for their look; or the changes I asked for).
+ *                A task its receiver passed on (`via` not empty) waits here too, with whoever has
+ *                it now: I still wait for it. Its card shows its way in faces.
  *   "Done":      done only, newest first by when each ended.
  * Work that came for my review, and a task sent back to me, need me: they are in In ("Review",
  * unit S39; "Sent back to you"), not here. A task of my own is never here (unit S19): `sent` holds none; one
- * passed on is an ordinary task from me, `via` empty.
+ * passed on is an ordinary task from me, `via` empty. In's "Forwarded" is another list: the tasks
+ * that came to me and that I passed on.
  */
 export function sentLanes(sent: Task[]): Lane<Task>[] {
   const done = sent
     .filter((task) => task.status === "done")
     .sort((a, b) => (ended(a) < ended(b) ? 1 : ended(a) > ended(b) ? -1 : 0));
   return [
-    { name: "Waiting", items: sent.filter((task) => notFinished(task) && !passedOn(task)) },
-    { name: "Forwarded", items: sent.filter((task) => notFinished(task) && passedOn(task)) },
+    { name: "Waiting", items: sent.filter(notFinished) },
     { name: "Done", items: done },
   ];
 }
@@ -419,14 +439,13 @@ export const started = (task: Pick<Task, "status">): boolean =>
 
 /**
  * A card's tile on Out: the hourglass while not started, "In progress" (the Running tile) once
- * started; Forwarded while passed on; done. (In review and sent back are In's: review and
- * sent-back.)
+ * started, by whoever has it (unit S40: one passed on too); done. (In review and sent back are
+ * In's: review and sent-back.)
  */
-export function sentTile(task: Pick<Task, "status" | "via">): TileKind {
+export function sentTile(task: Pick<Task, "status">): TileKind {
   if (task.status === "done") return "done";
   if (task.status === "in-review") return "review";
   if (task.status === "rejected") return "sent-back";
-  if (passedOn(task)) return "forwarded";
   return started(task) ? "in-progress" : "awaiting";
 }
 
@@ -435,7 +454,7 @@ export function sentTile(task: Pick<Task, "status" | "via">): TileKind {
  * icon): "In progress" on a card of Waiting whose receiver has started it, as its tile was named;
  * none on one not started, or in any other lane, whose state is its lane's.
  */
-export function sentWords(task: Pick<Task, "status" | "via">): string | null {
+export function sentWords(task: Pick<Task, "status">): string | null {
   return sentTile(task) === "in-progress" ? TILE_NAMES["in-progress"] : null;
 }
 
@@ -461,9 +480,9 @@ export function actionWords(why: ActionWhy): string {
  */
 
 /**
- * Whose face stands for a card of Out's lanes: in "Waiting" and "Done" the one the task was sent
- * to, in "Forwarded" the one who has it now. Both are `to`, the face the card shows at its right
- * (a task passed on and then done is the one who did it: its Done card shows them).
+ * Whose face stands for a card of Out's lanes: the one who has it now, `to`: in "Waiting" the one
+ * it was sent to, or for one its receiver passed on (unit S40) the last face of its way; in "Done"
+ * the one who did it, the face its card shows.
  */
 export const outFaceOf = (task: Pick<Task, "to">): string => task.to;
 
