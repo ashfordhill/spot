@@ -274,7 +274,8 @@ Home folder: `SPOT_HUB_HOME`, default `~/.spot-hub`. Port `SPOT_HUB_PORT`, defau
 Invite: one code for the whole hub. `SPOT_INVITE` if set, otherwise made on first start, kept in
 `hub.json` and printed when the hub starts.
 
-Seed mode (unit S23): started with `SPOT_SEED=1`, which only `pnpm demo` sets, the hub takes a
+Seed mode (unit S23): started with `SPOT_SEED=1`, which `pnpm demo` sets (and, since S35, the e2e
+tests on their hub, so a spec can date a move weeks back), the hub takes a
 request's `x-spot-at: <ISO time>` header as "now" for whatever that request stamps (a person's
 joining, a task's times, its events, a file); a time that is not one is a 400. Without seed mode
 the header is ignored. It exists so the demo's examples have a believable history.
@@ -321,6 +322,7 @@ it has been sent back.", never "rejected" or "in-review".
 | `POST /files?name=<name>` | raw bytes, at most 25 MB | `FileRef` |
 | `GET /files/:id` | | the bytes; allowed for the uploader and for both people of any task that lists the file in `files` or in `result.proofs` (its two people now: a task passed on is no longer the one who passed it, so its files are not either); the header `x-spot-by` says who uploaded it (S25) |
 | `GET /events` | | server-sent events: `task` (the task, to its two people; a pass also to the one who passed it on) and `person` (to everyone); a comment line every 25 s |
+| `GET /metrics?period=7d\|30d\|all` | | `Metrics` (S35): Prompt metrics for the period (`30d` when left out, 400 for any other): every person's numbers, and the asker's own most used words (`measure` in `packages/core/src/metrics.ts`; section 8, Prompt metrics). Everyone may read everyone's numbers; nobody another's words; no prompt or other text is in the answer |
 
 ## 6. The desk
 
@@ -388,6 +390,7 @@ Errors are `{ error: string }`. All bodies are JSON unless noted.
 | `POST /api/tasks/:id/return` | `{ reason }` | `Task` (passed on to the hub, S22) |
 | `GET /api/handled` | | `Handled[]`: the tasks I sent back, passed on or did by hand, newest first (S16, S19); also in the state |
 | `GET /api/artifacts` | | `ArtifactFile[]` (S31): every file handed back as an artifact in a task I can read, as its sender or as one who worked on it, from the tasks' results and my own latest runs, newest first |
+| `GET /api/metrics?period=7d\|30d\|all` | | `Metrics` (S35): the hub's `GET /metrics`, passed on (the hub counts: it holds every task between its people) |
 | `POST /api/tasks/:id/execute` | `{ prompt, folder, agent, model, permission }` | `Run` |
 | `GET /api/runs` | | `Run[]`, newest first |
 | `GET /api/runs/:id` | | `Run` |
@@ -786,9 +789,10 @@ full height of the window. Until S32 a banner at its head held the Spot mark and
 theme's own); S32 took it away: the menu's head is Send a Spot (below). In, Dashboard and Out come
 next (S31); then (S27), under a
 thin line that shows only while some extension has an item, an item for each extension that is on
-and has a page (its icon, or the puzzle piece, and its name). Artifacts (S31: the artifacts icon,
-`design/icons/artifacts.svg`, no count) and Settings sit together at the bottom, Artifacts just
-above Settings.
+and has a page (its icon, or the puzzle piece, and its name). Prompt metrics (S35: the metrics
+icon, `design/icons/metrics.svg`, a line rising over a base; no count), Artifacts (S31: the
+artifacts icon, `design/icons/artifacts.svg`, no count) and Settings sit together at the bottom, in
+that order.
 
 **Send a Spot** (S30, the mock's screens 45 and 52; S32, screen 62; "Send a task" until S33) is the first thing in the
 menu, its head, on every screen, with a little space under it. Since S32 it is the orange dot with
@@ -1313,6 +1317,47 @@ screen. Its box is "Removed": each task's title and when it was removed (the `ti
 4, 4:05 PM, 2026"), newest first, no face; empty, "Nothing removed.". A row opens the task to read;
 Restore, "Restore: back to your In", puts it in New under "Sent to you".
 
+**Prompt metrics** (S35, the mock's screens 71 to 73; `metrics/Metrics.tsx` and `Words.tsx`,
+`GET /api/metrics`). The bar: "Prompt metrics", and under it "How prompts are working, for you and
+the people you work with. Counts and single words: nobody's prompts are shown."; at its right end
+the period, three pills ("Last 7 days", "Last 30 days", "All time"; the one chosen as the theme
+choice is drawn, `--accent-soft` with the accent's words), in a `fieldset` labelled "Period". The
+screen opens at 30 days; the choice is held in the store while the app is open and scopes
+everything under it. No filter by person. Under the bar, each part in a box (`--panel`, a line of
+`--line-dim`, 12px corners; `--well` in the dark, inset as the inbox's tables), 16px apart:
+- *You*: a 4px `--accent` edge at its left; my face (44px) and "You" (the title face, 700, 34px),
+  then three numbers, large (the title face, 600, 30px), each over its words in `--text-dim`
+  (12.5px), apart by a thin line: handled (the dot, then "handled"), sent (the dot, then "sent")
+  and "Tokens spent" ("514K"). Each has a `title`: "You handled 43 Spots in the last 30 days: 34
+  done, 6 sent back, 3 forwarded", "You sent 25 Spots to others in the last 30 days", "Your
+  agents read and wrote 514K tokens in the last 30 days".
+- *Three boxes* side by side, their widths 3:2:2, each a small table with a row for everyone on
+  the hub, me first as "You", the others by name (each with a 24px face): "● handled" (Forwarded,
+  Sent back, Done), "For each ● ran" (Prompts/●, Tokens/●) and "Sent ●" (Came back, Prompt
+  changed). The box's head is small capitals in `--text-dim` with the dot where the words have it;
+  its `title` and label in words ("Spots handled", "For each Spot ran", "Of the Spots sent"). A
+  column's head has a `title` that says what it counts (docs/rules.md, Prompt metrics). A cell is
+  form B1 of the owner's choices: the number (the title face, 600, 14px, right-aligned in 44px),
+  then its bar (4px, rounded at its end), as long as the number over the column's largest; number
+  and bar in `--accent` in my row, `--rest` in everyone else's (S35's token: #7e7e8b in the dark,
+  #6b7488 in the light). A 0 has no bar; a number that cannot be had (no task ran) reads "-". A
+  cell's `title`: "Bob · Sent back: 1". Prompts per task with one decimal, tokens as "64K" or
+  "2.5M". Where they do not fit side by side (a page under 1128px) the boxes stand one under the
+  other; between 1128 and 1400px, and under 560px, their insides are tighter (the heads 11px). The
+  page never scrolls sideways.
+- *Your most used words*, the head alone: a cloud in an oval, centred. The words and their counts
+  are the hub's (core's `usedWords`: up to 30 words and short phrases, each in at least three of my
+  prompts in the period, the commonest words left out); core's `oval` places them, the most used
+  in the middle, each measured with the canvas once the fonts are in. Sizes run from 15 to 54px in
+  even steps of the count, in the title face, 600 from 22px and 500 below; the top 5 in
+  `--accent`, the next 11 in `--text`, the rest in `--text-dim`. SVG text, shrinking with the box;
+  under 700px of room it is nearly round (stretch 1.1) and holds the top 18. A word's `title`:
+  "“maybe”: 14 times in your prompts in the last 30 days". Fewer than five words: "Not enough
+  prompts yet."
+Nothing at all in the period (no words, and nobody handled or sent anything): "Nothing to count in
+this period yet." and none of the boxes. Only two colours carry meaning, mine and everyone else's;
+the dot alone besides.
+
 **Artifacts** (S31, the mock's screens 59 and 60; `artifacts/Artifacts.tsx`, `GET /api/artifacts`).
 The bar: "Artifacts", "Every file handed back, newest first." and the count as a quiet pill. One
 list in a panel, with a dim head (File, Size, Spot, Made by, When; S33) and a row for each file handed
@@ -1374,7 +1419,8 @@ A new person's seed is their name; their colour is picked from the seven by the 
 **Icons.** The rail's icons are one set of line icons for both themes, drawn in the text's colour:
 `design/icons/spot-in.svg` (In, S26: the spot coming in; its dot drawn as a hollow ring while
 New is empty), `dashboard.svg` (the stencil; S26: its top-left square in the spot's colour),
-`spot-out.svg` (Out, S26: the spot going out), `artifacts.svg` (S31: a page with a folded corner and
+`spot-out.svg` (Out, S26: the spot going out), `metrics.svg` (S35: a line rising over a base, an
+arrow at its end), `artifacts.svg` (S31: a page with a folded corner and
 lines), `settings.svg` (S16b; S15's second set is gone; S26
 replaced `inbox.svg` and `sent.svg`). The mark at the top of the rail was the theme's own
 (`spot.svg` in the dark, `mark.svg` in the light) until S32 took the banner away; both files stay.
@@ -1617,10 +1663,18 @@ Extensions run with the person's own rights, like an editor's extension: there i
   at 20 ms a line, then gives both desks back their 350 ms. Each desk's own agent stays Claude Code,
   so a task the person runs uses the real agent. `--keep` keeps the last homes and adds nothing;
   `--empty` starts fresh with nothing in them; `--fake` makes the scripted agent each desk's agent.
+  Before those two days, S35 adds eight weeks of tasks already ended (`tools/history.mjs`, 44
+  of them, between the eight people, in each sender's manner: Ash hedges, Bob insists, Priya and
+  Mo are brief), so Prompt metrics has numbers and words in every period: done by an agent or by
+  hand, sent back (some sent again), passed on, some run with a changed prompt. Ash's and Bob's
+  runs of them are made on their desks (each asks for a link, which the scripted agent's marks
+  give, so it ends done); everyone else's at the hub. A day that falls on a weekend moves to the
+  Friday before or the Monday after.
   A test (`apps/desk/src/examples.test.ts`) makes the examples on the test ports and checks them
-  against the rules with the app's own placement functions.
+  against the rules with the app's own placement functions, and the history's numbers and words.
 - Tests (`pnpm test:e2e`) start a hub and two desks of their own (not the demo) on ports 4501,
-  4512 and 4513 with temporary homes and the scripted agent.
+  4512 and 4513 with temporary homes and the scripted agent; the hub in seed mode (S35), the desks
+  not.
 
 ## 11. Decisions made without the owner
 
@@ -2558,3 +2612,78 @@ What was done (section 9 says the whole of it; `docs/extensions.md` and
   themes.
 - Not done: replying, resolving and @ to ping (S29, the foot of an open conversation is left for
   it); anything that writes to GitHub.
+
+### Prompt metrics: everyone's numbers, the boxes, a person's most used words, 2026-12-05 (unit S35)
+
+The owner (their words):
+
+> "I think we should have a Prompt Metrics included as well, uhh maybe above the Artifacts button
+> that's coming. And it should show metric graphs on users that would help show any key findings
+> in Prompts that are reduced in number of tokens, compared to different users. like also some
+> things like..idk. Average prompts sent per Spot. Total number of Spots completed. Total number of
+> Spots forwarded. Total number of Spots sent back (from them to you. and also from you to them.
+> and also from others to them and them to others..umm I guess and total. that's a lot of info so
+> maybe a fancy, minimalist filter to toggle between like total, you vs them. idk could even have a
+> graph view as well for some metrics). anything else you can think of that is related to prompt
+> quality/strategies could be good."
+
+> "I think that should be a manager sort of thing but since we are prototyping don't worry about
+> that. everyone can see everyone for now. including the self."
+
+> "I guess the Metrics page maybe could use some complimentary colors to help there be less chaos.
+> Kill Prompts per Spot box and Sent back Box at the bottom. Kill the Tokens and Asking for An
+> Artifact. The Spots completed, Spots forwarded, etc. at top should all be 'You'. Don't mention
+> others in the boxes. just like maybe a large YOU: and then your Spots Completed. Spots Sent. and
+> maybe total tokens spent. I don't want the other boxes like Done first try, etc. instead, the
+> main graph (which shoudl be the option B) should should You, etc. everyone And no need for the
+> people filter at all. But I do like the Last 7 days, etc. so keep that. Umm maybe a box like a
+> word cloud thing lol that shows the person's most used non-common phrases in the box (like don't
+> include "a" or "the" but you would include "but", "maybe", "also", etc.). That'd be cool."
+
+> "Can you shape the word cloud into an oval or something so it's not just..lines? maybe there's a
+> library for that already somewhere. C6 · Y1 · T1 · W1 · P2 · L2 are my choices for the metrics
+> mockup. In the 'Your Most Used Words" don't include that text to the right of it. Remove the'In
+> all" metric section as well. Remove the "Everyone" and subtitle. jsut leave the box unlabelled.
+> kill the color legend too, unnecessary"
+
+> "and no I don't like "Length of the first Prompt". kill that"
+
+> "instead of the bars like this, can we try to move the number to the left of the bar and be the
+> same color as the bar? maybe give me some different options to choose from here to make it
+> really sleek. like an option to look like they're connected to the bar sort of cursive like. oh
+> and let's rename it to like prompts/(dot icon) and tokens/(dot icon) and kill Done first try.
+> Umm. Sent (dot icon) and the came back vs prompt additions..should be counts instead of
+> percents. Spots handled should replace Passed Along and then add a third subcategory for
+> Completed."
+
+> "Oh and we should stop conflating Completed with Done. On the You main metric to Dots Handled
+> instead of Dots Completed. And then move the Dots Handled category in the middle menu from the
+> last section to become the first section (instead of like prompt and the token stuff, that can
+> get further to the right)."
+
+> "Metrics board great. just remove "they" from "they ran". and just split the boxes up instead 3
+> boxes so it's not one long line, that's harder to read otherwise"
+
+What was done (section 8 says the whole of it; docs/rules.md, "Prompt metrics", says each
+measure; docs/extensions.md the route):
+
+- A screen, Prompt metrics, in the menu just above Artifacts, with its own icon and no count.
+- The hub counts (`GET /metrics`, core's `measure`); the desk passes it on (`GET /api/metrics`);
+  the screen asks the desk, as an extension could.
+- The period: Last 7 days, Last 30 days (where it opens), All time, held while the app is open; no
+  filter by person.
+- "You", large: Spots handled (not "completed"), Spots sent, tokens spent; nobody else in it.
+- Three boxes, not one long line: Spots handled first (Forwarded, Sent back, Done), then For each
+  Spot ran (Prompts/●, Tokens/●), then Sent ● (Came back, Prompt changed, as counts); "ran", not
+  "they ran".
+- Everyone in each box, me first as "You"; the number left of its bar, in the bar's colour (form
+  B1); two colours only, mine (`--accent`) and everyone else's (`--rest`, a new token in both
+  themes); no legend, no "Everyone", no "In all", no first prompt's length, no done first try.
+- Your most used words: the words and short phrases of my own prompts, common words left out
+  ("but", "maybe", "also" kept), in an oval, the most used largest and in the middle; the head
+  alone; nobody else's words, ever.
+- Everyone sees everyone's numbers, their own included, for now.
+- The demo: eight weeks of history before its two days, each sender in their own manner.
+- The mock: screens 71 to 73 (the screen, 420 wide, an empty period), both themes.
+- Not done: who reads whose numbers (a manager's view); a tighter packing of the cloud (d3-cloud);
+  words in other languages (docs/follow-ups.md).

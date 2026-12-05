@@ -1068,3 +1068,61 @@ The foot of an open conversation is left empty for S29's reply field; `viewerCan
 `viewerCanResolve` are asked for and kept with each thread (in `feed.json`) but not yet shown or
 used. Reviews that say nothing (an approval with no words) are not comments and make no item; a
 review's own words are part of the pull request's talk.
+
+## 142. Who reads whose numbers: a question for the owner (unit S35)
+
+Everyone on a hub reads everyone's numbers on Prompt metrics, their own included, as the owner
+said for now ("I think that should be a manager sort of thing but since we are prototyping don't
+worry about that. everyone can see everyone for now. including the self."). Before a team uses it,
+the owner decides who may read whose: a manager's view (and how a hub knows its managers), each
+person their own only, or as now. The hub's `GET /metrics` is the one place to change; a person's
+words already go to that person alone.
+
+## 143. A tighter cloud: d3-cloud (unit S35)
+
+Core's `oval` places the words on a spiral from the middle, each in the first place where its box
+touches no other (boxes, not the letters' shapes), so a small word does not sit in the hollow of a
+large one. d3-cloud 2.0.1 (BSD-3-Clause) packs by the letters' pixels and is the way to a tighter
+cloud if the owner wants one; it would be a new dependency, so S35 did not add it.
+
+## 144. Words in other languages (unit S35)
+
+The left-out list (`LEFT_OUT` in `packages/core/src/words.ts`) is English. A prompt in another
+language counts its every word, its commonest ones included, so its cloud fills with "de", "la",
+"und". A list for each language a team writes in, chosen by the words found, would mend it.
+
+## 145. The heads of the three boxes are 11px where it is tight (unit S35)
+
+Between a page of 1128px and 1400px, and under 560px, the three boxes' insides are tighter: their
+column heads at 11px (12px elsewhere), less room for the name, the number in 38px. In the light
+theme's type ("Prompt changed" is wider in system-ui) that is what keeps each head whole at 1180px.
+A shorter name for a column would let the heads stay 12px.
+
+## 146. The demo's history asks for links so its runs end done (unit S35)
+
+The scripted agent, acting, hands back a notes file, so a run of it waits for the person's look.
+The history's tasks that Ash and Bob run on their own desks ask for a link instead, which the
+scripted agent's marks give (`[link: https://git.example.test/shop/notes]`), so each ends done
+without a look and Artifacts is unchanged. Their Dashboards' Done and Out's Done hold these tasks
+too (Ash's Done 10, Out's Done 18); the examples test says so.
+
+## 147. `--rest` sits with the other dark tokens in tokens.css (unit S35)
+
+The brief named `design/tokens.css` and `design/dark.css` for `--rest`. Every dark token is in
+tokens.css's `:root` (the theme test wants the same names in the dark and the light block), and
+dark.css holds only the dark theme's rules, so `--rest` is in tokens.css, #7e7e8b in `:root` and
+#6b7488 in the light block. dark.css has the boxes' inset (`--well`) alone.
+
+## 148. The e2e hub runs in seed mode (unit S35)
+
+To count a period, `metrics.spec.ts` dates two tasks 20 and 40 days back with `x-spot-at`, so the
+e2e tests start their hub with `SPOT_SEED=1` (their desks not). No other spec sends the header, so
+nothing else changes; a spec that wants a desk's times in the past would need its desk in seed
+mode too.
+
+## 149. "Prompt changed" counts the last start alone (unit S35)
+
+A task sent back, revised and started again counts as changed if its last start ran a prompt that
+is not the prompt as last sent. An earlier start with a changed prompt does not count. The hub
+counts every task on each request (`store.allTasks()`); a hub with many thousands of tasks would
+want the numbers kept as tasks change.

@@ -731,3 +731,11 @@ Sent with a passed task: Priya's face and the forward arrow, still in Waiting.
 ![Dark: GitHub, the settings, two repositories ticked](visual/2026-12-05-s28-settings.png)
 
 ![Dark, 420 wide: GitHub, the feed](visual/2026-12-05-s28-feed-420.png)
+
+![Dark: Prompt metrics, the last 30 days](visual/2026-12-05-s35-screen.png)
+
+![Dark: Prompt metrics at Bob's desk](visual/2026-12-05-s35-bob.png)
+
+![Light: Prompt metrics](visual/2026-12-05-s35-light.png)
+
+![Dark, 420 wide: Prompt metrics](visual/2026-12-05-s35-420.png)

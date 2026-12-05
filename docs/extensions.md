@@ -428,7 +428,8 @@ noted; an empty body counts as none. Errors are `{ "error": string }`:
 Other answers from the hub (401, 413) are passed on as they came.
 
 **Seed mode** (unit S23) is for the demo's examples alone: a desk (and a hub) started with
-`SPOT_SEED=1`, which only `pnpm demo` sets. Then a request may carry the header
+`SPOT_SEED=1`, which only `pnpm demo` sets (the e2e tests start their hub so as well, unit S35, and
+not their desks). Then a request may carry the header
 `x-spot-at: <ISO time>`: the desk uses it as "now" for what that request does (a run's start and
 end, its inputs and log lines, and every move it passes on to the hub, which stamps the Spot with
 it); a time that is not one is a 400. And `execute` may carry `pretend: { workMs, tokensIn,
@@ -458,6 +459,7 @@ and `pretend` is a 400. An extension has no use for either.
 | `POST /api/tasks/:id/return` | `{ reason }` | `Task`: the sender sends work in review back with what should change (unit S22) |
 | `GET /api/handled` | | `Handled[]`: the Spots I sent back, passed on or did by hand, newest first |
 | `GET /api/artifacts` | | `ArtifactFile[]`: every file handed back as an artifact in a Spot I can read, newest first (unit S31; the Artifacts screen) |
+| `GET /api/metrics?period=7d\|30d\|all` | | `Metrics` (unit S35; the Prompt metrics screen, below): everyone's numbers for the period, and my own most used words; `period` is `30d` when left out, any other value a 400 |
 | `POST /api/files?name=<name>` | raw bytes (any content type, at most 25 MB) | `FileRef`, from the hub |
 | `GET /api/files/:id` | | the bytes, with the hub's content type |
 | `POST /api/tasks/:id/execute` | `{ prompt, folder, agent?, model?, permission?, pretend? }` | `Run`: the Spot runs (below; `pretend` in seed mode only) |
@@ -741,6 +743,45 @@ handed back a file that holds; the run waits for my own look before the Spot goe
   Spot's receiver for a file kept before S31; `agent` is the agent's name as shown when an agent
   made it, null by hand. The file itself is `GET /api/files/:id`. An extension reads it with
   `spot.api("GET", "/api/artifacts")`.
+- `GET /api/metrics?period=7d|30d|all` (unit S35): Prompt metrics, counted by the hub (it holds
+  every Spot between its people; the desk asks it, `GET /metrics`, with the same query). `period`
+  is `30d` when left out; any other value is a 400.
+
+  ```json
+  {
+    "period": "30d",
+    "since": "2026-11-05T12:00:00.000Z",
+    "until": "2026-12-05T12:00:00.000Z",
+    "me": "p_ash",
+    "people": [
+      {
+        "id": "p_ash", "name": "Ash",
+        "handled": 11, "forwarded": 2, "sentBack": 2, "done": 7, "tokensSpent": 514000,
+        "promptsPerSpot": 1.6, "tokensPerSpot": 64000,
+        "sent": 25, "cameBack": 3, "promptChanged": 1
+      }
+    ],
+    "words": [{ "text": "maybe", "count": 14 }, { "text": "I guess", "count": 11 }]
+  }
+  ```
+
+  `since` is where the period begins (null for `all`), `until` when it was counted. `people` is
+  everyone on the hub, in the hub's order, me among them. For each, over the period:
+  `done` the Spots they finished (by when each became done), `tokensSpent` the tokens in and out of
+  the runs that finished them, added up; `promptsPerSpot` the mean number of prompts their agent
+  was given for one of those it ran (the prompt as run and every one after it, as the receipt counts
+  them) and `tokensPerSpot` the median of tokens in and out over those that reported tokens, each
+  null when there is none; `forwarded` and `sentBack` how many times they passed a Spot on or sent
+  one back; `handled` those three added up; `sent` the Spots they sent to someone else (by when
+  sent), `cameBack` how many of those were sent back at least once, `promptChanged` how many were
+  last started with a prompt as run that is not the prompt as sent. A withdrawn Spot counts
+  nowhere; a Spot of one's own counts for what was done with it and in nothing about sending.
+  `words` are my own most used words and short phrases in the prompts I wrote in the period, most
+  first, at most 30, each in at least three prompts (the rule is in
+  `packages/core/src/words.ts`); nobody is given another's. No prompt, title, Definition of Done,
+  reason or summary is in the answer. Everyone on a hub may read everyone's numbers. The schema is
+  `Metrics` in `packages/core/src/metrics.ts`. An extension reads it with
+  `spot.api("GET", "/api/metrics?period=7d")`.
 
 ### Asking my agent
 

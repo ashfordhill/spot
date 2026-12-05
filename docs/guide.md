@@ -67,8 +67,15 @@ So a Spot asking for a pull request shows on Bob's desk with a dim chip and "Ins
 (below), and Ash's menu has Tally's item under a thin line.
 
 **The demo's history is made, not real.** The hub and the desks are started in seed mode
-(`SPOT_SEED=1`, which only `pnpm demo` sets): the examples give each request its own time and each
-run made-up figures (worked time, tokens, cost), so the two days before the demo look lived in.
+(`SPOT_SEED=1`, which `pnpm demo` sets; the e2e tests start their hub so as well): the examples
+give each request its own time and each run made-up figures (worked time, tokens, cost), so the
+two days before the demo look lived in. Before those two days, the demo has eight weeks of Spots
+already ended (unit S35, `tools/history.mjs`), so Prompt metrics has something to count in every
+period: 44 Spots between eight people, done by an agent or by hand, sent back, passed on, some
+run with a changed prompt. Each sender writes in their own manner: Ash hedges ("maybe", "I
+guess", "for now"), Bob insists ("please", "make sure", "every"), Priya and Mo are brief. Ash's
+and Bob's runs of these Spots are on their own desks, so their Dashboards' Done hold them too; the
+others' are made at the hub.
 
 The examples run with the scripted agent in three small projects made in `.spot-dev/work/`
 (`shop-web`, `billing`, `feed-service`), saved as both desks' folders; nothing is sent outside this
@@ -195,6 +202,16 @@ motion); **Done**, the big dot with a check; **Forwarded**, the hook going on. A
   Pressing the name opens the file in a new tab; pressing the title opens the Spot as elsewhere
   (your run of it, your record, or its box). No folders, search, sorting or deleting. Empty: "No files yet.
   A file handed back as an artifact shows here."
+- **Prompt metrics** (unit S35), at the menu's foot just above Artifacts: how prompts are working,
+  for you and the people you work with, in counts and single words; nobody's prompts are shown.
+  The period at the head's right ("Last 7 days", "Last 30 days", where it opens, "All time") is
+  held while the app is open. "You" holds your Spots handled, Spots sent and tokens spent. Three
+  boxes follow, a row in each for everyone on the hub (you first): Spots handled (Forwarded, Sent
+  back, Done), For each Spot ran (Prompts per Spot, Tokens per Spot) and Of the Spots sent (Came
+  back, Prompt changed), each number with a bar, yours in the accent and everyone else's in grey.
+  The pointer on a head says what it counts; on a number, whose it is in words. Under them, "Your
+  most used words": the words and short phrases of your own prompts in the period, in an oval, the
+  most used largest. [The rules](rules.md) say what each counts.
 - **Settings**: three columns on a wide window (You, Theme and Hub; Agent; Folders and
   Extensions), two on a middling one (You, Theme, Hub and Agent; Folders and Extensions), one on a
   narrow one.
@@ -527,7 +544,7 @@ Everyone who joins needs the invite code. Stop the hub with Ctrl+C.
 | `SPOT_HUB_PORT` | `4500` | The port. |
 | `SPOT_HUB_HOST` | `127.0.0.1` | The address to listen on. Use `0.0.0.0` to let other machines reach it. |
 | `SPOT_INVITE` | made on first start | The invite code. When it is not set, the hub makes one on first start and keeps it in `hub.json`. |
-| `SPOT_SEED` | unset | `1`: seed mode (unit S23), for the demo's examples alone: a request's `x-spot-at` header is the time of what it stamps. Only `pnpm demo` sets it. |
+| `SPOT_SEED` | unset | `1`: seed mode (unit S23), for the demo's examples alone: a request's `x-spot-at` header is the time of what it stamps. `pnpm demo` sets it, and the e2e tests on their hub (unit S35: a spec dates a Spot weeks back). |
 
 To try a hub without touching `~/.spot-hub`, give it a folder of its own:
 
@@ -601,7 +618,7 @@ with Ctrl+C.
 | `SPOT_GITHUB_CLIENT_ID` | unset | The client ID of a GitHub OAuth app with the device flow on: the GitHub extension offers "Sign in with GitHub" (unit S28; [extensions/github/README.md](../extensions/github/README.md)). |
 | `SPOT_FAKE_DELAY` | `30` (`350` acting) | The scripted agent's time between steps, in ms. |
 | `SPOT_SCRIPTED_ACTING` | unset | `1`: the scripted agent acts (its lines made from the Spot, 350 ms apart; unit S18). The demo sets it. |
-| `SPOT_SEED` | unset | `1`: seed mode (unit S23), for the demo's examples alone: a request's `x-spot-at` header is the time of what it does (passed on to the hub), and a run of the scripted agent may be started with pretend figures; the GitHub extension starts on the made-up GitHub (unit S28). Only `pnpm demo` sets it. |
+| `SPOT_SEED` | unset | `1`: seed mode (unit S23), for the demo's examples alone: a request's `x-spot-at` header is the time of what it does (passed on to the hub), and a run of the scripted agent may be started with pretend figures; the GitHub extension starts on the made-up GitHub (unit S28). Only `pnpm demo` sets it on a desk. |
 
 To try a desk without touching `~/.spot`, give it a folder of its own. Two desks on one machine
 need a port and a folder each:
@@ -712,6 +729,9 @@ curl -s -X POST $BOB/api/runs/<run id>/say -H 'content-type: application/json' \
 
 # Every file handed back in a task Bob can read, newest first (the Artifacts screen).
 curl -s $BOB/api/artifacts
+
+# Prompt metrics for the last 7 days (or 30d, all): everyone's numbers and Bob's own words.
+curl -s "$BOB/api/metrics?period=7d"
 
 # Settings, and the folders under a folder (for the folder picker).
 curl -s $ASH/api/settings

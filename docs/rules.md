@@ -437,6 +437,44 @@ The orange spot means "this needs you", and the Spot itself where it moves.
 - Who made a file and when is kept from S31 on (each artifact's `size`, `by` and `at`). An older
   file shows what is known: the receiver of its Spot as the maker, when the Spot ended.
 
+## Prompt metrics
+
+- In the menu just above Artifacts, with its own icon (a line rising) and no count (S35).
+- The head: "Prompt metrics", and under it "How prompts are working, for you and the people you
+  work with. Counts and single words: nobody's prompts are shown."
+- The period, at the head's right end: "Last 7 days", "Last 30 days" (the screen opens at it), "All
+  time". It is held while the app is open and scopes everything on the screen. There is no filter
+  by person.
+- **You:** my three numbers, large: Spots handled (forwarded, sent back and done, added up), Spots
+  sent, and tokens spent (what my agent read and wrote for the Spots I finished, added up).
+- **Three boxes**, a row in each for every person on the hub, me first as "You", the others by
+  name. A number, then a bar as long as the number over the column's largest: mine in the accent,
+  everyone else's in one quiet grey. A 0 has no bar; a number that cannot be had (no Spot ran)
+  reads "-".
+  - **Spots handled:** Forwarded, how many times they passed a Spot on to someone else; Sent back,
+    how many times they sent a Spot back to whoever sent it, with a reason; Done, how many Spots
+    they finished, by an agent or by hand.
+  - **For each Spot ran:** Prompts per Spot, over the Spots their agent ran, how many prompts it
+    was given for one, the first included (the mean, as the receipt counts prompts); Tokens per
+    Spot, over the Spots their agent ran and counted tokens for, what it read and wrote for one
+    (the median).
+  - **Of the Spots sent:** Came back, how many were sent back at least once; Prompt changed, how
+    many ran (the last time) with a prompt the receiver had changed.
+- When each counts: a done Spot by when it became done; a sent Spot by when it was sent (a Spot of
+  my own I passed on, by when I passed it); a forwarding or a sending back by when it happened. A
+  withdrawn Spot counts nowhere. A Spot for myself counts for what I did with it and in nothing
+  about sending; passing one of my own on is a sending, not a forwarding.
+- **Your most used words:** the words and short phrases (two or three words in a row) that come
+  back in the prompts I wrote in the period, the most used largest and in the middle, in an oval:
+  up to thirty, each in at least three of my prompts. Not counted: the commonest words ("a", "the",
+  "I", "is", "of", "and" …; words like "but", "maybe", "also", "just" and "please" stay), whatever
+  is in code marks, addresses, and names of files, branches and keys. English only. Fewer than five
+  words: "Not enough prompts yet."
+- Nothing in the period: "Nothing to count in this period yet."
+- **Who may read:** everyone on a hub reads everyone's numbers, their own included (the owner:
+  "everyone can see everyone for now"). A person's words go to that person alone. Nobody's
+  prompts, titles, Definitions of Done, reasons or summaries are in the answer, whole or in part.
+
 ## Review before done
 
 - A switch at the foot of the box for a new Spot, the last thing above the buttons (S30), off by
