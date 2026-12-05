@@ -613,6 +613,14 @@ input[type="checkbox"] {
 .dot-sep {
   opacity: 0.7;
 }
+/* A review thread's file in its row (unit S29's review). */
+.file {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 500 11.5px var(--font-mono);
+}
 .word {
   padding: 0 6px;
   border-radius: 6px;

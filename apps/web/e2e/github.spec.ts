@@ -169,6 +169,15 @@ test("a group folded stays folded after the page is loaded again", async () => {
 test("a review thread read in place: its file, its lines, its comments; and it is no longer new", async () => {
   const thread = column(ash, "Comments").locator('article[data-id="PR_shopweb_41_thread_1"]');
   await expect(thread.getByRole("img", { name: "New" })).toBeVisible();
+  // Its row names its file, so it is not taken for the pull request's own comments (S29's review).
+  await expect(thread.locator(".sub .file")).toHaveText("cache.ts");
+  await expect(thread.locator(".sub .file")).toHaveAttribute(
+    "title",
+    "A review thread on src/catalog/cache.ts",
+  );
+  await expect(
+    column(ash, "Comments").locator('article[data-id="talk:PR_shopweb_41"] .sub .file'),
+  ).toHaveCount(0);
   await thread.getByRole("button", { name: "Cache the product list for an hour" }).click();
   await expect(thread.locator(".path")).toHaveText("src/catalog/cache.ts");
   await expect(thread).toContainText("line 27");

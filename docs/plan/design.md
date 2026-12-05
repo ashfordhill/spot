@@ -1600,8 +1600,9 @@ uses); the page talks to the extension's own routes alone and never learns a tok
   opened), then what I opened. My own comments never make an item. Newest first in each group.
   "Review requests": the open pull requests asking my review, with the title, the repository, who
   opened it and when. An item's head: the state's mark (open, merged, closed, with a title), the
-  title, the short link `repo#123` (opens the newest comment on GitHub in a new tab) and how long
-  ago; pressed, it opens in place: a review thread's file, line and last four lines of its diff in
+  title, the short link `repo#123` (opens the newest comment on GitHub in a new tab), a review
+  thread's file by its last part in the mono font (S29's review: a thread and its pull request's
+  own comments share the title and the link), and how long ago; pressed, it opens in place: a review thread's file, line and last four lines of its diff in
   the mono font, then the comments (the picture, the login, when, the text), up to three earlier
   ones dimmer for context; "resolved" and "outdated" in a word. A new item has a small accent dot
   (never the spot's colour) until it is opened or its link pressed. "Done" (a check: "put away here.

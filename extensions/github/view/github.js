@@ -546,7 +546,10 @@ function drawConnect() {
     box,
     el("h2", { text: "Connect GitHub" }),
     state.reason ? el("p", { class: "said slip", role: "alert", text: state.reason }) : null,
-    el("p", { class: "dim lead", text: "Read the comments that concern you here, in Spot." }),
+    el("p", {
+      class: "dim lead",
+      text: "Read and answer the comments that concern you here, in Spot.",
+    }),
     ways
       ? el("div", { class: "ways" }, ...list)
       : el("p", { class: "dim", text: "Looking for the ways there are…" }),
@@ -789,6 +792,23 @@ async function seen(item) {
   }
 }
 
+/**
+ * A review thread's file, by its last part, in the row: a thread and its pull request's own
+ * comments share the title and the short link, and this tells them apart before either is opened.
+ */
+function fileOf(item) {
+  const path = item.thread?.path;
+  if (!path) return [];
+  return [
+    el("span", { class: "dot-sep", "aria-hidden": "true", text: "·" }),
+    el("span", {
+      class: "file",
+      title: `A review thread on ${path}`,
+      text: path.split("/").at(-1),
+    }),
+  ];
+}
+
 function itemOf(item) {
   const open = ui.open.has(item.id);
   const toggle = () => {
@@ -827,6 +847,7 @@ function itemOf(item) {
           text: item.link.text,
           on: () => void seen(item),
         }),
+        ...fileOf(item),
         el("span", { class: "dot-sep", "aria-hidden": "true", text: "·" }),
         time(item.at),
         ...words,

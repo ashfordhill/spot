@@ -751,3 +751,5 @@ Sent with a passed task: Priya's face and the forward arrow, still in Waiting.
 ![Dark: GitHub, the feed after a thread is resolved](visual/2026-12-05-s29-after-resolve.png)
 
 ![Dark: GitHub, a comment GitHub did not take: its reason, the words kept](visual/2026-12-05-s29-fix-github-away.png)
+
+![Dark: GitHub, a review thread's row names its file](visual/2026-12-05-s29-fix-thread-file.png)
