@@ -3167,3 +3167,66 @@ left empty for it; `viewerCanReply` and `viewerCanResolve` are asked for and kep
 Nothing in the extension writes to GitHub yet. "Done" has no list to restore from (follow-up 136).
 Whether `commenter:@me` finds a pull request where I wrote only in a review thread could not be
 seen (137). "Sign in with GitHub" needs an OAuth app of the owner's (139).
+
+## 2026-12-05 · S35: Prompt metrics: everyone's numbers, the three boxes, a person's most used words
+
+**What changed.** A new screen, Prompt metrics, in the menu just above Artifacts (its own icon,
+`design/icons/metrics.svg`, no count). The head and its line; the period at its right ("Last 7
+days", "Last 30 days" where it opens, "All time"), held in the store while the app is open. "You":
+my face, "You", Spots handled, Spots sent, tokens spent, with a 4px accent edge. Three boxes (3:2:2,
+one under the other below a page of 1128px): "● handled" (Forwarded, Sent back, Done), "For each ●
+ran" (Prompts/●, Tokens/●), "Sent ●" (Came back, Prompt changed); a row for everyone on the hub, me
+first as "You"; each cell the number then its bar (form B1), `--accent` for me and `--rest` (a new
+token, #7e7e8b dark, #6b7488 light) for the others; 0 with no bar, null as "-"; titles in words on
+the heads, the cells and You's numbers. "Your most used words": core's words in core's oval,
+15–54px, measured with the canvas, drawn as SVG, centred; 18 words and nearly round under 700px;
+"Not enough prompts yet." under five words. An empty period says "Nothing to count in this period
+yet." The hub counts (`GET /metrics`, core's `measure`, in the first S35 commit); the desk passes
+it on (`GET /api/metrics`). The demo has eight weeks of history before its two days
+(`tools/history.mjs`, 44 Spots, Ash hedging, Bob insisting, Priya and Mo brief). The mock has
+screens 71 (the screen), 72 (420 wide) and 73 (an empty period) in both themes. Docs: rules.md's
+"Prompt metrics" (each measure, the words, who may read), extensions.md (the route and its
+answer), the guide, design.md sections 5, 6, 8, 10 and 12, follow-ups 142 to 149.
+
+Mended on the way: `packages/core/src/no-kind.test.ts` matched "enou**gh pr**ompts" in "Not enough
+prompts yet."; its pattern now reads `gh pr` as words, with a test that it still finds "run gh pr
+view 12".
+
+**How it was checked.** `pnpm check`: lint, types, 1406 unit tests in 60 files (new:
+`metrics/Metrics.test.tsx`, 18 tests: the head, the period held, You and its titles, the boxes,
+dots and heads, a cell's colours read from app.css and tokens.css, the number formats, the cloud,
+the empty period, no "complet"; more in `Rail.test.tsx`, `App.test.tsx`, `theme.test.ts`; the
+examples test checks the history's numbers per period and both clouds). `pnpm test:e2e`: 72
+passed (new `metrics.spec.ts`, 2 tests: Bob sends, Ash runs, answers, sends back and does by hand,
+Cleo's two Spots dated 20 and 40 days back, every number on the screen and its change with the
+period; each person's own cloud; `foot.spec.ts` adds the screen at three sizes in both themes;
+`theme.spec.ts` counts six icons). `pnpm --filter @spot/web build`. By mouse in my demo (`pnpm
+demo --ports 4530,4531,4532 --home /tmp/spot-s35`, stopped and deleted after): each period
+pressed (an arrow over each), the titles under the pointer, at 1440, 1100 and 420 wide in both
+themes, no sideways scroll, no head cut. The mock's screens in Chromium in both themes. Pictures in
+`.docs/VISUAL_IMPROVEMENTS.md` under 2026-12-05.
+
+**What I decided** (the brief left these open):
+- The e2e tests' hub runs in seed mode (not the desks), so `metrics.spec.ts` can date two Spots
+  weeks back (follow-up 148).
+- The history's Spots that Ash and Bob run are made on their desks and ask for a link, which the
+  scripted agent's marks give, so they end done and Artifacts is unchanged; everyone else's are
+  made at the hub (146). A history day on a weekend moves to the Friday before or the Monday after,
+  so each person's Spots keep their order.
+- `--rest` is in `tokens.css` (`:root` for the dark, the light block), where every dark token is;
+  dark.css only insets the boxes with `--well` (147).
+- Between a page of 1128 and 1400px, and under 560px, the boxes' insides are tighter, their heads
+  11px, so "Prompt changed" stays whole in the light theme's wider type (145).
+- The classes are `.person` (a row's name; the app's `.who` is a column) and `.says` (the words
+  under a number; the mock's `.label` is a screen's caption).
+- While a new period loads, the last answer stays on the screen, its titles in its own period's
+  words, so nothing jumps.
+- The cell's title is "Bob · Sent back: 1"; You's titles as the brief, "Your agents read and wrote
+  514K tokens in the last 30 days" for tokens.
+
+**No new dependency.** The cloud's packing is core's own (`oval.ts`); d3-cloud 2.0.1
+(BSD-3-Clause) is the way to a tighter one (143).
+
+**For the next person.** Who may read whose numbers is the owner's question before a team uses it
+(142); now everyone reads everyone's. The words are English only (144). Prompt changed counts a
+Spot's last start alone, and the hub counts every Spot on each request (149).
