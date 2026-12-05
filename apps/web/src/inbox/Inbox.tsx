@@ -205,7 +205,7 @@ function Tail({
 }) {
   return (
     <>
-      <span className="side">
+      <span className="row-end">
         <Who person={person}>{children}</Who>
         <time className="ago" dateTime={at} title={`${label} ${when(at)}`}>
           {when(at)}

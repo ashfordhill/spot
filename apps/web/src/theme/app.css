@@ -430,8 +430,10 @@ svg.i {
   line-clamp: 2;
   overflow: hidden;
   overflow-wrap: anywhere;
+  /* Two lines, not the one a card's second line keeps to. */
+  white-space: normal;
 }
-.task .side {
+.task .row-end {
   min-width: 92px;
   max-width: 150px;
   display: flex;
@@ -472,14 +474,14 @@ svg.i {
 }
 
 /* A narrow column: the person and the time go under the lines. */
-@container queue (width < 380px) {
+@container queue (width < 440px) {
   .task.card {
     grid-template-columns: 32px minmax(0, 1fr) 16px;
     gap: 8px 10px;
     padding-inline: 12px;
     grid-template-areas:
       "state lines arrow"
-      ". side side";
+      ". end end";
   }
   .task.card .state {
     grid-area: state;
@@ -492,8 +494,8 @@ svg.i {
   .task .row-arrow {
     grid-area: arrow;
   }
-  .task .side {
-    grid-area: side;
+  .task .row-end {
+    grid-area: end;
     max-width: none;
     flex-direction: row;
     justify-content: space-between;
@@ -3198,10 +3200,17 @@ main.plugin .view {
   text-overflow: ellipsis;
 }
 
-/* A run waiting for an artifact: a link (or a file in its place), the paperclip, check again and
-   Accept, on one row under The Definition of Done. */
+/* A run waiting for an artifact: a link (or a file in its place) on its own line under The
+   Definition of Done; under it "Sent to" (unit S26), the paperclip, check again and Accept. */
 .side .artifact-row {
   gap: 6px;
+  flex-wrap: wrap;
+}
+.side .artifact-row .in:not(.sent-to) {
+  flex: 1 0 100%;
+}
+.side .artifact-row .in.sent-to {
+  flex: 1 1 0;
 }
 .side .artifact-row .in {
   height: 34px;
