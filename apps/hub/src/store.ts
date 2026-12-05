@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { type Avatar, type FileRef, lastStart, type Person, Task } from "@spot/core";
+import { type Avatar, askOf, type FileRef, lastStart, type Person, Task } from "@spot/core";
 
 /*
  * The hub's records (design section 5): `hub.db` in the home folder, file bytes at `files/<id>`.
@@ -211,7 +211,7 @@ export class Store {
         (task) =>
           task.files.some((file) => file.id === fileId) ||
           (task.result?.proofs ?? []).some(
-            (proof) => proof.kind === "file" && proof.value === fileId,
+            (proof) => askOf(proof) === "file" && proof.value === fileId,
           ),
       );
   }

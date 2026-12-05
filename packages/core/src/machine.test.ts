@@ -641,27 +641,30 @@ describe("an artifact always (unit S22)", () => {
     }
   });
 
-  it("a link holds by its form alone; a file by its id; a pull request as checked", () => {
-    const holds = (kind: Proof["kind"], value: string, ok = true) =>
-      artifactHolds({ kind, value, ok });
+  it("a link holds by its form alone; a file by its id; an extension's kind as checked", () => {
+    const holds = (ask: "link" | "file" | "text", value: string, ok = true, kind = "link") =>
+      artifactHolds({ kind, ask, value, ok });
     expect(holds("link", "https://shop.example.test/a")).toBe(true);
     expect(holds("link", "http://localhost:4530/x")).toBe(true);
     expect(holds("link", "ftp://example.test/a")).toBe(false);
     expect(holds("link", "not a link")).toBe(false);
     expect(holds("link", "https://shop.example.test/a", false)).toBe(false);
-    expect(holds("file", "file-1")).toBe(true);
-    expect(holds("file", "")).toBe(false);
-    expect(holds("pr-open", "https://github.com/a/b/pull/1")).toBe(true);
-    expect(holds("pr-open", "")).toBe(false);
-    // A pull request's address is an http or https one, as a link's is.
-    expect(holds("pr-open", "#12")).toBe(false);
-    expect(holds("pr-open", "none")).toBe(false);
-    expect(holds("pr-merged", "javascript:alert(1)")).toBe(false);
-    expect(holds("pr-merged", "https://github.com/a/b/pull/1", false)).toBe(false);
+    expect(holds("file", "file-1", true, "file")).toBe(true);
+    expect(holds("file", "", true, "file")).toBe(false);
+    expect(holds("link", "https://github.com/a/b/pull/1", true, "github:pr-open")).toBe(true);
+    expect(holds("link", "", true, "github:pr-open")).toBe(false);
+    // An address handed back as a link is an http or https one, whatever its kind.
+    expect(holds("link", "#12", true, "github:pr-open")).toBe(false);
+    expect(holds("link", "none", true, "github:pr-open")).toBe(false);
+    expect(holds("link", "javascript:alert(1)", true, "github:pr-merged")).toBe(false);
+    expect(holds("link", "https://github.com/a/b/pull/1", false, "github:pr-merged")).toBe(false);
     expect(anyArtifact([])).toBe(false);
-    expect(unheldKinds(["pr-merged", "file"], [{ kind: "file", value: "f", ok: true }])).toEqual([
-      "pr-merged",
-    ]);
+    expect(
+      unheldKinds(
+        ["github:pr-merged", "file"],
+        [{ kind: "file", ask: "file", value: "f", ok: true }],
+      ),
+    ).toEqual(["github:pr-merged"]);
   });
 });
 

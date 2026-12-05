@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { askOf } from "./artifact.ts";
 import {
   FileRef,
   Input,
@@ -32,7 +33,12 @@ export const Receipt = z.object({
     from: id,
     to: id,
     via: z.array(id),
-    done: z.object({ text: z.string(), proofs: z.array(ProofKind) }),
+    done: z.object({
+      text: z.string(),
+      proofs: z.array(ProofKind),
+      /** The label of each kind asked for (unit S27). */
+      labels: z.record(z.string(), z.string()).optional(),
+    }),
   }),
   /** How the run ended. */
   status: Outcome,
@@ -106,7 +112,7 @@ export const followUpCount = (result: Pick<TaskResult, "inputs"> | null): number
 /** The ids of the files handed back, in the order of the result's proofs. */
 export function handedBackIds(proofs: readonly Proof[]): string[] {
   const ids = proofs
-    .filter((proof) => proof.kind === "file" && proof.ok && proof.value !== "")
+    .filter((proof) => askOf(proof) === "file" && proof.ok && proof.value !== "")
     .map((proof) => proof.value);
   return [...new Set(ids)];
 }
@@ -146,7 +152,11 @@ export function receiptOf(
       from: task.from,
       to: task.to,
       via: task.via,
-      done: { text: task.done.text, proofs: task.done.proofs },
+      done: {
+        text: task.done.text,
+        proofs: task.done.proofs,
+        ...(task.done.labels ? { labels: task.done.labels } : {}),
+      },
     },
     status,
     startedAt: result.startedAt,

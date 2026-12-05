@@ -1,12 +1,28 @@
 import { describe, expect, it } from "vitest";
 import { askLead, buildAskPrompt, buildRunPrompt, parseReport, withoutReport } from "./report.ts";
 
+// The sentences a desk's kinds give (unit S27): here as Spot's own and the GitHub extension's say them.
+const PR_OPEN = {
+  label: "Pull request · open",
+  report:
+    "This task asks for an open pull request: once it is open, give its address on a line PR: <the pull request's address>.",
+};
+const FILE = {
+  label: "File",
+  report: "This task asks for a file: hand each one back on a line of its own, FILE: <its path>.",
+};
+const ALWAYS =
+  "Whatever the task, hand back at least one artifact that shows the work, a link or a file: LINK: <address> (http or https), or FILE: <path>.";
+
 describe("buildRunPrompt", () => {
-  it("writes the whole first message for an empty prompt, two proofs and two attachments", () => {
+  it("writes the whole first message for an empty prompt, two kinds and two attachments", () => {
     const text = buildRunPrompt({
       task: {
         title: "Fix the flaky checkout test",
-        done: { text: "The checkout test passes 50 runs in a row.", proofs: ["pr-open", "file"] },
+        done: {
+          text: "The checkout test passes 50 runs in a row.",
+          proofs: ["github:pr-open", "file"],
+        },
       },
       senderName: "BobBobber",
       prompt: "  \n ",
@@ -15,6 +31,8 @@ describe("buildRunPrompt", () => {
         "/home/b/.spot/tasks/t1/in/load.csv",
       ],
       outFolder: "/home/b/.spot/tasks/t1/out",
+      kinds: [PR_OPEN, FILE],
+      always: ALWAYS,
     });
     expect(text).toBe(
       [
@@ -25,8 +43,8 @@ describe("buildRunPrompt", () => {
         "",
         "## The Definition of Done",
         "The checkout test passes 50 runs in a row.",
-        "- A pull request must be open.",
-        "- A file must be handed back.",
+        "- Artifact asked for: Pull request · open",
+        "- Artifact asked for: File",
         "",
         "## Attachments",
         "- /home/b/.spot/tasks/t1/in/trace.txt",
@@ -36,9 +54,10 @@ describe("buildRunPrompt", () => {
         "When The Definition of Done is met, end your last message with these lines:",
         "SPOT: done",
         "SUMMARY: <one or two sentences>",
-        "PR: <the pull request's address>",
-        "FILE: <path> (one line for each file handed back; put the files in /home/b/.spot/tasks/t1/out)",
-        "Whatever the task, hand back at least one artifact that shows the work, a link or a file: LINK: <address> (http or https), or FILE: <path> (put the files in /home/b/.spot/tasks/t1/out).",
+        "Put any file you hand back in /home/b/.spot/tasks/t1/out.",
+        PR_OPEN.report,
+        FILE.report,
+        ALWAYS,
         "If you cannot go on without the person, end with:",
         "SPOT: ask",
         "QUESTION: <what you need from them>",
@@ -49,33 +68,33 @@ describe("buildRunPrompt", () => {
     );
   });
 
-  it("keeps a written prompt, leaves out attachments when there are none, asks for a link", () => {
+  it("keeps a written prompt and leaves out attachments when there are none", () => {
     const text = buildRunPrompt({
-      task: { title: "Docs", done: { text: "The page is up.", proofs: ["link", "pr-merged"] } },
+      task: { title: "Docs", done: { text: "The page is up.", proofs: ["file"] } },
       senderName: "Lady Allady",
       prompt: "Write the export docs.",
       attachmentPaths: [],
       outFolder: "/out",
+      kinds: [FILE],
+      always: ALWAYS,
     });
     expect(text).toContain("\n\nWrite the export docs.\n\n## The Definition of Done\n");
-    expect(text).toContain(
-      "The page is up.\n- A link must be given.\n- A pull request must be merged.\n\n## How to finish",
-    );
+    expect(text).toContain("The page is up.\n- Artifact asked for: File\n\n## How to finish");
     expect(text).not.toContain("## Attachments");
-    expect(text).not.toContain("\nFILE:");
-    expect(text).toContain("PR: <the pull request's address>\nLINK: <address>\n");
   });
 
-  it("asks for an artifact whatever the task, in one sentence, with nothing named (unit S22)", () => {
+  it("asks for an artifact whatever the task, in the sentence it is given (unit S22)", () => {
     const text = buildRunPrompt({
       task: { title: "Reply to Dana", done: { text: "Dana has an answer.", proofs: [] } },
       senderName: "Bob",
       prompt: "",
       attachmentPaths: [],
       outFolder: "/out",
+      kinds: [],
+      always: ALWAYS,
     });
     expect(text).toContain(
-      "SUMMARY: <one or two sentences>\nWhatever the task, hand back at least one artifact that shows the work, a link or a file: LINK: <address> (http or https), or FILE: <path> (put the files in /out).\nIf you cannot go on",
+      `SUMMARY: <one or two sentences>\nPut any file you hand back in /out.\n${ALWAYS}\nIf you cannot go on`,
     );
     expect(text.match(/artifact/g)).toHaveLength(1);
   });
@@ -96,10 +115,12 @@ describe("parseReport", () => {
     expect(parseReport(text)).toEqual({
       kind: "done",
       summary: "Added a 60-a-minute limit to every /feed route.",
-      prs: ["https://github.com/acme/feed/pull/12"],
-      files: ["/home/b/out/report.md", "/home/b/out/load.csv"],
-      links: ["https://ci.example.com/run/9"],
-      emails: [],
+      lines: [
+        { key: "PR", value: "https://github.com/acme/feed/pull/12" },
+        { key: "FILE", value: "/home/b/out/report.md" },
+        { key: "FILE", value: "/home/b/out/load.csv" },
+        { key: "LINK", value: "https://ci.example.com/run/9" },
+      ],
     });
   });
 
@@ -107,10 +128,7 @@ describe("parseReport", () => {
     expect(parseReport("SPOT: done")).toEqual({
       kind: "done",
       summary: "",
-      prs: [],
-      files: [],
-      links: [],
-      emails: [],
+      lines: [],
     });
   });
 
@@ -146,10 +164,7 @@ describe("parseReport", () => {
     expect(parseReport(text)).toEqual({
       kind: "done",
       summary: "Went on.",
-      prs: [],
-      files: [],
-      links: [],
-      emails: [],
+      lines: [],
     });
   });
 
@@ -171,10 +186,11 @@ describe("buildAskPrompt", () => {
       task: {
         title: "Fix the flaky checkout test",
         prompt: "Find why it fails.",
-        done: { text: "It passes 50 runs in a row.", proofs: ["pr-open"] },
+        done: { text: "It passes 50 runs in a row.", proofs: ["github:pr-open"] },
       },
       senderName: "BobBobber",
       attachmentPaths: ["/home/b/.spot/tasks/t1/in/trace.txt"],
+      labels: ["Pull request · open"],
       question: "  Which test file is it?\n",
     });
     expect(text).toBe(
@@ -186,7 +202,7 @@ describe("buildAskPrompt", () => {
         "",
         "## The Definition of Done",
         "It passes 50 runs in a row.",
-        "- A pull request must be open.",
+        "- Artifact asked for: Pull request · open",
         "",
         "## Attachments",
         "- /home/b/.spot/tasks/t1/in/trace.txt",
@@ -206,6 +222,7 @@ describe("buildAskPrompt", () => {
       task: { title: "Docs", prompt: "", done: { text: "The page is up.", proofs: [] } },
       senderName: "Lady Allady",
       attachmentPaths: [],
+      labels: [],
       question: "Where are the docs?",
     });
     expect(text).toContain("No prompt was written.");
@@ -218,6 +235,7 @@ describe("buildAskPrompt", () => {
       task: { title: "Reply to Dana", prompt: "", done: { text: "", proofs: [] } },
       senderName: "Ash",
       attachmentPaths: [],
+      labels: [],
       question: "What would you check?",
     });
     expect(text).toContain("## The Definition of Done\nNone is written yet.\n");
@@ -236,7 +254,10 @@ describe("withoutReport", () => {
       "FILE: /tmp/out/hello.sh",
     ].join("\n");
     expect(withoutReport(text)).toBe("I wrote hello.sh and ran it.");
-    expect(parseReport(text)).toMatchObject({ kind: "done", files: ["/tmp/out/hello.sh"] });
+    expect(parseReport(text)).toMatchObject({
+      kind: "done",
+      lines: [{ key: "FILE", value: "/tmp/out/hello.sh" }],
+    });
   });
 
   it("keeps words the agent wrote after its report, as parseReport ignores them", () => {

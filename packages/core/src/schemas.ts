@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { readOldDone, readOldKind, readOldProof } from "./old-kinds.ts";
 
 /*
  * Every shape Spot passes around (design sections 4, 5 and 6), as zod schemas. Each schema has a
@@ -27,23 +28,43 @@ export type Person = z.infer<typeof Person>;
 // ── the task ─────────────────────────────────────────────────────────────────
 
 /**
- * The kinds of artifact a Definition of Done may ask for (the code's "proofs"; unit S22). An email
- * (unit S26) is a statement that it was sent: who it went to, and its subject.
+ * A kind of artifact (the code's "proof"; unit S22): something handed back that shows the work. The
+ * kinds are not a fixed list (unit S27): each is registered on a desk, Spot's own (`file`, `link`,
+ * `email`) and each extension's, which the desk names `<extension>:<name>`. A kind is lowercase
+ * letters, digits and dashes, with one colon after an extension's id. A kind kept before S27 under
+ * an old name reads as its new one (old-kinds.ts).
  */
-export const ProofKind = z.enum(["pr-open", "pr-merged", "file", "link", "email"]);
-export type ProofKind = z.infer<typeof ProofKind>;
+export const KIND_ID = /^[a-z0-9-]+(?::[a-z0-9-]+)?$/;
+export const ProofKind = z.preprocess(
+  readOldKind,
+  z.string().regex(KIND_ID, "A kind of artifact is name or extension:name, in lowercase."),
+);
+export type ProofKind = string;
+
+/** What is handed back for a kind (unit S27): an address, a file, or one line of text. */
+export const ArtifactAsk = z.enum(["link", "file", "text"]);
+export type ArtifactAsk = z.infer<typeof ArtifactAsk>;
+
+/** A kind's label: the words on its chip ("File", or an extension's own). */
+export const KindLabel = z.string().trim().min(1).max(80);
 
 /**
- * What it means for the task to be finished: 0..2000 characters and the proofs asked for. It is
- * required for a task sent to someone else; on a task of my own (from = to, unit S19) it may be
- * empty while the task only waits in my inbox, and is written before it is run or passed on.
+ * What it means for the task to be finished: 0..2000 characters and the kinds of artifact asked
+ * for. It is required for a task sent to someone else; on a task of my own (from = to, unit S19) it
+ * may be empty while the task only waits in my inbox, and is written before it is run or passed
+ * on. `labels` (unit S27): the label of each kind asked for, as the sender's desk had it, so a desk
+ * or a hub that does not have the kind can still say it in words.
  */
-export const DefinitionOfDone = z.object({
-  text: z.string().trim().max(2000),
-  proofs: z
-    .array(ProofKind)
-    .refine((kinds) => new Set(kinds).size === kinds.length, "Each proof may be asked for once."),
-});
+export const DefinitionOfDone = z.preprocess(
+  readOldDone,
+  z.object({
+    text: z.string().trim().max(2000),
+    proofs: z
+      .array(ProofKind)
+      .refine((kinds) => new Set(kinds).size === kinds.length, "Each proof may be asked for once."),
+    labels: z.record(z.string(), KindLabel).optional(),
+  }),
+);
 export type DefinitionOfDone = z.infer<typeof DefinitionOfDone>;
 
 /** A file's name as it was uploaded: no folders in it. */
@@ -66,18 +87,27 @@ export const FileRef = z.object({
 export type FileRef = z.infer<typeof FileRef>;
 
 /**
- * `value` is a URL, a file id for "file", or for "email" who it went to (unit S26). `name` is the
- * file's name, for a file handed back (left out for the other kinds, and on proofs kept before unit
- * S12). `subject` is an email's subject, when it was given. An email holds when the statement is
- * there: Spot does not check it (a check may come later; it would be a field of its own).
+ * An artifact handed back (unit S27: of any kind on the desk). `value` is what was handed back, as
+ * its `ask` says: an http or https address ("link"), a file's id at the hub ("file", with `name`,
+ * the file's name), or one line of text ("text": an email's "<who it went to> | <its subject>").
+ * `ok`: it holds. `checked` false: nobody checked it, it holds when it is given (a kind with no
+ * check) or not at all (a kind this desk does not have); "not checked" on the screens. `note`: a
+ * few words the check said ("still open"). `label`: its kind's label, as the desk that checked it
+ * had it. Artifacts kept before read as old-kinds.ts says.
  */
-export const Proof = z.object({
-  kind: ProofKind,
-  value: z.string(),
-  ok: z.boolean(),
-  name: z.string().optional(),
-  subject: z.string().optional(),
-});
+export const Proof = z.preprocess(
+  readOldProof,
+  z.object({
+    kind: ProofKind,
+    value: z.string(),
+    ok: z.boolean(),
+    ask: ArtifactAsk.optional(),
+    label: KindLabel.optional(),
+    name: z.string().optional(),
+    checked: z.boolean().optional(),
+    note: z.string().max(200).optional(),
+  }),
+);
 export type Proof = z.infer<typeof Proof>;
 
 const count = z.number().int().nonnegative();
@@ -393,54 +423,56 @@ export const Link = z
 /** One line: no line breaks. */
 const oneLine = (text: string) => !/[\r\n]/.test(text);
 
-/** Who an email went to (unit S26): one line of 1 to 200 characters. */
-export const SentTo = z
+/**
+ * Text handed back (unit S27: for a kind whose `ask` is "text", as an email's "<who it went to> |
+ * <its subject>"): one line of 1 to 500 characters.
+ */
+export const GivenText = z
   .string()
   .trim()
-  .min(1, "Say who the email went to.")
-  .max(200, "Who the email went to is 200 characters at most.")
-  .refine(oneLine, "Who the email went to is one line.");
+  .min(1, "Say it in a line of text.")
+  .max(500, "A line of text is 500 characters at most.")
+  .refine(oneLine, "A line of text is one line.");
 
-/** An email's subject: one line, 200 characters at most; may be left out. */
-export const EmailSubject = z
-  .string()
-  .trim()
-  .max(200, "An email's subject is 200 characters at most.")
-  .refine(oneLine, "An email's subject is one line.");
-
-/** An email handed back (unit S26): the statement that it was sent, to whom, and its subject. */
-export const EmailGiven = z.object({ to: SentTo, subject: EmailSubject.optional() });
-export type EmailGiven = z.infer<typeof EmailGiven>;
-
-/** How many of a link, a file and an email are given. */
-const given = (body: { link?: string; fileId?: string; email?: EmailGiven }) =>
-  [body.link, body.fileId, body.email].filter((one) => one !== undefined).length;
+/** How many of a link, a file and a line of text are given. */
+const given = (body: { link?: string; fileId?: string; text?: string }) =>
+  [body.link, body.fileId, body.text].filter((one) => one !== undefined).length;
 
 /** Why a body that gives more than one artifact is refused. */
-export const ONE_ARTIFACT = "Give one artifact: a link, a file or an email, not more.";
+export const ONE_ARTIFACT = "Give one artifact: a link, a file or a line of text, not more.";
 
 /**
- * `POST /tasks/:id/done-by-hand` (and the desk's `POST /api/tasks/:id/done-by-hand`; unit S19):
- * what the receiver did, and the artifact that shows it: exactly one of a link, a file they
- * uploaded and an email they sent (unit S26: who it went to).
+ * The desk's `POST /api/tasks/:id/done-by-hand` (unit S19): what the receiver did, and the artifact
+ * that shows it: exactly one of a link, a file they uploaded and a line of text (unit S27: its kind
+ * is found by the desk, among the kinds the task asks for first, then among the desk's own).
  */
 export const DoneByHandBody = z
   .object({
     summary: z.string().trim().max(2000).default(""),
     link: Link.optional(),
     fileId: id.optional(),
-    email: EmailGiven.optional(),
+    text: GivenText.optional(),
   })
   .refine((body) => given(body) === 1, ONE_ARTIFACT);
 export type DoneByHandBody = z.infer<typeof DoneByHandBody>;
 
 /**
+ * The hub's `POST /tasks/:id/done-by-hand`: what the receiver did, and the artifact as the
+ * receiver's desk made it, of whatever kind (the hub knows none, unit S27).
+ */
+export const HubDoneByHandBody = z.object({
+  summary: z.string().trim().max(2000).default(""),
+  artifact: Proof,
+});
+export type HubDoneByHandBody = z.infer<typeof HubDoneByHandBody>;
+
+/**
  * `POST /api/runs/:id/done` (unit S22: "Accept"): the run is done as it stands, with what the
- * person gives: a link, a file they uploaded or an email they sent (unit S26), or none when an
- * artifact already holds.
+ * person gives: a link, a file they uploaded or a line of text (unit S27; its kind found as for
+ * done by hand), or none when an artifact already holds.
  */
 export const AcceptBody = z
-  .object({ link: Link.optional(), fileId: id.optional(), email: EmailGiven.optional() })
+  .object({ link: Link.optional(), fileId: id.optional(), text: GivenText.optional() })
   .refine((body) => given(body) <= 1, ONE_ARTIFACT);
 export type AcceptBody = z.infer<typeof AcceptBody>;
 
@@ -546,8 +578,23 @@ export const AskLine = z.object({
 });
 export type AskLine = z.infer<typeof AskLine>;
 
-export const PluginSetting = z.object({ path: z.string().min(1), enabled: z.boolean() });
-export type PluginSetting = z.infer<typeof PluginSetting>;
+/** An extension's id: lowercase letters, digits and dashes. "spot" is Spot's own. */
+export const ExtensionId = z
+  .string()
+  .regex(/^[a-z0-9-]+$/, "id is lowercase letters, digits and dashes.");
+
+/**
+ * An extension installed on this desk (unit S27), as `Settings.extensions` keeps it: one Spot ships
+ * by its `id`, or a person's own by its folder's `path`; and whether it is on.
+ */
+export const ExtensionSetting = z
+  .object({
+    id: ExtensionId.optional(),
+    path: z.string().min(1).optional(),
+    enabled: z.boolean(),
+  })
+  .refine((one) => (one.id === undefined) !== (one.path === undefined), "Give an id or a path.");
+export type ExtensionSetting = z.infer<typeof ExtensionSetting>;
 
 /** `Settings.parse({})` gives the defaults. */
 export const Settings = z.object({
@@ -555,27 +602,41 @@ export const Settings = z.object({
   model: z.string().nullable().default(null),
   permission: Permission.default("edits"),
   folders: z.array(z.string()).default([]),
-  plugins: z.array(PluginSetting).default([]),
+  extensions: z.array(ExtensionSetting).default([]),
 });
 export type Settings = z.infer<typeof Settings>;
 
 export const defaultSettings = (): Settings => Settings.parse({});
 
-/** `icon` and `view` are URLs under `/plugins/<id>/`. */
-export const PluginInfo = z.object({
-  id: z.string().regex(/^[a-z0-9-]+$/),
+/**
+ * One extension in `GET /api/extensions` (unit S27): each installed, then each Spot ships that is
+ * not. `icon` and `view` are URLs under `/extensions/<id>/`. `adds`: what it registered while on;
+ * `badge`: its item's count (`spot.badge`), 0 for none.
+ */
+export const ExtensionInfo = z.object({
+  id: ExtensionId,
   name: z.string(),
   version: z.string(),
+  description: z.string(),
   path: z.string(),
+  /** One Spot ships, in its own `extensions/` folder. */
+  shipped: z.boolean(),
+  installed: z.boolean(),
   enabled: z.boolean(),
   icon: z.string().nullable(),
   view: z.string().nullable(),
   error: z.string().nullable(),
+  adds: z.object({
+    kinds: z.number().int().nonnegative(),
+    agents: z.number().int().nonnegative(),
+    routes: z.number().int().nonnegative(),
+  }),
+  badge: z.number().int().nonnegative(),
 });
-export type PluginInfo = z.infer<typeof PluginInfo>;
+export type ExtensionInfo = z.infer<typeof ExtensionInfo>;
 
-/** One of a plugin's files, named from its folder (`icon.svg`, `view/index.html`): no way out. */
-export const PluginFile = z
+/** One of an extension's files, named from its folder (`icon.svg`, `view/index.html`): no way out. */
+export const ExtensionFile = z
   .string()
   .min(1)
   .refine(
@@ -584,30 +645,51 @@ export const PluginFile = z
       !/[\\\0]/.test(path) &&
       !/^[a-z]:/i.test(path) &&
       !path.split("/").includes(".."),
-    "A plugin's file is named from its own folder, with no way out of it.",
+    "An extension's file is named from its own folder, with no way out of it.",
   );
 
-/** A plugin's `spot-plugin.json` (design section 9). `icon`, `view` and `main` are optional. */
-export const PluginManifest = z.object({
-  id: z.string().regex(/^[a-z0-9-]+$/, "id is lowercase letters, digits and dashes."),
+/**
+ * An extension's `spot-extension.json`. `description` (unit S27): one line saying what it does.
+ * `icon`, `view` and `main` are optional.
+ */
+export const ExtensionManifest = z.object({
+  id: ExtensionId.refine((one) => one !== "spot", "spot is Spot's own id."),
   name: z.string().trim().min(1),
   version: z.string().trim().min(1),
-  icon: PluginFile.optional(),
-  view: PluginFile.optional(),
-  main: PluginFile.optional(),
+  description: z.string().trim().max(200).default(""),
+  icon: ExtensionFile.optional(),
+  view: ExtensionFile.optional(),
+  main: ExtensionFile.optional(),
 });
-export type PluginManifest = z.infer<typeof PluginManifest>;
+export type ExtensionManifest = z.infer<typeof ExtensionManifest>;
 
-/** The error of a plugin listed after another with the same id. */
-export const DUPLICATE_PLUGIN = "another plugin has this id";
+/** The error of an extension listed after another with the same id. */
+export const DUPLICATE_EXTENSION = "another extension has this id";
 
-/** `POST /api/plugins`: the plugin's folder, an absolute path. */
-export const PluginAddBody = z.object({ path: z.string().trim().min(1) });
-export type PluginAddBody = z.infer<typeof PluginAddBody>;
+/** `POST /api/extensions`: one Spot ships, by its id, or a folder, by its absolute path. */
+export const ExtensionAddBody = z
+  .object({ id: ExtensionId.optional(), path: z.string().trim().min(1).optional() })
+  .refine((one) => (one.id === undefined) !== (one.path === undefined), "Give an id or a path.");
+export type ExtensionAddBody = z.infer<typeof ExtensionAddBody>;
 
-/** `PATCH /api/plugins/:id`: on or off. */
-export const PluginPatchBody = z.object({ enabled: z.boolean() });
-export type PluginPatchBody = z.infer<typeof PluginPatchBody>;
+/** `PATCH /api/extensions/:id`: on or off. */
+export const ExtensionPatchBody = z.object({ enabled: z.boolean() });
+export type ExtensionPatchBody = z.infer<typeof ExtensionPatchBody>;
+
+/**
+ * One kind of artifact this desk has, in `GET /api/artifact-kinds` (unit S27). `id`: Spot's own
+ * have no prefix, an extension's are `<extension>:<name>`. `icon`: the address of an SVG, or null.
+ * `ask`: what is handed back; `hint`: the field's dim words. `from`: the extension's id, or "spot".
+ */
+export const ArtifactKindInfo = z.object({
+  id: ProofKind,
+  label: z.string(),
+  icon: z.string().nullable(),
+  ask: ArtifactAsk,
+  hint: z.string(),
+  from: z.string(),
+});
+export type ArtifactKindInfo = z.infer<typeof ArtifactKindInfo>;
 
 /**
  * How much needs me (unit S21: the todo set, `todo` in todo.ts). Only the Inbox has a count (unit
@@ -648,7 +730,7 @@ export const SettingsPatch = z.strictObject({
   model: z.string().min(1).nullable().optional(),
   permission: Permission.optional(),
   folders: z.array(z.string()).optional(),
-  plugins: z.array(PluginSetting).optional(),
+  extensions: z.array(ExtensionSetting).optional(),
 });
 export type SettingsPatch = z.infer<typeof SettingsPatch>;
 
@@ -661,7 +743,15 @@ export const FolderList = z.object({
 export type FolderList = z.infer<typeof FolderList>;
 
 /** The events of the desk's stream (`GET /api/events`). */
-export const DeskEventName = z.enum(["state", "task", "run", "log", "ask", "plugins"]);
+export const DeskEventName = z.enum([
+  "state",
+  "task",
+  "run",
+  "log",
+  "ask",
+  "extensions",
+  "artifact-kinds",
+]);
 export type DeskEventName = z.infer<typeof DeskEventName>;
 
 // ── seed mode (unit S23) ─────────────────────────────────────────────────────

@@ -1,8 +1,15 @@
-import type { ProofKind, Task } from "./schemas.ts";
+import type { Task } from "./schemas.ts";
 
 /*
  * What the agent is told, and how its last message is read (design section 7).
  */
+
+/** A kind asked for, as the run prompt says it: its label, and how an agent hands it back. */
+export type AskedKind = {
+  label: string;
+  /** The kind's one sentence (unit S27); null for a kind this desk does not have. */
+  report: string | null;
+};
 
 export type RunPromptInput = {
   task: Pick<Task, "title" | "done">;
@@ -13,31 +20,29 @@ export type RunPromptInput = {
   attachmentPaths: string[];
   /** Where the agent puts files it hands back. */
   outFolder: string;
+  /** The kinds The Definition of Done asks for, in its order, as this desk has them (unit S27). */
+  kinds: AskedKind[];
+  /**
+   * The sentence that asks for an artifact whatever the task (unit S22), from Spot's own kinds
+   * (unit S27): Spot names no kind here.
+   */
+  always: string;
 };
-
-const proofLines: Record<ProofKind, string> = {
-  "pr-open": "- A pull request must be open.",
-  "pr-merged": "- A pull request must be merged.",
-  file: "- A file must be handed back.",
-  link: "- A link must be given.",
-  email: "- An email must be sent.",
-};
-
-/**
- * The one sentence for a task that asks for an email (unit S26): the agent sends it, then says so
- * on one report line. Spot does not check it.
- */
-export const emailLine =
-  "This task asks for an email: once it is sent, say so with EMAIL: <who it went to> | <its subject> (the subject may be left out).";
-
-/** The sentence that asks for an artifact whatever the task (unit S22). */
-export const artifactLine = (outFolder: string): string =>
-  `Whatever the task, hand back at least one artifact that shows the work, a link or a file: LINK: <address> (http or https), or FILE: <path> (put the files in ${outFolder}).`;
 
 export const noPrompt = "No prompt was written. Work from the title and The Definition of Done.";
 
 /** A task of my own may wait with no Definition of Done (unit S19); asking about it says so. */
 export const noDone = "None is written yet.";
+
+/** The line of The Definition of Done that names a kind asked for (unit S27). */
+export const askedLine = (label: string): string => `- Artifact asked for: ${label}`;
+
+/** Where the files handed back go: every run has its own folder for them. */
+export const outLine = (outFolder: string): string => `Put any file you hand back in ${outFolder}.`;
+
+/** The sentence for a kind asked for that this desk does not have (unit S27). */
+export const unknownKindLine = (label: string): string =>
+  `This task also asks for ${label}, which this desk cannot check: hand back what you can.`;
 
 /** The task as the agent reads it: title, sender, prompt, The Definition of Done, attachments. */
 function taskLines(
@@ -45,6 +50,7 @@ function taskLines(
   senderName: string,
   promptText: string,
   attachmentPaths: string[],
+  labels: string[],
 ): string[] {
   const prompt = promptText.trim();
   const lines = [
@@ -55,7 +61,7 @@ function taskLines(
     "",
     "## The Definition of Done",
     task.done.text.trim() === "" ? noDone : task.done.text,
-    ...task.done.proofs.map((kind) => proofLines[kind]),
+    ...labels.map(askedLine),
     "",
   ];
   if (attachmentPaths.length > 0) {
@@ -66,26 +72,24 @@ function taskLines(
 
 /** The run's first message. */
 export function buildRunPrompt(input: RunPromptInput): string {
-  const { task, senderName, attachmentPaths, outFolder } = input;
-  const proofs = task.done.proofs;
-  const lines = taskLines(task, senderName, input.prompt, attachmentPaths);
+  const { task, senderName, attachmentPaths, outFolder, kinds, always } = input;
+  const lines = taskLines(
+    task,
+    senderName,
+    input.prompt,
+    attachmentPaths,
+    kinds.map((kind) => kind.label),
+  );
   lines.push(
     "## How to finish",
     "When The Definition of Done is met, end your last message with these lines:",
     "SPOT: done",
     "SUMMARY: <one or two sentences>",
-  );
-  if (proofs.includes("pr-open") || proofs.includes("pr-merged")) {
-    lines.push("PR: <the pull request's address>");
-  }
-  if (proofs.includes("file")) {
-    lines.push(`FILE: <path> (one line for each file handed back; put the files in ${outFolder})`);
-  }
-  if (proofs.includes("link")) lines.push("LINK: <address>");
-  if (proofs.includes("email")) lines.push(emailLine);
-  // An artifact always (unit S22): whatever the task, something handed back shows the work.
-  lines.push(artifactLine(outFolder));
-  lines.push(
+    outLine(outFolder),
+    // Each kind asked for says how it is handed back (unit S27).
+    ...kinds.map((kind) => kind.report ?? unknownKindLine(kind.label)),
+    // An artifact always (unit S22): whatever the task, something handed back shows the work.
+    always,
     "If you cannot go on without the person, end with:",
     "SPOT: ask",
     "QUESTION: <what you need from them>",
@@ -101,6 +105,8 @@ export type AskPromptInput = {
   senderName: string;
   /** Absolute paths of the task's attachments on this machine. */
   attachmentPaths: string[];
+  /** The labels of the kinds The Definition of Done asks for, in its order (unit S27). */
+  labels: string[];
   question: string;
 };
 
@@ -112,42 +118,32 @@ export const askLead =
  * and the question. Later questions are sent alone, into the same session.
  */
 export function buildAskPrompt(input: AskPromptInput): string {
-  const { task, senderName, attachmentPaths, question } = input;
+  const { task, senderName, attachmentPaths, labels, question } = input;
   return [
-    ...taskLines(task, senderName, task.prompt, attachmentPaths),
+    ...taskLines(task, senderName, task.prompt, attachmentPaths, labels),
     askLead,
     "",
     question.trim(),
   ].join("\n");
 }
 
-/** An email the report says was sent (unit S26): `EMAIL: <who it went to> | <its subject>`. */
-export type ReportedEmail = { to: string; subject?: string };
+/**
+ * One line of a `SPOT: done` report that hands something back (unit S27): its word, as a kind's
+ * sentence names it ("FILE", "LINK", an extension's own), and what follows the colon.
+ */
+export type ReportLine = { key: string; value: string };
 
 export type Report =
-  | {
-      kind: "done";
-      summary: string;
-      prs: string[];
-      files: string[];
-      links: string[];
-      emails: ReportedEmail[];
-    }
+  | { kind: "done"; summary: string; lines: ReportLine[] }
   | { kind: "ask"; question: string }
   | { kind: "failed"; reason: string }
   | { kind: "none" };
 
 const spotLine = /^\s*SPOT:(.*)$/;
-const fieldLine = /^\s*(SUMMARY|PR|FILE|LINK|EMAIL|QUESTION|REASON):(.*)$/;
-
-/** An `EMAIL:` line's value: who it went to, then after the first "|" its subject. */
-export function emailOf(value: string): ReportedEmail {
-  const bar = value.indexOf("|");
-  if (bar < 0) return { to: value.trim() };
-  const to = value.slice(0, bar).trim();
-  const subject = value.slice(bar + 1).trim();
-  return subject === "" ? { to } : { to, subject };
-}
+/** A report's field: a word in capitals (letters, digits, dashes), a colon, its value. */
+const fieldLine = /^\s*([A-Z][A-Z0-9-]*):(.*)$/;
+/** The fields that are Spot's own; any other is a line that hands something back. */
+const OWN_FIELDS = new Set(["SPOT", "SUMMARY", "QUESTION", "REASON"]);
 
 /** The index of the last `SPOT:` line, or -1. */
 function lastSpotLine(lines: string[]): number {
@@ -178,7 +174,8 @@ export function withoutReport(text: string): string {
 
 /**
  * Reads the last `SPOT:` line of the agent's final message and only the lines after it. Lines
- * after it that are not one of the report's fields are ignored.
+ * after it that are not a field (a word in capitals and a colon) are ignored. A done report's
+ * lines are every field but Spot's own, in order, with a value.
  */
 export function parseReport(finalText: string): Report {
   const lines = finalText.split(/\r?\n/);
@@ -186,27 +183,23 @@ export function parseReport(finalText: string): Report {
   if (at < 0) return { kind: "none" };
 
   const word = (spotLine.exec(lines[at] ?? "")?.[1] ?? "").trim().toLowerCase();
-  const fields = new Map<string, string[]>();
+  const fields: ReportLine[] = [];
   for (const line of lines.slice(at + 1)) {
     const match = fieldLine.exec(line);
     if (!match) continue;
     const [, key = "", raw = ""] = match;
     const value = raw.trim();
     if (value === "") continue;
-    fields.set(key, [...(fields.get(key) ?? []), value]);
+    fields.push({ key, value });
   }
-  const first = (key: string) => fields.get(key)?.[0] ?? "";
-  const all = (key: string) => fields.get(key) ?? [];
+  const first = (key: string) => fields.find((field) => field.key === key)?.value ?? "";
 
   switch (word) {
     case "done":
       return {
         kind: "done",
         summary: first("SUMMARY"),
-        prs: all("PR"),
-        files: all("FILE"),
-        links: all("LINK"),
-        emails: all("EMAIL").map(emailOf),
+        lines: fields.filter((field) => !OWN_FIELDS.has(field.key)),
       };
     case "ask":
       return { kind: "ask", question: first("QUESTION") };
@@ -216,3 +209,6 @@ export function parseReport(finalText: string): Report {
       return { kind: "none" };
   }
 }
+
+/** The words a report line may begin with that are Spot's own: no kind may hand back on them. */
+export const REPORT_FIELDS: readonly string[] = [...OWN_FIELDS];

@@ -101,8 +101,15 @@ describe("an input (unit S17)", () => {
 const RESULT: TaskResult = {
   summary: "GET /health answers 200 with the version.",
   proofs: [
-    { kind: "pr-open", value: "https://example.com/pr/7", ok: true },
-    { kind: "file", value: "file-1", ok: true, name: "notes.md" },
+    {
+      kind: "github:pr-open",
+      value: "https://example.com/pr/7",
+      ok: true,
+      ask: "link",
+      checked: true,
+      label: "Pull request · open",
+    },
+    { kind: "file", value: "file-1", ok: true, name: "notes.md", ask: "file", checked: true },
   ],
   costUsd: 0.06,
   model: "haiku",
@@ -123,7 +130,7 @@ function doneTask(more: Partial<Task> = {}): Task {
     to: RECEIVER,
     title: "Add the health endpoint",
     prompt: "Add GET /health.",
-    done: { text: "GET /health answers 200.", proofs: ["pr-open", "file"] },
+    done: { text: "GET /health answers 200.", proofs: ["github:pr-open", "file"] },
     files: [],
     status: "done",
     needs: null,
@@ -160,7 +167,7 @@ describe("the receipt as data (unit S17)", () => {
         from: SENDER,
         to: RECEIVER,
         via: ["person-priya"],
-        done: { text: "GET /health answers 200.", proofs: ["pr-open", "file"] },
+        done: { text: "GET /health answers 200.", proofs: ["github:pr-open", "file"] },
       },
       status: "done",
       startedAt: RESULT.startedAt,
@@ -263,7 +270,15 @@ describe("the counts (unit S19)", () => {
   it("a task done by hand: no prompt as run, no follow-ups, byHand", () => {
     const byHand: TaskResult = {
       ...RESULT,
-      proofs: [{ kind: "link", value: "https://git.example.test/pull/482", ok: true }],
+      proofs: [
+        {
+          kind: "link",
+          value: "https://git.example.test/pull/482",
+          ok: true,
+          ask: "link",
+          checked: true,
+        },
+      ],
       costUsd: null,
       model: null,
       agent: "",

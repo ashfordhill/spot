@@ -59,7 +59,10 @@ const taskBody = (to: Who, more: object = {}) => ({
   to: to.person.id,
   title: "Add rate limits to the feed API",
   prompt: "Use the limiter in the gateway package.",
-  done: { text: "Every /feed route answers 429 past 60 calls a minute.", proofs: ["pr-open"] },
+  done: {
+    text: "Every /feed route answers 429 past 60 calls a minute.",
+    proofs: ["github:pr-open"],
+  },
   fileIds: [],
   ...more,
 });
@@ -72,6 +75,24 @@ async function send(from: Who, to: Who, more: object = {}): Promise<Task> {
 
 /** An artifact that holds (unit S22): a finish as done needs one. */
 const LINK = { kind: "link", value: "https://shop.example.test/preview/1", ok: true } as const;
+
+/** What a desk hands back by hand (unit S27): an artifact it checked, of its own kind. */
+const linkOf = (value: string, ok = true) => ({
+  kind: "link",
+  value,
+  ok,
+  ask: "link" as const,
+  label: "Link",
+  checked: true,
+});
+const fileOf = (value: string) => ({
+  kind: "file",
+  value,
+  ok: true,
+  ask: "file" as const,
+  label: "File",
+  checked: true,
+});
 
 /** Expects `{ error: string }` with the status. */
 function expectError(res: { statusCode: number; json: () => unknown }, status: number) {
@@ -238,13 +259,13 @@ describe("the life of a task", () => {
     const revised = await call(bob, "POST", `${url}/revise`, {
       title: "Add rate limits to the feed service",
       prompt: "In feed-service, not feed-api.",
-      done: { text: "Every /feed route answers 429.", proofs: ["pr-open", "link"] },
+      done: { text: "Every /feed route answers 429.", proofs: ["github:pr-open", "link"] },
       fileIds: [],
     });
     expect(revised.json()).toMatchObject({
       status: "waiting",
       title: "Add rate limits to the feed service",
-      done: { proofs: ["pr-open", "link"] },
+      done: { proofs: ["github:pr-open", "link"] },
     });
 
     const started = await call(lady, "POST", `${url}/start`, { runPrompt: "Edited by Lady." });
@@ -257,7 +278,7 @@ describe("the life of a task", () => {
     expect(progressed.json()).toMatchObject({ status: "running", needs: "input", costUsd: 0.12 });
 
     const proofs = [
-      { kind: "pr-open", value: "https://github.com/acme/feed/pull/12", ok: true },
+      { kind: "github:pr-open", value: "https://github.com/acme/feed/pull/12", ok: true },
       { kind: "link", value: "https://ci.example.com/9", ok: true },
     ];
     const usage = { workMs: 72_000, turns: 3, tokensIn: 48_210, tokensOut: 2_115 };
@@ -818,7 +839,9 @@ describe("the inputs and the receipt (unit S17)", () => {
       model: "haiku",
       usage: { workMs: 0, turns: 0, tokensIn: null, tokensOut: null },
       costUsd: 0.06,
-      proofs: [{ kind: "file", value: notes.id, ok: true, name: "notes.md" }],
+      proofs: [
+        { kind: "file", value: notes.id, ok: true, name: "notes.md", ask: "file", checked: true },
+      ],
       files: [notes],
       summary: "Pushed and tagged.",
       note: "Tagged as 2.8.",
@@ -965,7 +988,9 @@ describe("a task of my own (unit S19)", () => {
     for (const move of ["withdraw", "revise", "done-by-hand", "pass"]) {
       expectError(await call(bob, "POST", `/tasks/${task.id}/${move}`, {}), 404);
     }
-    await call(ash, "POST", `/tasks/${task.id}/done-by-hand`, { link: "https://example.test/1" });
+    await call(ash, "POST", `/tasks/${task.id}/done-by-hand`, {
+      artifact: linkOf("https://example.test/1"),
+    });
     expectError(await call(bob, "GET", `/tasks/${task.id}/receipt`), 403);
   });
 });
@@ -986,13 +1011,16 @@ describe("done by hand (unit S19)", () => {
   });
 
   it("the receiver finishes a waiting task: done, by hand, the link as held", async () => {
-    const res = await call(lady, "POST", `${url}/done-by-hand`, { summary: " Merged it. ", link });
+    const res = await call(lady, "POST", `${url}/done-by-hand`, {
+      summary: " Merged it. ",
+      artifact: linkOf(link),
+    });
     expect(res.statusCode).toBe(200);
     const done = res.json<Task>();
     expect(done).toMatchObject({ status: "done", needs: null, costUsd: null, runPrompt: null });
     expect(done.result).toEqual({
       summary: "Merged it.",
-      proofs: [{ kind: "link", value: link, ok: true }],
+      proofs: [linkOf(link)],
       costUsd: null,
       model: null,
       usage: { workMs: 0, turns: 0, tokensIn: null, tokensOut: null },
@@ -1011,65 +1039,94 @@ describe("done by hand (unit S19)", () => {
 
   it("a file instead: one the receiver uploaded, named, and readable by the sender", async () => {
     const file = await upload(lady, "steps.md", Buffer.from("1. merged"), "text/markdown");
-    const res = await call(lady, "POST", `${url}/done-by-hand`, { fileId: file.id });
+    const res = await call(lady, "POST", `${url}/done-by-hand`, { artifact: fileOf(file.id) });
     expect(res.statusCode).toBe(200);
-    expect(res.json<Task>().result?.proofs).toEqual([
-      { kind: "file", value: file.id, ok: true, name: "steps.md" },
-    ]);
+    expect(res.json<Task>().result?.proofs).toEqual([{ ...fileOf(file.id), name: "steps.md" }]);
     expect((await call(bob, "GET", `/files/${file.id}`)).statusCode).toBe(200);
     expectError(await call(key, "GET", `/files/${file.id}`), 403);
   });
 
-  it("an email instead (unit S26): who it went to, held and not checked; refused with no one", async () => {
-    expectError(await call(lady, "POST", `${url}/done-by-hand`, { email: { to: " " } }), 400);
-    expectError(await call(lady, "POST", `${url}/done-by-hand`, { email: {} }), 400);
+  it("a line of text instead (an email, unit S26): held as the desk says, not checked; refused when blank", async () => {
+    const email = {
+      kind: "email",
+      value: "Dana <dana@shop.example.test> | The staging outage",
+      ok: true,
+      ask: "text" as const,
+      label: "Email",
+      checked: false,
+    };
     expectError(
-      await call(lady, "POST", `${url}/done-by-hand`, { link, email: { to: "Dana" } }),
-      400,
+      await call(lady, "POST", `${url}/done-by-hand`, { artifact: { ...email, value: " " } }),
+      422,
     );
     const res = await call(lady, "POST", `${url}/done-by-hand`, {
       summary: "Wrote to Dana.",
-      email: { to: "Dana <dana@shop.example.test>" },
+      artifact: email,
     });
     expect(res.statusCode).toBe(200);
     expect(res.json<Task>()).toMatchObject({
       status: "done",
-      result: {
-        byHand: true,
-        proofs: [{ kind: "email", value: "Dana <dana@shop.example.test>", ok: true }],
-      },
+      result: { byHand: true, proofs: [email] },
     });
   });
 
+  it("an extension's kind it has never heard of (unit S27): as the desk checked it, refused with its note when it does not hold", async () => {
+    const merged = {
+      kind: "github:pr-merged",
+      value: link,
+      ok: false,
+      ask: "link" as const,
+      label: "Pull request · merged",
+      checked: true,
+      note: "It is open, not merged yet.",
+    };
+    const refused = await call(lady, "POST", `${url}/done-by-hand`, { artifact: merged });
+    expect(refused.statusCode).toBe(422);
+    expect(refused.json()).toEqual({
+      error: "What was handed back does not hold: It is open, not merged yet.",
+    });
+    const { note: _note, ...held } = { ...merged, ok: true };
+    const res = await call(lady, "POST", `${url}/done-by-hand`, { artifact: held });
+    expect(res.statusCode).toBe(200);
+    expect(res.json<Task>().result?.proofs).toEqual([held]);
+  });
+
   it("is the receiver's alone: 403 for the sender, 404 for anyone else", async () => {
-    expectError(await call(bob, "POST", `${url}/done-by-hand`, { link }), 403);
-    expectError(await call(key, "POST", `${url}/done-by-hand`, { link }), 404);
+    const body = { artifact: linkOf(link) };
+    expectError(await call(bob, "POST", `${url}/done-by-hand`, body), 403);
+    expectError(await call(key, "POST", `${url}/done-by-hand`, body), 404);
     expect((await call(bob, "GET", url)).json<Task>().status).toBe("waiting");
   });
 
   it("only while the task waits (409)", async () => {
+    const body = { artifact: linkOf(link) };
     await call(lady, "POST", `${url}/start`, { runPrompt: "" });
-    expectError(await call(lady, "POST", `${url}/done-by-hand`, { link }), 409);
+    expectError(await call(lady, "POST", `${url}/done-by-hand`, body), 409);
     await call(lady, "POST", `${url}/finish`, { outcome: "failed", summary: "No." });
-    expectError(await call(lady, "POST", `${url}/done-by-hand`, { link }), 409);
+    expectError(await call(lady, "POST", `${url}/done-by-hand`, body), 409);
     await call(lady, "POST", `${url}/reject`, { reason: "Not mine." });
-    expectError(await call(lady, "POST", `${url}/done-by-hand`, { link }), 409);
+    expectError(await call(lady, "POST", `${url}/done-by-hand`, body), 409);
   });
 
-  it("400 unless exactly one of a good link and a file of mine is given", async () => {
+  it("400 without one artifact, or with a file not mine; 422 for one that does not hold", async () => {
     const theirs = await upload(bob, "theirs.md", Buffer.from("x"));
-    const mineFile = await upload(lady, "mine.md", Buffer.from("x"));
     for (const body of [
       {},
       { summary: "Merged." },
-      { link: "git.example.test/pull/1" },
-      { link: "ftp://git.example.test/pull/1" },
-      { link, fileId: mineFile.id },
-      { fileId: theirs.id },
-      { fileId: randomUUID() },
-      { link, summary: "x".repeat(2001) },
+      { link },
+      { artifact: { kind: "link", ok: true } },
+      { artifact: linkOf(link), summary: "x".repeat(2001) },
+      { artifact: fileOf(theirs.id) },
+      { artifact: fileOf(randomUUID()) },
     ]) {
       expectError(await call(lady, "POST", `${url}/done-by-hand`, body), 400);
+    }
+    for (const artifact of [
+      linkOf("git.example.test/pull/1"),
+      linkOf("ftp://git.example.test/pull/1"),
+      linkOf(link, false),
+    ]) {
+      expectError(await call(lady, "POST", `${url}/done-by-hand`, { artifact }), 422);
     }
     expect((await call(lady, "GET", url)).json<Task>().status).toBe("waiting");
   });
@@ -1079,7 +1136,7 @@ describe("done by hand (unit S19)", () => {
     await call(bob, "POST", `${url}/revise`, taskBody(lady, { prompt: "The hotfix branch." }));
     await call(lady, "POST", `${url}/reject`, { reason: "It has conflicts." });
     await call(bob, "POST", `${url}/revise`, taskBody(lady, { prompt: "Rebased it." }));
-    await call(lady, "POST", `${url}/done-by-hand`, { link, summary: "Merged." });
+    await call(lady, "POST", `${url}/done-by-hand`, { artifact: linkOf(link), summary: "Merged." });
     const receipt = (await call(bob, "GET", `${url}/receipt`)).json<Receipt>();
     expect(receipt).toMatchObject({
       status: "done",
@@ -1088,7 +1145,7 @@ describe("done by hand (unit S19)", () => {
       model: null,
       costUsd: null,
       summary: "Merged.",
-      proofs: [{ kind: "link", value: link, ok: true }],
+      proofs: [linkOf(link)],
       sentBack: 2,
       followUps: 0,
       inputs: [],
@@ -1177,10 +1234,10 @@ describe("an artifact always (unit S22)", () => {
       422,
     );
     expectError(await finish([{ kind: "link", value: "not a link", ok: true }]), 422);
-    expectError(await finish([{ kind: "pr-merged", value: "", ok: true }]), 422);
+    expectError(await finish([{ kind: "github:pr-merged", value: "", ok: true }]), 422);
     // A pull request is held at an http or https address, as a link is.
     for (const value of ["#12", "none", "javascript:alert(1)", "http://"]) {
-      expectError(await finish([{ kind: "pr-open", value, ok: true }]), 422);
+      expectError(await finish([{ kind: "github:pr-open", value, ok: true }]), 422);
     }
     expectError(await finish([{ kind: "file", value: "", ok: true }]), 422);
     // Nothing changed.
@@ -1198,14 +1255,16 @@ describe("an artifact always (unit S22)", () => {
     };
     expect((await finish([link])).statusCode).toBe(200);
 
-    const two = await send(bob, lady, { done: { text: "It is done.", proofs: ["pr-merged"] } });
+    const two = await send(bob, lady, {
+      done: { text: "It is done.", proofs: ["github:pr-merged"] },
+    });
     await call(lady, "POST", `/tasks/${two.id}/start`, { runPrompt: "" });
     const notes = await upload(lady, "notes.md", Buffer.from("# Notes"));
     // A named kind that did not hold, beside another that holds: done (accepted by hand).
     const done = await call(lady, "POST", `/tasks/${two.id}/finish`, {
       outcome: "done",
       proofs: [
-        { kind: "pr-merged", value: "https://github.com/a/b/pull/1", ok: false },
+        { kind: "github:pr-merged", value: "https://github.com/a/b/pull/1", ok: false },
         { kind: "file", value: notes.id, ok: true },
       ],
     });
@@ -1214,7 +1273,7 @@ describe("an artifact always (unit S22)", () => {
 
     const three = await send(bob, lady);
     await call(lady, "POST", `/tasks/${three.id}/start`, { runPrompt: "" });
-    const pr = { kind: "pr-open", value: "https://github.com/a/b/pull/2", ok: true };
+    const pr = { kind: "github:pr-open", value: "https://github.com/a/b/pull/2", ok: true };
     const ok = await call(lady, "POST", `/tasks/${three.id}/finish`, {
       outcome: "done",
       proofs: [pr],
@@ -1226,24 +1285,28 @@ describe("an artifact always (unit S22)", () => {
     const res = await finish([
       LINK,
       { kind: "link", value: "javascript:alert(1)", ok: true },
-      { kind: "pr-merged", value: "none", ok: true },
+      { kind: "github:pr-merged", value: "none", ok: true },
     ]);
     expect(res.statusCode).toBe(200);
+    // The hub knows no kind (unit S27): an artifact without what it was reads as a link, checked.
+    const read = { ask: "link", checked: true };
     expect(res.json<Task>().result?.proofs).toEqual([
-      LINK,
-      { kind: "link", value: "javascript:alert(1)", ok: false },
-      { kind: "pr-merged", value: "none", ok: false },
+      { ...LINK, ...read },
+      { kind: "link", value: "javascript:alert(1)", ok: false, ...read },
+      { kind: "github:pr-merged", value: "none", ok: false, ...read },
     ]);
   });
 
-  it("takes an email as it takes the others (unit S26): held when who it went to is there, not checked", async () => {
+  it("takes a line of text as it takes the others (an email, unit S26): held when there is one, as the desk said", async () => {
     const two = await send(bob, lady, { done: { text: "Dana knows.", proofs: ["email"] } });
     await call(lady, "POST", `/tasks/${two.id}/start`, { runPrompt: "" });
     const email = {
       kind: "email",
-      value: "Dana <dana@shop.example.test>",
+      value: "Dana <dana@shop.example.test> | The staging outage",
       ok: true,
-      subject: "The staging outage",
+      ask: "text",
+      label: "Email",
+      checked: false,
     };
     const res = await call(lady, "POST", `/tasks/${two.id}/finish`, {
       outcome: "done",
@@ -1255,9 +1318,9 @@ describe("an artifact always (unit S22)", () => {
     expect((await call(bob, "GET", `/tasks/${two.id}/receipt`)).json<Receipt>().proofs).toEqual([
       email,
     ]);
-    // An email with nobody it went to, or on two lines, does not hold.
-    expectError(await finish([{ kind: "email", value: "", ok: true }]), 422);
-    expectError(await finish([{ kind: "email", value: "Dana\nMo", ok: true }]), 422);
+    // A line of text that is blank, or on two lines, does not hold.
+    expectError(await finish([{ ...email, value: "" }]), 422);
+    expectError(await finish([{ ...email, value: "Dana\nMo" }]), 422);
   });
 
   it("a failed or stopped run needs none", async () => {
@@ -1380,7 +1443,7 @@ describe("review before done (unit S22)", () => {
     const url = `/tasks/${task.id}`;
     const byHand = await call(lady, "POST", `${url}/done-by-hand`, {
       summary: "Merged it.",
-      link: "https://git.example.test/shop-web/pull/482",
+      artifact: linkOf("https://git.example.test/shop-web/pull/482"),
     });
     expect(byHand.json<Task>().status).toBe("in-review");
     const back = await call(bob, "POST", `${url}/return`, { reason: "Not merged yet." });
@@ -1503,6 +1566,8 @@ describe("tasks kept before unit S12", () => {
     const read = (await call(bob, "GET", `/tasks/${old.id}`)).json<Task>();
     expect(read.result).toEqual({
       ...old.result,
+      // An artifact kept before unit S27 says what was handed back, and that it was checked.
+      proofs: old.result.proofs.map((proof) => ({ ...proof, ask: "file", checked: true })),
       usage: { workMs: 0, turns: 0, tokensIn: null, tokensOut: null },
       agent: "",
       startedAt: at(1),
@@ -1619,7 +1684,7 @@ describe("files", () => {
     expect(done.statusCode).toBe(200);
     // The file's name is the hub's own record of it.
     expect(done.json<Task>().result?.proofs).toEqual([
-      { kind: "file", value: out.id, ok: true, name: "report.md" },
+      { kind: "file", value: out.id, ok: true, name: "report.md", ask: "file", checked: true },
     ]);
     expect((await call(bob, "GET", `/files/${out.id}`)).body).toBe("# Report");
     expectError(await call(key, "GET", `/files/${out.id}`), 403);

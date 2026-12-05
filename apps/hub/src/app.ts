@@ -9,11 +9,12 @@ import {
   anyArtifact,
   apply,
   artifactHolds,
-  DoneByHandBody,
+  askOf,
   defaultAvatar,
   doneRefusal,
   type FileRef,
   FinishBody,
+  HubDoneByHandBody,
   handedBackIds,
   JoinBody,
   moveRefusal,
@@ -298,15 +299,16 @@ export async function buildHub(options: HubOptions): Promise<FastifyInstance> {
     move("finish", (request) => {
       const body = parse(FinishBody, request.body);
       // A file handed back as proof is one the receiver uploaded; its name is the hub's record.
-      // One said to hold that does not (a link or pull request of no address) is kept as not held.
+      // One said to hold that does not have the form its kind asks (a link of no address, say) is
+      // kept as not held. The hub knows no kind (unit S27): the desk checked each, and says.
       const proofs = body.proofs.map((given) => {
         const proof = { ...given, ok: artifactHolds(given) };
-        if (proof.kind !== "file" || proof.value === "") return proof;
+        if (askOf(proof) !== "file" || proof.value === "") return proof;
         const [file] = uploadedBy(request.me.id, [proof.value]);
         return { ...proof, name: file?.name ?? proof.name };
       });
       // An artifact always (unit S22): nothing is done, or goes to review, without one that holds:
-      // a link of the right form, a file at the hub (above), or a pull request the desk checked.
+      // one of the right form, a file at the hub (above), that the desk's check of its kind held.
       if (body.outcome === "done" && !anyArtifact(proofs)) {
         throw new HttpError(422, ARTIFACT_MISSING);
       }
@@ -391,18 +393,18 @@ export async function buildHub(options: HubOptions): Promise<FastifyInstance> {
     }
     const missing = doneRefusal(task, "done-by-hand", task.from, task.to);
     if (missing) throw new HttpError(409, missing);
-    const body = parse(DoneByHandBody, request.body);
-    let artifact: Proof;
-    if (body.link !== undefined) {
-      artifact = { kind: "link", value: body.link, ok: true };
-    } else if (body.email !== undefined) {
-      // An email (unit S26): the statement that it was sent, to whom; Spot does not check it.
-      const { to, subject } = body.email;
-      artifact = { kind: "email", value: to, ok: true, ...(subject ? { subject } : {}) };
-    } else {
-      const [file] = uploadedBy(me, [body.fileId ?? ""]);
+    const body = parse(HubDoneByHandBody, request.body);
+    // What was handed back, as the desk checked it (unit S27: the hub knows no kind). A file is one
+    // the person uploaded; its name is the hub's record.
+    let artifact: Proof = { ...body.artifact, ok: artifactHolds(body.artifact) };
+    if (askOf(artifact) === "file") {
+      const [file] = uploadedBy(me, [artifact.value]);
       if (!file) throw new HttpError(400, "That file is not one you uploaded to the hub.");
-      artifact = { kind: "file", value: file.id, ok: true, name: file.name };
+      artifact = { ...artifact, name: file.name };
+    }
+    if (!artifact.ok) {
+      const why = artifact.note ? `: ${artifact.note}` : ".";
+      throw new HttpError(422, `What was handed back does not hold${why}`);
     }
     return save(apply(task, me, "done-by-hand", { summary: body.summary, artifact }, request.now));
   });

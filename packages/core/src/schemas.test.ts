@@ -1,46 +1,86 @@
 import { describe, expect, it } from "vitest";
 import {
   DoneByHandBody,
+  ExtensionAddBody,
+  ExtensionInfo,
+  ExtensionManifest,
+  ExtensionSetting,
   FinishBody,
   Handled,
   NoteBody,
-  PluginInfo,
-  PluginManifest,
   Run,
   SendBody,
   TaskResult,
   Usage,
 } from "./schemas.ts";
 
-describe("a plugin's manifest", () => {
+describe("an extension's manifest (unit S27)", () => {
   const good = { id: "tally", name: "Tally", version: "0.1.0" };
 
-  it("takes the example of the design, and icon, view and main may be left out", () => {
-    const example = { ...good, icon: "icon.svg", view: "view/index.html", main: "main.js" };
-    expect(PluginManifest.parse(example)).toEqual(example);
-    expect(PluginManifest.parse(good)).toEqual(good);
+  it("takes the example of the design; description, icon, view and main may be left out", () => {
+    const example = {
+      ...good,
+      description: "How many tasks each person sent you.",
+      icon: "icon.svg",
+      view: "view/index.html",
+      main: "main.js",
+    };
+    expect(ExtensionManifest.parse(example)).toEqual(example);
+    expect(ExtensionManifest.parse(good)).toEqual({ ...good, description: "" });
   });
 
-  it("wants an id of lowercase letters, digits and dashes, a name and a version", () => {
-    for (const id of ["Tally", "tal ly", "tally_2", "", "tälly"]) {
-      expect(PluginManifest.safeParse({ ...good, id }).success, id).toBe(false);
+  it("wants an id of lowercase letters, digits and dashes, not spot, a name and a version", () => {
+    for (const id of ["Tally", "tal ly", "tally_2", "", "tälly", "spot"]) {
+      expect(ExtensionManifest.safeParse({ ...good, id }).success, id).toBe(false);
     }
-    expect(PluginManifest.safeParse({ ...good, id: "my-plugin-2" }).success).toBe(true);
-    expect(PluginManifest.safeParse({ ...good, name: " " }).success).toBe(false);
-    expect(PluginManifest.safeParse({ id: "tally", name: "Tally" }).success).toBe(false);
+    expect(ExtensionManifest.safeParse({ ...good, id: "my-extension-2" }).success).toBe(true);
+    expect(ExtensionManifest.safeParse({ ...good, name: " " }).success).toBe(false);
+    expect(ExtensionManifest.safeParse({ id: "tally", name: "Tally" }).success).toBe(false);
+    expect(ExtensionManifest.safeParse({ ...good, description: "x".repeat(201) }).success).toBe(
+      false,
+    );
   });
 
-  it("refuses a file that is not named from the plugin's own folder", () => {
+  it("refuses a file that is not named from the extension's own folder", () => {
     for (const view of ["/etc/passwd", "../other/index.html", "view/../../x", "C:/x", "a\\b"]) {
-      expect(PluginManifest.safeParse({ ...good, view }).success, view).toBe(false);
+      expect(ExtensionManifest.safeParse({ ...good, view }).success, view).toBe(false);
     }
-    expect(PluginManifest.safeParse({ ...good, view: "./view/index.html" }).success).toBe(true);
+    expect(ExtensionManifest.safeParse({ ...good, view: "./view/index.html" }).success).toBe(true);
   });
 
-  it("gives PluginInfo the same ids", () => {
-    const info = { ...good, path: "/p", enabled: true, icon: null, view: null, error: null };
-    expect(PluginInfo.parse(info)).toEqual(info);
-    expect(PluginInfo.safeParse({ ...info, id: "Tally" }).success).toBe(false);
+  it("gives ExtensionInfo the same ids", () => {
+    const info = {
+      ...good,
+      description: "",
+      path: "/p",
+      shipped: false,
+      installed: true,
+      enabled: true,
+      icon: null,
+      view: null,
+      error: null,
+      adds: { kinds: 0, agents: 0, routes: 1 },
+      badge: 0,
+    };
+    expect(ExtensionInfo.parse(info)).toEqual(info);
+    expect(ExtensionInfo.safeParse({ ...info, id: "Tally" }).success).toBe(false);
+  });
+
+  it("is installed by its id when Spot ships it, else by its folder; added the same way", () => {
+    expect(ExtensionSetting.parse({ id: "github", enabled: true })).toEqual({
+      id: "github",
+      enabled: true,
+    });
+    expect(ExtensionSetting.parse({ path: "/x", enabled: false })).toEqual({
+      path: "/x",
+      enabled: false,
+    });
+    expect(ExtensionSetting.safeParse({ enabled: true }).success).toBe(false);
+    expect(ExtensionSetting.safeParse({ id: "a", path: "/x", enabled: true }).success).toBe(false);
+    expect(ExtensionAddBody.parse({ id: "github" })).toEqual({ id: "github" });
+    expect(ExtensionAddBody.parse({ path: " /x " })).toEqual({ path: "/x" });
+    expect(ExtensionAddBody.safeParse({}).success).toBe(false);
+    expect(ExtensionAddBody.safeParse({ id: "a", path: "/x" }).success).toBe(false);
   });
 });
 

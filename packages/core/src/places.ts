@@ -1,5 +1,6 @@
+import { kindLabel } from "./artifact.ts";
 import { lastStart } from "./machine.ts";
-import type { Handled, Need, ProofKind, Run, Task } from "./schemas.ts";
+import type { Handled, Need, Run, Task } from "./schemas.ts";
 import { latestRuns, TODO_GROUPS, type TodoItem, todo } from "./todo.ts";
 
 /*
@@ -335,15 +336,6 @@ export function sentLine(task: Task, name: string): string {
 
 // ── the inbox's right column ────────────────────────────────────────────────
 
-/** An artifact's kind as the stopped row's line names it. */
-export const ARTIFACT_WORDS: Record<ProofKind, string> = {
-  "pr-open": "an open pull request",
-  "pr-merged": "a merged pull request",
-  file: "a file",
-  link: "a link",
-  email: "an email",
-};
-
 /** "a", "a and b", "a, b and c". */
 const listed = (words: string[]): string =>
   words.length < 2 ? (words[0] ?? "") : `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`;
@@ -351,11 +343,14 @@ const listed = (words: string[]): string =>
 /**
  * A run's second line: what matters about it in its state. A run that waits for me says which
  * kind of stop it is, in words (unit S26): "Has a question: …", "Needs a permission before it can
- * go on.", "Needs an artifact: a file.", "Stopped by you.", or the sender's "<name> wants changes:
+ * go on.", "Needs an artifact: File.", "Stopped by you.", or the sender's "<name> wants changes:
  * …" for work returned (`task`'s last move was the return). Running, the last name of its folder;
  * done, the summary; failed, the error.
  */
-export function runLine(run: Run, task: Pick<Task, "events"> | null = null): string {
+export function runLine(
+  run: Run,
+  task: (Pick<Task, "events"> & { done?: Task["done"] }) | null = null,
+): string {
   switch (run.state) {
     case "needs-input": {
       const question = run.question ?? "";
@@ -365,12 +360,15 @@ export function runLine(run: Run, task: Pick<Task, "events"> | null = null): str
     case "needs-permission":
       return "Needs a permission before it can go on.";
     case "needs-proof": {
+      // Each kind that does not hold, by its label (unit S27: Spot names no kind).
       const missing = [
-        ...new Set(run.proofs.filter((proof) => !proof.ok).map((proof) => proof.kind)),
+        ...new Set(
+          run.proofs
+            .filter((proof) => !proof.ok)
+            .map((proof) => kindLabel(proof.kind, proof.label, task?.done?.labels?.[proof.kind])),
+        ),
       ];
-      return missing.length > 0
-        ? `Needs an artifact: ${listed(missing.map((kind) => ARTIFACT_WORDS[kind]))}.`
-        : "Needs an artifact.";
+      return missing.length > 0 ? `Needs an artifact: ${listed(missing)}.` : "Needs an artifact.";
     }
     case "stopped":
       return "Stopped by you.";

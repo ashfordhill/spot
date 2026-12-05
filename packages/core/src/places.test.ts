@@ -351,19 +351,32 @@ describe("what a row or card says (unit S26)", () => {
       runLine(run(of, { state: "needs-permission", denied: [{ tool: "Bash", input: "x" }] })),
     ).toBe("Needs a permission before it can go on.");
     expect(
-      runLine(run(of, { state: "needs-proof", proofs: [{ kind: "file", value: "", ok: false }] })),
-    ).toBe("Needs an artifact: a file.");
-    expect(
       runLine(
         run(of, {
           state: "needs-proof",
-          proofs: [
-            { kind: "pr-open", value: "", ok: false },
-            { kind: "email", value: "", ok: false },
-          ],
+          proofs: [{ kind: "file", value: "", ok: false, label: "File" }],
         }),
       ),
-    ).toBe("Needs an artifact: an open pull request and an email.");
+    ).toBe("Needs an artifact: File.");
+    // Each by its label: the artifact's, else the task's, else its id (unit S27).
+    const asked = task({
+      status: "running",
+      needs: "proof",
+      done: { text: "x", proofs: ["github:pr-open", "email"], labels: { "github:pr-open": "PR" } },
+    });
+    expect(
+      runLine(
+        run(asked, {
+          state: "needs-proof",
+          proofs: [
+            { kind: "github:pr-open", value: "", ok: false },
+            { kind: "email", value: "", ok: false, label: "Email" },
+            { kind: "x:y", value: "", ok: false },
+          ],
+        }),
+        asked,
+      ),
+    ).toBe("Needs an artifact: PR, Email and x:y.");
     expect(runLine(run(of, { state: "needs-proof" }))).toBe("Needs an artifact.");
     expect(runLine(run(of, { state: "stopped" }))).toBe("Stopped by you.");
     const returned = task({

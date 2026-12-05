@@ -1,6 +1,7 @@
 export * from "./artifact.ts";
 export * from "./avatar.ts";
 export * from "./machine.ts";
+export * from "./old-kinds.ts";
 export * from "./places.ts";
 export * from "./receipt.ts";
 export * from "./report.ts";
