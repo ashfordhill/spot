@@ -42,13 +42,20 @@ tasks first.
 **The demo's people and what to try first** (unit S23). A small shop with three repositories
 (`shop-web`, `billing`, `feed-service`): Ash (you, the first desk; backend: billing and
 feed-service), Bob (the second desk; frontend: shop-web), Priya (data and payments) and Mo
-(operations), who have no desk. Ash's inbox: five new tasks from this morning, five runs that
-wait for Ash, one to review, one sent back. Try first: answer "Rename the billing feature flags
-to the new scheme"; allow or refuse what "Backfill the currency column on orders" wants to run;
-sign off "Show the delivery estimate on the cart page"; open the receipt of "Write the release
-notes for 3.1" (Dashboard, Done: the full trail); in Bob's window, sign off "Add a health
-endpoint to feed-service". Both desks fill every place a task can be; [the rules](rules.md) say
-why each is where it is.
+(operations), who have no desk. Ash's In (unit S31): something in each group of New (three sent
+to Ash, one forwarded, one sent back, one to review) and two of each in Forwarded and Sent back;
+Ash's Dashboard: one running, six that need action (two kinds of stop, a question, a permission, a
+failed run and one waiting for Ash's look), six done (one under review); Ash's Out: four waiting,
+two forwarded (one of them twice), one done. Try first: open "checkout-p95.csv" on "Find out why
+checkout p95 doubled on Tuesday" (Dashboard, Needs action), then Accept it or Ask for changes;
+answer "Rename the billing feature flags to the new scheme"; allow or refuse what "Backfill the
+currency column on orders" wants to run; sign off "Show the delivery estimate on the cart page"
+(In, To review); open the receipt of "Write the release notes for 3.1" (Dashboard, Done: the full
+trail); look at the files on Artifacts; in Bob's window, sign off "Add a health endpoint to
+feed-service". The files the examples speak of have names that say what they are
+(`runbook-api-keys.md`, `checkout-p95.csv`, `load-test-report.pdf`, `build.log`,
+`cart-estimate.png`), and the scripted agent writes each as its name says. Both desks fill every
+place a task can be; [the rules](rules.md) say why each is where it is.
 
 **The demo's extensions** (unit S27). Ash's desk has Tally and GitHub installed; Bob's has none.
 So a task asking for a pull request shows on Bob's desk with a dim chip and "Install GitHub"
@@ -61,7 +68,7 @@ run made-up figures (worked time, tokens, cost), so the two days before the demo
 The examples run with the scripted agent in three small projects made in `.spot-dev/work/`
 (`shop-web`, `billing`, `feed-service`), saved as both desks' folders; nothing is sent outside this
 machine. Both desks have the scripted agent for that (`SPOT_SCRIPTED_AGENT=1`), but each desk's own
-agent stays Claude Code: a task you run (from the inbox, or one you send) uses your real agent, in
+agent stays Claude Code: a task you run (from In, or one you send) uses your real agent, in
 a folder you choose. The examples' prompts read as written: how each run goes is given to the
 scripted agent as its model, not in the prompt.
 
@@ -102,80 +109,93 @@ What is under the bar fills the window, at any size, and the part that scrolls r
 window's bottom edge: scrolled to its end, its last row is whole, with the page's usual space after
 it (unit S30).
 
-Each task is in one place (unit S26): the Inbox holds what needs you, the Dashboard your work that
-does not need you now, Sent what you asked of others that does not need you now.
+Each task is in one place (units S26, S31): In holds what others sent you and what you did with
+it when you did not work on it yourself, the Dashboard your own work, Out what you asked of others.
+The pages' addresses stay `#/inbox` and `#/sent`.
 
-- **Inbox**: everything that needs you, its number next to the name, in two columns side by side
-  (one under the other on a narrow window, Requests first). Each column has its name and count at
-  the head; under it its groups, each under a small head line with its name and count, oldest
-  first, and only when it holds something; a column with nothing says so in one dim line. Each row
-  starts with its state's tile (one icon for each state; its name shows when the pointer rests on
-  it) and ends with the person and the day and time in your own time ("Dec 3, 2:05 PM").
-  - **Requests**, on the left:
-    - *New*: the tasks waiting for you, from others or from yourself: the title, The Definition of
-      Done, "Requested artifact:" and a chip for each kind it asks for, the sender, and when it
-      reached you (when it was sent or sent again, or passed to you). Pressing one opens it. A row
-      can be dragged onto a face to pass the task on (below).
-    - *Review* (unit S22): work done on tasks you sent with "Review before done", waiting for you
-      to sign it off: the summary, "Handed back:" and what came back, who did it, and when it came
-      for review. Pressing one opens the review box (below).
-    - *Sent back*: the tasks you sent that came back, with the reason, who sent it back and when.
-      Pressing one opens it to be revised and sent again.
-  - **Stopped or failed**, on the right:
-    - *Stopped*: your runs that wait for you or that you stopped, each saying which: "Has a
-      question: …", "Needs a permission before it can go on.", "Needs an artifact: File.",
-      "Stopped by you.", or "<sender> wants changes: …"; the latest run of each task, while the
-      task is still with you, and since when. Pressing one opens the run.
-    - *Failed*: your runs that failed, with the error. Pressing one opens the run: say something
-      to start it again.
+Every row and card shows its state's tile (one icon for each state; its name shows when the
+pointer rests on it), its title and no line of text under it (unit S31): what a line used to say,
+a chip says, or the tile, or the lane. Everything else is one press away.
 
-  The columns begin right under the bar, as high as the lanes on the Dashboard and Sent. In the
-  menu, Inbox alone of Spot's items has a count: an orange chip at the right of its name, how many things are
-  here (on the icon's corner when the menu shows icons alone); the Inbox icon's dot is a ring when
-  it is empty. Under Spot's items, after a thin line, come the extensions' items (below).
-- **Dashboard**: your work, three lanes, always shown: Running (your running runs), In review (unit
-  S22: work you did that waits for its sender to sign it off, with the hourglass tile, the summary
-  and the "In review" badge, no clock; it opens the run, whose head says "In review by" and the
-  sender), Done (done runs, and the tasks you did by hand, sent back or passed on, newest first). A
-  stopped or failed run is in the Inbox, not here. A run whose task came back to your inbox, or was
-  sent back or withdrawn, leaves the board.
-- **Sent**: what you asked of others, three lanes: Waiting (with its receiver and no agent working
-  on it: not started, or their run has a question, needs a permission or an artifact, was stopped
-  or failed; the second line says why in their name, "Bob's run has a question", "Bob's run
-  failed: …"), Running (their agent is working), Done (done only). Work that came for your review
-  and a task sent back to you are in your Inbox, not here. On the bar, after the title, the bin
-  (below); the view switch is at the right.
+- **In**: two columns side by side (one under the other on a narrow window: New, then Forwarded,
+  then Sent back), beginning right under the bar.
+  - **New**, on the left: what waits for you, in groups, each under a small head with its icon,
+    name and count, oldest first, and only when it holds something; with nothing, "Nothing new."
+    Each row: the tile, the title, its chips under it, and at the right the person's face and
+    name ("via" and whom for a task passed to you) and the day and time in your own time ("Dec 3,
+    2:05 PM").
+    - *Sent to you*: the tasks sent straight to you, from others or from yourself, with
+      "Requested artifact:" and a chip for each kind it asks for. Pressing one opens it. A row can
+      be dragged onto a face to pass the task on (below).
+    - *Forwarded to you*: a task someone passed to you, the Forwarded tile; the same as above.
+    - *Sent back to you*: a task you sent that came back. Pressing it opens it to be revised and
+      sent again, the reason at the top.
+    - *To review* (unit S22): work done on a task you sent with "Review before done", waiting for
+      you to sign it off: "Handed back:" and what came back. Pressing one opens the review box
+      (below).
+  - **Forwarded** and **Sent back**, on the right, one under the other, newest first: what came to
+    you and you passed on, or sent back. A forwarded row shows the way in three faces: who sent
+    it, a small arrow, you, the spot-forward mark, the one you passed it to (the whole way in words
+    when the pointer rests on them); a sent-back row, the face of the one you sent it back to.
+    Pressing one opens a small box that says what you did, when, to whom, and why; nothing can be
+    done in it. Your desk keeps these records itself (the hub no longer lets you read a task you
+    passed on); a record goes when its task comes back to you. Empty: "Nothing forwarded.",
+    "Nothing sent back."
+
+  In the menu, In has a count: an orange chip at the right of its name, how many things New holds
+  (on the icon's corner when the menu shows icons alone); the In icon's dot is a ring when New is
+  empty. Under Spot's items, after a thin line, come the extensions' items (below).
+- **Dashboard**: your own work, three lanes, always shown, each with its name and count at the
+  head: **Running** (your running runs, with the clock), **Needs action** (your runs that stopped
+  or failed, and those waiting for your own look at what your agent made, oldest first) and
+  **Done** (your own done work, newest first). In Needs action a stopped run and a failed one show
+  the same tile, the warning triangle, named "Stopped" or "Failed", and a chip says why: "Has a
+  question", "Needs a permission", "Needs an artifact", "Stopped by you", "Wants changes" (its
+  sender returned it) or "Failed". A run waiting for your look has the Review tile and a chip for
+  each file it made, with its name: press one to open the file. With nothing in it the lane says
+  "Nothing needs action." In Done, work waiting for its sender's sign-off has the chip "Under
+  review" with the sender's face; signed off, the chip goes. A card opens the run; a task you did
+  by hand opens its small box. The menu's Dashboard has a count, drawn as In's: how many cards
+  Needs action holds. A run whose task came back to your In, or was sent back, passed on or
+  withdrawn, leaves the board.
+- **Out**: what you asked of others, three lanes: **Waiting** (its receiver has it and has not
+  finished: the hourglass while they have not started, the Running tile named "In progress" once
+  they have; nothing else of their work, no clock), **Forwarded** (its receiver passed it on: the
+  three faces, you, a small arrow, the first receiver, the spot-forward mark, the one who has it
+  now; the whole way in words when the pointer rests on them) and **Done**. Work that came for your
+  review and a task sent back to you are in In, not here; so is a task you passed on. On the bar,
+  after the title, the bin (below); the view switch is at the right.
+- **Artifacts** (unit S31), at the menu's foot above Settings: every file handed back as an
+  artifact in a task you can read, as its sender or as one who worked on it, newest first. A row:
+  the name with a small mark for its type ("MD", "CSV", "PDF"), its size, the task's title, who
+  made it ("Bob, with Claude Code"; the name alone for a file handed back by hand) and when.
+  Pressing the name opens the file in a new tab; pressing the task opens it as elsewhere (your run
+  of it, your record, or its box). No folders, search, sorting or deleting. Empty: "No files yet.
+  A file handed back as an artifact shows here."
 - **Settings**: three columns on a wide window (You, Theme and Hub; Agent; Folders and
   Extensions), two on a middling one (You, Theme, Hub and Agent; Folders and Extensions), one on a
   narrow one.
 
-**Send a task** is the first thing in the menu, above Inbox, on every screen (unit S30): the
+**Send a task** is the first thing in the menu, above In, on every screen (unit S30): the
 orange spot, large, with a dark plus, then the words (the spot alone, with its name when the
 pointer rests on it, where the menu shows icons alone). It opens the new-task box over the screen
 you are on; nothing in the menu lights or changes, and closing the box leaves you where you were.
 
-The Dashboard and Sent each have a view switch on the bar, and each keeps its own choice:
-**Large** (the default: the lanes side by side filling the window, each card with the person at
-its top right, face and name, then what matters for its state, the cost, the time and, in Done,
-its badge; no agent's name: the run's screen and the receipt say it), **Thumbnails** (a square with the state and the face for each; the title and the name
-show when the pointer rests on it) and **List** (one list, a row each, the columns in line, the
-badge last). An empty lane says "No tasks".
+The Dashboard and Out each have a view switch on the bar, and each keeps its own choice:
+**Large** (the default: the lanes side by side filling the window; a card is one line, the tile,
+the title, and at the right the clock, then the face, its name when the pointer rests on it; its
+chips on a second line under the title; no badges, no cost, no agent's name: the run's screen and
+the receipt say them), **Thumbnails** (a square with the state and the face for each; the title
+and the name show when the pointer rests on it) and **List** (one list, a row each, the columns in
+line). An empty lane says "No tasks" (Needs action, "Nothing needs action.").
 
-A card shows a time only while running, a clock counting each second since it started ("02:41",
-"1:02:41" from an hour on; the run's screen has the same clock in its head), and once done (how long
-the agent worked, "4 min"); a card in Waiting or In review shows none, nor does a task done by hand. A task sent back twice or more says so in a dim chip, "sent back ×2", on its
-Large card (after the other facts) and its List row (before the second line); one returned for
-changes twice or more, "returned ×2" (unit S22).
-
-**A task you sent back or passed on** stays on your Dashboard, in Done, with the Sent back or the
-Forwarded tile (the spot with an arrow turning back, or going on), the sender, your reason (for
-a send-back) and its badge. Pressing it opens a small box that says what you did and when, to
-whom, and why; nothing can be done in it. Your desk keeps this record itself (the hub no longer
-lets you read a task you passed on); it goes when the task comes back to your inbox.
+A card shows a time only in the Dashboard's Running: a clock counting each second since the run
+started ("02:41", "1:02:41" from an hour on; the run's screen has the same clock in its head).
+No other card shows one (unit S31).
 
 **The bin** (unit S30). A task you sent and then withdrew ("Withdraw: moves it to the bin", in its
-box on Sent or in the box of a task sent back to you) goes to the bin: in no lane and on no other
-screen. The bin is the button after Sent's title, with a small quiet count while it holds anything
+box on Out or in the box of a task sent back to you) goes to the bin: in no lane and on no other
+screen. The bin is the button after Out's title, with a small quiet count while it holds anything
 ("The bin: 2 withdrawn tasks" when the pointer rests on it). Pressing it opens "Withdrawn": each
 task's title, who it was sent to and when you withdrew it, newest first; empty, it says "Nothing
 withdrawn." Pressing a row opens the task to read. A withdrawn task cannot be put back, and the
@@ -184,14 +204,15 @@ bin is not emptied. The person it was sent to has no trace of it.
 **A task for yourself.** Press "Send a task" in the menu and choose "You", first among the faces;
 for yourself The Definition of Done may be left empty, and "Review before done" stays off and dim
 ("Not for a task to yourself."). Choosing "You" or anyone else moves nothing in the box. (Unit
-S30 took away the inbox's quick line, "A task for myself", and pasting a message into the inbox.) A task of your own is in your inbox only, never on Sent.
+S30 took away the Inbox's quick line, "A task for myself", and pasting a message into it.) A task
+of your own waits in your In, under "Sent to you", and is never on Out.
 Opened, its Definition of Done is yours to write: while it is empty it is marked, and ▶ and the
 forward arrow stay off, since a task is run or passed on only with one. There is no send back:
 the bin removes it, after asking once ("Remove this task?"). Passed on, it is an ordinary task
 from you.
 
 **Done by hand.** Some tasks you do yourself: a merge, a reply, a test by hand. In the box of any
-waiting task in your inbox, press the check beside ▶ ("Done by hand"): give a link to what you did
+waiting task in your In, press the check beside ▶ ("Done by hand"): give a link to what you did
 (when the task asks for a kind given as a link, the field says what that kind wants, "The pull
 request's address"), or a line in "Sent to" for an email (who it went to, and `| <its subject>` if
 you like), or attach a file with the paperclip, and, if you like, a line of what you did, then
@@ -201,7 +222,7 @@ that form that have not held yet, then your desk's own, Spot's first; so a pull 
 given on a task that asks for an open pull request is the pull request, and any other address is
 a Link. The task is done (or in review, when its sender asked to review it): on your Dashboard it
 is in Done, "by hand", and pressing it shows what you did, when, and the artifact. Its sender sees
-it done on Sent; its receipt says "Done by hand" where an agent's numbers would be.
+it done on Out; its receipt says "Done by hand" where an agent's numbers would be.
 
 **An artifact always** (unit S22). Nothing is done without at least one artifact that shows the
 work. The kinds come from your desk (unit S27), Spot's own and those of the extensions you
@@ -223,8 +244,8 @@ it you can still read the task, run it and hand back other artifacts; that kind 
 and does not hold.
 
 A run whose agent says it is done while a kind asked for does not hold (or, with none asked for,
-with nothing that holds) waits, in the inbox under Stopped ("Needs an artifact: Pull request ·
-merged."). On its screen, under The Definition of Done: each kind asked for, missing, met or not
+with nothing that holds) waits, in the Dashboard's Needs action with the chip "Needs an artifact".
+On its screen, under The Definition of Done: each kind asked for, missing, met or not
 checked (a check's note, "It is open, not merged yet.", shows when the pointer rests on that word);
 a field for a link (its words those of the link kind asked for, else "A link that shows the
 work"), "Sent to" for an email, the paperclip to hand back a file in their place, check again, and
@@ -233,24 +254,36 @@ artifact holds. What you give is of the kind found as for done by hand. A kind a
 not hold (a pull request not merged yet) can still be accepted once another artifact holds. What
 you gave is on the receipt, "Accepted by hand".
 
+**Your own look at what your agent made** (unit S31). When a run of yours ends and its agent
+handed back a file that holds, the task does not go on by itself: the run waits for you in the
+Dashboard's Needs action, with the Review tile and a chip for each file (press one to open it).
+Not for a run that hands back only a link, an email or an extension's kind, and not for a task
+done by hand. Its screen says "Look at what the agent made" under the title, lists the files
+under the bar ("The agent made:", "Kept under Artifacts.") and has two buttons: **Accept** (the
+main one) lets the task go on as it would have at the run's end, done or into its sender's review;
+**Ask for changes** opens the field at the foot ("What should the agent change?"): what you write
+goes to the agent in the same session and the run is running again. The sender sees nothing of
+this: their card stays "In progress". The time it waits for you is not the agent's time on the
+receipt.
+
 **Review before done** (unit S22). When you send a task to someone else, the switch "Review before
 done" at the foot of the box, the last thing above the buttons (unit S30; off at first; "You sign off before it counts as done.") makes
 the finished work come back to you before it counts. When their run ends with its artifacts (or
-they finish it by hand) it is in review: on their Dashboard in "In review", and in your Inbox under
-"Review" (not on Sent). Pressing it opens the review box: The
+they finish it by hand) it is under review: on their Dashboard in Done with the chip "Under review"
+and your face, and in your In under "To review" (not on Out). Pressing it opens the review box: The
 Definition of Done, the prompt, the summary with every artifact (each opens) and the Receipt
 button. **Sign off** (the check) and it is done for you both. **Send back** (✕) asks "What should
 change?"; write it and press the send-back arrow. Their run then asks them "<your name> wants
 changes: <what you wrote>", the field already holding your words to send to the agent as they are
 or rewritten; the same session carries on and comes back to you in review. A task they did by
-hand comes back to their inbox, its box saying what you want changed. Nothing else can be done to
+hand comes back to their In, its box saying what you want changed. Nothing else can be done to
 work in review. The receipt counts it: "Returned".
 
 ### Following a run in the screens
 
-Pressing ▶ on a task in the inbox runs it. The run is on the Dashboard, in Running with its clock
-(when it needs you, was stopped or failed it is in the Inbox's right column instead, and the
-Inbox's count counts it) and opens at `#/run/<id>`: the log as it is written, what was
+Pressing ▶ on a task in In runs it. The run is on the Dashboard, in Running with its clock
+(when it needs you, was stopped or failed it is in Needs action instead, and the menu's Dashboard
+count counts it) and opens at `#/run/<id>`: the log as it is written, what was
 refused (✓ allows, ✕ refuses), the artifacts (a link, "Sent to", the paperclip, check again, Accept), the field to say something
 to the agent (Enter sends, Shift+Enter makes a new line) and stop. What you say is set in the
 agent's own type, in its bubble (unit S30).
@@ -265,12 +298,12 @@ of its height from the end, the conversation shows a round down arrow at its foo
 field: "Jump to the latest". While you read higher up, new lines do not pull the view down, and the
 arrow carries a small dot when something new came; at the end the arrow goes. Before running, the “Ask my agent”
 button in the task box asks your own agent about the task, in the folder chosen; "use" puts an
-answer under the prompt. In the Inbox, a task sent back opens to be revised and sent again; one to
-review, the review box. On Sent, a task opens to look at it: the prompt as it was run, and once its run has ended the summary (for a failed
+answer under the prompt. In In, a task sent back opens to be revised and sent again; one to
+review, the review box. On Out, a task opens to look at it: the prompt as it was run, and once its run has ended the summary (for a failed
 run, the reason it failed) with the Receipt button beside its heading.
 
 **The receipt.** When a run ends, a **Receipt** button comes: on the run screen among the chips at
-the top (folder, agent, cost), and in the box the sender opens from Sent, beside "Summary". It
+the top (folder, agent, cost), and in the box the sender opens from Out, beside "Summary". It
 opens the receipt over the screen; its close button, Escape or a press on the shade closes it. Both
 people see the same one. On the left, the numbers: which agent and model did it, the time the agent
 worked (time spent waiting for you is not in it), the time from start to end, **Tokens** (unit
@@ -296,25 +329,24 @@ on the receipt any more (unit S30). On a window narrower than
 copies the whole receipt as JSON (the check shows it was copied); another tool can fetch the same
 from `GET /api/tasks/<id>/receipt` on either desk (see [extensions.md](extensions.md)).
 
-**The outcome badge.** One badge, the same wherever it shows, in Done lanes and on receipts only
-(a Large card, a List row, the receipt): **Done** (mint) only when the task was actually done;
-**In review** (sky) on work waiting for its sender's sign-off, in the Dashboard's "In review" lane
-and on its receipt;
-**Sent back** (pink) and **Forwarded to** with the person's face and name (sky), each with its spot
-icon, on what you handled. A card in Running or Waiting has none: its tile and its lane say it. The receipt's day and time read "Dec 3, 2026, 2:05 PM".
+**The outcome badge.** On receipts only (unit S31: rows and cards have none; their tile says it):
+**Done** (mint) only when the task was actually done; **Under review** (sky) on work waiting for
+its sender's sign-off; **Sent back** (pink) and **Forwarded to** with the person's face and name
+(sky), each with its spot icon. The receipt's day and time read "Dec 3, 2026, 2:05 PM".
 
-**Passing a task on.** A task in your inbox that someone else should do can be passed on instead
+**Passing a task on.** A task in your In that someone else should do can be passed on instead
 of run or sent back: it stays the sender's, only who has it changes. Drag its card with the mouse:
-right after "Inbox", the bar says "pass to" and shows the faces of everyone who may get it (not
+right after "In", the bar says "pass to" and shows the faces of everyone who may get it (not
 you, not its sender), each named under it; drop the card on one (it lights as the card comes over
 it). Or open it and press the spot-forward button ("Pass it on"), then a face (on a narrow window
-this is the easier way). The card leaves your inbox at once and lands in theirs; if the hub says
+this is the easier way). The row leaves your New at once and lands in theirs, under "Forwarded to
+you"; yours is in your In's Forwarded list; if the hub says
 no, it comes back with the hub's words above the cards. Nothing is asked, and there is no undo: the person who got it
 can pass it back. A run you made of it before (one that failed, then was sent back and revised)
 stays yours: the next person does not see its receipt, your note or the files you handed back.
-Who passed a task on shows wherever it does: "via" and their faces in the box,
-and the small spot-forward icon (its tooltip names them) on the inbox card and on the sender's card in
-Sent, which shows the person it is with now.
+Who passed a task on shows wherever it does: "via" and their faces in the box and on the row of
+New, and the way in three faces on your Forwarded list and on the sender's card in Out's
+Forwarded.
 
 With `--fake`, a mark at the end of the prompt decides how the scripted agent's run goes (see
 "The scripted agent" below): `[ask]` asks a question, `[deny]` is refused a command, `[slow]`
@@ -355,7 +387,7 @@ pnpm desk                       # then open http://127.0.0.1:4510
 ```
 
 The desk opens on Settings with the Hub well: write the hub's address, the invite and your name
-(1 to 24 characters, not taken on the hub), and press Join. The inbox opens. A desk joins one hub;
+(1 to 24 characters, not taken on the hub), and press Join. In opens. A desk joins one hub;
 to join another, start a desk with another `SPOT_HOME`.
 
 Once joined, Settings has six wells:
@@ -412,7 +444,7 @@ In Settings, the Extensions well:
 
 In the menu, under Spot's own items and a thin line, each extension that is on and has a page has
 its item. Its count, if it has one (Tally's), is in quiet colours: it never beats and never changes
-the Inbox's count or its dot. A task that asks for a kind of an extension Spot ships that you have
+In's count or its dot. A task that asks for a kind of an extension Spot ships that you have
 not installed offers "Install <name>" where it shows (above).
 
 A desk whose home is from before (it has `plugins/`) carries it over once, when it starts:
@@ -574,12 +606,13 @@ curl -s -X POST $ASH/api/tasks -H 'content-type: application/json' \
        \"done\":{\"text\":\"Every route answers 429 past 60 calls.\",\"proofs\":[\"link\"]},
        \"fileIds\":[\"<the file's id>\"]}"
 
-# Bob's inbox (signals.inbox in his state is now 1), the file, and his event stream.
+# Bob's In (signals.inbox in his state is now 1; signals.dashboard counts his Needs action), the
+# file, and his event stream.
 curl -s "$BOB/api/tasks?box=inbox"
 curl -s $BOB/api/files/<file id> -o load.csv
 curl -s -N $BOB/api/events
 
-# Bob sends it back; it shows as rejected in Ash's sent box. Ash revises it, or withdraws it.
+# Bob sends it back; it shows as rejected in Ash's sent box (In, "Sent back to you"). Ash revises it, or withdraws it.
 curl -s -X POST $BOB/api/tasks/<task id>/reject -H 'content-type: application/json' \
   -d '{"reason":"Wrong repository."}'
 curl -s "$ASH/api/tasks?box=sent"
@@ -588,7 +621,8 @@ curl -s -X POST $ASH/api/tasks/<task id>/revise -H 'content-type: application/js
 curl -s -X POST $ASH/api/tasks/<task id>/withdraw
 
 # Bob passes a waiting task on to Lady instead (not to himself, not to Ash, who sent it). It leaves
-# his inbox and lands in hers; Ash's sent box has it with Lady, via Bob.
+# his In's New and lands in hers ("Forwarded to you"); Ash's sent box has it with Lady, via Bob
+# (Out, Forwarded).
 curl -s -X POST $BOB/api/tasks/<task id>/pass -H 'content-type: application/json' \
   -d "{\"to\":\"$LADY_ID\"}"
 
@@ -618,6 +652,15 @@ curl -s -X POST $ASH/api/tasks/<task id>/return -H 'content-type: application/js
 # A run of Bob's waiting for an artifact: he accepts it with a link (or "fileId", or "text").
 curl -s -X POST $BOB/api/runs/<run id>/done -H 'content-type: application/json' \
   -d '{"link":"https://ci.example.test/builds/24"}'
+
+# A run of Bob's that made a file waits for his look (needs-look): he accepts it with nothing,
+# or asks for changes by saying something to it.
+curl -s -X POST $BOB/api/runs/<run id>/done -H 'content-type: application/json' -d '{}'
+curl -s -X POST $BOB/api/runs/<run id>/say -H 'content-type: application/json' \
+  -d '{"text":"Put the hours in the first column."}'
+
+# Every file handed back in a task Bob can read, newest first (the Artifacts screen).
+curl -s $BOB/api/artifacts
 
 # Settings, and the folders under a folder (for the folder picker).
 curl -s $ASH/api/settings
@@ -693,12 +736,20 @@ kinds asked for counts too: with none asked for, any one artifact that holds is 
 - A kind's check has 10 s; one that throws or takes longer does not hold, "not checked", with a
   note. A kind the desk does not have is "not checked" and does not hold.
 
-A run missing an artifact waits (`needs-proof`, in the Inbox's Stopped, "Needs an artifact:
-<labels>."); the desk checks again every two minutes, as soon as the hub is back after being away,
+A run missing an artifact waits (`needs-proof`, in the Dashboard's Needs action, "Needs an
+artifact"); the desk checks again every two minutes, as soon as the hub is back after being away,
 or when you press check again; or you give a link, a file or a line of text and press Accept
 (`POST /api/runs/<id>/done` with `{ "link" }`, `{ "fileId" }` or `{ "text" }`, one at most), of the
 kind found as for done by hand. The hub refuses a run finished as done with no artifact that holds
 (422). Tasks and runs kept before unit S27 read `pr-open` and `pr-merged` as GitHub's kinds.
+
+A run whose agent is done with a file that holds waits for its maker's own look (`needs-look`,
+unit S31; the task stays `running` at the hub, with `needs: "look"`): `POST /api/runs/<id>/done`
+with `{}` accepts it, and the task is done or goes to review; saying something to it (`POST
+/api/runs/<id>/say`) lets go of what it handed back and the same session runs again. A file
+handed back keeps its size, who made it and when (`size`, `by`, `at` on the artifact), which the
+Artifacts screen shows (`GET /api/artifacts`). The run prompt says that a file handed back is kept
+under Artifacts.
 
 ### Cost, time and tokens
 

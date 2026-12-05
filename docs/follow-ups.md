@@ -804,3 +804,48 @@ not asked.
 
 The owner asked for both in the same message as S30's changes, and is choosing each from options.
 They are a later unit's.
+
+## 109. Out's opened box shows more of the other person's run than its card (unit S31; a question for the owner)
+
+A card in Out's Waiting says only whether the receiver has started ("In progress") or not (the
+hourglass): no clock, nothing of a stop, a failure, their look at what their agent made, or the
+changes I asked for (the owner: "that way it'll seem less like surveillance software"). Pressing
+the card still opens the task's box as before S31 ("look"): once a run has ended it shows the
+summary, a failed run's reason and the Receipt button, and the receipt shows the run's time,
+tokens, cost and the receiver's prompts. Should the box say as little as the card while the task
+is not done, and keep the rest until it is done?
+
+## 110. "Ask for changes" lets go of the files the run made (unit S31)
+
+When I ask for changes on a run waiting for my look, the run forgets what it handed back, so the
+next ending is checked afresh (as a sender's return does). The files stay at the hub, but they leave
+the run's screen and the Artifacts screen until the agent hands back again; an agent that hands
+back the same path makes a new file. The owner may want earlier versions kept on Artifacts, marked
+as replaced.
+
+## 111. "Accept" after my look is not among the receipt's Prompts (unit S31)
+
+Accepting a run that waited for my look records no input: nothing was given, and the receipt's
+"Accepted by hand" is for an artifact the person gave. "Ask for changes" is recorded, as what I
+said. If the owner wants the look itself on the receipt ("Looked at and accepted, Dec 4, 2:05 PM"),
+it is a new kind of input.
+
+## 112. No Stop while a run waits for my look (unit S31)
+
+The run's screen offers only "Accept" and "Ask for changes" while the run waits for my look: the
+agent is not working, and the brief names those two buttons. The desk's `stop` route still takes
+such a run (it becomes `stopped`, in Needs action as "Stopped by you"). Nothing on the screens
+reaches it.
+
+## 113. The Artifacts screen reads the whole list each time a task or a run changes (unit S31)
+
+`GET /api/artifacts` is worked out from every task the desk knows and its own runs, and the screen
+reads it again on each change. With thousands of tasks this would want a list the desk keeps, or
+paging. The owner said organisation can come later.
+
+## 114. Older files show what is known (unit S31)
+
+A file handed back before S31 has no `size`, `by` or `at` on its artifact: the Artifacts screen
+shows no size, the task's receiver as its maker (with the agent named in the task's result), and
+when the task ended. A file handed back by hand before S19's records has no maker but the receiver
+either. Nothing goes back to fill these in.

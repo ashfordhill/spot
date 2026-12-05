@@ -132,7 +132,7 @@ needs go under `[data-theme="dark"]` or `[data-theme="light"]`, as Tally's do.
 ### The count on its item
 
 `spot.badge(count)` puts a count on the extension's item, in quiet colours; 0 takes it away. It
-never beats, and never changes the Inbox's count or its dot: those are Spot's own. Tally counts
+never beats, and never changes In's count, its dot or the Dashboard's count: those are Spot's own. Tally counts
 again whenever a task, a run or a person changes, and its count is every task sent to me:
 
 <!-- from extensions/tally/main.js -->
@@ -421,11 +421,11 @@ and `pretend` is a 400. An extension has no use for either.
 
 | Route | Body | Returns |
 | --- | --- | --- |
-| `GET /api/state` | | `{ me: Person \| null, hub: { url: string \| null, connected: boolean }, people: Person[], signals: { inbox }, handled: Handled[] }` (unit S26: `inbox` alone) |
+| `GET /api/state` | | `{ me: Person \| null, hub: { url: string \| null, connected: boolean }, people: Person[], signals: { inbox, dashboard }, handled: Handled[] }` (unit S31: In's New and the Dashboard's Needs action) |
 | `POST /api/join` | `{ hubUrl, invite, name, avatar? }` | the state |
 | `PATCH /api/me` | `{ name?, avatar? }` | `Person` |
-| `GET /api/tasks?box=inbox` | | tasks sent to me that are `waiting`, oldest first |
-| `GET /api/tasks?box=sent` | | tasks I sent to someone else, except `withdrawn`, newest first (a task of my own is in the inbox only) |
+| `GET /api/tasks?box=inbox` | | tasks sent to me that are `waiting`, oldest first (In's New; the box keeps its code name) |
+| `GET /api/tasks?box=sent` | | tasks I sent to someone else, except `withdrawn`, newest first (Out; a task of my own is never there) |
 | `GET /api/tasks` | | every task I sent or received, newest first |
 | `GET /api/tasks/:id` | | `Task` |
 | `POST /api/tasks` | `{ to, title, prompt?, done, fileIds?, review? }` | `Task`; `review` (unit S22) is "Review before done", false when left out and on a task to myself; the desk adds `done.labels` (unit S27: each kind's label) |
@@ -439,6 +439,7 @@ and `pretend` is a 400. An extension has no use for either.
 | `POST /api/tasks/:id/sign-off` | | `Task`: the sender signs off work in review; it is done (unit S22) |
 | `POST /api/tasks/:id/return` | `{ reason }` | `Task`: the sender sends work in review back with what should change (unit S22) |
 | `GET /api/handled` | | `Handled[]`: the tasks I sent back, passed on or did by hand, newest first |
+| `GET /api/artifacts` | | `ArtifactFile[]`: every file handed back as an artifact in a task I can read, newest first (unit S31; the Artifacts screen) |
 | `POST /api/files?name=<name>` | raw bytes (any content type, at most 25 MB) | `FileRef`, from the hub |
 | `GET /api/files/:id` | | the bytes, with the hub's content type |
 | `POST /api/tasks/:id/execute` | `{ prompt, folder, agent?, model?, permission?, pretend? }` | `Run`: the task runs (below; `pretend` in seed mode only) |
@@ -475,20 +476,24 @@ in section 4 and 6 of [plan/design.md](plan/design.md) and, as zod schemas, in
 
 Notes:
 
-- `signals` (unit S26: `{ inbox }` alone; S21 to S25 also had `dashboard` and `sent`) counts my
-  todo set, everything that needs me (`todo` in `packages/core/src/todo.ts`, the one rule the
-  screens use too): `inbox` is the whole set, both of the Inbox's columns, the menu's one count.
-  The set's groups (`TODO_COLUMNS`): "Requests": "New", the tasks `waiting` sent to me (my own
-  among them); "Review", the tasks I sent that wait for my sign-off (`in-review`, unit S22);
-  "Sent back", the tasks I sent that came back (`rejected`; a task of my own never does either).
-  "Stopped or failed": "Stopped", the latest run of each task that is `needs-input`,
-  `needs-permission`, `needs-proof` or `stopped` while its task is still with me (running or
-  stopped, sent to me); "Failed", the same for one that `failed`.
+- `signals` (unit S31: `{ inbox, dashboard }`; S26 to S30 had `inbox` alone, S21 to S25 also
+  `sent`) counts my todo set, everything that needs me (`todo` in `packages/core/src/todo.ts`, the
+  one rule the screens use too), for the menu's two counts. `inbox` is In's "New": its groups
+  (`TODO_GROUPS`) are "Sent to you", the tasks `waiting` sent straight to me (my own among them);
+  "Forwarded to you", the same that reached me by a pass (`via` not empty); "Sent back to you", the
+  tasks I sent that came back (`rejected`); "To review", the tasks I sent that wait for my sign-off
+  (`in-review`, unit S22). `dashboard` is the Dashboard's "Needs action": the latest run of each
+  task that is `needs-input`, `needs-permission`, `needs-proof`, `needs-look`, `stopped` or
+  `failed` while its task is still with me. A desk of before S31 answers `{ inbox }` alone; read
+  the missing `dashboard` as 0.
 - An artifact always (unit S22). What the screens call an artifact is a `Proof` here, as in the
   stored data and the routes (`proofs`, `needs-proof`): `{ kind, value, ok, ask, label, checked,
-  name?, note? }`, where `kind` is the kind's whole id, `ask` its form, `label` its chip's words,
-  `ok` whether it holds, `checked` whether a check said so (false: "not checked"), `name` a file's
-  name and `note` what its check said. No task becomes done, or goes to review, without at least
+  name?, note?, size?, by?, at? }`, where `kind` is the kind's whole id, `ask` its form, `label` its
+  chip's words, `ok` whether it holds, `checked` whether a check said so (false: "not checked"),
+  `name` a file's name and `note` what its check said. A file handed back (unit S31) also has
+  `size` (bytes), `by` (who handed it back) and `at` (when): the hub fills `name`, `size` and `by`
+  from its record of the file and keeps the desk's `at` (else the time it hears of it); an artifact
+  kept before has none of the three. No task becomes done, or goes to review, without at least
   one that holds. When `done.proofs` names kinds, each must hold; when it names none, any one will
   do. The kinds are the desk's (unit S27, "A kind of artifact" above): Spot's own `file`, `link`
   (`http://` or `https://`; its form alone is checked, never fetched) and `email` (a line of text,
@@ -507,11 +512,11 @@ Notes:
   "input", and the receiver's desk puts that run into `needs-input` with the question "<sender's
   name> wants changes: <reason>" (it carries the same session on when told something; a desk that
   was closed does this when it starts); a task done by hand is `waiting` again, in the receiver's
-  inbox. Both are 403 for anyone but the sender, and for a task that is not `in-review`. Nothing
+  In. Both are 403 for anyone but the sender, and for a task that is not `in-review`. Nothing
   else can be done to a task in review: no pass, withdraw, send-back, run or note. An extension
   signs off with `spot.api("POST", "/api/tasks/<id>/sign-off")`.
-- A task of my own (unit S19): `POST /api/tasks` with `to` my own id. It is in my inbox and not on
-  Sent. Its `done.text` may be "" while it waits; it is needed (409, from the hub) before it is run
+- A task of my own (unit S19): `POST /api/tasks` with `to` my own id. It is in my In's New and
+  never on Out. Its `done.text` may be "" while it waits; it is needed (409, from the hub) before it is run
   (`execute`) or passed on, and I write it with `revise` (I am its sender). There is no send-back
   (`reject` is 403): `withdraw` removes it. Passed on, it is an ordinary task from me, `via` [].
   A task sent or revised to someone else with an empty `done.text` is 400.
@@ -556,14 +561,16 @@ Notes:
   `spot.api("POST", "/api/tasks/<id>/done-by-hand", { summary, link })`.
 - `GET /api/handled` (unit S16): the desk's own record of each task I sent back, passed on or did
   by hand (S19), so it can still be shown once the hub no longer lets me read it: `{ taskId, title,
-  from, what, to, reason, summary, artifact, at }`, where `from` is the task's sender, `what` is
-  `"sent-back"`, `"forwarded"` or `"by-hand"`, `to` is who I passed it to (null otherwise),
+  from, what, to, via, reason, summary, artifact, at }`, where `from` is the task's sender, `what`
+  is `"sent-back"`, `"forwarded"` or `"by-hand"`, `to` is who I passed it to (null otherwise),
+  `via` who passed it on before it reached me, oldest first (unit S31, for In's way in faces; []
+  otherwise and in a record kept before),
   `reason` my reason (null but for a send-back), `summary` and `artifact` what I did and the
   artifact (a `Proof`; both null but for one done by hand) and `at` when I did it. Newest first;
   one for each task (a later send-back or pass of the same task takes the place of the first). A
   record is made when the hub answers my `reject`, `pass` or `done-by-hand` through this desk (a
-  pass of a task of my own makes none: it is on Sent), and goes when the task comes back into my
-  inbox (revised and sent again, or passed back to me). The same list is the state's `handled`, so a `state` event tells of each change. Kept in
+  pass of a task of my own makes none: it is on Out), and goes when the task comes back into my
+  In (revised and sent again, or passed back to me). The same list is the state's `handled`, so a `state` event tells of each change. Kept in
   `desk.db`; a desk from before has none. An extension reads it with
   `spot.api("GET", "/api/handled")`.
 - A task's `result` is set when its run ends, whatever the ending: `summary` (the agent's, for
@@ -637,7 +644,9 @@ Notes:
 A run is one execution of a task by my agent, in a folder on this machine (design section 7).
 Its `state` is `running`, `needs-input` (its `question` says what the agent wants),
 `needs-permission` (its `denied` lists what the agent was refused), `needs-proof` (waiting for an
-artifact: its `proofs` show which are missing), `done`, `failed` (its `error` says why) or `stopped`.
+artifact: its `proofs` show which are missing), `needs-look` (unit S31: the agent is done and
+handed back a file that holds; the run waits for my own look before the task goes on), `done`,
+`failed` (its `error` says why) or `stopped`.
 
 - `execute` runs a task sent to me that is `waiting`, `failed` or `stopped` (403 otherwise).
   `folder` is an absolute path to a folder that exists (400 otherwise). `agent`, `model` (null:
@@ -646,8 +655,10 @@ artifact: its `proofs` show which are missing), `done`, `failed` (its `error` sa
   `<SPOT_HOME>/tasks/<task id>/in/`, files to hand back go in `…/out/`, the hub is told the task
   started with `prompt` (the task's `runPrompt`), and the agent starts.
 - `say` while the agent works passes the text on to it; on a run that is `needs-input`,
-  `needs-permission`, `needs-proof`, `failed` or `stopped` it carries the agent's session on
-  with the text, and the run is `running` again. 409 on a `done` run, and on a failed or stopped
+  `needs-permission`, `needs-proof`, `needs-look`, `failed` or `stopped` it carries the agent's
+  session on with the text, and the run is `running` again. On `needs-look` it is "Ask for
+  changes" (an input of kind `message`): the run lets go of its artifacts and summary, and what the
+  agent hands back next is checked afresh (the files stay at the hub). 409 on a `done` run, and on a failed or stopped
   run when a later run of the task exists.
 - `stop` ends the agent at once (409 when the run has ended already).
 - `permit` answers a refusal: `allow: true` starts the agent again with the refused tools
@@ -656,7 +667,11 @@ artifact: its `proofs` show which are missing), `done`, `failed` (its `error` sa
   two minutes, and when its link with the hub is back (a file that could not be handed back while
   the hub was away is handed back then). A run counts what its agent's report names beyond the
   kinds asked for too (a line of any kind the desk has), when it holds.
-- `done` accepts the run (unit S22: "Accept"; 409 unless `needs-proof` or `needs-input`). The body
+- `done` on a `needs-look` run (unit S31: "Accept") takes no body (400 with an artifact) and
+  records no input: the run is `done` with what it handed back, and the task done or `in-review`,
+  as it would have been at the run's end.
+- `done` accepts the run (unit S22: "Accept"; 409 unless `needs-proof`, `needs-input` or
+  `needs-look`). The body
   may give one artifact: `link` (http or https), `fileId` (a file uploaded first with `POST
   /api/files`; 422 when it is not at the hub) or `text` (one line); not more than one (400). Its
   kind is found as for done by hand, and it takes the place of any artifact of that kind that had
@@ -667,8 +682,10 @@ artifact: its `proofs` show which are missing), `done`, `failed` (its `error` sa
   the moment the desk handed it over until it ended or was stopped, added up; time waiting for me
   is not in it), `turns` (the turns handed to the agent), and `tokensIn` and `tokensOut`, the
   agent's totals for the run (null when it reports none; Codex gives no cost but does give
-  tokens).
-- The hub is told each change: the task's `needs` while the run waits for me, and its outcome,
+  tokens). The time a run waits for my look is not in `workMs`.
+- The hub is told each change: the task's `needs` while the run waits for me (`input`,
+  `permission`, `proof`, or `look` while it waits for my look: the task stays `running`, and its
+  sender's Out shows it "In progress" whatever it is), and its outcome,
   summary, proofs, cost, model, usage, the agent's name, the times and the inputs when it ends
   (done, failed or stopped). `say`, `stop`, `permit`, `check` and `done` answer
   once the hub has been told (or could not be: the run's log then has an `error` line, and the
@@ -691,11 +708,20 @@ artifact: its `proofs` show which are missing), `done`, `failed` (its `error` sa
 - When the desk starts and finds a run marked `running`, its agent is gone: the run becomes
   `needs-input` with the question "Spot was closed while this was running. Say something to
   carry on."
-- A run's `since` (unit S21) is when it came to its `state` (the inbox's "Since"); a run kept
+- A run's `since` (unit S21) is when it came to its `state` (Needs action's order); a run kept
   before reads its `endedAt`, else its `startedAt`.
-- `signals.inbox` counts, among the rest, the latest run of each task that is in a `needs-*`
-  state, `failed` or `stopped` (unit S21; the Inbox's right column since S26) while its task still
-  stands with me (not once it has been sent back, revised, withdrawn or passed on).
+- `signals.dashboard` (unit S31) counts the latest run of each task that is in a `needs-*` state,
+  `failed` or `stopped` (the Dashboard's Needs action) while its task still stands with me (not
+  once it has been sent back, revised, withdrawn or passed on). A desk that was closed while a run
+  of it came to `needs-look` reads it so when it starts, and tells the hub `needs: "look"`.
+- `GET /api/artifacts` (unit S31): `ArtifactFile[]`, `{ id, name, size, taskId, title, by, agent,
+  byHand, at }`: every file handed back as an artifact (`ask` "file", holding) in a task I can
+  read, as its sender or as one who worked on it, from the tasks' results and my own latest runs
+  (a file my run handed back that the hub has not yet heard of as a result), newest first by `at`.
+  Not links, emails, an extension's kinds or a task's attachments. `size` is null and `by` the
+  task's receiver for a file kept before S31; `agent` is the agent's name as shown when an agent
+  made it, null by hand. The file itself is `GET /api/files/:id`. An extension reads it with
+  `spot.api("GET", "/api/artifacts")`.
 
 ### Asking my agent
 

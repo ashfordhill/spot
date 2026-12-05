@@ -88,7 +88,9 @@ type Proof = { kind: ProofKind; value: string; ok: boolean;        // value: an 
   ask?: ArtifactAsk; label?: string;                               // S27: its form; its kind's label
   checked?: boolean;                                               // S27: false: "not checked"
   name?: string;                                                   // a file handed back: its name (S12)
-  note?: string };                                                 // S27: what its check said, 0..200
+  note?: string;                                                   // S27: what its check said, 0..200
+  size?: number; by?: string; at?: string };                       // S31: a file handed back: its bytes,
+                                                                   // who handed it back, when
 type Usage = { workMs: number; turns: number;                     // whole numbers, none below zero (S12)
   tokensIn: number | null; tokensOut: number | null };             // null: the agent reports none
 type InputKind = "message" | "answer" | "allow" | "refuse" | "by-hand" | "stop";   // unit S17
@@ -103,7 +105,7 @@ type TaskResult = { summary: string; proofs: Proof[]; costUsd: number | null; mo
 
 type TaskStatus = "waiting" | "rejected" | "withdrawn" | "running" | "done" | "failed" | "stopped"
   | "in-review";                                                   // S22
-type Need = "input" | "permission" | "proof";
+type Need = "input" | "permission" | "proof" | "look";          // look: my own look at a file (S31)
 type TaskEvent = { at: string; by: string; kind: "sent" | "revised" | "rejected" | "withdrawn"
   | "started" | "done" | "failed" | "stopped" | "passed"
   | "signed-off" | "returned"; text: string };  // passed: text = the new receiver's id; returned (S22): what should change
@@ -338,19 +340,20 @@ event stream reconnects (retry every 3 s), then follows `GET /events`. A task I 
 once more, so it leaves the inbox.
 
 The desk keeps its own record of each task I sent back, passed on (S16) or did by hand (S19), so it
-stays on my
-Dashboard: the hub no longer lets me read a task I passed on, and the desk asks it for no new right.
+stays on my screens (S31: In's lists "Forwarded" and "Sent back"; the Dashboard's Done for one done
+by hand): the hub no longer lets me read a task I passed on, and the desk asks it for no new right.
 When the hub answers my send-back, pass or done by hand, the desk stores a `Handled` (below) from
 the task's last `rejected`, `passed` or `done` event that is mine, in place of any earlier record of
-that task. A pass of a task of my own keeps none: it is on Sent, as any task I sent. A done task
+that task. A pass of a task of my own keeps none: it is on Out, as any task I sent. A done task
 keeps one only when it was done by hand. The record
-goes when its task comes back into my inbox (revised and sent again, or passed back to me), whether
+goes when its task comes back into my In (revised and sent again, or passed back to me), whether
 the desk hears of it at once or when it loads the hub's list again. A `desk.db` from before reads
 as having none.
 
 ```ts
 type Handled = { taskId: string; title: string; from: string;   // from: the sender
   what: "sent-back" | "forwarded" | "by-hand"; to: string | null;   // to: who I passed it to
+  via: string[];                                                // S31: who passed it before me, oldest first
   reason: string | null;                                        // why I sent it back
   summary: string | null; artifact: Proof | null;               // by hand (S19): what I did, the artifact
   at: string };                                                 // when
@@ -362,11 +365,11 @@ Errors are `{ error: string }`. All bodies are JSON unless noted.
 
 | Route | Body | Returns |
 | --- | --- | --- |
-| `GET /api/state` | | `{ me: Person \| null, hub: { url: string \| null, connected: boolean }, people: Person[], signals: { inbox: number }, handled: Handled[] }` (S16: `handled` newest first; S26: `signals.inbox` is the whole todo set, both of the Inbox's columns; there is no `dashboard` or `sent` count) |
+| `GET /api/state` | | `{ me: Person \| null, hub: { url: string \| null, connected: boolean }, people: Person[], signals: { inbox: number, dashboard: number }, handled: Handled[] }` (S16: `handled` newest first; S31: `signals.inbox` is In's New, `signals.dashboard` the Dashboard's Needs action) |
 | `POST /api/join` | `{ hubUrl, invite, name, avatar }` | the state |
 | `PATCH /api/me` | `{ name?, avatar? }` | `Person` |
-| `GET /api/tasks?box=inbox` | | tasks sent to me that are `waiting`, oldest first |
-| `GET /api/tasks?box=sent` | | tasks I sent to someone else, except `withdrawn`, newest first (S19: a task of my own is not on Sent) |
+| `GET /api/tasks?box=inbox` | | tasks sent to me that are `waiting`, oldest first (In's New; the code keeps the name) |
+| `GET /api/tasks?box=sent` | | tasks I sent to someone else, except `withdrawn`, newest first (Out; S19: a task of my own is not there) |
 | `GET /api/tasks/:id` | | `Task` |
 | `POST /api/tasks` | `{ to, title, prompt, done, fileIds, review? }` | `Task` (S22: `review`); the desk fills `done.labels` (S27): each kind's label from its registry, else the one given |
 | `POST /api/tasks/:id/revise` | `{ title, prompt, done, fileIds, review? }` | `Task` (S22: `review` left out keeps it; S27: `done.labels` as for a send, else the task's own) |
@@ -379,6 +382,7 @@ Errors are `{ error: string }`. All bodies are JSON unless noted.
 | `POST /api/tasks/:id/sign-off` | | `Task` (passed on to the hub, S22) |
 | `POST /api/tasks/:id/return` | `{ reason }` | `Task` (passed on to the hub, S22) |
 | `GET /api/handled` | | `Handled[]`: the tasks I sent back, passed on or did by hand, newest first (S16, S19); also in the state |
+| `GET /api/artifacts` | | `ArtifactFile[]` (S31): every file handed back as an artifact in a task I can read, as its sender or as one who worked on it, from the tasks' results and my own latest runs, newest first |
 | `POST /api/tasks/:id/execute` | `{ prompt, folder, agent, model, permission }` | `Run` |
 | `GET /api/runs` | | `Run[]`, newest first |
 | `GET /api/runs/:id` | | `Run` |
@@ -387,7 +391,7 @@ Errors are `{ error: string }`. All bodies are JSON unless noted.
 | `POST /api/runs/:id/stop` | | `Run` |
 | `POST /api/runs/:id/permit` | `{ allow: boolean }` | `Run` |
 | `POST /api/runs/:id/check` | | `Run` (checks the artifacts again now; 409 unless it waits for one) |
-| `POST /api/runs/:id/done` | `{ link?, fileId?, text? }` (or none) | `Run`: Accept (S22; "done by hand" before), in needs-proof or needs-input (409 otherwise): a link (http or https; never fetched), a file already at the hub and uploaded by me (422 when it is not, S25) or a line of text (S27; `email` is gone) given by the person is an artifact of the kind found as for done by hand, in place of any of that kind that had not held, and counts with the run's artifacts; 422 "Hand back an artifact first: …" unless at least one then holds; 400 for more than one at once |
+| `POST /api/runs/:id/done` | `{ link?, fileId?, text? }` (or none) | `Run`: Accept (S22; "done by hand" before), in needs-proof, needs-input or needs-look (S31: with no body, 400 with one; no input kept; the run is done as it would have been at its end) (409 otherwise): a link (http or https; never fetched), a file already at the hub and uploaded by me (422 when it is not, S25) or a line of text (S27; `email` is gone) given by the person is an artifact of the kind found as for done by hand, in place of any of that kind that had not held, and counts with the run's artifacts; 422 "Hand back an artifact first: …" unless at least one then holds; 400 for more than one at once |
 | `GET /api/tasks/:id/ask` | | `AskLine[]` |
 | `POST /api/tasks/:id/ask` | `{ text, folder }` | 204; the answer arrives as events |
 | `POST /api/files?name=<name>` | raw bytes | `FileRef` (passed on to the hub) |
@@ -406,7 +410,8 @@ Errors are `{ error: string }`. All bodies are JSON unless noted.
 
 ```ts
 type Permission = "ask" | "edits" | "full";
-type RunState = "running" | "needs-input" | "needs-permission" | "needs-proof" | "done" | "failed" | "stopped";
+type RunState = "running" | "needs-input" | "needs-permission" | "needs-proof" | "needs-look"   // S31
+  | "done" | "failed" | "stopped";
 type Run = {
   id: string; taskId: string; title: string; from: string;      // from: the sender's person id
   folder: string; agent: string; model: string | null; permission: Permission;
@@ -433,16 +438,21 @@ type ExtensionInfo = { id: string; name: string; version: string; description: s
   error: string | null;                                           // why it is not loaded
   adds: { kinds: number; agents: number; routes: number };        // S27: what it registered while on
   badge: number };                                                // S27: its item's count, 0 for none
+type ArtifactFile = { id: string; name: string;                  // S31: one row of the Artifacts screen
+  size: number | null; taskId: string; title: string;             // size: null when not kept (before S31)
+  by: string | null; agent: string | null; byHand: boolean;       // who made it, with which agent
+  at: string };                                                   // when it was handed back
 type ArtifactKindInfo = { id: ProofKind; label: string;           // S27
   icon: string | null;                                            // an SVG's address, or null
   ask: ArtifactAsk; hint: string;                                 // what is handed back; the field's words
   from: string };                                                 // the extension's id, or "spot"
 ```
 
-Signals (S26): `inbox` = the whole todo set, both of the Inbox's columns (section 8): the tasks
-waiting for me (New), the work I asked for that came for my review (Review), the tasks sent back to
-me (Sent back), my runs that wait for me or were stopped (Stopped) and those that failed (Failed).
-It is the menu's one count. Before S26 there were `dashboard` and `sent` counts too.
+Signals (S31): `inbox` = In's New (section 8): the tasks waiting for me, sent straight to me or
+passed to me, the tasks I sent that came back, and the work I asked for that came for my review.
+`dashboard` = the Dashboard's Needs action: my runs that wait for me (a question, a permission, an
+artifact, my own look at a file), were stopped, or failed. They are the menu's two counts. S26 to
+S30 had `inbox` alone, the whole todo set; before S26 there were `dashboard` and `sent` counts.
 
 **A return** (S22). When the desk hears that a task sent to me was returned (the task's last event
 is `returned`, by its stream or when it loads the hub's list on starting or reconnecting), it puts
@@ -450,7 +460,7 @@ the latest done run of that task into `needs-input` with the question "<sender's
 changes: <reason>", clears its artifacts and summary for the new ending to be checked afresh, and
 keeps the run's agent session, so `say` carries on where it ended. It does this once for each
 return (the run remembers the return's time). A desk that was closed when the return came catches
-up when it starts. A task done by hand has no run: it is in my inbox again, waiting.
+up when it starts. A task done by hand has no run: it is in my In again, waiting.
 
 The desk serves `apps/web/dist` at `/` when that folder exists, `/spot-client.js` (section 9),
 `/extensions/<id>/…` (an extension's own files; `/extensions/spot/` the icons of Spot's own kinds)
@@ -599,7 +609,7 @@ The Definition of Done.">
 When The Definition of Done is met, end your last message with these lines:
 SPOT: done
 SUMMARY: <one or two sentences>
-Put any file you hand back in <out folder>.
+Put any file you hand back in <out folder>. Spot keeps each file handed back under Artifacts.  (S31)
 <the kind's report sentence>              (one for each kind asked for, S27; for one this desk does
                                            not have: "This task also asks for <label>, which this
                                            desk cannot check: hand back what you can.")
@@ -649,16 +659,21 @@ colon; a kind's `line` says which word is its own, `FILE`, `LINK`, `EMAIL`, `PR`
    - report `failed`: state `failed`.
    - report `done`: check the artifacts (below). Each kind asked for holds and at least one
      artifact holds (S22): state `done`, hub `finish done` with the summary, artifacts, cost and
-     model (the hub puts the task in review when it has `review`). Something missing: state
+     model (the hub puts the task in review when it has `review`). S31: when a file (an artifact of
+     the form `file`) holds among them, state `needs-look` instead, hub `progress { needs: "look"
+     }`: the run waits for my own look; `done` (Accept) then finishes it as above. Something missing: state
      `needs-proof`, hub `progress { needs: "proof" }`, and the note "Waiting for an artifact: <the
      labels of the kinds missing>." or, with none asked for, "Waiting for an artifact." (S22).
    Every `finish` (done, failed, stopped) also carries the run's artifacts as far as they were
    checked, its `usage`, the agent's name as shown, its start and end, and its `inputs` (S17).
 4. `stop`: kill the agent, state `stopped`, hub `finish stopped`.
-5. `say` on a run that is `failed`, `stopped`, `needs-input` or `needs-proof` resumes the agent's
-   session with that text and puts the run back to `running` (the hub gets `start` again if the
+5. `say` on a run that is `failed`, `stopped`, `needs-input`, `needs-proof` or `needs-look` (S31:
+   "Ask for changes"; the run lets go of its artifacts and summary, to be checked afresh) resumes
+   the agent's session with that text and puts the run back to `running` (the hub gets `start` again if the
    task had left `running`). `say` on a `done` run is refused.
-6. `done` (Accept, S22; "done by hand" before) is allowed in `needs-proof` and `needs-input`. A
+6. `done` (Accept, S22; "done by hand" before) is allowed in `needs-proof` and `needs-input`
+   (and in `needs-look`, S31, with nothing given: the hub gets `finish done` with what the run
+   handed back; no input is kept). With a file I gave myself it goes to `done` at once. A
    link, a file or a line of text the person gives is an artifact of the run, of the kind found as
    for done by hand (section 6, S27), in place of any of its kind that had not held; with at least
    one artifact then holding the run becomes `done` with them (a kind asked for that still does not
@@ -714,9 +729,11 @@ and typography. Where each state of a task shows, from both people's sides (scre
 group, tile, badge, time, what pressing opens, what each can do next), what lights the spot and what
 the receipt holds: [the rules on one page](../rules.md) (unit S23). The functions that say where a
 state belongs are `@spot/core`'s (`packages/core/src/places.ts` and `todo.ts`): the screens and the
-demo's examples' test both use them. The app's routes are `#/inbox`, `#/dashboard`, `#/run/<id>`,
-`#/sent`, `#/settings` and `#/extension/<id>` (S27; `#/plugin/<id>` before). It opens on `#/inbox`,
-or on `#/settings` when the desk has not joined a hub.
+demo's examples' test both use them. The app's routes are `#/inbox` (In, S31), `#/dashboard`,
+`#/run/<id>`, `#/sent` (Out, S31), `#/artifacts` (S31), `#/settings` and `#/extension/<id>` (S27;
+`#/plugin/<id>` before). It opens on `#/inbox`, or on `#/settings` when the desk has not joined a
+hub. The screens are named In and Out (S31; Inbox and Sent before): the addresses, the API's
+routes and the code's names keep the old words.
 
 **Two themes** (unit S15). Spot has two looks on one layout; every screen, word and control is the
 same in both, only the paint differs. `<html data-theme="dark">` or `"light"`:
@@ -757,97 +774,110 @@ pages included, follow.
 
 **Sidebar** (both themes; the dark one in its own colours, above). The sidebar is 216px wide, the
 full height of the window, with the Spot mark and name; the mark is the theme's own (the spot in the
-dark, the redesign's in the light). Inbox, Dashboard and Sent come first; then (S27), under a thin
-line that shows only while some extension has an item, an item for each extension that is on and has
-a page (its icon, or the puzzle piece, and its name). Settings sits at the bottom.
+dark, the redesign's in the light). In, Dashboard and Out come first (S31); then (S27), under a
+thin line that shows only while some extension has an item, an item for each extension that is on
+and has a page (its icon, or the puzzle piece, and its name). Artifacts (S31: the artifacts icon,
+`design/icons/artifacts.svg`, no count) and Settings sit together at the bottom, Artifacts just
+above Settings.
 
-**Send a task** (S30, the mock's screens 45 and 52) is the first thing in the menu, above Inbox,
+**Send a task** (S30, the mock's screens 45 and 52) is the first thing in the menu, above In,
 on every screen, with a little space under it: the orange spot, large, with a dark plus in it (a
 new spot is a new task; `design/icons/spot-new.svg`), then the words "Send a task". It is a button,
 not a screen: pressing it opens the new-task box over whatever screen is open, and no menu item
 changes. In the 60px icon layout it is the spot alone, with the `title` and `aria-label` "Send a
 task". It is not there before the desk has joined a hub. The selected
 screen has an indigo-tinted background. The three screens' icons (S26) are the spot coming in
-(Inbox: an arrow down into a tray, the spot above it), the stencil (Dashboard: four squares, the
-top-left one in the spot's colour) and the spot going out (Sent: an arrow up out of the tray, the
-spot under it, always orange). Only the Inbox has a count: at the right edge of its item, a small
-round chip in the spot's colour with a dark number, the size of the todo set (`signals.inbox`, both
-columns), nothing at zero, `role="img"` named "<n> in the Inbox"; it beats for the first 10 seconds
-after that number increases. The Inbox icon's dot is orange while the Inbox holds anything and a
-hollow ring when it is empty. Below 700px the sidebar uses a 60px icon layout with accessible
-labels, and the chip sits on the Inbox icon's corner. An extension's item may carry a count of its
-own (`spot.badge`, S27), drawn as the Inbox's chip but in the quiet colours, not the spot's, and
-never beating; an extension never changes the Inbox's count or its dot.
+(In: an arrow down into a tray, the spot above it), the stencil (Dashboard: four squares, the
+top-left one in the spot's colour) and the spot going out (Out: an arrow up out of the tray, the
+spot under it, always orange). Two items have a count (S31): In and the Dashboard. At the right edge
+of the item, a small round chip in the spot's colour with a dark number, nothing at zero,
+`role="img"`: on In the size of its New (`signals.inbox`), named "<n> new under In"; on the
+Dashboard the size of its Needs action (`signals.dashboard`), named "<n> on the Dashboard need action". Each
+beats for the first 10 seconds after its number increases. The In icon's dot is orange while New
+holds anything and a hollow ring when it is empty. Below 700px the sidebar uses a 60px icon layout
+with accessible labels, and each chip sits on its icon's corner. An extension's item may carry a
+count of its own (`spot.badge`, S27), drawn as In's chip but in the quiet colours, not the spot's,
+and never beating; an extension never changes Spot's counts or In's dot.
 
-**The page area.** Inbox, Dashboard, Sent and Settings start with a page heading and any
-screen controls. Workspace headings are 30px (the title font). Inbox, Dashboard and Sent
+**The page area.** In, Dashboard, Out, Artifacts and Settings start with a page heading and any
+screen controls. Workspace headings are 30px (the title font). In, Dashboard, Out and Artifacts
 have a short description beneath the heading. Controls sit at the right when there is room.
 The page inset is 32px and narrows to 14px in the compact layout. A run and an extension supply
 their own content above their pages.
 
 **Every page scrolls to its foot** (S30). The page area has no padding at its bottom: on every
 screen the part that scrolls runs down to the window's bottom edge, and the page's inset after the
-last row is inside the scroll (the Inbox's columns, the lanes of the Dashboard and Sent, which grow
+last row is inside the scroll (In's columns, the lanes of the Dashboard and Out, Artifacts' list, which grow
 with their cards and scroll as one, Settings, a run's side and conversation, an extension's
 frame). Scrolled to its end, the last row is whole with the inset under it.
 
-**The todo set** (S21; its groups and columns S26). Everything that needs me, worked out by one
-rule (`todo` in `packages/core/src/todo.ts`) that the screens and the desk's `signals` share, in
-groups, each oldest first, in two columns (`TODO_COLUMNS`, `todoColumns`):
+**The todo set** (S21; S26; S31). Everything that needs me, worked out by one rule (`todo` in
+`packages/core/src/todo.ts`) that the screens and the desk's `signals` share, in two parts:
 
-- "Requests":
-  - "New": the tasks sent to me that are `waiting`, from others or from myself.
-  - "Review" (S22): the tasks I sent to someone else that are `in-review`, by when each came for
-    review (its last `done` event).
-  - "Sent back": the tasks I sent to someone else that are `rejected`.
-- "Stopped or failed":
-  - "Stopped": the latest run of each of my tasks that waits for me (`needs-input`,
-    `needs-permission`, `needs-proof`; a return for changes too) or was `stopped`, only while its
-    task is still with me (sent to me, and running or stopped: not once it is sent back, revised,
-    withdrawn or passed on).
-  - "Failed": the same for a run that `failed`.
+- In's New, in groups (`TODO_GROUPS`, `newGroups`), each oldest first:
+  - "Sent to you" (`direct`): the tasks sent straight to me that are `waiting`, from others or
+    from myself.
+  - "Forwarded to you" (`forwarded`): the same, when they reached me by a pass (`via` not empty).
+  - "Sent back to you" (`sent-back`): the tasks I sent to someone else that are `rejected`.
+  - "To review" (`review`, S22): the tasks I sent to someone else that are `in-review`, by when each
+    came for review (its last `done` event).
+- The Dashboard's Needs action (`action`), oldest first by `Run.since`: the latest run of each of my
+  tasks that waits for me (`needs-input`, `needs-permission`, `needs-proof`, `needs-look`; a return
+  for changes too), was `stopped` or `failed`, only while its task is still with me (sent to me,
+  and running or stopped: not once it is sent back, revised, withdrawn or passed on). Each has a
+  why (`actionWhy`): "question", "permission", "artifact", "stopped", "changes", "failed" or
+  "look"; the chip's words are `ACTION_WORDS`.
 
 Every task status and run state is in exactly one group or in none (the tests go through them
-all). One place for each task (S26): what is in the todo set is on no board; `placesOf` in
-`places.ts` says where each task is (the Inbox's group, or a board's lane), and a test of the demo's
-examples checks that none is in two places.
+all). One place for each task (S26, S31): `placesOf` in `places.ts` says where each task is (In's
+group or list, or a board's lane), and a test of the demo's examples checks that none is in two
+places. The whole table is in [the rules](../rules.md).
 
-**Inbox.** The heading includes a small indigo-tinted count, the size of the todo set, with the
-description "Everything that needs you." Right under the bar (S30: no quick line; the tables'
-tops are as high as the lanes' on the Dashboard and Sent), two tables side by side (S26, the
-mock's screens 18, 19 and 51): "Requests" on the left, "Stopped or failed" on the right; when the
-page is under 640px wide, one under the other, Requests first. Each table's head has its name and
-count (`--well`); each group that holds anything starts with a small head line, its name and count
-in capitals; a table with nothing in it says so in one dim line: "Nothing new, nothing to review,
-nothing sent back." or "None of your runs is stopped or failed.". Each row: its state's tile, the
-title, one or two lines of what matters, the artifacts, at the right the person's face and name
-over a day and time in the one form ("Dec 3, 2:05 PM", S16), whose `title` says what the time is,
-and a chevron. In a table under 440px wide the person and the time go under the lines.
+**In** (S31; "Inbox" from S1 to S30; the mock's screens 18, 19 and 51). The bar: "In", the count
+of New (a small indigo-tinted pill), and "What others sent you.". Right under it, two columns side
+by side, "New" on the left (about three fifths of the width), "Forwarded" and "Sent back" one under
+the other on the right; where the screen is under 760px wide, one column: New, then Forwarded, then
+Sent back. Each column's head has its name and count (`--well`).
 
-- New: the New tile; the Definition of Done; "Requested artifact:" and a chip for each kind it asks
-  for; the sender; "Received", when it reached me (sent or sent again, or passed to me). Pressing
-  it opens the task box.
-- Review (S22): the Review tile; the summary; "Handed back:" and a chip for each artifact that
-  holds; the person who did it; "Received", when it came for review. Pressing it opens the review
-  box.
-- Sent back: the Sent back tile; the reason; the person who sent it back; "Sent back", when it came
-  back. Pressing it opens the task box to revise it.
-- Stopped: the Stopped tile; which kind of stop, in words: "Has a question: <the question>",
-  "Needs a permission before it can go on.", "Needs an artifact: <the labels of the kinds
-  missing>." (S27: "Needs an artifact: Pull request · merged."), "Stopped by
-  you.", or for a return "<sender> wants changes: <reason>" (`runLine`); the task's sender;
-  "Since", when the run came to that state (`Run.since`). Pressing it opens the run's screen.
-- Failed: the Failed tile; the error; the task's sender; "Since". Pressing it opens the run.
+- *New*: each group that holds anything starts with a small head line, its state's icon, its name
+  and its count; with nothing, "Nothing new.". A row: the state's tile, the title, its chips on a
+  line under it (no line of text), and at the right the person's face and name (and for a task
+  passed to me "via" and their names), over a day and time in the one form ("Dec 3, 2:05 PM",
+  S16), whose `title` says what the time is, and a chevron. In a column under 440px wide the person
+  and the time go under the title.
+  - Sent to you: the New tile; "Requested artifact:" and a chip for each kind it asks for; the
+    sender; "Received" (sent or sent again). Pressing it opens the task box.
+  - Forwarded to you: the Forwarded tile; the same, with "via"; "Received" when passed to me.
+  - Sent back to you: the Sent back tile; who sent it back; "Sent back", when. Pressing it opens
+    the task box to revise it.
+  - To review (S22): the Review tile; "Handed back:" and a chip for each artifact that holds (a
+    file's chip with its name); the person who did it; "Received", when it came for review.
+    Pressing it opens the review box.
+- *Forwarded*: the desk's records of tasks I passed on (`recordLists`), newest first: the Forwarded
+  tile, the title, and at the right the way in faces (below): who sent it, a small arrow, me, the
+  spot-forward mark, the one I passed it to; no chip, no word of where it stands. Pressing it opens
+  the record's small box. Empty: "Nothing forwarded."
+- *Sent back*: the records of tasks I sent back, newest first: the Sent back tile, the title, the
+  face of the one I sent it back to. Pressing it opens its small box, with my reason. Empty:
+  "Nothing sent back."
 
-No row shows an attachment mark (S26).
+No row shows an attachment mark (S26), a line of text, or a badge (S31).
+
+**The way in faces** (S31; `WayFaces` in `parts/Lanes.tsx`, `sentWay` and `passedWay` in
+`places.ts`). Three tiny faces in one line at the right of a forwarded row (In) or card (Out), in
+the order the task went: the sender, a small plain arrow (`IconArrowRight`), the first receiver,
+the spot-forward mark (the dot is the task), the one who has it now. My own face stands for me.
+Passed on more than once, the three are the sender, the first receiver and the one who has it now.
+The whole way in words is the `title` and `aria-label` of the three together ("You sent it to Bob.
+Bob passed it to Mo. Mo passed it to Priya."; `wayWords`).
 
 **A task for myself** (S19; S30). It is sent to "You" from "Send a task" in the menu. The quick
 line S19 put above the queue ("A task for myself", and what it did with a paste) is gone since S30:
 the new-task box already offers "You". In the queue, From says "You" with my face for a task of my
 own; one with no Definition of Done yet cannot be picked up to pass it on.
 
-**Passing a task on** (S13, the mock's screens 33 to 36). An inbox card can be picked up with the
-mouse (HTML drag and drop; the cursor stays the arrow) when anyone may get it: everyone on the hub
+**Passing a task on** (S13, the mock's screens 33 to 36). A row of In's Sent to you or Forwarded to
+you can be picked up with the mouse (HTML drag and drop; the cursor stays the arrow) when anyone may get it: everyone on the hub
 but me and the task's sender, in the order the new-task box lists people. While it is dragged the
 card uses a muted fill and the header shows, right after the screen's name (the nearest the header
 comes to the cards), "pass to" and the target faces, each with its name under it (a `title` does
@@ -857,7 +887,7 @@ pointer moves; in the compact layout it covers the header's name while the card 
 Dropping it there passes the task;
 anywhere else does nothing. More faces than fit scroll sideways inside the bar; the card held within
 40px of either end of the row scrolls it. The faces go when the drag ends, or when the card's task
-leaves the inbox meanwhile. The card leaves at once; a pass the hub refuses puts it back, and its
+leaves New meanwhile. The card leaves at once; a pass the hub refuses puts it back, and its
 words show on a red-edged slip at the top of the panel. No question, no reason, no undo (the person
 who got it can pass it back).
 
@@ -867,11 +897,11 @@ Pressing the shade or Escape closes the dialog. One component serves five uses:
 
 | Use | Opened from | Title, prompt, Definition of Done | Buttons |
 | --- | --- | --- | --- |
-| receive | an inbox card | title and Definition of Done read-only (a task of my own: The Definition of Done can be written, S19); prompt can be edited | red-tinted ✕ (send back; a task of my own: the bin, remove, S19), neutral spot-forward (pass it on, S13; the icon since S21), the chips, the neutral check (done by hand, S19), indigo ▶ (run) |
+| receive | a row of In's Sent to you or Forwarded to you | title and Definition of Done read-only (a task of my own: The Definition of Done can be written, S19); prompt can be edited | red-tinted ✕ (send back; a task of my own: the bin, remove, S19), neutral spot-forward (pass it on, S13; the icon since S21), the chips, the neutral check (done by hand, S19), indigo ▶ (run) |
 | compose | "Send a task" at the head of the menu (S30; on Sent's bar before) | the heading "Send a task" at the top left; all can be edited; a row of faces to choose who it is for, "You" first (S19) | indigo ▶ (send); it is dull and does nothing until there is a receiver, a title and a Definition of Done (not needed when the receiver is me, S19: its caption then says "optional for yourself") |
-| revise | a Sent back row in the Inbox (S26; a rejected card on Sent before) | all can be edited; the reason it came back is shown at the top on a red-edged slip | bin (withdraw, "Withdraw: moves it to the bin", S30) on the left, indigo ▶ (send again) |
-| review (S22, the mock's screen 50) | a Review row in the Inbox (S26) | read-only, as look: The Definition of Done, the prompt (and the prompt as run when it differs), the summary with the Receipt button beside its heading and under it every artifact, its chip (which opens it) and the link or the file's name | red-tinted ✕ "Send back" on the left, indigo check "Sign off" (the main button) on the right; Send back swaps in a slot "What should change?" and turns the check into a red spot-back "Send it back", dull until there are words; ✕, now "Keep it", puts the slot away |
-| look | any other card on Sent | read-only; shows `runPrompt` when it differs from the prompt; once the run has ended the summary (done: the agent's, with its artifacts' chips; failed: the reason it failed; else "No summary" in the dim colour) with the Receipt button beside its heading (S17) | none (withdraw while it is `waiting`: the bin, "Withdraw: moves it to the bin", S30) |
+| revise | a row of In's Sent back to you (S31; the Inbox's Sent back, S26; a rejected card on Sent before) | all can be edited; the reason it came back is shown at the top on a red-edged slip | bin (withdraw, "Withdraw: moves it to the bin", S30) on the left, indigo ▶ (send again) |
+| review (S22, the mock's screen 50) | a row of In's To review (S31; the Inbox's Review, S26) | read-only, as look: The Definition of Done, the prompt (and the prompt as run when it differs), the summary with the Receipt button beside its heading and under it every artifact, its chip (which opens it) and the link or the file's name | red-tinted ✕ "Send back" on the left, indigo check "Sign off" (the main button) on the right; Send back swaps in a slot "What should change?" and turns the check into a red spot-back "Send it back", dull until there are words; ✕, now "Keep it", puts the slot away |
+| look | any card on Out; a file's task on Artifacts when I have no run or record of it (S31) | read-only; shows `runPrompt` when it differs from the prompt; once the run has ended the summary (done: the agent's, with its artifacts' chips; failed: the reason it failed; else "No summary" in the dim colour) with the Receipt button beside its heading (S17) | none (withdraw while it is `waiting`: the bin, "Withdraw: moves it to the bin", S30) |
 
 - Attachments: rounded squares with the file name under each. Pressing one opens it in a new tab. In
   compose and revise a dashed tile with a `+` adds files (a file picker; dropping files on the
@@ -894,7 +924,7 @@ Pressing the shade or Escape closes the dialog. One component serves five uses:
   a task to myself it stays where it is, off and dim, and cannot be turned on; its line reads "Not
   for a task to yourself." (and the task is never sent so). Choosing "You" or anyone else moves no
   field and keeps the box's height.
-- Returned (S22): a task I finished by hand and its sender returned is in my New again; its receive
+- Returned (S22): a task I finished by hand and its sender returned is in my In's New again; its receive
   box shows "<sender's name> wants changes: <reason>" on a red-edged slip above The Definition of
   Done.
 - The chips between the buttons (receive): folder (opens the folder picker: the saved folders
@@ -935,116 +965,113 @@ Pressing the shade or Escape closes the dialog. One component serves five uses:
   the transcript and a field at the bottom. Each agent answer has a small "use" arrow that puts
   that answer into the prompt slot.
 
-**Lanes and views (Dashboard and Sent).** Lanes have a pale slate fill, rounded corners and a
-light border. A status dot and label sit at the left of the heading, with the task count at the
-right. Empty lanes say "No tasks". There is no "Todo" lane (S26; S21 to S25 had one): what needs me
-is in the Inbox, and only there. The three icon buttons in the view switch
-(`parts/ViewSwitch.tsx`) highlight the selected view in pale indigo. Each board remembers its
-selection in `localStorage` (`spot.view.dashboard`, `spot.view.sent`) and starts in Large.
+**Lanes and views (Dashboard and Out).** Lanes have a pale slate fill, rounded corners and a
+light border. A lane's head: its name, and its count at the right end (0 too; S31). Empty lanes
+say "No tasks" (the Dashboard's Needs action, "Nothing needs action."). There is no "Todo" lane
+(S26): what needs me is in In's New and the Dashboard's Needs action. The three icon buttons in
+the view switch (`parts/ViewSwitch.tsx`) highlight the selected view in pale indigo. Each board
+remembers its selection in `localStorage` (`spot.view.dashboard`, `spot.view.sent`) and starts in
+Large.
 
-- *Large*: equal-width lanes sit side by side, then wrap as space narrows. Cards remain in
-  their lanes and long lists can scroll. A card's first line is the state tile, the title and, at
-  its top right, the person as one unit (S16): the face with the name under it on one line, cut
-  with "…", the whole name as its `title` (on the Dashboard the sender; on Sent the person the task
-  is with now). Then one line of relevant context. Then small neutral chips: the cost when above zero,
-  and the time (below). No agent's name on a card or row on either board (S21): the run's screen
-  and the receipt name the agent. The outcome badge sits at the right of the chips or wraps below
-  them when space is tight.
+- *Large*: equal-width lanes sit side by side, then wrap as space narrows. Cards remain in their
+  lanes and long lists can scroll. A card is one line (S31, the owner's "just leave the titles"):
+  the state tile, the title, and at the right the clock (only on a card in the Dashboard's
+  Running), then the face (the person it is from on the Dashboard, the person it is with on Out;
+  the way in faces on a forwarded card), with no name beside it: the name is the face's `title`
+  and `aria-label`. Chips, when there are any, sit on a second line under the title: why a run of
+  mine needs action, the files a run made, "Under review" with the sender's face. A card with no
+  chip is as tall as its title. No line of text, no cost, no time worked, no badge, no agent's name:
+  the run's screen and the receipt say them.
 - *Thumbnails*: the same lanes; a card is a 76px square holding the state tile with the face over
   its lower right corner, no words; its `title` is "<title> · <name>" (S16).
 - *List*: one list as wide as the page area; each lane is its head and its rows (an empty one, its
   head and a dashed row saying "No tasks"). A row is a 48px strip with columns in line down the
-  whole list: the state tile (30px), the title, the second line, face and name, the cost, the
-  time, the outcome badge (S16; no agent's column since S21).
+  whole list: the state tile (30px), the title, the chips, the clock and the face (S31).
 
-**The time on a card** (S16; the clock since S21). A card or row shows a time in two cases only.
-Running: the clock, the minutes and seconds since it started, counting each second, "02:41", and
-"1:02:41" from an hour, from the task's last `started` event (S25: on the receiver's cards and run
-head too, so both people's clocks agree; `runClock` in `places.ts`: while the desk's copy of the
+**The time on a card** (S16; the clock since S21; S31). A card shows a time in one case only: in the
+Dashboard's Running, the clock, the minutes and seconds since the run started, counting each
+second, "02:41", and "1:02:41" from an hour, from the task's last `started` event (S25: so both
+people's clocks agree on a run's screen; `runClock` in `places.ts`: while the desk's copy of the
 task has not yet heard that a failed or stopped run went again, from the run's `since`; with no
-task known, from the run's `startedAt`); the same clock stands in the run screen's head. It goes the moment the run stops running. One ticking source serves the
-whole screen (`parts/Clock.tsx`: one interval while any clock shows). Done: how long the agent
-worked (the run's `usage.workMs`; for a sent task its result's), in the receipt's form ("<1 s",
-"45 s", "4 min"). No other card shows a time: none in "Waiting" or "In review" (S22), none on a failed or
-stopped card, none on a sent-back or forwarded one, none on a task done by hand (S19: no agent
-worked on it; "by hand" stands in the time's place). The inbox's third column is a day and time,
-not a card's time.
+task known, from the run's `startedAt`); the same clock stands in the run screen's head. It goes the
+moment the run stops running. One ticking source serves the whole screen (`parts/Clock.tsx`: one
+interval while any clock shows). No other card shows a time (S31): not Out's, not a done one, not
+one done by hand. In's rows give a day and time, not a card's time.
 
 **The day and time** (S16), one form everywhere, in the viewer's own time: month, day, hour, minute
 and AM or PM, "Dec 3, 2:05 PM"; with the year where it is a record (the receipt, the box of a task
 I handled), "Dec 3, 2026, 2:05 PM" (`when` in `parts/ago.ts`).
 
-What matters, the second line: for a run, running the last name of its folder; done and in review
-(S22) the summary; one that waits for me, was stopped or failed is an Inbox row (above, `runLine`).
-For a task I sent back, my reason; for one I passed on, nothing (S16); for one I did by hand, what
-I did (S19). For a sent task (`sentLine`, S26), while it waits with the other person because of
-their run, why, in their name: "Bob's run has a question", "Bob's run needs a permission", "Bob's
-run needs an artifact", "Bob's run was stopped", "Bob's run failed: <the error>"; after I returned
-it for changes, "You asked Bob for changes: <reason>"; done the summary; otherwise The Definition
-of Done's text. Pressing a card, square or row opens what a card opens.
+No row or card has a second line of text (S31): not The Definition of Done, a summary, a reason,
+"by hand", the time worked or the cost. Pressing a card, square or row opens what a card opens,
+where all of that is.
 
-**Dashboard.** My work that does not need me now (S26). The bar: "Dashboard", "The work you are
-doing." and the view switch. Three lanes, always shown (S26; "In review" S22):
+**Dashboard** (S31, the mock's screens 20 to 23). My own work. The bar: "Dashboard", "The work you
+are doing." and the view switch. Three lanes, always shown (`dashboardLanes`):
 
-- "Running": my running runs, the latest of each task, with the clock.
-- "In review" (S22, the mock's screen 20): the tasks I did that wait for their sender's sign-off,
-  not in my todo set. The card: the Awaiting tile (S26: lilac, the hourglass), the title, the sender,
-  the summary, the cost, the outcome badge "In review"; no clock and no time. Pressing it opens the
-  run's screen, or for a task I finished by hand the small read-only box; the head of either says
-  "In review by" and the sender. Signed off, it moves to "Done" with the Done badge; returned, it
-  is in my Inbox ("Stopped", its second line the "wants changes" question; or "New" for one done
-  by hand).
-- "Done": done runs, and the tasks I did by hand, sent back or passed on (S16, S19), newest first by
-  when each ended or was handled. A stopped or failed run is not here: it is in the Inbox's right
-  column. A task I passed on stays here while it is with anyone else; if it comes back to me, it
-  is in my New again and its record goes.
+- "Running": my running runs, the latest of each task, with the clock and the sender's face.
+- "Needs action": my runs that stopped (a question, a permission, an artifact, stopped by me,
+  returned for changes), that failed, or that wait for my own look (below); oldest first. A stop
+  and a failure show the same tile, Failed's, its `title` and `aria-label` "Stopped" or "Failed";
+  the chip under the title says why: "Has a question", "Needs a permission", "Needs an artifact",
+  "Stopped by you", "Wants changes" (its sender returned it) or "Failed". A run waiting for my look
+  has the Review tile and a chip for each file it made, with the file's name (`IconPaperclip`);
+  pressing a chip opens the file in a new tab, pressing elsewhere on the card the run. No clock.
+  Empty: "Nothing needs action." The menu's Dashboard count is this lane's size.
+- "Done": my own done work and nothing else (S31): done runs and the tasks I did by hand, newest
+  first by when each ended. Work waiting for its sender's sign-off (S22) is here too, with the chip
+  "Under review" holding the sender's tiny face (`title` "Under review by <name>"); signed off, the
+  chip goes; returned, it leaves for Needs action ("Wants changes"; a task done by hand is in my
+  In's New again).
 
-A run whose task has moved on since it ended (back in my inbox, withdrawn, sent back or passed on)
-leaves the board: the task is in my inbox again, or here as what I did with it. A task I sent back
-or passed on is a card like a run's: the Sent back or the Forwarded tile (S21; named S26),
-the title, the sender, my reason on the second line for a
-send-back, and its badge. Pressing it opens a small box (no buttons; the shade or Escape closes
-it): the title, "from" and the sender, what I did and when ("I sent it back" or "I passed it on",
-the badge and the day and time), and under "Why?" my reason.
+What I passed on and what I sent back are not on the Dashboard (S31): they are In's lists. A run
+whose task has moved on since it ended (back in my In, withdrawn, sent back or passed on) leaves
+the board. Pressing a run's card opens the run's screen; a task I did by hand opens its small box
+(no buttons; the shade or Escape closes it): the title, "from" and the sender, "I did it by hand",
+the day and time with the year, then under "What I did" my words and the artifact (its chip, which
+opens it, and the link or the file's name); while under review, "Under review by" and the sender.
+The same small box opens from In's Forwarded and Sent back: "I passed it on" or "I sent it back",
+when, to whom, and under "Why?" my reason. It is kept in the desk's own record (`Handled`).
 
-A task I did by hand (S19) is a card in "Done" as a run's: the Done tile, the title, the sender ("You" for a task of my own), what I did on the second line, "by
-hand" in the time's place, no cost, and the Done badge; dimmed as work that
-is over. Pressing it opens the same small box: "I did it by hand", the Done badge and the day and
-time with the year, then under "What I did" my words and the artifact (its chip, which opens it,
-and the link or the file's name). It is kept in the desk's own record (`Handled`). A card or row of
-a run or a sent task whose task was sent back twice or more has a dim chip "sent back ×2" (S19),
-and one returned twice or more "returned ×2" (S22): on a Large card the last of its facts, in a
-List row before the second line. There is no chip for
-follow-ups, and no totals. State tiles (S26: one icon for each state, `TileKind` and `TILE_NAMES`
-in `places.ts`, drawn by `parts/StateTile.tsx`; the mock's screen 52). The tile has a `title` and
-an `aria-label`, the state's name; the three with the spot are on the paper colour with a thin
-line, the others on their pastel with an `--ink` icon, in both themes:
+State tiles (S26: one icon for each state, `TileKind` and `TILE_NAMES` in `places.ts`, drawn by
+`parts/StateTile.tsx`; the mock's screen 52). The tile has a `title` and an `aria-label`, the
+state's name; the three with the spot are on the paper colour with a thin line, the others on
+their pastel with an `--ink` icon, in both themes:
 
 | State | Where | Tile colour | Icon |
 | --- | --- | --- | --- |
-| New | a task waiting for me | paper | the spot coming in (`design/icons/spot-in.svg`) |
-| Review | work that came for my review | sky | the eye with a check (`IconEyeCheck`) |
+| New | a task sent straight to me, waiting | paper | the spot coming in (`design/icons/spot-in.svg`) |
+| Review | work that came for my review; my run waiting for my own look (S31) | sky | the eye with a check (`IconEyeCheck`) |
 | Sent back | a task sent back to me; one I sent back | paper | the spot going back (`spot-back.svg`) |
-| Stopped | a run that waits for me (a question, a permission, an artifact, changes asked for) or that I stopped | yellow | a filled rounded square (`IconPlayerStopFilled`) |
-| Failed | a run that failed; on Sent, a task whose run failed | red | the warning triangle (`IconAlertTriangle`) |
-| Awaiting | someone else has to act: Sent's Waiting; my work in review | lilac | the hourglass (`IconHourglassEmpty`) |
-| Running | an agent works on it | aqua | three dots, hopping (still for a person who asks for less motion) |
+| Stopped | a run that waits for me (a question, a permission, an artifact, changes asked for) or that I stopped | red | S31: drawn as Failed, the warning triangle; named "Stopped" (the filled square is on no row or card; the button that stops an agent keeps it) |
+| Failed | a run that failed | red | the warning triangle (`IconAlertTriangle`) |
+| Awaiting | someone else has to act and has not started: Out's Waiting | lilac | the hourglass (`IconHourglassEmpty`) |
+| Running | an agent works on it; on Out (S31), named "In progress": the receiver has started it | aqua | three dots, hopping (still for a person who asks for less motion) |
 | Done | done, signed off, or done by hand | mint | the check (`IconCheck`) |
-| Forwarded | a task I passed on | paper | the spot going on (`spot-forward.svg`) |
+| Forwarded | a task passed to me; one I passed on; on Out, one its receiver passed on | paper | the spot going on (`spot-forward.svg`) |
 
 **The two spot icons** (S21; `design/icons/spot-back.svg` and `spot-forward.svg`, the mock's
 screen 49). The task itself being moved: on a 24px grid, 2px round strokes, the spot a 5px filled
 circle in `--spot`, the arrow in `currentColor`. spot-back: the spot at the lower right; an arrow
 leaves it, curves over and points back to the left. spot-forward: the spot at the left; a straight
 arrow leaves it to the right. They are the tile of sent-back and forwarded cards and rows, stand
-before the words in the Sent back and Forwarded badges, on the task box's send-back and pass-on
-buttons, on a card passed on, and beside "via".
+before the words in the receipt's Sent back and Forwarded badges, on the task box's send-back and
+pass-on buttons, in the way in faces (S31), on In's Forwarded and Sent back heads, and beside "via".
 
 **A run.** As drawn: back, state tile, title, the clock while it runs (S21), folder chip, model
 chip, cost chip (coin and dollars to two places; left out when the agent gives no cost), the Receipt
 button once the run has ended and it is its task's latest run (S17), the sender's face with the name
-beside it (S16; in review, S22: "In review by" before it, and the Awaiting tile in the state tile's
-place, S26), stop (while it can be stopped). The white log follows the bottom unless the person has
+beside it (S16; under review, S22: "Under review by" before it (S31), and the Done tile in the
+state tile's place), stop (while it can be stopped; not while it waits for my look).
+
+*Waiting for my look* (S31, the mock's screen 58; `needs-look`): the Review tile; under the title
+"Look at what the agent made"; at the right of the bar two buttons, "Ask for changes" and "Accept"
+(the main one, `--accent`); under the bar, "The agent made:", a chip for each file it handed back
+(its name, opening it in a new tab) and the dim words "Kept under Artifacts.". "Accept" finishes
+the run as its end would have (done, or into its sender's review). "Ask for changes" opens the
+field at the foot ("What should the agent change?", focused); what is sent goes to the agent in the
+same session and the run is running again. The field is not shown otherwise while it waits for my
+look. The summary shows under the cards, as for a done run. The white log follows the bottom unless the person has
 scrolled up. The text uses plain agent lines, muted tool lines with a `›`, neutral user bubbles
 (S30: in the agent's own face, size, weight and line height; the bubble stays), tinted question
 panels, italic notes and red errors. Scrolled up more than a third of its height from the end, a
@@ -1082,12 +1109,12 @@ empty.
 
 **The receipt** (S12; a pop-up since S17, mock screens 29, 30, 14, 41 and 42). Once a run has
 ended, one button opens it, the icon `IconReceipt` and the word "Receipt": on a run's screen in the
-head with the chips for folder, agent and cost; in the box opened from Sent beside the summary's
+head with the chips for folder, agent and cost; in the box opened from Out beside the summary's
 heading. Cards on the boards have no button of their own (the card, then "Receipt"). Both people see
 the same receipt, the receipt as data (`GET /api/tasks/:id/receipt`), but for the note's field.
 
 It opens over the screen the way the task box does: a box in the middle on the shade (over the box
-from Sent, the lighter second shade), closed by its close button (`IconX`, "Close"), by Escape and by
+from Out, the lighter second shade), closed by its close button (`IconX`, "Close"), by Escape and by
 pressing the shade. Up to 760px wide and the window less 48px high, its body scrolling inside; on a
 window narrower than 700px it fills the window. Its head: "Receipt", then at the right one icon
 button, `IconCopy`, `title` and `aria-label` "Copy as JSON", which copies the receipt's JSON (indented
@@ -1099,8 +1126,8 @@ side when the box is at least 640px wide, otherwise one under the other:
   `title` "Everything the agent read and wrote: <in> read, <out> written."; "-" when the agent
   reports neither; the JSON keeps both numbers), the artifacts (each its icon and its words,
   then a check or a cross; one nobody checked, an email, "not checked", in dim words, S26), the
-  files handed back (each opens from its row), the cost and the outcome badge (Done; In review for
-  work in review, S22; none for a stopped or failed run since S21; still, as it is opened, not
+  files handed back (each opens from its row), the cost and the outcome badge (Done; Under review
+  for work under review, S22, S31; none for a stopped or failed run since S21; still, as it is opened, not
   come), and the receiver's note: the receiver's field ("A line for <sender>", Enter or the arrow;
   the edit tile changes it) while the task's result is theirs to write on, else the note under "from
   <receiver>" (in review, S22: no field; nothing else is done to it). Artifact or file rows appear
@@ -1125,52 +1152,53 @@ side when the box is at least 640px wide, otherwise one under the other:
   are no inputs; when `inputsCut`, a last dim line: "More than 500 inputs: the rest were not kept."
   A task done by hand (S19): the caption "What was asked", and "Prompt as sent" alone.
 
-**The outcome badge** (S16; question 5 answered: the badge, larger). One part wherever it shows,
-in Done lanes, the "In review" lane (S22) and on receipts only (S21): Large cards, List rows (a column of its own), the receipt
-(beside the cost; still, since S17: it is opened, not come). Sent back and Forwarded to have the
-spot icon before their words (S21). Its
-words are at 14px, with room around them to match; in the dark theme a flat pill, the state's pastel with `--ink` words in the body font at
-weight 600, no outline (S16b), in the light the redesign's pill in the title font; never turned.
-When it comes while the screen is open it lands once: in the dark it grows from 0.9 to its size in
-150ms, in the light it comes down; with reduced motion, not at all.
+**The outcome badge** (S16; question 5 answered: the badge, larger; S31: on receipts only). It
+shows on the receipt, beside the cost (still, since S17: it is opened, not come). Rows and cards
+have none since S31: the tile says it. Sent back and Forwarded to have the spot icon before their
+words (S21). Its words are at 14px, with room around them to match; in the dark theme a flat pill,
+the state's pastel with `--ink` words in the body font at weight 600, no outline (S16b), in the
+light the redesign's pill in the title font; never turned.
 
 | Badge | When | Colour |
 | --- | --- | --- |
 | Done | a task that was actually done (the run's state is done; signed off, for one in review, S22) | mint |
-| In review | work of mine that waits for its sender's sign-off, in the Dashboard's "In review" lane; and the receipt of work in review, for either person (S22) | sky |
+| Under review | the receipt of work waiting for its sender's sign-off, for either person (S22; "In review" until S31) | sky |
 | Sent back | a task I sent back | pink |
 | Forwarded to, the person's small face (20px) and name | a task I passed on | sky |
 
-Since S21 there is no "Not done" and no "Stopped" badge (S26: a run waiting for an artifact or
-stopped is in the Inbox's Stopped, or "Waiting" on Sent; its tile and its words say it). A failed card has
-no badge: its tile and its lane say it. Thumbnails show none (the square's
-`aria-label` ends with its words).
+Since S21 there is no "Not done" and no "Stopped" badge.
 
-**Sent.** What I asked of others that does not need me now (S26). The heading is "Sent", with
-"What you asked of others.". Right after the title (S30), the bin: a quiet square button with
-`IconTrash` and, while it holds anything, a small quiet count; its `title` and `aria-label` "The
-bin: <n> withdrawn tasks". The view switch is at the right. ("Send a task" left this bar for the
-menu in S30.) My sent tasks, newest first,
-in three lanes, always shown (S26; `sentLanes`): "Waiting" (the other person has it and no agent
-works on it: not started; their run waits for them, was stopped or failed; or I returned it for
-changes: the Awaiting tile, or the Failed tile for a failure, and why on its second line, in their
-name, `sentLine` above), "Running" (their agent works on it, with the clock), "Done" (done only,
-newest first by when each ended), each with a state tile, the title and the receiver as the person
-unit (the person it is with now). Work that came for my review and a task sent back to me need me:
-they are in the Inbox (Review, Sent back), not here. Signed off, a task is in "Done"; returned, in
-"Waiting", S22, S26. A task passed on
-(S13) stays in its lane; on a Large card a small forward arrow (the spot-forward icon since S21, 16px) stands
-just before the person, in List it comes before the name, with the `title`
-"Passed on by <names, in order, comma separated>". The inbox card has the same arrow after the
-sender's face:
+**Out** (S31; "Sent" from S4 to S30; the mock's screens 24, 28 and 35). What I asked of others.
+The heading is "Out", with "What you asked of others.". Right after the title (S30), the bin: a
+quiet square button with `IconTrash` and, while it holds anything, a small quiet count; its `title`
+and `aria-label` "The bin: <n> withdrawn tasks". The view switch is at the right. My sent tasks in
+three lanes, always shown (`sentLanes`):
 
-| Status | Lane | Tile (S26, `sentTile`) |
+- "Waiting", newest sent first: the other person has it and has not finished. Its tile says one
+  thing about their work (`sentTile`; the owner: "that way it'll seem less like surveillance
+  software"): the hourglass (Awaiting) while they have not started it, the Running tile, named "In
+  progress", once they have, whatever their run does (running, stopped, failed, waiting for their
+  look, or the changes I asked for). No clock, no chip, no word of their run. At the right the face
+  of the person it is with.
+- "Forwarded", newest sent first: its receiver passed it on (`via` not empty), not finished. The
+  Forwarded tile, the title and the way in faces (me, the first receiver, the one who has it now),
+  their words as the `title` and `aria-label`. No chip, no clock, no word of where it stands.
+- "Done", newest first by when each ended: the Done tile, the title, the face.
+
+Work that came for my review and a task sent back to me need me: they are in In (To review, Sent
+back to you), not here. A task I passed on is never on Out (it was sent to me: In's Forwarded); a
+task of my own is never here, and one of mine passed on is an ordinary task from me (Waiting).
+Signed off, a task is in "Done"; returned, in "Waiting". Pressing a card opens the task's box
+(look; revise is In's): it still shows more of the other person's run than the card does
+(follow-up 109).
+
+| Status | Lane | Tile (`sentTile`) |
 | --- | --- | --- |
-| waiting; running with `needs` set; stopped | Waiting | Awaiting |
-| failed | Waiting | Failed |
-| running, `needs` null | Running | Running |
+| waiting | Waiting | Awaiting |
+| running (any `needs`), failed, stopped | Waiting | Running, named "In progress" |
+| any of those with `via` not empty | Forwarded | Forwarded |
 | done | Done | Done |
-| in-review, rejected | none: the Inbox's Review, Sent back | Review, Sent back |
+| in-review, rejected | none: In's To review, Sent back to you | Review, Sent back |
 | withdrawn | none: the bin (S30) | none |
 
 **The bin** (S30, the mock's screen 57; `binOf` in `places.ts`). A task I sent to someone else and
@@ -1178,8 +1206,22 @@ withdrew goes to the bin: in no lane and on no other screen. Pressing the bin's 
 pop-up "Withdrawn" (a box, the close button, Escape and the shade close it): a row for each task,
 newest first by when it was withdrawn, each its title, who it was sent to (the small face and the
 name) and when it was withdrawn ("Dec 4, 8:40 PM"; the `title` with the year). Pressing a row opens
-the task's box to read, as Sent opens any task. Empty, it says "Nothing withdrawn." No putting
+the task's box to read, as Out opens any task. Empty, it says "Nothing withdrawn." No putting
 back, no emptying. A task of my own that I removed is not in it.
+
+**Artifacts** (S31, the mock's screens 59 and 60; `artifacts/Artifacts.tsx`, `GET /api/artifacts`).
+The bar: "Artifacts", "Every file handed back, newest first." and the count as a quiet pill. One
+list in a panel, with a dim head (File, Size, Task, Made by, When) and a row for each file handed
+back as an artifact in a task I can read, as its sender or as one who worked on it, newest first:
+the file's name after a small mark for its type (its extension in capitals in a `--well` box, "MD",
+"CSV", "PDF"; "FILE" with none or a long one), pressing it opening the file in a new tab; its size
+("820 B", "14 KB", "1.4 MB"; nothing when not known); the task's title, pressing it opening the task
+as Spot opens it elsewhere (my run of it, my record of a task I did by hand, else the task's box);
+who made it, the tiny face and the name, with the agent's name when an agent made it ("Bob, with
+Claude Code"); and when ("Dec 3, 2:05 PM"). Only files handed back: not links, emails, an
+extension's kinds, or a task's attachments. No folders, search, sorting or deleting (the owner:
+"Can figure out organization later."). Empty: "No files yet. A file handed back as an artifact
+shows here." Under 640px the size and the head go, and the maker and the time go under the name.
 
 **Settings.** The bar: "Settings". Under it the wells, each with a small title in the title font,
 filling the page area's width: in three columns from a page area of 1300px (You and Hub; Agent;
@@ -1226,9 +1268,10 @@ A new person's seed is their name; their colour is picked from the seven by the 
 `/spot-client.js`'s `spot.face(avatar)` is a plain-JS copy, kept the same by a test.
 
 **Icons.** The rail's icons are one set of line icons for both themes, drawn in the text's colour:
-`design/icons/spot-in.svg` (Inbox, S26: the spot coming in; its dot drawn as a hollow ring while the
-Inbox is empty), `dashboard.svg` (the stencil; S26: its top-left square in the spot's colour),
-`spot-out.svg` (Sent, S26: the spot going out), `settings.svg` (S16b; S15's second set is gone; S26
+`design/icons/spot-in.svg` (In, S26: the spot coming in; its dot drawn as a hollow ring while
+New is empty), `dashboard.svg` (the stencil; S26: its top-left square in the spot's colour),
+`spot-out.svg` (Out, S26: the spot going out), `artifacts.svg` (S31: a page with a folded corner and
+lines), `settings.svg` (S16b; S15's second set is gone; S26
 replaced `inbox.svg` and `sent.svg`). The mark at the top of the rail is the theme's own: `spot.svg` (the spot) in the dark,
 `mark.svg` (the redesign's) in the light. The two spot icons (S21, above) are drawn for Spot and
 inlined from `design/icons/` (copied into the app). Every other icon comes from `@tabler/icons-react` at `stroke={2.4}`:
@@ -1240,11 +1283,11 @@ inlined from `design/icons/` (copied into the app). Every other icon comes from 
 | run, send | `IconPlayerPlayFilled` |
 | send back (confirm); a task sent back (S21) | spot-back (`design/icons/spot-back.svg`, S21) |
 | pass it on; a task passed on; via (S13, S21) | spot-forward (`design/icons/spot-forward.svg`, S21) |
-| withdraw; remove a task of my own (S19); the bin on Sent's bar (S30) | `IconTrash` |
+| withdraw; remove a task of my own (S19); the bin on Out's bar (S30) | `IconTrash` |
 | Send a task, at the head of the menu (S30) | spot-new (`design/icons/spot-new.svg`): the spot, large, with a dark plus |
 | jump to the latest, in a run (S30) | `IconArrowDown` |
 | say | `IconArrowUp` |
-| stop; the Stopped tile (S26) | `IconPlayerStopFilled` |
+| stop (S31: no longer a tile; Stopped is drawn as Failed) | `IconPlayerStopFilled` |
 | back | `IconArrowLeft` |
 | add | `IconPlus` |
 | folder | `IconFolder` |
@@ -1255,20 +1298,21 @@ inlined from `design/icons/` (copied into the app). Every other icon comes from 
 | permission: ask, edits, full | `IconLock`, `IconPencil`, `IconBolt` |
 | artifact (S26; S27: each kind's own SVG, drawn in the words' colour, from the registry) | Spot's File, Link and Email: the shapes of `IconPaperclip`, `IconLink`, `IconMail`, served from `/extensions/spot/`; GitHub's mark from its folder |
 | check, allow; done by hand (S19); Accept, sign off (S22) | `IconCheck` |
-| attach a file as the artifact (S19); hand back a file instead (S22) | `IconPaperclip` |
+| attach a file as the artifact (S19); hand back a file instead (S22); a file's chip (S31) | `IconPaperclip` |
 | an artifact that held, did not (the receipt) | `IconCheck`, `IconX` |
-| the Review tile (S22) | `IconEyeCheck` |
+| the Review tile (S22; a run waiting for my look, S31) | `IconEyeCheck` |
 | save the note, change the note (the receipt) | `IconArrowUp`, `IconEdit` |
 | open the receipt; copy it as JSON (S17) | `IconReceipt`, `IconCopy` |
 | check again | `IconRefresh` |
 | the Awaiting tile (S26) | `IconHourglassEmpty` |
-| the Failed tile | `IconAlertTriangle` |
+| the Failed tile; the Stopped tile (S31) | `IconAlertTriangle` |
 | what was refused (the run's permission panel) | `IconKey` |
 | the note's edit tile (the receipt) | `IconEdit` |
 | new face | `IconDice5` |
 | theme: dark, light | `IconMoon`, `IconSun` |
 | an extension with no icon; a kind this desk does not have (S27) | `IconPuzzle` |
 | view: Large, Thumbnails, List | `IconLayoutGrid`, `IconGridDots`, `IconListDetails` |
+| the arrow in the way in faces (S31) | `IconArrowRight` |
 
 ## 9. Extensions
 
@@ -2022,3 +2066,88 @@ What was done (section 8 and `docs/rules.md` say the whole of it):
 - The bin: a withdrawn task I sent is in no lane, only in the bin on Sent's bar ("Withdrawn",
   newest first, each opening to read; "Nothing withdrawn." when empty); Withdraw's title is
   "Withdraw: moves it to the bin".
+
+### In and Out, Needs action, my own look, Under review inside Done, Artifacts, 2026-12-04 (unit S31)
+
+The owner, on the evening of 2026-12-04, after using what S26 made (their words, whole):
+
+> "Instead of stopped or failed, have a Needs Action column to the left. Get rid of the 'Running'
+> section in the Sent menu and add a Forwarded option instead showing who sent to who (with their
+> icons and an arrow and the orange thing, if we pretend the orange dot is the task. one is
+> passing to another. Make sure the dummy data has extensions for each file type in their name so
+> it's more self explanatory. In the Definition of Done on the Running obvservation page, it
+> should say requested artifact. Oh yknow what, we should also have an Artifacts option, maybe
+> just above the Settings options. And thats where files can go. So anything requesting a file
+> artifact can go into there. Umm for now I'm not sure how that should be organized but I suppose
+> it should have file details include who created the artifact. Can figure out organization
+> later. Yeah okay and then that'd be good for the agents because they would be able to have a
+> place to put stuff when they're done and creating the artifact. I suppose, maybe, for an
+> assignee, if they are creating an artifact (so not Mail and not GitHub and not URL) then when
+> the agent is done creating the artifact, there's a Review column in the Dashboard and it would
+> be like Needs Review and then the person can click the artifact(s) created. And instead of
+> showing items that are getting reviewed by others in the In Review column, that column should
+> go away and it should go to done and tehre should be a chip for Under Review (user icon)."
+
+Later the same evening, on seeing a mock of those screens (their words, whole):
+
+> "for forwarded it should show You -> Person 1 (fwded) Person 2 so it's clear. If You forwarded
+> to someone else, it shouldn't show up in your Sent menu, it should show as Fowarded. Oh alright
+> I see what's confusing here. Rename Inbox to Incoming and then it should have New (for Spots
+> from others), Forwarded (for Spots You forwarded onto others), and Sent Back (for Spots you
+> sent back to others). Dashboard Done should only show your own Spots that were done (or under
+> review per the under Review chip. Don't show the fwded and sent back stuff there since it will
+> show in the Incoming. and Sent should be renamed to Outgoing. Actually instead of
+> Incoming/Outgoing just do In and Out. In can show just new Spots from others, can separate by
+> directly sent vs someone forwded to you (show icons) vs someone rejected something you sent.
+> Priya is Reviewing their agent should be to the left of the user icon, just like the timer.
+> ummm and I suppose the timer for Sent stuff should just show whether its running and not
+> whether they're reviewing it. so it'll show spinning or the hourglass (for something that
+> hasn't been started). that way it'll seem less like surveillance software. No need to show the
+> Waiting/Running chips on the Forwarded thing; you don't care about tracking a forwarded task
+> anymore (though you could maybe open it to click for more details). in the In section, I
+> described what it would look like but just to clarifying, the Needs action section would go.
+> the Dashboard can show the Needs Actions as it does, while either using the excalamation (this
+> could count for stopped items AND errored items) and the review icon. so we don't need a stop
+> icon there anymore but I suppose one would still be used within the agent chat"
+
+And on the first mock of the rows and cards:
+
+> "In the Needs Review 'Your agent is done. Look at what it made" shouldn't be in the task box,
+> it should just be at the top next to Needs Review. might need to move the number count to the
+> right side. oh and it should be more concise like "Your agent is done". oh and the user icon
+> should be on the right, not underneath everything, that way it takes up less height in the
+> box. I'm thinking we should take out the descriptive text in all tasks and just leave the
+> titles. so no "After a deploy..blah blah" or "You sent it back:" blah blah. the chips and
+> other things explain what's going on. it could be too much text on a screen"
+
+What was done (section 8 and `docs/rules.md` say the whole of it):
+
+- The Inbox is "In" and Sent is "Out" in every word a person reads; addresses, routes and code
+  names stay (`#/inbox`, `#/sent`, `box=inbox`).
+- A new table of places (`places.ts`, `todo.ts`): In's New in four groups (Sent to you, Forwarded
+  to you, Sent back to you, To review), In's records Forwarded and Sent back; the Dashboard's
+  Running, Needs action, Done; Out's Waiting, Forwarded, Done.
+- In: two columns (New; Forwarded over Sent back), small group heads with icon, name and count,
+  "Nothing new.", "Nothing forwarded.", "Nothing sent back."; its count is New alone.
+- The Dashboard: "Needs action" between Running and Done, oldest first, every stop and failure
+  with Failed's tile (named Stopped or Failed) and a chip saying why; "Nothing needs action."; the
+  menu's Dashboard has a count (`signals.dashboard`) that beats when it rises.
+- My own look: a new run state, `needs-look` (hub `needs: "look"`), when an agent hands back a
+  file that holds; the Review tile and file chips on the card; the run's screen says "Look at what
+  the agent made", lists the files, and has Accept and Ask for changes; the sender's card does not
+  change; a desk closed meanwhile catches up; the receipt's time worked leaves the wait out.
+- Done holds only my own done work; "In review" is gone as a lane, and work waiting for sign-off
+  has the chip "Under review" with the sender's face; "In review" reads "Under review" everywhere.
+- Out: "Running" is gone; Waiting shows the hourglass or "In progress" (the Running tile) and no
+  clock; "Forwarded" with the way in faces and their words; a task I passed on is never on Out.
+- Artifacts: a screen at the menu's foot above Settings, every file handed back in a task I can
+  read, newest first, with type mark, size, task, maker ("Bob, with Claude Code") and time;
+  `GET /api/artifacts`; each file handed back keeps `size`, `by` and `at`; the run prompt says
+  files are kept under Artifacts.
+- A run's Definition of Done ends with "Requested artifact:" and its chips.
+- The demo's files have names with their extensions, of several types (`runbook-api-keys.md`,
+  `checkout-p95.csv`, `load-test-report.pdf`, `build.log`, `cart-estimate.png`), and the scripted
+  agent writes each as its name says; a handed-back file's chip shows its name.
+- Rows and cards: a title and no line of text, chips under it, the face at the right with its name
+  as its label, no badges; a lane's head with its count at the right; the way in faces on
+  forwarded rows and cards.
