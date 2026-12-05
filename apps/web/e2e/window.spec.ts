@@ -43,7 +43,9 @@ test.beforeAll(async ({ browser }) => {
       prompt: "",
       done: {
         text: "The tests pass and a pull request is open.",
-        proofs: ["pr-open"],
+        // GitHub's kind (unit S27), carried with its label.
+        proofs: ["github:pr-open"],
+        labels: { "github:pr-open": "Pull request · open" },
       },
       fileIds: [],
     });

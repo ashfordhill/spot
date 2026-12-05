@@ -6,7 +6,7 @@ import markIcon from "../icons/mark.svg?raw";
 import spotIcon from "../icons/spot.svg?raw";
 import spotInIcon from "../icons/spot-in.svg?raw";
 import spotOutIcon from "../icons/spot-out.svg?raw";
-import { pluginInfo } from "../testing.ts";
+import { extensionInfo } from "../testing.ts";
 import { setTheme, THEME_KEY } from "../theme/theme.ts";
 import { BEAT_MS, Rail, tiled } from "./Rail.tsx";
 
@@ -162,15 +162,18 @@ describe("the rail", () => {
     expect(countOf("Inbox")?.className).toBe("count");
   });
 
-  it("has a tile for each plugin that is on and has a view, below Sent, its icon or the puzzle", () => {
-    const plugins = tiled([
-      pluginInfo("tally"),
-      pluginInfo("plain", { icon: null }),
-      pluginInfo("off", { enabled: false }),
-      pluginInfo("broken", { error: "boom" }),
-      pluginInfo("headless", { view: null }),
+  it("has a tile for each extension that is on and has a view, below Sent, its icon or the puzzle", () => {
+    const extensions = tiled([
+      extensionInfo("tally"),
+      extensionInfo("plain", { icon: null }),
+      extensionInfo("off", { enabled: false }),
+      extensionInfo("broken", { error: "boom" }),
+      extensionInfo("headless", { view: null }),
+      extensionInfo("github", { shipped: true, installed: false }),
     ]);
-    render(<Rail screen="plugin" plugin="plain" signals={signals(0)} plugins={plugins} />);
+    render(
+      <Rail screen="extension" extension="plain" signals={signals(0)} extensions={extensions} />,
+    );
     const tiles = screen.getAllByRole("link");
     expect(tiles.map((tile) => tile.getAttribute("aria-label"))).toEqual([
       "Inbox",
@@ -181,13 +184,78 @@ describe("the rail", () => {
       "Settings",
     ]);
     const tally = screen.getByRole("link", { name: "Tally" });
-    expect(tally.getAttribute("href")).toBe("#/plugin/tally");
+    expect(tally.getAttribute("href")).toBe("#/extension/tally");
     expect(tally.getAttribute("title")).toBe("Tally");
-    expect(tally.querySelector("img")?.getAttribute("src")).toBe("/plugins/tally/icon.svg");
-    expect(tally.className).not.toContain("on");
+    expect(tally.querySelector("img")?.getAttribute("src")).toBe("/extensions/tally/icon.svg");
+    expect(tally.classList.contains("on")).toBe(false);
     const plain = screen.getByRole("link", { name: "Plain" });
     expect(plain.querySelector("img")).toBeNull();
     expect(plain.querySelector("svg")?.getAttribute("class")).toContain("tabler-icon-puzzle");
-    expect(plain.className).toContain("on");
+    expect(plain.classList.contains("on")).toBe(true);
+  });
+
+  it("draws a thin line before the extensions' items, only when an extension has an item (unit S27)", () => {
+    const { container, rerender } = render(<Rail screen="inbox" signals={signals(0)} />);
+    expect(container.querySelector("hr.rail-line")).toBeNull();
+
+    // Extensions without an item draw no line either.
+    const none = tiled([
+      extensionInfo("off", { enabled: false }),
+      extensionInfo("x", { view: null }),
+    ]);
+    rerender(<Rail screen="inbox" signals={signals(0)} extensions={none} />);
+    expect(none).toEqual([]);
+    expect(container.querySelector("hr.rail-line")).toBeNull();
+
+    rerender(
+      <Rail screen="inbox" signals={signals(0)} extensions={tiled([extensionInfo("tally")])} />,
+    );
+    const line = container.querySelectorAll("hr.rail-line");
+    expect(line).toHaveLength(1);
+    // Between Sent and the first extension's item.
+    expect(line[0]?.previousElementSibling).toBe(link("Sent"));
+    expect(line[0]?.nextElementSibling).toBe(link("Tally"));
+  });
+
+  it("shows an extension's own count from its badge, quiet and never beating; nothing at 0 (unit S27)", () => {
+    vi.useFakeTimers();
+    const tally = (badge: number) => [extensionInfo("tally", { badge })];
+    const { rerender } = render(<Rail screen="inbox" signals={signals(0)} extensions={tally(0)} />);
+    expect(countOf("Tally")).toBeNull();
+
+    rerender(<Rail screen="inbox" signals={signals(0)} extensions={tally(2)} />);
+    const chip = countOf("Tally");
+    expect(chip?.textContent).toBe("2");
+    expect(chip?.className).toBe("count quiet");
+    expect(chip?.getAttribute("title")).toBe("2 in Tally");
+    expect(chip?.getAttribute("aria-label")).toBe("2 in Tally");
+    expect(link("Tally").getAttribute("aria-describedby")).toBe(chip?.id);
+
+    // Going up does not make it beat.
+    rerender(<Rail screen="inbox" signals={signals(0)} extensions={tally(5)} />);
+    expect(countOf("Tally")?.textContent).toBe("5");
+    expect(countOf("Tally")?.className).toBe("count quiet");
+    act(() => vi.advanceTimersByTime(BEAT_MS + 100));
+    expect(countOf("Tally")?.className).toBe("count quiet");
+
+    rerender(<Rail screen="inbox" signals={signals(0)} extensions={tally(0)} />);
+    expect(countOf("Tally")).toBeNull();
+  });
+
+  it("never changes the Inbox's count or its dot with an extension's badge (unit S27)", () => {
+    const tally = (badge: number) => [extensionInfo("tally", { badge })];
+    const { rerender } = render(<Rail screen="inbox" signals={signals(0)} extensions={tally(4)} />);
+    expect(countOf("Inbox")).toBeNull();
+    expect(iconOf("Inbox")).toEqual(file(hollow(spotInIcon)));
+    expect(link("Inbox").querySelector(":scope > svg")?.getAttribute("class")).toBe(
+      "inbox-icon empty",
+    );
+
+    rerender(<Rail screen="inbox" signals={signals(1)} extensions={tally(9)} />);
+    expect(countOf("Inbox")?.textContent).toBe("1");
+    expect(countOf("Inbox")?.getAttribute("aria-label")).toBe("1 in the Inbox");
+    expect(iconOf("Inbox")).toEqual(file(spotInIcon));
+    expect(countOf("Tally")?.textContent).toBe("9");
+    expect(document.querySelectorAll(".rail .count")).toHaveLength(2);
   });
 });

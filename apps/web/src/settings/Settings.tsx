@@ -3,9 +3,9 @@ import {
   type Avatar,
   type Colour,
   colours,
-  DUPLICATE_PLUGIN,
+  DUPLICATE_EXTENSION,
+  type ExtensionInfo,
   type Permission,
-  type PluginInfo,
   type SettingsPatch,
   type Settings as SettingsShape,
 } from "@spot/core";
@@ -24,7 +24,7 @@ import {
   IconX,
   type TablerIcon,
 } from "@tabler/icons-react";
-import { type FormEvent, type ReactNode, useEffect, useState } from "react";
+import { type CSSProperties, type FormEvent, type ReactNode, useEffect, useState } from "react";
 import { api } from "../api.ts";
 import { Bar } from "../parts/Bar.tsx";
 import { Face } from "../parts/Face.tsx";
@@ -37,10 +37,11 @@ import { setTheme, type Theme, useTheme } from "../theme/theme.ts";
 /*
  * Settings (design section 8): the bar, then the wells: You (the face, the name, the colour, a new
  * face), Theme (dark or light, kept in this browser), Hub (the address and whether it is reached),
- * Agent (which agent, its model, the permission), Folders (the saved folders) and Plugins; in three
- * columns (You, Theme, Hub; Agent; Folders, Plugins) when the page area is 1300px wide or more, in
- * two (You, Theme, Hub, Agent; Folders, Plugins) from 860px, in one otherwise. Before joining, only the Hub well shows, with the
- * address, invite and name fields and the join button.
+ * Agent (which agent, its model, the permission), Folders (the saved folders) and Extensions (unit
+ * S27: those installed, those Spot ships to install, and adding one from a folder); in three
+ * columns (You, Theme, Hub; Agent; Folders, Extensions) when the page area is 1300px wide or more,
+ * in two (You, Theme, Hub, Agent; Folders, Extensions) from 860px, in one otherwise. Before
+ * joining, only the Hub well shows, with the address, invite and name fields and the join button.
  */
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -73,7 +74,7 @@ export function Settings() {
 }
 
 function Joined() {
-  const plugins = useDesk((desk) => desk.plugins);
+  const extensions = useDesk((desk) => desk.extensions);
   const [settings, setSettings] = useState<SettingsShape | null>(null);
   const [agents, setAgents] = useState<AgentInfo[] | null>(null);
   const [home, setHome] = useState<string | null>(null);
@@ -94,7 +95,7 @@ function Joined() {
     };
   }, []);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a plugin switched on or off may bring or take an agent, so the agents are read again when the plugins change.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: an extension switched on or off may bring or take an agent, so the agents are read again when the extensions change.
   useEffect(() => {
     let live = true;
     api.agents().then(
@@ -104,7 +105,7 @@ function Joined() {
     return () => {
       live = false;
     };
-  }, [plugins]);
+  }, [extensions]);
 
   const patch = async (change: SettingsPatch): Promise<boolean> => {
     setError(null);
@@ -131,7 +132,7 @@ function Joined() {
       </div>
       <div className="col c">
         <Folders settings={settings} home={home} patch={patch} onChange={setSettings} />
-        <Plugins plugins={plugins} />
+        <Extensions extensions={extensions} />
       </div>
     </div>
   );
@@ -510,12 +511,66 @@ function Folders({ settings, home, patch, onChange }: FoldersProps) {
   );
 }
 
-// ── Plugins ─────────────────────────────────────────────────────────────────
+// ── Extensions ──────────────────────────────────────────────────────────────
 
-function Plugins({ plugins }: { plugins: PluginInfo[] }) {
+const counted = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
+
+/** What an extension that is on adds, in dim words: "a page · 2 artifact kinds". */
+export function addsWords(extension: ExtensionInfo): string {
+  if (!extension.installed || !extension.enabled || extension.error) return "";
+  const { kinds, agents } = extension.adds;
+  return [
+    extension.view && "a page",
+    kinds > 0 && counted(kinds, "artifact kind"),
+    agents > 0 && counted(agents, "agent"),
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+/**
+ * Its icon, drawn in the words' colour as a kind's icon is (unit S27), so a black mark shows in
+ * the dark theme too; a puzzle piece when it has none.
+ */
+function Picture({ extension }: { extension: ExtensionInfo }) {
+  const style = extension.icon
+    ? ({ "--kind-icon": `url("${extension.icon}")` } as CSSProperties)
+    : undefined;
+  return (
+    <span className="picture sticker">
+      {style ? (
+        <span className="i kind-icon" aria-hidden="true" style={style} />
+      ) : (
+        <I of={IconPuzzle} />
+      )}
+    </span>
+  );
+}
+
+/** Its name and version, what it does, and (installed) what it adds. */
+function About({ extension }: { extension: ExtensionInfo }) {
+  const adds = addsWords(extension);
+  return (
+    <span className="what stacked" title={extension.path}>
+      <span className="name">
+        {extension.name} <small>{extension.version}</small>
+      </span>
+      {extension.description && <span className="description">{extension.description}</span>}
+      {adds && <span className="adds">{adds}</span>}
+    </span>
+  );
+}
+
+/**
+ * Extensions (unit S27): those installed, each with its switch and ✕; those Spot ships that are
+ * not, each with Install; then adding one from a folder, with what that means.
+ */
+function Extensions({ extensions }: { extensions: ExtensionInfo[] }) {
   const [path, setPath] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const installed = extensions.filter((one) => one.installed);
+  const available = extensions.filter((one) => !one.installed);
 
   const act = async (work: () => Promise<unknown>) => {
     setError(null);
@@ -532,67 +587,97 @@ function Plugins({ plugins }: { plugins: PluginInfo[] }) {
     event.preventDefault();
     if (path.trim() === "" || busy) return;
     setBusy(true);
-    if (await act(() => api.addPlugin(path.trim()))) setPath("");
+    if (await act(() => api.addExtension(path.trim()))) setPath("");
     setBusy(false);
   };
 
   return (
-    <Well title="Plugins">
-      {plugins.length > 0 && (
-        <ul className="items">
-          {plugins.map((plugin) => (
-            <li key={plugin.path} className="item plugin">
-              <span className="picture sticker">
-                {plugin.icon ? <img src={plugin.icon} alt="" /> : <I of={IconPuzzle} />}
-              </span>
-              <span className="what" title={plugin.path}>
-                {plugin.name} <small>{plugin.version}</small>
-              </span>
+    <Well title="Extensions">
+      <h3 className="sub">Installed</h3>
+      {installed.length === 0 ? (
+        <p className="none">None yet.</p>
+      ) : (
+        <ul className="items" aria-label="Installed">
+          {installed.map((extension) => (
+            <li key={extension.path} className="item extension">
+              <Picture extension={extension} />
+              <About extension={extension} />
               <button
                 type="button"
                 role="switch"
-                aria-checked={plugin.enabled}
-                className={plugin.enabled ? "switch on" : "switch"}
-                title={plugin.enabled ? `Switch ${plugin.name} off` : `Switch ${plugin.name} on`}
-                aria-label={plugin.name}
-                // A second plugin with one id cannot be on: the first has the id.
-                disabled={plugin.error === DUPLICATE_PLUGIN}
-                onClick={() => void act(() => api.switchPlugin(plugin.id, !plugin.enabled))}
+                aria-checked={extension.enabled}
+                className={extension.enabled ? "switch on" : "switch"}
+                title={
+                  extension.enabled ? `Switch ${extension.name} off` : `Switch ${extension.name} on`
+                }
+                aria-label={extension.name}
+                // A second extension with one id cannot be on: the first has the id.
+                disabled={extension.error === DUPLICATE_EXTENSION}
+                onClick={() =>
+                  void act(() => api.switchExtension(extension.id, !extension.enabled))
+                }
               >
                 <span className="knob" />
               </button>
               <button
                 type="button"
                 className="sq small sticker press"
-                title={`Remove ${plugin.name}`}
-                aria-label={`Remove ${plugin.name}`}
-                onClick={() => void act(() => api.removePlugin(plugin.id))}
+                title={`Remove ${extension.name}`}
+                aria-label={`Remove ${extension.name}`}
+                onClick={() => void act(() => api.removeExtension(extension.id))}
               >
                 <I of={IconX} />
               </button>
-              {plugin.error && <p className="trouble">{plugin.error}</p>}
+              {extension.error && <p className="trouble">{extension.error}</p>}
             </li>
           ))}
         </ul>
       )}
+      {available.length > 0 && (
+        <>
+          <h3 className="sub">Available</h3>
+          <ul className="items" aria-label="Available">
+            {available.map((extension) => (
+              <li key={extension.path} className="item extension">
+                <Picture extension={extension} />
+                <About extension={extension} />
+                <button
+                  type="button"
+                  className="chip press install"
+                  title={`Install ${extension.name}`}
+                  aria-label={`Install ${extension.name}`}
+                  onClick={() => void act(() => api.installExtension(extension.id))}
+                >
+                  Install
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      <h3 className="sub">Add from a folder</h3>
       <form className="adding" onSubmit={add}>
         <input
           className="path"
           value={path}
-          placeholder="/path/to/a/plugin"
-          aria-label="A plugin's folder"
+          placeholder="/path/to/an/extension"
+          aria-label="An extension's folder"
           onChange={(event) => setPath(event.target.value)}
         />
         <button
           type="submit"
           className="round go sticker press"
-          title="Add the plugin"
-          aria-label="Add the plugin"
+          title="Add the extension"
+          aria-label="Add the extension"
           disabled={path.trim() === "" || busy}
         >
           <I of={IconPlus} />
         </button>
       </form>
+      <p className="warning">
+        An extension runs with your own rights: it can use your agents, read and write your files
+        and start programs. Add only one you would run yourself.
+      </p>
       {error && <Slip>{error}</Slip>}
     </Well>
   );

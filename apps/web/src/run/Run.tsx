@@ -1,7 +1,7 @@
 import {
   allowed,
   anyArtifact,
-  checked,
+  checkedProof,
   type FileRef,
   type LogLine,
   type Proof,
@@ -33,7 +33,19 @@ import { Chip } from "../parts/Chip.tsx";
 import { Clock } from "../parts/Clock.tsx";
 import { Face } from "../parts/Face.tsx";
 import { I } from "../parts/Icon.tsx";
-import { ProofInside, proofChip, proofHref, proofRows, proofWords } from "../parts/Proofs.tsx";
+import {
+  askedChips,
+  InstallButton,
+  ProofInside,
+  proofHref,
+  proofRows,
+  proofWords,
+  toInstall,
+  UNKNOWN_KIND,
+  useChip,
+  useHandFields,
+  useKinds,
+} from "../parts/Proofs.tsx";
 import { type Reader, ReceiptBox, ReceiptButton } from "../parts/Receipt.tsx";
 import { RoundButton } from "../parts/RoundButton.tsx";
 import { Slip } from "../parts/Slip.tsx";
@@ -41,7 +53,7 @@ import { Slot } from "../parts/Slot.tsx";
 import { Tile } from "../parts/StateTile.tsx";
 import { useBottom } from "../parts/useBottom.ts";
 import { useDesk, usePerson } from "../store.ts";
-import { goodLink, goodSentTo } from "../taskbox/TaskBox.tsx";
+import { goodLink, goodText } from "../taskbox/TaskBox.tsx";
 
 /*
  * A run (design section 8, "A run"; the mock's screen 4). The bar: back, the state tile, the
@@ -133,14 +145,22 @@ function Refused({
 
 /**
  * One artifact asked for (unit S26): its chip, the same as everywhere a kind is shown, mint when it
- * holds and yellow while missing, and after it its state in a word: "met", "missing", or for an
- * email, which Spot does not check, "not checked". A met one opens in a new tab.
+ * holds and yellow while missing, and after it its state in a word: "met", "missing", or for one
+ * nobody checked (an email; a kind with no check, or whose check failed; unit S27) "not checked";
+ * a check's note is its title. A kind this desk does not have is dim, and "not checked". A met one
+ * opens in a new tab.
  */
 function ProofRow({ proof }: { proof: Proof }) {
-  const href = proof.ok ? proofHref(proof) : null;
-  const state = !proof.ok ? "missing" : checked(proof.kind) ? "met" : "not checked";
-  const tone = proof.ok ? "mint" : "yellow";
-  const inside = <ProofInside chip={proofChip(proof.kind)} words={proofWords(proof)} />;
+  const chip = useChip(proof.kind, proof.label);
+  const href = proof.ok ? proofHref(proof, chip) : null;
+  const state =
+    !chip.known || (proof.ok && !checkedProof(proof))
+      ? "not checked"
+      : proof.ok
+        ? "met"
+        : "missing";
+  const tone = !chip.known ? "unknown" : proof.ok ? "mint" : "yellow";
+  const inside = <ProofInside chip={chip} words={proofWords(proof, chip)} />;
   return (
     <div className="proofrow">
       {href ? (
@@ -154,9 +174,16 @@ function ProofRow({ proof }: { proof: Proof }) {
           {inside}
         </a>
       ) : (
-        <span className={`chip ${tone}`}>{inside}</span>
+        <span className={`chip ${tone}`} title={chip.known ? undefined : UNKNOWN_KIND}>
+          {inside}
+        </span>
       )}
-      <span className={state === "not checked" ? "not-checked" : "said"}>{state}</span>
+      <span
+        className={state === "not checked" ? "not-checked" : "said"}
+        title={proof.note ?? undefined}
+      >
+        {state}
+      </span>
     </div>
   );
 }
@@ -169,12 +196,20 @@ type Moves = {
 };
 
 /**
- * On a run waiting for an artifact (unit S22): a link, or who an email went to ("Sent to", unit
- * S26), or a file in their place (the paperclip), then "check again" and "Accept". Accept is off
- * until an artifact holds, counting the one given here: a good link or a "Sent to" (not both), a
- * file the hub has. Enter in either field accepts too.
+ * On a run waiting for an artifact (unit S22): a link, or a line of text (an email's "Sent to",
+ * unit S26), or a file in their place (the paperclip), then "check again" and "Accept". Each field
+ * is drawn from the kind it is for (unit S27): its words are the kind's hint (the link's are "A link
+ * that shows the work" unless the task asks for a kind of link of its own); the text field and the
+ * paperclip show only when the desk has a kind of that form. Accept is off until an artifact
+ * holds, counting the one given here: a good link or line of text (not both), a file the hub has.
+ * Enter in either field accepts too.
  */
-function ArtifactRow({ run, moves }: { run: Run; moves: Moves }) {
+function ArtifactRow({ run, task, moves }: { run: Run; task: Task | null; moves: Moves }) {
+  const fields = useHandFields(task?.done ?? null, run.proofs);
+  const linkWords =
+    fields.link && task?.done.proofs.includes(fields.link.id)
+      ? fields.link.hint
+      : "A link that shows the work";
   const [link, setLink] = useState("");
   const [sentTo, setSentTo] = useState("");
   const [file, setFile] = useState<{ name: string; ref: FileRef | null } | null>(null);
@@ -188,7 +223,7 @@ function ArtifactRow({ run, moves }: { run: Run; moves: Moves }) {
       : typed !== ""
         ? goodLink(typed)
         : to !== ""
-          ? goodSentTo(sentTo)
+          ? goodText(sentTo)
           : anyArtifact(run.proofs);
   const ready = holds && !moves.busy;
 
@@ -206,7 +241,7 @@ function ArtifactRow({ run, moves }: { run: Run; moves: Moves }) {
     if (!ready) return;
     if (file?.ref) moves.accept({ fileId: file.ref.id });
     else if (typed !== "") moves.accept({ link: typed });
-    else if (to !== "") moves.accept({ email: { to } });
+    else if (to !== "") moves.accept({ text: to });
     else moves.accept({});
   };
   const enter = (event: KeyboardEvent<HTMLInputElement>) => {
@@ -237,34 +272,38 @@ function ArtifactRow({ run, moves }: { run: Run; moves: Moves }) {
           <input
             className="in"
             type="url"
-            placeholder="A link that shows the work"
-            aria-label="A link that shows the work"
+            placeholder={linkWords}
+            aria-label={linkWords}
             value={link}
             onChange={(event) => setLink(event.target.value)}
             onKeyDown={enter}
           />
-          <input
-            className="in sent-to"
-            type="text"
-            placeholder="Sent to"
-            aria-label="Sent to"
-            title="Who the email went to"
-            value={sentTo}
-            maxLength={200}
-            onChange={(event) => setSentTo(event.target.value)}
-            onKeyDown={enter}
-          />
+          {fields.text && (
+            <input
+              className="in sent-to"
+              type="text"
+              placeholder={fields.text.hint}
+              aria-label={fields.text.hint}
+              title={`${fields.text.label} · ${fields.text.hint}`}
+              value={sentTo}
+              maxLength={500}
+              onChange={(event) => setSentTo(event.target.value)}
+              onKeyDown={enter}
+            />
+          )}
         </>
       )}
-      <button
-        type="button"
-        className="sq small sticker press"
-        title="Hand back a file instead"
-        aria-label="Hand back a file instead"
-        onClick={() => picker.current?.click()}
-      >
-        <I of={IconPaperclip} />
-      </button>
+      {fields.file && (
+        <button
+          type="button"
+          className="sq small sticker press"
+          title="Hand back a file instead"
+          aria-label="Hand back a file instead"
+          onClick={() => picker.current?.click()}
+        >
+          <I of={IconPaperclip} />
+        </button>
+      )}
       <input
         ref={picker}
         type="file"
@@ -307,8 +346,13 @@ type SideProps = {
 };
 
 function Side({ run, task, moves }: SideProps) {
-  const kinds = task?.done.proofs ?? [...new Set(run.proofs.map((proof) => proof.kind))];
-  const rows = proofRows(kinds, run.proofs);
+  const done = task?.done ?? { proofs: [...new Set(run.proofs.map((proof) => proof.kind))] };
+  const rows = proofRows(done, run.proofs);
+  // A kind of an extension Spot ships that this desk does not have: one press installs it.
+  const install = toInstall(
+    askedChips(done, useKinds()),
+    useDesk((desk) => desk.extensions),
+  );
   const prompt = task ? (task.runPrompt ?? task.prompt) : "";
   return (
     <aside className="side">
@@ -318,7 +362,14 @@ function Side({ run, task, moves }: SideProps) {
           // biome-ignore lint/suspicious/noArrayIndexKey: two files handed back are two rows.
           <ProofRow key={`${proof.kind}-${i}`} proof={proof} />
         ))}
-        {run.state === "needs-proof" && <ArtifactRow run={run} moves={moves} />}
+        {install.length > 0 && (
+          <div className="install-row">
+            {install.map((extension) => (
+              <InstallButton key={extension.id} extension={extension} />
+            ))}
+          </div>
+        )}
+        {run.state === "needs-proof" && <ArtifactRow run={run} task={task} moves={moves} />}
       </Slot>
       {prompt.trim() !== "" && (
         <Slot caption="Prompt">

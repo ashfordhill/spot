@@ -1,139 +1,274 @@
-import { checked, type Proof, type ProofKind } from "@spot/core";
 import {
-  IconBrandGithubFilled,
-  IconLink,
-  IconMail,
-  IconPaperclip,
-  type TablerIcon,
-} from "@tabler/icons-react";
+  type ArtifactAsk,
+  type ArtifactKindInfo,
+  checkedProof,
+  type DefinitionOfDone,
+  type ExtensionInfo,
+  kindExtension,
+  kindLabel,
+  type Proof,
+} from "@spot/core";
+import { IconPuzzle } from "@tabler/icons-react";
+import { type CSSProperties, useState } from "react";
 import { api } from "../api.ts";
+import { useDesk } from "../store.ts";
 import { Chip } from "./Chip.tsx";
 import { I } from "./Icon.tsx";
 
 /*
  * The kinds of artifact (the code's proofs) of The Definition of Done (unit S26): one chip for each,
- * an icon and its words, the same everywhere a kind is shown or chosen (the inbox's rows, the task
- * box, the new-task box's picker, the run's screen, the receipt, the review box):
- *   Pull request · open      the GitHub mark
- *   Pull request · merged    the GitHub mark
- *   File                     the paperclip
- *   Link                     the link
- *   Email                    the envelope
+ * an icon and its label, the same everywhere a kind is shown or chosen (the inbox's rows, the task
+ * box, the new-task box's picker, the run's screen, the receipt, the review box).
+ *
+ * The screens know no kind (unit S27): every chip is drawn from the kinds the desk has (`GET
+ * /api/artifact-kinds`: Spot's own File, Link and Email, and each installed extension's), its icon
+ * the kind's own SVG in the colour of the words around it. A kind a task asks for that this desk
+ * does not have is drawn dim, in the label the task carries, with the puzzle piece and the title
+ * "From an extension this desk does not have"; where it is one of an extension Spot ships, the
+ * row of chips ends with a quiet "Install <name>" (the task box, the run's screen), and one press
+ * installs it.
+ *
  * Where a row or a box lists the kinds a task asks for, the list is labelled "Requested artifact:";
- * where it lists what came back, "Handed back:". An email handed back reads "Email · sent to <who>",
- * and where an artifact's state is shown it says "not checked": Spot does not check it.
+ * where it lists what came back, "Handed back:". A line of text handed back reads "<label> · <its
+ * hint> <the text>" ("Email · sent to Dana"), and where an artifact's state is shown, one nobody
+ * checked says "not checked".
  */
 
-export type ProofChip = { kind: ProofKind; icon: TablerIcon; words: string };
+export const UNKNOWN_KIND = "From an extension this desk does not have";
 
-/** The kinds, in the order they are shown and sent. */
-export const proofChips: ProofChip[] = [
-  { kind: "pr-open", icon: IconBrandGithubFilled, words: "Pull request · open" },
-  { kind: "pr-merged", icon: IconBrandGithubFilled, words: "Pull request · merged" },
-  { kind: "file", icon: IconPaperclip, words: "File" },
-  { kind: "link", icon: IconLink, words: "Link" },
-  { kind: "email", icon: IconMail, words: "Email" },
-];
+/** A kind as a chip draws it. */
+export type KindChip = {
+  id: string;
+  label: string;
+  /** Its icon's address; null for a kind this desk does not have. */
+  icon: string | null;
+  /** Whether this desk has the kind. */
+  known: boolean;
+  /** What is handed back for it, when the desk knows. */
+  ask: ArtifactAsk | null;
+  hint: string;
+};
 
-export const proofChip = (kind: ProofKind): ProofChip =>
-  proofChips.find((chip) => chip.kind === kind) ?? (proofChips[0] as ProofChip);
+/** The kinds this desk has, as the desk lists them. */
+export const useKinds = (): ArtifactKindInfo[] => useDesk((desk) => desk.kinds);
 
-/** The words of an artifact handed back: its kind's, and for an email who it went to. */
-export function proofWords(proof: Proof): string {
-  const { words } = proofChip(proof.kind);
-  return proof.kind === "email" && proof.value.trim() !== ""
-    ? `${words} · sent to ${proof.value}`
-    : words;
+/** A kind's chip: the desk's kind, else one it does not have, in the first label given. */
+export function chipOf(
+  kind: string,
+  kinds: readonly ArtifactKindInfo[],
+  ...labels: (string | null | undefined)[]
+): KindChip {
+  const found = kinds.find((one) => one.id === kind);
+  if (found) {
+    const { id, label, icon, ask, hint } = found;
+    return { id, label, icon, known: true, ask, hint };
+  }
+  return {
+    id: kind,
+    label: kindLabel(kind, ...labels),
+    icon: null,
+    known: false,
+    ask: null,
+    hint: "",
+  };
+}
+
+/** A kind's chip from the desk's kinds, with the labels to fall back on. */
+export const useChip = (kind: string, ...labels: (string | null | undefined)[]): KindChip =>
+  chipOf(kind, useKinds(), ...labels);
+
+/** What is handed back for an artifact: as it says, else as its kind says, else a link. */
+const askFor = (proof: Proof, chip: KindChip): ArtifactAsk => proof.ask ?? chip.ask ?? "link";
+
+/**
+ * The words of an artifact handed back: its kind's label; for a line of text, the hint and the
+ * text after it ("Email · sent to Dana").
+ */
+export function proofWords(proof: Proof, chip: KindChip): string {
+  if (askFor(proof, chip) !== "text" || proof.value.trim() === "") return chip.label;
+  const hint = chip.hint.trim();
+  const lead = hint === "" ? "" : `${hint[0]?.toLowerCase()}${hint.slice(1)} `;
+  return `${chip.label} · ${lead}${proof.value}`;
+}
+
+/**
+ * A kind's icon: its SVG, drawn in the colour of the words around it; the puzzle piece for a kind
+ * this desk does not have, or one without an icon.
+ */
+export function KindIcon({ chip }: { chip: KindChip }) {
+  if (!chip.icon) return <I of={IconPuzzle} />;
+  const style = { "--kind-icon": `url("${chip.icon}")` } as CSSProperties;
+  return <span className="i kind-icon" aria-hidden="true" style={style} />;
 }
 
 /** A chip's icon and its words. */
-export function ProofInside({ chip, words }: { chip: ProofChip; words?: string }) {
+export function ProofInside({ chip, words }: { chip: KindChip; words?: string }) {
   return (
     <>
-      <I of={chip.icon} />
-      <span>{words ?? chip.words}</span>
+      <KindIcon chip={chip} />
+      <span>{words ?? chip.label}</span>
     </>
   );
 }
 
-/** One kind asked for: its chip. */
-export function ArtifactChip({ kind }: { kind: ProofKind }) {
+/** One kind asked for: its chip; dim, and saying so, when this desk does not have it. */
+export function ArtifactChip({ chip }: { chip: KindChip }) {
+  if (!chip.known) {
+    return (
+      <span className="chip unknown" title={UNKNOWN_KIND}>
+        <ProofInside chip={chip} />
+      </span>
+    );
+  }
   return (
     <Chip>
-      <ProofInside chip={proofChip(kind)} />
+      <ProofInside chip={chip} />
     </Chip>
   );
 }
 
-/** The kinds asked for, in the chips' order. */
-export const askedKinds = (kinds: readonly ProofKind[]): ProofKind[] =>
-  proofChips.map((chip) => chip.kind).filter((kind) => kinds.includes(kind));
+type Done = Pick<DefinitionOfDone, "proofs" | "labels">;
+
+/** The chips of the kinds a task asks for, in the order it asks for them. */
+export function askedChips(done: Done, kinds: readonly ArtifactKindInfo[]): KindChip[] {
+  return done.proofs.map((kind) => chipOf(kind, kinds, done.labels?.[kind]));
+}
+
+/**
+ * The extensions Spot ships that would draw the kinds this desk does not have: one press installs
+ * each (unit S27).
+ */
+export function toInstall(
+  chips: KindChip[],
+  extensions: readonly ExtensionInfo[],
+): ExtensionInfo[] {
+  const wanted = new Set(chips.filter((chip) => !chip.known).map((chip) => kindExtension(chip.id)));
+  return extensions.filter((one) => one.shipped && !one.installed && wanted.has(one.id));
+}
+
+/** A quiet button that installs an extension Spot ships, saying why it could not. */
+export function InstallButton({ extension }: { extension: ExtensionInfo }) {
+  const [busy, setBusy] = useState(false);
+  const [trouble, setTrouble] = useState<string | null>(null);
+  const install = async () => {
+    setBusy(true);
+    setTrouble(null);
+    try {
+      await api.installExtension(extension.id);
+    } catch (error) {
+      setTrouble(error instanceof Error ? error.message : String(error));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <>
+      <button
+        type="button"
+        className="install-kind"
+        title={`Install ${extension.name}: ${extension.description || "an extension Spot ships"}`}
+        disabled={busy}
+        onClick={() => void install()}
+      >
+        Install {extension.name}
+      </button>
+      {trouble && <span className="install-trouble">{trouble}</span>}
+    </>
+  );
+}
 
 /**
  * The kinds a task asks for, labelled "Requested artifact:", as chips in one row that wraps when
- * there are many. Nothing when it asks for none.
+ * there are many; with `install`, ended by "Install <name>" for each extension Spot ships that would
+ * draw one this desk does not have. Nothing when it asks for none.
  */
-export function Requested({ kinds }: { kinds: readonly ProofKind[] }) {
-  const asked = askedKinds(kinds);
-  if (asked.length === 0) return null;
+export function Requested({ done, install = false }: { done: Done; install?: boolean }) {
+  const chips = askedChips(done, useKinds());
+  const extensions = useDesk((desk) => desk.extensions);
+  if (chips.length === 0) return null;
   return (
     <span className="artifacts-row">
       <span className="artifacts-label">Requested artifact:</span>
-      {asked.map((kind) => (
-        <ArtifactChip key={kind} kind={kind} />
+      {chips.map((chip) => (
+        <ArtifactChip key={chip.id} chip={chip} />
       ))}
+      {install &&
+        toInstall(chips, extensions).map((extension) => (
+          <InstallButton key={extension.id} extension={extension} />
+        ))}
     </span>
   );
 }
 
 /** What came back, labelled "Handed back:": a chip for each artifact that holds. */
 export function HandedBack({ proofs }: { proofs: readonly Proof[] }) {
+  const kinds = useKinds();
   const held = proofs.filter((proof) => proof.ok);
   if (held.length === 0) return null;
   return (
     <span className="artifacts-row">
       <span className="artifacts-label">Handed back:</span>
-      {held.map((proof, i) => (
-        // biome-ignore lint/suspicious/noArrayIndexKey: two files handed back are two chips.
-        <Chip key={`${proof.kind}-${i}`}>
-          <ProofInside chip={proofChip(proof.kind)} words={proofWords(proof)} />
-        </Chip>
-      ))}
+      {held.map((proof, i) => {
+        const chip = chipOf(proof.kind, kinds, proof.label);
+        return (
+          // biome-ignore lint/suspicious/noArrayIndexKey: two files handed back are two chips.
+          <Chip key={`${proof.kind}-${i}`}>
+            <ProofInside chip={chip} words={proofWords(proof, chip)} />
+          </Chip>
+        );
+      })}
     </span>
   );
 }
 
-type PickerProps = {
-  kinds: ProofKind[];
-  onChange: (kinds: ProofKind[]) => void;
-};
-
-/** Turns one kind on or off. A pull request is asked for open or merged, never both. */
-export function toggleProof(proofs: ProofKind[], kind: ProofKind): ProofKind[] {
-  if (proofs.includes(kind)) return proofs.filter((k) => k !== kind);
-  const other = kind === "pr-open" ? "pr-merged" : kind === "pr-merged" ? "pr-open" : null;
-  return askedKinds([...proofs.filter((k) => k !== other), kind]);
+/** Turns one kind on or off; the kinds stay in `order` (the desk's), others after them. */
+export function toggleProof(proofs: string[], kind: string, order: readonly string[]): string[] {
+  if (proofs.includes(kind)) return proofs.filter((one) => one !== kind);
+  const next = [...proofs, kind];
+  const at = (one: string) => {
+    const i = order.indexOf(one);
+    return i < 0 ? order.length + next.indexOf(one) : i;
+  };
+  return next.sort((a, b) => at(a) - at(b));
 }
+
+type PickerProps = {
+  kinds: string[];
+  /** The labels the task carries, for a kind it asks for that this desk does not have. */
+  labels?: Record<string, string>;
+  onChange: (kinds: string[]) => void;
+};
 
 /**
  * The picker of the new-task box and of a Definition of Done I write (unit S26): labelled
- * "Requested artifact", each kind a chip that turns on and off.
+ * "Requested artifact", each kind of this desk a chip that turns on and off (unit S27: the desk's
+ * kinds alone). A kind asked for already that this desk does not have stays, dim, until it is
+ * turned off.
  */
-export function ArtifactPicker({ kinds, onChange }: PickerProps) {
+export function ArtifactPicker({ kinds, labels, onChange }: PickerProps) {
+  const desk = useKinds();
+  const order = desk.map((kind) => kind.id);
+  const chips = [
+    ...desk.map((kind) => chipOf(kind.id, desk)),
+    ...kinds
+      .filter((kind) => !order.includes(kind))
+      .map((kind) => chipOf(kind, desk, labels?.[kind])),
+  ];
   return (
     // biome-ignore lint/a11y/useSemanticElements: a group of toggles, labelled, not a form's fieldset.
     <div className="artifacts-pick" role="group" aria-label="Requested artifact">
       <span className="artifacts-label">Requested artifact</span>
       <span className="proofs">
-        {proofChips.map((chip) => {
-          const on = kinds.includes(chip.kind);
+        {chips.map((chip) => {
+          const on = kinds.includes(chip.id);
           return (
             <Chip
-              key={chip.kind}
+              key={chip.id}
               tone={on ? "sky" : null}
-              label={chip.words}
+              label={chip.label}
+              title={chip.known ? chip.label : `${chip.label}: ${UNKNOWN_KIND}`}
               pressed={on}
-              onPress={() => onChange(toggleProof(kinds, chip.kind))}
+              onPress={() => onChange(toggleProof(kinds, chip.id, order))}
             >
               <ProofInside chip={chip} />
             </Chip>
@@ -144,59 +279,45 @@ export function ArtifactPicker({ kinds, onChange }: PickerProps) {
   );
 }
 
-/** Where a proof opens: the pull request or link itself, or the file through the desk. */
-export function proofHref(proof: Proof): string | null {
-  if (!proof.value || proof.kind === "email") return null;
-  if (proof.kind === "file") return api.fileUrl(proof.value);
+/** Where an artifact opens: a link itself, a file through the desk; a line of text nowhere. */
+export function proofHref(proof: Proof, chip: KindChip): string | null {
+  if (!proof.value) return null;
+  const ask = askFor(proof, chip);
+  if (ask === "text") return null;
+  if (ask === "file") return api.fileUrl(proof.value);
   return /^https?:\/\//i.test(proof.value) ? proof.value : null;
 }
 
 /**
- * One row for each proof asked for, in the chips' order: the proofs given for it (a file proof
- * for each file handed back), or one that is missing.
+ * One row for each kind asked for, in the order asked: the artifacts given for it (one for each
+ * file handed back), or one that is missing.
  */
-export function proofRows(kinds: ProofKind[], given: Proof[]): Proof[] {
-  return proofChips
-    .filter((chip) => kinds.includes(chip.kind))
-    .flatMap((chip) => {
-      const mine = given.filter((proof) => proof.kind === chip.kind);
-      return mine.length > 0 ? mine : [{ kind: chip.kind, value: "", ok: false }];
-    });
+export function proofRows(done: Done, given: Proof[]): Proof[] {
+  return done.proofs.flatMap((kind) => {
+    const mine = given.filter((proof) => proof.kind === kind);
+    if (mine.length > 0) return mine;
+    const label = done.labels?.[kind];
+    return [{ kind, value: "", ok: false, ...(label ? { label } : {}) }];
+  });
 }
 
-/** "not checked", in dim words, for an artifact Spot does not check (an email, unit S26). */
-export function NotChecked({ kind }: { kind: ProofKind }) {
-  if (checked(kind)) return null;
+/** "not checked", in dim words, for an artifact nobody checked (an email, a kind with no check). */
+export function NotChecked({ proof }: { proof: Proof }) {
+  if (checkedProof(proof)) return null;
   return <span className="not-checked">not checked</span>;
 }
 
 /**
- * An artifact handed back: a chip that opens the pull request, link or file; mint when it holds,
- * yellow when not. An email opens nothing: who it went to, and "not checked".
+ * An artifact handed back: a chip that opens the link or the file; mint when it holds, yellow when
+ * not. A line of text opens nothing. One nobody checked says "not checked" beside it.
  */
 export function ProofLink({ proof }: { proof: Proof }) {
-  const chip = proofChip(proof.kind);
-  const words = proofWords(proof);
-  const href = proofHref(proof);
+  const chip = useChip(proof.kind, proof.label);
+  const words = proofWords(proof, chip);
+  const href = proofHref(proof, chip);
   const tone = proof.ok ? "mint" : "yellow";
-  if (proof.kind === "email") {
-    return (
-      <span className="proof-email">
-        <Chip tone={tone}>
-          <ProofInside chip={chip} words={words} />
-        </Chip>
-        <NotChecked kind={proof.kind} />
-      </span>
-    );
-  }
-  if (!href) {
-    return (
-      <Chip tone={tone}>
-        <ProofInside chip={chip} words={words} />
-      </Chip>
-    );
-  }
-  return (
+  const inside = <ProofInside chip={chip} words={words} />;
+  const shown = href ? (
     <a
       className={`chip ${tone} press`}
       href={href}
@@ -204,7 +325,45 @@ export function ProofLink({ proof }: { proof: Proof }) {
       rel="noopener noreferrer"
       title={proof.value}
     >
-      <ProofInside chip={chip} words={words} />
+      {inside}
     </a>
+  ) : (
+    <Chip tone={tone}>{inside}</Chip>
   );
+  if (checkedProof(proof)) return shown;
+  return (
+    <span className="proof-email">
+      {shown}
+      <NotChecked proof={proof} />
+    </span>
+  );
+}
+
+/**
+ * The kind a field of a hand-back row is for (unit S27): the first kind asked for of that form that
+ * does not hold yet, else this desk's first of that form; null when the desk has none, and the
+ * field is not drawn. Its hint is the field's words.
+ */
+export function fieldChip(
+  ask: ArtifactAsk,
+  done: Done | null,
+  held: readonly Proof[],
+  kinds: readonly ArtifactKindInfo[],
+): KindChip | null {
+  const asked = (done?.proofs ?? [])
+    .filter((kind) => !held.some((proof) => proof.kind === kind && proof.ok))
+    .map((kind) => kinds.find((one) => one.id === kind))
+    .find((kind) => kind?.ask === ask);
+  const found = asked ?? kinds.find((one) => one.ask === ask);
+  return found ? chipOf(found.id, kinds) : null;
+}
+
+/** The fields of a hand-back row: a link, a line of text, a file, each when the desk has a kind. */
+export function useHandFields(done: Done | null, held: readonly Proof[]) {
+  const kinds = useKinds();
+  return {
+    link: fieldChip("link", done, held, kinds),
+    text: fieldChip("text", done, held, kinds),
+    file: fieldChip("file", done, held, kinds),
+  };
 }

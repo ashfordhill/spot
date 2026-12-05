@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { App, parseRoute } from "./App.tsx";
 import { useDesk } from "./store.ts";
 import { FakeEventSource } from "./test-setup.ts";
-import { ash, bob, deskState, fakeDesk, pluginInfo, task } from "./testing.ts";
+import { ash, bob, deskState, extensionInfo, fakeDesk, SPOT_KINDS, task } from "./testing.ts";
 
 describe("the routes", () => {
   it("reads the hash routes of the design", () => {
@@ -12,7 +12,8 @@ describe("the routes", () => {
     expect(parseRoute("#/sent")).toEqual({ screen: "sent" });
     expect(parseRoute("#/settings")).toEqual({ screen: "settings" });
     expect(parseRoute("#/run/r-1")).toEqual({ screen: "run", id: "r-1" });
-    expect(parseRoute("#/plugin/tally")).toEqual({ screen: "plugin", id: "tally" });
+    expect(parseRoute("#/extension/tally")).toEqual({ screen: "extension", id: "tally" });
+    expect(parseRoute("#/plugin/tally")).toBeNull();
     expect(parseRoute("")).toBeNull();
     expect(parseRoute("#/nowhere")).toBeNull();
   });
@@ -29,7 +30,8 @@ describe("the app", () => {
       runs: [],
       logs: {},
       asks: {},
-      plugins: [],
+      extensions: [],
+      kinds: [],
     });
     window.location.hash = "";
   });
@@ -78,36 +80,65 @@ describe("the app", () => {
     expect(screen.getByText("Nothing new, nothing to review, nothing sent back.")).toBeTruthy();
   });
 
-  it("shows a plugin's view in a frame filling the main area; its tile follows the plugins event", async () => {
-    const tally = pluginInfo("tally");
+  it("shows an extension's view in a frame filling the main area; its tile follows the extensions event", async () => {
+    const tally = extensionInfo("tally");
     fakeDesk({
       "GET /api/state": deskState(ash),
-      "GET /api/plugins": [tally],
+      "GET /api/extensions": [tally],
       "GET /api/tasks?box=inbox": [],
       "GET /api/tasks?box=sent": [],
       "GET /api/runs": [],
     });
-    window.location.hash = "#/plugin/tally";
+    window.location.hash = "#/extension/tally";
     render(<App />);
     act(() => FakeEventSource.last?.onopen?.());
     await waitFor(() => expect(document.querySelector("iframe")).not.toBeNull());
     const view = document.querySelector("iframe") as HTMLIFrameElement;
     expect(view.title).toBe("Tally");
-    expect(view.getAttribute("src")).toBe("/plugins/tally/view/index.html");
-    expect(view.parentElement?.className).toBe("plugin");
-    expect(screen.getByRole("link", { name: "Tally" }).className).toContain("on");
+    expect(view.getAttribute("src")).toBe("/extensions/tally/view/index.html");
+    expect(view.parentElement?.className).toBe("extension");
+    expect(screen.getByRole("link", { name: "Tally" }).classList.contains("on")).toBe(true);
 
     // Switched off (here, or in another window): its tile and its screen go.
-    act(() => FakeEventSource.last?.emit("plugins", [{ ...tally, enabled: false }]));
+    act(() => FakeEventSource.last?.emit("extensions", [{ ...tally, enabled: false }]));
     expect(screen.queryByRole("link", { name: "Tally" })).toBeNull();
     expect(document.querySelector("iframe")).toBeNull();
   });
 
-  it("shows no plugin tiles before joining", async () => {
-    fakeDesk({ "GET /api/state": deskState(null), "GET /api/plugins": [pluginInfo("tally")] });
+  it("shows no extension tiles before joining", async () => {
+    fakeDesk({
+      "GET /api/state": deskState(null),
+      "GET /api/extensions": [extensionInfo("tally")],
+    });
     render(<App />);
     act(() => FakeEventSource.last?.onopen?.());
-    await waitFor(() => expect(useDesk.getState().plugins).toHaveLength(1));
+    await waitFor(() => expect(useDesk.getState().extensions).toHaveLength(1));
     expect(screen.queryByRole("link", { name: "Tally" })).toBeNull();
+  });
+
+  it("reads the desk's kinds of artifact, and follows the artifact-kinds event (unit S27)", async () => {
+    fakeDesk({
+      "GET /api/state": deskState(null),
+      "GET /api/extensions": [],
+      "GET /api/artifact-kinds": SPOT_KINDS,
+    });
+    render(<App />);
+    act(() => FakeEventSource.last?.onopen?.());
+    await waitFor(() => expect(useDesk.getState().kinds).toEqual(SPOT_KINDS));
+    const merged = {
+      id: "github:pr-merged",
+      label: "Pull request · merged",
+      icon: "/extensions/github/github.svg",
+      ask: "link" as const,
+      hint: "The pull request's address",
+      from: "github",
+    };
+    act(() => FakeEventSource.last?.emit("artifact-kinds", [...SPOT_KINDS, merged]));
+    expect(useDesk.getState().kinds.map((kind) => kind.id)).toEqual([
+      "file",
+      "link",
+      "email",
+      "github:pr-merged",
+    ]);
   });
 });

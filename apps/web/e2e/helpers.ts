@@ -22,12 +22,37 @@ export const tileOf = (where: Locator) => where.locator(".state").first();
 /** A card's outcome badge (Done, Sent back, Forwarded to …, In review). */
 export const badgeOf = (where: Locator) => where.locator(".badge");
 
+type Listed = { id: string; installed: boolean };
+
+/** Installs a shipped extension on a desk (unit S27), through its API; once is enough. */
+export async function install(desk: string, id: string): Promise<void> {
+  const listed = (await (await fetch(`${desk}/api/extensions`)).json()) as Listed[];
+  if (listed.some((one) => one.id === id && one.installed)) return;
+  const res = await fetch(`${desk}/api/extensions`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ id }),
+  });
+  if (!res.ok) throw new Error(`${id} was not installed: ${res.status} ${await res.text()}`);
+}
+
+/** Removes an extension from a desk when it has it, through its API: back under Available. */
+export async function uninstall(desk: string, id: string): Promise<void> {
+  const listed = (await (await fetch(`${desk}/api/extensions`)).json()) as Listed[];
+  if (!listed.some((one) => one.id === id && one.installed)) return;
+  const res = await fetch(`${desk}/api/extensions/${id}`, { method: "DELETE" });
+  if (!res.ok) throw new Error(`${id} was not removed: ${res.status} ${await res.text()}`);
+}
+
 export type Draft = {
   to: string;
   title: string;
   done: string;
   prompt?: string;
-  /** The kinds of artifact asked for, by their chips' words: "Pull request · open", "Email". */
+  /**
+   * The kinds of artifact asked for, by their chips' words: "Link", "Email", or an extension's
+   * ("Pull request · open", once GitHub is installed on the desk that sends it).
+   */
   proofs?: string[];
   file?: string;
   /** Review before done (unit S22): the switch under The Definition of Done. */

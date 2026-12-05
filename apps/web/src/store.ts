@@ -1,10 +1,11 @@
 import {
+  type ArtifactKindInfo,
   type AskLine,
   type DeskEventName,
   type DeskState,
+  type ExtensionInfo,
   type LogLine,
   type Person,
-  type PluginInfo,
   type Run,
   type Task,
   type Todo,
@@ -16,8 +17,8 @@ import { api, listen } from "./api.ts";
 
 /*
  * What the screens know: the desk's state (me, the hub, people, signals), the two boxes, my runs,
- * the plugins, and the logs and ask transcripts a screen has opened, kept current from the desk's
- * event stream.
+ * the extensions and the kinds of artifact the desk has (unit S27), and the logs and ask
+ * transcripts a screen has opened, kept current from the desk's event stream.
  */
 
 export type Desk = {
@@ -37,9 +38,14 @@ export type Desk = {
   logs: Record<string, LogLine[]>;
   /** The ask transcript of each task a screen has opened (`loadAsks`), oldest line first. */
   asks: Record<string, AskLine[]>;
-  /** The desk's plugins, as `GET /api/plugins` lists them. */
-  plugins: PluginInfo[];
-  /** Reads the state and the plugins, and the boxes, runs and opened logs and transcripts when joined. */
+  /** The desk's extensions, installed and available, as `GET /api/extensions` lists them. */
+  extensions: ExtensionInfo[];
+  /** The kinds of artifact the desk has (unit S27), as `GET /api/artifact-kinds` lists them. */
+  kinds: ArtifactKindInfo[];
+  /**
+   * Reads the state, the extensions and the kinds of artifact, and the boxes, runs and opened logs
+   * and transcripts when joined.
+   */
   load: () => Promise<void>;
   /** Applies one event of the stream. */
   take: (event: DeskEventName, data: unknown) => void;
@@ -140,18 +146,21 @@ export const useDesk = create<Desk>((set, get) => ({
   runs: [],
   logs: {},
   asks: {},
-  plugins: [],
+  extensions: [],
+  kinds: [],
 
   async load() {
-    // The screens work without the plugins' list: a desk that cannot give it shows no tiles.
-    const [state, plugins] = await Promise.all([
+    // The screens work without the extensions' list: a desk that cannot give it shows no items.
+    const [state, extensions, kinds] = await Promise.all([
       api.state(),
-      api.plugins().catch(() => get().plugins),
+      api.extensions().catch(() => get().extensions),
+      api.artifactKinds().catch(() => get().kinds),
     ]);
     if (!state.me) {
       set({
         state,
-        plugins,
+        extensions,
+        kinds,
         inbox: [],
         sent: [],
         tasks: {},
@@ -171,7 +180,8 @@ export const useDesk = create<Desk>((set, get) => ({
     ]);
     set((desk) => ({
       state,
-      plugins,
+      extensions,
+      kinds,
       inbox,
       sent,
       runs: newestRuns(runs),
@@ -190,7 +200,8 @@ export const useDesk = create<Desk>((set, get) => ({
     if (event === "state") get().setState(data as DeskState);
     else if (event === "task") get().putTask(data as Task);
     else if (event === "run") get().putRun(data as Run);
-    else if (event === "plugins") set({ plugins: data as PluginInfo[] });
+    else if (event === "extensions") set({ extensions: data as ExtensionInfo[] });
+    else if (event === "artifact-kinds") set({ kinds: data as ArtifactKindInfo[] });
     else if (event === "log") {
       const { runId, line } = data as { runId: string; line: LogLine };
       if (!get().logs[runId]) return;

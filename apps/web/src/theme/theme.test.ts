@@ -142,7 +142,7 @@ describe("the dark theme has none of the sticker look", () => {
   const tokens = strip(readFileSync(new URL("tokens.css", design), "utf8"));
   const darkTokens = tokens.slice(0, tokens.indexOf(':root[data-theme="light"]'));
   const sharedDark = tokens.slice(tokens.indexOf("dark: anything but light") - 6);
-  const tally = strip(readFileSync(new URL("../plugins/tally/view/tally.css", design), "utf8"));
+  const tally = strip(readFileSync(new URL("../extensions/tally/view/tally.css", design), "utf8"));
   const darkTally = tally.slice(tally.indexOf('[data-theme="dark"]'));
   const dark = strip(readFileSync(new URL("dark.css", design), "utf8"));
   const sheets = { darkTokens, sharedDark, dark, darkTally };

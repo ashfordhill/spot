@@ -2,10 +2,21 @@ import type { AskLine } from "@spot/core";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useDesk } from "../store.ts";
-import { ash, bob, fakeDesk, lady, receipt, resetDesk, result, task } from "../testing.ts";
+import { GITHUB_LABELS, github, withGithubKinds } from "../test/github.ts";
+import {
+  ash,
+  bob,
+  fakeDesk,
+  lady,
+  receipt,
+  resetDesk,
+  result,
+  SPOT_KINDS,
+  task,
+} from "../testing.ts";
 import { TaskBox, toggleProof } from "./TaskBox.tsx";
 
-const settings = { agent: "fake", model: null, permission: "edits", folders: [], plugins: [] };
+const settings = { agent: "fake", model: null, permission: "edits", folders: [], extensions: [] };
 const agents = [
   {
     id: "claude-code",
@@ -52,6 +63,7 @@ describe("the task box: compose", () => {
   });
 
   it("keeps ▶ dull until there is a receiver, a title and a Definition of Done, then sends", async () => {
+    withGithubKinds();
     const sent = task({ from: ash.id, to: bob.id, title: "Add rate limits" });
     const calls = fakeDesk({ "POST /api/tasks": sent });
     const onClose = vi.fn();
@@ -90,7 +102,10 @@ describe("the task box: compose", () => {
           to: bob.id,
           title: "Add rate limits",
           prompt: "Use the limiter in the gateway.",
-          done: { text: "Every route answers 429 past 60 calls a minute.", proofs: ["pr-open"] },
+          done: {
+            text: "Every route answers 429 past 60 calls a minute.",
+            proofs: ["github:pr-open"],
+          },
           fileIds: [],
           review: true,
         },
@@ -105,29 +120,65 @@ describe("the task box: compose", () => {
     expect(calls).toEqual([]);
   });
 
-  it("clears 'pull request open' when 'pull request merged' is chosen, and the other way", () => {
+  it("offers File, Link and Email alone on a new desk; with GitHub's kinds, the two pull-request kinds too (unit S27)", () => {
+    const { unmount } = render(<TaskBox use="compose" onClose={() => {}} />);
+    const picker = () => screen.getByRole("group", { name: "Requested artifact" });
+    const offered = () =>
+      within(picker())
+        .getAllByRole("button")
+        .map((chip) => chip.getAttribute("aria-label"));
+    expect(offered()).toEqual(["File", "Link", "Email"]);
+    // Each chip draws its kind's own icon, not a word.
+    const file = within(picker()).getByRole("button", { name: "File" });
+    expect(file.querySelector(".kind-icon")?.getAttribute("style")).toContain(
+      "/extensions/spot/file.svg",
+    );
+    unmount();
+
+    withGithubKinds();
     render(<TaskBox use="compose" onClose={() => {}} />);
+    expect(offered()).toEqual([
+      "File",
+      "Link",
+      "Email",
+      "Pull request · open",
+      "Pull request · merged",
+    ]);
+    const merged = within(picker()).getByRole("button", { name: "Pull request · merged" });
+    expect(merged.querySelector(".kind-icon")?.getAttribute("style")).toContain(
+      "/extensions/github/github.svg",
+    );
+  });
+
+  it("turns each kind on and off, any of them at once, kept in the desk's order (unit S27)", async () => {
+    withGithubKinds();
+    const calls = fakeDesk({ "POST /api/tasks": task({ from: ash.id, to: bob.id }) });
+    const onClose = vi.fn();
+    render(<TaskBox use="compose" onClose={onClose} />);
     const pressed = (name: string) => button(name).getAttribute("aria-pressed");
 
+    fireEvent.click(button("Pull request · merged"));
     fireEvent.click(button("Pull request · open"));
     fireEvent.click(button("File"));
+    // No more "open or merged, never both".
     expect([pressed("Pull request · open"), pressed("Pull request · merged")]).toEqual([
       "true",
-      "false",
-    ]);
-
-    fireEvent.click(button("Pull request · merged"));
-    expect([pressed("Pull request · open"), pressed("Pull request · merged")]).toEqual([
-      "false",
       "true",
     ]);
     expect(pressed("File")).toBe("true");
+    expect(pressed("Link")).toBe("false");
 
     fireEvent.click(button("Pull request · open"));
-    expect([pressed("Pull request · open"), pressed("Pull request · merged")]).toEqual([
-      "true",
-      "false",
-    ]);
+    expect(pressed("Pull request · open")).toBe("false");
+
+    fireEvent.click(screen.getByRole("radio", { name: "Bob" }));
+    type("Title", "Merge it");
+    type("The Definition of Done", "It is merged.");
+    fireEvent.click(button("Send"));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(calls.at(-1)?.body).toMatchObject({
+      done: { text: "It is merged.", proofs: ["file", "github:pr-merged"] },
+    });
   });
 
   it("sends attached files by their ids, and none that was taken off", async () => {
@@ -189,22 +240,37 @@ describe("the task box: compose", () => {
     );
   });
 
-  it("toggleProof keeps the four proofs in their order", () => {
-    expect(toggleProof(["link"], "pr-open")).toEqual(["pr-open", "link"]);
-    expect(toggleProof(["pr-open", "file"], "pr-merged")).toEqual(["pr-merged", "file"]);
-    expect(toggleProof(["pr-merged"], "pr-merged")).toEqual([]);
+  it("toggleProof keeps the kinds in the desk's order, others after them (unit S27)", () => {
+    const order = [...SPOT_KINDS.map((kind) => kind.id), "github:pr-open", "github:pr-merged"];
+    expect(toggleProof(["link"], "file", order)).toEqual(["file", "link"]);
+    expect(toggleProof(["link"], "github:pr-open", order)).toEqual(["link", "github:pr-open"]);
+    expect(toggleProof(["github:pr-merged", "file"], "github:pr-open", order)).toEqual([
+      "file",
+      "github:pr-open",
+      "github:pr-merged",
+    ]);
+    expect(toggleProof(["github:pr-merged"], "github:pr-merged", order)).toEqual([]);
+    // A kind this desk does not have stays after the desk's.
+    expect(toggleProof(["acme:ticket"], "email", order)).toEqual(["email", "acme:ticket"]);
   });
 });
 
 describe("the task box: receive", () => {
-  beforeEach(() => resetDesk(ash));
+  beforeEach(() => {
+    resetDesk(ash);
+    withGithubKinds();
+  });
 
   const incoming = () =>
     task({
       id: "t1",
       title: "Fix the flaky test",
       prompt: "It fails one run in ten.",
-      done: { text: "It passes 50 runs in a row.", proofs: ["pr-open"] },
+      done: {
+        text: "It passes 50 runs in a row.",
+        proofs: ["github:pr-open"],
+        labels: GITHUB_LABELS,
+      },
       files: [{ id: "file-1", name: "trace.png", size: 3, mime: "image/png" }],
     });
 
@@ -320,6 +386,76 @@ describe("the task box: receive", () => {
   });
 });
 
+describe("the task box: a kind this desk does not have (unit S27)", () => {
+  beforeEach(() => resetDesk(ash));
+
+  const asking = () =>
+    task({
+      id: "t2",
+      title: "Merge the fix",
+      done: {
+        text: "The fix is merged.",
+        proofs: ["github:pr-merged", "link"],
+        labels: { "github:pr-merged": "Pull request · merged" },
+      },
+    });
+  const requested = () => screen.getByText("Requested artifact:").parentElement as HTMLElement;
+  const chipOf = (label: string) =>
+    [...requested().querySelectorAll(".chip")].find((chip) => chip.textContent === label);
+
+  it("draws it dim, in the label the task carries, with the puzzle and a title saying why", () => {
+    fakeDesk({ "GET /api/settings": settings, "GET /api/agents": agents });
+    render(<TaskBox use="receive" task={asking()} onClose={() => {}} />);
+    const merged = chipOf("Pull request · merged");
+    expect(merged?.className).toBe("chip unknown");
+    expect(merged?.getAttribute("title")).toBe("From an extension this desk does not have");
+    expect(merged?.querySelector("svg")?.getAttribute("class")).toContain("tabler-icon-puzzle");
+    expect(merged?.querySelector(".kind-icon")).toBeNull();
+    // A kind the desk has is drawn as ever.
+    const link = chipOf("Link");
+    expect(link?.className).not.toContain("unknown");
+    expect(link?.querySelector(".kind-icon")).not.toBeNull();
+    // GitHub is not in the store's extensions: nothing to install.
+    expect(within(requested()).queryByRole("button", { name: /^Install/ })).toBeNull();
+  });
+
+  it("with GitHub there to install, ends the row with 'Install GitHub'; one press installs it; once the desk has the kind, the chip is drawn and the button goes", async () => {
+    useDesk.setState({ extensions: [github()] });
+    const calls = fakeDesk({
+      "GET /api/settings": settings,
+      "GET /api/agents": agents,
+      "POST /api/extensions": github({ installed: true, enabled: true }),
+    });
+    render(<TaskBox use="receive" task={asking()} onClose={() => {}} />);
+    const install = within(requested()).getByRole("button", { name: "Install GitHub" });
+    expect(requested().lastElementChild).toBe(install);
+    fireEvent.click(install);
+    await waitFor(() =>
+      expect(calls.filter((call) => call.path === "/api/extensions")).toEqual([
+        { method: "POST", path: "/api/extensions", body: { id: "github" } },
+      ]),
+    );
+
+    // The desk's kinds now have it (the artifact-kinds event).
+    act(() => withGithubKinds());
+    const merged = chipOf("Pull request · merged");
+    expect(merged?.className).not.toContain("unknown");
+    expect(merged?.getAttribute("title")).toBeNull();
+    expect(merged?.querySelector(".kind-icon")?.getAttribute("style")).toContain(
+      "/extensions/github/github.svg",
+    );
+    expect(within(requested()).queryByRole("button", { name: /^Install/ })).toBeNull();
+  });
+
+  it("offers no Install for an extension already installed (switched off, say)", () => {
+    useDesk.setState({ extensions: [github({ installed: true, enabled: false })] });
+    fakeDesk({ "GET /api/settings": settings, "GET /api/agents": agents });
+    render(<TaskBox use="receive" task={asking()} onClose={() => {}} />);
+    expect(chipOf("Pull request · merged")?.className).toBe("chip unknown");
+    expect(within(requested()).queryByRole("button", { name: /^Install/ })).toBeNull();
+  });
+});
+
 describe("the task box: the ask panel", () => {
   beforeEach(() => resetDesk(ash));
 
@@ -424,7 +560,10 @@ describe("the task box: the ask panel", () => {
 });
 
 describe("the task box: revise", () => {
-  beforeEach(() => resetDesk(ash));
+  beforeEach(() => {
+    resetDesk(ash);
+    withGithubKinds();
+  });
 
   const back = () =>
     task({
@@ -433,7 +572,11 @@ describe("the task box: revise", () => {
       to: lady.id,
       title: "Move the cron jobs",
       prompt: "Move every cron job.",
-      done: { text: "Every cron job runs from the queue.", proofs: ["pr-open"] },
+      done: {
+        text: "Every cron job runs from the queue.",
+        proofs: ["github:pr-open"],
+        labels: GITHUB_LABELS,
+      },
       files: [{ id: "f1", name: "trace.png", size: 3, mime: "image/png" }],
       status: "rejected",
       events: [
@@ -469,6 +612,7 @@ describe("the task box: revise", () => {
     render(<TaskBox use="revise" task={back()} onClose={onClose} />);
     type("Title", "Move the cron jobs to the jobs queue");
     type("The Definition of Done", "Every cron job runs from the jobs queue.");
+    fireEvent.click(button("Pull request · open"));
     fireEvent.click(button("Pull request · merged"));
     type("Prompt", "Move every cron job to the jobs queue, not the mail queue.");
     fireEvent.click(button("Take off trace.png"));
@@ -486,7 +630,7 @@ describe("the task box: revise", () => {
       body: {
         title: "Move the cron jobs to the jobs queue",
         prompt: "Move every cron job to the jobs queue, not the mail queue.",
-        done: { text: "Every cron job runs from the jobs queue.", proofs: ["pr-merged"] },
+        done: { text: "Every cron job runs from the jobs queue.", proofs: ["github:pr-merged"] },
         fileIds: [],
         review: true,
       },
@@ -524,7 +668,11 @@ describe("the task box: look", () => {
       to: bob.id,
       title: "Add the health endpoint",
       prompt: "Add GET /health.",
-      done: { text: "GET /health answers 200.", proofs: ["pr-open", "file", "link"] },
+      done: {
+        text: "GET /health answers 200.",
+        proofs: ["github:pr-open", "file", "link"],
+        labels: GITHUB_LABELS,
+      },
       ...more,
     });
 
@@ -573,9 +721,15 @@ describe("the task box: look", () => {
       result: result({
         summary: "Added /health.",
         proofs: [
-          { kind: "pr-open", value: "https://github.com/a/b/pull/7", ok: true },
-          { kind: "file", value: "file-3", ok: true, name: "health.md" },
-          { kind: "link", value: "https://example.com/health", ok: true },
+          {
+            kind: "github:pr-open",
+            value: "https://github.com/a/b/pull/7",
+            ok: true,
+            ask: "link",
+            label: "Pull request · open",
+          },
+          { kind: "file", value: "file-3", ok: true, ask: "file", name: "health.md" },
+          { kind: "link", value: "https://example.com/health", ok: true, ask: "link" },
         ],
         costUsd: 0.02,
         model: "demo-1",

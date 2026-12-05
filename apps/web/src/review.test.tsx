@@ -10,7 +10,18 @@ import { RunScreen } from "./run/Run.tsx";
 import { Sent } from "./sent/Sent.tsx";
 import { useDesk } from "./store.ts";
 import { TaskBox } from "./taskbox/TaskBox.tsx";
-import { ash, bob, fakeDesk, receipt, resetDesk, result, run, task } from "./testing.ts";
+import { GITHUB_LABELS, withGithubKinds } from "./test/github.ts";
+import {
+  ash,
+  bob,
+  fakeDesk,
+  receipt,
+  resetDesk,
+  result,
+  run,
+  SPOT_KINDS,
+  task,
+} from "./testing.ts";
 
 /*
  * Review before done, and an artifact always (unit S22), on the screens: the review box, the
@@ -32,13 +43,19 @@ const forReview = (more: Partial<Task> = {}): Task =>
     runPrompt: "Add GET /health, next to /ready.",
     status: "in-review",
     review: true,
-    done: { text: "GET /health answers 200.", proofs: ["pr-open"] },
+    done: { text: "GET /health answers 200.", proofs: ["github:pr-open"], labels: GITHUB_LABELS },
     result: result({
       summary: "GET /health answers 200 with the version.",
       proofs: [
-        { kind: "pr-open", value: "https://github.com/a/b/pull/7", ok: true },
-        { kind: "file", value: "file-9", ok: true, name: "notes.md" },
-        { kind: "link", value: "https://preview.example.test/7", ok: true },
+        {
+          kind: "github:pr-open",
+          value: "https://github.com/a/b/pull/7",
+          ok: true,
+          ask: "link",
+          label: "Pull request · open",
+        },
+        { kind: "file", value: "file-9", ok: true, ask: "file", name: "notes.md" },
+        { kind: "link", value: "https://preview.example.test/7", ok: true, ask: "link" },
       ],
     }),
     events: [
@@ -334,7 +351,11 @@ describe("In review, for the receiver (unit S22)", () => {
 describe("a run waiting for an artifact (unit S22)", () => {
   beforeEach(() => resetDesk(ash));
 
-  const waiting = (proofs: Run["proofs"], kinds: Task["done"]["proofs"] = []) => {
+  const waiting = (
+    proofs: Run["proofs"],
+    kinds: Task["done"]["proofs"] = [],
+    labels: Task["done"]["labels"] = undefined,
+  ) => {
     const one = run({
       id: "r-wait",
       taskId: "t-wait",
@@ -351,7 +372,7 @@ describe("a run waiting for an artifact (unit S22)", () => {
           title: "Bump the node image",
           status: "running",
           needs: "proof",
-          done: { text: "The image is node 24.", proofs: kinds },
+          done: { text: "The image is node 24.", proofs: kinds, ...(labels ? { labels } : {}) },
         }),
       },
     });
@@ -377,7 +398,7 @@ describe("a run waiting for an artifact (unit S22)", () => {
     expect(calls.at(-1)?.body).toEqual({ link: "https://ci.example.test/build/24" });
   });
 
-  it("who an email went to, in 'Sent to' beside the link (unit S26): Accept once it is written, sent with it; not with a link too", async () => {
+  it("who an email went to, in 'Sent to' beside the link (unit S26, S27): Accept once it is written, sent with it as text; not with a link too", async () => {
     const calls = fakeDesk({
       "GET /api/runs/r-wait/log?after=0": [],
       "POST /api/runs/r-wait/done": run({ id: "r-wait", taskId: "t-wait", state: "done" }),
@@ -389,25 +410,39 @@ describe("a run waiting for an artifact (unit S22)", () => {
     expect(row.textContent).toBe("Emailmissing");
     const link = screen.getByLabelText("A link that shows the work") as HTMLInputElement;
     const sentTo = screen.getByLabelText("Sent to") as HTMLInputElement;
+    expect(sentTo.placeholder).toBe("Sent to");
+    expect(sentTo.title).toBe("Email · Sent to");
     expect(link.nextElementSibling).toBe(sentTo);
     expect(sentTo.nextElementSibling).toBe(button("Hand back a file instead"));
     expect(button("Accept").disabled).toBe(true);
-    fireEvent.change(sentTo, { target: { value: "Dana <dana@shop.example.test>" } });
+    fireEvent.change(sentTo, { target: { value: "Dana <dana@shop.example.test> | Outage" } });
     expect(button("Accept").disabled).toBe(false);
     fireEvent.change(link, { target: { value: "https://ci.example.test/build/24" } });
     expect(button("Accept").disabled).toBe(true);
     fireEvent.change(link, { target: { value: "" } });
     fireEvent.click(button("Accept"));
     await waitFor(() => expect(calls.at(-1)?.path).toBe("/api/runs/r-wait/done"));
-    expect(calls.at(-1)?.body).toEqual({ email: { to: "Dana <dana@shop.example.test>" } });
+    expect(calls.at(-1)?.body).toEqual({ text: "Dana <dana@shop.example.test> | Outage" });
   });
 
-  it("an email handed back reads 'Email · sent to <who>', and 'not checked' where its state is shown (unit S26)", () => {
+  it("an email handed back reads 'Email · sent to <who> | <subject>', and 'not checked' where its state is shown (unit S26, S27)", () => {
     fakeDesk({ "GET /api/runs/r-wait/log?after=0": [] });
-    waiting([{ kind: "email", value: "Dana", ok: true, subject: "Outage" }], ["email"]);
+    waiting(
+      [
+        {
+          kind: "email",
+          value: "Dana | Outage",
+          ok: true,
+          ask: "text",
+          label: "Email",
+          checked: false,
+        },
+      ],
+      ["email"],
+    );
     render(<RunScreen id="r-wait" />);
     const row = document.querySelector(".side .proofrow") as HTMLElement;
-    expect(row.querySelector(".chip")?.textContent).toBe("Email · sent to Dana");
+    expect(row.querySelector(".chip")?.textContent).toBe("Email · sent to Dana | Outage");
     expect(row.querySelector(".chip")?.className).toBe("chip mint");
     expect(row.querySelector("a")).toBeNull();
     expect(row.lastElementChild?.textContent).toBe("not checked");
@@ -444,16 +479,60 @@ describe("a run waiting for an artifact (unit S22)", () => {
     });
     waiting(
       [
-        { kind: "pr-merged", value: "https://github.com/a/b/pull/7", ok: false },
-        { kind: "link", value: "https://preview.example.test/7", ok: true },
+        {
+          kind: "github:pr-merged",
+          value: "https://github.com/a/b/pull/7",
+          ok: false,
+          ask: "link",
+          label: "Pull request · merged",
+        },
+        { kind: "link", value: "https://preview.example.test/7", ok: true, ask: "link" },
       ],
-      ["pr-merged"],
+      ["github:pr-merged"],
+      GITHUB_LABELS,
     );
     render(<RunScreen id="r-wait" />);
     expect(button("Accept").disabled).toBe(false);
     fireEvent.click(button("Accept"));
     await waitFor(() => expect(calls.at(-1)?.path).toBe("/api/runs/r-wait/done"));
     expect(calls.at(-1)?.body).toEqual({});
+  });
+
+  it("says the asked kind's hint in the link field while it does not hold, the usual words once it does (unit S27)", () => {
+    withGithubKinds();
+    fakeDesk({ "GET /api/runs/r-wait/log?after=0": [] });
+    waiting([], ["github:pr-merged"], GITHUB_LABELS);
+    const { unmount } = render(<RunScreen id="r-wait" />);
+    const field = screen.getByLabelText("The pull request's address") as HTMLInputElement;
+    expect(field.placeholder).toBe("The pull request's address");
+    expect(screen.queryByLabelText("A link that shows the work")).toBeNull();
+    unmount();
+
+    const merged = {
+      kind: "github:pr-merged",
+      value: "https://github.com/a/b/pull/7",
+      ok: true,
+      ask: "link" as const,
+      label: "Pull request · merged",
+    };
+    waiting([merged], ["github:pr-merged"], GITHUB_LABELS);
+    render(<RunScreen id="r-wait" />);
+    expect(screen.getByLabelText("A link that shows the work")).toBeTruthy();
+    expect(screen.queryByLabelText("The pull request's address")).toBeNull();
+  });
+
+  it("draws 'Sent to' only when the desk has a text kind, the paperclip only when it has a file kind (unit S27)", () => {
+    useDesk.setState({ kinds: SPOT_KINDS.filter((kind) => kind.ask === "link") });
+    fakeDesk({ "GET /api/runs/r-wait/log?after=0": [] });
+    waiting([]);
+    render(<RunScreen id="r-wait" />);
+    expect(screen.getByLabelText("A link that shows the work")).toBeTruthy();
+    expect(screen.queryByLabelText("Sent to")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Hand back a file instead" })).toBeNull();
+
+    act(() => useDesk.setState({ kinds: SPOT_KINDS }));
+    expect(screen.getByLabelText("Sent to")).toBeTruthy();
+    expect(button("Hand back a file instead")).toBeTruthy();
   });
 });
 
@@ -531,7 +610,7 @@ describe("the word on the screens is artifact (unit S22)", () => {
       "GET /api/runs/r-p/log?after=0": [],
       "GET /api/tasks/t-p/receipt": receipt({ task: { ...receipt().task, id: "t-p" } }),
     });
-    const kinds: Task["done"]["proofs"] = ["pr-merged", "file", "link"];
+    const kinds: Task["done"]["proofs"] = ["github:pr-merged", "file", "link"];
     const sent = task({
       id: "t-s",
       from: ash.id,
@@ -544,7 +623,15 @@ describe("the word on the screens is artifact (unit S22)", () => {
       id: "r-p",
       taskId: "t-p",
       state: "needs-proof",
-      proofs: [{ kind: "pr-merged", value: "https://github.com/a/b/pull/7", ok: false }],
+      proofs: [
+        {
+          kind: "github:pr-merged",
+          value: "https://github.com/a/b/pull/7",
+          ok: false,
+          ask: "link",
+          label: "Pull request · merged",
+        },
+      ],
     });
     useDesk.setState({
       runs: [waits],

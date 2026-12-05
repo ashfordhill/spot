@@ -2,7 +2,7 @@ import type { AgentInfo, Settings as SettingsShape } from "@spot/core";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { useDesk } from "../store.ts";
-import { ash, bob, deskState, fakeDesk, lady, pluginInfo, resetDesk } from "../testing.ts";
+import { ash, bob, deskState, extensionInfo, fakeDesk, lady, resetDesk } from "../testing.ts";
 import { THEME_KEY } from "../theme/theme.ts";
 import { Settings } from "./Settings.tsx";
 
@@ -11,7 +11,7 @@ const saved = (more: Partial<SettingsShape> = {}): SettingsShape => ({
   model: null,
   permission: "edits",
   folders: ["/home/ash/projects/feed-service"],
-  plugins: [],
+  extensions: [],
   ...more,
 });
 
@@ -92,13 +92,13 @@ describe("Settings, joined", () => {
       "Hub",
       "Agent",
       "Folders",
-      "Plugins",
+      "Extensions",
     ]);
-    // You, Theme and Hub; Agent; Folders and Plugins: app.css stands them in three columns from a
+    // You, Theme and Hub; Agent; Folders and Extensions: app.css stands them in three columns from a
     // page area of 1300px, in two from 860px (the first two groups one under the other), in one below.
     const columns = [...document.querySelectorAll(".wells.cols > .col")];
     expect(columns.map((col) => [...col.querySelectorAll("h2")].map((h) => h.textContent))).toEqual(
-      [["You", "Theme", "Hub"], ["Agent"], ["Folders", "Plugins"]],
+      [["You", "Theme", "Hub"], ["Agent"], ["Folders", "Extensions"]],
     );
     await screen.findByRole("radio", { name: "Claude Code" });
   });
@@ -279,28 +279,30 @@ describe("Settings, joined", () => {
     expect(await screen.findByRole("dialog", { name: "Choose a folder" })).toBeTruthy();
   });
 
-  it("Plugins: each with its icon, name, switch and ✕, its error in red; adding one by its path", async () => {
-    const tally = pluginInfo("tally");
-    const plain = pluginInfo("plain", { icon: null, view: null });
-    const broken = pluginInfo("broken", { icon: null, view: null, error: "boom" });
-    const twin = pluginInfo("tally", {
+  it("Extensions: Installed, each with its icon, name, switch and ✕, its error in red; adding one by its path", async () => {
+    const tally = extensionInfo("tally");
+    const plain = extensionInfo("plain", { icon: null, view: null });
+    const broken = extensionInfo("broken", { icon: null, view: null, error: "boom" });
+    const twin = extensionInfo("tally", {
       path: "/elsewhere/tally",
       icon: null,
       view: null,
-      error: "another plugin has this id",
+      error: "another extension has this id",
     });
-    act(() => useDesk.setState({ plugins: [tally, plain, broken, twin] }));
+    act(() => useDesk.setState({ extensions: [tally, plain, broken, twin] }));
     const calls = desk({
-      "PATCH /api/plugins/tally": { ...tally, enabled: false },
-      "DELETE /api/plugins/plain": null,
-      "POST /api/plugins": pluginInfo("new"),
+      "PATCH /api/extensions/tally": { ...tally, enabled: false },
+      "DELETE /api/extensions/plain": null,
+      "POST /api/extensions": extensionInfo("new"),
     });
     render(<Settings />);
-    const box = within(well("Plugins"));
-    const rows = well("Plugins").querySelectorAll("li");
+    const box = within(well("Extensions"));
+    const rows = box.getByRole("list", { name: "Installed" }).querySelectorAll("li");
     expect(rows).toHaveLength(4);
-    expect(rows[0]?.querySelector("img")?.getAttribute("src")).toBe("/plugins/tally/icon.svg");
-    expect(rows[1]?.querySelector("img")).toBeNull();
+    // Its icon, drawn in the words' colour (a mask), so a black mark shows in the dark theme.
+    const icon = rows[0]?.querySelector<HTMLElement>(".picture .kind-icon");
+    expect(icon?.style.getPropertyValue("--kind-icon")).toBe('url("/extensions/tally/icon.svg")');
+    expect(rows[1]?.querySelector(".kind-icon")).toBeNull();
     expect(rows[1]?.querySelector(".picture svg")).not.toBeNull();
     expect(rows[2]?.querySelector(".trouble")?.textContent).toBe("boom");
     expect(rows[0]?.querySelector(".trouble")).toBeNull();
@@ -312,7 +314,7 @@ describe("Settings, joined", () => {
       "true",
       "true",
     ]);
-    // The second plugin with one id cannot be switched: the first has the id.
+    // The second extension with one id cannot be switched: the first has the id.
     expect((switches[3] as HTMLButtonElement).disabled).toBe(true);
     expect((switches[0] as HTMLButtonElement).title).toBe("Switch Tally off");
 
@@ -320,40 +322,153 @@ describe("Settings, joined", () => {
     await waitFor(() =>
       expect(calls.at(-1)).toMatchObject({
         method: "PATCH",
-        path: "/api/plugins/tally",
+        path: "/api/extensions/tally",
         body: { enabled: false },
       }),
     );
     fireEvent.click(box.getByRole("button", { name: "Remove Plain" }));
     await waitFor(() =>
-      expect(calls.at(-1)).toMatchObject({ method: "DELETE", path: "/api/plugins/plain" }),
+      expect(calls.at(-1)).toMatchObject({ method: "DELETE", path: "/api/extensions/plain" }),
     );
 
-    const add = box.getByRole("button", { name: "Add the plugin" }) as HTMLButtonElement;
+    const add = box.getByRole("button", { name: "Add the extension" }) as HTMLButtonElement;
     expect(add.disabled).toBe(true);
-    const field = box.getByLabelText("A plugin's folder") as HTMLInputElement;
-    fireEvent.change(field, { target: { value: " /home/ash/github/spot/plugins/tally " } });
+    const field = box.getByLabelText("An extension's folder") as HTMLInputElement;
+    fireEvent.change(field, { target: { value: " /home/ash/github/spot/extensions/tally " } });
     fireEvent.click(add);
     await waitFor(() =>
       expect(calls.at(-1)).toMatchObject({
         method: "POST",
-        path: "/api/plugins",
-        body: { path: "/home/ash/github/spot/plugins/tally" },
+        path: "/api/extensions",
+        body: { path: "/home/ash/github/spot/extensions/tally" },
       }),
     );
     await waitFor(() => expect(field.value).toBe(""));
 
-    // The list follows the desk's plugins event.
-    act(() => useDesk.getState().take("plugins", [tally]));
-    expect(well("Plugins").querySelectorAll("li")).toHaveLength(1);
+    // The list follows the desk's extensions event.
+    act(() => useDesk.getState().take("extensions", [tally]));
+    expect(well("Extensions").querySelectorAll("li")).toHaveLength(1);
   });
 
-  it("Plugins: what the desk refuses is said on a slip", async () => {
+  it("Extensions: Installed, Available and Add from a folder, from the store's extensions (unit S27)", async () => {
+    const tally = extensionInfo("tally", {
+      description: "Counts what you tell it to.",
+      adds: { kinds: 2, agents: 0, routes: 1 },
+    });
+    const off = extensionInfo("quiet", {
+      enabled: false,
+      adds: { kinds: 1, agents: 0, routes: 0 },
+    });
+    const github = extensionInfo("github", {
+      name: "GitHub",
+      description: "Pull requests as artifacts.",
+      shipped: true,
+      installed: false,
+      enabled: false,
+      view: null,
+      adds: { kinds: 2, agents: 0, routes: 0 },
+    });
+    act(() => useDesk.setState({ extensions: [tally, off, github] }));
+    const calls = desk({
+      "POST /api/extensions": { ...github, installed: true, enabled: true },
+      "PATCH /api/extensions/quiet": { ...off, enabled: true },
+      "DELETE /api/extensions/tally": null,
+    });
+    render(<Settings />);
+    const box = within(well("Extensions"));
+    expect(box.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual([
+      "Installed",
+      "Available",
+      "Add from a folder",
+    ]);
+
+    // Installed: the picture, the name and version, what it does, what it adds (when on).
+    const installed = within(box.getByRole("list", { name: "Installed" }));
+    const rows = installed.getAllByRole("listitem");
+    expect(rows).toHaveLength(2);
+    expect(
+      rows[0]
+        ?.querySelector<HTMLElement>(".picture .kind-icon")
+        ?.style.getPropertyValue("--kind-icon"),
+    ).toBe('url("/extensions/tally/icon.svg")');
+    expect(rows[0]?.querySelector(".name")?.textContent).toBe("Tally 0.1.0");
+    expect(rows[0]?.querySelector(".description")?.textContent).toBe("Counts what you tell it to.");
+    expect(rows[0]?.querySelector(".adds")?.textContent).toBe("a page · 2 artifact kinds");
+    // One that is off adds nothing.
+    expect(rows[1]?.querySelector(".adds")).toBeNull();
+    expect(rows[1]?.querySelector(".description")).toBeNull();
+    expect(installed.queryByRole("button", { name: /^Install/ })).toBeNull();
+
+    // Available: the ones Spot ships, not installed, each with Install and no switch.
+    const available = within(box.getByRole("list", { name: "Available" }));
+    expect(available.getAllByRole("listitem")).toHaveLength(1);
+    expect(available.queryByRole("switch")).toBeNull();
+    expect(available.queryByRole("button", { name: /^Remove/ })).toBeNull();
+    expect(available.getByText("Pull requests as artifacts.")).toBeTruthy();
+    const install = available.getByRole("button", { name: "Install GitHub" });
+    expect(install.textContent).toBe("Install");
+
+    // The warning about adding one from a folder.
+    const warning = well("Extensions").querySelector("p.warning");
+    expect(warning?.textContent).toMatch(/runs with your own rights/);
+    expect(warning?.textContent).toMatch(/Add only one you would run yourself\./);
+
+    fireEvent.click(install);
+    await waitFor(() =>
+      expect(calls.at(-1)).toMatchObject({
+        method: "POST",
+        path: "/api/extensions",
+        body: { id: "github" },
+      }),
+    );
+    fireEvent.click(installed.getByRole("switch", { name: "Quiet" }));
+    await waitFor(() =>
+      expect(calls.at(-1)).toMatchObject({
+        method: "PATCH",
+        path: "/api/extensions/quiet",
+        body: { enabled: true },
+      }),
+    );
+    fireEvent.click(installed.getByRole("button", { name: "Remove Tally" }));
+    await waitFor(() =>
+      expect(calls.at(-1)).toMatchObject({ method: "DELETE", path: "/api/extensions/tally" }),
+    );
+
+    // Installed (the desk's extensions event): it moves from Available to Installed.
+    act(() =>
+      useDesk
+        .getState()
+        .take("extensions", [tally, off, { ...github, installed: true, enabled: true }]),
+    );
+    expect(box.queryByRole("list", { name: "Available" })).toBeNull();
+    expect(box.queryByRole("heading", { name: "Available" })).toBeNull();
+    expect(
+      within(box.getByRole("list", { name: "Installed" })).getAllByRole("listitem"),
+    ).toHaveLength(3);
+  });
+
+  it("Extensions: 'None yet.' when none is installed, and no Available when Spot ships none to install", () => {
     desk();
     render(<Settings />);
-    const box = within(well("Plugins"));
-    fireEvent.change(box.getByLabelText("A plugin's folder"), { target: { value: "relative" } });
-    fireEvent.click(box.getByRole("button", { name: "Add the plugin" }));
-    expect((await box.findByRole("alert")).textContent).toBe("nothing for POST /api/plugins");
+    const box = within(well("Extensions"));
+    expect(box.getByText("None yet.")).toBeTruthy();
+    expect(box.queryByRole("list", { name: "Installed" })).toBeNull();
+    expect(box.queryByRole("list", { name: "Available" })).toBeNull();
+    expect(box.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual([
+      "Installed",
+      "Add from a folder",
+    ]);
+    expect(well("Extensions").querySelector("p.warning")).not.toBeNull();
+  });
+
+  it("Extensions: what the desk refuses is said on a slip", async () => {
+    desk();
+    render(<Settings />);
+    const box = within(well("Extensions"));
+    fireEvent.change(box.getByLabelText("An extension's folder"), {
+      target: { value: "relative" },
+    });
+    fireEvent.click(box.getByRole("button", { name: "Add the extension" }));
+    expect((await box.findByRole("alert")).textContent).toBe("nothing for POST /api/extensions");
   });
 });

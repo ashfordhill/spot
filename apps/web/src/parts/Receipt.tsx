@@ -1,4 +1,11 @@
-import { checked, type InputKind, type Proof, type Receipt, type Usage } from "@spot/core";
+import {
+  type ArtifactKindInfo,
+  checkedProof,
+  type InputKind,
+  type Proof,
+  type Receipt,
+  type Usage,
+} from "@spot/core";
 import {
   IconArrowUp,
   IconCheck,
@@ -16,7 +23,7 @@ import { Badge, type BadgeKind } from "./Badge.tsx";
 import { Box } from "./Box.tsx";
 import { Face } from "./Face.tsx";
 import { I } from "./Icon.tsx";
-import { proofChip, proofChips, proofWords } from "./Proofs.tsx";
+import { chipOf, type KindChip, KindIcon, proofWords, useKinds } from "./Proofs.tsx";
 import { Slip } from "./Slip.tsx";
 
 /*
@@ -98,27 +105,40 @@ function runLines(bill: Bill): ReceiptLine[] {
   return lines;
 }
 
+/** A line of the receipt for a kind of artifact given. */
+export type ProofLine = {
+  kind: Proof["kind"];
+  chip: KindChip;
+  ok: boolean;
+  /** Whether anyone checked what held: an email, or a kind with no check, was not (unit S27). */
+  checked: boolean;
+  words: string;
+};
+
 /**
- * One line for each kind of artifact given, in the chips' order: held when any of it held, with
+ * One line for each kind of artifact given, in the order given: held when any of it held, with
  * the words of its chip ("Email · sent to Dana" for an email that holds, unit S26).
  */
-export function proofLines(proofs: Proof[]): { kind: Proof["kind"]; ok: boolean; words: string }[] {
-  return proofChips
-    .filter((chip) => proofs.some((proof) => proof.kind === chip.kind))
-    .map((chip) => {
-      const held = proofs.find((proof) => proof.kind === chip.kind && proof.ok);
-      return {
-        kind: chip.kind,
-        ok: held !== undefined,
-        words: held ? proofWords(held) : chip.words,
-      };
-    });
+export function proofLines(proofs: Proof[], kinds: readonly ArtifactKindInfo[]): ProofLine[] {
+  const order = [...new Set(proofs.map((proof) => proof.kind))];
+  return order.map((kind) => {
+    const mine = proofs.filter((proof) => proof.kind === kind);
+    const held = mine.find((proof) => proof.ok);
+    const chip = chipOf(kind, kinds, ...mine.map((proof) => proof.label));
+    return {
+      kind,
+      chip,
+      ok: held !== undefined,
+      checked: held ? checkedProof(held) : true,
+      words: held ? proofWords(held, chip) : chip.label,
+    };
+  });
 }
 
 /** The files handed back: their ids and names. */
 export function handedBack(proofs: Proof[]): { id: string; name: string }[] {
   return proofs
-    .filter((proof) => proof.kind === "file" && proof.ok && proof.value !== "")
+    .filter((proof) => proof.ask === "file" && proof.ok && proof.value !== "")
     .map((proof) => ({ id: proof.value, name: proof.name || "a file" }));
 }
 
@@ -241,7 +261,7 @@ function Write({ to, note, onSave }: Extract<NoteSide, { side: "receiver" }>) {
 
 /** The numbers: what the run took, the artifacts, the files handed back, the cost and the note. */
 export function Numbers({ bill, badge = null, note = null }: NumbersProps) {
-  const proofs = proofLines(bill.proofs);
+  const proofs = proofLines(bill.proofs, useKinds());
   const files = handedBack(bill.proofs);
   return (
     <section className="receipt" aria-label="The numbers">
@@ -265,16 +285,15 @@ export function Numbers({ bill, badge = null, note = null }: NumbersProps) {
         )}
         {(proofs.length > 0 || files.length > 0) && <div className="rule" />}
         {proofs.map((proof) => {
-          const chip = proofChip(proof.kind);
           const said = `${proof.words}: ${proof.ok ? "held" : "did not hold"}`;
           return (
             <div key={proof.kind} className="line proof">
               <span className="k" title={proof.words}>
-                <I of={chip.icon} />
+                <KindIcon chip={proof.chip} />
                 <span className="words">{proof.words}</span>
               </span>
-              {proof.ok && !checked(proof.kind) ? (
-                // An email: Spot does not check it (unit S26).
+              {proof.ok && !proof.checked ? (
+                // Nobody checked it: an email, a kind with no check (units S26, S27).
                 <span className="v not-checked">not checked</span>
               ) : (
                 <span

@@ -1,5 +1,5 @@
 /*
- * Spot's look, in two themes. Shared by the desk, its plugin pages and the offline design mock; the
+ * Spot's look, in two themes. Shared by the desk, its extension pages and the offline design mock; the
  * web app copies this file unchanged to apps/web/src/theme/tokens.css.
  *
  * `<html data-theme="dark">` or `"light"`; anything but "light" is dark, the default.
@@ -118,7 +118,7 @@
   --peach: #fae6d8;
   --aqua: #d9efef;
 
-  /* Retain the surface helpers and token names exposed to plugin authors. */
+  /* Retain the surface helpers and token names exposed to extension authors. */
   --desk-dot: #e6e8f0;
   --edge: 1px;
   --r-tile: 8px;

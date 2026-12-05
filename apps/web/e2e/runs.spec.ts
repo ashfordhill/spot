@@ -1,14 +1,15 @@
-import { writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 import { ASH, BOB } from "./desks.ts";
-import { badgeOf, card, chooseFolder, compose, countOn, open, tileOf } from "./helpers.ts";
+import { badgeOf, card, chooseFolder, compose, countOn, install, open, tileOf } from "./helpers.ts";
 
 /*
  * Bob sends Ash tasks with the scripted agent's marks in the prompt; Ash runs them and follows
  * them on the dashboard and the run screen, by mouse. A run that waits for her is in her inbox's
  * right column under "Stopped", and only there; only the Inbox counts it (unit S26).
- * Then Sent's other uses of the task box (revise, look) and the ask panel. Every test leaves Ash's
+ * Then Sent's other uses of the task box (revise, look) and the ask panel. The pull requests are
+ * GitHub's kinds: both desks have the extension installed (unit S27). Every test leaves Ash's
  * inbox empty (no run of hers waiting for her) and nothing sent back.
  */
 
@@ -18,6 +19,8 @@ let ash: Page;
 let bob: Page;
 
 test.beforeAll(async ({ browser }) => {
+  await install(ASH, "github");
+  await install(BOB, "github");
   ash = await open(browser, `${ASH}/`);
   bob = await open(browser, `${BOB}/`);
 });
@@ -252,6 +255,8 @@ test("a pull request to be merged: the yellow row; MERGED and 'check again' make
     to: "Ash",
     title,
     done: "The rename is merged.",
+    // The scripted agent hands back the pull request the mark names.
+    prompt: "Rename the flags. [pr: https://github.com/example/billing/pull/9]",
     proofs: ["Pull request · merged"],
   });
   await run(title);
@@ -259,7 +264,7 @@ test("a pull request to be merged: the yellow row; MERGED and 'check again' make
   await ash.getByRole("link", { name: "Inbox" }).click();
   await expect(tileOf(card(ash, title))).toHaveAttribute("aria-label", "Stopped");
   await expect(card(ash, title).locator(".two")).toHaveText(
-    "Needs an artifact: a merged pull request.",
+    "Needs an artifact: Pull request · merged.",
   );
   // Bob's card waits for Ash, and says why in her name.
   await bob.getByRole("link", { name: "Sent" }).click();
@@ -273,7 +278,10 @@ test("a pull request to be merged: the yellow row; MERGED and 'check again' make
   await expect(row.locator(".chip")).toHaveClass(/\byellow\b/);
   await expect(row.locator(".said")).toHaveText("missing");
 
-  writeFileSync(join(process.env.SPOT_E2E_BASE ?? "", "spot", "ash", "fake-pr-state"), "MERGED");
+  // GitHub's check reads the state from its data folder on Ash's desk, with the scripted agent.
+  const data = join(process.env.SPOT_E2E_BASE ?? "", "spot", "ash", "extension-data", "github");
+  mkdirSync(data, { recursive: true });
+  writeFileSync(join(data, "fake-pr-state"), "MERGED");
   await ash.getByRole("button", { name: "Check again" }).click();
   await expect(tileOf(bar())).toHaveAttribute("aria-label", "Done");
   await expect(row.locator(".chip")).toHaveClass(/\bmint\b/);
@@ -337,7 +345,11 @@ test("a done task opened from Sent shows the summary, the artifact's chip and th
     prompt: "Add GET /health.",
     proofs: ["Pull request · open"],
   });
-  await run(title, "Add GET /health. Put it next to /ready.");
+  // The scripted agent hands back the pull request the mark names.
+  await run(
+    title,
+    "Add GET /health. Put it next to /ready. [pr: https://github.com/example/repo/pull/7]",
+  );
 
   await bob.getByRole("link", { name: "Sent" }).click();
   await expect(tileOf(card(bob, title))).toHaveAttribute("aria-label", "Done");

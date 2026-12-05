@@ -1,0 +1,124 @@
+import { expect, type Page, test } from "@playwright/test";
+import { ASH, BOB } from "./desks.ts";
+import { card, compose, open, uninstall } from "./helpers.ts";
+
+/*
+ * Extensions are installed by choice (unit S27), by mouse, in two browsers at once. A desk without
+ * GitHub lists it in Settings under Available, and its new-task box offers Spot's own File, Link
+ * and Email only. Ash installs GitHub from Settings: her box offers its two pull requests too. She
+ * asks Bob, whose desk has no GitHub, for a merged pull request: Bob's task box draws the chip dim,
+ * from the label the task carries, with "Install GitHub" at the end of the row; one press installs
+ * it and the chip is drawn as any other. The test takes the task back at the end; GitHub stays
+ * installed on both desks.
+ */
+
+test.describe.configure({ mode: "serial" });
+
+let ash: Page;
+let bob: Page;
+const title = "Merge the import fix";
+
+test.beforeAll(async ({ browser }) => {
+  // Both desks start without GitHub, as a new desk does (an earlier spec may have installed it).
+  await uninstall(ASH, "github");
+  await uninstall(BOB, "github");
+  ash = await open(browser, `${ASH}/`);
+  bob = await open(browser, `${BOB}/`);
+});
+
+test.afterAll(async () => {
+  // Takes the task back, so Bob's inbox is as it was.
+  type Task = { id: string; title: string; status: string };
+  const tasks = (await (await fetch(`${ASH}/api/tasks`)).json()) as Task[];
+  for (const task of tasks.filter((one) => one.title === title && one.status === "waiting")) {
+    const res = await fetch(`${ASH}/api/tasks/${task.id}/withdraw`, { method: "POST" });
+    expect(res.ok, `withdraw: ${res.status}`).toBe(true);
+  }
+  await ash.context().close();
+  await bob.context().close();
+});
+
+const rail = (page: Page) => page.getByRole("navigation", { name: "Screens" });
+const extensionsOf = (page: Page) =>
+  page.getByRole("main").getByRole("region", { name: "Extensions" });
+
+/** The new-task box's kinds of artifact, by their chips' words; the box is closed again. */
+async function offered(page: Page): Promise<string[]> {
+  await rail(page).getByRole("link", { name: "Sent" }).click();
+  await page.getByRole("button", { name: "Send a task", exact: true }).click();
+  const box = page.getByRole("dialog", { name: "Send a task" });
+  const chips = box.getByRole("group", { name: "Requested artifact" }).getByRole("button");
+  await expect(chips.first()).toBeVisible();
+  const words = await chips.allTextContents();
+  await box.press("Escape");
+  await expect(box).toBeHidden();
+  return words.map((word) => word.trim());
+}
+
+test("a desk without GitHub: Settings has it under Available; the new-task box offers File, Link and Email", async () => {
+  await rail(bob).getByRole("link", { name: "Settings" }).click();
+  const extensions = extensionsOf(bob);
+  await expect(extensions.getByRole("switch", { name: "GitHub" })).toHaveCount(0);
+  const github = extensions.locator(".item", { hasText: "GitHub" });
+  await expect(github).toContainText("Pull requests as artifacts");
+  await expect(github.getByRole("button", { name: "Install GitHub" })).toHaveText("Install");
+
+  expect(await offered(ash)).toEqual(["File", "Link", "Email"]);
+});
+
+test("installed from Settings: its two pull requests are offered too", async () => {
+  await rail(ash).getByRole("link", { name: "Settings" }).click();
+  const extensions = extensionsOf(ash);
+  await extensions.getByRole("button", { name: "Install GitHub" }).click();
+  await expect(extensions.getByRole("switch", { name: "GitHub" })).toHaveAttribute(
+    "aria-checked",
+    "true",
+  );
+  await expect(extensions.locator(".item", { hasText: "GitHub" }).locator(".adds")).toHaveText(
+    "2 artifact kinds",
+  );
+  // GitHub has no page: no item of its own in the menu, and no line.
+  await expect(rail(ash).locator(".rail-line")).toHaveCount(0);
+
+  expect(await offered(ash)).toEqual([
+    "File",
+    "Link",
+    "Email",
+    "Pull request · open",
+    "Pull request · merged",
+  ]);
+});
+
+test("asked of a desk without GitHub: a dim chip and Install GitHub; one press draws it", async () => {
+  await compose(ash, {
+    to: "Bob",
+    title,
+    done: "The import fix is merged.",
+    proofs: ["Pull request · merged"],
+  });
+
+  await rail(bob).getByRole("link", { name: "Inbox" }).click();
+  await card(bob, title).click();
+  const box = bob.getByRole("dialog", { name: title });
+  const row = box.locator(".artifacts-row");
+  // Drawn from the label the task carries, dim, saying why.
+  const chip = row.locator(".chip", { hasText: "Pull request · merged" });
+  await expect(chip).toHaveClass(/\bunknown\b/);
+  await expect(chip).toHaveAttribute("title", "From an extension this desk does not have");
+  const installButton = row.getByRole("button", { name: "Install GitHub" });
+  await expect(installButton).toBeVisible();
+
+  await installButton.click();
+  await expect(installButton).toHaveCount(0);
+  await expect(chip).not.toHaveClass(/\bunknown\b/);
+  await expect(chip.locator(".kind-icon")).toHaveCount(1);
+  await box.press("Escape");
+  await expect(box).toBeHidden();
+
+  // Bob's Settings has it installed now.
+  await rail(bob).getByRole("link", { name: "Settings" }).click();
+  await expect(extensionsOf(bob).getByRole("switch", { name: "GitHub" })).toHaveAttribute(
+    "aria-checked",
+    "true",
+  );
+});

@@ -2,10 +2,19 @@ import { noUsage, RunState, TaskStatus } from "@spot/core";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { ash, bob, fakeDesk, receipt, resetDesk } from "../testing.ts";
+import { PR_OPEN } from "../test/github.ts";
+import { ash, bob, fakeDesk, receipt, resetDesk, SPOT_KINDS } from "../testing.ts";
 import { duration, thousands, when } from "./ago.ts";
 import { Badge, type BadgeKind, runBadge, taskBadge, useLanding } from "./Badge.tsx";
-import { type Bill, costOf, Numbers, type Reader, ReceiptBox, receiptLines } from "./Receipt.tsx";
+import {
+  type Bill,
+  costOf,
+  Numbers,
+  proofLines,
+  type Reader,
+  ReceiptBox,
+  receiptLines,
+} from "./Receipt.tsx";
 
 /* The receipt (its lines, formats and note) and the outcome badge (when it shows, when it lands). */
 
@@ -21,8 +30,8 @@ const full: Bill = {
   model: "haiku",
   usage: { workMs: 72_000, turns: 3, tokensIn: 48_210, tokensOut: 2_115 },
   proofs: [
-    { kind: "file", value: "file-1", ok: true, name: "release-notes.md" },
-    { kind: "pr-open", value: "", ok: false },
+    { kind: "github:pr-open", value: "", ok: false, ask: "link", label: "Pull request · open" },
+    { kind: "file", value: "file-1", ok: true, ask: "file", name: "release-notes.md" },
   ],
   costUsd: 0.06,
 };
@@ -74,6 +83,8 @@ describe("the receipt's formats", () => {
 });
 
 describe("the receipt's numbers", () => {
+  beforeEach(() => resetDesk(ash));
+
   it("for a full result: the title, the end, each line, the proofs, the files, the cost", () => {
     render(<Numbers bill={full} />);
     const receipt = screen.getByRole("region", { name: "The numbers" });
@@ -94,7 +105,7 @@ describe("the receipt's numbers", () => {
       ["release-notes.md"],
       ["Cost", "$0.06"],
     ]);
-    // A check when the proof held, a cross when it did not: in the chips' order.
+    // A check when the proof held, a cross when it did not: in the order given.
     expect(within(receipt).getByRole("img", { name: "File: held" })).toBeTruthy();
     expect(
       within(receipt).getByRole("img", { name: "Pull request · open: did not hold" }),
@@ -142,7 +153,11 @@ describe("the receipt's numbers", () => {
       { label: "Tokens out", value: "-" },
     ]);
     // A file handed back before files had names in their proofs.
-    render(<Numbers bill={{ ...full, proofs: [{ kind: "file", value: "f-9", ok: true }] }} />);
+    render(
+      <Numbers
+        bill={{ ...full, proofs: [{ kind: "file", value: "f-9", ok: true, ask: "file" }] }}
+      />,
+    );
     expect(screen.getByRole("link", { name: "a file" }).getAttribute("href")).toBe(
       "/api/files/f-9",
     );
@@ -157,6 +172,8 @@ describe("the receipt's numbers", () => {
 });
 
 describe("the receipt's counts and a task done by hand (unit S19)", () => {
+  beforeEach(() => resetDesk(ash));
+
   it("ends the numbers with Sent back, Returned and Follow-ups, 0 as 0", () => {
     const lines = receiptLines({ ...full, sentBack: 0, followUps: 3 });
     expect(lines.slice(-3)).toEqual([
@@ -184,7 +201,14 @@ describe("the receipt's counts and a task done by hand (unit S19)", () => {
       model: null,
       usage: noUsage(),
       costUsd: null,
-      proofs: [{ kind: "link", value: "https://git.example.test/shop-web/pull/482", ok: true }],
+      proofs: [
+        {
+          kind: "link",
+          value: "https://git.example.test/shop-web/pull/482",
+          ok: true,
+          ask: "link",
+        },
+      ],
       sentBack: 1,
       followUps: 0,
     };
@@ -213,18 +237,63 @@ describe("the receipt's counts and a task done by hand (unit S19)", () => {
     const emailed: Bill = {
       ...full,
       proofs: [
-        { kind: "email", value: "Dana <dana@shop.example.test>", ok: true, subject: "Outage" },
+        {
+          kind: "email",
+          value: "Dana <dana@shop.example.test> | Outage",
+          ok: true,
+          ask: "text",
+          label: "Email",
+          checked: false,
+        },
       ],
     };
     render(<Numbers bill={emailed} />);
     const receipt = screen.getByRole("region", { name: "The numbers" });
     const line = receipt.querySelector(".line.proof") as HTMLElement;
     expect(line.querySelector(".k")?.textContent).toBe(
-      "Email · sent to Dana <dana@shop.example.test>",
+      "Email · sent to Dana <dana@shop.example.test> | Outage",
     );
     expect(line.querySelector(".v")?.textContent).toBe("not checked");
     expect(line.querySelector(".v")?.className).toBe("v not-checked");
     expect(within(receipt).queryByRole("img", { name: /Email.*held/ })).toBeNull();
+  });
+
+  it("proofLines: one line for each kind, in the order given, held when any of it held (unit S27)", () => {
+    const lines = proofLines(
+      [
+        { kind: "link", value: "https://example.com/a", ok: false, ask: "link" },
+        { kind: "file", value: "f-1", ok: true, ask: "file", name: "a.md" },
+        { kind: "link", value: "https://example.com/b", ok: true, ask: "link" },
+        { kind: "acme:ticket", value: "", ok: false, label: "Ticket" },
+        { kind: "github:pr-open", value: "https://example.com/pr", ok: true, ask: "link" },
+      ],
+      [...SPOT_KINDS, PR_OPEN],
+    );
+    expect(lines.map(({ kind, ok, checked, words }) => ({ kind, ok, checked, words }))).toEqual([
+      { kind: "link", ok: true, checked: true, words: "Link" },
+      { kind: "file", ok: true, checked: true, words: "File" },
+      { kind: "acme:ticket", ok: false, checked: true, words: "Ticket" },
+      { kind: "github:pr-open", ok: true, checked: true, words: "Pull request · open" },
+    ]);
+    // A kind this desk does not have: its chip has no icon (the puzzle is drawn).
+    expect(lines[2]?.chip).toMatchObject({ known: false, icon: null, label: "Ticket" });
+    expect(lines[3]?.chip).toMatchObject({ known: true, icon: "/extensions/github/github.svg" });
+  });
+
+  it("draws each kind's own icon on its line, the puzzle for one this desk does not have", () => {
+    const bill: Bill = {
+      ...full,
+      proofs: [
+        { kind: "file", value: "f-1", ok: true, ask: "file", name: "a.md" },
+        { kind: "acme:ticket", value: "", ok: false, label: "Ticket" },
+      ],
+    };
+    render(<Numbers bill={bill} />);
+    const lines = [...document.querySelectorAll(".line.proof .k")];
+    expect(lines[0]?.querySelector(".kind-icon")?.getAttribute("style")).toContain(
+      "/extensions/spot/file.svg",
+    );
+    expect(lines[1]?.querySelector("svg")?.getAttribute("class")).toContain("tabler-icon-puzzle");
   });
 });
 

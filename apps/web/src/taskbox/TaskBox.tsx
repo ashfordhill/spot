@@ -3,12 +3,11 @@ import {
   type AskLine,
   type DefinitionOfDone,
   type FileRef,
+  GivenText,
   Link,
   lastReturn,
   type Permission,
   type Person,
-  type ProofKind,
-  SentTo,
   type Settings,
   type Task,
 } from "@spot/core";
@@ -38,7 +37,7 @@ import { Face, Who, you } from "../parts/Face.tsx";
 import { FolderPicker } from "../parts/FolderPicker.tsx";
 import { I } from "../parts/Icon.tsx";
 import { passTargets, usePeople, Via } from "../parts/Passed.tsx";
-import { ArtifactPicker, ProofLink, Requested } from "../parts/Proofs.tsx";
+import { ArtifactPicker, ProofLink, Requested, useHandFields } from "../parts/Proofs.tsx";
 import { ReceiptBox, ReceiptButton } from "../parts/Receipt.tsx";
 import { RoundButton } from "../parts/RoundButton.tsx";
 import { Slip } from "../parts/Slip.tsx";
@@ -103,12 +102,15 @@ function Attachments({ files }: { files: FileRef[] }) {
   );
 }
 
-/** The Definition of Done, read: its text, then the kinds of artifact it asks for (unit S26). */
+/**
+ * The Definition of Done, read: its text, then the kinds of artifact it asks for (unit S26), with
+ * "Install <name>" for a kind of an extension Spot ships that this desk does not have (unit S27).
+ */
 function Done({ done }: { done: DefinitionOfDone }) {
   return (
     <Slot caption="The Definition of Done">
       <p className="text">{done.text}</p>
-      <Requested kinds={done.proofs} />
+      <Requested done={done} install />
     </Slot>
   );
 }
@@ -304,6 +306,8 @@ function PassRow({ people, onPass, height }: PassRowProps) {
 export const goodLink = (text: string): boolean => Link.safeParse(text).success;
 
 type ByHandProps = {
+  /** The Definition of Done: the kinds it asks for say what the fields are for (unit S27). */
+  done: DefinitionOfDone;
   /** The height of the slot it took the place of, so the box and its buttons stay put. */
   height: number | null;
   busy: boolean;
@@ -311,16 +315,24 @@ type ByHandProps = {
   onError: (text: string) => void;
 };
 
-/** Is this who an email went to, as the hub takes it: one line of 1 to 200 characters (unit S26)? */
-export const goodSentTo = (text: string): boolean => SentTo.safeParse(text).success;
+/** Is this a line of text the hub takes as handed back: one line of 1 to 500 characters (unit S27)? */
+export const goodText = (text: string): boolean => GivenText.safeParse(text).success;
 
 /**
- * Done by hand (unit S19): a link to what was done, or who an email went to ("Sent to", unit S26),
- * or a file in their place (the paperclip), what was done in a line (optional), and the arrow. The
- * arrow is off until there is one artifact: a file, or a good link or a "Sent to", not both; Enter
- * in any field finishes too.
+ * Done by hand (unit S19): a link to what was done, or a line of text (an email's "Sent to", unit
+ * S26), or a file in their place (the paperclip), what was done in a line (optional), and the
+ * arrow. Each field is drawn from the kind it is for (unit S27): its words are the kind's hint (the
+ * link's are "A link to what you did" unless the task asks for a kind of link of its own); the text
+ * field and the paperclip show only when the desk has a kind of that form. The arrow is off until
+ * there is one artifact: a file, or a good link or line of text, not both; Enter in any field
+ * finishes too.
  */
-function ByHandRow({ height, busy, onFinish, onError }: ByHandProps) {
+function ByHandRow({ done, height, busy, onFinish, onError }: ByHandProps) {
+  const fields = useHandFields(done, []);
+  const linkWords =
+    fields.link && done.proofs.includes(fields.link.id)
+      ? fields.link.hint
+      : "A link to what you did";
   const [link, setLink] = useState("");
   const [sentTo, setSentTo] = useState("");
   const [file, setFile] = useState<{ name: string; ref: FileRef | null } | null>(null);
@@ -332,7 +344,7 @@ function ByHandRow({ height, busy, onFinish, onError }: ByHandProps) {
     !busy &&
     (file
       ? file.ref !== null
-      : linked !== emailed && (linked ? goodLink(link.trim()) : goodSentTo(sentTo)));
+      : linked !== emailed && (linked ? goodLink(link.trim()) : goodText(sentTo)));
 
   const attach = (chosen: File) => {
     setFile({ name: chosen.name, ref: null });
@@ -348,7 +360,7 @@ function ByHandRow({ height, busy, onFinish, onError }: ByHandProps) {
     if (!ready) return;
     const said = summary.trim();
     if (file?.ref) onFinish({ summary: said, fileId: file.ref.id });
-    else if (emailed) onFinish({ summary: said, email: { to: sentTo.trim() } });
+    else if (emailed) onFinish({ summary: said, text: sentTo.trim() });
     else onFinish({ summary: said, link: link.trim() });
   };
   const enter = (event: KeyboardEvent<HTMLInputElement>) => {
@@ -380,36 +392,40 @@ function ByHandRow({ height, busy, onFinish, onError }: ByHandProps) {
             <input
               className="in"
               type="url"
-              placeholder="A link to what you did"
-              aria-label="A link to what you did"
+              placeholder={linkWords}
+              aria-label={linkWords}
               value={link}
               // biome-ignore lint/a11y/noAutofocus: the box opened this row for writing in.
               autoFocus
               onChange={(event) => setLink(event.target.value)}
               onKeyDown={enter}
             />
-            <input
-              className="in sent-to"
-              type="text"
-              placeholder="Sent to"
-              aria-label="Sent to"
-              title="Who the email went to"
-              value={sentTo}
-              maxLength={200}
-              onChange={(event) => setSentTo(event.target.value)}
-              onKeyDown={enter}
-            />
+            {fields.text && (
+              <input
+                className="in sent-to"
+                type="text"
+                placeholder={fields.text.hint}
+                aria-label={fields.text.hint}
+                title={`${fields.text.label} · ${fields.text.hint}`}
+                value={sentTo}
+                maxLength={500}
+                onChange={(event) => setSentTo(event.target.value)}
+                onKeyDown={enter}
+              />
+            )}
           </>
         )}
-        <button
-          type="button"
-          className="sq small sticker press"
-          title="Attach a file instead"
-          aria-label="Attach a file instead"
-          onClick={() => picker.current?.click()}
-        >
-          <I of={IconPaperclip} />
-        </button>
+        {fields.file && (
+          <button
+            type="button"
+            className="sq small sticker press"
+            title="Attach a file instead"
+            aria-label="Attach a file instead"
+            onClick={() => picker.current?.click()}
+          >
+            <I of={IconPaperclip} />
+          </button>
+        )}
         <input
           ref={picker}
           type="file"
@@ -443,9 +459,11 @@ function ByHandRow({ height, busy, onFinish, onError }: ByHandProps) {
 
 type DoneFieldProps = {
   text: string;
-  proofs: ProofKind[];
+  proofs: string[];
+  /** The labels the task carries, for a kind this desk does not have. */
+  labels?: Record<string, string>;
   onText: (text: string) => void;
-  onProofs: (proofs: ProofKind[]) => void;
+  onProofs: (proofs: string[]) => void;
   /** Marked: it must be written before the task is run or passed on. */
   needed: boolean;
 };
@@ -454,7 +472,7 @@ type DoneFieldProps = {
  * The Definition of Done of a task of my own (unit S19): I am its sender, so I may write it here.
  * Empty, it is marked: the task is run or passed on only once it is written.
  */
-function DoneField({ text, proofs, onText, onProofs, needed }: DoneFieldProps) {
+function DoneField({ text, proofs, labels, onText, onProofs, needed }: DoneFieldProps) {
   return (
     <Slot
       caption={
@@ -473,7 +491,7 @@ function DoneField({ text, proofs, onText, onProofs, needed }: DoneFieldProps) {
         maxLength={2000}
         onChange={(event) => onText(event.target.value)}
       />
-      <ArtifactPicker kinds={proofs} onChange={onProofs} />
+      <ArtifactPicker kinds={proofs} labels={labels} onChange={onProofs} />
     </Slot>
   );
 }
@@ -500,7 +518,7 @@ function Receive({ task, onClose, onPass }: ReceiveProps) {
   const returned = lastReturn(task);
   const [prompt, setPrompt] = useState(task.prompt);
   const [doneText, setDoneText] = useState(task.done.text);
-  const [proofs, setProofs] = useState<ProofKind[]>(task.done.proofs);
+  const [proofs, setProofs] = useState<string[]>(task.done.proofs);
   const written = doneText.trim() !== "";
   const [settings, setSettings] = useState<Settings | null>(null);
   const [agents, setAgents] = useState<AgentInfo[]>([]);
@@ -652,6 +670,7 @@ function Receive({ task, onClose, onPass }: ReceiveProps) {
           <DoneField
             text={doneText}
             proofs={proofs}
+            labels={task.done.labels}
             onText={setDoneText}
             onProofs={setProofs}
             needed={!written}
@@ -664,6 +683,7 @@ function Receive({ task, onClose, onPass }: ReceiveProps) {
           <PassRow people={targets} onPass={passTo} height={slotHeight} />
         ) : hand ? (
           <ByHandRow
+            done={task.done}
             height={slotHeight}
             busy={busy}
             onFinish={(input) => void byHand(input)}
@@ -815,7 +835,9 @@ const attach = (ref: FileRef): Attached => {
 type Draft = {
   title: string;
   doneText: string;
-  proofs: ProofKind[];
+  proofs: string[];
+  /** The labels the task carries (unit S27), for a kind this desk does not have. */
+  labels: Record<string, string>;
   prompt: string;
   files: Attached[];
   /** Review before done (unit S22). */
@@ -831,6 +853,7 @@ function useDraft(start: Task | null, onError: (text: string) => void, own = fal
     title: start?.title ?? "",
     doneText: start?.done.text ?? "",
     proofs: start?.done.proofs ?? [],
+    labels: start?.done.labels ?? {},
     prompt: start?.prompt ?? "",
     files: (start?.files ?? []).map(attach),
     review: start?.review ?? false,
@@ -919,7 +942,11 @@ function DraftFields({ tools, optional = false }: { tools: DraftTools; optional?
           maxLength={2000}
           onChange={(event) => change({ doneText: event.target.value })}
         />
-        <ArtifactPicker kinds={draft.proofs} onChange={(proofs) => change({ proofs })} />
+        <ArtifactPicker
+          kinds={draft.proofs}
+          labels={draft.labels}
+          onChange={(proofs) => change({ proofs })}
+        />
         {!optional && <ReviewSwitch on={draft.review} onChange={(review) => change({ review })} />}
       </Slot>
       <Slot caption="Prompt" className="prompt">
@@ -1112,8 +1139,8 @@ function Look({ task, onClose }: { task: Task; onClose: () => void }) {
   const [receipt, setReceipt] = useState(false);
   const asRun = task.runPrompt !== null && task.runPrompt !== task.prompt ? task.runPrompt : null;
   const result = ended(task.status) ? task.result : null;
-  // The files handed back are the receipt's lines; the pull request and link open from here.
-  const opened = (result?.proofs ?? []).filter((proof) => proof.kind !== "file");
+  // The files handed back are the receipt's lines; the links and the rest open from here.
+  const opened = (result?.proofs ?? []).filter((proof) => proof.ask !== "file");
   const summary = summaryOf(task);
   return (
     <Box label={task.title} className="look" onClose={onClose}>
@@ -1144,8 +1171,9 @@ function Look({ task, onClose }: { task: Task; onClose: () => void }) {
             {summary !== "" && <p className="text">{summary}</p>}
             {opened.length > 0 && (
               <div className="proofs">
-                {opened.map((proof) => (
-                  <ProofLink key={proof.kind} proof={proof} />
+                {opened.map((proof, i) => (
+                  // biome-ignore lint/suspicious/noArrayIndexKey: two links of a kind are two chips.
+                  <ProofLink key={`${proof.kind}-${i}`} proof={proof} />
                 ))}
               </div>
             )}
@@ -1175,7 +1203,7 @@ function Look({ task, onClose }: { task: Task; onClose: () => void }) {
 
 /**
  * The work done on a task I sent, for my sign-off (unit S22): the box of a done task as look draws
- * it, every artifact with it (each opens: the pull request, the link, the file through my desk),
+ * it, every artifact with it (each that has an address opens: a link, a file through my desk),
  * then "Sign off" and "Send back". Sending back opens "What should change?" in place of the
  * buttons' meaning: the arrow sends it once it has words. Either closes the box.
  */
@@ -1239,8 +1267,8 @@ function Review({ task, onClose }: { task: Task; onClose: () => void }) {
                 // biome-ignore lint/suspicious/noArrayIndexKey: two files handed back are two rows.
                 <li key={`${proof.kind}-${i}`}>
                   <ProofLink proof={proof} />
-                  {/* An email's chip says who it went to already (unit S26). */}
-                  {proof.kind !== "email" && (
+                  {/* A line of text's chip says it already (an email's "sent to", unit S26). */}
+                  {proof.ask !== "text" && (
                     <span className="dim" title={proof.name ?? proof.value}>
                       {proof.name ?? proof.value}
                     </span>

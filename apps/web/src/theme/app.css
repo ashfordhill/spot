@@ -138,6 +138,20 @@ svg.i {
 .tile .count.live {
   animation: beat 1.8s ease-in-out infinite;
 }
+/* An extension's count (unit S27): drawn as the Inbox's, in quiet colours; it never beats. */
+.tile .count.quiet {
+  background: var(--line-dim);
+  color: var(--rail-text);
+}
+
+/* The thin line between Spot's own items and the extensions' (unit S27). */
+.rail-line {
+  flex: none;
+  width: calc(100% - 24px);
+  margin: 8px 12px;
+  border: 0;
+  border-top: 1px solid var(--line-dim);
+}
 @keyframes beat {
   0%,
   100% {
@@ -529,6 +543,56 @@ svg.i {
   width: 14px;
   height: 14px;
 }
+/* An extension's label is longer than Spot's own (unit S27): room for it; the row wraps. */
+.artifacts-row .chip span {
+  max-width: 200px;
+}
+/* A kind's own icon (unit S27): its SVG as a mask, in the colour of the words around it. */
+.kind-icon {
+  display: inline-block;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  max-width: none;
+  background-color: currentColor;
+  -webkit-mask: var(--kind-icon) center / contain no-repeat;
+  mask: var(--kind-icon) center / contain no-repeat;
+}
+/* A kind this desk does not have (unit S27): its chip dim, in the label the task carries. */
+.chip.unknown {
+  color: var(--text-dim);
+  border-style: dashed;
+  border-color: var(--line);
+}
+/* "Install <name>" at the end of a row of chips (unit S27): quiet words that install it. */
+.install-kind {
+  height: 24px;
+  padding: 0 9px;
+  border: 1px solid var(--line-dim);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-dim);
+  font: 600 12px var(--font-body);
+  white-space: nowrap;
+}
+.install-kind:hover:not(:disabled) {
+  color: var(--text);
+  border-color: var(--line);
+}
+.install-kind:disabled {
+  color: var(--text-dim);
+  border-color: var(--line-dim);
+}
+.install-trouble {
+  color: var(--danger);
+  font: 500 12px var(--font-body);
+}
+.install-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
 .artifacts-pick {
   display: flex;
   flex-direction: column;
@@ -538,7 +602,7 @@ svg.i {
 .artifacts-pick .proofs {
   margin-top: 4px;
 }
-/* An email handed back: Spot does not check it, and says so in dim words. */
+/* An artifact nobody checked (an email, a kind with no check): said in dim words. */
 .not-checked {
   color: var(--text-dim);
   font: 500 12px var(--font-body);
@@ -2129,7 +2193,7 @@ a.sq:hover {
   gap: 8px;
 }
 
-/* Folders and plugins: a row each on the well; the ✕ at the end. */
+/* Folders and extensions: a row each on the well; the ✕ at the end. */
 .items {
   margin: 0;
   padding: 0;
@@ -2159,7 +2223,51 @@ a.sq:hover {
   font: 550 11px var(--font-body);
   color: var(--text-dim);
 }
-/* A plugin that did not load: its error, in red, under its name. */
+/* An extension (unit S27): its name and version, what it does, and in dimmer words what it adds;
+   its switch and ✕, or Install. */
+.item .what.stacked {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  white-space: normal;
+}
+.item .what.stacked .name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.item .what .description {
+  font: 400 13px / 1.35 var(--font-body);
+  color: var(--text-dim);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+.item .what .adds {
+  font: 500 12px / 1.35 var(--font-body);
+  color: var(--text-dim);
+}
+.item .install {
+  flex: none;
+}
+/* The well's three parts: Installed, Available, Add from a folder. */
+.settings .sub {
+  margin: 6px 0 -4px;
+  font: 600 12px / 1.3 var(--font-body);
+  color: var(--text-dim);
+}
+.settings .sub:first-of-type {
+  margin-top: 0;
+}
+.settings .none,
+.settings .warning {
+  margin: 0;
+  font: 400 13px / 1.4 var(--font-body);
+  color: var(--text-dim);
+}
+/* An extension that did not load: its error, in red, under its name. */
 .item .trouble {
   flex-basis: 100%;
   margin: 0 0 0 46px;
@@ -2186,6 +2294,10 @@ a.sq:hover {
 .picture .i {
   width: 20px;
   height: 20px;
+}
+.picture .kind-icon {
+  width: 22px;
+  height: 22px;
 }
 
 .more.sticker {
@@ -2242,7 +2354,7 @@ button.more:disabled {
   left: 23px;
 }
 
-/* Adding a plugin: its folder's path, and + beside it, as the field to say something has ↑. */
+/* Adding an extension: its folder's path, and + beside it, as the field to say something has ↑. */
 .adding {
   display: flex;
   align-items: center;
@@ -2280,14 +2392,14 @@ button.more:disabled {
   }
 }
 
-/* ── a plugin's screen: its page fills the main area, with no frame of its own ── */
+/* ── an extension's screen: its page fills the main area, with no frame of its own ── */
 
-main.plugin {
+main.extension {
   flex: 1;
   min-width: 0;
   display: flex;
 }
-main.plugin .view {
+main.extension .view {
   flex: 1;
   min-width: 0;
   display: block;

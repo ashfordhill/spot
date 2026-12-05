@@ -12,7 +12,7 @@ export default defineConfig({
     strictPort: true,
     proxy: {
       "/api": desk,
-      "/plugins": desk,
+      "/extensions": desk,
       "/spot-client.js": desk,
       "/spot-tokens.css": desk,
     },

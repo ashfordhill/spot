@@ -1,16 +1,17 @@
 import type {
   AgentInfo,
+  ArtifactKindInfo,
   AskLine,
   Avatar,
   DefinitionOfDone,
   DeskEventName,
   DeskState,
+  ExtensionInfo,
   FileRef,
   FolderList,
   LogLine,
   Permission,
   Person,
-  PluginInfo,
   Receipt,
   Run,
   Settings,
@@ -20,7 +21,7 @@ import type {
 
 /*
  * The desk's HTTP API (design section 6) and its event stream: everything the screens use. It is
- * also the plugin API, so nothing here goes around it.
+ * also the extension API (docs/extensions.md), so nothing here goes around it.
  */
 
 export class ApiError extends Error {
@@ -67,16 +68,15 @@ export type SendInput = {
   review?: boolean;
 };
 export type ReviseInput = Omit<SendInput, "to">;
-/** Accepting a run by hand (unit S22): with a link or a file of my own, or with neither. */
-/** An email handed back (unit S26): who it went to, and its subject when there is one. */
-export type EmailInput = { to: string; subject?: string };
-export type AcceptInput = { link?: string; fileId?: string; email?: EmailInput };
-/** What I did by hand, and the artifact that shows it: a link or a file I uploaded (unit S19). */
-export type ByHandInput = { summary: string } & (
-  | { link: string }
-  | { fileId: string }
-  | { email: EmailInput }
-);
+/**
+ * What a person hands back by hand (unit S27): a link, a file of their own at the hub, or a line of
+ * text; the desk finds the kind it is for (an email's "Dana | Outage", say).
+ */
+export type GivenInput = { link: string } | { fileId: string } | { text: string };
+/** Accepting a run by hand (unit S22): with something of my own, or with nothing. */
+export type AcceptInput = Partial<{ link: string; fileId: string; text: string }>;
+/** What I did by hand, and the artifact that shows it (unit S19). */
+export type ByHandInput = { summary: string } & GivenInput;
 export type AskInput = { text: string; folder: string; agent?: string; model?: string | null };
 export type ExecuteInput = {
   prompt: string;
@@ -128,7 +128,7 @@ export const api = {
   permit: (runId: string, allow: boolean) =>
     call<Run>("POST", `/api/runs/${id(runId)}/permit`, { allow }),
   check: (runId: string) => call<Run>("POST", `/api/runs/${id(runId)}/check`),
-  /** Accepted by hand (unit S22), with a link, a file or an email (unit S26) when one is given. */
+  /** Accepted by hand (unit S22), with a link, a file or a line of text when one is given. */
   accept: (runId: string, body: AcceptInput = {}) =>
     call<Run>("POST", `/api/runs/${id(runId)}/done`, body),
   askLines: (taskId: string) => call<AskLine[]>("GET", `/api/tasks/${id(taskId)}/ask`),
@@ -152,14 +152,30 @@ export const api = {
     ),
   agents: () => call<AgentInfo[]>("GET", "/api/agents"),
   patchMe: (body: { name?: string; avatar?: Avatar }) => call<Person>("PATCH", "/api/me", body),
-  plugins: () => call<PluginInfo[]>("GET", "/api/plugins"),
-  addPlugin: (path: string) => call<PluginInfo>("POST", "/api/plugins", { path }),
-  switchPlugin: (pluginId: string, enabled: boolean) =>
-    call<PluginInfo>("PATCH", `/api/plugins/${id(pluginId)}`, { enabled }),
-  removePlugin: (pluginId: string) => call<void>("DELETE", `/api/plugins/${id(pluginId)}`),
+  /** The extensions installed, then those Spot ships that are not (unit S27). */
+  extensions: () => call<ExtensionInfo[]>("GET", "/api/extensions"),
+  /** Installs one Spot ships, by its id. */
+  installExtension: (extensionId: string) =>
+    call<ExtensionInfo>("POST", "/api/extensions", { id: extensionId }),
+  /** Adds one from a folder on this machine. */
+  addExtension: (path: string) => call<ExtensionInfo>("POST", "/api/extensions", { path }),
+  switchExtension: (extensionId: string, enabled: boolean) =>
+    call<ExtensionInfo>("PATCH", `/api/extensions/${id(extensionId)}`, { enabled }),
+  removeExtension: (extensionId: string) =>
+    call<void>("DELETE", `/api/extensions/${id(extensionId)}`),
+  /** The kinds of artifact this desk has (unit S27): every chip, the picker and the fields. */
+  artifactKinds: () => call<ArtifactKindInfo[]>("GET", "/api/artifact-kinds"),
 };
 
-const eventNames: DeskEventName[] = ["state", "task", "run", "log", "ask", "plugins"];
+const eventNames: DeskEventName[] = [
+  "state",
+  "task",
+  "run",
+  "log",
+  "ask",
+  "extensions",
+  "artifact-kinds",
+];
 
 /**
  * Follows the desk's event stream. `onOpen` is called each time it (re)connects: the stream sends

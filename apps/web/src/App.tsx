@@ -4,26 +4,26 @@ import { Inbox } from "./inbox/Inbox.tsx";
 import { RunScreen } from "./run/Run.tsx";
 import { Sent } from "./sent/Sent.tsx";
 import { Settings } from "./settings/Settings.tsx";
-import { PluginScreen } from "./shell/PluginScreen.tsx";
+import { ExtensionScreen } from "./shell/ExtensionScreen.tsx";
 import { Rail, tiled } from "./shell/Rail.tsx";
 import { follow, useDesk } from "./store.ts";
 
 /*
  * The screens and their hash routes (design section 8): #/inbox, #/dashboard, #/run/<id>, #/sent,
- * #/settings, #/plugin/<id>. The app opens on #/inbox, or on #/settings while the desk has not
+ * #/settings, #/extension/<id>. The app opens on #/inbox, or on #/settings while the desk has not
  * joined a hub.
  */
 
 export type Route =
   | { screen: "inbox" | "dashboard" | "sent" | "settings" }
-  | { screen: "run" | "plugin"; id: string };
+  | { screen: "run" | "extension"; id: string };
 
 export function parseRoute(hash: string): Route | null {
   const plain = /^#\/(inbox|dashboard|sent|settings)$/.exec(hash);
   if (plain) return { screen: plain[1] as "inbox" | "dashboard" | "sent" | "settings" };
-  const withId = /^#\/(run|plugin)\/([^/]+)$/.exec(hash);
+  const withId = /^#\/(run|extension)\/([^/]+)$/.exec(hash);
   if (withId?.[2]) {
-    return { screen: withId[1] as "run" | "plugin", id: decodeURIComponent(withId[2]) };
+    return { screen: withId[1] as "run" | "extension", id: decodeURIComponent(withId[2]) };
   }
   return null;
 }
@@ -37,11 +37,11 @@ function useHash(): string {
   return useSyncExternalStore(onHash, () => window.location.hash);
 }
 
-const mainClass: Record<string, string> = { run: "runview", plugin: "plugin" };
+const mainClass: Record<string, string> = { run: "runview", extension: "extension" };
 
 export function App() {
   const state = useDesk((desk) => desk.state);
-  const plugins = useDesk((desk) => desk.plugins);
+  const extensions = useDesk((desk) => desk.extensions);
   const route = parseRoute(useHash());
   const screen = route?.screen ?? null;
   const joined = Boolean(state?.me);
@@ -62,8 +62,8 @@ export function App() {
       <Rail
         screen={screen ?? "inbox"}
         signals={state.signals}
-        plugins={joined ? tiled(plugins) : []}
-        plugin={route?.screen === "plugin" ? route.id : null}
+        extensions={joined ? tiled(extensions) : []}
+        extension={route?.screen === "extension" ? route.id : null}
       />
       <main className={mainClass[screen ?? ""] ?? "main"}>
         {screen === "inbox" && joined && <Inbox />}
@@ -71,7 +71,7 @@ export function App() {
         {route?.screen === "run" && joined && <RunScreen key={route.id} id={route.id} />}
         {screen === "sent" && joined && <Sent />}
         {screen === "settings" && <Settings />}
-        {route?.screen === "plugin" && joined && <PluginScreen id={route.id} />}
+        {route?.screen === "extension" && joined && <ExtensionScreen id={route.id} />}
       </main>
     </div>
   );

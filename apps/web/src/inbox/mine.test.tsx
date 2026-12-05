@@ -2,8 +2,9 @@ import type { FileRef, Task } from "@spot/core";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useDesk } from "../store.ts";
-import { goodLink, goodSentTo, TaskBox } from "../taskbox/TaskBox.tsx";
-import { ash, bob, fakeDesk, resetDesk, task } from "../testing.ts";
+import { goodLink, goodText, TaskBox } from "../taskbox/TaskBox.tsx";
+import { GITHUB_LABELS, withGithubKinds } from "../test/github.ts";
+import { ash, bob, fakeDesk, resetDesk, SPOT_KINDS, task } from "../testing.ts";
 import { Inbox, quickTask } from "./Inbox.tsx";
 
 /*
@@ -17,7 +18,7 @@ const settings = {
   model: null,
   permission: "edits",
   folders: ["/work/feed-service"],
-  plugins: [],
+  extensions: [],
 };
 const agents = [
   { id: "fake", name: "Scripted agent", ok: true, version: "1.0.0", reason: null, models: [] },
@@ -436,14 +437,16 @@ describe("done by hand (unit S19)", () => {
     expect(calls.at(-1)?.body).toEqual({ summary: "", fileId: "f1" });
   });
 
-  it("takes who an email went to in the 'Sent to' field beside the link (unit S26); the arrow finishes with it", async () => {
+  it("takes a line of text in the 'Sent to' field beside the link (unit S26, S27); the arrow finishes with it", async () => {
     const waiting = fromBob();
     const { calls, onClose } = await open(waiting, {
       "POST /api/tasks/t1/done-by-hand": { ...waiting, status: "done" },
     });
     fireEvent.click(button("Done by hand"));
     const sentTo = screen.getByLabelText("Sent to") as HTMLInputElement;
+    // Its words are the text kind's hint; its title, the kind's label and hint.
     expect(sentTo.placeholder).toBe("Sent to");
+    expect(sentTo.title).toBe("Email · Sent to");
     // Beside the link field, before the paperclip.
     expect(screen.getByLabelText("A link to what you did").nextElementSibling).toBe(sentTo);
     expect(sentTo.nextElementSibling).toBe(button("Attach a file instead"));
@@ -451,7 +454,7 @@ describe("done by hand (unit S19)", () => {
     expect(go.disabled).toBe(true);
     type("Sent to", "   ");
     expect(go.disabled).toBe(true);
-    type("Sent to", "Dana <dana@shop.example.test>");
+    type("Sent to", "Dana <dana@shop.example.test> | Outage");
     expect(go.disabled).toBe(false);
     // A link and an email at once: one artifact only, so the arrow is off.
     type("A link to what you did", "https://git.example.test/shop-web/pull/482");
@@ -465,19 +468,56 @@ describe("done by hand (unit S19)", () => {
       path: "/api/tasks/t1/done-by-hand",
       body: {
         summary: "Told Dana the outage is over.",
-        email: { to: "Dana <dana@shop.example.test>" },
+        text: "Dana <dana@shop.example.test> | Outage",
       },
     });
   });
 
-  it("knows who an email went to: one line of 1 to 200 characters", () => {
-    expect(goodSentTo("Dana")).toBe(true);
-    expect(goodSentTo("  Dana  ")).toBe(true);
-    expect(goodSentTo("")).toBe(false);
-    expect(goodSentTo("   ")).toBe(false);
-    expect(goodSentTo("Dana\nand Bob")).toBe(false);
-    expect(goodSentTo("x".repeat(200))).toBe(true);
-    expect(goodSentTo("x".repeat(201))).toBe(false);
+  it("knows a line of text handed back: one line of 1 to 500 characters (unit S27)", () => {
+    expect(goodText("Dana")).toBe(true);
+    expect(goodText("  Dana  ")).toBe(true);
+    expect(goodText("Dana | Outage")).toBe(true);
+    expect(goodText("")).toBe(false);
+    expect(goodText("   ")).toBe(false);
+    expect(goodText("Dana\nand Bob")).toBe(false);
+    expect(goodText("x".repeat(500))).toBe(true);
+    expect(goodText("x".repeat(501))).toBe(false);
+  });
+
+  it("draws the text field only when the desk has a text kind, the paperclip only when it has a file kind (unit S27)", async () => {
+    useDesk.setState({ kinds: SPOT_KINDS.filter((kind) => kind.ask === "link") });
+    await open(fromBob());
+    fireEvent.click(button("Done by hand"));
+    expect(screen.getByLabelText("A link to what you did")).toBeTruthy();
+    expect(screen.queryByLabelText("Sent to")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Attach a file instead" })).toBeNull();
+
+    act(() => useDesk.setState({ kinds: SPOT_KINDS }));
+    expect(screen.getByLabelText("Sent to")).toBeTruthy();
+    expect(button("Attach a file instead")).toBeTruthy();
+  });
+
+  it("says a kind's hint in the link field when the task asks for a kind of link of its own (unit S27)", async () => {
+    withGithubKinds();
+    const waiting = task({
+      id: "t1",
+      title: "Merge the hotfix branch",
+      done: { text: "Merged to main.", proofs: ["github:pr-merged"], labels: GITHUB_LABELS },
+    });
+    const { calls, onClose } = await open(waiting, {
+      "POST /api/tasks/t1/done-by-hand": { ...waiting, status: "done" },
+    });
+    fireEvent.click(button("Done by hand"));
+    expect(screen.queryByLabelText("A link to what you did")).toBeNull();
+    const field = screen.getByLabelText("The pull request's address") as HTMLInputElement;
+    expect(field.placeholder).toBe("The pull request's address");
+    type("The pull request's address", "https://git.example.test/shop-web/pull/482");
+    fireEvent.click(button("Finish by hand"));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(calls.at(-1)?.body).toEqual({
+      summary: "",
+      link: "https://git.example.test/shop-web/pull/482",
+    });
   });
 
   it("puts the file away with its ✕, and the link field is back", async () => {

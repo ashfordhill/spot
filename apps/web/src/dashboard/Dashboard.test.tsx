@@ -224,11 +224,17 @@ describe("a card's second line (unit S26)", () => {
         {
           state: "needs-proof",
           proofs: [
-            { kind: "pr-open", value: "", ok: false },
-            { kind: "email", value: "", ok: false },
+            {
+              kind: "github:pr-open",
+              value: "",
+              ok: false,
+              ask: "link",
+              label: "Pull request · open",
+            },
+            { kind: "email", value: "", ok: false, ask: "text", label: "Email" },
           ],
         },
-        "Needs an artifact: an open pull request and an email.",
+        "Needs an artifact: Pull request · open and Email.",
       ],
       [{ state: "needs-proof" }, "Needs an artifact."],
       [{ state: "running", folder: "/home/ash/projects/feed-service/" }, "feed-service"],
@@ -237,6 +243,22 @@ describe("a card's second line (unit S26)", () => {
       [{ state: "stopped", summary: null }, "Stopped by you."],
     ];
     for (const [more, line] of lines) expect(runLine(run(more))).toBe(line);
+  });
+
+  it("names a missing kind by the label the task carries when the artifact has none (unit S27)", () => {
+    const missing = run({
+      state: "needs-proof",
+      proofs: [{ kind: "github:pr-merged", value: "", ok: false }],
+    });
+    const asked = task({
+      done: {
+        text: "Merged.",
+        proofs: ["github:pr-merged"],
+        labels: { "github:pr-merged": "Pull request · merged" },
+      },
+    });
+    expect(runLine(missing, asked)).toBe("Needs an artifact: Pull request · merged.");
+    expect(runLine(missing)).toBe("Needs an artifact: github:pr-merged.");
   });
 });
 

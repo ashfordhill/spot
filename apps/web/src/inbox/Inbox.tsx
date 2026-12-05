@@ -49,7 +49,7 @@ import { reasonOf, TaskBox } from "../taskbox/TaskBox.tsx";
  *   Stopped or failed
  *     Stopped        a run of mine that waits for me: has a question, needs a permission or an
  *                    artifact, was stopped by me, or its sender wants changes ("Has a question: …",
- *                    "Needs a permission before it can go on.", "Needs an artifact: a file.",
+ *                    "Needs a permission before it can go on.", "Needs an artifact: File.",
  *                    "Stopped by you.", "<Name> wants changes: …"); the task's sender; since when.
  *     Failed         a run of mine that failed: the error. Pressing either opens the run.
  * Every row's tile shows its state and nothing else. A column with nothing in it says so in one dim
@@ -174,7 +174,7 @@ function InboxDetails({ task }: { task: Task }) {
           {task.done.text}
         </span>
       )}
-      <Requested kinds={task.done.proofs} />
+      <Requested done={task.done} />
     </span>
   );
 }

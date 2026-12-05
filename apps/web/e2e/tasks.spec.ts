@@ -1,11 +1,12 @@
 import { join } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 import { ASH, BOB } from "./desks.ts";
-import { chooseFolder, compose, countOn, open, tileOf } from "./helpers.ts";
+import { chooseFolder, compose, countOn, install, open, tileOf } from "./helpers.ts";
 
 /*
  * Bob sends Ash tasks; Ash runs one and sends one back. By mouse, in two browsers at once, with
- * nothing reloaded: what one does, the other sees through the event stream.
+ * nothing reloaded: what one does, the other sees through the event stream. The pull request is
+ * GitHub's kind: both desks have the extension installed (unit S27).
  */
 
 test.describe.configure({ mode: "serial" });
@@ -14,6 +15,8 @@ let ash: Page;
 let bob: Page;
 
 test.beforeAll(async ({ browser }) => {
+  await install(ASH, "github");
+  await install(BOB, "github");
   ash = await open(browser, `${ASH}/`);
   bob = await open(browser, `${BOB}/`);
 });
@@ -29,7 +32,9 @@ const requestsNone = (page: Page) =>
 const rateLimits = {
   title: "Add rate limits to the feed API",
   done: "Every route under /feed answers 429 past 60 calls a minute for one key.",
-  prompt: "Put a rate limit in front of every /feed route.",
+  // The scripted agent hands back the pull request the mark names.
+  prompt:
+    "Put a rate limit in front of every /feed route. [pr: https://github.com/example/feed/pull/3]",
 };
 
 test("Bob sends Ash a task with a file; it reaches her inbox and her rail", async () => {

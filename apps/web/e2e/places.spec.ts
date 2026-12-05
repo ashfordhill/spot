@@ -1,6 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { ASH, BOB } from "./desks.ts";
-import { badgeOf, card, chooseFolder, compose, countOn, open, tileOf } from "./helpers.ts";
+import { badgeOf, card, chooseFolder, compose, countOn, install, open, tileOf } from "./helpers.ts";
 
 /*
  * One place for each task (unit S26), by mouse, in two browsers at once. Bob sends Ash a task that
@@ -9,7 +9,8 @@ import { badgeOf, card, chooseFolder, compose, countOn, open, tileOf } from "./h
  * run asks a question: it is in her Inbox's right column, under Stopped, while Bob's Sent has it
  * under Waiting, saying why in Ash's name. Ash answers; it runs again and ends; both see it Done.
  * A task sent with "Review before done" comes back to its sender's Inbox under Review, and is not
- * on Sent. At 420 wide the two columns stack, Requests first.
+ * on Sent. At 420 wide the two columns stack, Requests first. The pull request is GitHub's kind:
+ * both desks have the extension installed (unit S27).
  */
 
 test.describe.configure({ mode: "serial" });
@@ -18,6 +19,8 @@ let ash: Page;
 let bob: Page;
 
 test.beforeAll(async ({ browser }) => {
+  await install(ASH, "github");
+  await install(BOB, "github");
   ash = await open(browser, `${ASH}/`);
   bob = await open(browser, `${BOB}/`);
 });
@@ -36,8 +39,9 @@ test("a task asking for an open pull request and an email goes New, Running, Sto
     to: "Ash",
     title,
     done: "The importer reads the March file, a pull request is open and Dana has heard.",
-    prompt: "Fix the importer for the March file. [ask: Which March file, the CSV or the XLSX?]",
-    proofs: ["Pull request · open", "Email"],
+    prompt:
+      "Fix the importer for the March file. [pr: https://github.com/example/importer/pull/5] [ask: Which March file, the CSV or the XLSX?]",
+    proofs: ["Email", "Pull request · open"],
   });
 
   // Ash's Inbox: under New, in the Requests column, with what it asks for.
@@ -47,7 +51,8 @@ test("a task asking for an open pull request and an email goes New, Running, Sto
   await expect(tileOf(row)).toHaveAttribute("aria-label", "New");
   const asked = row.locator(".artifacts-row");
   await expect(asked.locator(".artifacts-label")).toHaveText("Requested artifact:");
-  await expect(asked.locator(".chip")).toHaveText(["Pull request · open", "Email"]);
+  // In the order of the desk's kinds (unit S27): Spot's own, then each extension's.
+  await expect(asked.locator(".chip")).toHaveText(["Email", "Pull request · open"]);
   await expect(row.locator(".clip")).toHaveCount(0);
   await expect(countOn(ash, "Inbox")).toHaveText("1");
   // On Bob's Sent: Waiting, not started.
@@ -96,8 +101,8 @@ test("a task asking for an open pull request and an email goes New, Running, Sto
   });
   // What came back: the pull request, and the email, which Spot does not check.
   const rows = ash.locator(".side .proofrow");
-  await expect(rows.locator(".chip")).toHaveText(["Pull request · open", /^Email · sent to .+/]);
-  await expect(rows.nth(1).locator(".not-checked")).toHaveText("not checked");
+  await expect(rows.locator(".chip")).toHaveText([/^Email · sent to .+/, "Pull request · open"]);
+  await expect(rows.nth(0).locator(".not-checked")).toHaveText("not checked");
 
   // Both see it Done.
   await ash.getByRole("link", { name: "Back" }).click();
@@ -124,7 +129,8 @@ test("a task sent with Review before done comes back to its sender's Inbox under
   await card(ash, title).click();
   const box = ash.getByRole("dialog", { name: title });
   await box.getByRole("button", { name: "Done by hand" }).click();
-  await box.getByPlaceholder("A link to what you did").fill("https://git.example.test/cart/12");
+  // The field's words are the asked kind's hint (unit S27).
+  await box.getByPlaceholder("A link that shows the work").fill("https://git.example.test/cart/12");
   await box.getByRole("button", { name: "Finish by hand" }).click();
   await expect(box).toBeHidden();
 

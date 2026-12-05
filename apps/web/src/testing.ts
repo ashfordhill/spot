@@ -1,8 +1,9 @@
 import {
+  type ArtifactKindInfo,
   type DeskState,
+  type ExtensionInfo,
   noUsage,
   type Person,
-  type PluginInfo,
   type Receipt,
   type Run,
   type Task,
@@ -117,20 +118,54 @@ export function resetDesk(me: Person | null = ash): void {
     runs: [],
     logs: {},
     asks: {},
-    plugins: [],
+    extensions: [],
+    kinds: SPOT_KINDS,
   });
 }
 
-/** A plugin as the desk lists it: on, with an icon and a view. */
-export const pluginInfo = (id: string, more: Partial<PluginInfo> = {}): PluginInfo => ({
+/** Spot's own kinds of artifact, as a new desk lists them (unit S27). */
+export const SPOT_KINDS: ArtifactKindInfo[] = [
+  {
+    id: "file",
+    label: "File",
+    icon: "/extensions/spot/file.svg",
+    ask: "file",
+    hint: "A file that shows the work",
+    from: "spot",
+  },
+  {
+    id: "link",
+    label: "Link",
+    icon: "/extensions/spot/link.svg",
+    ask: "link",
+    hint: "A link that shows the work",
+    from: "spot",
+  },
+  {
+    id: "email",
+    label: "Email",
+    icon: "/extensions/spot/email.svg",
+    ask: "text",
+    hint: "Sent to",
+    from: "spot",
+  },
+];
+
+/** An extension as the desk lists it: installed, on, with an icon and a page. */
+export const extensionInfo = (id: string, more: Partial<ExtensionInfo> = {}): ExtensionInfo => ({
   id,
   name: id[0]?.toUpperCase() + id.slice(1),
   version: "0.1.0",
-  path: `/home/ash/plugins/${id}`,
+  description: "",
+  path: `/home/ash/extensions/${id}`,
+  shipped: false,
+  installed: true,
   enabled: true,
-  icon: `/plugins/${id}/icon.svg`,
-  view: `/plugins/${id}/view/index.html`,
+  icon: `/extensions/${id}/icon.svg`,
+  view: `/extensions/${id}/view/index.html`,
   error: null,
+  adds: { kinds: 0, agents: 0, routes: 0 },
+  badge: 0,
   ...more,
 });
 

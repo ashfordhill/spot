@@ -82,7 +82,8 @@ describe("the store, when the desk's link with the hub comes back", () => {
     useDesk.setState({ inbox: [left] });
     const calls = fakeDesk({
       "GET /api/state": deskState(ash),
-      "GET /api/plugins": [],
+      "GET /api/extensions": [],
+      "GET /api/artifact-kinds": [],
       "GET /api/tasks?box=inbox": [],
       "GET /api/tasks?box=sent": [],
       "GET /api/runs": [],

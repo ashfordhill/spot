@@ -239,7 +239,7 @@ describe("passing a task on from the box", () => {
         model: null,
         permission: "edits",
         folders: [],
-        plugins: [],
+        extensions: [],
       },
       "GET /api/agents": [
         { id: "fake", name: "Fake", ok: true, version: "1", reason: null, models: [] },

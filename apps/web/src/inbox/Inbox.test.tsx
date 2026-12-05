@@ -2,6 +2,7 @@ import { type Run, type RunState, receivedAt, type Task, type TaskResult } from 
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { useDesk } from "../store.ts";
+import { github, withGithubKinds } from "../test/github.ts";
 import { ash, bob, fakeDesk, lady, resetDesk, result, run, task } from "../testing.ts";
 import { Inbox } from "./Inbox.tsx";
 
@@ -57,13 +58,14 @@ describe("the inbox", () => {
   });
 
   it("a New row: the New tile, the Definition of Done, 'Requested artifact:' and its chips, the sender, and the day and time it came", () => {
+    withGithubKinds();
     const sent = new Date(2026, 11, 3, 14, 5).toISOString();
     const waiting = task({
       title: "Fix the flaky checkout test",
       from: lady.id,
       done: {
         text: "The checkout test passes 50 runs in a row and a pull request is open.",
-        proofs: ["email", "pr-open", "file"],
+        proofs: ["email", "github:pr-open", "file"],
       },
       files: [file("failing-run.log"), file("trace.txt")],
       events: [{ at: sent, by: lady.id, kind: "sent", text: "" }],
@@ -84,21 +86,23 @@ describe("the inbox", () => {
     const two = line.querySelector(".two");
     expect(two?.textContent).toBe(waiting.done.text);
     expect(two?.getAttribute("title")).toBe(waiting.done.text);
-    // The kinds asked for, labelled, in the chips' order, each with its icon and its words.
+    // The kinds asked for, labelled, in the order asked, each with its icon (the desk's kind's
+    // own, unit S27) and its words.
     const asked = line.querySelector(".artifacts-row") as HTMLElement;
     expect([...asked.children].map((child) => child.textContent)).toEqual([
       "Requested artifact:",
+      "Email",
       "Pull request · open",
       "File",
-      "Email",
     ]);
     expect(
-      [...asked.querySelectorAll(".chip svg")].map((svg) => svg.getAttribute("class")),
+      [...asked.querySelectorAll(".chip .kind-icon")].map((icon) => icon.getAttribute("style")),
     ).toEqual([
-      expect.stringContaining("tabler-icon-brand-github-filled"),
-      expect.stringContaining("tabler-icon-paperclip"),
-      expect.stringContaining("tabler-icon-mail"),
+      expect.stringContaining("/extensions/spot/email.svg"),
+      expect.stringContaining("/extensions/github/github.svg"),
+      expect.stringContaining("/extensions/spot/file.svg"),
     ]);
+    expect(asked.querySelector(".chip svg")).toBeNull();
     // In my own time: month, day, hour, minute and AM or PM; no year.
     const received = card.querySelector("time.ago") as HTMLElement;
     expect(received.textContent).toBe("Dec 3, 2:05 PM");
@@ -118,6 +122,39 @@ describe("the inbox", () => {
     expect(card.querySelector(".clip")).toBeNull();
     expect(card.querySelector("svg.tabler-icon-paperclip")).toBeNull();
     expect(screen.queryByRole("img", { name: /attachment/ })).toBeNull();
+  });
+
+  it("draws a kind this desk does not have dim, in the task's label, and offers no Install on a row (unit S27)", () => {
+    act(() =>
+      useDesk.setState({
+        extensions: [github()],
+        inbox: [
+          task({
+            title: "Merge the fix",
+            done: {
+              text: "Merged.",
+              proofs: ["github:pr-merged", "link"],
+              labels: { "github:pr-merged": "Pull request · merged" },
+            },
+          }),
+        ],
+      }),
+    );
+    render(<Inbox />);
+    const asked = screen
+      .getByRole("button", { name: /Merge the fix/ })
+      .querySelector(".artifacts-row") as HTMLElement;
+    expect([...asked.children].map((child) => child.textContent)).toEqual([
+      "Requested artifact:",
+      "Pull request · merged",
+      "Link",
+    ]);
+    const unknown = asked.querySelector(".chip.unknown");
+    expect(unknown?.textContent).toBe("Pull request · merged");
+    expect(unknown?.getAttribute("title")).toBe("From an extension this desk does not have");
+    expect(unknown?.querySelector("svg")?.getAttribute("class")).toContain("tabler-icon-puzzle");
+    expect(asked.querySelectorAll(".chip.unknown")).toHaveLength(1);
+    expect(within(asked).queryByRole("button")).toBeNull();
   });
 
   it("leaves out the label and the chips when no artifact is asked for", () => {
@@ -271,7 +308,7 @@ describe("the inbox's two columns (unit S26: everything that needs me, and only 
 
   it("a Stopped row says which stop it is; a Failed row, the error; each with its tile, the task's sender and since when", () => {
     const since = new Date(2026, 11, 3, 14, 5).toISOString();
-    const missing = [{ kind: "file" as const, value: "", ok: false }];
+    const missing = [{ kind: "file", value: "", ok: false, ask: "file" as const, label: "File" }];
     const rows: [RunState, Partial<Run>, string, string][] = [
       ["needs-input", { question: "Which branch?" }, "Stopped", "Has a question: Which branch?"],
       [
@@ -280,7 +317,7 @@ describe("the inbox's two columns (unit S26: everything that needs me, and only 
         "Stopped",
         "Needs a permission before it can go on.",
       ],
-      ["needs-proof", { proofs: missing }, "Stopped", "Needs an artifact: a file."],
+      ["needs-proof", { proofs: missing }, "Stopped", "Needs an artifact: File."],
       ["stopped", {}, "Stopped", "Stopped by you."],
       ["failed", { error: "The tests cannot pass." }, "Failed", "The tests cannot pass."],
     ];
@@ -338,8 +375,21 @@ describe("the inbox's two columns (unit S26: everything that needs me, and only 
 
   it("a Review row: the review tile, the summary, 'Handed back:' and its chips, who did it and when", () => {
     const when = new Date(2026, 11, 3, 11, 0).toISOString();
-    const pr = { kind: "pr-open" as const, value: "https://github.com/a/b/pull/7", ok: true };
-    const email = { kind: "email" as const, value: "Dana", ok: true };
+    const pr = {
+      kind: "github:pr-open",
+      value: "https://github.com/a/b/pull/7",
+      ok: true,
+      ask: "link" as const,
+      label: "Pull request · open",
+    };
+    const email = {
+      kind: "email",
+      value: "Dana",
+      ok: true,
+      ask: "text" as const,
+      label: "Email",
+      checked: false,
+    };
     put([], [], [forReview("Move the cron jobs", when, { proofs: [pr, email] })]);
     render(<Inbox />);
     const row = within(screen.getByRole("region", { name: "Review" })).getByRole("button", {

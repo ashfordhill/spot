@@ -1,23 +1,23 @@
-import { fileURLToPath } from "node:url";
 import { expect, type Page, test } from "@playwright/test";
 import { ASH, BOB } from "./desks.ts";
-import { card, chooseFolder, compose, open } from "./helpers.ts";
+import { card, chooseFolder, compose, open, uninstall } from "./helpers.ts";
 
 /*
- * Settings and plugins, by mouse: Bob adds plugins/tally by its path and follows a task Ash sent
- * him on its screen, then switches it off; Bob changes his name and face and Ash sees it; Ash
+ * Settings and extensions, by mouse: Bob installs Tally from the extensions Spot ships (unit S27),
+ * its item comes under the menu's line with its count, and he follows a task Ash sent him on its
+ * screen, then switches it off and removes it; Bob changes his name and face and Ash sees it; Ash
  * changes the permission and her next task box has it. Each test puts back what it changed, and
  * leaves both inboxes empty and nothing sent back.
  */
 
 test.describe.configure({ mode: "serial" });
 
-const TALLY = fileURLToPath(new URL("../../../plugins/tally", import.meta.url));
-
 let ash: Page;
 let bob: Page;
 
 test.beforeAll(async ({ browser }) => {
+  // Tally is Bob's to install here: an earlier run of this spec may have left it.
+  await uninstall(BOB, "tally");
   ash = await open(browser, `${ASH}/`);
   bob = await open(browser, `${BOB}/`);
 });
@@ -30,19 +30,24 @@ test.afterAll(async () => {
 const rail = (page: Page) => page.getByRole("navigation", { name: "Screens" });
 const well = (page: Page, name: string) => page.getByRole("main").getByRole("region", { name });
 
+type State = { me: { id: string }; people: { id: string; name: string }[] };
+type Task = { from: string; to: string; status: string };
+
+/** The tasks sent to Bob that were not taken back, as his desk has them: Tally's count. */
+async function sentToBob(): Promise<Task[]> {
+  const state = (await (await fetch(`${BOB}/api/state`)).json()) as State;
+  const tasks = (await (await fetch(`${BOB}/api/tasks`)).json()) as Task[];
+  return tasks.filter((task) => task.to === state.me.id && task.status !== "withdrawn");
+}
+
 /**
- * How many tasks Ash sent Bob that were not taken back, as Bob's desk has them: Tally counts each,
- * an earlier spec's too (mine.spec.ts passes Bob a task of Ash's own, S19).
+ * How many tasks Ash sent Bob that were not taken back: Tally counts each, an earlier spec's too
+ * (mine.spec.ts passes Bob a task of Ash's own, S19).
  */
 async function fromAshToBob(): Promise<number> {
-  type State = { me: { id: string }; people: { id: string; name: string }[] };
-  type Task = { from: string; to: string; status: string };
   const state = (await (await fetch(`${BOB}/api/state`)).json()) as State;
   const ashId = state.people.find((person) => person.name === "Ash")?.id;
-  const tasks = (await (await fetch(`${BOB}/api/tasks`)).json()) as Task[];
-  return tasks.filter(
-    (task) => task.from === ashId && task.to === state.me.id && task.status !== "withdrawn",
-  ).length;
+  return (await sentToBob()).filter((task) => task.from === ashId).length;
 }
 
 /** Opens the task from the inbox, chooses the folder and runs it. */
@@ -55,29 +60,40 @@ async function run(page: Page, title: string) {
   await expect(box).toBeHidden();
 }
 
-test("Tally: added by its path, its tile and screen; a task run shows on it; switched off, the tile goes", async () => {
+test("Tally: installed from Available, its item under the line with its count; a task run shows on it; off, then removed", async () => {
   await rail(bob).getByRole("link", { name: "Settings" }).click();
-  const plugins = well(bob, "Plugins");
-  await expect(rail(bob).getByRole("link", { name: "Tally" })).toHaveCount(0);
-  await plugins.getByLabel("A plugin's folder").fill(TALLY);
-  await plugins.getByRole("button", { name: "Add the plugin" }).click();
-  await expect(plugins.getByLabel("A plugin's folder")).toHaveValue("");
-  const tile = rail(bob).getByRole("link", { name: "Tally" });
-  await expect(tile).toBeVisible();
-  await expect(tile.locator("img")).toHaveAttribute("src", "/plugins/tally/icon.svg");
-  await expect(plugins.getByRole("switch", { name: "Tally" })).toHaveAttribute(
+  const extensions = well(bob, "Extensions");
+  const available = extensions.locator(".item", { hasText: "Tally" });
+  await expect(rail(bob).getByRole("link", { name: "Tally", exact: true })).toHaveCount(0);
+  await expect(rail(bob).locator(".rail-line")).toHaveCount(0);
+  await expect(available).toContainText("A card for each person");
+  await extensions.getByRole("button", { name: "Install Tally" }).click();
+
+  // Installed: under Installed with its switch, and its item under the menu's line.
+  await expect(extensions.getByRole("switch", { name: "Tally" })).toHaveAttribute(
     "aria-checked",
     "true",
   );
+  await expect(extensions.getByRole("button", { name: "Install Tally" })).toHaveCount(0);
+  await expect(extensions.locator(".item", { hasText: "Tally" }).locator(".adds")).toHaveText(
+    "a page",
+  );
+  const tile = rail(bob).getByRole("link", { name: "Tally", exact: true });
+  await expect(tile).toBeVisible();
+  await expect(tile.locator("img")).toHaveAttribute("src", "/extensions/tally/icon.svg");
+  await expect(rail(bob).locator(".rail-line + a.extension")).toHaveCount(1);
 
-  // Ash sends Bob a task, and Bob runs it.
-  const title = "Count the plugin tasks";
+  // Ash sends Bob a task: Tally's count, in quiet colours, says it; the Inbox's own is its own.
+  const title = "Count the extension's tasks";
   await compose(ash, { to: "Bob", title, done: "They are counted." });
+  const count = tile.locator(".count.quiet");
+  await expect(count).toHaveText(String((await sentToBob()).length));
+  await expect(count).toHaveAttribute("aria-label", `${(await sentToBob()).length} in Tally`);
   await run(bob, title);
   await expect(card(ash, title).locator(".state")).toHaveAttribute("aria-label", "Done");
 
   await tile.click();
-  await expect(bob).toHaveURL(/#\/plugin\/tally$/);
+  await expect(bob).toHaveURL(/#\/extension\/tally$/);
   await expect(tile).toHaveClass(/\bon\b/);
   const view = bob.frameLocator('iframe[title="Tally"]');
   const from = view.getByRole("article", { name: "Ash" });
@@ -88,16 +104,18 @@ test("Tally: added by its path, its tile and screen; a task run shows on it; swi
   await expect(from.getByRole("img", { name: "$0.01 for my runs" })).toHaveText("$0.01");
   await expect(from.locator(".face svg g")).toHaveCount(1);
 
-  // Switched off in Settings: the tile goes. Removed: the row goes.
+  // Switched off in Settings: the item and the line go. Removed: back under Available.
   await rail(bob).getByRole("link", { name: "Settings" }).click();
-  await plugins.getByRole("switch", { name: "Tally" }).click();
-  await expect(plugins.getByRole("switch", { name: "Tally" })).toHaveAttribute(
+  await extensions.getByRole("switch", { name: "Tally" }).click();
+  await expect(extensions.getByRole("switch", { name: "Tally" })).toHaveAttribute(
     "aria-checked",
     "false",
   );
   await expect(tile).toHaveCount(0);
-  await plugins.getByRole("button", { name: "Remove Tally" }).click();
-  await expect(plugins.getByRole("switch", { name: "Tally" })).toHaveCount(0);
+  await expect(rail(bob).locator(".rail-line")).toHaveCount(0);
+  await extensions.getByRole("button", { name: "Remove Tally" }).click();
+  await expect(extensions.getByRole("switch", { name: "Tally" })).toHaveCount(0);
+  await expect(extensions.getByRole("button", { name: "Install Tally" })).toBeVisible();
 });
 
 test("a new name and a new face: the other desk shows them without reloading", async () => {

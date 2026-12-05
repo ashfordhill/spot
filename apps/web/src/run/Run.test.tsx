@@ -2,6 +2,7 @@ import type { LogLine, Run } from "@spot/core";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useDesk } from "../store.ts";
+import { GITHUB_LABELS, github, withGithubKinds } from "../test/github.ts";
 import { ash, bob, fakeDesk, receipt, resetDesk, result, run, task } from "../testing.ts";
 import { RunScreen } from "./Run.tsx";
 
@@ -21,7 +22,11 @@ const theTask = () =>
     prompt: "It fails one run in ten.",
     runPrompt: "It fails one run in ten. Look at the clock.",
     status: "running",
-    done: { text: "It passes 50 runs in a row.", proofs: ["pr-merged", "link"] },
+    done: {
+      text: "It passes 50 runs in a row.",
+      proofs: ["github:pr-merged", "link"],
+      labels: GITHUB_LABELS,
+    },
   });
 
 /** Shows the run, with its task known and its log answered by the desk. */
@@ -147,9 +152,16 @@ describe("a run", () => {
   });
 
   it("has a row for each artifact asked for: yellow while missing, mint when met, a met one opening", async () => {
+    withGithubKinds();
     const proofs = [
-      { kind: "pr-merged", value: "https://github.com/a/b/pull/7", ok: false },
-      { kind: "link", value: "https://example.com/result", ok: true },
+      {
+        kind: "github:pr-merged",
+        value: "https://github.com/a/b/pull/7",
+        ok: false,
+        ask: "link",
+        label: "Pull request · merged",
+      },
+      { kind: "link", value: "https://example.com/result", ok: true, ask: "link" },
     ] as const;
     const { calls } = show({ state: "needs-proof", summary: "Did it.", proofs: [...proofs] }, [], {
       "POST /api/runs/r1/check": { ...after("needs-proof"), proofs },
@@ -184,6 +196,7 @@ describe("a run", () => {
   });
 
   it("shows a missing row for a proof asked for that the agent has not given yet", () => {
+    withGithubKinds();
     show({ state: "running", proofs: [] });
     const rows = [...document.querySelectorAll(".side .proofrow")];
     expect(rows.map((row) => row.textContent)).toEqual([
@@ -191,6 +204,45 @@ describe("a run", () => {
       "Linkmissing",
     ]);
     expect(screen.queryByRole("button", { name: "Check again" })).toBeNull();
+  });
+
+  it("draws a kind this desk does not have dim, 'not checked', and offers to install the extension Spot ships for it (unit S27)", async () => {
+    useDesk.setState({ extensions: [github()] });
+    const { calls } = show({ state: "running", proofs: [] }, [], {
+      "POST /api/extensions": github({ installed: true, enabled: true }),
+    });
+    const rows = () => [...document.querySelectorAll(".side .proofrow")];
+    const merged = rows()[0]?.querySelector(".chip");
+    expect(merged?.className).toBe("chip unknown");
+    expect(merged?.textContent).toBe("Pull request · merged");
+    expect(merged?.getAttribute("title")).toBe("From an extension this desk does not have");
+    expect(merged?.querySelector("svg")?.getAttribute("class")).toContain("tabler-icon-puzzle");
+    expect(rows().map((row) => row.lastElementChild?.textContent)).toEqual([
+      "not checked",
+      "missing",
+    ]);
+
+    const install = within(document.querySelector(".side .install-row") as HTMLElement).getByRole(
+      "button",
+      { name: "Install GitHub" },
+    );
+    fireEvent.click(install);
+    await waitFor(() =>
+      expect(calls.filter((call) => call.path === "/api/extensions")).toEqual([
+        { method: "POST", path: "/api/extensions", body: { id: "github" } },
+      ]),
+    );
+
+    // Once the desk's kinds have it: drawn as any kind, missing, and nothing to install.
+    act(() => withGithubKinds());
+    const now = rows()[0]?.querySelector(".chip");
+    expect(now?.className).toBe("chip yellow");
+    expect(now?.querySelector(".kind-icon")?.getAttribute("style")).toContain(
+      "/extensions/github/github.svg",
+    );
+    expect(rows().map((row) => row.lastElementChild?.textContent)).toEqual(["missing", "missing"]);
+    expect(document.querySelector(".side .install-row")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Install GitHub" })).toBeNull();
   });
 
   it("opens a file handed back through the desk", () => {
