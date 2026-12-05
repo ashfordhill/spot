@@ -49,10 +49,10 @@ async function run(title: string) {
   await expect(box).toBeHidden();
 }
 
-/** Bob opens the work to review from his In's "To review" (unit S31). */
+/** Bob opens the work to review from his In's "Review" column (unit S39; "To review" under New before). */
 async function bobReviews(title: string) {
   await go(bob, "In");
-  const row = cardOf(region(bob, "To review"), title);
+  const row = cardOf(region(bob, "Review"), title);
   await expect(row).toBeVisible();
   await expect(row.locator(".who .name")).toHaveText("Ash");
   await expect(countOn(bob, "In")).toHaveText("1");
@@ -89,7 +89,7 @@ test("review before done: sent back with a reason, the run asks Ash with it; sig
   await expect(ash.locator(".run-meta .sender")).toHaveText("Under review byBob");
   await ash.getByRole("link", { name: "Back" }).click();
 
-  // Bob's In: "To review", and not his Out; the box has what came back, and he sends it back.
+  // Bob's In: "Review", and not his Out; the box has what came back, and he sends it back.
   await go(bob, "Out");
   await expect(card(bob, title)).toHaveCount(0);
   let box = await bobReviews(title);

@@ -67,15 +67,28 @@ export type Draft = {
    */
   proofs?: string[];
   file?: string;
-  /** Review before done (unit S22): the switch at the box's foot (unit S30). */
+  /** Review before done (unit S22): the switch in the page's last row (unit S39). */
   review?: boolean;
 };
 
-/** On Out, writes a task in the new-task box from the menu's "Send a Spot" (unit S30), and sends it. */
+/**
+ * Opens the Create page from the menu's first item (unit S39; the box from "Send a Spot" before)
+ * and gives its panel.
+ */
+export async function openCreate(page: Page): Promise<Locator> {
+  await page.getByRole("navigation").getByRole("link", { name: "Create a Spot" }).click();
+  await expect(page).toHaveURL(/#\/create$/);
+  const form = page.getByRole("region", { name: "Create a Spot" });
+  await expect(form).toBeVisible();
+  return form;
+}
+
+/**
+ * Writes a Spot on the Create page and sends it; the app then shows where it went: Out, or In for
+ * one to "You" (unit S39).
+ */
 export async function compose(page: Page, draft: Draft) {
-  await go(page, "Out");
-  await page.getByRole("navigation").getByRole("button", { name: "Send a Spot" }).click();
-  const box = page.getByRole("dialog", { name: "Send a Spot" });
+  const box = await openCreate(page);
   const send = box.getByRole("button", { name: "Send" });
   await expect(send).toBeDisabled();
 
@@ -88,10 +101,16 @@ export async function compose(page: Page, draft: Draft) {
     await expect(chip).toHaveAttribute("aria-pressed", "true");
   }
   if (draft.prompt) await box.getByLabel("Prompt").fill(draft.prompt);
-  if (draft.review) {
-    const review = box.getByRole("switch", { name: "Review before done" });
+  // The switch as asked: what was typed stays while the app is open (unit S39), so it may be on.
+  const review = box.getByRole("switch", { name: "Review before done" });
+  if (
+    draft.to !== "You" &&
+    (await review.getAttribute("aria-checked")) !== String(!!draft.review)
+  ) {
     await review.click();
-    await expect(review).toHaveAttribute("aria-checked", "true");
+  }
+  if (draft.to !== "You") {
+    await expect(review).toHaveAttribute("aria-checked", String(!!draft.review));
   }
   if (draft.file) {
     const chooser = page.waitForEvent("filechooser");
@@ -101,6 +120,7 @@ export async function compose(page: Page, draft: Draft) {
   }
   await expect(send).toBeEnabled();
   await send.click();
+  await expect(page).toHaveURL(draft.to === "You" ? /#\/inbox$/ : /#\/sent$/);
   await expect(box).toBeHidden();
 }
 

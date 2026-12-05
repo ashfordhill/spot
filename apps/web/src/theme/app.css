@@ -135,28 +135,20 @@ svg.i {
   color: var(--rail-text);
 }
 
-/* The menu's head (unit S32; "Send a Spot" since unit S30, the banner's place since S32): the
-   orange dot with its sparkle, then "Spot" in the type the banner had; a little space parts it from
-   the items under it. A button, drawn as an item: under the mouse as the items are. Before joining
-   it is there, and off. */
-.tile.send-task {
-  flex: none;
-  width: 100%;
-  min-height: 50px;
-  margin-bottom: 10px;
-  gap: 11px;
+/* Create (unit S39, the owner's M2; the menu's head "Send a Spot", a banner, from S30 to S38): an
+   item of the size and type of the others, the orange dot with its sparkle as its icon and the word
+   "Create", with a thin line round it the others do not have (--line-dim, the item's own corners),
+   its word in the menu's light words. A link to its page, marked as the others are when the page is
+   open. Before joining it is there, and off. */
+.tile.create {
+  border: 1px solid var(--line-dim);
   color: var(--rail-text);
-  font: 750 23px / 1 var(--font-title);
-  letter-spacing: -0.06em;
   box-sizing: border-box;
 }
-.rail .tile.send-task svg {
-  width: 28px;
-  height: 28px;
-  margin: 0 -4px;
-}
-.tile.send-task:disabled {
+.tile.create.off,
+.tile.create.off:hover {
   background: none;
+  color: var(--rail-muted);
 }
 
 /* The Dashboard's icon while a run of mine is running (unit S32; the owner's "1 clockwise and once
@@ -368,19 +360,45 @@ svg.i {
   padding-bottom: var(--page-inset);
 }
 
-/* Two columns (unit S31): "New" at the left; "Forwarded" over "Sent back" at the right. One under
-   the other when the screen is narrow: New, then Forwarded, then Sent back. Each is a table: its
-   head (name and count), its groups' small head lines, its rows; with nothing in it, one dim
-   line. */
+/* Three columns (unit S39; two since S31): "New", "Review", and "Forwarded" over "Sent back", their
+   widths 1.2 to 1 to 1. Where three do not fit (a window 1100 wide), New at the left and Review,
+   Forwarded and Sent back one over another at the right: the right's last row takes what New's
+   height leaves, so the three stay close under each other. One column when the screen is narrow:
+   New, Review, Forwarded, Sent back. Each is a table: its head (name and count), its groups'
+   small head lines, its rows; with nothing in it, one dim line. */
 .inbox-columns {
   display: grid;
-  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-areas: "new review records";
   align-items: start;
   gap: 16px;
+}
+.inbox-columns > .in-new {
+  grid-area: new;
+}
+.inbox-columns > .in-review {
+  grid-area: review;
+}
+.inbox-columns > .records {
+  grid-area: records;
+}
+@container inbox (width < 960px) {
+  .inbox-columns {
+    grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    grid-template-areas:
+      "new review"
+      "new records";
+  }
 }
 @container inbox (width < 760px) {
   .inbox-columns {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+    grid-template-areas:
+      "new"
+      "review"
+      "records";
   }
 }
 .records {
@@ -1190,12 +1208,10 @@ svg.i {
   min-height: 136px;
   max-height: 320px;
 }
-/* Where everything is written (compose, revise), the prompt starts smaller, as in the mock. */
-.compose .prompt,
+/* Where everything is written (revise), the prompt starts smaller, as in the mock. */
 .revise .prompt {
   min-height: 120px;
 }
-.compose .prompt textarea,
 .revise .prompt textarea {
   min-height: 86px;
 }
@@ -4043,10 +4059,186 @@ ul.artifacts .dim {
   }
 }
 
-/* ── artifacts (unit S31) ─────────────────────────────────────────────────── */
+/* ── the Create page (unit S39) ──────────────────────────────────────────── */
 
-/* Every file handed back, newest first: one table, its head the columns' names; the page's space
-   after the last row inside the scroll, as on In. */
+/* One panel, as wide as the page allows up to 1060px: a row for each thing to write, its label at
+   the left in a column 190px wide on the darker ground of a section's head, its control at the
+   right on the panel; a thin line between the rows. The page scrolls in the page area. */
+.page.create .create-form {
+  display: grid;
+  grid-template-columns: 190px minmax(0, 1fr);
+  width: 100%;
+  max-width: 1060px;
+  background: var(--panel);
+  border: 1px solid var(--line-dim);
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: var(--drop-small);
+}
+.create-form > .label {
+  display: block;
+  padding: 18px 16px 18px 20px;
+  border-top: 1px solid var(--line-dim);
+  background: var(--section-head);
+  color: var(--text);
+  font: 600 13.5px / 1.35 var(--font-body);
+}
+.create-form > .label .hint {
+  display: block;
+  margin-top: 3px;
+  color: var(--text-dim);
+  font: 400 12px / 1.35 var(--font-body);
+}
+.create-form > .control {
+  min-width: 0;
+  padding: 12px 16px;
+  border-top: 1px solid var(--line-dim);
+}
+.create-form > :is(.label, .control):nth-child(-n + 2) {
+  border-top: 0;
+}
+.create-form .people {
+  max-height: none;
+  padding: 0;
+}
+.create-form .control.files {
+  display: grid;
+  max-height: 184px;
+  padding: 12px 16px 10px;
+}
+/* The fields: each a well of its own on the panel, its words the content's; the title larger. */
+.create-form .field {
+  display: block;
+  width: 100%;
+  min-height: 40px;
+  margin: 0;
+  padding: 9px 12px;
+  border: 1px solid var(--line-dim);
+  border-radius: 9px;
+  background: var(--paper);
+  color: var(--text);
+  font: 400 14px / 1.5 var(--font-body);
+  box-sizing: border-box;
+  resize: vertical;
+}
+.create-form .field:focus {
+  outline: 2px solid var(--line);
+  outline-offset: 0;
+}
+.create-form .field.title {
+  font: 600 16px / 1.4 var(--font-body);
+}
+.create-form .field.done {
+  min-height: 76px;
+}
+/* The prompt is the tallest field. */
+.create-form .field.prompt-field {
+  min-height: 150px;
+}
+/* Needs (unit S39): Spot's own kinds on the first line; each extension's name a small head, in the
+   small capitals of a section's head, over its own line; every line from the same left edge. */
+.artifacts-pick.heads {
+  margin-top: 0;
+  gap: 0;
+}
+.artifacts-pick.heads .proofs {
+  margin-top: 0;
+}
+.artifacts-pick.heads .proofs.pick-line + .proofs.pick-line {
+  margin-top: 9px;
+}
+.pick-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 14px 0 8px;
+  color: var(--text-dim);
+  font: 600 11px var(--font-body);
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+.pick-head .i,
+.pick-head .kind-icon {
+  width: 14px;
+  height: 14px;
+}
+.create-form .review-switch {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-height: 30px;
+}
+/* The foot: what went wrong, then Send at the right. */
+.create-form > .control.foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px 14px;
+}
+.create-form > .control.foot .slip {
+  flex: 1 1 260px;
+}
+.create-form .send {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 18px;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font: 600 14px var(--font-body);
+  box-sizing: border-box;
+}
+.create-form .send .i {
+  width: 16px;
+  height: 16px;
+}
+.create-form .send:hover:enabled {
+  background: var(--accent-hover);
+}
+.create-form .send:disabled {
+  background: var(--paper);
+  border-color: var(--line-dim);
+  color: var(--text-dim);
+}
+/* Narrow: each label stands over its control, the two grounds one, Send as wide as the page. */
+@media (max-width: 700px) {
+  .page.create .create-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .create-form > .label {
+    padding: 14px 14px 0;
+    background: none;
+  }
+  .create-form > .control {
+    padding: 8px 14px 14px;
+    border-top: 0;
+  }
+  .create-form > .control.files {
+    padding: 8px 14px 12px;
+  }
+  .create-form > .label.foot {
+    display: none;
+  }
+  .create-form > .control.foot {
+    padding-top: 14px;
+    border-top: 1px solid var(--line-dim);
+  }
+  .create-form .send {
+    flex: 1 1 100%;
+  }
+}
+
+/* ── artifacts (unit S31; a file manager's details view, unit S39) ────────── */
+
+/* One panel: the columns' names at its head, staying at the top while the listing scrolls, then
+   the folders, each a section that folds under its head (In's group heads: the chevron, the name,
+   the count), its files in rows under it. The page's space after the last row inside the scroll,
+   as on In. */
 .page.artifacts {
   flex: 1;
   container: files / inline-size;
@@ -4060,7 +4252,7 @@ ul.artifacts .dim {
   gap: 12px;
   padding-bottom: var(--page-inset);
 }
-/* The table keeps its whole height; the panel scrolls it. */
+/* The listing keeps its whole height; the panel scrolls it. */
 .file-table {
   flex: none;
 }
@@ -4068,19 +4260,20 @@ ul.artifacts .dim {
 .file-row {
   display: grid;
   grid-template-columns:
-    minmax(0, 3fr) 64px minmax(0, 4fr) minmax(0, 3fr)
-    116px;
+    minmax(0, 3fr) minmax(0, 3fr) 112px 64px minmax(0, 2.2fr)
+    88px;
   align-items: center;
   gap: 14px;
   padding: 0 14px;
 }
 .files-head {
-  min-height: 36px;
-  background: var(--well);
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  min-height: 38px;
+  background: var(--panel);
   color: var(--text-dim);
-  font: 650 11px var(--font-body);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+  font: 600 12px var(--font-body);
 }
 .files-head .size,
 .files-head .when,
@@ -4094,10 +4287,10 @@ ul.artifacts .dim {
   list-style: none;
 }
 .file-row {
-  min-height: 48px;
-  padding-block: 8px;
+  min-height: 44px;
+  padding-block: 7px;
   border-top: 1px solid var(--line-dim);
-  font: 450 13px var(--font-body);
+  font: 400 13px var(--font-body);
   color: var(--text);
 }
 .file-row:hover {
@@ -4106,7 +4299,7 @@ ul.artifacts .dim {
 .file-name {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 9px;
   min-width: 0;
   color: var(--text);
   text-decoration: none;
@@ -4116,35 +4309,38 @@ ul.artifacts .dim {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font: 400 14px var(--font-body);
+  font: 400 13px var(--font-mono);
 }
 .file-name:hover .name {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-/* The small mark for a file's type: its extension in capitals. */
-.ext {
+/* The type's icon, tinted as a kind's square is (unit S38): a picture's hue 310, a table's 150, a
+   text's 262 (files.ts), at the theme's lightness; another file in the dim words' colour. */
+.file-name .type {
   flex: none;
-  min-width: 34px;
-  height: 22px;
-  padding: 0 5px;
-  border-radius: 6px;
-  border: 1px solid var(--line-dim);
-  background: var(--paper);
-  display: grid;
-  place-items: center;
-  box-sizing: border-box;
+  width: 18px;
+  height: 18px;
+  color: oklch(0.8 0.12 var(--hue, 0));
+}
+[data-theme="light"] .file-name .type {
+  color: oklch(0.5 0.13 var(--hue, 0));
+}
+.file-name .type.other {
   color: var(--text-dim);
-  font: 650 10px var(--font-mono);
-  letter-spacing: 0.04em;
+}
+.file-row .kind,
+.file-row .size,
+.file-row .when {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-dim);
 }
 .file-row .size,
 .file-row .when {
-  color: var(--text-dim);
-  white-space: nowrap;
-}
-.file-row .when {
-  font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }
 .file-task {
   min-width: 0;
@@ -4152,7 +4348,7 @@ ul.artifacts .dim {
   border: 0;
   background: none;
   color: var(--text);
-  font: 450 13px var(--font-body);
+  font: 400 13px var(--font-body);
   text-align: left;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -4179,28 +4375,32 @@ ul.artifacts .dim {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* Narrow: the name and the size, then the task, then who made it and when. */
-@container files (width < 760px) {
+/* Narrow: the name, with the Spot under it, dim; From's face alone; the time. No Kind, no Size. */
+@container files (width < 640px) {
   .files-head {
     display: none;
   }
   .file-row {
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) auto auto;
     grid-template-areas:
-      "name size"
-      "task task"
-      "maker when";
-    gap: 6px 10px;
-    padding-block: 10px;
+      "name maker when"
+      "task maker when";
+    gap: 2px 10px;
+    padding-block: 9px;
   }
   .file-name {
     grid-area: name;
   }
-  .file-row .size {
-    grid-area: size;
-  }
   .file-task {
     grid-area: task;
+    padding-left: 27px;
+    color: var(--text-dim);
+    font-size: 12px;
+  }
+  .file-row .kind,
+  .file-row .size,
+  .file-row .maker .name {
+    display: none;
   }
   .file-row .maker {
     grid-area: maker;

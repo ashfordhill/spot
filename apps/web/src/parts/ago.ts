@@ -61,6 +61,11 @@ export function timeOfDay(d: Date): string {
   return `${two(d.getHours())}:${two(d.getMinutes())}`;
 }
 
+/** The month and the day, two figures each, a slash between: "12/02" (unit S39, Artifacts). */
+export function day(d: Date): string {
+  return `${two(d.getMonth() + 1)}/${two(d.getDate())}`;
+}
+
 /**
  * The day and time in the viewer's own time zone (unit S16), the one form everywhere. Unit S38 (the
  * owner: "MM/DD hh:mm format"): the month and the day, two figures each, a slash between, then the
@@ -70,6 +75,5 @@ export function timeOfDay(d: Date): string {
 export function when(at: string, year = false): string {
   const d = new Date(at);
   if (Number.isNaN(d.getTime())) return "";
-  const day = `${two(d.getMonth() + 1)}/${two(d.getDate())}`;
-  return year ? `${day}/${d.getFullYear()} ${timeOfDay(d)}` : `${day} ${timeOfDay(d)}`;
+  return year ? `${day(d)}/${d.getFullYear()} ${timeOfDay(d)}` : `${day(d)} ${timeOfDay(d)}`;
 }

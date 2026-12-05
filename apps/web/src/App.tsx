@@ -1,5 +1,6 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { Artifacts } from "./artifacts/Artifacts.tsx";
+import { Create } from "./create/Create.tsx";
 import { Dashboard } from "./dashboard/Dashboard.tsx";
 import { Inbox } from "./inbox/Inbox.tsx";
 import { Metrics } from "./metrics/Metrics.tsx";
@@ -9,26 +10,24 @@ import { Settings } from "./settings/Settings.tsx";
 import { ExtensionScreen } from "./shell/ExtensionScreen.tsx";
 import { Rail, tiled } from "./shell/Rail.tsx";
 import { follow, useDesk, useRunning } from "./store.ts";
-import { TaskBox } from "./taskbox/TaskBox.tsx";
 
 /*
- * The screens and their hash routes (design section 8): #/inbox (In), #/dashboard, #/run/<id>,
- * #/sent (Out), #/metrics (Prompt metrics, unit S35), #/artifacts (unit S31), #/settings,
- * #/extension/<id>. The addresses keep the names
- * In and Out had before unit S31. The app opens on #/inbox, or on #/settings while the desk has not
- * joined a hub.
+ * The screens and their hash routes (design section 8): #/create (Create, unit S39), #/dashboard,
+ * #/run/<id>, #/inbox (In), #/sent (Out), #/metrics (Prompt metrics, unit S35), #/artifacts (unit
+ * S31), #/settings, #/extension/<id>. The addresses keep the names In and Out had before unit S31.
+ * The app opens on #/inbox, or on #/settings while the desk has not joined a hub.
  *
- * "Send a Spot" at the head of the menu (unit S30; the dot with its sparkle and "Spot" since S32)
- * opens the new-task box over whatever screen is open; the screen stays as it is. While a run of
- * mine is running, the menu's Dashboard icon moves (unit S32).
+ * A new Spot is written on the Create page (unit S39; in a box over the screen, from "Send a Spot"
+ * at the head of the menu, from S30 to S38). While a run of mine is running, the menu's Dashboard
+ * icon moves (unit S32).
  */
 
-type Plain = "inbox" | "dashboard" | "sent" | "metrics" | "artifacts" | "settings";
+type Plain = "create" | "inbox" | "dashboard" | "sent" | "metrics" | "artifacts" | "settings";
 
 export type Route = { screen: Plain } | { screen: "run" | "extension"; id: string };
 
 export function parseRoute(hash: string): Route | null {
-  const plain = /^#\/(inbox|dashboard|sent|metrics|artifacts|settings)$/.exec(hash);
+  const plain = /^#\/(create|inbox|dashboard|sent|metrics|artifacts|settings)$/.exec(hash);
   if (plain) return { screen: plain[1] as Plain };
   const withId = /^#\/(run|extension)\/([^/]+)$/.exec(hash);
   if (withId?.[2]) {
@@ -55,7 +54,6 @@ export function App() {
   const screen = route?.screen ?? null;
   const joined = Boolean(state?.me);
   const running = useRunning();
-  const [composing, setComposing] = useState(false);
 
   useEffect(() => follow(), []);
 
@@ -73,12 +71,13 @@ export function App() {
       <Rail
         screen={screen ?? "inbox"}
         signals={state.signals}
-        onSend={joined ? () => setComposing(true) : undefined}
+        joined={joined}
         running={joined && running}
         extensions={joined ? tiled(extensions) : []}
         extension={route?.screen === "extension" ? route.id : null}
       />
       <main className={mainClass[screen ?? ""] ?? "main"}>
+        {screen === "create" && joined && <Create />}
         {screen === "inbox" && joined && <Inbox />}
         {screen === "dashboard" && joined && <Dashboard />}
         {route?.screen === "run" && joined && <RunScreen key={route.id} id={route.id} />}
@@ -88,7 +87,6 @@ export function App() {
         {screen === "settings" && <Settings />}
         {route?.screen === "extension" && joined && <ExtensionScreen id={route.id} />}
       </main>
-      {composing && joined && <TaskBox use="compose" onClose={() => setComposing(false)} />}
     </div>
   );
 }

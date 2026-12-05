@@ -1,6 +1,16 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { ASH, BOB } from "./desks.ts";
-import { card, cardOf, chooseFolder, compose, countOn, go, open, region } from "./helpers.ts";
+import {
+  card,
+  cardOf,
+  chooseFolder,
+  compose,
+  countOn,
+  go,
+  open,
+  openCreate,
+  region,
+} from "./helpers.ts";
 
 /*
  * The bins give back (unit S36), by mouse, in two browsers at once. Ash sends Bob a Spot, withdraws
@@ -101,12 +111,11 @@ test("a Spot withdrawn on Out is restored from its bin with one press: Bob has i
 test("a Spot of my own, removed, is restored from In's bin to New, from its row and from its box", async () => {
   const title = "Clear out the old feature branches";
   await go(ash, "In");
-  await ash.getByRole("navigation").getByRole("button", { name: "Send a Spot" }).click();
-  const write = ash.getByRole("dialog", { name: "Send a Spot" });
+  const write = await openCreate(ash);
   await write.getByRole("radio", { name: "You" }).click();
   await write.getByLabel("Title").fill(title);
   await write.getByRole("button", { name: "Send" }).click();
-  await expect(write).toBeHidden();
+  await expect(ash).toHaveURL(/#\/inbox$/);
   const mine = region(ash, "Sent to you").getByRole("button", { name: new RegExp(title) });
   await expect(mine).toBeVisible();
 

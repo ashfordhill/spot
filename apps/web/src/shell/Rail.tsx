@@ -1,36 +1,38 @@
 import type { ExtensionInfo, Signals } from "@spot/core";
 import { IconPuzzle } from "@tabler/icons-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
+import { CREATE, CREATE_SPOT } from "../create/Create.tsx";
 import { icons } from "../icons/index.tsx";
 import { I } from "../parts/Icon.tsx";
 import { useLessMotion } from "../parts/motion.ts";
-import { SEND } from "../taskbox/TaskBox.tsx";
 
 /*
- * The rail, the menu (design section 8). There is no banner (unit S32): the first thing in the menu
- * is "Send a Spot" (unit S30), drawn as the orange dot with its sparkle and the word "Spot" in the
- * type the banner had (the owner: the orange dot is a Spot, the task itself; the sparkle says a new
- * one). Its title and label are "Send a Spot". A button, not a screen: it opens the new-task box
- * over whatever screen is open, and no item changes. Where the menu shows icons alone it is the
- * dot with its sparkle. A little space parts it from the items under it. Before the desk has
- * joined a hub it is there, and off: there is nobody to send to yet.
+ * The rail, the menu (design section 8). From the top (unit S39; the owner: "it goes Create,
+ * Dashboard, In, Out"): Create, Dashboard, In and Out; below them, after a thin line, an item for
+ * each extension that is on and has a page (its icon, or the puzzle piece; unit S27); at the menu's
+ * foot, together, Prompt metrics (unit S35; no count), Artifacts (unit S31) and Settings. The line
+ * shows only when an extension has an item.
  *
- * Then Spot's own items, In, Dashboard and Out (unit S31: the Inbox and Sent before; their
- * addresses are still #/inbox and #/sent); below them, after a thin line, an item for each
- * extension that is on and has a page (its icon, or the puzzle piece; unit S27). At the menu's
- * foot, together, Prompt metrics (unit S35; no count), Artifacts (unit S31) and Settings. The line shows only when an extension has an
- * item.
+ * Create (unit S39, the owner's M2; "Send a Spot", the menu's head drawn as a banner, from S30 to
+ * S38): an item of the size and type of the others, the orange dot with its sparkle as its icon (a
+ * Spot, a new one) and the word "Create", with a thin line round it the others do not have. Its
+ * title and label are "Create a Spot". A link to its page, #/create, marked as the others are when
+ * the page is open. Before the desk has joined a hub it is there, and off: there is nobody to send
+ * to yet. Where the menu shows icons alone it is the dot with its sparkle, in its line.
  *
- * In's count (unit S26; "New" alone since S31): at the right edge of its item, a small round chip
- * in the spot's colour, how many things wait for me in "New" (`signals.inbox`), nothing at zero; it
- * beats for the first 10 seconds after that number goes up. The Dashboard has one drawn the same
- * way (unit S31): how many of my runs need action (`signals.dashboard`). Where the rail shows icons
- * alone, a count sits on the icon's corner. In's icon is the spot coming in: its dot orange while
- * "New" holds anything, a hollow ring when it is empty. The orange in Out's icon is part of its
- * drawing. The Dashboard's icon is four boxes, the top-left one orange; while a run of mine is
- * running (the Dashboard's "Running" holds a card; unit S32) the orange goes round the four,
- * clockwise, a box a second (app.css, `.dash.go`): still, top left, with nothing running and for a
- * person who asks for less motion. Its count is not touched by it.
+ * The Dashboard and In (unit S31: the Inbox before; In's address is still #/inbox, Out's #/sent).
+ *
+ * In's count (unit S26; unit S39: New's and Review's together, the owner: "the tally for 'In'
+ * should include all stuff under New plus all stuff under Review"): at the right edge of its item,
+ * a small round chip in the spot's colour, nothing at zero (`signals.inbox`); it beats for the first
+ * 10 seconds after that number goes up. The Dashboard has one drawn the same way (unit S31): how
+ * many of my runs need action (`signals.dashboard`). Where the rail shows icons alone, a count sits
+ * on the icon's corner. In's icon is the spot coming in: its dot orange while In's count is above
+ * zero, a hollow ring at zero. The orange in Out's icon is part of its drawing. The Dashboard's icon
+ * is four boxes, the top-left one orange; while a run of mine is running (the Dashboard's "Running"
+ * holds a card; unit S32) the orange goes round the four, clockwise, a box a second (app.css,
+ * `.dash.go`): still, top left, with nothing running and for a person who asks for less motion. Its
+ * count is not touched by it.
  *
  * An extension's item may have a count of its own (`spot.badge`, unit S27), drawn as In's is but
  * in quiet colours and never beating; it never changes In's count or its dot.
@@ -39,6 +41,9 @@ import { SEND } from "../taskbox/TaskBox.tsx";
  */
 
 export const BEAT_MS = 10_000;
+
+/** What In's count says, as its title and label (unit S39: New's and Review's together). */
+export const inWords = (count: number): string => `${count} under In: New and Review`;
 
 /** True for BEAT_MS after `count` goes up; not for the count it starts with. */
 export function useBeat(count: number): boolean {
@@ -59,8 +64,11 @@ export function useBeat(count: number): boolean {
 }
 
 type TileProps = {
-  href: string;
+  /** Its page; left out, the item is there and off (Create before joining). */
+  href?: string;
   label: string;
+  /** Its title and label, when they say more than its word (Create's "Create a Spot"). */
+  name?: string;
   icon: ReactNode;
   on: boolean;
   /** Its count: a chip shows it above zero. */
@@ -75,6 +83,7 @@ type TileProps = {
 function Tile({
   href,
   label,
+  name = label,
   icon,
   on,
   count = 0,
@@ -91,9 +100,12 @@ function Tile({
   return (
     <a
       href={href}
-      className={classes}
-      title={label}
-      aria-label={label}
+      // Off (no page to go to yet), it is still a link, said to be off.
+      role={href ? undefined : "link"}
+      aria-disabled={href ? undefined : true}
+      className={href ? classes : `${classes} off`}
+      title={name}
+      aria-label={name}
       aria-describedby={count > 0 ? id : undefined}
       aria-current={on ? "page" : undefined}
     >
@@ -115,8 +127,8 @@ export const tiled = (extensions: ExtensionInfo[]): ExtensionInfo[] =>
 type RailProps = {
   screen: string;
   signals: Signals;
-  /** "Send a Spot", the menu's head: opens the new-task box. Left out before joining: it is off. */
-  onSend?: () => void;
+  /** The desk has joined a hub: Create can be pressed (before, it is there and off). */
+  joined?: boolean;
   /** A run of mine is running (the Dashboard's "Running" holds a card): its icon moves. */
   running?: boolean;
   /** The extensions to show items for. */
@@ -128,7 +140,7 @@ type RailProps = {
 export function Rail({
   screen,
   signals,
-  onSend,
+  joined = true,
   running = false,
   extensions = [],
   extension = null,
@@ -139,31 +151,20 @@ export function Rail({
     metrics: Chart,
     artifacts: Files,
     settings: Cog,
-    send: New,
+    create: New,
   } = icons;
   const In = signals.inbox > 0 ? icons.inbox : icons.inboxEmpty;
   const still = useLessMotion();
   const moving = running && !still;
   return (
     <nav className="rail" aria-label="Screens">
-      <button
-        type="button"
-        className="tile send-task"
-        title={SEND}
-        aria-label={SEND}
-        disabled={!onSend}
-        onClick={onSend}
-      >
-        <New className="spot-new" />
-        <span className="tile-label">Spot</span>
-      </button>
       <Tile
-        href="#/inbox"
-        label="In"
-        icon={<In className={signals.inbox > 0 ? "inbox-icon" : "inbox-icon empty"} />}
-        on={screen === "inbox"}
-        count={signals.inbox}
-        said={(n) => `${n} new under In`}
+        href={joined ? "#/create" : undefined}
+        label={CREATE}
+        name={CREATE_SPOT}
+        icon={<New className="spot-new" />}
+        on={screen === "create"}
+        className="create"
       />
       <Tile
         href="#/dashboard"
@@ -172,6 +173,14 @@ export function Rail({
         on={screen === "dashboard" || screen === "run"}
         count={signals.dashboard}
         said={(n) => `${n} on the Dashboard need action`}
+      />
+      <Tile
+        href="#/inbox"
+        label="In"
+        icon={<In className={signals.inbox > 0 ? "inbox-icon" : "inbox-icon empty"} />}
+        on={screen === "inbox"}
+        count={signals.inbox}
+        said={inWords}
       />
       <Tile href="#/sent" label="Out" icon={<Out />} on={screen === "sent"} />
       {extensions.length > 0 && <hr className="rail-line" />}

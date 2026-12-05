@@ -20,16 +20,22 @@ describe("the copies of design/", () => {
     const folder = new URL("icons/", design);
     const icons = readdirSync(folder).filter((name) => name.endsWith(".svg"));
     // Unit S26: the Inbox is the spot coming in (spot-in), Sent the spot going out (spot-out).
-    // Unit S30: "Send a Spot" at the head of the menu is a new spot (spot-new; S32: the dot with
+    // Unit S30: "Send a Spot" (Create since S39) at the head of the menu is a new spot (spot-new; S32: the dot with
     // its sparkle). Unit S31: Artifacts, at the menu's foot, two sheets one over the other.
     // Unit S32: every state drawn on the orange dot, one file for each drawing. The two marks stay
     // (the menu has no banner since S32; nothing else that carries Spot's mark changed).
     // Unit S36: Restore, an arrow turning back on itself, on each row of a bin.
     // Unit S35: Prompt metrics, at the menu's foot, a line rising over its base (the mock's i-chart).
     // Unit S38: the first arrow of a forwarded Spot's way carries the dot at its left (spot-to).
+    // Unit S39: the menu's Create is the dot with its sparkle (spot-new); Artifacts draws a file's
+    // type with one of four (file-picture, file-table, file-text, file-other).
     expect(icons.sort()).toEqual([
       "artifacts.svg",
       "dashboard.svg",
+      "file-other.svg",
+      "file-picture.svg",
+      "file-table.svg",
+      "file-text.svg",
       "mark.svg",
       "metrics.svg",
       "restore.svg",

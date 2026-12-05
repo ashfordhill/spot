@@ -1,6 +1,7 @@
 import type { LogLine, Run, Task } from "@spot/core";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { Create } from "./create/Create.tsx";
 import { Dashboard } from "./dashboard/Dashboard.tsx";
 import { HandledBox } from "./dashboard/HandledBox.tsx";
 import { Inbox } from "./inbox/Inbox.tsx";
@@ -24,7 +25,7 @@ import {
 
 /*
  * Review before done, and an artifact always (unit S22), on the screens: the review box, In's
- * "To review" group, "Under review" on the Dashboard's Done (unit S31; "In review" and a lane of its
+ * Review column (unit S39; New's "To review" group before), "Under review" on the Dashboard's Done (unit S31; "In review" and a lane of its
  * own before), the run waiting for an artifact, the run asked for changes; and no word "proof" on
  * any screen.
  */
@@ -136,10 +137,10 @@ describe("the review box (unit S22)", () => {
   });
 });
 
-describe("To review, for the sender (unit S22)", () => {
+describe("Review, for the sender (unit S22; In's column of its own since S39)", () => {
   beforeEach(() => resetDesk(bob));
 
-  it("is In's To review group, after Sent back to you (unit S31): the title, what came back, who did it, when it came; no summary", () => {
+  it("is In's Review column, beside New (unit S39; a group of New before): the title, what came back, who did it, when it came; no summary", () => {
     fakeDesk({});
     const back = task({
       id: "t-back",
@@ -155,8 +156,9 @@ describe("To review, for the sender (unit S22)", () => {
     const groups = [...fresh.querySelectorAll(".queue-group")].map((group) =>
       group.getAttribute("aria-label"),
     );
-    expect(groups).toEqual(["Sent back to you", "To review"]);
-    const group = screen.getByRole("region", { name: "To review" });
+    expect(groups).toEqual(["Sent back to you"]);
+    expect(within(fresh).queryByRole("button", { name: /Add the health endpoint/ })).toBeNull();
+    const group = screen.getByRole("region", { name: "Review" });
     const row = within(group).getByRole("button", { name: /Add the health endpoint/ });
     // No tile (unit S38). The title, and under it what came back and when: no line of text (unit
     // S31).
@@ -632,7 +634,7 @@ describe("the word on the screens is artifact (unit S22)", () => {
       () => <Inbox />,
       () => <Sent />,
       () => <RunScreen id="r-p" />,
-      () => <TaskBox use="compose" onClose={() => {}} />,
+      () => <Create />,
       () => <TaskBox use="look" task={sent} onClose={() => {}} />,
       () => <TaskBox use="review" task={forReview()} onClose={() => {}} />,
       () => <ReceiptBox taskId="t-p" reader={null} onClose={() => {}} />,
