@@ -104,7 +104,7 @@ async function turn(agent: FakeAgent, more: Partial<StartOptions> = {}) {
 describe("the plain way", () => {
   it("is as it was, and the default", async () => {
     const events = await collect(fakeAgent({ delayMs: 0 }).start(options({ model: "demo-1" })));
-    expect(said(events)).toEqual(["text: Looking at the task.", "tool: Read README.md"]);
+    expect(said(events)).toEqual(["text: Looking at the Spot.", "tool: Read README.md"]);
     // Asked for no kind of artifact, it gives a link (unit S22).
     expect(endOf(events).finalText).toBe(
       "SPOT: done\nSUMMARY: GET /health answers 200 with the version.\nLINK: https://example.com/result",

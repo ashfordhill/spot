@@ -97,7 +97,7 @@ export function pullRequestKinds(stateOfOne) {
       ask: "link",
       hint: "The pull request's address",
       report:
-        "This task asks for an open pull request: once it is open, give its address on a line PR: <the pull request's address>.",
+        "This Spot asks for an open pull request: once it is open, give its address on a line PR: <the pull request's address>.",
       line: "PR",
       check: async ({ value }) => openCheck(await state(value)),
     },
@@ -108,7 +108,7 @@ export function pullRequestKinds(stateOfOne) {
       ask: "link",
       hint: "The pull request's address",
       report:
-        "This task asks for a merged pull request: once it is merged, give its address on a line PR: <the pull request's address>.",
+        "This Spot asks for a merged pull request: once it is merged, give its address on a line PR: <the pull request's address>.",
       line: "PR",
       check: async ({ value }) => mergedCheck(await state(value)),
     },

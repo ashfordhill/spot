@@ -4,12 +4,13 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { icons } from "../icons/index.tsx";
 import { I } from "../parts/Icon.tsx";
 import { useLessMotion } from "../parts/motion.ts";
+import { SEND } from "../taskbox/TaskBox.tsx";
 
 /*
  * The rail, the menu (design section 8). There is no banner (unit S32): the first thing in the menu
- * is "Send a task" (unit S30), drawn as the orange dot with its sparkle and the word "Spot" in the
+ * is "Send a Spot" (unit S30), drawn as the orange dot with its sparkle and the word "Spot" in the
  * type the banner had (the owner: the orange dot is a Spot, the task itself; the sparkle says a new
- * one). Its title and label are "Send a task". A button, not a screen: it opens the new-task box
+ * one). Its title and label are "Send a Spot". A button, not a screen: it opens the new-task box
  * over whatever screen is open, and no item changes. Where the menu shows icons alone it is the
  * dot with its sparkle. A little space parts it from the items under it. Before the desk has
  * joined a hub it is there, and off: there is nobody to send to yet.
@@ -114,7 +115,7 @@ export const tiled = (extensions: ExtensionInfo[]): ExtensionInfo[] =>
 type RailProps = {
   screen: string;
   signals: Signals;
-  /** "Send a task", the menu's head: opens the new-task box. Left out before joining: it is off. */
+  /** "Send a Spot", the menu's head: opens the new-task box. Left out before joining: it is off. */
   onSend?: () => void;
   /** A run of mine is running (the Dashboard's "Running" holds a card): its icon moves. */
   running?: boolean;
@@ -141,8 +142,8 @@ export function Rail({
       <button
         type="button"
         className="tile send-task"
-        title="Send a task"
-        aria-label="Send a task"
+        title={SEND}
+        aria-label={SEND}
         disabled={!onSend}
         onClick={onSend}
       >

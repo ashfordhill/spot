@@ -360,7 +360,7 @@ describe("the receipt's note", () => {
 
   it("the receiver: what went wrong is said, and the words stay", async () => {
     const onSave = vi.fn(async () => {
-      throw new Error("You cannot write a note on this task now: it is running.");
+      throw new Error("You cannot write a note on this Spot now: it is running.");
     });
     render(<Numbers bill={full} note={{ side: "receiver", to: "Mo", note: "", onSave }} />);
     const field = screen.getByLabelText("A line for Mo") as HTMLInputElement;

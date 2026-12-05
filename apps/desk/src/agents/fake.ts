@@ -326,7 +326,7 @@ export function fakeAgent(options: FakeOptions = {}): FakeAgent {
 
           yield* step({ type: "session", id: sessionId, model: FAKE_MODEL });
           if (stopped) return;
-          yield* step({ type: "text", text: read ? answer : "Looking at the task." });
+          yield* step({ type: "text", text: read ? answer : "Looking at the Spot." });
           if (stopped) return;
           yield* step({ type: "tool", text: "Read README.md" });
           if (stopped) return;
@@ -687,7 +687,7 @@ function actingOf(start: StartOptions, ending: Ending | null, script: Script): A
     failing: false,
     read: [],
     changed: [],
-    stage: "looking at the task",
+    stage: "looking at the Spot",
     ending,
     refused: null,
     asked: null,

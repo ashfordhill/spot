@@ -229,15 +229,15 @@ describe("the Dashboard's lanes (unit S31: Running, Needs action, Done; my own w
     expect(cardOf("Going").querySelector(".clock")).toBeNull();
   });
 
-  it("say No tasks in Running and Done with nothing in them, and Nothing needs action.", () => {
+  it("say No Spots in Running and Done with nothing in them, and Nothing needs action.", () => {
     put([mine({ state: "done" })]);
     render(<Dashboard />);
     const running = screen.getByRole("region", { name: "Running" });
     expect(running.querySelector(".head")?.textContent).toBe("Running0");
-    expect(within(running).getByText("No tasks")).toBeTruthy();
+    expect(within(running).getByText("No Spots")).toBeTruthy();
     const action = screen.getByRole("region", { name: "Needs action" });
     expect(action.querySelector(".none")?.textContent).toBe("Nothing needs action.");
-    expect(within(screen.getByRole("region", { name: "Done" })).queryByText("No tasks")).toBeNull();
+    expect(within(screen.getByRole("region", { name: "Done" })).queryByText("No Spots")).toBeNull();
   });
 });
 
@@ -552,7 +552,7 @@ describe("a card (unit S31: a title, chips, a face)", () => {
     expect(end.querySelector(".face-at")?.getAttribute("aria-label")).toBe("Bob");
     // An empty lane is its head and one dashed row saying so.
     const done = screen.getByRole("region", { name: "Done" });
-    expect(done.querySelector(".none.strip")?.textContent).toBe("No tasks");
+    expect(done.querySelector(".none.strip")?.textContent).toBe("No Spots");
     const action = screen.getByRole("region", { name: "Needs action" });
     expect(action.querySelector(".none.strip")?.textContent).toBe("Nothing needs action.");
     fireEvent.click(within(row).getByRole("button", { name: "Rename the billing flags" }));
@@ -573,7 +573,7 @@ describe("a card (unit S31: a title, chips, a face)", () => {
     expect(row.querySelector(".chips a.chip")?.textContent).toBe("runbook-api-keys.md");
   });
 
-  it("with no runs, shows the three lanes, Running and Done saying No tasks", () => {
+  it("with no runs, shows the three lanes, Running and Done saying No Spots", () => {
     render(<Dashboard />);
     const lanes = screen.getAllByRole("region");
     expect(lanes.map((lane) => lane.getAttribute("aria-label"))).toEqual([
@@ -582,9 +582,9 @@ describe("a card (unit S31: a title, chips, a face)", () => {
       "Done",
     ]);
     expect(lanes.map((lane) => lane.querySelector(".none")?.textContent)).toEqual([
-      "No tasks",
+      "No Spots",
       "Nothing needs action.",
-      "No tasks",
+      "No Spots",
     ]);
     for (const lane of lanes) {
       expect(lane.className).toBe("lane");

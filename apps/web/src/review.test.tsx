@@ -260,7 +260,7 @@ describe("Under review, for the receiver (unit S22; the words since S31)", () =>
       .closest(".card") as HTMLElement;
     expect(back.querySelector(".state")?.getAttribute("aria-label")).toBe("Stopped");
     expect(back.querySelector(".chips")?.textContent).toBe("Wants changes");
-    expect(within(screen.getByRole("region", { name: "Done" })).getByText("No tasks")).toBeTruthy();
+    expect(within(screen.getByRole("region", { name: "Done" })).getByText("No Spots")).toBeTruthy();
   });
 
   it("the run's head says Under review by the sender; its receipt has the Under review badge", async () => {

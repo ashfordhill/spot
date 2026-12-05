@@ -22,11 +22,11 @@ test("the app is dark by default; Light, chosen in Settings, shows at once and s
   expect(await theme(page)).toBe("dark");
   expect(await background(page)).toBe("rgb(21, 19, 31)"); // --desk, dark
   // One set of line icons in both themes (In, Dashboard, Out, Artifacts, Settings); no banner
-  // (unit S32): the menu's head is Send a task, the spot with its sparkle and "Spot", the same in
+  // (unit S32): the menu's head is Send a Spot, the spot with its sparkle and "Spot", the same in
   // both themes; the screen's name is in the dark theme's title font.
   await expect(rail.locator("a.tile > svg")).toHaveCount(5);
   await expect(rail.locator(".rail-brand")).toHaveCount(0);
-  const head = rail.getByRole("button", { name: "Send a task" });
+  const head = rail.getByRole("button", { name: "Send a Spot" });
   await expect(head).toHaveText("Spot");
   const spot = () => head.locator("svg circle").evaluate((dot) => getComputedStyle(dot).fill);
   expect(await spot()).toBe("rgb(255, 154, 31)"); // --spot, dark

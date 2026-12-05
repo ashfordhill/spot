@@ -136,7 +136,7 @@ export function askedKinds(kinds: ArtifactKinds, task: Pick<Task, "done">) {
 
 export function taskFolders(home: string, taskId: string): { inDir: string; outDir: string } {
   // Ids come from the hub; one that could lead out of tasks/ is not taken.
-  if (!/^[\w-]+$/.test(taskId)) throw new HttpError(502, "The hub gave a task id that is not one.");
+  if (!/^[\w-]+$/.test(taskId)) throw new HttpError(502, "The hub gave a Spot id that is not one.");
   const base = join(home, "tasks", taskId);
   return { inDir: join(base, "in"), outDir: join(base, "out") };
 }
@@ -886,7 +886,7 @@ export class Runs {
         return;
       }
       case "failed": {
-        const reason = report.reason || "The agent says the task cannot be done.";
+        const reason = report.reason || "The agent says the Spot cannot be done.";
         this.line(id, "error", reason);
         this.settle(record, { state: "failed", error: reason });
         return;
@@ -1012,11 +1012,11 @@ export class Runs {
   private async mayStartAgain(record: RunRecord): Promise<void> {
     const latest = this.latest().find((run) => run.taskId === record.run.taskId);
     if (latest && latest.id !== record.run.id) {
-      throw new HttpError(409, "A later run of this task has started; say it there.");
+      throw new HttpError(409, "A later run of this Spot has started; say it there.");
     }
     const task = await this.ctx.task(record.run.taskId);
     if (task.status !== "running" && !allowed(task, this.ctx.me(), "start")) {
-      throw new HttpError(403, `The task is ${task.status} now.`);
+      throw new HttpError(403, moveRefusal("start", task.status));
     }
   }
 

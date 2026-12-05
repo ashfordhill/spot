@@ -9,7 +9,7 @@ import type { View } from "./ViewSwitch.tsx";
 
 /*
  * The lanes of the Dashboard and Out, always all shown, in each of the three views. A lane is a
- * group with its name and, at the right end of its head, its count; empty, it says so ("No tasks",
+ * group with its name and, at the right end of its head, its count; empty, it says so ("No Spots",
  * or the lane's own words: "Nothing needs action.").
  *   Large:      the lanes side by side filling the page (in rows when too narrow). A card is one
  *               line (unit S31): the state tile, the title, and at the right the clock (only a
@@ -25,6 +25,9 @@ import type { View } from "./ViewSwitch.tsx";
  */
 
 export type { Lane } from "@spot/core";
+
+/** What a lane with nothing in it says, unless it has words of its own (unit S33: never "task"). */
+export const NO_SPOTS = "No Spots";
 
 /** The way a task went, in three faces (unit S31): who sent it, who got it, who has it now. */
 export type ShownWay = { people: [Person | null, Person | null, Person | null]; words: string };
@@ -177,12 +180,12 @@ function Row({ item }: { item: Shown }) {
 type LanesProps = {
   lanes: Lane<Shown>[];
   view: View;
-  /** What an empty lane says, by its name; "No tasks" else. */
+  /** What an empty lane says, by its name; "No Spots" else. */
   none?: Record<string, string>;
 };
 
 export function Lanes({ lanes, view, none = {} }: LanesProps) {
-  const empty = (lane: Lane<Shown>) => none[lane.name] ?? "No tasks";
+  const empty = (lane: Lane<Shown>) => none[lane.name] ?? NO_SPOTS;
   if (view === "list") {
     return (
       <div className="lanes list">

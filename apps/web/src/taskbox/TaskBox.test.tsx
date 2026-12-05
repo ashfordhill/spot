@@ -43,10 +43,10 @@ const button = (name: string) => screen.getByRole("button", { name }) as HTMLBut
 describe("the task box: compose", () => {
   beforeEach(() => resetDesk(ash));
 
-  it("has the heading Send a task at its top left, above the row of faces", () => {
+  it("has the heading Send a Spot at its top left, above the row of faces", () => {
     render(<TaskBox use="compose" onClose={() => {}} />);
-    const box = screen.getByRole("dialog", { name: "Send a task" });
-    const heading = within(box).getByRole("heading", { name: "Send a task" });
+    const box = screen.getByRole("dialog", { name: "Send a Spot" });
+    const heading = within(box).getByRole("heading", { name: "Send a Spot" });
     expect(heading.className).toBe("heading");
     expect(box.firstElementChild).toBe(heading);
     expect(heading.nextElementSibling?.className).toBe("top");
@@ -115,7 +115,7 @@ describe("the task box: compose", () => {
 
   it("has Review before done at its foot, the last thing above the buttons (unit S30)", () => {
     render(<TaskBox use="compose" onClose={() => {}} />);
-    const box = screen.getByRole("dialog", { name: "Send a task" });
+    const box = screen.getByRole("dialog", { name: "Send a Spot" });
     const review = screen.getByRole("switch", { name: "Review before done" });
     const foot = review.closest(".review-switch") as HTMLElement;
     // Out of the fields, right above the buttons.
@@ -127,7 +127,7 @@ describe("the task box: compose", () => {
 
   it("keeps the switch where it is for You, off, dim and fixed; choosing You or Bob moves nothing (unit S30)", () => {
     render(<TaskBox use="compose" onClose={() => {}} />);
-    const box = screen.getByRole("dialog", { name: "Send a task" });
+    const box = screen.getByRole("dialog", { name: "Send a Spot" });
     const review = () =>
       screen.getByRole("switch", { name: "Review before done" }) as HTMLButtonElement;
     /** The box's parts in their order, each with its classes but those that only colour it. */
@@ -151,7 +151,7 @@ describe("the task box: compose", () => {
     expect(review().getAttribute("aria-checked")).toBe("false");
     expect(review().disabled).toBe(true);
     expect(review().closest(".review-switch")?.className).toBe("review-switch fixed");
-    expect(screen.getByText("Not for a task to yourself.")).toBeTruthy();
+    expect(screen.getByText("Not for a Spot to yourself.")).toBeTruthy();
     expect(screen.queryByText("You sign off before it counts as done.")).toBeNull();
     // Neither the switch nor its words turn it on.
     fireEvent.click(review());
@@ -284,7 +284,7 @@ describe("the task box: compose", () => {
     });
     render(<TaskBox use="compose" onClose={() => {}} />);
     const files = [new File(["hi"], "notes.txt", { type: "text/plain" })];
-    fireEvent.drop(screen.getByRole("dialog", { name: "Send a task" }), {
+    fireEvent.drop(screen.getByRole("dialog", { name: "Send a Spot" }), {
       dataTransfer: { files },
     });
     await waitFor(() =>

@@ -63,7 +63,7 @@ describe("the rail", () => {
       expect(iconOf("Artifacts")).toEqual(file(artifactsIcon));
       // The menu's head is the button, its dot with the sparkle, in either theme.
       const head = container.querySelector(".rail")?.firstElementChild;
-      expect(head?.getAttribute("aria-label")).toBe("Send a task");
+      expect(head?.getAttribute("aria-label")).toBe("Send a Spot");
       expect(drawing(head?.querySelector(":scope > svg"))).toEqual(file(spotNewIcon));
     };
     shown();
@@ -353,18 +353,18 @@ describe("the rail", () => {
     expect(document.querySelectorAll(".rail .count")).toHaveLength(2);
   });
 
-  it("has no banner: its first thing is Send a task, the dot with its sparkle and the word Spot; a button, not a screen (unit S32)", () => {
+  it("has no banner: its first thing is Send a Spot, the dot with its sparkle and the word Spot; a button, not a screen (unit S32)", () => {
     const onSend = vi.fn();
     const { container } = render(<Rail screen="dashboard" signals={signals(2)} onSend={onSend} />);
-    const send = screen.getByRole("button", { name: "Send a task" });
+    const send = screen.getByRole("button", { name: "Send a Spot" });
     expect(container.querySelector(".rail-brand")).toBeNull();
     // The first thing in the menu, before In.
     expect(container.querySelector(".rail")?.firstElementChild).toBe(send);
     expect(send.nextElementSibling).toBe(link("In"));
-    // Its title and label stay "Send a task"; its word is "Spot", hidden where the menu shows
+    // Its title and label stay "Send a Spot"; its word is "Spot", hidden where the menu shows
     // icons alone (app.css), where it is the dot with its sparkle.
-    expect(send.title).toBe("Send a task");
-    expect(send.getAttribute("aria-label")).toBe("Send a task");
+    expect(send.title).toBe("Send a Spot");
+    expect(send.getAttribute("aria-label")).toBe("Send a Spot");
     expect(send.tagName).toBe("BUTTON");
     expect(send.getAttribute("href")).toBeNull();
     expect(send.querySelector(".tile-label")?.textContent).toBe("Spot");
@@ -394,7 +394,7 @@ describe("the rail", () => {
 
   it("keeps its head before joining, off: there is nobody to send to yet (unit S32)", () => {
     const { container } = render(<Rail screen="settings" signals={signals(0)} />);
-    const send = screen.getByRole("button", { name: "Send a task" }) as HTMLButtonElement;
+    const send = screen.getByRole("button", { name: "Send a Spot" }) as HTMLButtonElement;
     expect(container.querySelector(".rail")?.firstElementChild).toBe(send);
     expect(send.textContent).toBe("Spot");
     expect(send.disabled).toBe(true);

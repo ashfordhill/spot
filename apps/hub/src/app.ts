@@ -208,7 +208,7 @@ export async function buildHub(options: HubOptions): Promise<FastifyInstance> {
   const taskOf = (request: FastifyRequest, id: string): Task => {
     const task = store.task(id);
     if (!task || (task.from !== request.me.id && task.to !== request.me.id)) {
-      throw new HttpError(404, "There is no such task.");
+      throw new HttpError(404, "There is no such Spot.");
     }
     return task;
   };
@@ -267,7 +267,7 @@ export async function buildHub(options: HubOptions): Promise<FastifyInstance> {
     async (request: FastifyRequest<WithId>): Promise<Task> => {
       const task = taskOf(request, request.params.id);
       if (action === "reject" && ownTask(task)) {
-        throw new HttpError(403, "A task of your own is not sent back: remove it instead.");
+        throw new HttpError(403, "A Spot of your own is not sent back: remove it instead.");
       }
       if (!allowed(task, request.me.id, action)) {
         throw new HttpError(403, moveRefusal(action, task.status));
@@ -345,13 +345,13 @@ export async function buildHub(options: HubOptions): Promise<FastifyInstance> {
   // result is; anyone else is refused. 404 while the task has no result.
   app.get<WithId>("/tasks/:id/receipt", async (request) => {
     const task = store.task(request.params.id);
-    if (!task) throw new HttpError(404, "There is no such task.");
+    if (!task) throw new HttpError(404, "There is no such Spot.");
     const me = request.me.id;
     if (task.from !== me && task.to !== me) {
-      throw new HttpError(403, "Only the sender and the person the task is with read its receipt.");
+      throw new HttpError(403, "Only the sender and the person the Spot is with read its receipt.");
     }
     if (!task.result)
-      throw new HttpError(404, "The task has no receipt yet: no run of it has ended.");
+      throw new HttpError(404, "The Spot has no receipt yet: no run of it has ended.");
     const files = handedBackIds(task.result.proofs).flatMap((id) => {
       const found = store.file(id);
       return found ? [found.file] : [];
@@ -363,7 +363,7 @@ export async function buildHub(options: HubOptions): Promise<FastifyInstance> {
   app.put<WithId>("/tasks/:id/note", async (request) => {
     const task = taskOf(request, request.params.id);
     if (task.to !== request.me.id) {
-      throw new HttpError(403, "Only the person the task was sent to writes its note.");
+      throw new HttpError(403, "Only the person the Spot was sent to writes its note.");
     }
     if (!allowed(task, request.me.id, "note")) {
       throw new HttpError(409, moveRefusal("note", task.status));
@@ -378,7 +378,7 @@ export async function buildHub(options: HubOptions): Promise<FastifyInstance> {
     const task = taskOf(request, request.params.id);
     const me = request.me.id;
     if (task.to !== me) {
-      throw new HttpError(403, "Only the person the task is with passes it on.");
+      throw new HttpError(403, "Only the person the Spot is with passes it on.");
     }
     if (!allowed(task, me, "pass")) {
       throw new HttpError(409, moveRefusal("pass", task.status));
@@ -398,7 +398,7 @@ export async function buildHub(options: HubOptions): Promise<FastifyInstance> {
     const task = taskOf(request, request.params.id);
     const me = request.me.id;
     if (task.to !== me) {
-      throw new HttpError(403, "Only the person the task is with finishes it by hand.");
+      throw new HttpError(403, "Only the person the Spot is with finishes it by hand.");
     }
     if (!allowed(task, me, "done-by-hand")) {
       throw new HttpError(409, moveRefusal("done-by-hand", task.status));

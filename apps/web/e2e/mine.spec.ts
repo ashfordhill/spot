@@ -33,10 +33,10 @@ const lunch = "Book the team lunch";
 const load = "Re-run the load test after the cache fix";
 const link = "https://git.example.test/shop-web/pull/482";
 
-/** A task for myself, from "Send a task" at the head of the menu: to "You", a title, a prompt. */
+/** A task for myself, from "Send a Spot" at the head of the menu: to "You", a title, a prompt. */
 async function forMe(title: string, prompt = "") {
-  await ash.getByRole("navigation").getByRole("button", { name: "Send a task" }).click();
-  const box = ash.getByRole("dialog", { name: "Send a task" });
+  await ash.getByRole("navigation").getByRole("button", { name: "Send a Spot" }).click();
+  const box = ash.getByRole("dialog", { name: "Send a Spot" });
   await box.getByRole("radio", { name: "You" }).click();
   await box.getByLabel("Title").fill(title);
   if (prompt) await box.getByLabel("Prompt").fill(prompt);
@@ -189,7 +189,7 @@ test("a task of my own is removed once asked", async () => {
   await card(ash, "Throw this one away").click();
   const box = ash.getByRole("dialog", { name: "Throw this one away" });
   await box.getByRole("button", { name: "Remove" }).click();
-  await expect(box.getByText("Remove this task?")).toBeVisible();
+  await expect(box.getByText("Remove this Spot?")).toBeVisible();
   await box.getByRole("button", { name: "Remove it" }).click();
   await expect(box).toBeHidden();
   await expect(card(ash, "Throw this one away")).toHaveCount(0);

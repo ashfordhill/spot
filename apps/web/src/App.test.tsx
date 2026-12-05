@@ -146,7 +146,7 @@ describe("the app", () => {
     ]);
   });
 
-  it("has Send a task at the head of the menu on every screen: it opens the new-task box over the screen, and no menu item changes (unit S30)", async () => {
+  it("has Send a Spot at the head of the menu on every screen: it opens the new-task box over the screen, and no menu item changes (unit S30)", async () => {
     const tally = extensionInfo("tally");
     const shown = run({ id: "r-1", taskId: "t-1", title: "Fix the flaky checkout test" });
     const calls = fakeDesk({
@@ -184,7 +184,7 @@ describe("the app", () => {
         window.location.hash = hash;
         window.dispatchEvent(new HashChangeEvent("hashchange"));
       });
-      const send = screen.getByRole("button", { name: "Send a task" });
+      const send = screen.getByRole("button", { name: "Send a Spot" });
       // The first thing in the menu, above In: no banner over it (unit S32); the dot with its
       // sparkle and the word "Spot".
       const tiles = [...document.querySelectorAll(".rail .tile")];
@@ -199,16 +199,16 @@ describe("the app", () => {
       const page = document.querySelector("main")?.innerHTML;
 
       fireEvent.click(send);
-      const box = screen.getByRole("dialog", { name: "Send a task" });
+      const box = screen.getByRole("dialog", { name: "Send a Spot" });
       expect(box.className).toContain("compose");
-      expect(within(box).getByRole("heading", { name: "Send a task" })).toBeTruthy();
+      expect(within(box).getByRole("heading", { name: "Send a Spot" })).toBeTruthy();
       // Over the screen, which stays as it was; the menu is as it was.
       expect(window.location.hash).toBe(hash);
       expect(marked()).toEqual(before);
       expect(send.classList.contains("on")).toBe(false);
       expect(document.querySelector("main")?.innerHTML).toBe(page);
       fireEvent.keyDown(document, { key: "Escape" });
-      expect(screen.queryByRole("dialog", { name: "Send a task" })).toBeNull();
+      expect(screen.queryByRole("dialog", { name: "Send a Spot" })).toBeNull();
     }
 
     // A task to "You" from it lands in my In.
@@ -219,7 +219,7 @@ describe("the app", () => {
       window.location.hash = "#/inbox";
       window.dispatchEvent(new HashChangeEvent("hashchange"));
     });
-    fireEvent.click(screen.getByRole("button", { name: "Send a task" }));
+    fireEvent.click(screen.getByRole("button", { name: "Send a Spot" }));
     fireEvent.click(screen.getByRole("radio", { name: "You" }));
     fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Water the plants" } });
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
@@ -257,11 +257,11 @@ describe("the app", () => {
     render(<App />);
     act(() => FakeEventSource.last?.onopen?.());
     await waitFor(() => expect(window.location.hash).toBe("#/settings"));
-    const send = screen.getByRole("button", { name: "Send a task" }) as HTMLButtonElement;
+    const send = screen.getByRole("button", { name: "Send a Spot" }) as HTMLButtonElement;
     expect(send.textContent).toBe("Spot");
     expect(send.disabled).toBe(true);
     fireEvent.click(send);
-    expect(screen.queryByRole("dialog", { name: "Send a task" })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "Send a Spot" })).toBeNull();
   });
 
   it("moves the menu's Dashboard icon while a run of mine is running, as the lane fills and empties, with no reload (unit S32)", async () => {

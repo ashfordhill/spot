@@ -106,16 +106,16 @@ describe("Out (unit S31)", () => {
     localStorage.clear();
   });
 
-  it("begins with its bar: Out, the bin after it, the view switch at the right; no Send a task, no dashed + card", () => {
+  it("begins with its bar: Out, the bin after it, the view switch at the right; no Send a Spot, no dashed + card", () => {
     render(<Sent />);
     const title = screen.getByRole("heading", { level: 1 });
     expect(title.textContent).toBe("Out");
     // The bin, right after the page's title (unit S30); the views at the right.
-    const bin = screen.getByRole("button", { name: "The bin: 0 withdrawn tasks" });
+    const bin = screen.getByRole("button", { name: "The bin: 0 withdrawn Spots" });
     expect(title.nextElementSibling).toBe(bin);
     expect(screen.getByRole("group", { name: "View" }).closest(".tools")).not.toBeNull();
-    // "Send a task" is at the head of the menu (unit S30), not here.
-    expect(screen.queryByRole("button", { name: "Send a task" })).toBeNull();
+    // "Send a Spot" is at the head of the menu (unit S30), not here.
+    expect(screen.queryByRole("button", { name: "Send a Spot" })).toBeNull();
     expect(screen.queryByRole("button", { name: "New task" })).toBeNull();
     expect(document.querySelector(".new")).toBeNull();
     expect(screen.getAllByRole("region").map((lane) => lane.getAttribute("aria-label"))).toEqual([
@@ -123,7 +123,7 @@ describe("Out (unit S31)", () => {
       "Forwarded",
       "Done",
     ]);
-    expect(screen.getAllByText("No tasks")).toHaveLength(3);
+    expect(screen.getAllByText("No Spots")).toHaveLength(3);
     expect([...document.querySelectorAll(".lane .head")].map((h) => h.textContent)).toEqual([
       "Waiting0",
       "Forwarded0",
@@ -514,19 +514,19 @@ describe("the bin (unit S30)", () => {
     const lanes = screen.getAllByRole("region").flatMap((lane) => titlesIn(lane));
     expect(lanes).toEqual(["Audit the bucket rules"]);
     const bin = binButton();
-    expect(bin.title).toBe("The bin: 1 withdrawn task");
-    expect(bin.getAttribute("aria-label")).toBe("The bin: 1 withdrawn task");
+    expect(bin.title).toBe("The bin: 1 withdrawn Spot");
+    expect(bin.getAttribute("aria-label")).toBe("The bin: 1 withdrawn Spot");
     expect(bin.querySelector(".count")?.textContent).toBe("1");
     expect(bin.querySelector("svg")).not.toBeNull();
 
     tell(withdrawn("Move the cron jobs", "2026-12-04T11:00:00.000Z"));
-    expect(binButton().title).toBe("The bin: 2 withdrawn tasks");
+    expect(binButton().title).toBe("The bin: 2 withdrawn Spots");
     expect(binButton().querySelector(".count")?.textContent).toBe("2");
   });
 
   it("has no count while it is empty, and its pop-up says so", () => {
     render(<Sent />);
-    expect(binButton().title).toBe("The bin: 0 withdrawn tasks");
+    expect(binButton().title).toBe("The bin: 0 withdrawn Spots");
     expect(binButton().querySelector(".count")).toBeNull();
     fireEvent.click(binButton());
     const box = screen.getByRole("dialog", { name: "Withdrawn" });
@@ -591,7 +591,7 @@ describe("the bin (unit S30)", () => {
     render(<Sent />);
     fireEvent.click(screen.getByRole("button", { name: /Audit the bucket rules/ }));
     fireEvent.click(screen.getByRole("button", { name: "Withdraw" }));
-    await screen.findByRole("button", { name: "The bin: 1 withdrawn task" });
+    await screen.findByRole("button", { name: "The bin: 1 withdrawn Spot" });
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.getAllByRole("region").flatMap((lane) => titlesIn(lane))).toEqual([]);
     fireEvent.click(binButton());
@@ -615,6 +615,6 @@ describe("the bin (unit S30)", () => {
       withdrawn("My own, removed", "2026-12-04T10:00:00.000Z", { to: ash.id }),
     );
     render(<Sent />);
-    expect(binButton().title).toBe("The bin: 0 withdrawn tasks");
+    expect(binButton().title).toBe("The bin: 0 withdrawn Spots");
   });
 });

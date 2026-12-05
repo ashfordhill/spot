@@ -187,8 +187,8 @@ describe("In (unit S31)", () => {
       "task-queue",
       "records",
     ]);
-    // No other empty state: no "No tasks", no picture, no "Stopped or failed".
-    expect(screen.queryByText("No tasks")).toBeNull();
+    // No other empty state: no "No Spots", no picture, no "Stopped or failed".
+    expect(screen.queryByText("No Spots")).toBeNull();
     expect(document.querySelector(".task.empty")).toBeNull();
     expect(screen.queryByRole("region", { name: "Stopped or failed" })).toBeNull();
   });
@@ -400,7 +400,7 @@ describe("In (unit S31)", () => {
     const box = screen.getByRole("dialog", { name: "Bump the SDK" });
     expect(box.querySelector(".box.receive")).not.toBeNull();
     // The box for a received task has no heading of its own.
-    expect(within(screen.getByRole("dialog")).queryByText("Send a task")).toBeNull();
+    expect(within(screen.getByRole("dialog")).queryByText("Send a Spot")).toBeNull();
     fireEvent.keyDown(document, { key: "Escape" });
     expect(screen.queryByRole("dialog")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /Bump the CLI/ }));

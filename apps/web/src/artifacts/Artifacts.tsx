@@ -60,7 +60,7 @@ function Row({ file, onTask }: { file: ArtifactFile; onTask: () => void }) {
       <button
         type="button"
         className="file-task press"
-        title={`Open the task: ${file.title}`}
+        title={`Open the Spot: ${file.title}`}
         onClick={onTask}
       >
         {file.title}
@@ -135,7 +135,7 @@ export function Artifacts() {
           <div className="files-head" aria-hidden="true">
             <span>File</span>
             <span className="size">Size</span>
-            <span>Task</span>
+            <span>Spot</span>
             <span>Made by</span>
             <span className="when">When</span>
           </div>

@@ -1,12 +1,14 @@
 # The rules
 
-What Spot does with a task, written from the code as it is after unit S31, for the owner to read
-and correct. "The receiver" is the person a task was sent to; "the sender" is the person who sent
-it. A task for myself has me as both.
+What happens to a Spot, written from the code as it is after unit S31, for the owner to read and
+correct. A Spot is what one person sends another: on every screen and in every word a person
+reads it is "a Spot" (S33); the code, the routes and what is stored keep `task`.
+"The receiver" is the person a Spot was sent to; "the sender" is the person who sent it. A Spot
+for myself has me as both.
 
 ## The three screens
 
-One place for each task (S26, S31): a task is on one screen at a time, in one group or lane.
+One place for each Spot (S26, S31): a Spot is on one screen at a time, in one group or lane.
 
 - **In**: what came to me, and what I did with it when I did not work on it myself. Two columns
   side by side (one under the other in a narrow window: New, then Forwarded, then Sent back).
@@ -17,7 +19,7 @@ One place for each task (S26, S31): a task is on one screen at a time, in one gr
     says "Nothing new."
   - Right, two lists, one under the other, newest first: **Forwarded** (what came to me and I
     passed on) and **Sent back** (what came to me and I sent back). These are my desk's records:
-    nothing in them waits for me. A task that comes back to me is in New again and its record
+    nothing in them waits for me. A Spot that comes back to me is in New again and its record
     goes. Empty: "Nothing forwarded." and "Nothing sent back."
   - The number beside "In", in the menu and at the head of the screen, counts New alone.
 - **Dashboard**: my own work, three lanes: **Running** (my running runs), **Needs action** (my runs
@@ -28,16 +30,16 @@ One place for each task (S26, S31): a task is on one screen at a time, in one gr
   finished, whatever its run does), **Forwarded** (its receiver passed it on, not finished) and
   **Done**. On its bar, after the title, the bin: what I sent and withdrew (S30).
 
-The menu, top to bottom: **Send a task**, **In**, **Dashboard**, **Out**; at its foot, together,
-**Artifacts** and **Settings**. Send a task is first on every screen (S30), the menu's head: there
-is no banner above it (S32). It is the orange dot with its sparkle, a new task, and the word
-"Spot" in the type the banner had; its title and label are "Send a task", and the pointer lights
-it as it lights a menu item. It opens the new-task box over the screen I am on and lights no menu
-item. Before joining a hub it cannot be pressed. Where the menu shows icons alone, it is the dot
-with its sparkle, titled "Send a task". The pages' addresses (`#/inbox`, `#/sent`) and the code's
+The menu, top to bottom: **Send a Spot**, **In**, **Dashboard**, **Out**; at its foot, together,
+**Artifacts** and **Settings**. Send a Spot is first on every screen (S30), the menu's head: there
+is no banner above it (S32). It is the orange dot with its sparkle, a new Spot, and the word
+"Spot" in the type the banner had; its title and label are "Send a Spot", and the pointer lights
+it as it lights a menu item. It opens the box for a new Spot over the screen I am on and lights
+no menu item. Before joining a hub it cannot be pressed. Where the menu shows icons alone, it is
+the dot with its sparkle, titled "Send a Spot". The pages' addresses (`#/inbox`, `#/sent`) and the code's
 names keep the old words; a person reads In and Out.
 
-**The table.** A task that was sent to me:
+**The table.** A Spot that was sent to me:
 
 | Where it stands | Where it is |
 | --- | --- |
@@ -51,7 +53,7 @@ names keep the old words; a person reads In and Out.
 | done, waiting for its sender's sign-off | Dashboard, Done, with "Under review" |
 | done | Dashboard, Done |
 
-A task that I sent:
+A Spot that I sent:
 
 | Where it stands | Where it is |
 | --- | --- |
@@ -63,22 +65,22 @@ A task that I sent:
 | done | Out, Done |
 | withdrawn | Out's bin |
 
-A task for myself is never on Out and never "Under review"; for the rest it follows the first
-table. A task I passed on is never on Out: it was sent to me, so it is In's "Forwarded".
+A Spot for myself is never on Out and never "Under review"; for the rest it follows the first
+table. A Spot I passed on is never on Out: it was sent to me, so it is In's "Forwarded".
 
-Only the latest run of a task is on the Dashboard. A run whose task has since moved on (sent back,
+Only the latest run of a Spot is on the Dashboard. A run whose Spot has since moved on (sent back,
 passed on, back in my In, withdrawn) leaves it.
 
 **Rows and cards: a title, chips, a face (S31).** Every row of In and every card of the Dashboard
 and of Out shows its title and no line of text under it: not the Definition of Done, not a
 summary, not a reason, not "by hand", not the time worked, not the cost. All of that is one press
-away, in the task's box, on the run's screen or in the receipt. What a line used to say, something
+away, in the Spot's box, on the run's screen or in the receipt. What a line used to say, something
 else says:
 - the state: the tile, and the lane or group it is in;
 - why a run of mine needs action: one chip under the title, "Has a question", "Needs a
   permission", "Needs an artifact", "Stopped by you", "Wants changes" (its sender returned it) or
   "Failed";
-- what a task asks for, and what was handed back: the labelled chips ("Requested artifact:",
+- what a Spot asks for, and what was handed back: the labelled chips ("Requested artifact:",
   "Handed back:");
 - the files a run made: chips with the files' names; pressing one opens the file;
 - work that waits for its sender's sign-off: the chip "Under review" with the sender's face;
@@ -91,14 +93,14 @@ the title; a card with no chip is as tall as its title. A row of In's New keeps 
 the face, the name, "via" and whom, the date.
 
 **The way in faces.** A forwarded row (In) and a forwarded card (Out) show three faces in one line
-at the right, in the order the task went: the sender, a small plain arrow, the first receiver,
-the Forwarded mark (the spot going on: the dot is the task), the one who has it now. My own face
+at the right, in the order the Spot went: the sender, a small plain arrow, the first receiver,
+the Forwarded mark (the spot going on: the dot is the Spot), the one who has it now. My own face
 stands for me. Passed on more than once, the faces are the sender, the first receiver and the one
 who has it now; the whole way in words is the title and label of the three together ("You sent it
 to Bob. Bob passed it to Mo. Mo passed it to Priya.").
 
 **Tiles.** Every row and card starts with its state's tile, one icon for each state, named by its
-title (S32): the orange dot is the task, and what is drawn around it, or what it has become, says
+title (S32): the orange dot is the Spot, and what is drawn around it, or what it has become, says
 where it stands. Lines in the text's colour, 2 wide, round ends; the dot in the spot's colour;
 anything drawn on the dot in a dark ink, the same in both themes.
 - New: the spot coming into the tray.
@@ -108,7 +110,7 @@ anything drawn on the dot in a dark ink, the same in both themes.
   "Stopped" or "Failed". The button that stops a running agent keeps its own icon.
 - Awaiting: the hourglass, the dot the sand still at the top (someone else has to act).
 - Running: a faint ring, the dot riding on it, once round in 2.4 seconds, evenly, for ever; still,
-  the dot at the top, for a person who asks for less motion. On Out, a started task shows it named
+  the dot at the top, for a person who asks for less motion. On Out, a started Spot shows it named
   "In progress". The three hopping dots that stood for running are gone; the ask panel's dots,
   while an agent writes, stay.
 - Done: the big dot with a check on it.
@@ -137,7 +139,7 @@ The receiver
   tile; the row says "via" and whom).
 - Under the title: "Requested artifact:" and its chips. At the right the sender's face and name,
   and when it arrived.
-- Pressing opens the task box.
+- Pressing opens the Spot's box.
 - Can: run it (the prompt can be edited first; agent, folder and permission on chips), ask my own
   agent about it, send it back with a reason, pass it on to someone else (a button, or by dragging
   the row onto a face), or finish it by hand with a link, a file or a line of text (an email's
@@ -145,7 +147,7 @@ The receiver
 
 The sender
 - Out, Waiting. Tile: Awaiting (the hourglass). The receiver's face at the right. No chip, no time.
-- Pressing opens the task, read-only.
+- Pressing opens the Spot, read-only.
 - Can: withdraw it ("Withdraw: moves it to the bin").
 
 ### Running
@@ -157,7 +159,7 @@ The receiver
 
 The sender
 - Out, Waiting. Tile: Running, named "In progress". No clock.
-- Pressing opens the task, read-only. Can: nothing; wait.
+- Pressing opens the Spot, read-only. Can: nothing; wait.
 
 ### Stopped: a question, a permission, an artifact, stopped by me
 
@@ -172,7 +174,7 @@ The receiver
 
 The sender
 - Out, Waiting. Tile: "In progress". Nothing on the card says that it stopped, or why.
-- Pressing opens the task, read-only. Can: nothing; wait.
+- Pressing opens the Spot, read-only. Can: nothing; wait.
 
 ### Failed
 
@@ -185,35 +187,35 @@ The receiver
 
 The sender
 - Out, Waiting. Tile: "In progress". Nothing on the card says that it failed.
-- Pressing opens the task, read-only, with the summary and the receipt.
+- Pressing opens the Spot, read-only, with the summary and the receipt.
 - Can: nothing.
 
 ### Waiting for my look (my agent is done and made a file)
 
 The receiver (S31)
-- When a run of mine, done by an agent, ends and hands back at least one file that holds, the task
+- When a run of mine, done by an agent, ends and hands back at least one file that holds, the Spot
   does not go on by itself: the run waits for my look (`needs-look`). Not for a run that hands back
-  only a link, an email or an extension's kind, and not for a task finished by hand.
+  only a link, an email or an extension's kind, and not for a Spot finished by hand.
 - Dashboard, Needs action. Tile: Review. Under the title, a chip for each file the agent made, with
   its name; pressing one opens the file. No clock.
 - Pressing the card opens the run: its head says "Look at what the agent made"; under the head,
   "The agent made:" and the files, "Kept under Artifacts."; two buttons: "Accept" (the main one)
   and "Ask for changes".
-- "Accept" lets happen what would have happened at the run's end: the task is done, or goes to
+- "Accept" lets happen what would have happened at the run's end: the Spot is done, or goes to
   its sender's review. "Ask for changes" opens a field ("What should the agent change?"); what is
   typed goes to the agent in the same session, the run is running again, and when it is done with
   a file it waits for my look again.
 - The time it waits is not the agent's time: the receipt counts only what the agent worked.
 
 The sender
-- Sees nothing of it: Out, Waiting, "In progress", as any started task.
+- Sees nothing of it: Out, Waiting, "In progress", as any started Spot.
 
-### Under review (the task was sent with "Review before done")
+### Under review (the Spot was sent with "Review before done")
 
 The receiver
 - Dashboard, Done, with the chip "Under review" and the sender's face in it. Not in In: nothing
   for me to do. Signed off, the chip goes. Returned for changes, it leaves for Needs action.
-- Pressing opens the run, whose head says "Under review by" the sender; for a task done by hand,
+- Pressing opens the run, whose head says "Under review by" the sender; for a Spot done by hand,
   its small read-only box.
 - Can: nothing; wait.
 
@@ -227,12 +229,12 @@ The sender
 
 ### Returned for changes
 
-- Done by an agent: the task runs again for the hub. The receiver's run waits for input in the
+- Done by an agent: the Spot runs again for the hub. The receiver's run waits for input in the
   Dashboard's Needs action with the chip "Wants changes"; on the run's screen the answer field
   holds the reason, to send on as it is or rewritten; the same session goes on. When it ends with
   its artifacts holding it is under review again (after my look, when it made a file). The sender
   sees it in Out, Waiting, "In progress".
-- Done by hand: it waits again, in the receiver's In, New; the task box shows "<sender> wants
+- Done by hand: it waits again, in the receiver's In, New; the Spot's box shows "<sender> wants
   changes: <reason>" above the Definition of Done; the Dashboard's record of it goes. The sender
   sees it in Out, Waiting.
 
@@ -245,7 +247,7 @@ The receiver
 
 The sender
 - Out, Done. Tile: Done; the receiver's face.
-- Pressing opens the task, read-only: the summary, the artifacts, the receipt.
+- Pressing opens the Spot, read-only: the summary, the artifacts, the receipt.
 
 ### Sent back
 
@@ -265,11 +267,11 @@ The sender
 
 - The one who passed it: In, "Forwarded": the Forwarded tile, the title and the way in faces (who
   sent it → me ⤳ the one I passed it to). No chip and no word of where it stands now. Pressing it
-  opens my desk's record of it. The hub no longer lets them read the task. If it comes back to
+  opens my desk's record of it. The hub no longer lets them read the Spot. If it comes back to
   them, it is in their New again, and the record goes.
 - The new receiver: In, New, "Forwarded to you", with "via" and whom.
 - The sender: Out, Forwarded, with the way in faces (me → the first receiver ⤳ the one who has it
-  now), until it is done; then Out, Done. A task of my own that I passed on is an ordinary task
+  now), until it is done; then Out, Done. A Spot of my own that I passed on is an ordinary Spot
   from me: Out, Waiting.
 
 ### Withdrawn
@@ -277,23 +279,23 @@ The sender
 The sender (S30)
 - In the bin, on Out's bar after the title, and nowhere else: in no lane, on no other screen. The
   bin's button carries a small quiet count while it holds anything; its title says "The bin: <n>
-  withdrawn tasks".
-- Pressing the bin opens "Withdrawn": each task's title, who it was sent to and when it was
+  withdrawn Spots".
+- Pressing the bin opens "Withdrawn": each Spot's title, who it was sent to and when it was
   withdrawn, newest first. Empty, it says "Nothing withdrawn."
-- Pressing a row opens the task, read-only. Can: nothing more; there is no putting back and no
+- Pressing a row opens the Spot, read-only. Can: nothing more; there is no putting back and no
   emptying the bin.
 
 The receiver
 - Gone from every screen.
 
-### A task for myself
+### A Spot for myself
 
 - In, New, "Sent to you" while it waits; then the Dashboard (Running, Needs action, Done; never
   "Under review"); never on Out.
 
 ## What lights the spot
 
-The orange spot means "this needs you", and the task itself where it moves.
+The orange spot means "this needs you", and the Spot itself where it moves.
 - The menu has two counts (S31), drawn alike: at the right edge of the item, a small round chip in
   the spot's colour with a dark number; nothing at zero; it beats for ten seconds when the number
   goes up. Where the menu shows icons alone, the chip sits on the icon's corner.
@@ -311,7 +313,7 @@ The orange spot means "this needs you", and the task itself where it moves.
   apart from this and does not change with it.
 - Out's icon is the spot going out, its dot always orange; the menu's head is the dot with its
   sparkle. These are part of their drawings: nothing changes them.
-- In every state's tile, and the way in faces' Forwarded mark, the dot is the task itself (S32).
+- In every state's tile, and the way in faces' Forwarded mark, the dot is the Spot itself (S32).
 - Nowhere else: no lane head and no other menu item lights. Artifacts has no count.
 
 ## Artifacts
@@ -322,17 +324,24 @@ The orange spot means "this needs you", and the task itself where it moves.
   "Pull request · merged". Nothing else in Spot names a kind; the hub knows none.
 - One chip for each kind, the same everywhere: the kind's icon and its label ("File" with the
   paperclip, "Link", "Email" with the envelope, GitHub's with the GitHub mark). Where a row or a box
-  lists the kinds a task asks for, the list is labelled "Requested artifact:"; where it lists what
+  lists the kinds a Spot asks for, the list is labelled "Requested artifact:"; where it lists what
   came back, "Handed back:". A line of text handed back reads "<label> · <the field's words> <the
-  text>" ("Email · sent to Dana"). The new-task box's picker is labelled "Requested artifact" and
-  offers the sender's own desk's kinds, Spot's first, then each extension's in the order
-  registered. No row or card shows an attachment mark.
-- A task carries the label of each kind it asks for, so a desk or a hub without the kind can still
+  text>" ("Email · sent to Dana"). No row or card shows an attachment mark.
+- The picker of the box for a new Spot (and of a Definition of Done I write) is labelled
+  "Requested artifact" and offers the sender's own desk's kinds in lines (S33): Spot's own (File,
+  Link, Email) alone on the first; under it a line for each installed extension that brings kinds,
+  in the order the menu lists the extensions, starting with the extension's icon and name in the
+  label's dim type (GitHub's line: its two pull requests); last, dim, on a line of its own, a kind
+  the Spot asks for already that this desk does not have, until it is turned off. A desk with no
+  extension's kinds shows the one line. In a narrow window a line wraps inside itself. Turning a
+  chip on or off keeps the kinds in the desk's order, as before; wherever kinds are only shown
+  (rows, cards, a box's The Definition of Done) they stay one run of chips.
+- A Spot carries the label of each kind it asks for, so a desk or a hub without the kind can still
   say it.
-- No task becomes done, or goes to review, without at least one artifact that holds. The hub
+- No Spot becomes done, or goes to review, without at least one artifact that holds. The hub
   refuses it otherwise, reading what the desk's check found.
 - The sender may name the kinds wanted; then each one named must hold. Naming none, any one will
-  do. A task may ask for an open and a merged pull request both.
+  do. A Spot may ask for an open and a merged pull request both.
 - What holds: the desk checks each artifact's form (an http or https address, one line of 1 to 500
   characters, a file at the hub), then its kind's check, if the kind has one (10 s). A link is
   checked for its form only and never fetched. A file must be at the hub. An open pull request
@@ -341,10 +350,10 @@ The orange spot means "this needs you", and the task itself where it moves.
 - "Not checked": a kind with no check (Email) holds when it is given, and wherever an artifact's
   state is shown it says "not checked", in dim words. A check that throws or takes longer than
   10 s does not hold, and is "not checked", with a note. Spot sends no mail and reads none.
-- A kind the desk does not have: its chip is dim, in the label the task carries, titled "From an
-  extension this desk does not have". When the kind is of an extension Spot ships, the task box and
+- A kind the desk does not have: its chip is dim, in the label the Spot carries, titled "From an
+  extension this desk does not have". When the kind is of an extension Spot ships, its box and
   the run's screen end the row with "Install <name>"; one press installs it, and nothing is
-  installed without that press. Without it the person can still read the task, run it and hand
+  installed without that press. Without it the person can still read the Spot, run it and hand
   back other artifacts; that kind is "not checked" and does not hold.
 - A run whose agent says it is done while a kind asked for does not hold, or with none that holds,
   waits (Needs action, the chip "Needs an artifact"). The receiver can give a link, a file or a line of text
@@ -352,10 +361,10 @@ The orange spot means "this needs you", and the task itself where it moves.
   artifact holds, counting what was given; a kind asked for that still does not hold is accepted so.
 - Finishing by hand needs exactly one: a link, a file, or a line of text.
 - What is given by hand (finishing by hand, or Accept) is of the first kind it holds for: first the
-  kinds the task asks for in that form (a link, a file, a line of text) that have not held yet,
+  kinds the Spot asks for in that form (a link, a file, a line of text) that have not held yet,
   then the desk's kinds of that form, Spot's first. When it holds for none it is of the first kind
   tried and does not hold (finishing by hand is then refused: "What was handed back does not
-  hold"). So a pull request's address given on a task asking for an open pull request is the pull
+  hold"). So a pull request's address given on a Spot asking for an open pull request is the pull
   request, and any other address is a Link.
 - A run whose agent is done with a file that holds waits for my own look before it goes on
   (S31; "Waiting for my look" above). Accept from a stop for an artifact, with a file I gave
@@ -369,41 +378,41 @@ The orange spot means "this needs you", and the task itself where it moves.
 ## The Artifacts screen
 
 - In the menu just above Settings, the two together at its foot, with no count (S31).
-- Every file handed back as an artifact in a task I can read, as its sender or as one who worked
+- Every file handed back as an artifact in a Spot I can read, as its sender or as one who worked
   on it, newest first. Only files handed back: not links, emails, an extension's kinds, or the
-  files a task was sent with.
+  files a Spot was sent with.
 - A row: the file's name, with a small mark for its type (its extension in capitals: "MD", "CSV",
-  "PDF"; "FILE" with none); its size; the task, by its title; who made it, the face and the name,
+  "PDF"; "FILE" with none); its size; the Spot, by its title; who made it, the face and the name,
   with the agent's name when an agent made it ("Bob, with Claude Code"; by hand, the name alone);
   when.
-- Pressing the name opens the file in a new tab. Pressing the task opens it as Spot opens it
-  elsewhere: my run of it, my record of a task I did by hand, else the task's box.
+- Pressing the name opens the file in a new tab. Pressing the title opens the Spot where it opens
+  elsewhere: my run of it, my record of a Spot I did by hand, else the Spot's box.
 - No folders, no search, no sorting, no deleting. Empty: "No files yet. A file handed back as an
   artifact shows here."
 - Who made a file and when is kept from S31 on (each artifact's `size`, `by` and `at`). An older
-  file shows what is known: the receiver of its task as the maker, when the task ended.
+  file shows what is known: the receiver of its Spot as the maker, when the Spot ended.
 
 ## Review before done
 
-- A switch at the foot of the new-task box, the last thing above the buttons (S30), off by
-  default: "You sign off before it counts as done". For a task to myself it stays where it is, off
-  and dim, and cannot be turned on: "Not for a task to yourself." Choosing myself or anyone else
+- A switch at the foot of the box for a new Spot, the last thing above the buttons (S30), off by
+  default: "You sign off before it counts as done". For a Spot to myself it stays where it is, off
+  and dim, and cannot be turned on: "Not for a Spot to yourself." Choosing myself or anyone else
   moves nothing in the box.
-- When such a task would be done, it is in review instead, with its result.
+- When such a Spot would be done, it is in review instead, with its result.
 - Only the sender moves it then: sign off (done) or send back with what should change (1 to
   2,000 characters). Nothing else can be done to it while in review.
 
-## A task for myself
+## A Spot for myself
 
-- Sent to "You" from "Send a task", at the head of the menu. The quick line the Inbox had ("A task for
-  myself", and pasting into the inbox) is gone (S30). "From" says "You".
+- Sent to "You" from "Send a Spot", at the head of the menu. The quick line the Inbox had (and
+  pasting into the inbox) is gone (S30). "From" says "You".
 - It may wait with no Definition of Done; it needs one to be run or passed on, not to be done by
   hand.
 - It is never sent back: I remove it instead. It never goes to review. It is never on Out.
 
 ## The receipt
 
-- It holds: the task (title, sender, receiver, who passed it, the Definition of Done); how it
+- It holds: the Spot (title, sender, receiver, who passed it, the Definition of Done); how it
   ended; when it started and ended; the agent and model; how long it worked; its tokens; the cost;
   the artifacts and the files handed back; the summary; the receiver's line to the sender; how
   many times it was sent back and returned.
@@ -416,26 +425,26 @@ The orange spot means "this needs you", and the task itself where it moves.
   `tokensOut`).
 - No turns and no follow-ups (S30), on any screen or in the JSON. A receipt kept before, with
   them, is read without them.
-- Who can read it: the sender and the person the task is with, once a run of it has ended or it
+- Who can read it: the sender and the person the Spot is with, once a run of it has ended or it
   was done by hand. Nobody else, not even someone who passed it on.
-- It opens from a run that has ended, and from the task's box on Out.
+- It opens from a run that has ended, and from the Spot's box on Out.
 - The time a run waits for my look is not the agent's time: "how long it worked" counts the
   agent's turns only.
 
-## Who can read a task
+## Who can read a Spot
 
 Only its sender and the person it is with now. Anyone else is told it does not exist.
 
 ## Not decided
 
 Things the code does that no one chose on purpose:
-- The hub lets a receiver send back a task whose run failed or was stopped, but no screen offers
+- The hub lets a receiver send back a Spot whose run failed or was stopped, but no screen offers
   it: from the run, they can only start it again.
-- A failed or stopped task sits in the sender's Waiting with nothing the sender can do: withdraw
-  is only for a task that waits or was sent back.
+- A failed or stopped Spot sits in the sender's Waiting with nothing the sender can do: withdraw
+  is only for a Spot that waits or was sent back.
 - The receiver can write the line to the sender on a failed or stopped run too, not only a done
   one; never while it is in review.
-- A withdrawn task leaves no trace with its receiver.
+- A withdrawn Spot leaves no trace with its receiver.
 - Running on the Dashboard is latest started first, Out's Waiting and Forwarded newest sent first;
   no one chose either.
 - "Accept" after my look records nothing among the receipt's Prompts; "Ask for changes" is

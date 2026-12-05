@@ -96,7 +96,7 @@ export function activate(spot) {
     icon: "deploy.svg",
     ask: "link",
     hint: "The deploy's address",
-    report: "This task asks for a deploy: give its address on a line DEPLOY: <its address>.",
+    report: "This Spot asks for a deploy: give its address on a line DEPLOY: <its address>.",
     check: ({ value }) => ({ holds: value.includes("/deploys/") }),
   });
 }

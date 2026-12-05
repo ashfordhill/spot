@@ -3,7 +3,7 @@ import { ASH, BOB } from "./desks.ts";
 import { card, chooseFolder, compose, open } from "./helpers.ts";
 
 /*
- * Unit S30, by mouse, in two browsers at once. "Send a task" at the head of the menu opens the
+ * Unit S30, by mouse, in two browsers at once. "Send a Spot" at the head of the menu opens the
  * new-task box over In, the Dashboard and a run's screen, and changes no menu item; a task to
  * "You" from it lands in In. Choosing "You" or "Bob" in the box moves no field. A run gets what
  * Ash sends it on its side, newest last: pressing one goes to it in the conversation, and "Jump to
@@ -27,8 +27,8 @@ test.afterAll(async () => {
 });
 
 const menu = (page: Page) => page.getByRole("navigation", { name: "Screens" });
-const sendATask = (page: Page) => menu(page).getByRole("button", { name: "Send a task" });
-const newTask = (page: Page) => page.getByRole("dialog", { name: "Send a task" });
+const sendATask = (page: Page) => menu(page).getByRole("button", { name: "Send a Spot" });
+const newTask = (page: Page) => page.getByRole("dialog", { name: "Send a Spot" });
 /** The menu's items, the one lit marked. */
 const lit = (page: Page) =>
   menu(page)
@@ -46,7 +46,7 @@ const longAnswer = (n: number) =>
     ...Array.from({ length: 11 }, (_, i) => `- point ${n}.${i + 1}`),
   ].join("\n");
 
-test("Send a task, at the head of the menu, opens the box over In, the Dashboard and a run, changing no menu item", async () => {
+test("Send a Spot, at the head of the menu, opens the box over In, the Dashboard and a run, changing no menu item", async () => {
   // A run to stand on: one of Ash's own, done by the scripted agent.
   await sendATask(ash).click();
   let box = newTask(ash);
@@ -83,7 +83,7 @@ test("Send a task, at the head of the menu, opens the box over In, the Dashboard
     );
     const before = await lit(ash);
     // The first thing in the menu.
-    expect(before[0], where).toBe("Send a task");
+    expect(before[0], where).toBe("Send a Spot");
     await sendATask(ash).click();
     box = newTask(ash);
     await expect(box).toBeVisible();
@@ -143,7 +143,7 @@ test("choosing You or Bob in the new-task box moves no field; for You the switch
   await box.getByRole("radio", { name: "You" }).click();
   await expect(review).toHaveAttribute("aria-checked", "false");
   await expect(review).toBeDisabled();
-  await expect(box.getByText("Not for a task to yourself.")).toBeVisible();
+  await expect(box.getByText("Not for a Spot to yourself.")).toBeVisible();
   expect(await where()).toEqual(forBob);
 
   await box.getByRole("radio", { name: "Bob", exact: true }).click();
@@ -248,7 +248,7 @@ test("what Ash sends a run joins its side; a prompt pressed is found in the conv
 test("a task withdrawn on Out is in the bin, and in no lane", async () => {
   const title = "Rename the staging bucket";
   await compose(ash, { to: "Bob", title, done: "The bucket has its new name." });
-  const bin = ash.getByRole("button", { name: /^The bin: \d+ withdrawn tasks?$/ });
+  const bin = ash.getByRole("button", { name: /^The bin: \d+ withdrawn Spots?$/ });
   const before = Number(/\d+/.exec((await bin.getAttribute("aria-label")) ?? "")?.[0]);
   // Bob has it.
   await menu(bob).getByRole("link", { name: "In", exact: true }).click();
@@ -262,7 +262,7 @@ test("a task withdrawn on Out is in the bin, and in no lane", async () => {
   await expect(look).toBeHidden();
   await expect(bin).toHaveAttribute(
     "aria-label",
-    `The bin: ${before + 1} withdrawn task${before === 0 ? "" : "s"}`,
+    `The bin: ${before + 1} withdrawn Spot${before === 0 ? "" : "s"}`,
   );
   await expect(bin.locator(".count")).toHaveText(String(before + 1));
   // In no lane, in any view; gone from Bob's In.

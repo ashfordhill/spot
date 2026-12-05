@@ -97,8 +97,8 @@ const MARKS_IN_PROMPT =
 export function readBrief(message: string, cwd: string): Brief {
   const lines = message.split("\n");
   const brief: Brief = {
-    title: /^# Task: (.*)$/.exec(lines[0] ?? "")?.[1]?.trim() ?? "",
-    sender: /^From (.*), sent through Spot\.$/.exec(lines[1] ?? "")?.[1]?.trim() ?? "",
+    title: /^# Spot: (.*)$/.exec(lines[0] ?? "")?.[1]?.trim() ?? "",
+    sender: /^From (.*), sent through Spot\.(?: |$)/.exec(lines[1] ?? "")?.[1]?.trim() ?? "",
     prompt: "",
     done: "",
     asked: [],
@@ -314,7 +314,7 @@ export function pick<T>(random: () => number, items: readonly T[]): T {
 }
 
 export function planOf(brief: Brief, message = ""): Plan {
-  const key = brief.title || oneLine(message.split("\n")[0] ?? "") || "the task";
+  const key = brief.title || oneLine(message.split("\n")[0] ?? "") || "the Spot";
   const words = titleWords(key);
   const doc = words.some((word) => DOC_WORDS.has(word));
   const image = !doc && aboutImage(words);
@@ -381,12 +381,12 @@ export const out = (text: string): Step => ({ type: "out", text });
 /** The first sentence: what it was asked to do, from the title and The Definition of Done. */
 export function restate(plan: Plan): Step {
   const { title, done, sender } = plan.brief;
-  if (!title) return say("Carrying on with the task.");
+  if (!title) return say("Carrying on with the Spot.");
   const what = lowerFirst(unstopped(title));
   const until = done ? lowerFirst(ending(done, 160)) : "it works.";
   const random = seeded(plan, "restate");
   const forms = [
-    `The task: ${what}. It is done when ${until}`,
+    `The Spot: ${what}. It is done when ${until}`,
     `So the job is to ${what}, and it counts as done when ${until}`,
     ...(sender ? [`${sender} wants me to ${what}; done means ${until}`] : []),
   ];
@@ -517,7 +517,7 @@ export function closing(
 /** The text of the file it hands back. */
 export function handBackText(plan: Plan, changed: string[]): string {
   const { title, done, prompt } = plan.brief;
-  const lines = [`# ${title || plan.name}`, "", done || "The task is done.", ""];
+  const lines = [`# ${title || plan.name}`, "", done || "The Spot is done.", ""];
   if (prompt) lines.push(`Asked: ${clip(prompt, 300)}`, "");
   lines.push("What was done:");
   for (const file of changed) lines.push(`- ${file} changed`);

@@ -34,6 +34,16 @@ export const noPrompt = "No prompt was written. Work from the title and The Defi
 /** A task of my own may wait with no Definition of Done (unit S19); asking about it says so. */
 export const noDone = "None is written yet.";
 
+/** What a Spot is, said once to the agent (unit S33), for an agent that has never met the word. */
+export const SPOT_IS = "A Spot is a piece of work one person sends another.";
+
+/**
+ * The second line of what the agent is told (unit S33): who sent it, then what a Spot is. Each
+ * sentence holds one Spot: the product, then the thing.
+ */
+export const fromLine = (senderName: string): string =>
+  `From ${senderName}, sent through Spot. ${SPOT_IS}`;
+
 /** The line of The Definition of Done that names a kind asked for (unit S27). */
 export const askedLine = (label: string): string => `- Artifact asked for: ${label}`;
 
@@ -46,9 +56,13 @@ export const outLine = (outFolder: string): string =>
 
 /** The sentence for a kind asked for that this desk does not have (unit S27). */
 export const unknownKindLine = (label: string): string =>
-  `This task also asks for ${label}, which this desk cannot check: hand back what you can.`;
+  `This Spot also asks for ${label}, which this desk cannot check: hand back what you can.`;
 
-/** The task as the agent reads it: title, sender, prompt, The Definition of Done, attachments. */
+/**
+ * The Spot as the agent reads it: title, sender, prompt, The Definition of Done, attachments. What
+ * the sender wrote (the title, the prompt as the receiver left it, The Definition of Done) is given
+ * as written; Spot's own words around it call the thing a Spot (unit S33).
+ */
 function taskLines(
   task: Pick<Task, "title" | "done">,
   senderName: string,
@@ -58,8 +72,8 @@ function taskLines(
 ): string[] {
   const prompt = promptText.trim();
   const lines = [
-    `# Task: ${task.title}`,
-    `From ${senderName}, sent through Spot.`,
+    `# Spot: ${task.title}`,
+    fromLine(senderName),
     "",
     prompt === "" ? noPrompt : prompt,
     "",
@@ -97,7 +111,7 @@ export function buildRunPrompt(input: RunPromptInput): string {
     "If you cannot go on without the person, end with:",
     "SPOT: ask",
     "QUESTION: <what you need from them>",
-    "If the task cannot be done, end with:",
+    "If the Spot cannot be done, end with:",
     "SPOT: failed",
     "REASON: <why>",
   );
@@ -115,7 +129,7 @@ export type AskPromptInput = {
 };
 
 export const askLead =
-  "The person who received this task asks you about it. Answer them; change nothing.";
+  "The person who received this Spot asks you about it. Answer them; change nothing.";
 
 /**
  * The first message of "ask my agent" (design section 7): the task as it was sent, then the lead

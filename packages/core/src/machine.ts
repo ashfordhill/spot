@@ -123,18 +123,18 @@ const rules: Record<Exclude<Action, "send">, Rule> = {
 
 /** Each move as the screens say it, with the task in it (unit S25). */
 const moveWords: Record<Action, string> = {
-  send: "send this task",
-  revise: "change this task",
-  withdraw: "withdraw this task",
-  reject: "send this task back",
-  start: "run this task",
-  progress: "report on this task",
-  finish: "finish this task",
-  note: "write a note on this task",
-  pass: "pass this task on",
-  "done-by-hand": "finish this task by hand",
-  "sign-off": "sign this task off",
-  return: "send this task back for changes",
+  send: "send this Spot",
+  revise: "change this Spot",
+  withdraw: "withdraw this Spot",
+  reject: "send this Spot back",
+  start: "run this Spot",
+  progress: "report on this Spot",
+  finish: "finish this Spot",
+  note: "write a note on this Spot",
+  pass: "pass this Spot on",
+  "done-by-hand": "finish this Spot by hand",
+  "sign-off": "sign this Spot off",
+  return: "send this Spot back for changes",
 };
 
 /**
@@ -178,8 +178,8 @@ export class ForbiddenMove extends Error {
  * on the hub is for the hub to say: the machine knows no people.
  */
 export function passRefusal(task: Task, personId: string, to: string): string | null {
-  if (to === personId) return "A task is passed on to someone else, not to yourself.";
-  if (to === task.from) return "A task is not passed on to the person who sent it.";
+  if (to === personId) return "A Spot is passed on to someone else, not to yourself.";
+  if (to === task.from) return "A Spot is not passed on to the person who sent it.";
   return null;
 }
 
@@ -191,10 +191,10 @@ export const doneMissing = (task: Pick<Task, "done">): boolean => task.done.text
 
 /** Why a start or a pass is refused while The Definition of Done is empty. */
 export const DONE_MISSING =
-  "Write The Definition of Done first: a task is run or passed on only with one.";
+  "Write The Definition of Done first: a Spot is run or passed on only with one.";
 
 /** Why a task for someone else is refused without The Definition of Done. */
-export const DONE_REQUIRED = "The Definition of Done is required for a task sent to someone else.";
+export const DONE_REQUIRED = "The Definition of Done is required for a Spot sent to someone else.";
 
 /**
  * May `personId` make this move? `task` is null for `send`: anyone may send a new task, and a
@@ -299,7 +299,7 @@ export function apply<A extends Action>(
       break;
     case "reject": {
       const reason = (input as ActionInput["reject"]).reason.trim();
-      if (reason === "") throw new Error("A task is sent back with a reason.");
+      if (reason === "") throw new Error("A Spot is sent back with a reason.");
       next.status = "rejected";
       next.needs = null;
       next.events.push(event("rejected", reason));

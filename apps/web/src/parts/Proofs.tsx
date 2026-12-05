@@ -237,47 +237,123 @@ export function toggleProof(proofs: string[], kind: string, order: readonly stri
 
 type PickerProps = {
   kinds: string[];
-  /** The labels the task carries, for a kind it asks for that this desk does not have. */
+  /** The labels the Spot carries, for a kind it asks for that this desk does not have. */
   labels?: Record<string, string>;
   onChange: (kinds: string[]) => void;
 };
 
+/** Where Spot's own kinds come from, in the registry (`ArtifactKindInfo.from`). */
+const SPOT = "spot";
+
 /**
- * The picker of the new-task box and of a Definition of Done I write (unit S26): labelled
+ * One line of the picker (unit S33): Spot's own kinds; one extension's, under its icon and name; or
+ * the kinds a Spot asks for already that this desk does not have.
+ */
+export type PickLine = {
+  /** "spot", the extension's id, or "" for the kinds this desk does not have. */
+  from: string;
+  /** The extension whose kinds the line holds, for its head; null on Spot's line and the last. */
+  extension: { name: string; icon: string | null } | null;
+  chips: KindChip[];
+};
+
+/**
+ * The picker's lines (unit S33; the owner: "the core ones should be on their own line and
+ * additional types beneath that"): first Spot's own kinds alone, in the desk's order; then a line
+ * for each installed extension that brings kinds, in the order the menu lists the extensions (the
+ * order installed), each with its kinds in the desk's order; last, the kinds asked for already that
+ * this desk does not have. A line with nothing is left out, so a desk with no extension's kinds has
+ * the one line.
+ */
+export function pickLines(
+  desk: readonly ArtifactKindInfo[],
+  extensions: readonly ExtensionInfo[],
+  asked: readonly string[],
+  labels?: Record<string, string>,
+): PickLine[] {
+  const lines: PickLine[] = [];
+  const own = desk.filter((kind) => kind.from === SPOT);
+  if (own.length > 0) {
+    lines.push({ from: SPOT, extension: null, chips: own.map((kind) => chipOf(kind.id, desk)) });
+  }
+  // The extensions in the menu's order; a kind from one the list does not hold yet comes after.
+  const froms = [...extensions.map((one) => one.id), ...desk.map((kind) => kind.from)].filter(
+    (from, i, all) => from !== SPOT && all.indexOf(from) === i,
+  );
+  for (const from of froms) {
+    const theirs = desk.filter((kind) => kind.from === from);
+    if (theirs.length === 0) continue;
+    const extension = extensions.find((one) => one.id === from);
+    lines.push({
+      from,
+      extension: { name: extension?.name ?? from, icon: extension?.icon ?? null },
+      chips: theirs.map((kind) => chipOf(kind.id, desk)),
+    });
+  }
+  const missing = asked
+    .filter((kind) => !desk.some((one) => one.id === kind))
+    .map((kind) => chipOf(kind, desk, labels?.[kind]));
+  if (missing.length > 0) lines.push({ from: "", extension: null, chips: missing });
+  return lines;
+}
+
+/** An extension's icon and name at the start of its line, in the label's dim type. */
+function LineHead({ extension }: { extension: { name: string; icon: string | null } }) {
+  const style = extension.icon
+    ? ({ "--kind-icon": `url("${extension.icon}")` } as CSSProperties)
+    : undefined;
+  return (
+    <span className="artifacts-label pick-from">
+      {style ? (
+        <span className="i kind-icon" aria-hidden="true" style={style} />
+      ) : (
+        <I of={IconPuzzle} />
+      )}
+      <span>{extension.name}</span>
+    </span>
+  );
+}
+
+/**
+ * The picker of the box for a new Spot and of a Definition of Done I write (unit S26): labelled
  * "Requested artifact", each kind of this desk a chip that turns on and off (unit S27: the desk's
- * kinds alone). A kind asked for already that this desk does not have stays, dim, until it is
- * turned off.
+ * kinds alone), in lines (unit S33): Spot's own, then each extension's under its icon and name. A
+ * kind asked for already that this desk does not have stays, dim, on a last line of its own, until
+ * it is turned off. However the chips are laid out, the kinds are kept in the desk's order.
  */
 export function ArtifactPicker({ kinds, labels, onChange }: PickerProps) {
   const desk = useKinds();
+  const extensions = useDesk((state) => state.extensions);
   const order = desk.map((kind) => kind.id);
-  const chips = [
-    ...desk.map((kind) => chipOf(kind.id, desk)),
-    ...kinds
-      .filter((kind) => !order.includes(kind))
-      .map((kind) => chipOf(kind, desk, labels?.[kind])),
-  ];
+  const lines = pickLines(desk, extensions, kinds, labels);
   return (
     // biome-ignore lint/a11y/useSemanticElements: a group of toggles, labelled, not a form's fieldset.
     <div className="artifacts-pick" role="group" aria-label="Requested artifact">
       <span className="artifacts-label">Requested artifact</span>
-      <span className="proofs">
-        {chips.map((chip) => {
-          const on = kinds.includes(chip.id);
-          return (
-            <Chip
-              key={chip.id}
-              tone={on ? "sky" : null}
-              label={chip.label}
-              title={chip.known ? chip.label : `${chip.label}: ${UNKNOWN_KIND}`}
-              pressed={on}
-              onPress={() => onChange(toggleProof(kinds, chip.id, order))}
-            >
-              <ProofInside chip={chip} />
-            </Chip>
-          );
-        })}
-      </span>
+      {lines.map((line) => (
+        <span
+          key={line.from}
+          className={line.from === "" ? "proofs pick-line unknown-line" : "proofs pick-line"}
+          data-from={line.from}
+        >
+          {line.extension && <LineHead extension={line.extension} />}
+          {line.chips.map((chip) => {
+            const on = kinds.includes(chip.id);
+            return (
+              <Chip
+                key={chip.id}
+                tone={on ? "sky" : null}
+                label={chip.label}
+                title={chip.known ? chip.label : `${chip.label}: ${UNKNOWN_KIND}`}
+                pressed={on}
+                onPress={() => onChange(toggleProof(kinds, chip.id, order))}
+              >
+                <ProofInside chip={chip} />
+              </Chip>
+            );
+          })}
+        </span>
+      ))}
     </div>
   );
 }

@@ -156,14 +156,14 @@ describe("the task box of a task of my own (unit S19)", () => {
     expect(remove.title).toBe("Remove");
 
     fireEvent.click(remove);
-    expect(within(box).getByText("Remove this task?")).toBeTruthy();
+    expect(within(box).getByText("Remove this Spot?")).toBeTruthy();
     // Only the two bins: keep it, or remove it.
     expect(within(box).queryByRole("button", { name: "Run" })).toBeNull();
     expect(within(box).queryByRole("button", { name: "Pass it on" })).toBeNull();
     expect(within(box).queryByRole("button", { name: "Done by hand" })).toBeNull();
     // Keep it: as it was.
     fireEvent.click(button("Keep it"));
-    expect(within(box).queryByText("Remove this task?")).toBeNull();
+    expect(within(box).queryByText("Remove this Spot?")).toBeNull();
     expect(calls.some((call) => call.method === "POST")).toBe(false);
 
     fireEvent.click(button("Remove"));
@@ -423,6 +423,6 @@ describe("a task for myself in the new-task box (unit S19)", () => {
     const review = screen.getByRole("switch", { name: "Review before done" }) as HTMLButtonElement;
     expect(review.getAttribute("aria-checked")).toBe("false");
     expect(review.disabled).toBe(true);
-    expect(screen.getByText("Not for a task to yourself.")).toBeTruthy();
+    expect(screen.getByText("Not for a Spot to yourself.")).toBeTruthy();
   });
 });

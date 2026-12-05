@@ -73,7 +73,7 @@ function card({ person, tasks, costUsd }) {
   node.setAttribute("aria-label", person.name);
   const counts = el("div", "counts");
   counts.append(
-    chip("edit", String(tasks), `${tasks} ${tasks === 1 ? "task" : "tasks"} sent to me`),
+    chip("edit", String(tasks), `${tasks} ${tasks === 1 ? "Spot" : "Spots"} sent to me`),
     chip("coin", dollars(costUsd), `${dollars(costUsd)} for my runs`, "mint"),
   );
   const side = el("div", "side");

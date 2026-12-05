@@ -62,7 +62,7 @@ export const icons = {
   /** Artifacts (unit S31): two sheets, one over the other: the files handed back. */
   artifacts: fromFile(artifacts, "ArtifactsIcon"),
   /**
-   * The menu's head, "Send a task" (unit S30; drawn so since S32): the orange dot, a Spot, with a
+   * The menu's head, "Send a Spot" (unit S30; drawn so since S32): the orange dot, a Spot, with a
    * small plus at its upper right in the text's colour, its sparkle: a new one.
    */
   send: fromFile(spotNew, "SendIcon"),

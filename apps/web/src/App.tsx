@@ -16,7 +16,7 @@ import { TaskBox } from "./taskbox/TaskBox.tsx";
  * In and Out had before unit S31. The app opens on #/inbox, or on #/settings while the desk has not
  * joined a hub.
  *
- * "Send a task" at the head of the menu (unit S30; the dot with its sparkle and "Spot" since S32)
+ * "Send a Spot" at the head of the menu (unit S30; the dot with its sparkle and "Spot" since S32)
  * opens the new-task box over whatever screen is open; the screen stays as it is. While a run of
  * mine is running, the menu's Dashboard icon moves (unit S32).
  */

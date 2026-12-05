@@ -133,7 +133,7 @@ svg.i {
   color: var(--rail-text);
 }
 
-/* The menu's head (unit S32; "Send a task" since unit S30, the banner's place since S32): the
+/* The menu's head (unit S32; "Send a Spot" since unit S30, the banner's place since S32): the
    orange dot with its sparkle, then "Spot" in the type the banner had; a little space parts it from
    the items under it. A button, drawn as an item: under the mouse as the items are. Before joining
    it is there, and off. */
@@ -690,6 +690,33 @@ svg.i {
 }
 .artifacts-pick .proofs {
   margin-top: 4px;
+}
+/* The picker in lines (unit S33): Spot's own kinds alone on the first; under it a line for each
+   extension's kinds, its icon and name at the start in the label's dim type; last, dim, the kinds
+   asked for that this desk does not have. A line wraps inside itself. */
+.artifacts-pick .pick-line {
+  align-items: center;
+}
+.artifacts-pick .proofs.pick-line + .pick-line {
+  margin-top: 6px;
+}
+.pick-from {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-right: 2px;
+  white-space: nowrap;
+}
+.pick-from .i,
+.pick-from .kind-icon {
+  width: 14px;
+  height: 14px;
+}
+/* The last line's chips, kinds this desk does not have: dim and dashed, as their chips elsewhere. */
+.artifacts-pick .pick-line.unknown-line .chip {
+  color: var(--text-dim);
+  border-style: dashed;
+  border-color: var(--line);
 }
 /* An artifact nobody checked (an email, a kind with no check): said in dim words. */
 .not-checked {

@@ -109,7 +109,7 @@ test("Tally: installed from Available, its item under the line with its count; a
   const from = view.getByRole("article", { name: "Ash" });
   const sent = await fromAshToBob();
   expect(sent).toBeGreaterThanOrEqual(1);
-  const said = `${sent} ${sent === 1 ? "task" : "tasks"} sent to me`;
+  const said = `${sent} ${sent === 1 ? "Spot" : "Spots"} sent to me`;
   await expect(from.getByRole("img", { name: said })).toHaveText(String(sent));
   await expect(from.getByRole("img", { name: "$0.01 for my runs" })).toHaveText("$0.01");
   await expect(from.locator(".face svg g")).toHaveCount(1);
@@ -131,8 +131,8 @@ test("Tally: installed from Available, its item under the line with its count; a
 test("a new name and a new face: the other desk shows them without reloading", async () => {
   // Ash's compose box shows Bob's name and face.
   await go(ash, "Out");
-  await ash.getByRole("button", { name: "Send a task", exact: true }).click();
-  const box = ash.getByRole("dialog", { name: "Send a task" });
+  await ash.getByRole("button", { name: "Send a Spot", exact: true }).click();
+  const box = ash.getByRole("dialog", { name: "Send a Spot" });
   const before = await box.getByRole("radio", { name: "Bob" }).locator("svg").innerHTML();
 
   await rail(bob).getByRole("link", { name: "Settings" }).click();
@@ -152,13 +152,13 @@ test("a new name and a new face: the other desk shows them without reloading", a
   // Bob's name goes back, for the tests after this one.
   await you.getByLabel("Name").fill("Bob");
   await you.getByLabel("Name").press("Enter");
-  await ash.getByRole("button", { name: "Send a task", exact: true }).click();
+  await ash.getByRole("button", { name: "Send a Spot", exact: true }).click();
   await expect(
     ash
-      .getByRole("dialog", { name: "Send a task" })
+      .getByRole("dialog", { name: "Send a Spot" })
       .getByRole("radio", { name: "Bob", exact: true }),
   ).toBeVisible();
-  await ash.getByRole("dialog", { name: "Send a task" }).press("Escape");
+  await ash.getByRole("dialog", { name: "Send a Spot" }).press("Escape");
 });
 
 test("the permission chosen in Settings is on the chip of a task box opened after", async () => {

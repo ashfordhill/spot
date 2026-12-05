@@ -164,7 +164,7 @@ describe("Artifacts (unit S31)", () => {
     expect([...head.children].map((cell) => cell.textContent)).toEqual([
       "File",
       "Size",
-      "Task",
+      "Spot",
       "Made by",
       "When",
     ]);
@@ -185,7 +185,7 @@ describe("Artifacts (unit S31)", () => {
     show();
     await waitFor(() => expect(rows()).toHaveLength(4));
     const button = taskButton("Write the notes");
-    expect(button.getAttribute("title")).toBe("Open the task: Write the notes");
+    expect(button.getAttribute("title")).toBe("Open the Spot: Write the notes");
     fireEvent.click(button);
     await waitFor(() => expect(window.location.hash).toBe("#/run/r-7"));
     expect(screen.queryByRole("dialog")).toBeNull();

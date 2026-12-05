@@ -1,6 +1,8 @@
 # Running Spot
 
-Spot sends a task from one person to another person's coding agent. Each person runs a **desk**
+With Spot, one person sends a piece of work, **a Spot**, to another person's coding agent. The
+words a person reads call it a Spot; the code, the routes and what is stored keep `task` (unit
+S33). Each person runs a **desk**
 on their own machine (the screens, their agents, their extensions); a team runs one **hub**, the
 shared mailbox the desks talk through. This page is all a new person needs: try it, run a hub for
 a team, join it, choose an agent, install an extension. The reference after that says the rest.
@@ -37,7 +39,7 @@ Open both addresses (two windows side by side). Ctrl+C stops all three.
 the repository (Git leaves it out): `hub/` is the hub's home, `ash/` and `bob/` the desks'. Each
 start deletes those three folders (nothing else in `.spot-dev/`), starts everything again and
 fills it with examples (`tools/examples.mjs`), so there is something to look at without writing
-tasks first.
+Spots first.
 
 **The demo's people and what to try first** (unit S23). A small shop with three repositories
 (`shop-web`, `billing`, `feed-service`): Ash (you, the first desk; backend: billing and
@@ -55,10 +57,10 @@ trail); look at the files on Artifacts; in Bob's window, sign off "Add a health 
 feed-service". The files the examples speak of have names that say what they are
 (`runbook-api-keys.md`, `checkout-p95.csv`, `load-test-report.pdf`, `build.log`,
 `cart-estimate.png`), and the scripted agent writes each as its name says. Both desks fill every
-place a task can be; [the rules](rules.md) say why each is where it is.
+place a Spot can be; [the rules](rules.md) say why each is where it is.
 
 **The demo's extensions** (unit S27). Ash's desk has Tally and GitHub installed; Bob's has none.
-So a task asking for a pull request shows on Bob's desk with a dim chip and "Install GitHub"
+So a Spot asking for a pull request shows on Bob's desk with a dim chip and "Install GitHub"
 (below), and Ash's menu has Tally's item under a thin line.
 
 **The demo's history is made, not real.** The hub and the desks are started in seed mode
@@ -68,20 +70,20 @@ run made-up figures (worked time, tokens, cost), so the two days before the demo
 The examples run with the scripted agent in three small projects made in `.spot-dev/work/`
 (`shop-web`, `billing`, `feed-service`), saved as both desks' folders; nothing is sent outside this
 machine. Both desks have the scripted agent for that (`SPOT_SCRIPTED_AGENT=1`), but each desk's own
-agent stays Claude Code: a task you run (from In, or one you send) uses your real agent, in
+agent stays Claude Code: a Spot you run (from In, or one you send) uses your real agent, in
 a folder you choose. The examples' prompts read as written: how each run goes is given to the
 scripted agent as its model, not in the prompt.
 
 **The demo's scripted agent acts** (`SPOT_SCRIPTED_ACTING=1`, unit S18): a line every 350 ms made
-from the task and what you type, the same each time for the same task. It takes in what you say
+from the Spot and what you type, the same each time for the same Spot. It takes in what you say
 while it works, answers a question ending in "?" with the files it named, and lists in the ask
-panel what the task leaves unsaid. It calls no model, runs no command, sends nothing anywhere and
+panel what the Spot leaves unsaid. It calls no model, runs no command, sends nothing anywhere and
 changes nothing in the folder: its files are made up, all but one it hands back. To use it for a
-task of your own, choose "Demo agent" on the task box's agent chip (it comes last; unit S21).
+Spot of your own, choose "Demo agent" on the agent chip of its box (it comes last; unit S21).
 
 | Option | Default | What |
 | --- | --- | --- |
-| `--keep` | off | Keep the homes of the last run as they are and add nothing (people, tasks and settings are still there). |
+| `--keep` | off | Keep the homes of the last run as they are and add nothing (people, Spots and settings are still there). |
 | `--empty` | off | Start from fresh homes with no examples: to see the screens with nothing in them. Not with `--keep`. |
 | `--fake` | off | The scripted agent as each desk's agent (`SPOT_FAKE_AGENT=1`, and each desk's agent setting); the GitHub extension reads a pull request's state from a file (below). |
 | `--ports <hub>,<desk>,<desk>` | `4500,4510,4511` | The three ports. |
@@ -109,7 +111,7 @@ What is under the bar fills the window, at any size, and the part that scrolls r
 window's bottom edge: scrolled to its end, its last row is whole, with the page's usual space after
 it (unit S30).
 
-Each task is in one place (units S26, S31): In holds what others sent you and what you did with
+Each Spot is in one place (units S26, S31): In holds what others sent you and what you did with
 it when you did not work on it yourself, the Dashboard your own work, Out what you asked of others.
 The pages' addresses stay `#/inbox` and `#/sent`.
 
@@ -117,7 +119,7 @@ Every row and card shows its state's tile (one icon for each state; its name sho
 pointer rests on it), its title and no line of text under it (unit S31): what a line used to say,
 a chip says, or the tile, or the lane. Everything else is one press away.
 
-Since unit S32 every state is drawn on the orange dot, the task itself, on one plain tile (the
+Since unit S32 every state is drawn on the orange dot, the Spot itself, on one plain tile (the
 paper's colour, a thin line, no colour behind it): **New**, the dot coming into the tray;
 **Review**, the dot under a magnifying glass; **Sent back**, a round hook back with the dot at its
 tail; **Stopped** and **Failed**, one drawing, the big dot with an exclamation mark; **Awaiting**,
@@ -132,15 +134,15 @@ motion); **Done**, the big dot with a check; **Forwarded**, the hook going on. A
   - **New**, on the left: what waits for you, in groups, each under a small head with its icon,
     name and count, oldest first, and only when it holds something; with nothing, "Nothing new."
     Each row: the tile, the title, its chips under it, and at the right the person's face and
-    name ("via" and whom for a task passed to you) and the day and time in your own time ("Dec 3,
+    name ("via" and whom for a Spot passed to you) and the day and time in your own time ("Dec 3,
     2:05 PM").
-    - *Sent to you*: the tasks sent straight to you, from others or from yourself, with
+    - *Sent to you*: the Spots sent straight to you, from others or from yourself, with
       "Requested artifact:" and a chip for each kind it asks for. Pressing one opens it. A row can
-      be dragged onto a face to pass the task on (below).
-    - *Forwarded to you*: a task someone passed to you, the Forwarded tile; the same as above.
-    - *Sent back to you*: a task you sent that came back. Pressing it opens it to be revised and
+      be dragged onto a face to pass the Spot on (below).
+    - *Forwarded to you*: a Spot someone passed to you, the Forwarded tile; the same as above.
+    - *Sent back to you*: a Spot you sent that came back. Pressing it opens it to be revised and
       sent again, the reason at the top.
-    - *To review* (unit S22): work done on a task you sent with "Review before done", waiting for
+    - *To review* (unit S22): work done on a Spot you sent with "Review before done", waiting for
       you to sign it off: "Handed back:" and what came back. Pressing one opens the review box
       (below).
   - **Forwarded** and **Sent back**, on the right, one under the other, newest first: what came to
@@ -148,8 +150,8 @@ motion); **Done**, the big dot with a check; **Forwarded**, the hook going on. A
     it, a small arrow, you, the spot-forward mark, the one you passed it to (the whole way in words
     when the pointer rests on them); a sent-back row, the face of the one you sent it back to.
     Pressing one opens a small box that says what you did, when, to whom, and why; nothing can be
-    done in it. Your desk keeps these records itself (the hub no longer lets you read a task you
-    passed on); a record goes when its task comes back to you. Empty: "Nothing forwarded.",
+    done in it. Your desk keeps these records itself (the hub no longer lets you read a Spot you
+    passed on); a record goes when its Spot comes back to you. Empty: "Nothing forwarded.",
     "Nothing sent back."
 
   In the menu, In has a count: an orange chip at the right of its name, how many things New holds
@@ -165,33 +167,33 @@ motion); **Done**, the big dot with a check; **Forwarded**, the hook going on. A
   and a chip for each file it made, with its name: press one to open the file. With nothing in it
   the lane says "Nothing needs action." In Done, work waiting for its sender's sign-off has the
   chip "Under review" with the sender's face; signed off, the chip goes. A card opens the run; a
-  task you did by hand opens its small box. The menu's Dashboard has a count, drawn as In's: how
+  Spot you did by hand opens its small box. The menu's Dashboard has a count, drawn as In's: how
   many cards Needs action holds. While a run of yours is running, the orange in the Dashboard's
   icon goes round its four boxes, clockwise, a box a second (unit S32); with nothing running, or if
-  your system asks for less motion, it stays on the top-left box. A run whose task came back to
+  your system asks for less motion, it stays on the top-left box. A run whose Spot came back to
   your In, or was sent back, passed on or withdrawn, leaves the board.
 - **Out**: what you asked of others, three lanes: **Waiting** (its receiver has it and has not
   finished: the hourglass while they have not started, the Running tile named "In progress" once
   they have; nothing else of their work, no clock), **Forwarded** (its receiver passed it on: the
   three faces, you, a small arrow, the first receiver, the spot-forward mark, the one who has it
   now; the whole way in words when the pointer rests on them) and **Done**. Work that came for your
-  review and a task sent back to you are in In, not here; so is a task you passed on. On the bar,
+  review and a Spot sent back to you are in In, not here; so is a Spot you passed on. On the bar,
   after the title, the bin (below); the view switch is at the right.
 - **Artifacts** (unit S31), at the menu's foot above Settings: every file handed back as an
-  artifact in a task you can read, as its sender or as one who worked on it, newest first. A row:
-  the name with a small mark for its type ("MD", "CSV", "PDF"), its size, the task's title, who
+  artifact in a Spot you can read, as its sender or as one who worked on it, newest first. A row:
+  the name with a small mark for its type ("MD", "CSV", "PDF"), its size, the Spot's title, who
   made it ("Bob, with Claude Code"; the name alone for a file handed back by hand) and when.
-  Pressing the name opens the file in a new tab; pressing the task opens it as elsewhere (your run
-  of it, your record, or its box). No folders, search, sorting or deleting. Empty: "No files yet.
+  Pressing the name opens the file in a new tab; pressing the title opens the Spot as elsewhere
+  (your run of it, your record, or its box). No folders, search, sorting or deleting. Empty: "No files yet.
   A file handed back as an artifact shows here."
 - **Settings**: three columns on a wide window (You, Theme and Hub; Agent; Folders and
   Extensions), two on a middling one (You, Theme, Hub and Agent; Folders and Extensions), one on a
   narrow one.
 
-**Send a task** is the first thing in the menu, its head, on every screen (units S30, S32): there
+**Send a Spot** is the first thing in the menu, its head, on every screen (units S30, S32): there
 is no banner; the orange dot with its sparkle, then "Spot" in large type (the dot alone, its name
-"Send a task" when the pointer rests on it, where the menu shows icons alone). It opens the
-new-task box over the screen you are on; nothing in the menu lights or changes, and closing the
+"Send a Spot" when the pointer rests on it, where the menu shows icons alone). It opens the box
+for a new Spot over the screen you are on; nothing in the menu lights or changes, and closing the
 box leaves you where you were. Before you join a hub it is there but cannot be pressed.
 
 The Dashboard and Out each have a view switch on the bar, and each keeps its own choice:
@@ -200,40 +202,40 @@ the title, and at the right the clock, then the face, its name when the pointer 
 chips on a second line under the title; no badges, no cost, no agent's name: the run's screen and
 the receipt say them), **Thumbnails** (a square with the state and the face for each; the title
 and the name show when the pointer rests on it) and **List** (one list, a row each, the columns in
-line). An empty lane says "No tasks" (Needs action, "Nothing needs action.").
+line). An empty lane says "No Spots" (Needs action, "Nothing needs action.").
 
 A card shows a time only in the Dashboard's Running: a clock counting each second since the run
 started ("02:41", "1:02:41" from an hour on; the run's screen has the same clock in its head).
 No other card shows one (unit S31).
 
-**The bin** (unit S30). A task you sent and then withdrew ("Withdraw: moves it to the bin", in its
-box on Out or in the box of a task sent back to you) goes to the bin: in no lane and on no other
+**The bin** (unit S30). A Spot you sent and then withdrew ("Withdraw: moves it to the bin", in its
+box on Out or in the box of a Spot sent back to you) goes to the bin: in no lane and on no other
 screen. The bin is the button after Out's title, with a small quiet count while it holds anything
-("The bin: 2 withdrawn tasks" when the pointer rests on it). Pressing it opens "Withdrawn": each
-task's title, who it was sent to and when you withdrew it, newest first; empty, it says "Nothing
-withdrawn." Pressing a row opens the task to read. A withdrawn task cannot be put back, and the
+("The bin: 2 withdrawn Spots" when the pointer rests on it). Pressing it opens "Withdrawn": each
+Spot's title, who it was sent to and when you withdrew it, newest first; empty, it says "Nothing
+withdrawn." Pressing a row opens the Spot to read. A withdrawn Spot cannot be put back, and the
 bin is not emptied. The person it was sent to has no trace of it.
 
-**A task for yourself.** Press "Send a task" in the menu and choose "You", first among the faces;
+**A Spot for yourself.** Press "Send a Spot" in the menu and choose "You", first among the faces;
 for yourself The Definition of Done may be left empty, and "Review before done" stays off and dim
-("Not for a task to yourself."). Choosing "You" or anyone else moves nothing in the box. (Unit
-S30 took away the Inbox's quick line, "A task for myself", and pasting a message into it.) A task
+("Not for a Spot to yourself."). Choosing "You" or anyone else moves nothing in the box. (Unit
+S30 took away the Inbox's quick line and pasting a message into it.) A Spot
 of your own waits in your In, under "Sent to you", and is never on Out.
 Opened, its Definition of Done is yours to write: while it is empty it is marked, and ▶ and the
-forward arrow stay off, since a task is run or passed on only with one. There is no send back:
-the bin removes it, after asking once ("Remove this task?"). Passed on, it is an ordinary task
+forward arrow stay off, since a Spot is run or passed on only with one. There is no send back:
+the bin removes it, after asking once ("Remove this Spot?"). Passed on, it is an ordinary Spot
 from you.
 
-**Done by hand.** Some tasks you do yourself: a merge, a reply, a test by hand. In the box of any
-waiting task in your In, press the check beside ▶ ("Done by hand"): give a link to what you did
-(when the task asks for a kind given as a link, the field says what that kind wants, "The pull
+**Done by hand.** Some Spots you do yourself: a merge, a reply, a test by hand. In the box of any
+waiting Spot in your In, press the check beside ▶ ("Done by hand"): give a link to what you did
+(when the Spot asks for a kind given as a link, the field says what that kind wants, "The pull
 request's address"), or a line in "Sent to" for an email (who it went to, and `| <its subject>` if
 you like), or attach a file with the paperclip, and, if you like, a line of what you did, then
-press the arrow or Enter. The link, the line or the file is the task's artifact; exactly one is
-needed. Its kind is the first that it holds for (unit S27): first the kinds the task asks for in
+press the arrow or Enter. The link, the line or the file is the Spot's artifact; exactly one is
+needed. Its kind is the first that it holds for (unit S27): first the kinds the Spot asks for in
 that form that have not held yet, then your desk's own, Spot's first; so a pull request's address
-given on a task that asks for an open pull request is the pull request, and any other address is
-a Link. The task is done (or in review, when its sender asked to review it): on your Dashboard it
+given on a Spot that asks for an open pull request is the pull request, and any other address is
+a Link. The Spot is done (or in review, when its sender asked to review it): on your Dashboard it
 is in Done, "by hand", and pressing it shows what you did, when, and the artifact. Its sender sees
 it done on Out; its receipt says "Done by hand" where an agent's numbers would be.
 
@@ -245,15 +247,18 @@ and does not check it: wherever an artifact's state shows, it says "not checked"
 extension Spot ships, below) are "Pull request · open" and "Pull request · merged", with the GitHub
 mark, checked with `gh`. When The Definition of Done asks for kinds, each must hold; when it asks
 for none, any one will do. The agent is told so, and how to hand each back. The kinds show as
-chips, the same everywhere, after "Requested artifact:" where a task asks for them and "Handed
-back:" where they came back. The new-task box offers your own desk's kinds, Spot's first, then each
-extension's.
+chips, the same everywhere, after "Requested artifact:" where a Spot asks for them and "Handed
+back:" where they came back. The box for a new Spot offers your own desk's kinds under "Requested
+artifact", in lines (unit S33): Spot's own File, Link and Email alone on the first; under it a line
+for each extension you installed that brings kinds, in the order the menu lists the extensions,
+starting with the extension's icon and name (GitHub's: its two pull requests); last, dim, a kind
+the Spot asks for already that your desk does not have. Press a chip to turn it on or off.
 
-A task can ask for a kind your desk does not have. Its chip is dim, in the words the task carries,
+A Spot can ask for a kind your desk does not have. Its chip is dim, in the words the Spot carries,
 and says "From an extension this desk does not have" when the pointer rests on it; when the kind is
-of an extension Spot ships, the task box and the run's screen end the row with "Install <name>"
+of an extension Spot ships, its box and the run's screen end the row with "Install <name>"
 ("Install GitHub"): one press installs it, and the chip is drawn as the extension's own. Without
-it you can still read the task, run it and hand back other artifacts; that kind is "not checked"
+it you can still read the Spot, run it and hand back other artifacts; that kind is "not checked"
 and does not hold.
 
 A run whose agent says it is done while a kind asked for does not hold (or, with none asked for,
@@ -268,18 +273,18 @@ not hold (a pull request not merged yet) can still be accepted once another arti
 you gave is on the receipt, "Accepted by hand".
 
 **Your own look at what your agent made** (unit S31). When a run of yours ends and its agent
-handed back a file that holds, the task does not go on by itself: the run waits for you in the
+handed back a file that holds, the Spot does not go on by itself: the run waits for you in the
 Dashboard's Needs action, with the Review tile and a chip for each file (press one to open it).
-Not for a run that hands back only a link, an email or an extension's kind, and not for a task
+Not for a run that hands back only a link, an email or an extension's kind, and not for a Spot
 done by hand. Its screen says "Look at what the agent made" under the title, lists the files
 under the bar ("The agent made:", "Kept under Artifacts.") and has two buttons: **Accept** (the
-main one) lets the task go on as it would have at the run's end, done or into its sender's review;
+main one) lets the Spot go on as it would have at the run's end, done or into its sender's review;
 **Ask for changes** opens the field at the foot ("What should the agent change?"): what you write
 goes to the agent in the same session and the run is running again. The sender sees nothing of
 this: their card stays "In progress". The time it waits for you is not the agent's time on the
 receipt.
 
-**Review before done** (unit S22). When you send a task to someone else, the switch "Review before
+**Review before done** (unit S22). When you send a Spot to someone else, the switch "Review before
 done" at the foot of the box, the last thing above the buttons (unit S30; off at first; "You sign off before it counts as done.") makes
 the finished work come back to you before it counts. When their run ends with its artifacts (or
 they finish it by hand) it is under review: on their Dashboard in Done with the chip "Under review"
@@ -288,13 +293,13 @@ Definition of Done, the prompt, the summary with every artifact (each opens) and
 button. **Sign off** (the check) and it is done for you both. **Send back** (✕) asks "What should
 change?"; write it and press the send-back arrow. Their run then asks them "<your name> wants
 changes: <what you wrote>", the field already holding your words to send to the agent as they are
-or rewritten; the same session carries on and comes back to you in review. A task they did by
+or rewritten; the same session carries on and comes back to you in review. A Spot they did by
 hand comes back to their In, its box saying what you want changed. Nothing else can be done to
 work in review. The receipt counts it: "Returned".
 
 ### Following a run in the screens
 
-Pressing ▶ on a task in In runs it. The run is on the Dashboard, in Running with its clock
+Pressing ▶ on a Spot in In runs it. The run is on the Dashboard, in Running with its clock
 (when it needs you, was stopped or failed it is in Needs action instead, and the menu's Dashboard
 count counts it) and opens at `#/run/<id>`: the log as it is written, what was
 refused (✓ allows, ✕ refuses), the artifacts (a link, "Sent to", the paperclip, check again, Accept), the field to say something
@@ -310,9 +315,9 @@ the conversation to it and marks it with a thin outline that fades. Scrolled up 
 of its height from the end, the conversation shows a round down arrow at its foot, above the
 field: "Jump to the latest". While you read higher up, new lines do not pull the view down, and the
 arrow carries a small dot when something new came; at the end the arrow goes. Before running, the “Ask my agent”
-button in the task box asks your own agent about the task, in the folder chosen; "use" puts an
-answer under the prompt. In In, a task sent back opens to be revised and sent again; one to
-review, the review box. On Out, a task opens to look at it: the prompt as it was run, and once its run has ended the summary (for a failed
+button in the Spot's box asks your own agent about the Spot, in the folder chosen; "use" puts an
+answer under the prompt. In In, a Spot sent back opens to be revised and sent again; one to
+review, the review box. On Out, a Spot opens to look at it: the prompt as it was run, and once its run has ended the summary (for a failed
 run, the reason it failed) with the Receipt button beside its heading.
 
 **The receipt.** When a run ends, a **Receipt** button comes: on the run screen among the chips at
@@ -321,7 +326,7 @@ opens the receipt over the screen; its close button, Escape or a press on the sh
 people see the same one. On the left, the numbers: which agent and model did it, the time the agent
 worked (time spent waiting for you is not in it), the time from start to end, **Tokens** (unit
 S30: one number, what the agent read and wrote added up; resting the pointer on it says
-"Everything the agent read and wrote: <in> read, <out> written."), how many times the task was
+"Everything the agent read and wrote: <in> read, <out> written."), how many times the Spot was
 sent back, how many times its sender returned the work for changes ("Returned"), each artifact
 with a check or a cross (one nobody checked, an email, "not checked"), each file handed back
 (press it to open it), the cost and the outcome badge. A "-" is something the agent did not report
@@ -343,11 +348,11 @@ copies the whole receipt as JSON (the check shows it was copied); another tool c
 from `GET /api/tasks/<id>/receipt` on either desk (see [extensions.md](extensions.md)).
 
 **The outcome badge.** On receipts only (unit S31: rows and cards have none; their tile says it):
-**Done** (mint) only when the task was actually done; **Under review** (sky) on work waiting for
+**Done** (mint) only when the Spot was actually done; **Under review** (sky) on work waiting for
 its sender's sign-off; **Sent back** (pink) and **Forwarded to** with the person's face and name
 (sky), each with its spot icon. The receipt's day and time read "Dec 3, 2026, 2:05 PM".
 
-**Passing a task on.** A task in your In that someone else should do can be passed on instead
+**Passing a Spot on.** A Spot in your In that someone else should do can be passed on instead
 of run or sent back: it stays the sender's, only who has it changes. Drag its card with the mouse:
 right after "In", the bar says "pass to" and shows the faces of everyone who may get it (not
 you, not its sender), each named under it; drop the card on one (it lights as the card comes over
@@ -357,7 +362,7 @@ you"; yours is in your In's Forwarded list; if the hub says
 no, it comes back with the hub's words above the cards. Nothing is asked, and there is no undo: the person who got it
 can pass it back. A run you made of it before (one that failed, then was sent back and revised)
 stays yours: the next person does not see its receipt, your note or the files you handed back.
-Who passed a task on shows wherever it does: "via" and their faces in the box and on the row of
+Who passed a Spot on shows wherever it does: "via" and their faces in the box and on the row of
 New, and the way in three faces on your Forwarded list and on the sender's card in Out's
 Forwarded.
 
@@ -367,7 +372,7 @@ works for a minute, `[hold]` works until it is stopped. It hands back a pull req
 only when the prompt carries one, `[pr: https://github.com/acme/shop/pull/3]` (any other address it
 gives is `https://example.com/result`, which is no pull request's). On Ash's desk, which has GitHub,
 that pull request is open until `MERGED` is written to
-`.spot-dev/ash/extension-data/github/fake-pr-state`: a task asking for a merged one waits; write it
+`.spot-dev/ash/extension-data/github/fake-pr-state`: a Spot asking for a merged one waits; write it
 and press check again.
 
 ## Running a hub for a team
@@ -383,7 +388,7 @@ SPOT_HUB_HOST=0.0.0.0 SPOT_INVITE=<a code you choose> pnpm hub
 - `SPOT_INVITE`: the one invite code for the whole hub. Without it the hub makes one on its first
   start, keeps it in `hub.json` and prints it each time it starts. Give the code and the hub's
   address (`http://<its machine>:4500`) to your team; anyone with both can join.
-- `SPOT_HUB_HOME`: where it keeps people, tasks and files (`~/.spot-hub`).
+- `SPOT_HUB_HOME`: where it keeps people, Spots and files (`~/.spot-hub`).
 
 Only a hub on `127.0.0.1` has been tried. The hub speaks plain HTTP, and each desk's token goes
 with every request: a hub reached over a network needs TLS in front of it (a reverse proxy with a
@@ -415,7 +420,7 @@ Once joined, Settings has six wells:
 ## Choosing an agent
 
 In Settings, the Agent well has a tile for each agent the desk knows: Claude Code and Codex (dull,
-with the reason, when not installed), and any an extension adds. Press one to run tasks with it.
+with the reason, when not installed), and any an extension adds. Press one to run Spots with it.
 Under the tiles:
 
 - **Model**: "default" (the agent's own) or one of its models.
@@ -423,21 +428,21 @@ Under the tiles:
   without you. With Claude Code, what goes further waits for you to allow or refuse it in the run;
   what each means for each agent is in "What the three permissions mean" below.
 
-These are what a task box starts with when you open a task; its chips change them for that run.
-The Folders well keeps the folders you run tasks in: `+` opens the folder picker, ✕ forgets one.
-Choosing a folder in a task box saves it here too.
+These are what the box of a Spot starts with when you open one; its chips change them for that run.
+The Folders well keeps the folders you run Spots in: `+` opens the folder picker, ✕ forgets one.
+Choosing a folder in a Spot's box saves it here too.
 
 ## Extensions
 
 An extension (unit S27; a "plugin" before) adds to Spot: a page with its own item in the menu,
-kinds of artifact a task can ask for, agents. It is trusted code that runs with your rights: it can
+kinds of artifact a Spot can ask for, agents. It is trusted code that runs with your rights: it can
 use your agents, read and write your files and start programs. Install only one you would run
 yourself.
 
 Spot ships two, in the repository's `extensions/` folder, and a new desk has neither installed:
 
-- **Tally**: a page that shows, for each person, how many tasks they sent you and what your runs
-  for them cost; its item's count is every task sent to you.
+- **Tally**: a page that shows, for each person, how many Spots they sent you and what your runs
+  for them cost; its item's count is every Spot sent to you.
 - **GitHub**: the artifacts "Pull request · open" and "Pull request · merged", checked with the
   GitHub CLI (`gh pr view`, signed in as you); no page yet.
 
@@ -457,8 +462,8 @@ In Settings, the Extensions well:
 
 In the menu, under Spot's own items and a thin line, each extension that is on and has a page has
 its item. Its count, if it has one (Tally's), is in quiet colours: it never beats and never changes
-In's count or its dot. A task that asks for a kind of an extension Spot ships that you have
-not installed offers "Install <name>" where it shows (above).
+In's count or its dot. A Spot that asks for a kind from one of the extensions Spot ships, and you
+have not installed it, offers "Install <name>" where it shows (above).
 
 A desk whose home is from before (it has `plugins/`) carries it over once, when it starts:
 `plugins/` and `plugin-data/` become `extensions/` and `extension-data/`, and the settings' list of
@@ -470,7 +475,7 @@ How to write one, and the whole desk API it uses, is in [extensions.md](extensio
 
 ## The hub
 
-The hub is the team's shared mailbox: people, tasks and files. A team runs one.
+The hub is the team's shared mailbox: people, Spots and files. A team runs one.
 
 ```sh
 pnpm hub
@@ -488,7 +493,7 @@ Everyone who joins needs the invite code. Stop the hub with Ctrl+C.
 
 | Variable | Default | What |
 | --- | --- | --- |
-| `SPOT_HUB_HOME` | `~/.spot-hub` | The hub's folder: `hub.db` (people, tasks, files), `files/` (the bytes), `hub.json` (the invite). |
+| `SPOT_HUB_HOME` | `~/.spot-hub` | The hub's folder: `hub.db` (people, Spots, files), `files/` (the bytes), `hub.json` (the invite). |
 | `SPOT_HUB_PORT` | `4500` | The port. |
 | `SPOT_HUB_HOST` | `127.0.0.1` | The address to listen on. Use `0.0.0.0` to let other machines reach it. |
 | `SPOT_INVITE` | made on first start | The invite code. When it is not set, the hub makes one on first start and keeps it in `hub.json`. |
@@ -564,7 +569,7 @@ with Ctrl+C.
 | `SPOT_SCRIPTED_AGENT` | unset | `1` adds the scripted agent (below), and changes nothing else. |
 | `SPOT_FAKE_AGENT` | unset | `1` adds the scripted agent, and the GitHub extension reads a pull request's state from `<SPOT_HOME>/extension-data/github/fake-pr-state` instead of asking `gh` (below). |
 | `SPOT_FAKE_DELAY` | `30` (`350` acting) | The scripted agent's time between steps, in ms. |
-| `SPOT_SCRIPTED_ACTING` | unset | `1`: the scripted agent acts (its lines made from the task, 350 ms apart; unit S18). The demo sets it. |
+| `SPOT_SCRIPTED_ACTING` | unset | `1`: the scripted agent acts (its lines made from the Spot, 350 ms apart; unit S18). The demo sets it. |
 | `SPOT_SEED` | unset | `1`: seed mode (unit S23), for the demo's examples alone: a request's `x-spot-at` header is the time of what it does (passed on to the hub), and a run of the scripted agent may be started with pretend figures. Only `pnpm demo` sets it. |
 
 To try a desk without touching `~/.spot`, give it a folder of its own. Two desks on one machine
@@ -583,7 +588,7 @@ started again when its code changes and the screens as you edit them. Open
 
 While the hub cannot be reached, the desk keeps what it knows, `GET /api/state` says
 `"connected": false`, and anything that needs the hub answers 502. It tries again every 3 s and,
-once it is back, loads people and tasks again.
+once it is back, loads people and Spots again.
 
 ### Joining a hub with curl
 
@@ -598,7 +603,7 @@ curl -s -X POST $DESK/api/join -H 'content-type: application/json' \
 curl -s $DESK/api/state
 ```
 
-Before joining, `me` is null and the routes for me, tasks and files answer
+Before joining, `me` is null and the routes for me, Spots and files answer
 409 `{ "error": "not joined" }`.
 
 ### Using a desk by hand
@@ -684,9 +689,9 @@ curl -s "$ASH/api/folders?under=/home/you/code"
 
 ## Agents and runs
 
-When a task is run, the desk starts the receiver's own coding agent in the folder they chose, on
+When a Spot is run, the desk starts the receiver's own coding agent in the folder they chose, on
 their machine, signed in as they are. Spot holds no model keys. The run's first message is the
-task (title, prompt, The Definition of Done, attachment paths) and how to report back; each later
+Spot (title, prompt, The Definition of Done, attachment paths) and how to report back; each later
 turn carries the agent's session on.
 
 ### Which agents work
@@ -706,10 +711,10 @@ to: Claude Code's `opus`, `sonnet`, `haiku`, `fable`; Codex's are read from its 
 | Permission | Claude Code | Codex |
 | --- | --- | --- |
 | ask (lock) | `--permission-mode manual`: it may read and run commands Claude Code counts as read-only (such as `git status`); anything else is refused at once and the run waits (`needs-permission`) for you to allow or refuse it. Allowing adds the tool to `--allowedTools` for the rest of the run. | `--sandbox read-only`: it may read and run commands that change nothing. Codex has no refusals to settle: what the sandbox stops fails inside the turn. |
-| edits (pencil) | `--permission-mode acceptEdits`: file edits are allowed; commands it does not count as safe are refused and wait for you, as above. (Tried: below.) | `--sandbox workspace-write`: it may change files in the folder and the task's `in/` and `out/`. |
+| edits (pencil) | `--permission-mode acceptEdits`: file edits are allowed; commands it does not count as safe are refused and wait for you, as above. (Tried: below.) | `--sandbox workspace-write`: it may change files in the folder and the Spot's `in/` and `out/`. |
 | full (bolt) | `--permission-mode bypassPermissions`: anything, without asking. | `--sandbox danger-full-access`: anything. |
 
-Asking your agent about a task uses a fourth, "read": Claude Code's plan mode, Codex's read-only
+Asking your agent about a Spot uses a fourth, "read": Claude Code's plan mode, Codex's read-only
 sandbox. It changes nothing.
 
 Claude Code is started with `--permission-prompts none`, so nothing it would ask about waits on
@@ -738,7 +743,7 @@ says it is done is checked against The Definition of Done, and whatever it hands
 kinds asked for counts too: with none asked for, any one artifact that holds is enough.
 
 - A file handed back is uploaded to the hub for the sender, but only from inside the run's folder
-  or the task's `out/`: a `FILE:` line naming anything else is noted in the log and left alone.
+  or the Spot's `out/`: a `FILE:` line naming anything else is noted in the log and left alone.
 - A link must be an `http://` or `https://` address.
 - An email is one line of text, `<who it went to> | <its subject>` (the subject may be left out),
   1 to 500 characters. Spot sends no mail and checks none: it holds when given, "not checked".
@@ -754,11 +759,11 @@ artifact"); the desk checks again every two minutes, as soon as the hub is back 
 or when you press check again; or you give a link, a file or a line of text and press Accept
 (`POST /api/runs/<id>/done` with `{ "link" }`, `{ "fileId" }` or `{ "text" }`, one at most), of the
 kind found as for done by hand. The hub refuses a run finished as done with no artifact that holds
-(422). Tasks and runs kept before unit S27 read `pr-open` and `pr-merged` as GitHub's kinds.
+(422). Spots and runs kept before unit S27 read `pr-open` and `pr-merged` as GitHub's kinds.
 
 A run whose agent is done with a file that holds waits for its maker's own look (`needs-look`,
-unit S31; the task stays `running` at the hub, with `needs: "look"`): `POST /api/runs/<id>/done`
-with `{}` accepts it, and the task is done or goes to review; saying something to it (`POST
+unit S31; the Spot stays `running` at the hub, with `needs: "look"`): `POST /api/runs/<id>/done`
+with `{}` accepts it, and the Spot is done or goes to review; saying something to it (`POST
 /api/runs/<id>/say`) lets go of what it handed back and the same session runs again. A file
 handed back keeps its size, who made it and when (`size`, `by`, `at` on the artifact), which the
 Artifacts screen shows (`GET /api/artifacts`). The run prompt says that a file handed back is kept
@@ -769,7 +774,7 @@ under Artifacts.
 Claude Code reports the cost of its session in dollars, and the run, the hub and the sender see
 it. Codex reports no cost: the run's cost is left empty.
 
-The desk counts the rest itself, the same for every agent (`Run.usage`, and the task's result for
+The desk counts the rest itself, the same for every agent (`Run.usage`, and the Spot's result for
 the sender): the turns it handed the agent, and the time the agent worked, from handing it a turn
 until the turn ended or the run was stopped, added up (waiting for you is not counted). The tokens
 are the agent's own totals for the run: Claude Code's from the `modelUsage` of its `result` lines
@@ -792,7 +797,7 @@ most, and a run 500 inputs at most (the receipt then says the rest were not kept
 
 `SPOT_SCRIPTED_AGENT=1 pnpm desk` adds `fake`, shown as "Demo agent" (last in every list of
 agents), which runs no model: it follows marks in the
-prompt and otherwise does the task, handing back the artifacts The Definition of Done asks for
+prompt and otherwise does the Spot, handing back the artifacts The Definition of Done asks for
 (with none asked for, a link; its acted way hands back a notes file instead), with
 The Definition of Done's text as its summary. Each turn costs $0.01 and 1200 tokens in, 300 out. A mark decides how the run's first turn ends; put it at
 the end of the prompt, on a line of its own, or give it as the model (`"model": "hold"` in the
@@ -810,16 +815,16 @@ model, part them with commas (`"model": "ask,fail,deny"`). Turns past the marks 
 | `[silent]` | ends with no report (needs input) |
 | `[slow]` | says "Working…" for a while (200 steps of ten times the delay), then is done |
 | `[noproof]` | says it is done but hands back no artifact (waiting for an artifact) |
-| `[hold]` | says its two lines ("Looking at the task.", "Read README.md"), then never ends until the run is stopped; it says "Heard: …" for what it is told |
+| `[hold]` | says its two lines ("Looking at the Spot.", "Read README.md"), then never ends until the run is stopped; it says "Heard: …" for what it is told |
 
 A mark may give its words (unit S23; the demo's examples give their texts word for word this
 way): `[ask: the question]`, `[deny: Tool input]` (the tool refused), `[fail: why]`; and for the
 turn that is done, `[summary: what it did]`, `[file: the name of the file it hands back]`,
 `[link: the address it gives]`, `[email: who it went to | its subject]` (unit S26; without it, a
-task that asks for an email gets one to its sender about its title), and for an extension's kind
+Spot that asks for an email gets one to its sender about its title), and for an extension's kind
 its report line's word in small letters (unit S27): `[pr: https://github.com/acme/shop/pull/3]`.
 An address it must give with no mark for it is `https://example.com/result`, which is no pull
-request's: a task asking for a pull request needs the `[pr: …]` mark. As the model, write them as
+request's: a Spot asking for a pull request needs the `[pr: …]` mark. As the model, write them as
 in a prompt:
 `"model": "[ask: Rename them there too?] [file: notes.md]"`. Its model is `demo-1`.
 
@@ -827,7 +832,7 @@ in a prompt:
 for the tests.
 
 **Its acted way** (unit S18), with `SPOT_SCRIPTED_ACTING=1` (the demo sets it for both desks; the
-tests do not): the same marks end the first turn, but the lines are made from the task and a seed
+tests do not): the same marks end the first turn, but the lines are made from the Spot and a seed
 from its title, 350 ms apart (`SPOT_FAKE_DELAY` still wins). A first turn restates the job, looks
 around (`Read README.md`, `Grep "<word>"`, `Read src/<name>.ts`, with what each gave back under
 it; a title about documents works on `docs/<name>.md`, one about the database on
@@ -839,7 +844,7 @@ answers what began it ("Using …" after an answer, "Noted: …" and the change 
 refused tool run after an allow, something else after a refusal) and is done. A message said
 while it works is carried out once it has said what it will change; one ending in "?" is answered
 at once with where it is, the files it named and what is left. `[hold]` adds a work line every
-20 s, up to 150, and takes in what it is told. Asked about a task (the ask panel), it answers the
+20 s, up to 150, and takes in what it is told. Asked about a Spot (the ask panel), it answers the
 kind of question, then lists "Before running I would check:" what is missing (no prompt, no
 folder or file named, an artifact the prompt does not mention, a Definition of Done with nothing to
 check it by, "fast" or "clean" with no measure), or "Nothing is missing that I can see."
@@ -850,7 +855,7 @@ request's state from `<SPOT_HOME>/extension-data/github/fake-pr-state` (`OPEN` w
 write `MERGED` there to merge it. Otherwise (`SPOT_SCRIPTED_AGENT=1` too) it asks
 `gh pr view <address> --json state` for GitHub addresses.
 
-### Running a task by hand
+### Running a Spot by hand
 
 ```sh
 DESK=http://127.0.0.1:4510
@@ -870,7 +875,7 @@ curl -s $DESK/api/tasks/<task id>/ask           # the question and the answer
 
 ### What was tried (2026-12-02)
 
-With a hub and one desk on this machine, tasks sent to oneself, a new git repository under /tmp,
+With a hub and one desk on this machine, Spots sent to oneself, a new git repository under /tmp,
 the model `haiku`:
 
 1. Claude Code, permission full, "Create hello.txt containing the word spot.": done in 4 s,
@@ -883,10 +888,10 @@ the model `haiku`:
    During the 15 s sleep it was told "Also tell me how many lines README.md has.": it took the
    message in during the same turn and answered both. The cost after resuming was the session's
    total ($0.0050), not the last turn's.
-4. Asking Claude Code about a task (plan mode): it read the repository, answered, and changed
+4. Asking Claude Code about a Spot (plan mode): it read the repository, answered, and changed
    nothing. Plan mode answered with `claude-sonnet-5-5` although `haiku` was asked for, so that
    ask cost $0.066.
-5. Codex, permission full, the task of 1, with its default model: done in 13 s, the file there,
+5. Codex, permission full, the Spot of 1, with its default model: done in 13 s, the file there,
    no cost given.
 
 On 2026-12-03, with `pnpm demo` (Ash and Bob), a new git repository under /tmp and `haiku`: Bob

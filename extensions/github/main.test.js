@@ -122,7 +122,7 @@ describe("its two kinds", () => {
         ask: "link",
         hint: "The pull request's address",
         report:
-          "This task asks for an open pull request: once it is open, give its address on a line PR: <the pull request's address>.",
+          "This Spot asks for an open pull request: once it is open, give its address on a line PR: <the pull request's address>.",
         line: "PR",
       },
       {
@@ -132,7 +132,7 @@ describe("its two kinds", () => {
         ask: "link",
         hint: "The pull request's address",
         report:
-          "This task asks for a merged pull request: once it is merged, give its address on a line PR: <the pull request's address>.",
+          "This Spot asks for a merged pull request: once it is merged, give its address on a line PR: <the pull request's address>.",
         line: "PR",
       },
     ]);

@@ -669,7 +669,7 @@ describe("the example, extensions/tally", () => {
       name: "Tally",
       version: "0.1.0",
       description:
-        "A card for each person: how many tasks they sent you and what your runs for them cost.",
+        "A card for each person: how many Spots they sent you and what your runs for them cost.",
       path: TALLY,
       shipped: true,
       installed: true,
@@ -703,7 +703,7 @@ describe("the example, extensions/tally", () => {
         ["Bob", 1, 0.01],
       ]);
     });
-    // Its count (unit S27): the tasks sent to me, the one taken back left out.
+    // Its count (unit S27): the Spots sent to me, the one taken back left out.
     await eventually(async () => expect((await byId(ash, "tally")).badge).toBe(1));
     // In's count and the Dashboard's are the desk's own (unit S31): an extension's count is not
     // one of its signals.

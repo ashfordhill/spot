@@ -226,7 +226,7 @@ describe("the agent's report and the run prompt know no kind", () => {
         { label: "Email", report: "Say who it went to with EMAIL: <who>." },
         { label: "Pull request · merged", report: null },
       ],
-      always: "Whatever the task, hand something back.",
+      always: "Whatever the Spot, hand something back.",
     });
     const lines = prompt.split("\n");
     expect(lines).toContain("- Artifact asked for: Email");
@@ -236,9 +236,9 @@ describe("the agent's report and the run prompt know no kind", () => {
     );
     expect(lines).toContain("Say who it went to with EMAIL: <who>.");
     expect(lines).toContain(
-      "This task also asks for Pull request · merged, which this desk cannot check: hand back what you can.",
+      "This Spot also asks for Pull request · merged, which this desk cannot check: hand back what you can.",
     );
-    expect(lines.indexOf("Whatever the task, hand something back.")).toBe(
+    expect(lines.indexOf("Whatever the Spot, hand something back.")).toBe(
       lines.indexOf("If you cannot go on without the person, end with:") - 1,
     );
   });

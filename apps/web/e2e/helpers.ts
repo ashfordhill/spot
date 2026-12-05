@@ -62,11 +62,11 @@ export type Draft = {
   review?: boolean;
 };
 
-/** On Out, writes a task in the new-task box from the menu's "Send a task" (unit S30), and sends it. */
+/** On Out, writes a task in the new-task box from the menu's "Send a Spot" (unit S30), and sends it. */
 export async function compose(page: Page, draft: Draft) {
   await go(page, "Out");
-  await page.getByRole("navigation").getByRole("button", { name: "Send a task" }).click();
-  const box = page.getByRole("dialog", { name: "Send a task" });
+  await page.getByRole("navigation").getByRole("button", { name: "Send a Spot" }).click();
+  const box = page.getByRole("dialog", { name: "Send a Spot" });
   const send = box.getByRole("button", { name: "Send" });
   await expect(send).toBeDisabled();
 

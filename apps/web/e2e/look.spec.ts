@@ -144,7 +144,7 @@ test("a file my agent made waits for my look; I open it, ask for changes, accept
     await expect(files.locator(".maker .name")).toHaveText("Ash, with Demo agent");
     await expect(files.locator(".ext")).toHaveText("CSV");
     const task = files.getByRole("button", { name: title, exact: true });
-    await expect(task).toHaveAttribute("title", `Open the task: ${title}`);
+    await expect(task).toHaveAttribute("title", `Open the Spot: ${title}`);
   }
 
   // Bob signs it off from his In's "To review"; Ash's chip goes.

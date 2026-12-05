@@ -593,11 +593,11 @@ describe("pass", () => {
     const res = await pass(lady, key.person.id);
     expect(res.statusCode).toBe(409);
     expect(res.json()).toEqual({
-      error: "You cannot pass this task on now: it has been sent back.",
+      error: "You cannot pass this Spot on now: it has been sent back.",
     });
     const send = await call(lady, "POST", `${url}/reject`, { reason: "Again." });
     expect(send.json()).toEqual({
-      error: "You cannot send this task back now: it has been sent back.",
+      error: "You cannot send this Spot back now: it has been sent back.",
     });
   });
 

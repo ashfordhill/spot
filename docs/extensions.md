@@ -1,12 +1,18 @@
 # Extensions
 
 An extension adds to Spot: a page with its own item in the menu, a count on that item, kinds of
-artifact a task can ask for and the desk checks, routes, agents, and code that follows what
+artifact a Spot can ask for and the desk checks, routes, agents, and code that follows what
 happens on the desk. Spot's own File, Link and Email are added the same way, and Spot ships two
 extensions in this repository, Tally and GitHub, that use nothing else. This page is all you need
 to write one: what an extension is, how it is installed, the manifest, then each thing it can add
 with real code from Tally, GitHub or Spot's own kinds, the module its page uses, and last the desk
 API it calls.
+
+**A Spot, and a `task`.** On Spot's screens, what one person sends another is called a Spot. In
+this API it is a `task`: the type `Task`, the routes `/api/tasks`, the field `taskId`, the event
+`task` (unit S33; renaming them would break every extension and what every desk keeps). This page
+says "Spot" for the thing, and `task`, as code, for a field or a route. An extension's name,
+description and page are words a person reads: they say Spot too.
 
 **An extension is trusted code.** It runs with your own rights, like an editor's extension: it can
 use the whole desk API and your agents, read and write your files, and start programs. There is no
@@ -56,7 +62,7 @@ An extension is a folder with a `spot-extension.json`. Tally's:
   "id": "tally",
   "name": "Tally",
   "version": "0.1.0",
-  "description": "A card for each person: how many tasks they sent you and what your runs for them cost.",
+  "description": "A card for each person: how many Spots they sent you and what your runs for them cost.",
   "icon": "icon.svg",
   "view": "view/index.html",
   "main": "main.js"
@@ -133,7 +139,7 @@ needs go under `[data-theme="dark"]` or `[data-theme="light"]`, as Tally's do.
 
 `spot.badge(count)` puts a count on the extension's item, in quiet colours; 0 takes it away. It
 never beats, and never changes In's count, its dot or the Dashboard's count: those are Spot's own. Tally counts
-again whenever a task, a run or a person changes, and its count is every task sent to me:
+again whenever a Spot, a run or a person changes, and its count is every Spot sent to me:
 
 <!-- from extensions/tally/main.js -->
 ```js
@@ -150,7 +156,7 @@ change.
 
 ### A kind of artifact, with a check
 
-A task asks for artifacts: the things that show the work was done. Every kind, Spot's own File, Link
+A Spot asks for artifacts: the things that show the work was done. Every kind, Spot's own File, Link
 and Email too, is added to one registry with `spot.artifacts.register(kind)`. The rest of Spot
 reads that registry and knows no kind by name. GitHub adds an open and a merged pull request; the
 merged one:
@@ -164,7 +170,7 @@ merged one:
       ask: "link",
       hint: "The pull request's address",
       report:
-        "This task asks for a merged pull request: once it is merged, give its address on a line PR: <the pull request's address>.",
+        "This Spot asks for a merged pull request: once it is merged, give its address on a line PR: <the pull request's address>.",
       line: "PR",
       check: async ({ value }) => mergedCheck(await state(value)),
     },
@@ -189,7 +195,7 @@ A kind is:
 | Field | What |
 | --- | --- |
 | `id` | Lowercase letters, digits and dashes. Its whole id is `<extension id>:<id>` (`github:pr-merged`); Spot's own have no prefix. Registering the same whole id twice throws. |
-| `label` | The chip's words, 1 to 80 characters. A task carries the label of each kind it asks for, so a desk that does not have the kind can still say it. |
+| `label` | The chip's words, 1 to 80 characters. A Spot carries the label of each kind it asks for, so a desk that does not have the kind can still say it. |
 | `icon` | Optional: an SVG of the extension, drawn in the chip in the text's colour. |
 | `ask` | What is handed back: `"link"` (an http or https address), `"file"` (a file, uploaded to the hub) or `"text"` (one line, at most 500 characters). |
 | `hint` | The words in the field where a person gives it by hand. |
@@ -199,31 +205,33 @@ A kind is:
 
 How it is used:
 
-- The new-task box offers the kinds of the sender's own desk, Spot's first, then each extension's,
-  in the order registered. `GET /api/artifact-kinds` lists them: `{ id, label, icon, ask, hint,
-  from }`, `from` being the extension's id or `"spot"`.
-- When a task asks for the kind, its run prompt has the `report` sentence, and the agent's report
+- The box for a new Spot offers the kinds of the sender's own desk in lines (unit S33): Spot's own
+  alone on the first, then a line for each extension that brings kinds, in the order the menu lists
+  the extensions, headed by the extension's icon and name. `GET /api/artifact-kinds` lists them, in
+  the order registered: `{ id, label, icon, ask, hint, from }`, `from` being the extension's id or
+  `"spot"`; a screen of its own groups them by `from` the same way.
+- When a Spot asks for the kind, its run prompt has the `report` sentence, and the agent's report
   ends with a line `<line>: <value>` (`PR: https://github.com/acme/shop/pull/3`). A person gives
-  one by hand in the field `ask` names, with `hint` as its words, when doing a task by hand or
+  one by hand in the field `ask` names, with `hint` as its words, when doing a Spot by hand or
   accepting a run. A line of a kind not asked for counts too, when it holds.
 - The desk checks it then, and again on "Check again" and every two minutes while the run waits
   for an artifact. First the form `ask` names (an address, one line, a file at the hub); then
   `check(given, context)`, where `given` is `{ value, name?, path? }` (the address, the line, or a
   file's id at the hub with its `name` and, from a run, its `path` on this machine) and `context`
-  is `{ task, folder }` (the task, and the run's folder; null by hand). It has 10 s.
+  is `{ task, folder }` (the Spot, and the run's folder; null by hand). It has 10 s.
 - It holds when the check says `holds: true`. Its `note` is kept with it (the run screen shows
   it on the artifact's row).
-- A run is done when each kind the task asks for holds (any one artifact, when it asks for none);
+- A run is done when each kind the Spot asks for holds (any one artifact, when it asks for none);
   until then it waits for an artifact (`needs-proof`).
 - A check that throws or takes more than 10 s does not hold: the artifact is "not checked", with a
   note saying why.
-- The hub knows no kind. It keeps what the desk found, and refuses to make a task done (or put
+- The hub knows no kind. It keeps what the desk found, and refuses to make a Spot done (or put
   it in review) unless at least one artifact holds.
-- A desk that does not have a kind a task asks for draws its chip dim, in the label the task
+- A desk that does not have a kind a Spot asks for draws its chip dim, in the label the Spot
   carries, titled "From an extension this desk does not have". When the prefix is an extension
-  Spot ships, the task box and the run screen end the row with "Install <name>": one press
+  Spot ships, its box and the run screen end the row with "Install <name>": one press
   installs it, and the chip is drawn as the extension's own. Without it, the person can still read
-  and run the task and hand back other artifacts; a kind no one on the desk can check is "not
+  and run the Spot and hand back other artifacts; a kind no one on the desk can check is "not
   checked" and does not hold.
 
 ### A kind of artifact, without a check
@@ -240,7 +248,7 @@ checked" for it. Spot's own Email, registered the same way an extension's kind i
     ask: "text",
     hint: "Sent to",
     report:
-      "This task asks for an email: once it is sent, say so with EMAIL: <who it went to> | <its subject> (the subject may be left out).",
+      "This Spot asks for an email: once it is sent, say so with EMAIL: <who it went to> | <its subject> (the subject may be left out).",
     // No check: Spot sends no mail and reads none. The statement that it was sent is the artifact,
     // and every screen says "not checked" for it.
   });
@@ -297,7 +305,7 @@ spot.on("tally:totals", draw);
 ### An agent
 
 `spot.agents.register(adapter)` adds an agent. It shows in `GET /api/agents` and in Settings, and
-runs tasks like any other; one with the id of another takes its place until the extension is
+runs Spots like any other; one with the id of another takes its place until the extension is
 switched off. An adapter is `{ id, name, check(), models(), start(options) }` (the types are in
 `apps/desk/src/agents/types.ts`): `start` gives a session, `{ events, send(text), stop() }`, whose
 `events` are `session`, `text`, `tool`, `out` and, at the end of each turn, `turn-end` with the
@@ -389,18 +397,18 @@ The desk answers on `http://127.0.0.1:<SPOT_PORT>` (4510 by default), and only t
 noted; an empty body counts as none. Errors are `{ "error": string }`:
 
 - 400: the body, query or path is not right (the message says what).
-- 403: the hub refused the move (not yours, or not allowed in the task's status; a send-back of a
-  task of my own; a sign-off or return by anyone but the sender, or of a task not in review) or a
+- 403: the hub refused the move (not yours, or not allowed in the Spot's status; a send-back of a
+  Spot of my own; a sign-off or return by anyone but the sender, or of a Spot not in review) or a
   receipt (not one of its two people), the request came from a page that is not on this machine,
   an extension's file path leads out of its folder, an extension of `<SPOT_HOME>/extensions/` was
   to be removed, or a page asked for another extension's own events.
-- 404: no such task, run, file or route; a task with no receipt yet (no run of it has ended); no
+- 404: no such Spot, run, file or route; a Spot with no receipt yet (no run of it has ended); no
   extension installed with that id, or none Spot ships with it.
-- 409: `{ "error": "not joined" }` from the me, tasks, files and ask routes before the desk has
+- 409: `{ "error": "not joined" }` from the me, Spots, files and ask routes before the desk has
   joined a hub; `already joined` from `POST /api/join` after; a name that is taken; a run move
   its state does not allow (below); a question while the last is still being answered; an
-  extension installed or added already; a note on a task whose run has not ended; a run, pass or done by
-  hand of a task whose Definition of Done is empty (unit S19; passed on from the hub).
+  extension installed or added already; a note on a Spot whose run has not ended; a run, pass or
+  done by hand of a Spot whose Definition of Done is empty (unit S19; passed on from the hub).
 - 422 (unit S22): no artifact holds: a run accepted (`POST /api/runs/:id/done`) with none, or a
   file given there that is not at the hub; the hub's answer to a finish as done with none; what
   was handed back by hand does not hold (unit S27: "What was handed back does not hold: <its
@@ -413,7 +421,7 @@ Other answers from the hub (401, 413) are passed on as they came.
 **Seed mode** (unit S23) is for the demo's examples alone: a desk (and a hub) started with
 `SPOT_SEED=1`, which only `pnpm demo` sets. Then a request may carry the header
 `x-spot-at: <ISO time>`: the desk uses it as "now" for what that request does (a run's start and
-end, its inputs and log lines, and every move it passes on to the hub, which stamps the task with
+end, its inputs and log lines, and every move it passes on to the hub, which stamps the Spot with
 it); a time that is not one is a 400. And `execute` may carry `pretend: { workMs, tokensIn,
 tokensOut, costUsd }` for the scripted agent, recorded in place of what the run measures, with its
 log lines and inputs spread between its start and its end. Without seed mode the header is ignored
@@ -424,25 +432,25 @@ and `pretend` is a 400. An extension has no use for either.
 | `GET /api/state` | | `{ me: Person \| null, hub: { url: string \| null, connected: boolean }, people: Person[], signals: { inbox, dashboard }, handled: Handled[] }` (unit S31: In's New and the Dashboard's Needs action) |
 | `POST /api/join` | `{ hubUrl, invite, name, avatar? }` | the state |
 | `PATCH /api/me` | `{ name?, avatar? }` | `Person` |
-| `GET /api/tasks?box=inbox` | | tasks sent to me that are `waiting`, oldest first (In's New; the box keeps its code name) |
-| `GET /api/tasks?box=sent` | | tasks I sent to someone else, except `withdrawn`, newest first (Out; a task of my own is never there) |
-| `GET /api/tasks` | | every task I sent or received, newest first |
+| `GET /api/tasks?box=inbox` | | Spots sent to me that are `waiting`, oldest first (In's New; the box keeps its code name) |
+| `GET /api/tasks?box=sent` | | Spots I sent to someone else, except `withdrawn`, newest first (Out; a Spot of my own is never there) |
+| `GET /api/tasks` | | every Spot I sent or received, newest first |
 | `GET /api/tasks/:id` | | `Task` |
-| `POST /api/tasks` | `{ to, title, prompt?, done, fileIds?, review? }` | `Task`; `review` (unit S22) is "Review before done", false when left out and on a task to myself; the desk adds `done.labels` (unit S27: each kind's label) |
-| `POST /api/tasks/:id/revise` | `{ title, prompt?, done, fileIds?, review? }` | `Task`; `review` left out keeps the task's own |
+| `POST /api/tasks` | `{ to, title, prompt?, done, fileIds?, review? }` | `Task`; `review` (unit S22) is "Review before done", false when left out and on a Spot to myself; the desk adds `done.labels` (unit S27: each kind's label) |
+| `POST /api/tasks/:id/revise` | `{ title, prompt?, done, fileIds?, review? }` | `Task`; `review` left out keeps the Spot's own |
 | `POST /api/tasks/:id/withdraw` | | `Task` |
 | `POST /api/tasks/:id/reject` | `{ reason }` | `Task`; the desk keeps a `Handled` of it |
 | `PUT /api/tasks/:id/note` | `{ note }` | `Task`: the receiver's one line on the result, once the run has ended |
-| `GET /api/tasks/:id/receipt` | | `Receipt`: the receipt as data (below), once a run of the task has ended |
+| `GET /api/tasks/:id/receipt` | | `Receipt`: the receipt as data (below), once a run of the Spot has ended |
 | `POST /api/tasks/:id/pass` | `{ to }` | `Task`: passed on to someone else while it waits; no longer mine; the desk keeps a `Handled` of it |
 | `POST /api/tasks/:id/done-by-hand` | `{ summary, link?, fileId?, text? }` | `Task`: done by hand while it waits, with an address, a file or a line of text as its artifact, of the kind it is found to be (below); the desk keeps a `Handled` of it (unit S19) |
 | `POST /api/tasks/:id/sign-off` | | `Task`: the sender signs off work in review; it is done (unit S22) |
 | `POST /api/tasks/:id/return` | `{ reason }` | `Task`: the sender sends work in review back with what should change (unit S22) |
-| `GET /api/handled` | | `Handled[]`: the tasks I sent back, passed on or did by hand, newest first |
-| `GET /api/artifacts` | | `ArtifactFile[]`: every file handed back as an artifact in a task I can read, newest first (unit S31; the Artifacts screen) |
+| `GET /api/handled` | | `Handled[]`: the Spots I sent back, passed on or did by hand, newest first |
+| `GET /api/artifacts` | | `ArtifactFile[]`: every file handed back as an artifact in a Spot I can read, newest first (unit S31; the Artifacts screen) |
 | `POST /api/files?name=<name>` | raw bytes (any content type, at most 25 MB) | `FileRef`, from the hub |
 | `GET /api/files/:id` | | the bytes, with the hub's content type |
-| `POST /api/tasks/:id/execute` | `{ prompt, folder, agent?, model?, permission?, pretend? }` | `Run`: the task runs (below; `pretend` in seed mode only) |
+| `POST /api/tasks/:id/execute` | `{ prompt, folder, agent?, model?, permission?, pretend? }` | `Run`: the Spot runs (below; `pretend` in seed mode only) |
 | `GET /api/runs` | | `Run[]`, newest first |
 | `GET /api/runs/:id` | | `Run` |
 | `GET /api/runs/:id/log?after=<seq>` | | `LogLine[]` with `seq` above `after` (default 0), in order |
@@ -479,12 +487,12 @@ Notes:
 - `signals` (unit S31: `{ inbox, dashboard }`; S26 to S30 had `inbox` alone, S21 to S25 also
   `sent`) counts my todo set, everything that needs me (`todo` in `packages/core/src/todo.ts`, the
   one rule the screens use too), for the menu's two counts. `inbox` is In's "New": its groups
-  (`TODO_GROUPS`) are "Sent to you", the tasks `waiting` sent straight to me (my own among them);
+  (`TODO_GROUPS`) are "Sent to you", the Spots `waiting` sent straight to me (my own among them);
   "Forwarded to you", the same that reached me by a pass (`via` not empty); "Sent back to you", the
-  tasks I sent that came back (`rejected`); "To review", the tasks I sent that wait for my sign-off
+  Spots I sent that came back (`rejected`); "To review", the Spots I sent that wait for my sign-off
   (`in-review`, unit S22). `dashboard` is the Dashboard's "Needs action": the latest run of each
-  task that is `needs-input`, `needs-permission`, `needs-proof`, `needs-look`, `stopped` or
-  `failed` while its task is still with me. A desk of before S31 answers `{ inbox }` alone; read
+  Spot that is `needs-input`, `needs-permission`, `needs-proof`, `needs-look`, `stopped` or
+  `failed` while its Spot is still with me. A desk of before S31 answers `{ inbox }` alone; read
   the missing `dashboard` as 0.
 - An artifact always (unit S22). What the screens call an artifact is a `Proof` here, as in the
   stored data and the routes (`proofs`, `needs-proof`): `{ kind, value, ok, ask, label, checked,
@@ -493,7 +501,7 @@ Notes:
   `name` a file's name and `note` what its check said. A file handed back (unit S31) also has
   `size` (bytes), `by` (who handed it back) and `at` (when): the hub fills `name`, `size` and `by`
   from its record of the file and keeps the desk's `at` (else the time it hears of it); an artifact
-  kept before has none of the three. No task becomes done, or goes to review, without at least
+  kept before has none of the three. No Spot becomes done, or goes to review, without at least
   one that holds. When `done.proofs` names kinds, each must hold; when it names none, any one will
   do. The kinds are the desk's (unit S27, "A kind of artifact" above): Spot's own `file`, `link`
   (`http://` or `https://`; its form alone is checked, never fetched) and `email` (a line of text,
@@ -502,25 +510,25 @@ Notes:
   it. Stores from before unit S27 read as they were: `pr-open` and `pr-merged` as GitHub's
   `github:pr-open` and `github:pr-merged`, an email's `subject` after a `|` in its value.
 - `done.labels` (unit S27): the label of each kind `done.proofs` names, as the sender's desk had it,
-  so a desk or a hub without the kind can still say it in words. The desk fills it when a task is
+  so a desk or a hub without the kind can still say it in words. The desk fills it when a Spot is
   sent or revised.
-- Review before done (unit S22). A task sent with `review: true` (to someone else; a task of my own
+- Review before done (unit S22). A Spot sent with `review: true` (to someone else; a Spot of my own
   never has it) becomes `in-review`, not `done`, when its run ends with its artifacts holding or it
   is done by hand, its `result` set as for done. Only the sender moves it then: `sign-off` (it is
   `done`; event `signed-off`) or `return` with `reason` (1..2000 characters, 400 otherwise; event
-  `returned` with the reason as text). Returned, a task a run did is `running` with `needs`
+  `returned` with the reason as text). Returned, a Spot a run did is `running` with `needs`
   "input", and the receiver's desk puts that run into `needs-input` with the question "<sender's
   name> wants changes: <reason>" (it carries the same session on when told something; a desk that
-  was closed does this when it starts); a task done by hand is `waiting` again, in the receiver's
-  In. Both are 403 for anyone but the sender, and for a task that is not `in-review`. Nothing
-  else can be done to a task in review: no pass, withdraw, send-back, run or note. An extension
+  was closed does this when it starts); a Spot done by hand is `waiting` again, in the receiver's
+  In. Both are 403 for anyone but the sender, and for a Spot that is not `in-review`. Nothing
+  else can be done to a Spot in review: no pass, withdraw, send-back, run or note. An extension
   signs off with `spot.api("POST", "/api/tasks/<id>/sign-off")`.
-- A task of my own (unit S19): `POST /api/tasks` with `to` my own id. It is in my In's New and
+- A Spot of my own (unit S19): `POST /api/tasks` with `to` my own id. It is in my In's New and
   never on Out. Its `done.text` may be "" while it waits; it is needed (409, from the hub) before it is run
   (`execute`) or passed on, and I write it with `revise` (I am its sender). There is no send-back
-  (`reject` is 403): `withdraw` removes it. Passed on, it is an ordinary task from me, `via` [].
-  A task sent or revised to someone else with an empty `done.text` is 400.
-- Tasks are kept in the desk's memory and follow the hub's event stream, so the boxes answer at
+  (`reject` is 403): `withdraw` removes it. Passed on, it is an ordinary Spot from me, `via` [].
+  A Spot sent or revised to someone else with an empty `done.text` is 400.
+- Spots are kept in the desk's memory and follow the hub's event stream, so the boxes answer at
   once, and from what the desk last knew while the hub cannot be reached.
 - `POST /api/join`: `hubUrl` is `http://` or `https://`; a trailing slash is dropped. `avatar` may
   be left out: the hub draws a face from the name.
@@ -530,36 +538,36 @@ Notes:
   Each extension is `{ id, enabled }` (one Spot ships) or `{ path, enabled }` (a folder; the path
   absolute, 400 otherwise); they are loaded, switched and dropped to match at once, as the
   extensions routes do.
-- `PUT /api/tasks/:id/note`: the person a task was sent to writes the sender one line (200
-  characters at most, no line break; "" takes it away) once the task is `done`, `failed` or
-  `stopped` (not while it is in review). It is kept as the task's `result.note`, and both desks hear the task again. 403 for
+- `PUT /api/tasks/:id/note`: the person a Spot was sent to writes the sender one line (200
+  characters at most, no line break; "" takes it away) once the Spot is `done`, `failed` or
+  `stopped` (not while it is in review). It is kept as the Spot's `result.note`, and both desks hear the Spot again. 403 for
   the sender, 409 in any other status (passed on from the hub).
-- `POST /api/tasks/:id/pass`: the person a waiting task is with hands it to someone else on the
-  hub (`to`: a person's id, not mine, not the task's sender). It stays the sender's task and stays
+- `POST /api/tasks/:id/pass`: the person a waiting Spot is with hands it to someone else on the
+  hub (`to`: a person's id, not mine, not the Spot's sender). It stays the sender's Spot and stays
   `waiting`; `to` becomes the new person, I am added to the end of its `via` (who passed it on,
   oldest first) and an event `passed` is added (`text`: the new person's id). What a run of mine left
   on it before (a run that failed, then was sent back and revised) stays mine: its `result` (with my
   note and the files I handed back), `runPrompt` and `costUsd` become null. The sender's desk, the
-  new receiver's and mine all hear the task; mine then lets it go (it leaves `GET /api/tasks`, and
+  new receiver's and mine all hear the Spot; mine then lets it go (it leaves `GET /api/tasks`, and
   `GET /api/tasks/:id` is 404), as do its attachments. 403 for the sender, 409 when it is not
   `waiting`, 400 for a `to` that is me, the sender or nobody on the hub (passed on from the hub).
-  The same person may get it again later. An extension passes a task with
+  The same person may get it again later. An extension passes a Spot with
   `spot.api("POST", "/api/tasks/<id>/pass", { to })`.
-- `POST /api/tasks/:id/done-by-hand` (unit S19): the person a waiting task is with finishes it
+- `POST /api/tasks/:id/done-by-hand` (unit S19): the person a waiting Spot is with finishes it
   without running it. `summary` (0..2000 characters, may be left out) says what was done; exactly
   one of `link` (an `http://` or `https://` address), `fileId` (a file I uploaded first with
   `POST /api/files`; 400 for another's) and `text` (one line, 1..500 characters) is the artifact
-  that shows it (400 for none, or more than one). Its kind (unit S27) is the first kind the task
+  that shows it (400 for none, or more than one). Its kind (unit S27) is the first kind the Spot
   asks for of that form (`ask`) that it holds for and that has not held yet, else the first of the
   desk's own kinds of that form, in the order registered; when it holds for none, the first tried
   (400 when the desk has no kind of that form). The desk checks it; the hub answers 422 when it
-  does not hold. The task becomes `done` (`in-review` when it has `review`, unit S22) with
+  does not hold. The Spot becomes `done` (`in-review` when it has `review`, unit S22) with
   `result.byHand` true, the artifact as its one entry in `proofs` (a file with its name), `agent`
   "", no model, no usage, no cost, `startedAt` and `endedAt` now, and an event `done` with text "".
-  403 for the sender, 409 when it is not `waiting` or its Definition of Done is empty (but a task
+  403 for the sender, 409 when it is not `waiting` or its Definition of Done is empty (but a Spot
   of my own may be done by hand without one), passed on from the hub. An extension uses
   `spot.api("POST", "/api/tasks/<id>/done-by-hand", { summary, link })`.
-- `GET /api/handled` (unit S16): the desk's own record of each task I sent back, passed on or did
+- `GET /api/handled` (unit S16): the desk's own record of each Spot I sent back, passed on or did
   by hand (S19), so it can still be shown once the hub no longer lets me read it: `{ taskId, title,
   from, what, to, via, reason, summary, artifact, at }`, where `from` is the task's sender, `what`
   is `"sent-back"`, `"forwarded"` or `"by-hand"`, `to` is who I passed it to (null otherwise),
@@ -567,22 +575,22 @@ Notes:
   otherwise and in a record kept before),
   `reason` my reason (null but for a send-back), `summary` and `artifact` what I did and the
   artifact (a `Proof`; both null but for one done by hand) and `at` when I did it. Newest first;
-  one for each task (a later send-back or pass of the same task takes the place of the first). A
+  one for each Spot (a later send-back or pass of the same Spot takes the place of the first). A
   record is made when the hub answers my `reject`, `pass` or `done-by-hand` through this desk (a
-  pass of a task of my own makes none: it is on Out), and goes when the task comes back into my
+  pass of a Spot of my own makes none: it is on Out), and goes when the Spot comes back into my
   In (revised and sent again, or passed back to me). The same list is the state's `handled`, so a `state` event tells of each change. Kept in
   `desk.db`; a desk from before has none. An extension reads it with
   `spot.api("GET", "/api/handled")`.
-- A task's `result` is set when its run ends, whatever the ending: `summary` (the agent's, for
+- A Spot's `result` is set when its run ends, whatever the ending: `summary` (the agent's, for
   `done`; "" otherwise), `proofs` (as far as they were checked; a file handed back has its `name`),
   `costUsd`, `model`, `usage` (below), `agent` (the agent's name as shown, "Claude Code"),
   `startedAt`, `endedAt`, `note`, and (unit S17) `inputs` and `inputsCut`: what the receiver gave
   the agent during the run (below), and (unit S19) `byHand`: true when it was done by hand, false
-  for a run's (and for a result kept before). The sender and the person the task is with read it; a
+  for a run's (and for a result kept before). The sender and the person the Spot is with read it; a
   pass clears it, its inputs with it.
 - `GET /api/tasks/:id/receipt` (unit S17): the receipt as data, for the sender and the person the
-  task is with (403 for anyone else, from the hub), once a run of the task has ended (404 before).
-  The desk asks the hub, once the hub has been told how this desk's run of the task ended; the
+  Spot is with (403 for anyone else, from the hub), once a run of the Spot has ended (404 before).
+  The desk asks the hub, once the hub has been told how this desk's run of the Spot ended; the
   receiver's desk answers from its own run when the hub cannot be reached (the sender's gives the
   502). It is the hub's `GET /tasks/:id/receipt`, the same for both people:
 
@@ -621,12 +629,12 @@ Notes:
   }
   ```
 
-  `status` is how the run ended (`done`, `failed`, `stopped`; work in review is `done`). `prompts.sent` is the task's prompt
+  `status` is how the run ended (`done`, `failed`, `stopped`; work in review is `done`). `prompts.sent` is the Spot's prompt
   as the sender last sent it (by the sender, at the last `sent` or `revised` event); `prompts.run`
   is the prompt the receiver ran (`runPrompt`, by the receiver, when the run started), or null when
-  the task was done by hand (unit S19). `inputs` are in order (below); `files` are the files handed
+  the Spot was done by hand (unit S19). `inputs` are in order (below); `files` are the files handed
   back (`FileRef`); the rest is the result's. The counts (unit S19): `sentBack` is how many times
-  the task was sent back (its `rejected` events), `returned` (unit S22) how many times its sender
+  the Spot was sent back (its `rejected` events), `returned` (unit S22) how many times its sender
   returned the work for changes (its `returned` events). `usage` is the run's time worked and its
   tokens, both numbers (the screens show one line, "Tokens", their sum). Since unit S30 a receipt
   has no `followUps` and its `usage` no `turns` (a run's `usage` still has them): the prompts the
@@ -641,25 +649,25 @@ Notes:
 
 ### Runs
 
-A run is one execution of a task by my agent, in a folder on this machine (design section 7).
+A run is one execution of a Spot by my agent, in a folder on this machine (design section 7).
 Its `state` is `running`, `needs-input` (its `question` says what the agent wants),
 `needs-permission` (its `denied` lists what the agent was refused), `needs-proof` (waiting for an
 artifact: its `proofs` show which are missing), `needs-look` (unit S31: the agent is done and
-handed back a file that holds; the run waits for my own look before the task goes on), `done`,
+handed back a file that holds; the run waits for my own look before the Spot goes on), `done`,
 `failed` (its `error` says why) or `stopped`.
 
-- `execute` runs a task sent to me that is `waiting`, `failed` or `stopped` (403 otherwise).
+- `execute` runs a Spot sent to me that is `waiting`, `failed` or `stopped` (403 otherwise).
   `folder` is an absolute path to a folder that exists (400 otherwise). `agent`, `model` (null:
   the agent's own default) and `permission` (`ask`, `edits`, `full`) default to the settings'. An
   agent that is unknown or not installed is 400. The attachments are put in
-  `<SPOT_HOME>/tasks/<task id>/in/`, files to hand back go in `…/out/`, the hub is told the task
-  started with `prompt` (the task's `runPrompt`), and the agent starts.
+  `<SPOT_HOME>/tasks/<task id>/in/`, files to hand back go in `…/out/`, the hub is told the Spot
+  started with `prompt` (the Spot's `runPrompt`), and the agent starts.
 - `say` while the agent works passes the text on to it; on a run that is `needs-input`,
   `needs-permission`, `needs-proof`, `needs-look`, `failed` or `stopped` it carries the agent's
   session on with the text, and the run is `running` again. On `needs-look` it is "Ask for
   changes" (an input of kind `message`): the run lets go of its artifacts and summary, and what the
   agent hands back next is checked afresh (the files stay at the hub). 409 on a `done` run, and on a failed or stopped
-  run when a later run of the task exists.
+  run when a later run of the Spot exists.
 - `stop` ends the agent at once (409 when the run has ended already).
 - `permit` answers a refusal: `allow: true` starts the agent again with the refused tools
   allowed, `false` tells it the tool was refused. 409 unless the run is `needs-permission`.
@@ -668,7 +676,7 @@ handed back a file that holds; the run waits for my own look before the task goe
   the hub was away is handed back then). A run counts what its agent's report names beyond the
   kinds asked for too (a line of any kind the desk has), when it holds.
 - `done` on a `needs-look` run (unit S31: "Accept") takes no body (400 with an artifact) and
-  records no input: the run is `done` with what it handed back, and the task done or `in-review`,
+  records no input: the run is `done` with what it handed back, and the Spot done or `in-review`,
   as it would have been at the run's end.
 - `done` accepts the run (unit S22: "Accept"; 409 unless `needs-proof`, `needs-input` or
   `needs-look`). The body
@@ -683,8 +691,8 @@ handed back a file that holds; the run waits for my own look before the task goe
   is not in it), `turns` (the turns handed to the agent), and `tokensIn` and `tokensOut`, the
   agent's totals for the run (null when it reports none; Codex gives no cost but does give
   tokens). The time a run waits for my look is not in `workMs`.
-- The hub is told each change: the task's `needs` while the run waits for me (`input`,
-  `permission`, `proof`, or `look` while it waits for my look: the task stays `running`, and its
+- The hub is told each change: the Spot's `needs` while the run waits for me (`input`,
+  `permission`, `proof`, or `look` while it waits for my look: the Spot stays `running`, and its
   sender's Out shows it "In progress" whatever it is), and its outcome,
   summary, proofs, cost, model, usage, the agent's name, the times and the inputs when it ends
   (done, failed or stopped). `say`, `stop`, `permit`, `check` and `done` answer
@@ -699,7 +707,7 @@ handed back a file that holds; the run waits for my own look before the task goe
   20,000 characters at most (longer is cut, with " …" at the end); a run keeps 500 inputs at most
   (later ones are dropped, and the result says `inputsCut: true`). A run started again after it
   failed or was stopped keeps its inputs and adds to them. The agent's own words are not kept
-  there (they stay in the log), nor is the first prompt (it is the task's `runPrompt`). The hub
+  there (they stay in the log), nor is the first prompt (it is the Spot's `runPrompt`). The hub
   gets them with the result whenever the run ends. Runs kept before read as [].
 - Log lines (`LogLine`): `agent` (its words), `tool` (a tool and what it was given, one line),
   `out` (what that tool gave back, under it: a line or a few; unit S18, so far only the scripted
@@ -710,25 +718,25 @@ handed back a file that holds; the run waits for my own look before the task goe
   carry on."
 - A run's `since` (unit S21) is when it came to its `state` (Needs action's order); a run kept
   before reads its `endedAt`, else its `startedAt`.
-- `signals.dashboard` (unit S31) counts the latest run of each task that is in a `needs-*` state,
-  `failed` or `stopped` (the Dashboard's Needs action) while its task still stands with me (not
+- `signals.dashboard` (unit S31) counts the latest run of each Spot that is in a `needs-*` state,
+  `failed` or `stopped` (the Dashboard's Needs action) while its Spot still stands with me (not
   once it has been sent back, revised, withdrawn or passed on). A desk that was closed while a run
   of it came to `needs-look` reads it so when it starts, and tells the hub `needs: "look"`.
 - `GET /api/artifacts` (unit S31): `ArtifactFile[]`, `{ id, name, size, taskId, title, by, agent,
-  byHand, at }`: every file handed back as an artifact (`ask` "file", holding) in a task I can
-  read, as its sender or as one who worked on it, from the tasks' results and my own latest runs
+  byHand, at }`: every file handed back as an artifact (`ask` "file", holding) in a Spot I can
+  read, as its sender or as one who worked on it, from the Spots' results and my own latest runs
   (a file my run handed back that the hub has not yet heard of as a result), newest first by `at`.
-  Not links, emails, an extension's kinds or a task's attachments. `size` is null and `by` the
-  task's receiver for a file kept before S31; `agent` is the agent's name as shown when an agent
+  Not links, emails, an extension's kinds or a Spot's attachments. `size` is null and `by` the
+  Spot's receiver for a file kept before S31; `agent` is the agent's name as shown when an agent
   made it, null by hand. The file itself is `GET /api/files/:id`. An extension reads it with
   `spot.api("GET", "/api/artifacts")`.
 
 ### Asking my agent
 
 `POST /api/tasks/:id/ask` runs my agent (the settings' one, or `agent`) with permission "read" in
-`folder`: it may look but changes nothing. The first question goes with the task; later ones carry
+`folder`: it may look but changes nothing. The first question goes with the Spot; later ones carry
 the same session on, while the agent and the folder stay the same. Lines (`AskLine`) are kept
-with the task: `me` (the question), then `agent` (the answer, `open` while it is being written).
+with the Spot: `me` (the question), then `agent` (the answer, `open` while it is being written).
 409 while an answer is being written.
 
 ### Agents
@@ -764,8 +772,8 @@ comes every 25 s to keep it open.
 
 | Event | Data | When |
 | --- | --- | --- |
-| `state` | the state, as `GET /api/state` | when anything in it changed: me, people, the hub's link, a signal, the tasks I handled |
-| `task` | the `Task` | when one of my tasks arrived or changed, or left me (passed on: its `to` is someone else) |
+| `state` | the state, as `GET /api/state` | when anything in it changed: me, people, the hub's link, a signal, the Spots I handled |
+| `task` | the `Task` | when one of my Spots arrived or changed, or left me (passed on: its `to` is someone else) |
 | `run` | the `Run` | when a run started or changed |
 | `log` | `{ runId, line }` | when a line was added to a run's log |
 | `ask` | `{ taskId, line }` | when an ask line was added, or its text grew |
@@ -779,8 +787,8 @@ An extension's `spot.on` hears the same events, in the desk's own process. Its o
 
 Both are in the repository's `extensions/` folder, and use nothing this page does not list.
 
-**Tally** (`extensions/tally/`) shows, for each person, how many tasks they sent me and what my runs
-for them cost; its item's count is every task sent to me.
+**Tally** (`extensions/tally/`) shows, for each person, how many Spots they sent me and what my runs
+for them cost; its item's count is every Spot sent to me.
 
 ```
 extensions/tally/
@@ -792,12 +800,12 @@ extensions/tally/
   view/tally.css       the page's own rules, on top of the tokens
 ```
 
-`main.js` adds `GET /extensions/tally/api/totals`: it reads the state (me and the people), every task
-and my runs through `spot.api`, and answers one row for each person, `{ person, tasks, costUsd }`,
-the most tasks first. It counts again on `task`, `run` and `state`, sets its count and sends the
+`main.js` adds `GET /extensions/tally/api/totals`: it reads the state (me and the people), every
+Spot and my runs through `spot.api`, and answers one row for each person, `{ person, tasks, costUsd }`,
+the most Spots first. It counts again on `task`, `run` and `state`, sets its count and sends the
 rows to its page as `tally:totals`. `view/tally.js` reads the totals once, then draws them from
 that event: a card for each person with the face (`spot.face(person.avatar)` on a circle of the
-person's colour), the name, the task count and the cost. `view/tally.css` takes its colours from
+person's colour), the name, the Spot count and the cost. `view/tally.css` takes its colours from
 the tokens, so it serves both themes; in the dark one its name is at 22px in the title font, as
 Spot's own screens have it, and each card and face has the thin `--line-dim` line.
 

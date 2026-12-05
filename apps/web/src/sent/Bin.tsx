@@ -14,9 +14,9 @@ import { usePerson } from "../store.ts";
  * task. Empty, it says "Nothing withdrawn." Nothing more: no putting back, no emptying.
  */
 
-/** "The bin: 3 withdrawn tasks". */
+/** "The bin: 3 withdrawn Spots". */
 export const binWords = (count: number): string =>
-  `The bin: ${count} withdrawn ${count === 1 ? "task" : "tasks"}`;
+  `The bin: ${count} withdrawn ${count === 1 ? "Spot" : "Spots"}`;
 
 export function BinButton({ count, onOpen }: { count: number; onOpen: () => void }) {
   const said = binWords(count);

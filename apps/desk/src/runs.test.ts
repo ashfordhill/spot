@@ -341,7 +341,9 @@ describe("a run", () => {
       resume: null,
       allow: [],
     });
-    expect(starts[0]?.prompt).toContain(`# Task: ${task.title}\nFrom Ash, sent through Spot.`);
+    expect(starts[0]?.prompt).toContain(
+      `# Spot: ${task.title}\nFrom Ash, sent through Spot. A Spot is`,
+    );
     expect(starts[0]?.prompt).toContain(prompt);
     expect(starts[0]?.extraDirs).toEqual([
       join(bob.home, "tasks", task.id, "in"),
@@ -351,7 +353,7 @@ describe("a run", () => {
 
     const log = await logOf(run.id);
     expect(log.map((line) => [line.kind, line.text])).toEqual([
-      ["agent", "Looking at the task."],
+      ["agent", "Looking at the Spot."],
       ["tool", "Read README.md"],
     ]);
     expect(log.map((line) => line.seq)).toEqual([1, 2]);
@@ -591,7 +593,7 @@ describe("[hold]", () => {
     const run = await execute(task, "Keep at it.\n\n[hold]");
     await eventually(async () => expect(await logOf(run.id)).toHaveLength(2));
     expect((await logOf(run.id)).map((line) => [line.kind, line.text])).toEqual([
-      ["agent", "Looking at the task."],
+      ["agent", "Looking at the Spot."],
       ["tool", "Read README.md"],
     ]);
     // Many of its steps later, it is still going and has said nothing more.
@@ -906,7 +908,7 @@ describe("asking my agent", () => {
     expect(starts).toHaveLength(2);
     expect(starts[0]).toMatchObject({ permission: "read", resume: null, cwd: work });
     const inDir = join(bob.home, "tasks", task.id, "in");
-    expect(starts[0]?.prompt).toContain(`# Task: ${task.title}`);
+    expect(starts[0]?.prompt).toContain(`# Spot: ${task.title}`);
     expect(starts[0]?.prompt).toContain(`## Attachments\n- ${join(inDir, "limits.csv")}`);
     expect(starts[0]?.prompt).toContain(`${askLead}\n\nWhich limiter?`);
     expect(starts[1]).toMatchObject({
@@ -1566,7 +1568,7 @@ export function activate(spot) {
     label: "Never",
     ask: "link",
     hint: "x",
-    report: "This task asks for never: give it on a line NEVER: <address>.",
+    report: "This Spot asks for never: give it on a line NEVER: <address>.",
     check: () => {
       writeFileSync(join(spot.home, "asked"), "asked");
       return new Promise(() => {});

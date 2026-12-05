@@ -53,10 +53,10 @@ import { useDesk, usePerson } from "../store.ts";
  *            agent about the task.
  *            Work its sender returned for changes after I did it by hand (unit S22) says so above
  *            The Definition of Done: "<sender> wants changes: <reason>".
- *   compose: from "Send a task" at the head of the menu (unit S30), with that heading, over
+ *   compose: from "Send a Spot" at the head of the menu (unit S30), with that heading, over
  *            whatever screen is open. Everything can be written; ▶ sends it. At the foot, the
  *            last thing above the buttons, the switch "Review before done" (unit S22), off; for a
- *            task to myself it stays where it is, off, dim and fixed: "Not for a task to
+ *            task to myself it stays where it is, off, dim and fixed: "Not for a Spot to
  *            yourself." (unit S30), so choosing "You" or anyone else moves nothing.
  *   revise:  from a sent-back card in the inbox. The reason at the top; everything can be edited,
  *            the switch too; the bin withdraws it (to the bin on Sent, unit S30), ▶ sends it
@@ -118,8 +118,14 @@ function Done({ done }: { done: DefinitionOfDone }) {
   );
 }
 
-/** The switch's dim line for a task to myself (unit S30). */
-export const NOT_FOR_ME = "Not for a task to yourself.";
+/**
+ * The box for a new Spot, and the menu's head that opens it: their heading, title and label (unit
+ * S30; unit S33: what is sent is "a Spot").
+ */
+export const SEND = "Send a Spot";
+
+/** The switch's dim line for a Spot to myself (unit S30; unit S33: "Spot"). */
+export const NOT_FOR_ME = "Not for a Spot to yourself.";
 
 /**
  * Review before done (unit S22): the switch at the foot of the box (unit S30), off at first. On,
@@ -767,7 +773,7 @@ function Receive({ task, onClose, onPass }: ReceiveProps) {
           </RoundButton>
         )}
         <div className="mid">
-          {removing && <p className="ask-once">Remove this task?</p>}
+          {removing && <p className="ask-once">Remove this Spot?</p>}
           {!back && !removing && (
             <>
               <Chip
@@ -1014,8 +1020,8 @@ function Compose({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <Box label="Send a task" className="compose" onClose={onClose} onDropFiles={tools.add}>
-      <h2 className="heading">Send a task</h2>
+    <Box label={SEND} className="compose" onClose={onClose} onDropFiles={tools.add}>
+      <h2 className="heading">{SEND}</h2>
       <div className="top">
         <span className="from">to</span>
         <div className="people" role="radiogroup" aria-label="Who it is for">

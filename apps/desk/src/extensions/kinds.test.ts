@@ -15,7 +15,7 @@ const kind = (more: Partial<ArtifactKind> = {}): ArtifactKind => ({
   label: "Deploy",
   ask: "link",
   hint: "The deploy's address",
-  report: "This task asks for a deploy: give its address on a line DEPLOY: <its address>.",
+  report: "This Spot asks for a deploy: give its address on a line DEPLOY: <its address>.",
   ...more,
 });
 
@@ -252,9 +252,9 @@ describe("Spot's own kinds, through the same registry", () => {
 
   it("each says how an agent hands it back; and the sentence asked of every task names two", () => {
     expect(kinds.list().map((one) => one.report)).toEqual([
-      "This task asks for a file: hand each one back on a line of its own, FILE: <its path>.",
-      "This task asks for a link: give it on a line LINK: <address> (http or https).",
-      "This task asks for an email: once it is sent, say so with EMAIL: <who it went to> | <its subject> (the subject may be left out).",
+      "This Spot asks for a file: hand each one back on a line of its own, FILE: <its path>.",
+      "This Spot asks for a link: give it on a line LINK: <address> (http or https).",
+      "This Spot asks for an email: once it is sent, say so with EMAIL: <who it went to> | <its subject> (the subject may be left out).",
     ]);
     expect(ALWAYS).toContain("LINK: <address>");
     expect(ALWAYS).toContain("FILE: <path>");

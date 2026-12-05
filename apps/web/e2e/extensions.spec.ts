@@ -45,14 +45,37 @@ const extensionsOf = (page: Page) =>
 /** The new-task box's kinds of artifact, by their chips' words; the box is closed again. */
 async function offered(page: Page): Promise<string[]> {
   await go(page, "Out");
-  await page.getByRole("button", { name: "Send a task", exact: true }).click();
-  const box = page.getByRole("dialog", { name: "Send a task" });
+  await page.getByRole("button", { name: "Send a Spot", exact: true }).click();
+  const box = page.getByRole("dialog", { name: "Send a Spot" });
   const chips = box.getByRole("group", { name: "Requested artifact" }).getByRole("button");
   await expect(chips.first()).toBeVisible();
   const words = await chips.allTextContents();
   await box.press("Escape");
   await expect(box).toBeHidden();
   return words.map((word) => word.trim());
+}
+
+/**
+ * The picker's lines (unit S33), each its head's words (an extension's name) and its chips' words,
+ * with where each line's top is; the box is closed again.
+ */
+async function pickLines(page: Page): Promise<{ words: string[]; top: number }[]> {
+  await go(page, "Out");
+  await page.getByRole("button", { name: "Send a Spot", exact: true }).click();
+  const box = page.getByRole("dialog", { name: "Send a Spot" });
+  const lines = box.getByRole("group", { name: "Requested artifact" }).locator(".pick-line");
+  await expect(lines.first()).toBeVisible();
+  const found = await lines.evaluateAll((all) =>
+    all.map((line) => ({
+      words: [...line.querySelectorAll(".pick-from, button")].map(
+        (one) => one.textContent?.trim() ?? "",
+      ),
+      top: line.getBoundingClientRect().top,
+    })),
+  );
+  await box.press("Escape");
+  await expect(box).toBeHidden();
+  return found;
 }
 
 test("a desk without GitHub: Settings has it under Available; the new-task box offers File, Link and Email", async () => {
@@ -64,6 +87,7 @@ test("a desk without GitHub: Settings has it under Available; the new-task box o
   await expect(github.getByRole("button", { name: "Install GitHub" })).toHaveText("Install");
 
   expect(await offered(ash)).toEqual(["File", "Link", "Email"]);
+  expect((await pickLines(ash)).map((line) => line.words)).toEqual([["File", "Link", "Email"]]);
 });
 
 test("installed from Settings: its two pull requests are offered too", async () => {
@@ -87,6 +111,12 @@ test("installed from Settings: its two pull requests are offered too", async () 
     "Pull request · open",
     "Pull request · merged",
   ]);
+  // In lines (unit S33): Spot's own alone on the first, GitHub's under it, headed by its name.
+  const [own, theirs, ...more] = await pickLines(ash);
+  expect(own?.words).toEqual(["File", "Link", "Email"]);
+  expect(theirs?.words).toEqual(["GitHub", "Pull request · open", "Pull request · merged"]);
+  expect(theirs?.top).toBeGreaterThan(own?.top ?? Number.POSITIVE_INFINITY);
+  expect(more).toEqual([]);
 });
 
 test("asked of a desk without GitHub: a dim chip and Install GitHub; one press draws it", async () => {

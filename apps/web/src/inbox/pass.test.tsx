@@ -123,7 +123,7 @@ describe("passing a task on", () => {
       "fetch",
       vi.fn(async () =>
         Response.json(
-          { error: "You cannot pass this task on now: it is running." },
+          { error: "You cannot pass this Spot on now: it is running." },
           {
             status: 409,
           },
@@ -137,7 +137,7 @@ describe("passing a task on", () => {
     fireEvent.drop(faceIn("Mo"), { dataTransfer: data });
     expect(screen.queryByRole("button", { name: /Write the migration/ })).toBeNull();
     const slip = await screen.findByRole("alert");
-    expect(slip.textContent).toBe("You cannot pass this task on now: it is running.");
+    expect(slip.textContent).toBe("You cannot pass this Spot on now: it is running.");
     expect(slip.className).toBe("slip bad");
     expect(card("Write the migration")).toBeTruthy();
   });

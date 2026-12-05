@@ -1,18 +1,79 @@
 import { describe, expect, it } from "vitest";
-import { askLead, buildAskPrompt, buildRunPrompt, parseReport, withoutReport } from "./report.ts";
+import {
+  askLead,
+  buildAskPrompt,
+  buildRunPrompt,
+  parseReport,
+  SPOT_IS,
+  unknownKindLine,
+  withoutReport,
+} from "./report.ts";
 
 // The sentences a desk's kinds give (unit S27): here as Spot's own and the GitHub extension's say them.
 const PR_OPEN = {
   label: "Pull request · open",
   report:
-    "This task asks for an open pull request: once it is open, give its address on a line PR: <the pull request's address>.",
+    "This Spot asks for an open pull request: once it is open, give its address on a line PR: <the pull request's address>.",
 };
 const FILE = {
   label: "File",
-  report: "This task asks for a file: hand each one back on a line of its own, FILE: <its path>.",
+  report: "This Spot asks for a file: hand each one back on a line of its own, FILE: <its path>.",
 };
 const ALWAYS =
-  "Whatever the task, hand back at least one artifact that shows the work, a link or a file: LINK: <address> (http or https), or FILE: <path>.";
+  "Whatever the Spot, hand back at least one artifact that shows the work, a link or a file: LINK: <address> (http or https), or FILE: <path>.";
+
+describe("what Spot writes to the agent (unit S33: a Spot, never a task)", () => {
+  // The sender's own words may say anything, "task" too: they are given as written.
+  const prompt = "Fix the task runner's flaky test.\n\n  Keep the old TASKS table; see task #12.";
+  const title = "Retry the nightly task";
+  const doneText = "The task passes 50 runs in a row.";
+  const sent = {
+    task: { title, done: { text: doneText, proofs: ["file", "acme:ticket"] } },
+    senderName: "Bob",
+    prompt,
+    attachmentPaths: ["/home/b/.spot/tasks/t1/in/trace.txt"],
+    outFolder: "/home/b/.spot/tasks/t1/out",
+    kinds: [FILE, { label: "Ticket", report: null }],
+    always: ALWAYS,
+  };
+  const ours = (text: string) =>
+    text
+      .replace(prompt, "")
+      .replace(title, "")
+      .replace(doneText, "")
+      .replace(/\/tasks\//g, "/");
+
+  it("calls it a Spot, and says once, near its start, what a Spot is", () => {
+    const text = buildRunPrompt(sent);
+    const lines = text.split("\n");
+    expect(lines[0]).toBe(`# Spot: ${title}`);
+    expect(lines[1]).toBe(`From Bob, sent through Spot. ${SPOT_IS}`);
+    expect(SPOT_IS).toBe("A Spot is a piece of work one person sends another.");
+    expect(text.split(SPOT_IS)).toHaveLength(2);
+    expect(text).toContain("If the Spot cannot be done, end with:");
+    expect(text).toContain(unknownKindLine("Ticket"));
+    expect(unknownKindLine("Ticket")).toBe(
+      "This Spot also asks for Ticket, which this desk cannot check: hand back what you can.",
+    );
+  });
+
+  it("leaves the sender's words as they were, and says task nowhere else", () => {
+    const text = buildRunPrompt(sent);
+    expect(text).toContain(`\n\n${prompt}\n\n## The Definition of Done\n${doneText}\n`);
+    expect(ours(text)).not.toMatch(/\btasks?\b/i);
+    const asked = buildAskPrompt({
+      task: { title, prompt, done: sent.task.done },
+      senderName: "Bob",
+      attachmentPaths: [],
+      labels: ["File"],
+      question: "What does the task want?",
+    });
+    expect(asked.split(SPOT_IS)).toHaveLength(2);
+    expect(asked).toContain(`\n\n${prompt}\n\n`);
+    expect(asked.endsWith("What does the task want?")).toBe(true);
+    expect(ours(asked.replace("What does the task want?", ""))).not.toMatch(/\btasks?\b/i);
+  });
+});
 
 describe("buildRunPrompt", () => {
   it("writes the whole first message for an empty prompt, two kinds and two attachments", () => {
@@ -36,8 +97,8 @@ describe("buildRunPrompt", () => {
     });
     expect(text).toBe(
       [
-        "# Task: Fix the flaky checkout test",
-        "From BobBobber, sent through Spot.",
+        "# Spot: Fix the flaky checkout test",
+        "From BobBobber, sent through Spot. A Spot is a piece of work one person sends another.",
         "",
         "No prompt was written. Work from the title and The Definition of Done.",
         "",
@@ -61,7 +122,7 @@ describe("buildRunPrompt", () => {
         "If you cannot go on without the person, end with:",
         "SPOT: ask",
         "QUESTION: <what you need from them>",
-        "If the task cannot be done, end with:",
+        "If the Spot cannot be done, end with:",
         "SPOT: failed",
         "REASON: <why>",
       ].join("\n"),
@@ -195,8 +256,8 @@ describe("buildAskPrompt", () => {
     });
     expect(text).toBe(
       [
-        "# Task: Fix the flaky checkout test",
-        "From BobBobber, sent through Spot.",
+        "# Spot: Fix the flaky checkout test",
+        "From BobBobber, sent through Spot. A Spot is a piece of work one person sends another.",
         "",
         "Find why it fails.",
         "",
@@ -207,13 +268,13 @@ describe("buildAskPrompt", () => {
         "## Attachments",
         "- /home/b/.spot/tasks/t1/in/trace.txt",
         "",
-        "The person who received this task asks you about it. Answer them; change nothing.",
+        "The person who received this Spot asks you about it. Answer them; change nothing.",
         "",
         "Which test file is it?",
       ].join("\n"),
     );
     expect(askLead).toBe(
-      "The person who received this task asks you about it. Answer them; change nothing.",
+      "The person who received this Spot asks you about it. Answer them; change nothing.",
     );
   });
 

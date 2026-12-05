@@ -24,7 +24,7 @@ import { BinBox, BinButton } from "./Bin.tsx";
  * Work that came for my review and a task sent back to me need me: they are on In ("To review",
  * "Sent back to you"), not here. A task someone sent me that I passed on is on no lane here: it is
  * In's record. The bar has, after its title, the bin (unit S30: the tasks I withdrew, in no lane),
- * and at the right the view switch; "Send a task" is at the head of the menu. A card opens the task
+ * and at the right the view switch; "Send a Spot" is at the head of the menu. A card opens the task
  * to look at it (withdraw while it waits).
  */
 
