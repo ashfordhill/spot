@@ -1,8 +1,9 @@
 {
   "id": "github",
   "name": "GitHub",
-  "version": "0.1.0",
-  "description": "Pull requests as artifacts: asks for one open or merged, and checks it with the GitHub CLI.",
+  "version": "0.2.0",
+  "description": "The comments on GitHub that concern you, read in Spot, and the reviews asked of you. Pull requests as artifacts, checked with the GitHub CLI.",
   "icon": "github.svg",
+  "view": "view/index.html",
   "main": "main.js"
 }

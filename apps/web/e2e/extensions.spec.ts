@@ -99,10 +99,11 @@ test("installed from Settings: its two pull requests are offered too", async () 
     "true",
   );
   await expect(extensions.locator(".item", { hasText: "GitHub" }).locator(".adds")).toHaveText(
-    "2 artifact kinds",
+    "a page · 2 artifact kinds",
   );
-  // GitHub has no page: no item of its own in the menu, and no line.
-  await expect(rail(ash).locator(".rail-line")).toHaveCount(0);
+  // GitHub has a page (unit S28): its item under the menu's line.
+  await expect(rail(ash).locator(".rail-line + a.extension")).toHaveCount(1);
+  await expect(rail(ash).getByRole("link", { name: "GitHub", exact: true })).toBeVisible();
 
   expect(await offered(ash)).toEqual([
     "File",

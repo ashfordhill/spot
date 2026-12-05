@@ -1,0 +1,890 @@
+/*
+ * GitHub's page (unit S28), in Spot's look: the tokens (/spot-tokens.css) for colours, shapes and
+ * type; the head as each screen's; the feed in two columns as In's tables (design/mockup.html,
+ * screens 70–73). Rules for the dark theme (the default) are at the end, under [data-theme="dark"].
+ */
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+button {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: inherit;
+  cursor: default;
+}
+a {
+  color: inherit;
+  text-decoration: none;
+  cursor: default;
+}
+[hidden] {
+  display: none !important;
+}
+/* The cursor stays an arrow over anything that can be pressed. */
+label,
+input[type="checkbox"] {
+  cursor: default;
+}
+
+.i {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.page {
+  container: page / inline-size;
+  min-height: 100%;
+  padding: 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  box-sizing: border-box;
+}
+
+/* ── the head ──────────────────────────────────────────────────────────────── */
+
+.topbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+}
+.topbar h1 {
+  margin: 0;
+  font: 700 30px / 1.15 var(--font-title);
+  letter-spacing: -0.035em;
+}
+.tools {
+  margin-left: auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+}
+.account {
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font: 600 13px var(--font-body);
+}
+.account .login {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.made-up {
+  color: var(--text-dim);
+  font: 450 13px var(--font-body);
+}
+
+.sq {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  border: 1px solid var(--line-dim);
+  background: var(--paper);
+  box-shadow: var(--drop-small);
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+}
+.sq:hover,
+.sq[aria-pressed="true"] {
+  background: var(--card-up);
+}
+.sq[aria-pressed="true"] {
+  border-color: var(--line);
+  color: var(--accent);
+}
+
+/* A quiet button: words alone (and an icon before them), no fill until the mouse is over it. */
+.quiet {
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-dim);
+  font: 600 13px var(--font-body);
+  white-space: nowrap;
+}
+.quiet:hover:enabled {
+  background: var(--card-up);
+  color: var(--text);
+}
+.quiet:disabled {
+  opacity: 0.55;
+}
+.quiet .i {
+  width: 16px;
+  height: 16px;
+}
+
+/* The one strong button of a part: the accent. */
+.go {
+  height: 36px;
+  padding: 0 16px;
+  border-radius: 10px;
+  background: var(--accent);
+  color: var(--on-accent);
+  display: inline-flex;
+  align-items: center;
+  font: 600 13px var(--font-body);
+  white-space: nowrap;
+  box-sizing: border-box;
+}
+.go:hover {
+  background: var(--accent-hover);
+}
+
+.field {
+  min-width: 0;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 9px;
+  background: var(--paper);
+  border: 1px solid var(--line-dim);
+  color: var(--text);
+  font: 450 14px var(--font-body);
+  box-sizing: border-box;
+  outline: none;
+}
+.field:focus {
+  border-color: var(--line);
+}
+.field::placeholder {
+  color: var(--text-dim);
+}
+.field:disabled {
+  color: var(--text-dim);
+}
+
+.dim {
+  margin: 0;
+  color: var(--text-dim);
+  font: 450 13px / 1.45 var(--font-body);
+}
+.said {
+  margin: 0;
+  color: var(--danger);
+  font: 550 13px / 1.4 var(--font-body);
+  overflow-wrap: anywhere;
+}
+.said.slip {
+  padding: 10px 12px;
+  border-radius: var(--r-tile);
+  background: var(--red);
+}
+/* One dim line when GitHub does not answer. */
+.trouble {
+  margin: 0;
+  color: var(--text-dim);
+  font: 450 13px / 1.4 var(--font-body);
+}
+
+.face {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--lilac);
+  box-sizing: border-box;
+}
+.face.head {
+  width: 28px;
+  height: 28px;
+}
+.face.tiny {
+  width: 18px;
+  height: 18px;
+}
+.face.letter {
+  display: inline-grid;
+  place-items: center;
+  color: var(--ink);
+  font: 650 11px var(--font-body);
+}
+
+/* ── connecting ────────────────────────────────────────────────────────────── */
+
+.connect {
+  align-self: center;
+  width: min(100%, 560px);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.connect h2,
+.settings h2 {
+  margin: 0;
+  font: 650 20px / 1.25 var(--font-title);
+  letter-spacing: -0.01em;
+}
+.ways {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.way {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr);
+  gap: 14px;
+  padding: 18px;
+  border-radius: var(--r-box);
+  background: var(--card);
+  border: 1px solid var(--line-dim);
+  box-shadow: var(--drop-small);
+}
+.way-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  display: grid;
+  place-items: center;
+}
+.way-body {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.way h3,
+.part h3 {
+  margin: 0;
+  font: 650 15px / 1.35 var(--font-title);
+}
+.acts,
+.field-row,
+.code-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.field-row .field {
+  flex: 1 1 200px;
+}
+.code {
+  padding: 6px 12px;
+  border-radius: var(--r-tile);
+  background: var(--well);
+  border: 1px solid var(--line-dim);
+  font: 600 20px / 1.3 var(--font-mono);
+  letter-spacing: 0.08em;
+}
+.waiting {
+  font-style: italic;
+}
+.advanced {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.fold {
+  align-self: flex-start;
+  height: 30px;
+  padding: 0 8px 0 4px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-dim);
+  font: 600 13px var(--font-body);
+}
+.fold:hover {
+  color: var(--text);
+}
+.chevron {
+  width: 16px;
+  height: 16px;
+  transition: transform 100ms;
+}
+[aria-expanded="false"] > .chevron {
+  transform: rotate(-90deg);
+}
+.advanced-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 0 0 26px;
+}
+.cap {
+  color: var(--text-dim);
+  font: 600 12px var(--font-body);
+}
+
+/* ── settings ──────────────────────────────────────────────────────────────── */
+
+.settings {
+  padding: 20px 22px 22px;
+  border-radius: var(--r-box);
+  background: var(--paper);
+  border: 1px solid var(--line-dim);
+  box-shadow: var(--drop-small);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.settings-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.settings-head .sq {
+  width: 30px;
+  height: 30px;
+}
+.settings-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 22px;
+}
+@container page (width < 760px) {
+  .settings-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.part {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.choice {
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 10px;
+  background: var(--paper);
+  border: 1px solid var(--line-dim);
+  display: inline-flex;
+  align-items: center;
+  font: 600 12px var(--font-body);
+  box-sizing: border-box;
+}
+.choice[aria-checked="true"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.narrow .field {
+  width: 100%;
+}
+.repos {
+  margin: 0;
+  padding: 4px 0;
+  list-style: none;
+  max-height: 320px;
+  overflow-y: auto;
+  border-radius: var(--r-tile);
+  border: 1px solid var(--line-dim);
+  background: var(--well);
+}
+.repo {
+  min-height: 34px;
+  padding: 0 12px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  font: 500 13px var(--font-body);
+}
+.repo:hover {
+  background: var(--card-up);
+}
+.repo input {
+  margin: 0 10px 0 0;
+  accent-color: var(--accent);
+}
+.repo .owner {
+  color: var(--text-dim);
+}
+.switch-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font: 500 13px var(--font-body);
+}
+.switch {
+  flex: none;
+  position: relative;
+  width: 46px;
+  height: 26px;
+  border-radius: 13px;
+  background: var(--line-dim);
+  border: 1px solid var(--line-dim);
+  box-sizing: border-box;
+  transition: background-color 80ms;
+}
+.switch .knob {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--paper);
+  transition: left 80ms;
+}
+.switch[aria-checked="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.switch[aria-checked="true"] .knob {
+  left: 23px;
+}
+
+/* ── the feed: two columns, as In's ────────────────────────────────────────── */
+
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
+}
+@container page (width < 760px) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.queue {
+  container: queue / inline-size;
+  min-width: 0;
+  overflow: clip;
+  background: var(--card);
+  border: 1px solid var(--line-dim);
+  border-radius: 12px;
+  box-shadow: var(--drop-small);
+}
+.queue-title {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 14px;
+  background: var(--well);
+  font: 650 15px var(--font-title);
+  letter-spacing: -0.01em;
+}
+.queue-title .count {
+  color: var(--text-dim);
+  font: 500 13px var(--font-body);
+  letter-spacing: 0;
+}
+.none {
+  margin: 0;
+  padding: 28px 14px;
+  border-top: 1px solid var(--line-dim);
+  text-align: center;
+  color: var(--text-dim);
+  font: 450 13px / 1.4 var(--font-body);
+}
+
+/* A group: its head folds it (a chevron, its name, its count). */
+.group-head {
+  width: 100%;
+  min-height: 34px;
+  padding: 0 14px;
+  border-top: 1px solid var(--line-dim);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-dim);
+  font: 650 11px var(--font-body);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  box-sizing: border-box;
+}
+.group-head:hover {
+  color: var(--text);
+}
+.group-head .count {
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+/* An item: its state's mark, the title (which opens it) and under it the short link and the time;
+   at the right the new dot and Done. Open, its comments under it. */
+.item {
+  border-top: 1px solid var(--line-dim);
+}
+.item-head {
+  position: relative;
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 14px;
+}
+.item-head:hover {
+  background: var(--card-up);
+}
+.mark {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--r-tile);
+  display: grid;
+  place-items: center;
+  background: var(--mint);
+  color: var(--success);
+}
+.mark.is-merged {
+  background: var(--lilac);
+  color: var(--accent);
+}
+.mark.is-closed {
+  background: var(--red);
+  color: var(--danger);
+}
+.lines {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+/* The title is the item's button: its press reaches over the whole row. */
+.title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 650 15px / 1.35 var(--font-title);
+}
+.title::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.title:focus-visible {
+  outline: none;
+}
+.title:focus-visible::after {
+  outline: 2px solid var(--line);
+  outline-offset: -2px;
+}
+.sub {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  color: var(--text-dim);
+  font: 500 12px / 18px var(--font-body);
+}
+.short,
+.end {
+  position: relative;
+  z-index: 1;
+}
+.short,
+.ref {
+  font-weight: 600;
+  color: var(--text);
+}
+.short:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+.dot-sep {
+  opacity: 0.7;
+}
+.word {
+  padding: 0 6px;
+  border-radius: 6px;
+  background: var(--well);
+  border: 1px solid var(--line-dim);
+  color: var(--text-dim);
+  font: 600 11px / 16px var(--font-body);
+}
+.by {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 600;
+  color: var(--text);
+}
+.end {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+/* New: a small accent dot (not the spot's colour: the spot is In's). */
+.fresh {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.done {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  color: var(--text-dim);
+}
+.done:hover {
+  background: var(--paper);
+  color: var(--success);
+}
+.done .i {
+  width: 17px;
+  height: 17px;
+}
+
+/* An open conversation: the file and its lines, then the comments; the earlier ones dimmer. Its
+   foot is left free (for the reply of a later unit). */
+.talk {
+  padding: 2px 14px 16px 58px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.about {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  font: 500 12px var(--font-body);
+}
+.path {
+  font: 600 12px var(--font-mono);
+  overflow-wrap: anywhere;
+}
+.hunk {
+  margin: 0;
+  padding: 8px 0;
+  border-radius: var(--r-tile);
+  background: var(--well);
+  border: 1px solid var(--line-dim);
+  overflow-x: auto;
+  font: 400 12px / 1.55 var(--font-mono);
+}
+.hunk span {
+  display: block;
+  padding: 0 10px;
+  white-space: pre;
+  min-width: max-content;
+}
+.hunk .add {
+  background: color-mix(in srgb, var(--mint) 45%, transparent);
+}
+.hunk .del {
+  background: color-mix(in srgb, var(--red) 45%, transparent);
+}
+.comments {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.comment {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.comment.context {
+  opacity: 0.62;
+}
+.who {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  color: var(--text-dim);
+  font: 500 12px var(--font-body);
+}
+.who .face {
+  width: 22px;
+  height: 22px;
+}
+.who .login {
+  color: var(--text);
+  font-weight: 650;
+}
+
+/* A comment's body, as GitHub wrote it (made safe in safe.js). */
+.body {
+  min-width: 0;
+  padding-left: 30px;
+  font: 450 14px / 1.5 var(--font-body);
+  overflow-wrap: anywhere;
+}
+.body > :first-child {
+  margin-top: 0;
+}
+.body > :last-child {
+  margin-bottom: 0;
+}
+.body :is(p, ul, ol, blockquote, pre, table, details) {
+  margin: 0 0 8px;
+}
+.body :is(ul, ol) {
+  padding-left: 22px;
+}
+.body a {
+  color: var(--accent);
+}
+.body a:hover {
+  text-decoration: underline;
+}
+.body code {
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: var(--well);
+  font: 400 12.5px var(--font-mono);
+}
+.body pre {
+  padding: 8px 10px;
+  border-radius: var(--r-tile);
+  background: var(--well);
+  border: 1px solid var(--line-dim);
+  overflow-x: auto;
+}
+.body pre code {
+  padding: 0;
+  background: none;
+}
+.body blockquote {
+  padding-left: 10px;
+  border-left: 3px solid var(--line-dim);
+  color: var(--text-dim);
+}
+.body img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 6px;
+}
+.body table {
+  border-collapse: collapse;
+  display: block;
+  overflow-x: auto;
+}
+.body :is(td, th) {
+  padding: 4px 8px;
+  border: 1px solid var(--line-dim);
+}
+.body :is(h1, h2, h3, h4, h5, h6) {
+  margin: 0 0 8px;
+  font: 650 15px / 1.35 var(--font-title);
+}
+
+/* A review request: one row, the title a link to GitHub. */
+.request .item-head {
+  grid-template-columns: 32px minmax(0, 1fr);
+}
+
+/* A narrow column: the end goes under the lines. */
+@container queue (width < 400px) {
+  .item-head {
+    grid-template-columns: 28px minmax(0, 1fr) auto;
+    gap: 10px;
+    padding-inline: 12px;
+  }
+  .mark {
+    width: 28px;
+    height: 28px;
+  }
+  .talk {
+    padding-left: 12px;
+  }
+  .body {
+    padding-left: 0;
+  }
+}
+
+@media (max-width: 650px) {
+  .page {
+    padding: 18px 14px;
+  }
+}
+
+/*
+ * The dark theme (Spot's default): the tokens do most of it. The name at 22px in the title font at
+ * 600, as Spot's own screens; the tables' bodies inset, their heads on the panel; pastels on a mark
+ * only as the icon's colour.
+ */
+[data-theme="dark"] .topbar h1 {
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 34.5px;
+  letter-spacing: -0.01em;
+}
+[data-theme="dark"] :is(.queue-title, .title, .way h3, .part h3, .connect h2, .settings h2) {
+  font-weight: 600;
+}
+[data-theme="dark"] :is(.dim, .none, .trouble, .body, .made-up, .field) {
+  font-weight: 400;
+}
+[data-theme="dark"] .queue {
+  --card: var(--well);
+}
+[data-theme="dark"] .queue-title {
+  background: var(--panel);
+}
+[data-theme="dark"] :is(.sq, .quiet, .go, .choice, .way-icon, .done) {
+  border-radius: var(--r-tile);
+}
+[data-theme="dark"] .sq:hover {
+  background-color: color-mix(in srgb, var(--paper), var(--text) 8%);
+}
+[data-theme="dark"] .field {
+  background: var(--well);
+}
+[data-theme="dark"] .settings {
+  background: var(--panel);
+}
+[data-theme="dark"] .way {
+  background: var(--panel);
+}
+[data-theme="dark"] .mark {
+  background: var(--paper);
+  border: 1px solid var(--line-dim);
+}
+[data-theme="dark"] .mark.is-merged {
+  color: var(--lilac);
+}
+[data-theme="dark"] .hunk .add {
+  background: color-mix(in srgb, var(--mint) 14%, transparent);
+}
+[data-theme="dark"] .hunk .del {
+  background: color-mix(in srgb, var(--red) 14%, transparent);
+}
+[data-theme="dark"] .switch .knob {
+  background: var(--text);
+}
+[data-theme="dark"] .said.slip {
+  background: var(--well);
+  border: 1px solid var(--danger);
+}
+[data-theme="dark"] .way-icon {
+  color: var(--accent);
+}
