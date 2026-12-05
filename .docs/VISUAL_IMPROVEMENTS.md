@@ -689,3 +689,13 @@ Sent with a passed task: Priya's face and the forward arrow, still in Waiting.
 ![Dark: the menu's head, close](visual/2026-12-05-s32-menu-head.png)
 
 ![Dark: the eight drawings (the mock's screen 62)](visual/2026-12-05-s32-eight-drawings.png)
+
+![Dark: In](visual/2026-12-05-s33-in.png)
+
+![Dark: the box for a new Spot, GitHub installed](visual/2026-12-05-s33-new-spot-github.png)
+
+![Dark: a run](visual/2026-12-05-s33-run.png)
+
+![Dark: Out, the bin open](visual/2026-12-05-s33-out-bin.png)
+
+![Light: Out](visual/2026-12-05-s33-out-light.png)

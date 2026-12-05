@@ -2851,3 +2851,80 @@ This is this session's addition, not the owner's word; the owner was told.
 person's run than its card).
 
 **The queue** (`runs/queue15.sh`): S33 (running), S34, S36, S28, S35, S29.
+
+## 2026-12-05 · S33: a Spot, never a task, in every word a person reads; Requested artifact in lines
+
+**What changed.**
+- **The word.** What one person sends another is "a Spot" on every screen (Send a Spot, No
+  Spots, Not for a Spot to yourself, Remove this Spot?, the bin's "withdrawn Spots", the
+  Artifacts column "Spot", every title and label), in the desk's and the hub's refusals (the
+  desk's "cannot start" now says it through `moveRefusal`, as the hub does), in what the scripted
+  agent says, in Tally's page and description and GitHub's report lines. Code, routes, events,
+  stored data and the extension API keep `task`; `docs/extensions.md` says so once at its top.
+- **What Spot writes to the agent** (`packages/core/src/report.ts`): the prompt opens `# Spot:
+  <title>`, then `From <name>, sent through Spot. A Spot is a piece of work one person sends
+  another.` (`SPOT_IS`, said once); the ask, the unknown-kind line and the can't-be-done line say
+  Spot. The sender's words are passed on as written. The scripted agent (`acting.ts`) reads the
+  new first two lines.
+- **The word check**, `packages/core/src/no-task.test.ts`: reads the web app, core, desk, hub,
+  `tools/`, every extension (scripts, pages, manifests, CSS `content:`), `apps/web/index.html`,
+  `docs/guide.md` and `docs/rules.md`, and fails on "task" in anything a person reads. Its head
+  says how it tells words from code; its exceptions list is empty. It tests itself too.
+- **Requested artifact in lines** (`ArtifactPicker`, `pickLines` in `parts/Proofs.tsx`): Spot's
+  own kinds alone first; a line for each installed extension that brings kinds, in the menu's
+  order, headed by its icon (or the puzzle) and name in the label's dim type; last, dim and
+  dashed, the kinds the Spot asks for that this desk lacks. One line on a desk with none. Toggling
+  and the order kinds are kept in are as before; where kinds are only shown they stay one run.
+- **Docs and design.** guide, rules and extensions.md say Spot; `design.md` sections 2, 5, 7, 8,
+  9 and a section 12 entry with the owner's words; AGENTS.md's first paragraph and a Conventions
+  line; the mock says Spot on every screen in both themes, its pickers are in lines, and screen
+  63 shows one line, GitHub's line with a missing kind last, and a narrow window. Follow-ups 120
+  to 124 (120 is the question for the owner: rename the code and the API too, and what it breaks).
+
+**Found while looking, and mended.** On Out, a card's words (raised over its open button with
+z-index 1 since S31) were drawn over the shade and over any open box, the box for a new Spot
+included. The shade, the box and the pair now stand at z-index 2; `theme.test.ts` holds them
+highest. In the dark theme the picker's last line was not dim (the rule for a chip that is on
+won); now it is. "Pull request · merged" was cut short in the picker in the light theme's
+wider font: the picker's chips get the 200px a row gives an extension's label.
+
+**Commits.** 2268cfa (code, tests, guide, rules, extensions.md), a264294 (design.md, AGENTS.md,
+the mock, follow-ups), df6b1dc (the look's fixes), and this one (the visual record and this
+entry).
+
+**How it was checked.** `pnpm check` (lint, types, 1171 unit tests; new: the word check,
+`picker.test.tsx` with 9 tests of the lines and `pickLines`, report tests of the words written to
+the agent, the theme test for the box's layer; the existing tests mended). `pnpm test:e2e` (60
+passed; `extensions.spec.ts` now checks one line without GitHub and two lines with it, GitHub's
+lower). `pnpm --filter @spot/web build`. The app by mouse in my demo on 4530 to 4532 (`pnpm demo
+--fake --ports 4530,4531,4532 --home /tmp/spot-s33`; `--fake` so a run needs no real agent;
+restarted once with `--keep` when it hit its time limit): In, a received Spot's box, the
+Dashboard, Out, a sent Spot's box, the bin (after withdrawing one by mouse), Artifacts, Settings,
+Tally's page, the box for a new Spot on Ash's desk (GitHub) and Bob's (none), runs in every
+state, a receipt; both themes, 1440×900, 1100×700 and 420×800, every word and every title and
+label read for the word. The dim last line by mouse: a Spot to myself asking for a merged pull
+request, GitHub switched off, the chip on the last line, off by a press and gone; GitHub back on.
+The mock in Chromium in both themes. Pictures in `.docs/VISUAL_IMPROVEMENTS.md` under 2026-12-05.
+
+**What I decided** (the brief left these open):
+- The prompt's second line says Spot twice, once as the product and once as the thing; `SPOT_IS`
+  is the one sentence that says what a Spot is.
+- The word check reads core, desk, hub and `tools/` as well as what the brief named: their
+  errors and start lines are read by people too.
+- Comments that quote a screen's words were changed with the screen; other comments and test
+  names were left (follow-up 121).
+- The mock's buttons are titled as the app's are ("Run", "Send", "Withdraw").
+- A kind from an extension the desk's list does not hold (not yet loaded) gets a line headed by
+  its id; the last line has no head.
+- Screen 63 is a sheet of three Definitions of Done; the whole box with GitHub's line is screen
+  25.
+- An agent's log can show a file's path under `<home>/tasks/<id>/`: that is stored data and
+  keeps its name.
+
+**No new dependency.**
+
+**For the next person.** Every new word a person reads must say Spot: the word check fails
+otherwise, and its head says how to keep code-like strings out of it. `SEND` ("Send a Spot") lives
+in `TaskBox.tsx` and the menu's head uses it. Follow-ups 120 to 124: the rename question, comments
+and test names, what the check cannot see, extensions' pages (S28's GitHub page is checked), the
+order of the extensions' lines.
