@@ -2757,3 +2757,82 @@ more of the other run than its card (a question for the owner), Ask for changes 
 files, Accept is not on the receipt, no Stop on a look, the Artifacts list read whole, older
 files. The mock's state icons, the sparkling dot, the moving Dashboard icon and "Prompt
 metrics" are later units, as is the word "Spot" for a task (S33).
+
+## 2026-12-05 · S32: every state drawn on the orange dot, the menu's head, the Dashboard's icon while something runs
+
+**What changed.**
+- **The drawings.** Every state's icon is drawn on the orange dot, the task itself, from one
+  table: `DRAWINGS` in `apps/web/src/parts/StateTile.tsx` (kind → drawing), a file each in
+  `design/icons/` and copied into the app: New as it was (`spot-in`); Review the dot under the
+  glass (`spot-review`, r-c); Sent back and Forwarded round hooks, mirror images, the dot at the
+  tail (`spot-back` bk-2, `spot-forward` fw-2; the way in faces' mark and the badges' marks are
+  these); Stopped and Failed one drawing, the big dot with the exclamation mark (`spot-failed`,
+  f-2; still named "Stopped" or "Failed"); Awaiting the hourglass with the dot at the top
+  (`spot-awaiting`, w-1); Running a ring at a third of the text's strength with the dot riding
+  it (`spot-running`), one turn in 2.4 s, still (the dot at the top) for less motion; Done the
+  big dot with the check (`spot-done`, d-a). The ink on the dot is a new token, `--on-spot`
+  (#15131f in both themes), 2.2 wide.
+- **One plain tile.** `.state` is the paper, the dim line, the text's colour, in both themes; no
+  pastel behind any state. Badges and chips keep their colours.
+- **The ring for the dots.** The hopping dots that stood for Running (tiles, cards, strips, In's
+  heads) are gone; the ask panel's writing dots are `parts/Dots.tsx` and untouched.
+- **The menu's head.** No banner. The first thing in the menu is Send a task, drawn as the dot
+  with its sparkle (`spot-new`, c-2) and "Spot" in the banner's type; title and label "Send a
+  task"; the pointer lights it as an item; it opens the new-task box over any screen; the dot
+  alone in the icon layout. Before joining it shows, off.
+- **The Dashboard's icon.** While a run of mine is running, the orange goes round its four boxes
+  clockwise, a box a second (`.dash.go`, keyframes `dash-lit` with the numbers of the mock's
+  `lit`). Still, top left, with nothing running and for less motion (`parts/motion.ts`,
+  `useLessMotion`). "Running" is `boardRunning` in `places.ts`, the same list the Dashboard's
+  lane shows (`dashboardLanes` uses it), read by `useRunning` in the store, so it starts and
+  stops with no reload.
+- **The mock.** Every tile redrawn on its plain square in both themes; the 48 banners gone and
+  the head reads "Spot"; the Dashboard's icon moves on screens 4, 20, 21, 22, 32, 48 and 56;
+  screens 49 and 52 relabelled; new screen 62: the eight drawings on their tile, large and small,
+  the menu's head (wide and icons alone) and the Dashboard's icon moving and still.
+- **Docs.** `rules.md` ("The menu", "Tiles", "What lights the spot"), `guide.md`, `design.md`
+  (section 2's "The spot", section 8's dark theme, sidebar, Send a task, state tiles, the two
+  spot icons and the icons table; section 12's entry with the owner's words), follow-ups 115 to
+  119. `extensions.md` unchanged: no API changed (`/spot-tokens.css` carries `--on-spot` by
+  itself).
+
+**Commits.** dba0444 (code, tests, design and mock), 48e07da (docs), and this one (the visual
+record and this entry).
+
+**How it was checked.** `pnpm check` (lint, types, 1153 unit tests; new: `StateTile.test.tsx`
+over the table, the plain tile, the ring and less motion, a badge's mark, the writing dots;
+`Rail.test.tsx` no banner, the head first, the Dashboard's icon moving and still; `App.test.tsx`
+the head on every screen opening the box, the icon starting and stopping as run events come;
+`places.test.ts` `boardRunning`; `theme.test.ts` the tile, the ring, the boxes' order and
+keyframes, `--on-spot`, each keyframes name once). `pnpm test:e2e` (60 passed; `theme.spec.ts`
+mended: no banner, the head's dot in each theme's spot). `pnpm --filter @spot/web build`. The app
+looked at by mouse in my demo on 4530 to 4532 (`--fake`), both themes, 1440×900, 1100×700 and
+420×800: every state on In, the Dashboard and Out, the List and Thumbnails views, a run's head,
+the head under the pointer, the box opened from it over a run. Done's check and Failed's mark
+read apart at the smallest size they show (17px, the List view), so the ink stays 2.2. The mock
+looked at in Chromium in both themes. Pictures in `.docs/VISUAL_IMPROVEMENTS.md` under
+2026-12-05.
+
+**Found while looking, and mended.** The first moving Dashboard icon did not move: its keyframes
+were called `lit`, as S30's fading outline on a found prompt already is, later in `app.css`, and
+of two keyframes with one name only the last counts. The unit tests passed (they read classes
+and rules); the browser showed it. Mine are `dash-lit` now, and a test holds every keyframes name
+to one use across `tokens.css`, `app.css` and `dark.css`.
+
+**What I decided** (the brief left these open):
+- The menu's head before joining a hub is shown and off, not left out as S30 did: with the
+  banner gone it is what says "Spot" at the top (follow-up 115).
+- Running's ring is drawn 24px on a tile (20px in a List row), the others 20px (17px), so the
+  ring and its dot come close to the options mock's `.orbit` (a 20px ring, an 8px dot).
+- The moving class (`dash go`, the ring's `still`) is set from `prefers-reduced-motion` too, not
+  only cut by tokens.css's rule, so the tests can see it.
+- The mock's moving icon is inlined on the screens where a run of mine runs (a `<use>`'s copy
+  cannot be reached by the page's rules).
+
+**No new dependency.**
+
+**For the next person.** Follow-ups 115 to 119: the head before joining, the two marks now
+drawn nowhere, an extension cannot draw Spot's tiles without copying them, a thumbnail's face
+can hide Running's dot for part of a turn, old rules in the mock. S33 changes "Send a task" and
+every "task" a person reads to "Spot"; the head's title and label are in `Rail.tsx`, its tests
+in `Rail.test.tsx` and `App.test.tsx`, and `TILE_NAMES` is unchanged.

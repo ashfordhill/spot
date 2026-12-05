@@ -677,3 +677,15 @@ Sent with a passed task: Priya's face and the forward arrow, still in Waiting.
 ![Dark: Artifacts](visual/2026-12-05-s31-artifacts.png)
 
 ![Light: Artifacts](visual/2026-12-05-s31-artifacts-light.png)
+
+![Dark: In](visual/2026-12-05-s32-in.png)
+
+![Dark: the Dashboard](visual/2026-12-05-s32-dashboard.png)
+
+![Dark: Out](visual/2026-12-05-s32-out.png)
+
+![Light: In](visual/2026-12-05-s32-in-light.png)
+
+![Dark: the menu's head, close](visual/2026-12-05-s32-menu-head.png)
+
+![Dark: the eight drawings (the mock's screen 62)](visual/2026-12-05-s32-eight-drawings.png)
