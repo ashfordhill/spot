@@ -3709,3 +3709,73 @@ mean an opened spot should have like..the needed artifact type shouldn't it?"
   pushes `main` again as units finish. "Never push" in AGENTS.md still holds for a unit's agent:
   only the session that talks with the owner pushes, on their word above.
 - The repository has no LICENSE file; the owner has been told.
+
+## 2026-12-05 · S39: Create in the menu and as a page, the menu's order, In's Review column, Artifacts in folders by day
+
+**What changed.**
+- The menu (the owner's M2): Create, Dashboard, In, Out; the line, the extensions; Prompt metrics,
+  Artifacts, Settings. Create replaces the head "Spot": an item of the others' size and type, the
+  dot with its sparkle and "Create", a thin `--line-dim` line round it; "Create a Spot" its title
+  and label; a link to `#/create`, marked while the page is open; off before joining (no link,
+  `aria-disabled`, the menu's dim colour; theme.test allows no opacity). At 420 the icon alone in
+  its line. The app still opens on In.
+- The Create page (`apps/web/src/create/Create.tsx`) replaces the box's compose, which is gone from
+  `TaskBox.tsx` with its tests (moved to `Create.test.tsx`). One panel up to 1060px, the labels in
+  a 190px column on `--section-head`, real `<label>`s: To ("You" first), Attachments, Title, The
+  Definition of Done, Prompt (the tallest), Needs (Spot's kinds, then a small head per extension,
+  every line of chips from the same left edge; `ArtifactPicker`'s `heads`), Review before done,
+  Send at the foot's right. Files dropped on the page attach. After Send the page is empty and the
+  app goes to Out (In for a Spot to myself). What is typed is the store's `draft`: kept while the
+  app is open, empty after a reload. Under 700px each label over its control, one ground, Send
+  full width.
+- In: three columns, 1.2:1:1, New (three groups), Review, Forwarded over Sent back; under 960px
+  of In (a 1100x700 window) New left and the other three stacked right; under 760px one column.
+  Review's head is a band in `--state-review` with its icon and count; its rows are To review's;
+  they open the review box; empty, "Nothing to review.". Core: `review` is no longer in
+  `TODO_GROUPS`; `REVIEW`, `NOTHING_TO_REVIEW`, `reviewCount`, `inCount`; `placesOf` says
+  "In, Review"; the desk's `signals.inbox` is `inCount`. The menu's count on In is New + Review,
+  named "<n> under In: New and Review", and beats when either rises; In's dot follows it.
+- The Dashboard's Needs action, checked as asked: it held only my own runs whose Spot is still
+  with me (`stillWithMe`): my agent's work waiting for my look, questions, permissions, stops,
+  failures. Work others handed back for my sign-off was never there (it was New's "To review",
+  now In's Review). Nothing changed in it; `todo.test.ts` says so.
+- Artifacts (the owner's A2): the bar's title and count; one panel, a details listing with a
+  sticky head (Name, Spot, Kind, Size, From, Handed back); folders Today, Yesterday, Earlier this
+  week, Last week, then months, newest first, empty ones hidden, each a section head that folds
+  (all open at first; folded kept in the store's `filesFolded` while the app is open). The name
+  (a tinted type icon and the mono name) and the Spot are two presses. Four new icons,
+  `design/icons/file-{picture,table,text,other}.svg` (hues 310, 150, 262, the other dim), copied
+  to `apps/web/src/icons`. `artifacts/files.ts` holds the type, kind words, size words, folders and
+  times; `ago.ts` gained `day()`. Under a 640px container: the name with the Spot under it, the
+  face, the time.
+- The mock: screens 85 (menu and Create), 86 (Create 420), 87 (In 1440), 88 (In 1100), 89
+  (Artifacts), 90 (Today folded), 91 (Artifacts 420), in both themes.
+- Docs: design.md (sidebar, routes, Create, In, the todo set, the box's four uses, Artifacts, the
+  icons, section 12), rules.md, guide.md, extensions.md (the Create page offers kinds;
+  `signals.inbox` is New + Review), follow-ups 166 to 170. Visual record: ten pictures under
+  2026-12-05.
+
+**What I decided.**
+- A week starts on Monday; Yesterday wins over the weeks; a time after now is Today; a file with
+  no time is under "Earlier", last.
+- Kind words: "PNG image", "JPEG image", "CSV table", "Excel table" (xlsx, xls), "Markdown text",
+  "PDF document", ...; an unknown end "ZIP file"; none "File". The unknown size is "-", as the
+  receipt's.
+- The listing's head is in normal case on `--panel`; its narrow form is a 640px container query.
+- The draft and the folded folders live in the zustand store, nothing in the browser.
+- The e2e helper `compose()` now goes through `openCreate()`; the specs that counted things the
+  earlier specs had made (foot's files, settings' Tally cost) now work them out.
+
+**How it was checked.** `pnpm check`: lint, types and 1614 unit tests pass (Create's rows, labels,
+Send rules, kept draft, kinds with heads; the menu's order, Create on and off; In's columns and
+counts; core's `inCount`, `reviewCount` and places; Artifacts' folders, columns, folding kept,
+two presses; `files.ts` across a year's end). `pnpm test:e2e`: 89 pass, the new `create.spec.ts`
+among them (a Spot for Bob by mouse with labels, a file and a kind; Review before done in Review,
+not New, and the count; Artifacts' folder, sticky head, fold kept, the file and the Spot opened).
+`pnpm --filter @spot/web build` passes. By mouse on my demo (4530 to 4532), both themes at
+1440x900, 1100x700 and 420x800: Create filled in by pressing labels, kept across another screen;
+In's three columns and their stacking; Artifacts folded and unfolded; the Dashboard's Needs action.
+My demo is stopped; only the owner's 4500, 4510 and 4511 listen.
+
+**For the next person.** S40 is next. The mock's older screens keep the old menu head and In's two
+columns (follow-up 169). `README.md` and `.docs/readme/` are the owner's and were left alone.
