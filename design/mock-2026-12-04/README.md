@@ -12,14 +12,12 @@ its templates, not runnable here). `@@NAME@@` marks where a shared file is put i
   each as it was drawn (dark, 1440 wide; one in the light theme): `in.png`, `dashboard.png`,
   `dashboard-light.png`, `out-with-the-bin-open.png`, `artifacts.png`,
   `run-waiting-for-my-look.png`.
-- `Options.tpl.html`, `optsym.html`, `opt.css`, `optdefs.js`: the icon options. `optsym.html` holds
-  every drawing by its id; `opt.css` the turning ring and the inks. The owner's picks are in the
-  units' briefs, not here.
-  The board also holds the ways the Dashboard's menu icon can move while something runs (five
-  ways, three paces: `.dash` in `opt.css`), which the owner is choosing between.
-- `Metrics.tpl.html`: a "Prompt metrics" screen, shown to the owner with made-up numbers
-  (`pictures/prompt-metrics.png`, `pictures/prompt-metrics-you-and-bob.png`). It holds two
-  choices that are the owner's to make: people compared one measure at a time as bars, or every
-  measure at once as a table; "sent back" as a list of who to whom, or as a grid. In no brief
-  yet. Its charts use the accent for the people in question and a grey for the rest; the orange
-  is never a chart's colour: it stays the Spot itself.
+- `Options.tpl.html`, `optsym.html`, `opt.css`, `optdefs.js`: the icons, the Dashboard icon's ways
+  of moving and the teammate filter, with every option the owner was shown; what they chose is
+  marked on the board and written in the units' briefs (S32 the icons and the Dashboard's icon,
+  S34 the filter: way A). `optsym.html` holds every drawing by its id; `opt.css` the turning
+  ring, the inks and the Dashboard icon's motion (`.dash`).
+- `Metrics.tpl.html`: the "Prompt metrics" screen, shown to the owner with made-up numbers
+  (`pictures/prompt-metrics.png`; `pictures/prompt-metrics-you-and-bob.png` shows the other form
+  of two of its parts). S35 builds it. Its charts use the accent for the people in question and
+  a grey for the rest; the orange is never a chart's colour: it stays the Spot itself.

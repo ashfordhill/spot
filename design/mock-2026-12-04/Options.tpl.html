@@ -71,8 +71,8 @@
 <main style="display: flex; flex-direction: column; gap: 40px; padding: 28px 32px 48px; box-sizing: border-box">
 <section aria-label="The icons still open" style="display: flex; flex-direction: column; gap: 16px">
 <header style="display: flex; flex-direction: column; gap: 4px">
-<h1 style="margin: 0; font: 600 24px/1.25 var(--title); letter-spacing: -0.01em">Round three: stopped or failed, with an exclamation mark</h1>
-<p style="margin: 0; color: var(--text-dim); max-width: 780px">Everything else is decided, and shown in the strip below and on the right as it will be built: Awaiting with the dot at the top, the hooks for Sent back and Forwarded, and the head of the menu as the dot with its sparkle and “Spot”. One drawing is left, and it now stands for two states: a run of yours that stopped and one that failed, both under the Dashboard’s “Needs action”. Six ways to give it an exclamation mark. What shows as chosen is my suggestion until you press another. The square dot you picked for Stopped is not a tile any more.</p>
+<h1 style="margin: 0; font: 600 24px/1.25 var(--title); letter-spacing: -0.01em">The icons, as you chose them</h1>
+<p style="margin: 0; color: var(--text-dim); max-width: 780px">Every drawing is chosen now. Stopped or failed: 1, a big dot with the mark inside. The Dashboard’s icon: clockwise, a box a second. The ring for Running turns more slowly than before, once in 2.4 seconds. The other options stay here, still pressable, in case you want to compare.</p>
 </header>
 <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px; padding: 10px 14px; background: var(--queue); border: 1px solid var(--line-dim); border-radius: 12px">
 <span style="font: 600 11px var(--body); letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-dim)">Decided</span>
@@ -135,7 +135,7 @@
 <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px">
 <sc-for list="{{ rows }}" as="m" hint-placeholder-count="9"><span style="display: inline-flex; align-items: center; gap: 7px; font-size: 13px"><span class="smg">@@GLYPH:m@@</span>{{m.stateName}}</span></sc-for>
 </div>
-<h3 style="margin: 10px 0 0; color: var(--text-dim); font: 600 11px var(--body); letter-spacing: 0.06em; text-transform: uppercase">A task passed on</h3>
+<h3 style="margin: 10px 0 0; color: var(--text-dim); font: 600 11px var(--body); letter-spacing: 0.06em; text-transform: uppercase">A Spot passed on</h3>
 <div style="display: flex; align-items: center; gap: 7px; font: 600 13px var(--body)"><svg class="face" viewBox="0 0 40 40" aria-hidden="true" style="background: var(--yellow)"><use href="#f1"></use></svg>You<svg class="i s" viewBox="0 0 24 24" aria-hidden="true" style="color: var(--text-dim)"><use href="#i-arrow"></use></svg><svg class="face" viewBox="0 0 40 40" aria-hidden="true" style="background: var(--lilac)"><use href="#f4"></use></svg>Bob<svg class="i b" viewBox="0 0 24 24" aria-hidden="true" style="margin: 0 2px"><use href="{{fwdIcon}}"></use></svg><svg class="face" viewBox="0 0 40 40" aria-hidden="true" style="background: var(--pink)"><use href="#f2"></use></svg>Priya</div>
 </div>
 </div>
@@ -144,13 +144,13 @@
 </section>
 <section aria-label="The teammate filter" style="display: flex; flex-direction: column; gap: 16px">
 <header style="display: flex; flex-direction: column; gap: 4px">
-<h2 style="margin: 0; font: 600 24px/1.25 var(--title); letter-spacing: -0.01em">Filter a lane by teammate</h2>
-<p style="margin: 0; color: var(--text-dim); max-width: 760px">Three ways to do it, each working here on the same lane. Every lane of Out (Waiting, Forwarded, Done) would get its own. Turn the mouse wheel over the faces, then press one.</p>
+<h2 style="margin: 0; font: 600 24px/1.25 var(--title); letter-spacing: -0.01em">Filter a lane by teammate: you chose A, faces alone</h2>
+<p style="margin: 0; color: var(--text-dim); max-width: 760px">A is queued as a unit of its own: a row of faces on each lane of Out (Waiting, Forwarded, Done), “All” at its start. B and C stay here for comparison. Turn the mouse wheel over the faces, then press one.</p>
 </header>
 <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px">
 <span style="margin-right: 6px; font: 600 22px/38px var(--title); letter-spacing: -0.01em">Out</span>
-<span class="fake q" role="img" aria-label="The bin: 2 withdrawn tasks" title="The bin: 2 withdrawn tasks"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-bin"></use></svg><span class="n">2</span></span>
-<span style="margin-left: 8px; color: var(--text-dim); font-size: 13px">Also shown: the bin for withdrawn tasks, after Out’s title. “Send a task” has moved to the menu.</span>
+<span class="fake q" role="img" aria-label="The bin: 2 withdrawn Spots" title="The bin: 2 withdrawn Spots"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-bin"></use></svg><span class="n">2</span></span>
+<span style="margin-left: 8px; color: var(--text-dim); font-size: 13px">Also shown: the bin for withdrawn Spots, after Out’s title.</span>
 </div>
 <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; align-items: start">
 <div style="display: flex; flex-direction: column; gap: 10px">
@@ -167,7 +167,7 @@
 </div>
 </div>
 <div style="display: flex; flex-direction: column; gap: 10px">
-<div style="display: flex; flex-direction: column; gap: 2px"><span style="font: 600 15px var(--title)"><span style="margin-right: 8px; color: var(--text-dim); font: 700 11px var(--body); letter-spacing: 0.06em">B</span>Faces with a name and a count</span><span style="font-size: 12.5px; line-height: 17px; color: var(--text-dim)">The same row, but each face says who it is and how many of the lane's tasks are theirs.</span></div>
+<div style="display: flex; flex-direction: column; gap: 2px"><span style="font: 600 15px var(--title)"><span style="margin-right: 8px; color: var(--text-dim); font: 700 11px var(--body); letter-spacing: 0.06em">B</span>Faces with a name and a count</span><span style="font-size: 12.5px; line-height: 17px; color: var(--text-dim)">The same row, but each face says who it is and how many of the lane's Spots are theirs.</span></div>
 <div class="lane">
 <div style="display: flex; align-items: center; gap: 8px; font: 600 13px/22px var(--title)">Waiting<span style="color: var(--text-dim); font-weight: 500">{{lb.count}}</span></div>
 <div class="strip" onWheel="{{ wheelStrip }}">
@@ -208,7 +208,7 @@
 class Component extends DCLogic {
   state = {
     theme: null, tile: 'plain',
-    picks: { failed: '1' }, way: '1', pace: '2',
+    picks: { failed: '1' }, way: '1', pace: '1',
     fa: 'all', fb: 'all', fc: 'all'
   };
 
@@ -300,7 +300,7 @@ class Component extends DCLogic {
       const on = chosen === person.id;
       return {
         name: person.name, face: person.face, bg: person.bg, count: count, on: on,
-        title: person.name + ', ' + count + (count === 1 ? ' task' : ' tasks'),
+        title: person.name + ', ' + count + (count === 1 ? ' Spot' : ' Spots'),
         faceCls: on ? 'fbtn on' : chosen === 'all' ? 'fbtn' : 'fbtn dim',
         pillCls: on ? 'pill on' : 'pill',
         pick: set(person.id)
@@ -325,7 +325,7 @@ class Component extends DCLogic {
       };
     });
     const chosen = stops[at];
-    const label = chosen.id === 'all' ? 'Everyone · ' + lane.count : chosen.name + ' · ' + lane.count + (lane.count === 1 ? ' task' : ' tasks');
+    const label = chosen.id === 'all' ? 'Everyone · ' + lane.count : chosen.name + ' · ' + lane.count + (lane.count === 1 ? ' Spot' : ' Spots');
     return { count: lane.count, cards: lane.cards, slots: slots, label: label, prev: go(at - 1), next: go(at + 1), step: (by) => go(at + by)() };
   }
 
@@ -350,7 +350,7 @@ class Component extends DCLogic {
     const rows = defs.filter((def) => !def.menu).map((def) => Object.assign({ stateName: def.name, title: def.title, two: def.two }, this.tileOf(def), this.glyph(this.pickOf(def))));
     const find = (key) => defs.find((def) => def.key === key);
     const word = (key) => { const def = find(key); return said(def, this.pickOf(def)); };
-    const picked = 'Shown now: stopped or failed ' + word('failed') + ' · the Dashboard’s icon ' + this.state.way + ', pace ' + this.state.pace + '. Tell me those, and the filter: A, B or C.';
+    const picked = 'Chosen: stopped or failed 1 · the Dashboard’s icon 1, pace 1 · the filter A. Shown now: stopped or failed ' + word('failed') + ' · the Dashboard’s icon ' + this.state.way + ', pace ' + this.state.pace + '.';
     const seg = (on) => (on ? 'seg on' : 'seg');
     const dash = this.dashDefs();
     const ways = dash.ways.map((w) => ({
@@ -373,7 +373,7 @@ class Component extends DCLogic {
       p: { dark: theme === 'dark', light: theme === 'light', plain: this.state.tile === 'plain', tint: this.state.tile === 'tint' },
       setDark: () => this.setState({ theme: 'dark' }), setLight: () => this.setState({ theme: 'light' }),
       setPlain: () => this.setState({ tile: 'plain' }), setTint: () => this.setState({ tile: 'tint' }),
-      reset: () => this.setState({ tile: 'plain', fa: 'all', fb: 'all', fc: 'all', picks: { failed: '1' }, way: '1', pace: '2' }),
+      reset: () => this.setState({ tile: 'plain', fa: 'all', fb: 'all', fc: 'all', picks: { failed: '1' }, way: '1', pace: '1' }),
       wheelStrip: (event) => {
         const row = event.currentTarget;
         if (!row) return;

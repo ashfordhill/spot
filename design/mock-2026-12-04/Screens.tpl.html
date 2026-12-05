@@ -46,19 +46,11 @@
 </span>
 <button type="button" class="seg" onClick="{{ reset }}">Start over</button>
 </div>
-<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px">
-<span style="color: #a39ebd">Still open, numbered as on the options board:</span>
-<sc-for list="{{ choices }}" as="ch" hint-placeholder-count="3">
-<span style="display: inline-flex; align-items: center; gap: 5px">{{ch.name}}
-<sc-for list="{{ ch.options }}" as="o" hint-placeholder-count="7"><button type="button" class="{{o.cls}}" aria-pressed="{{o.on}}" title="{{o.title}}" onClick="{{ o.pick }}">{{o.label}}</button></sc-for>
-</span>
-</sc-for>
-</div>
 <div role="status" style="color: #ffd9a8">{{note}}</div>
 </div>
 <div style="flex: 1; display: flex; flex-wrap: wrap; align-items: stretch">
 <nav aria-label="Screens" style="flex: 1 0 200px; display: flex; flex-direction: column; gap: 4px; padding: 22px 14px 16px; background: var(--rail); border-right: 1px solid var(--line-dim); box-sizing: border-box">
-<button type="button" class="nav head" title="A new Spot: send a task" aria-label="A new Spot: send a task" onClick="{{ compose }}"><svg class="i h" viewBox="0 0 24 24" aria-hidden="true"><use href="{{makeIcon}}"></use></svg><span>Spot</span></button>
+<button type="button" class="nav head" title="Send a Spot" aria-label="Send a Spot" onClick="{{ compose }}"><svg class="i h" viewBox="0 0 24 24" aria-hidden="true"><use href="{{makeIcon}}"></use></svg><span>Spot</span></button>
 <button type="button" class="{{nav.inbox}}" aria-current="{{cur.inbox}}" onClick="{{ goInbox }}"><svg class="i b" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="2.5" class="{{inboxDot}}"></circle><path d="M12 10v6.5M8.5 13L12 16.5 15.5 13"></path><path d="M4.5 16v3a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1v-3"></path></svg><span>In</span><sc-if value="{{ hasInbox }}" hint-placeholder-val="{{ true }}"><span class="count" title="{{inboxTitle}}">{{inboxCount}}</span></sc-if></button>
 <button type="button" class="{{nav.dash}}" aria-current="{{cur.dash}}" onClick="{{ goDash }}"><svg class="{{dashCls}}" viewBox="0 0 24 24" aria-hidden="true"><rect class="a" x="3.5" y="3.5" width="6.5" height="6.5" rx="1"></rect><rect class="b" x="14" y="3.5" width="6.5" height="6.5" rx="1"></rect><rect class="c" x="3.5" y="14" width="6.5" height="6.5" rx="1"></rect><rect class="d" x="14" y="14" width="6.5" height="6.5" rx="1"></rect></svg><span>Dashboard</span><sc-if value="{{ hasDash }}" hint-placeholder-val="{{ true }}"><span class="count" title="{{dashTitle}}">{{dashCount}}</span></sc-if></button>
 <button type="button" class="{{nav.sent}}" aria-current="{{cur.sent}}" onClick="{{ goSent }}"><svg class="i b" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 10.5V4M8.5 7.5L12 4l3.5 3.5"></path><circle cx="12" cy="15.5" r="2.5" class="dot"></circle><path d="M4.5 16v3a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1v-3"></path></svg><span>Out</span></button>
@@ -170,7 +162,7 @@
 <p style="margin: 0; color: var(--text-dim)">Every file handed back, newest first.</p>
 </header>
 <section aria-label="Files" style="overflow: hidden; background: var(--queue); border: 1px solid var(--line-dim); border-radius: 12px">
-<div aria-hidden="true" style="display: flex; align-items: center; gap: 14px; min-height: 36px; padding: 0 14px; background: var(--qhead); color: var(--text-dim); font: 600 11px var(--body); letter-spacing: 0.06em; text-transform: uppercase"><span style="flex: 3 1 220px">File</span><span style="flex: 0 0 64px; text-align: right">Size</span><span style="flex: 4 1 240px">Task</span><span style="flex: 3 1 190px">Made by</span><span style="flex: 0 0 116px; text-align: right">When</span></div>
+<div aria-hidden="true" style="display: flex; align-items: center; gap: 14px; min-height: 36px; padding: 0 14px; background: var(--qhead); color: var(--text-dim); font: 600 11px var(--body); letter-spacing: 0.06em; text-transform: uppercase"><span style="flex: 3 1 220px">File</span><span style="flex: 0 0 64px; text-align: right">Size</span><span style="flex: 4 1 240px">Spot</span><span style="flex: 3 1 190px">Made by</span><span style="flex: 0 0 116px; text-align: right">When</span></div>
 <sc-for list="{{ arts }}" as="f" hint-placeholder-count="7">
 <button type="button" class="row" title="Opens the file" onClick="{{ f.open }}" style="display: flex; align-items: center; gap: 14px; width: 100%; padding: 11px 14px; border-top: 1px solid var(--line-dim); box-sizing: border-box">
 <span style="flex: 3 1 220px; min-width: 0; display: flex; align-items: center; gap: 10px"><span class="ext">{{f.ext}}</span><span style="min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 14px var(--title)">{{f.name}}</span></span>
@@ -220,8 +212,8 @@
 class Component extends DCLogic {
   state = {
     screen: 'inbox', theme: null, moved: {}, binOpen: false, run: null, now: Date.now(), t0: Date.now(),
-    picks: { failed: '1' }, way: '1', pace: '2',
-    note: 'In, Dashboard and Out as the next unit is to build them. In: what came to you, and what you passed on or sent back. Dashboard: your own work, with what needs action in the middle. Out: what you asked of others. Press a task and the mock does its main action.'
+    picks: { failed: '1' }, way: '1', pace: '1',
+    note: 'In, Dashboard and Out as the next unit is to build them. In: what came to you, and what you passed on or sent back. Dashboard: your own work, with what needs action in the middle. Out: what you asked of others. Your picks are in: the big dot with the mark for stopped or failed, the Dashboard’s icon going clockwise a box a second while something runs, a slower ring. Press a Spot and the mock does its main action.'
   };
 
   componentDidMount() {
@@ -515,7 +507,7 @@ class Component extends DCLogic {
       dashCount: dashCount, hasDash: dashCount > 0, dashTitle: dashCount + ' need action',
       binCount: bin.length, hasBin: bin.length > 0, binItems: bin, binEmpty: bin.length === 0, binOpen: s.binOpen,
       showBin: s.binOpen && s.screen === 'sent',
-      binTitle: 'The bin: ' + bin.length + (bin.length === 1 ? ' withdrawn task' : ' withdrawn tasks'),
+      binTitle: 'The bin: ' + bin.length + (bin.length === 1 ? ' withdrawn Spot' : ' withdrawn Spots'),
       toggleBin: () => this.setState({ binOpen: !s.binOpen }),
       arts: arts, artCount: arts.length,
       nav: { inbox: navc('inbox'), dash: navc('dash'), sent: navc('sent'), art: navc('art') },
@@ -524,7 +516,7 @@ class Component extends DCLogic {
       p: { dark: theme === 'dark', light: theme === 'light' },
       setDark: () => this.setState({ theme: 'dark' }), setLight: () => this.setState({ theme: 'light' }),
       goInbox: go('inbox'), goDash: go('dash'), goSent: go('sent'), goArt: go('art'),
-      compose: () => this.setState({ note: 'The dot with its sparkle is a new Spot: pressing it opens the new-task box over whatever screen is open. It stands where the banner stood. The box is not drawn in this mock.' }),
+      compose: () => this.setState({ note: 'The dot with its sparkle is a new Spot: pressing it opens the box for a new Spot over whatever screen is open. It stands where the banner stood. The box is not drawn in this mock.' }),
       goMetrics: () => this.setState({ note: 'Prompt metrics has a board of its own in this mock, with its options: “Prompt metrics”.' }),
       goGithub: () => this.setState({ note: 'The GitHub extension’s page is not drawn in this mock. Its item sits under the line, with its own quiet count.' }),
       goSettings: () => this.setState({ note: 'Settings is not part of this mock.' }),

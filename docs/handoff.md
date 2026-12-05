@@ -2434,3 +2434,40 @@ committed. Order as before: S30, S31, S32, S28, S29.
 
 **How it was checked.** The mock's boards looked at in the repository's Chromium, both themes.
 No `pnpm check` and no e2e by this session: a builder was working in the tree.
+
+## 2026-12-04 · The owner's picks from the mock: S32 amended, S33 to S35 briefed and queued
+
+**The owner chose** (their words are quoted in the briefs):
+- Stopped or failed: option 1, a big dot with the exclamation mark inside. The Dashboard's menu
+  icon while something runs: clockwise, a box a second. The Running ring: slower ("a little
+  fast"); this session set it to one turn in 2.4 s, from 1.5. All three are in
+  `docs/plan/units/s32.txt`, which had not started.
+- "Spot should be used, never Task": `docs/plan/units/s33.txt`. Words a person reads change;
+  names in the code and the API keep `task` (this session's line, asked back to the owner as a
+  follow-up in that unit). `docs/plan/units/common.txt` tells every unit from S33 on.
+- The teammate filter: way A, faces alone, on each lane of Out: `docs/plan/units/s34.txt`.
+- Prompt metrics: "everyone can see everyone for now. including the self" (later "a manager
+  sort of thing"): `docs/plan/units/s35.txt`. The owner did not choose between the mock's two
+  forms of "By person" and "Sent back" ("idk ... I'm not sure"); the brief builds the first of
+  each (bars, one measure at a time; a list of who to whom) and keeps each part on its own so
+  the other form is a small change. The numbers come from a new route on the hub that answers
+  with numbers and no text.
+
+**Not objected to, so standing:** the four readings listed in the entry above (In's two lists
+of records, "To review" in In, no head line on "Needs action", the Dashboard's count).
+
+**The queue.** `runs/queue14.sh` (not committed): S30 (running), S31, S32, S33, S34, S28, S35,
+S29. S29's review now covers S33 to S35 too.
+
+**The mock** shows the picks as chosen, with the other options kept to compare; its sources and
+pictures in `design/mock-2026-12-04/` are up to date.
+
+**How it was checked.** The mock's boards looked at in the repository's Chromium. No `pnpm
+check` and no e2e by this session: a builder was working in the tree.
+
+**For the next person.**
+- If the owner chooses the other form for Prompt metrics before S35 starts
+  (`ls runs/s35.prompt.txt`), change section 5.3 or 5.4 of its brief; after, it is a small unit.
+- Still open, not asked again: "Send a Spot" on In too; emails checked by a copy to Spot; web
+  search for builders; "Make it a Spot" from a GitHub comment; whether "One plain tile" (S32) is
+  what the owner meant.
