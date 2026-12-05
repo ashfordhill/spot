@@ -20,9 +20,10 @@ if (!Number.isInteger(port) || port < 0 || port > 65535) {
 const invite = readInvite(home, process.env.SPOT_INVITE || undefined);
 const seed = process.env.SPOT_SEED === "1";
 const hub = await buildHub({ home, invite, seed });
-await hub.listen({ host, port });
+// The port it listens on: SPOT_HUB_PORT=0 takes a free one (a test's hub of its own, unit S40).
+const bound = new URL(await hub.listen({ host, port })).port;
 
-console.log(`Spot hub on http://${host}:${port}`);
+console.log(`Spot hub on http://${host}:${bound}`);
 console.log(`Invite code: ${invite}`);
 console.log(`Home: ${home}`);
 if (seed) console.log("Seed mode: x-spot-at gives a request's time (the demo's examples).");

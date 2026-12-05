@@ -20,7 +20,23 @@ const INVITE = "spot-e2e-invite";
 const port = (url: string) => new URL(url).port;
 
 /** Starts `script` with tsx; resolves once a line of its output matches `ready`. */
-function start(script: string, env: Record<string, string>, ready: RegExp): Promise<ChildProcess> {
+async function start(
+  script: string,
+  env: Record<string, string>,
+  ready: RegExp,
+): Promise<ChildProcess> {
+  return (await started(script, env, ready)).child;
+}
+
+/**
+ * Starts `script` with tsx; resolves once a line of its output matches `ready`, with that line
+ * (fresh.spec.ts reads the port a hub or desk started on port 0 took from it).
+ */
+export function started(
+  script: string,
+  env: Record<string, string>,
+  ready: RegExp,
+): Promise<{ child: ChildProcess; line: string }> {
   const child = spawn(process.execPath, ["--import", "tsx", script], {
     cwd: root,
     env: { ...process.env, ...env },
@@ -37,7 +53,7 @@ function start(script: string, env: Record<string, string>, ready: RegExp): Prom
         said.push(line);
         if (ready.test(line)) {
           clearTimeout(timer);
-          done(child);
+          done({ child, line });
         }
       });
     }

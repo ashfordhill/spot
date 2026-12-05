@@ -7,6 +7,7 @@ import { go, open, openCreate } from "./helpers.ts";
  * dice for another robot. Each time Ash's face changes in Settings, where it shows on Ash's own
  * desk ("You", among the people a Spot may be for) and on Bob's without a reload (Ash among Bob's
  * people). Then Ash is a person again. At the end Ash has the face it was, for the specs after.
+ * Ash's face on the menu's Settings (unit S40) follows each change at once.
  */
 
 test.describe.configure({ mode: "serial" });
@@ -71,6 +72,20 @@ test("Ash chooses a robot ninja and rolls another: the face changes on Ash's des
   const first = await face.innerHTML();
   expect(isRobot(first)).toBe(false);
   await expect(ashOnBobs).toHaveJSProperty("innerHTML", first);
+  // My face on the menu's Settings, at its right end, the same drawing (unit S40); no word added.
+  const settings = ash.getByRole("navigation", { name: "Screens" }).getByRole("link", {
+    name: "Settings",
+    exact: true,
+  });
+  const onMenu = settings.locator(".tile-face .face svg");
+  await expect(onMenu).toHaveJSProperty("innerHTML", first);
+  await expect(settings).toHaveText("Settings");
+  await expect(settings).toHaveAttribute("title", "Settings");
+  const box = await settings.boundingBox();
+  const faceBox = await settings.locator(".tile-face .face").boundingBox();
+  if (!box || !faceBox) throw new Error("no Settings item");
+  expect(Math.round(faceBox.width)).toBe(24);
+  expect(faceBox.x + faceBox.width).toBeGreaterThan(box.x + box.width - 20);
 
   // The robot: the same seed and colour, drawn as a robot ninja.
   await robot.click();
@@ -88,6 +103,9 @@ test("Ash chooses a robot ninja and rolls another: the face changes on Ash's des
   expect(isRobot(rolled)).toBe(true);
   await expect(robot).toHaveAttribute("aria-checked", "true");
   await expect(ashOnBobs).toHaveJSProperty("innerHTML", rolled);
+  // The dice changed the face on the menu's Settings at once.
+  await expect(onMenu).toHaveJSProperty("innerHTML", rolled);
+  expect(rolled).not.toBe(first);
   const ashOnBob = async () => {
     const state = await stateOf(BOB);
     const me = (await stateOf(ASH)).me;
@@ -109,4 +127,25 @@ test("Ash chooses a robot ninja and rolls another: the face changes on Ash's des
   const again = await face.innerHTML();
   expect(isRobot(again)).toBe(false);
   await expect(ashOnBobs).toHaveJSProperty("innerHTML", again);
+  await expect(onMenu).toHaveJSProperty("innerHTML", again);
+});
+
+test("at 420 wide the menu is icons alone: my face, 16px, sits on Settings' corner as a count does (unit S40)", async () => {
+  await ash.setViewportSize({ width: 420, height: 800 });
+  const settings = ash.getByRole("navigation", { name: "Screens" }).getByRole("link", {
+    name: "Settings",
+    exact: true,
+  });
+  const face = settings.locator(".tile-face .face");
+  await expect(face).toBeVisible();
+  await expect(settings.locator(".tile-label")).toBeHidden();
+  const box = await settings.boundingBox();
+  const at = await face.boundingBox();
+  if (!box || !at) throw new Error("no Settings item");
+  expect(Math.round(at.width)).toBe(16);
+  // On the item's upper right corner, inside it; the icon keeps its place.
+  expect(at.x + at.width).toBeLessThanOrEqual(box.x + box.width + 0.5);
+  expect(at.x).toBeGreaterThan(box.x + box.width / 2);
+  expect(at.y).toBeLessThan(box.y + box.height / 2);
+  await ash.setViewportSize({ width: 1440, height: 900 });
 });

@@ -18,7 +18,8 @@ import {
  * it is in her In under "Sent back" with Bob's face, and in Bob's In under "Sent back to you"; on
  * no board. Bob sends it again, so its record goes from Ash's list and it is new with her again;
  * she passes it on to Cleo: it is in her In under "Forwarded" with the way in three faces, on no
- * other screen of hers, and in Bob's Out under "Forwarded" with his way. A run that fails is in the
+ * other screen of hers, and in Bob's Out under "Waiting" with his way (unit S40: Out has no
+ * "Forwarded"). A run that fails is in the
  * Dashboard's "Needs action" with the chip "Failed" (unit S38: no tile on a card), counted on the
  * Dashboard alone, while Bob's Out says only "In progress". Each test leaves nothing new on either
  * In and nothing sent back.
@@ -39,7 +40,7 @@ test.afterAll(async () => {
   await bob.context().close();
 });
 
-test("a task I send back is in my In under Sent back, and in its sender's under Sent back to you; one I pass on is under Forwarded with the way in three faces, and on its sender's Out under Forwarded", async () => {
+test("a task I send back is in my In under Sent back, and in its sender's under Sent back to you; one I pass on is under Forwarded with the way in three faces, and on its sender's Out in Waiting", async () => {
   const title = "Rotate the API keys";
   await compose(bob, { to: "Ash", title, done: "No key older than 90 days is in use." });
 
@@ -116,10 +117,13 @@ test("a task I send back is in my In under Sent back, and in its sender's under 
   await expect(way.locator(".face")).toHaveCount(3);
   await expect(passed.locator(".chip, .clock, .badge")).toHaveCount(0);
   await expect(cardOf(region(ash, "New"), title)).toHaveCount(0);
-  // Pressing it opens my record: from Bob, forwarded to Cleo.
+  // Pressing it opens my record: the way at its head (unit S40), forwarded to Cleo.
   await passed.click();
   const record = ash.getByRole("dialog", { name: title });
-  await expect(record.locator(".whom")).toContainText("Bob");
+  await expect(record.locator(".top .way.large")).toHaveAttribute(
+    "aria-label",
+    "Bob sent it to you. You passed it to Cleo.",
+  );
   await expect(record.locator(".badge")).toHaveAttribute("aria-label", "Forwarded to Cleo");
   await ash.keyboard.press("Escape");
   await expect(record).toBeHidden();
@@ -129,17 +133,17 @@ test("a task I send back is in my In under Sent back, and in its sender's under 
     await expect(card(ash, title)).toHaveCount(0);
   }
 
-  // Bob's Out, "Forwarded": his way, Bob → Ash ⤳ Cleo; no chip, no clock; in List too.
+  // Bob's Out, "Waiting" (unit S40): his way, Bob → Ash ⤳ Cleo; no chip, no clock; in List too.
   await go(bob, "Out");
-  const his = cardOf(region(bob, "Forwarded"), title);
+  await expect(bob.getByRole("region", { name: "Forwarded", exact: true })).toHaveCount(0);
+  const his = cardOf(region(bob, "Waiting"), title);
   await expect(his.locator(".state")).toHaveCount(0);
   const hisWay = his.getByRole("img", { name: "You sent it to Ash. Ash passed it to Cleo." });
   await expect(hisWay.locator(".face")).toHaveCount(3);
   await expect(his.locator(".chip, .clock")).toHaveCount(0);
-  await expect(cardOf(region(bob, "Waiting"), title)).toHaveCount(0);
   await bob.getByRole("button", { name: "List" }).click();
   await expect(
-    cardOf(region(bob, "Forwarded"), title).getByRole("img", {
+    cardOf(region(bob, "Waiting"), title).getByRole("img", {
       name: "You sent it to Ash. Ash passed it to Cleo.",
     }),
   ).toBeVisible();

@@ -20,10 +20,11 @@ if (!Number.isInteger(port) || port < 0 || port > 65535) {
 
 const seed = process.env.SPOT_SEED === "1";
 const desk = await buildDesk({ home, seed, log: (line) => console.log(line) });
-await desk.listen({ host, port });
+// The port it listens on: SPOT_PORT=0 takes a free one (a test's desk of its own, unit S40).
+const bound = new URL(await desk.listen({ host, port })).port;
 
 const config = readConfig(home);
-console.log(`Spot desk on http://${host}:${port}`);
+console.log(`Spot desk on http://${host}:${bound}`);
 console.log(`Home: ${home}`);
 if (seed) console.log("Seed mode: the demo's examples may give their own times (SPOT_SEED=1).");
 console.log(

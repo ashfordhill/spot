@@ -28,7 +28,7 @@ let bob: Page;
 test.beforeAll(async ({ browser }) => {
   // Tally is Bob's to install here: an earlier run of this spec may have left it. GitHub, which
   // has a page and so an item under the menu's line (unit S28), is taken away for this spec too:
-  // an earlier spec installs it.
+  // a new desk has it from the start (unit S40).
   await uninstall(BOB, "tally");
   await uninstall(BOB, "github");
   ash = await open(browser, `${ASH}/`);

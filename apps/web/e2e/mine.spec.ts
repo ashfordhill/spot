@@ -150,11 +150,11 @@ test("one passed to Bob is in Bob's In from me; done by hand there, my Out has i
   await expect(box).toBeHidden();
   await expect(card(ash, load)).toHaveCount(0);
 
-  // Bob: from Ash, as any task, with no "via".
+  // Bob: from Ash, as any task, with no way in faces (my own Spot was passed on by nobody).
   await go(bob, "In");
   const got = cardOf(region(bob, "Sent to you"), load);
   await expect(got.locator(".who .name")).toHaveText("Ash");
-  await expect(got.locator(".via-words")).toHaveCount(0);
+  await expect(got.locator(".way")).toHaveCount(0);
   await got.click();
   const bobs = bob.getByRole("dialog", { name: load });
   await expect(bobs.getByText("p95 is under 200 ms.")).toBeVisible();

@@ -3,9 +3,9 @@ import { ASH, BOB } from "./desks.ts";
 import { card, compose, go, open, openCreate, uninstall } from "./helpers.ts";
 
 /*
- * Extensions are installed by choice (unit S27), by mouse, in two browsers at once. A desk without
- * GitHub lists it in Settings under Available, and its new-task box offers Spot's own File, Link
- * and Email only. Ash installs GitHub from Settings: her box offers its two pull requests too. She
+ * Extensions are installed by choice (unit S27), by mouse, in two browsers at once. A new desk
+ * starts with GitHub (unit S40; fresh.spec.ts); one that removed it lists it in Settings under
+ * Available, and its new-task box offers Spot's own File, Link and Email only. Ash installs GitHub from Settings: her box offers its two pull requests too. She
  * asks Bob, whose desk has no GitHub, for a merged pull request: Bob's task box draws the chip dim,
  * from the label the task carries, with "Install GitHub" at the end of the row; one press installs
  * it and the chip is drawn as any other. The test takes the task back at the end; GitHub stays
@@ -19,7 +19,8 @@ let bob: Page;
 const title = "Merge the import fix";
 
 test.beforeAll(async ({ browser }) => {
-  // Both desks start without GitHub, as a new desk does (an earlier spec may have installed it).
+  // Both desks remove GitHub (a new desk has it from the start, unit S40): what follows is a desk
+  // that removed it.
   await uninstall(ASH, "github");
   await uninstall(BOB, "github");
   ash = await open(browser, `${ASH}/`);
