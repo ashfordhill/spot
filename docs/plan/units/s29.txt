@@ -1,5 +1,5 @@
 UNIT S29: the GitHub extension: reply, resolve and mention in place; then a review by use of
-S26, S27, S30 to S35 and S28
+S26, S27, S30 to S36 and S28
 
 The owner, on 2026-12-04 (their words):
 
@@ -66,7 +66,7 @@ comment is there on the next look; a resolved thread is resolved) and keeps a li
 was sent, which the tests read. It offers the demo's people to mention. It refuses one
 conversation (locked), so the off state can be seen.
 
---- 5. Review by use of S26, S27, S30 to S35 and S28 ---
+--- 5. Review by use of S26, S27, S30 to S36 and S28 ---
 
 Then go through everything the six units before you made (they ran in that order; where S31 or
 S32 changed what S26 made, the later one holds), as a person would, by mouse, on a
@@ -106,10 +106,16 @@ fix. At least:
   it has to move at 420 wide: the wheel, a hidden face pressed, "All", the count's words, the
   lane falling back when its person's last card leaves.
 - S35 (docs/plan/units/s35.txt): Prompt metrics after real work between two desks: does every
-  number in "You" and in the table match what was done, at each period? Are the most used
-  words at each desk that person's own and nobody else's, and is anything in them that should
-  not be (a file's name, an address, a word from one pasted text)? Is any prompt's text in
-  what the hub answers? Is the cloud an oval at each size, with no two words touching?
+  number in "You" and in the table match what was done, at each period (handled is forwarded,
+  sent back and done together)? Does the dot read as "Spot" in every head, and does each say
+  so in its title? Are the most used words at each desk that person's own and nobody else's,
+  and is anything in them that should not be (a file's name, an address, a word from one
+  pasted text)? Is any prompt's text in what the hub answers? Is the cloud an oval at each
+  size, with no two words touching?
+- S36 (docs/plan/units/s36.txt): withdraw a sent Spot and restore it from the bin on Out, with
+  the other desk open: is it back in both places, and can it be run? The same for one that had
+  been sent back. Remove a Spot of your own and restore it from the bin on In. Withdraw and
+  restore twice.
 - S28 and your own: connect, choose repositories, read each kind of item, fold, Done, reply,
   resolve, mention, the off field; the count; what the page says when GitHub does not answer
   (make the made-up source fail). Read every sentence on the page as someone who has never seen

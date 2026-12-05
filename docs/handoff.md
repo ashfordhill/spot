@@ -2607,3 +2607,46 @@ periods. No `pnpm check` and no e2e by this session: a builder was working in th
 **For the next person.** The builders run on Opus 5.5 (`tools/run-plan.sh`, the "builder" role
 of the owner's launcher); the owner asked. The queue is unchanged: S31 (running), S32, S33,
 S34, S28, S35, S29.
+
+## 2026-12-04 · Prompt metrics again (handled, the dot, counts, a number beside its bar) and S36: bins give back
+
+**The owner said** (quoted whole in the briefs; their picture is
+`.docs/visual/2026-12-04-owner-metrics-bars.png`):
+- Of the table in Prompt metrics: the number to the left of its bar and in the bar's colour,
+  with "different options to choose from"; "prompts/(dot icon)" and "tokens/(dot icon)"; no
+  "Done first try"; "Sent (dot icon)", its columns counts and not per cents; "Spots handled" in
+  place of "Passed along", with a third column. Then: stop "conflating Completed with Done";
+  "handled" is the main number of "You", and its group is the table's first.
+- "In every type of trash you should be able to cclick an option to restore the item".
+
+**What was done.**
+- `docs/plan/units/s35.txt` (not started): the measures (Done for Completed; Handled, a sum;
+  Came back and Prompt changed as counts; no Done first try), "You", the table's three groups
+  and seven columns with the Spot's dot in their heads, a cell as the number and then its bar
+  in one colour, and the grey `--rest` at new values that are readable as text.
+- A new unit, `docs/plan/units/s36.txt`: a "restore" action from "withdrawn" in core, the hub
+  and the desk; Restore on each row of the bin on Out; a bin on In for a Spot of my own that I
+  removed (it was shown nowhere); the rule in docs/rules.md, design.md and AGENTS.md. S29
+  reviews it; `common.txt` names it.
+- The mock: the Metrics board with all of the above and six ways to set a number beside its
+  bar (B1 to B6), and the Screens board with both bins and Restore. Published; sources and
+  pictures in `design/mock-2026-12-04/` (the Screens board with Restore is a file of its own,
+  so that what S31 was given stays as it was while S31 runs).
+
+**This session's readings and choices** (told to the owner):
+- "Dots Handled" is read as the Spot's dot and the word "handled": on this screen the dot
+  stands for the word "Spot" in heads and labels, each with a title in words.
+- "Stop conflating Completed with Done": the screen says "Done" and never "Completed".
+- S35 builds form B1 (the number, then the bar) until the owner chooses among B1 to B6.
+- "Every type of trash" is the two things a person can throw away today: a sent Spot withdrawn,
+  and a Spot of one's own removed. "Done" on a GitHub comment (S28) is not treated as a bin;
+  S36 leaves it as a question in the follow-ups.
+- A restored Spot goes back to where it was: waiting with its receiver, or sent back to me.
+
+**How it was checked.** Both boards looked at in the repository's Chromium; the mock's Restore
+pressed through its own logic for both bins. No `pnpm check` and no e2e by this session: a
+builder was working in the tree.
+
+**For the next person.** The queue (`runs/queue15.sh`, not committed): S31 (running), S32, S33,
+S34, S36, S28, S35, S29. If the owner picks a form for the bars before S35 starts
+(`ls runs/s35.prompt.txt`), write it into section 5.2 of its brief.

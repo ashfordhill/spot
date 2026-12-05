@@ -1,0 +1,105 @@
+UNIT S36: whatever is in a bin can be put back
+
+The owner, on the evening of 2026-12-04 (their words):
+
+  "In every type of trash you should be able to cclick an option to restore the item"
+
+Where things stand. S30 made the bin on the bar of Out (then called Sent): the Spots I sent to
+someone and withdrew; a row opens the Spot to read and nothing more ("no putting back", the
+brief of that day said; docs/follow-ups.md, item 105). A Spot of my own that I remove is
+withdrawn as well, and it is shown nowhere: `binOf` in packages/core/src/places.ts leaves it
+out. Those are the two kinds of thing a person can throw away in Spot today. This unit gives
+both a way back, and makes it a rule for any bin that comes later.
+
+Units S31 to S34 came before you: read their handoff entries. Since S33 what is sent is called
+"a Spot" in every word a person reads, never "task"; names in the code and the API keep `task`.
+Everything must be right in both themes, with tokens, at 1440x900, 1100x700 and 420x800. The
+decisions below are made; do not reopen them.
+
+The mock: design/mock-2026-12-04/Screens-with-restore.tpl.html (the two bins, `restore` in its
+script) and design/mock-2026-12-04/pictures/bin-on-out-with-restore.png and
+bin-on-in-with-restore.png. Look at them before you start. Where the mock and this brief
+differ, the brief holds.
+
+The owner's demo runs on ports 4500, 4510 and 4511 from another copy of the repository. Leave it.
+Use your own: pnpm demo --ports 4530,4531,4532 --home /tmp/spot-s36
+README.md is modified and .docs/readme/ is new in the working tree: both are the owner's own
+unfinished work. Do not change, stage or commit either.
+
+--- 1. Putting a Spot back ---
+
+- A new action, "restore", in packages/core/src/machine.ts: the sender's, from "withdrawn" and
+  from nothing else. It puts the Spot back where it was when it was withdrawn: waiting with
+  whoever had it, or sent back to me if that is where I withdrew it from (the event before its
+  last "withdrawn" says which). Nothing else of it changes: its title, prompt, Definition of
+  Done, files, "review before done", who has it and the way it came. A new event, "restored".
+- The hub gets the route for it beside withdraw's, the desk passes it on as
+  POST /api/tasks/:id/restore, and docs/extensions.md says so.
+- A restored Spot that waits is in its receiver's In again, under New, as when it first came:
+  the count goes up and beats. On my side it is in Out's Waiting again. One that had been sent
+  back to me is in my In again, under "Sent back to you", to change and send.
+- A restored Spot can be withdrawn again, and restored again. Each is in its events.
+- Prove with two desks that the receiver's desk, which let the Spot go when it was withdrawn,
+  takes it up again when it is restored, without a reload.
+
+--- 2. The bin on Out ---
+
+- Each row of "Withdrawn" gets one button at its right end: Restore. An icon alone, in the
+  set's style (the mock's `i-restore`: an arrow turning back on itself; add it to design/icons
+  and the app's icons), with a title and a label that say what it does: "Restore: sends it to
+  Bob again", or "Restore: back to your In, to change and send again" for one that had been
+  sent back to me.
+- One press restores; it asks nothing first (it can be withdrawn again). The row leaves the
+  list, the box stays open, and the bin's count goes down. When the hub cannot be reached the
+  button says so as the app's other actions do, and nothing moves.
+- Pressing the row still opens the Spot to read. That opened box has the same Restore among its
+  buttons.
+
+--- 3. A bin on In, for a Spot of my own that I removed ---
+
+- In's bar gets the same bin, after the title and the count, drawn and behaving as Out's: the
+  button with its quiet count and the title "The bin: 2 removed Spots"; the box "Removed"; each
+  row the Spot's title and when it was removed, newest first; "Nothing removed." when empty. A
+  row opens the Spot to read.
+- Each row has Restore: "Restore: back to your In". The Spot is in In's New again, under "Sent
+  to you", waiting to be run.
+- One component for both bins. docs/rules.md, "A Spot for myself" and "Withdrawn", say where a
+  removed Spot is and that both bins give back; `binOf` gets its fellow for my own.
+- "Remove" keeps its question ("Remove this Spot?"). Its title now says where it goes: "Remove:
+  moves it to the bin".
+
+--- 4. The rule ---
+
+- docs/rules.md and docs/plan/design.md (where it lists what holds everywhere) get the rule:
+  whatever a person can put in a bin, they can restore from it with one press, to where it was.
+  A new kind of bin comes with its Restore.
+- AGENTS.md gets it as one line under "Rules", in that list's manner: **Bins give back.** and
+  the sentence above.
+- Not in this unit: emptying a bin, or a limit on how far back it reaches. docs/follow-ups.md,
+  item 105, is brought up to date: putting back is done; emptying is still a question for the
+  owner.
+- Not a bin, and not touched: "Done" on a comment in the GitHub extension (S28), which puts it
+  away on that page. Write it in docs/follow-ups.md as a question for the owner: whether what
+  is put away there should have a way back too.
+
+--- 5. Tests and records ---
+
+- Unit tests, in core: "restore" allowed for the sender from "withdrawn" and for nobody else
+  and from nothing else; back to waiting; back to sent back; nothing else changed; the event;
+  withdrawn and restored twice; `binOf` and its fellow for my own Spots.
+- Unit tests, on the hub and the desk: the route; who may; what the receiver is given again.
+- Unit tests, in the web app: both bins' rows with Restore, its titles for each case, the row
+  leaving and the count going down, the hub not reachable, the opened box's Restore, "Nothing
+  removed.".
+- Mouse tests, with two desks: Ash sends Bob a Spot, withdraws it, restores it from the bin on
+  Out: it is in Ash's Waiting and in Bob's New again and Bob can run it. Ash removes a Spot of
+  their own and restores it from the bin on In.
+- tools/examples.mjs: one removed Spot of my own, so that In's bin has something in the demo.
+- design/mockup.html: both bins open, with Restore; both themes.
+- Look at it by mouse in both themes at the three sizes. Record under today's date heading in
+  .docs/VISUAL_IMPROVEMENTS.md (files .docs/visual/<today>-s36-<name>.png, 1440x900, dark unless
+  said): Out with the bin open; In with the bin open; the same two at 420x800; Out with the bin
+  open in the light theme.
+- docs/guide.md and docs/plan/design.md say what now exists; design section 12 gets the owner's
+  words above and one line for each thing done. docs/follow-ups.md for what you left. Your
+  entry at the end of docs/handoff.md. All checks in AGENTS.md pass.

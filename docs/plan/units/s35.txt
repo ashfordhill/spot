@@ -49,6 +49,26 @@ numbers with thin bars; W1 is the words as a cloud; P2 is my own words alone; L2
 "Length of the first prompt". "In all" was the table's first group of columns: Completed, Sent
 and Tokens spent.
 
+Then, of the table, with a picture of one column, its numbers over their bars
+(.docs/visual/2026-12-04-owner-metrics-bars.png):
+
+  "instead of the bars like this, can we try to move the number to the left of the bar and be
+  the same color as the bar? maybe give me some different options to choose from here to make
+  it really sleek. like an option to look like they're connected to the bar sort of cursive
+  like. oh and let's rename it to like prompts/(dot icon) and tokens/(dot icon) and kill Done
+  first try. Umm. Sent (dot icon) and the came back vs prompt additions..should be counts
+  instead of percents. Spots handled should replace Passed Along and then add a third
+  subcategory for Completed."
+
+  "Oh and we should stop conflating Completed with Done. On the You main metric to Dots Handled
+  instead of Dots Completed. And then move the Dots Handled category in the middle menu from
+  the last section to become the first section (instead of like prompt and the token stuff,
+  that can get further to the right)."
+
+How this brief reads those two: the Spot's dot stands for the word "Spot" in this screen's
+heads and labels; what a person finished is called "Done", the app's word, and never
+"Completed"; "handled" is forwarded, sent back and done together.
+
 Units S30 to S34 came before you: read their handoff entries. Since S33 what is sent is called
 "a Spot" in every word a person reads, never "task"; names in the code and the API keep `task`.
 Everything must be right in both themes, with tokens, at 1440x900, 1100x700 and 420x800. The
@@ -86,7 +106,7 @@ unfinished work. Do not change, stage or commit either.
   person who asks, their own most used words (section 4). The desk passes it on as
   GET /api/metrics?period=7d|30d|all (docs/extensions.md: the web app uses nothing an extension
   could not use).
-- What the answer holds: people's names and ids; counts, means, medians and shares; and the
+- What the answer holds: people's names and ids; counts, means and medians; and the
   asker's own list of words and short phrases with a count each. No prompt, no title, no Definition
   of Done, no reason and no summary is in it, whole or in part. A unit test sends Spots with a
   marked sentence in every text and proves that no marked sentence, and no marked word that
@@ -95,8 +115,8 @@ unfinished work. Do not change, stage or commit either.
   person's words go to that person alone: nobody is given another's. Write in
   docs/follow-ups.md, as a question for the owner, that reading the numbers is meant to become
   something for a manager.
-- A withdrawn Spot counts nowhere. A Spot to oneself counts for what its person did (completed,
-  tokens, prompts, first try) and in nothing about sending.
+- A withdrawn Spot counts nowhere. A Spot to oneself counts for what its person did (done,
+  tokens, prompts) and in nothing about sending.
 
 --- 3. The measures ---
 
@@ -104,28 +124,30 @@ Say each of these in docs/rules.md, under a new head "Prompt metrics", as plainl
 number nobody can explain is worth nothing.
 
 For a person, over the Spots they finished in the period (by when each was done):
-- Completed: how many, by an agent or by hand.
+- Done: how many, by an agent or by hand. The word is "Done", as everywhere in the app; this
+  screen never says "Completed".
 - Tokens spent: over those an agent ran and reported tokens for, tokens in and out, added up.
 - Prompts per Spot: over those an agent ran, the mean number of prompts the receiver gave the
   agent: the prompt as run and every prompt after it, as the receipt counts them since S30.
 - Tokens per Spot: over those an agent ran and reported tokens for, the median of tokens in and
   out together.
-- Done first try: of those an agent ran, the share finished on the first prompt alone and never
-  returned for changes.
 
 For a person as a sender, over the Spots they sent to someone else in the period (by when each
 was sent):
 - Sent: how many.
-- Came back: the share that was sent back at least once.
-- Prompt changed: of those that were started, the share whose prompt as run is not the prompt as
-  sent (space at the ends does not count).
+- Came back: how many of them were sent back at least once. A count, not a share.
+- Prompt changed: how many of them were started with a prompt as run that is not the prompt as
+  sent (space at the ends does not count). A count, not a share.
 
 For a person as one who hands a Spot on or back, in the period:
 - Forwarded: how many times they passed a Spot on to someone else.
 - Sent back: how many times they sent a Spot back to whoever sent it.
 
-The screen shows Completed, Sent and Tokens spent for me alone (5.1) and the other seven for
-everyone (5.2). The route gives all ten for each person.
+And one sum:
+- Handled: Forwarded, Sent back and Done together.
+
+The route gives every one of these for each person. The screen shows Handled, Sent and Tokens
+spent for me alone (5.1), and seven for everyone (5.2).
 
 --- 4. The most used words ---
 
@@ -163,25 +185,36 @@ and unit tests, so that it can be tuned without touching the hub or the screen.
 
 5.1 "You": one box across the page.
 - My face (44 px) and the word "You", large (the mock's 34 px, in the headings' type). Then
-  three numbers, each large with its name under it, a hairline between them: "Spots completed",
-  "Spots sent", "Tokens spent". My numbers for the period, and nothing else: no other person,
-  no team, no range.
+  three numbers, each large with its name under it, a hairline between them: handled, sent,
+  Tokens spent. The first two names are the Spot's dot and one word: the dot then "handled";
+  the dot then "sent". My numbers for the period, and nothing else: no other person, no team,
+  no range.
 - The box's left edge is 4 px of the accent (section 6).
-- Each number has a title that says it in words ("You finished 34 Spots in the last 30 days").
+- Each number has a title that says it in words ("You handled 43 Spots in the last 30 days: 34
+  done, 6 sent back, 3 forwarded").
 
 5.2 The main part: a table of every measure for each person, in a box with no head.
 - No name over the box, no line of explanation and no key to the colours: the faces and names
   say who is who.
 - A row for each person on the hub: me first, named "You"; then everyone else in the order of
   their names. Each row starts with the face and the name.
-- Seven columns in three groups, each group with a small head over its columns: "For each Spot
-  they ran": Prompts per Spot, Tokens per Spot, Done first try. "Of the Spots they sent": Came
-  back, Prompt changed. "Passed along": Forwarded, Sent back. A column's head has a title that
-  says what it counts, in the words of docs/rules.md.
-- A cell is the number and, under it, a thin bar: against the largest number in its column; a
-  share against 100. My bars are in the accent, everyone else's in the grey (section 6). A cell
-  whose number is nought has no bar; a mean, median or share with nothing under it reads "-"
-  and has no bar. Every cell has a title: who, which measure, the number.
+- Seven columns in three groups, in this order, each group with a small head over its columns:
+  the dot then "handled": Forwarded, Sent back, Done. "For each", the dot, "they ran":
+  "Prompts/" and the dot, "Tokens/" and the dot. "Sent" then the dot: Came back, Prompt
+  changed.
+- The dot is the Spot's own: a round 8 px dot in `--spot`, in the line of the words, standing
+  for the word "Spot". Every head that holds it has a title and a label in words ("Spots
+  handled", "For each Spot they ran", "Prompts per Spot", "Tokens per Spot", "Of the Spots they
+  sent"); a column's title also says what it counts, in the words of docs/rules.md.
+- A cell is one line: the number, set to the right in a slot 44 px wide, and then its bar,
+  thin, as long as the number is of the largest in its column. The number and the bar have one
+  colour: the accent in my row, the grey in everyone else's (section 6). A number of nought has
+  no bar; a mean or median with nothing under it reads "-" and has no bar. Every cell has a
+  title: who, which measure, the number.
+- That is the mock's form B1, "The number, then the bar". The mock holds six such forms (B1 to
+  B6, its `.b1` to `.b6` styles) for the owner to choose from; they had not chosen when this
+  was written. If they have, this brief says so here; if not, build B1. Keep a cell one small
+  component, so that another form is a change of that component and its styles alone.
 - Where the window is too narrow for seven columns, the table moves sideways inside its box
   with a scrollbar, and the faces and names stay in place at its left.
 
@@ -226,21 +259,26 @@ other; the table moves sideways as said.
 
 - Two colours carry everything, and only two (the owner's choice): mine is the accent
   (`--accent`, each theme's own); everyone else's is a grey, a new token `--rest` in
-  design/tokens.css and design/dark.css (#6c6790 in the dark theme, #8a93a6 in the light). The
-  orange is never the colour of a bar or a word here: it is the Spot itself.
-- Every number, name and head is in the text tokens, never in a mark's colour. The one
-  exception is the cloud, whose words are its marks (5.3).
+  design/tokens.css and design/dark.css: #7e7e8b in the dark theme, #6b7488 in the light. This
+  grey is also the colour of numbers, so it was chosen to be readable as text on each theme's
+  surface and still clearly apart from the accent; use these values as they are.
+- The orange is the colour of no bar, number or word here. It is the Spot itself, and on this
+  screen that is the dot in the heads and labels.
+- The table's numbers have their bar's colour (the owner asked). Every other number, name and
+  head is in the text tokens. The cloud's words are its marks (5.3).
 - Bars are thin, 4 px, rounded at the far end, square at the base, and start at zero.
 - Numbers line up (tabular figures). Tokens read in thousands with a K and no decimals ("64K"),
   from a million with an M and one decimal ("2.5M"), under a thousand as they are; prompts per
-  Spot with one decimal; shares as whole per cents.
+  Spot with one decimal.
 - Plain CSS, and SVG for the cloud. No chart library and no new dependency.
 - Not built, by the owner's word: a filter by person; a head, a line or a key on the table; the
-  columns Completed, Sent and Tokens spent in the table; other people's words; and the boxes
+  word "Completed"; "Done first try"; shares in per cent; other people's words; and the boxes
   "Tokens", "Asking for an artifact", "Length of the first prompt", the six totals, "Sent back"
   as a list of who to whom, and the line of prompts per Spot over time.
 - This brief's own choices, where the owner said only what they wanted: the rule for the words
-  (section 4); the oval's function and its numbers (5.3); the order of the table's rows.
+  (section 4); the oval's function and its numbers (5.3); the order of the table's rows; the
+  dot in "For each ... they ran" and in the labels of "You"; the name "Prompt changed" kept
+  (the owner once called it "prompt additions"); the two values of the grey.
 
 --- 7. The demo ---
 
@@ -261,13 +299,16 @@ other; the table moves sideways as said.
   oval, with a made-up measure: the first word in the middle; no two boxes touching; the same
   places on every call; wider than tall by about the proportion asked for; the narrow shape.
 - Unit tests, on the hub: each measure of section 3 against Spots made for it, at each edge
-  (none; by hand; no tokens reported; returned for changes; sent back twice; passed on twice; a
-  Spot to oneself; withdrawn); the three periods; whose prompts count for whose words; that the
-  asker gets their own words and nobody else's; the answer holding no prompt or other text.
-- Unit tests, in the web app: "You" holding my three numbers and nobody else's; the table
-  without a head or a key, its rows in order, its seven columns, a bar's length and colour, "-"
-  and nought; the cloud's sizes and colours, its head alone, "Not enough prompts yet."; the
-  formats of the numbers; the empty period.
+  (none; by hand; no tokens reported; sent back twice, which comes back once; passed on twice;
+  a Spot to oneself; withdrawn); the sum; the three periods; whose prompts count for whose
+  words; that the asker gets their own words and nobody else's; the answer holding no prompt
+  or other text.
+- Unit tests, in the web app: "You" holding my three numbers and nobody else's, the first of
+  them the sum; the table without a head or a key, its rows in order, its three groups and
+  seven columns in order, the dot with its words in every head that holds it, a cell's number
+  and bar in one colour, a bar's length, "-" and nought; the word "Completed" nowhere; the
+  cloud's sizes and colours, its head alone, "Not enough prompts yet."; the formats of the
+  numbers; the empty period.
 - Mouse tests: with two desks, Bob sends Ash Spots; Ash runs one with one prompt, one with
   three, sends one back; the screen, opened from the menu, shows those numbers in "You" and in
   the table, and the period changes them; Ash's cloud holds words from Ash's prompts and Bob's

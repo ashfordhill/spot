@@ -1,0 +1,558 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Spot: the screens as queued</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&amp;family=JetBrains+Mono:wght@500&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+@@HELMET@@
+@@OPTCSS@@
+.sp .binb{position:relative;display:grid;place-items:center;flex:none;width:34px;height:34px;border-radius:9px;border:1px solid var(--line-dim);background:var(--paper);color:var(--text);box-sizing:border-box}
+.sp .binb:hover{background:var(--up)}
+.sp .binb.sm{width:30px;height:30px;border-radius:8px}
+.sp .binb .n{position:absolute;top:-6px;right:-6px;min-width:17px;height:17px;padding:0 4px;border-radius:999px;background:var(--up);border:1px solid var(--line-dim);font:700 10px/15px var(--body);text-align:center;box-sizing:border-box}
+.ext{flex:none;min-width:40px;height:22px;padding:0 6px;border-radius:6px;background:var(--accent-soft);color:var(--accent);font:700 10px/22px var(--mono);letter-spacing:.04em;text-align:center;box-sizing:border-box}
+.sp .btn{display:inline-flex;align-items:center;gap:8px;height:38px;padding:0 14px;border-radius:9px;border:1px solid var(--line-dim);background:var(--paper);font:600 14px var(--body)}
+.sp .btn:hover{background:var(--up)}
+.sp .btn.main{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.sp .seg.n{min-width:30px;padding:0 6px;text-align:center}
+.bub{align-self:flex-start;max-width:84%;font:450 14px/1.5 var(--body)}
+.bub.me{align-self:flex-end;padding:9px 13px;border-radius:12px 12px 3px 12px;background:var(--accent-soft)}
+.pane{display:flex;flex-direction:column;gap:6px;padding:14px;background:var(--queue);border:1px solid var(--line-dim);border-radius:12px}
+.pane h2{margin:0;font:600 13px var(--title)}
+.pane p{margin:0}
+.sp .mine{align-self:flex-end;max-width:92%;display:flex;flex-direction:column;align-items:flex-end;gap:3px}
+.sp .mine span:first-child{padding:7px 11px;border-radius:10px 10px 3px 10px;background:var(--accent-soft);font-size:13px;line-height:18px}
+.sp .mine:hover span:first-child{background:var(--up)}
+.sp .mine span:last-child{font-size:11px;color:var(--text-dim)}
+</style>
+</helmet>
+<div class="sp" data-theme="{{theme}}" style="min-height: 100vh; display: flex; flex-direction: column; background-color: var(--desk); background-image: var(--grid); background-size: 24px 24px; color: var(--text); font: 400 14px/1.45 var(--body)">
+<svg aria-hidden="true" style="position: absolute; width: 0; height: 0; overflow: hidden">
+@@SYMBOLS@@
+@@FACES@@
+@@OPTSYM@@
+<symbol id="i-restore" viewBox="0 0 24 24"><path d="M5 12a7 7 0 1 0 2.2-5.1"></path><path d="M4.6 4.4v4.2h4.2"></path></symbol>
+</svg>
+<div style="display: flex; flex-direction: column; gap: 8px; padding: 10px 16px; background: #0c0b12; color: #d8d4ea; border-bottom: 1px solid #2f2a47; font: 500 12px/1.4 system-ui, sans-serif">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px">
+<strong style="font-weight: 700; color: #ffffff">Mock controls</strong>
+<span style="display: inline-flex; align-items: center; gap: 6px">Theme
+<button type="button" class="{{c.dark}}" aria-pressed="{{p.dark}}" onClick="{{ setDark }}">Dark</button>
+<button type="button" class="{{c.light}}" aria-pressed="{{p.light}}" onClick="{{ setLight }}">Light</button>
+</span>
+<button type="button" class="seg" onClick="{{ reset }}">Start over</button>
+</div>
+<div role="status" style="color: #ffd9a8">{{note}}</div>
+</div>
+<div style="flex: 1; display: flex; flex-wrap: wrap; align-items: stretch">
+<nav aria-label="Screens" style="flex: 1 0 200px; display: flex; flex-direction: column; gap: 4px; padding: 22px 14px 16px; background: var(--rail); border-right: 1px solid var(--line-dim); box-sizing: border-box">
+<button type="button" class="nav head" title="Send a Spot" aria-label="Send a Spot" onClick="{{ compose }}"><svg class="i h" viewBox="0 0 24 24" aria-hidden="true"><use href="{{makeIcon}}"></use></svg><span>Spot</span></button>
+<button type="button" class="{{nav.inbox}}" aria-current="{{cur.inbox}}" onClick="{{ goInbox }}"><svg class="i b" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="2.5" class="{{inboxDot}}"></circle><path d="M12 10v6.5M8.5 13L12 16.5 15.5 13"></path><path d="M4.5 16v3a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1v-3"></path></svg><span>In</span><sc-if value="{{ hasInbox }}" hint-placeholder-val="{{ true }}"><span class="count" title="{{inboxTitle}}">{{inboxCount}}</span></sc-if></button>
+<button type="button" class="{{nav.dash}}" aria-current="{{cur.dash}}" onClick="{{ goDash }}"><svg class="{{dashCls}}" viewBox="0 0 24 24" aria-hidden="true"><rect class="a" x="3.5" y="3.5" width="6.5" height="6.5" rx="1"></rect><rect class="b" x="14" y="3.5" width="6.5" height="6.5" rx="1"></rect><rect class="c" x="3.5" y="14" width="6.5" height="6.5" rx="1"></rect><rect class="d" x="14" y="14" width="6.5" height="6.5" rx="1"></rect></svg><span>Dashboard</span><sc-if value="{{ hasDash }}" hint-placeholder-val="{{ true }}"><span class="count" title="{{dashTitle}}">{{dashCount}}</span></sc-if></button>
+<button type="button" class="{{nav.sent}}" aria-current="{{cur.sent}}" onClick="{{ goSent }}"><svg class="i b" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 10.5V4M8.5 7.5L12 4l3.5 3.5"></path><circle cx="12" cy="15.5" r="2.5" class="dot"></circle><path d="M4.5 16v3a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1v-3"></path></svg><span>Out</span></button>
+<span role="separator" style="height: 1px; margin: 8px 6px; background: var(--line-dim)"></span>
+<button type="button" class="nav" onClick="{{ goGithub }}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-gh"></use></svg><span>GitHub</span><span class="count q" title="3 new comments">3</span></button>
+<span aria-hidden="true" style="flex: 1; min-height: 24px"></span>
+<button type="button" class="nav" onClick="{{ goMetrics }}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chart"></use></svg><span>Prompt metrics</span></button>
+<button type="button" class="{{nav.art}}" aria-current="{{cur.art}}" onClick="{{ goArt }}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-files"></use></svg><span>Artifacts</span></button>
+<button type="button" class="nav" onClick="{{ goSettings }}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-set"></use></svg><span>Settings</span></button>
+</nav>
+<main style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 18px; padding: 24px 28px 40px; box-sizing: border-box">
+<sc-if value="{{ isInbox }}" hint-placeholder-val="{{ true }}">
+<header style="display: flex; flex-direction: column; gap: 2px">
+<div style="display: flex; align-items: center; gap: 10px"><h1 style="margin: 0; font: 600 22px/34px var(--title); letter-spacing: -0.01em">In</h1><span title="{{inboxTitle}}" style="padding: 2px 9px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font: 600 12px var(--body)">{{inboxCount}}</span><button type="button" class="binb" title="{{inBin.title}}" aria-label="{{inBin.title}}" aria-expanded="{{inBin.open}}" onClick="{{ toggleBin }}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-bin"></use></svg><sc-if value="{{ inBin.has }}" hint-placeholder-val="{{ true }}"><span class="n">{{inBin.count}}</span></sc-if></button></div>
+<p style="margin: 0; color: var(--text-dim)">What others sent you.</p>
+</header>
+<sc-if value="{{ inBin.show }}" hint-placeholder-val="{{ false }}">
+<section aria-label="Removed" style="overflow: hidden; max-width: 620px; background: var(--queue); border: 1px solid var(--line-dim); border-radius: 12px">
+<h2 style="margin: 0; display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px; background: var(--qhead); font: 600 14px var(--title)">Removed<span style="color: var(--text-dim); font: 500 13px var(--body)">{{inBin.count}}</span></h2>
+<sc-for list="{{ inBin.items }}" as="w" hint-placeholder-count="1">
+<div style="display: flex; align-items: center; gap: 12px; padding: 8px 14px; border-top: 1px solid var(--line-dim)"><span style="flex: 1; min-width: 0; font: 600 14px var(--title)">{{w.title}}</span><span style="font-size: 12px; color: var(--text-dim)">{{w.when}}</span><button type="button" class="binb sm" title="{{w.say}}" aria-label="{{w.say}}" onClick="{{ w.restore }}"><svg class="i s" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-restore"></use></svg></button></div>
+</sc-for>
+<sc-if value="{{ inBin.empty }}" hint-placeholder-val="{{ false }}"><p style="margin: 0; padding: 18px 14px; border-top: 1px solid var(--line-dim); color: var(--text-dim)">Nothing removed.</p></sc-if>
+</section>
+</sc-if>
+<div style="display: flex; flex-wrap: wrap; align-items: flex-start; gap: 16px">
+<section aria-label="New" style="flex: 1.45 1 480px; min-width: 0; overflow: hidden; background: var(--queue); border: 1px solid var(--line-dim); border-radius: 12px">
+<h2 style="margin: 0; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; background: var(--qhead); font: 600 15px var(--title); letter-spacing: -0.01em">New<span style="color: var(--text-dim); font: 500 13px var(--body)">{{news.count}}</span></h2>
+<sc-for list="{{ news.groups }}" as="g" hint-placeholder-count="3">
+<h3 style="margin: 0; display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 0 14px; border-top: 1px solid var(--line-dim); color: var(--text-dim); font: 600 11px var(--body); letter-spacing: 0.06em; text-transform: uppercase"><svg class="i s b" viewBox="0 0 24 24" aria-hidden="true" style="color: var(--text)"><use href="{{g.icon}}"></use></svg>{{g.name}}<span>{{g.count}}</span></h3>
+<sc-for list="{{ g.items }}" as="t" hint-placeholder-count="2">
+<button type="button" class="row" title="{{t.hint}}" onClick="{{ t.act }}" style="display: flex; align-items: flex-start; gap: 12px; width: 100%; padding: 11px 14px; border-top: 1px solid var(--line-dim); box-sizing: border-box">
+<span class="tl" role="img" aria-label="{{t.stateName}}" style="background: var(--paper); color: var(--text); border-color: var(--line-dim)">@@GLYPH:t@@</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; padding-top: 7px">
+<span style="font: 600 15px/1.35 var(--title); letter-spacing: -0.01em">{{t.title}}</span>
+<sc-if value="{{ t.hasWants }}" hint-placeholder-val="{{ true }}">
+<span style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 4px">
+<sc-if value="{{ t.hasWantsLabel }}" hint-placeholder-val="{{ true }}"><span style="font: 600 12px var(--body); color: var(--text-dim)">{{t.wantsLabel}}</span></sc-if>
+<sc-for list="{{ t.wants }}" as="w" hint-placeholder-count="1"><span class="chip"><sc-if value="{{ w.hasIcon }}" hint-placeholder-val="{{ true }}"><svg class="i s" viewBox="0 0 24 24" aria-hidden="true"><use href="{{w.icon}}"></use></svg></sc-if>{{w.label}}</span></sc-for>
+</span>
+</sc-if>
+</span>
+<span style="flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; min-width: 92px">
+<span style="display: inline-flex; align-items: center; gap: 7px; font: 600 13px var(--body)"><svg class="face" viewBox="0 0 40 40" aria-hidden="true" style="background: {{t.faceBg}}"><use href="{{t.face}}"></use></svg>{{t.who}}</span>
+<sc-if value="{{ t.hasVia }}" hint-placeholder-val="{{ false }}"><span style="font-size: 12px; color: var(--text-dim)">{{t.via}}</span></sc-if>
+<span style="font-size: 12px; color: var(--text-dim)">{{t.date}}</span>
+</span>
+<svg class="i s" viewBox="0 0 24 24" aria-hidden="true" style="margin-top: 9px; color: var(--text-dim)"><use href="#i-chev"></use></svg>
+</button>
+</sc-for>
+</sc-for>
+<sc-if value="{{ news.isEmpty }}" hint-placeholder-val="{{ false }}"><p style="margin: 0; padding: 22px 14px; border-top: 1px solid var(--line-dim); text-align: center; color: var(--text-dim)">Nothing new.</p></sc-if>
+</section>
+<div style="flex: 1 1 340px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+<sc-for list="{{ records }}" as="col" hint-placeholder-count="2">
+<section aria-label="{{col.title}}" style="overflow: hidden; background: var(--queue); border: 1px solid var(--line-dim); border-radius: 12px">
+<h2 style="margin: 0; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; background: var(--qhead); font: 600 15px var(--title); letter-spacing: -0.01em"><svg class="i s b" viewBox="0 0 24 24" aria-hidden="true"><use href="{{col.icon}}"></use></svg>{{col.title}}<span style="color: var(--text-dim); font: 500 13px var(--body)">{{col.count}}</span><span style="margin-left: auto; color: var(--text-dim); font: 400 12.5px var(--body)">{{col.line}}</span></h2>
+<sc-for list="{{ col.items }}" as="t" hint-placeholder-count="2">
+<button type="button" class="row" title="{{t.hint}}" onClick="{{ t.act }}" style="display: flex; align-items: flex-start; gap: 12px; width: 100%; padding: 11px 14px; border-top: 1px solid var(--line-dim); box-sizing: border-box">
+<span class="tl" role="img" aria-label="{{t.stateName}}" style="background: var(--paper); color: var(--text); border-color: var(--line-dim)">@@GLYPH:t@@</span>
+<span style="flex: 1; min-width: 0; padding-top: 7px; font: 600 15px/1.35 var(--title); letter-spacing: -0.01em">{{t.title}}</span>
+<sc-if value="{{ t.isWay }}" hint-placeholder-val="{{ true }}"><span role="img" aria-label="{{t.wayWords}}" title="{{t.wayWords}}" style="flex: none; display: inline-flex; align-items: center; gap: 3px; margin-top: 6px"><sc-for list="{{ t.way }}" as="k" hint-placeholder-count="5"><sc-if value="{{ k.isFace }}" hint-placeholder-val="{{ true }}"><svg class="face" viewBox="0 0 40 40" aria-hidden="true" style="background: {{k.bg}}; width: 22px; height: 22px"><use href="{{k.face}}"></use></svg></sc-if><sc-if value="{{ k.isArrow }}" hint-placeholder-val="{{ false }}"><svg class="i s" viewBox="0 0 24 24" aria-hidden="true" style="color: var(--text-dim)"><use href="#i-arrow"></use></svg></sc-if><sc-if value="{{ k.isFwd }}" hint-placeholder-val="{{ false }}"><svg class="i b" viewBox="0 0 24 24" aria-hidden="true" style="width: 19px; height: 19px"><use href="#fw-2"></use></svg></sc-if></sc-for></span></sc-if>
+<sc-if value="{{ t.isSingle }}" hint-placeholder-val="{{ false }}"><span role="img" aria-label="{{t.who}}" title="{{t.who}}" style="flex: none; margin-top: 4px"><svg class="face" viewBox="0 0 40 40" aria-hidden="true" style="background: {{t.faceBg}}"><use href="{{t.face}}"></use></svg></span></sc-if>
+</button>
+</sc-for>
+<sc-if value="{{ col.isEmpty }}" hint-placeholder-val="{{ false }}"><p style="margin: 0; padding: 22px 14px; border-top: 1px solid var(--line-dim); text-align: center; color: var(--text-dim)">{{col.none}}</p></sc-if>
+</section>
+</sc-for>
+</div>
+</div>
+</sc-if>
+<sc-if value="{{ isBoard }}" hint-placeholder-val="{{ false }}">
+<header style="display: flex; flex-direction: column; gap: 2px">
+<div style="display: flex; align-items: center; gap: 12px"><h1 style="margin: 0; font: 600 22px/34px var(--title); letter-spacing: -0.01em">{{board.title}}</h1>
+<sc-if value="{{ isSent }}" hint-placeholder-val="{{ false }}"><button type="button" class="binb" title="{{binTitle}}" aria-label="{{binTitle}}" aria-expanded="{{binOpen}}" onClick="{{ toggleBin }}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-bin"></use></svg><sc-if value="{{ hasBin }}" hint-placeholder-val="{{ true }}"><span class="n">{{binCount}}</span></sc-if></button></sc-if>
+</div>
+<p style="margin: 0; color: var(--text-dim)">{{board.sub}}</p>
+</header>
+<sc-if value="{{ showBin }}" hint-placeholder-val="{{ false }}">
+<section aria-label="Withdrawn" style="overflow: hidden; max-width: 620px; background: var(--queue); border: 1px solid var(--line-dim); border-radius: 12px">
+<h2 style="margin: 0; display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px; background: var(--qhead); font: 600 14px var(--title)">Withdrawn<span style="color: var(--text-dim); font: 500 13px var(--body)">{{binCount}}</span></h2>
+<sc-for list="{{ binItems }}" as="w" hint-placeholder-count="2">
+<div style="display: flex; align-items: center; gap: 12px; padding: 8px 14px; border-top: 1px solid var(--line-dim)"><span style="flex: 1; min-width: 0; font: 600 14px var(--title)">{{w.title}}</span><span style="display: inline-flex; align-items: center; gap: 7px; font: 600 13px var(--body)"><svg class="face" viewBox="0 0 40 40" aria-hidden="true" style="background: {{w.faceBg}}; width: 22px; height: 22px"><use href="{{w.face}}"></use></svg>{{w.who}}</span><span style="font-size: 12px; color: var(--text-dim)">{{w.when}}</span><button type="button" class="binb sm" title="{{w.say}}" aria-label="{{w.say}}" onClick="{{ w.restore }}"><svg class="i s" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-restore"></use></svg></button></div>
+</sc-for>
+<sc-if value="{{ binEmpty }}" hint-placeholder-val="{{ false }}"><p style="margin: 0; padding: 18px 14px; border-top: 1px solid var(--line-dim); color: var(--text-dim)">Nothing withdrawn.</p></sc-if>
+</section>
+</sc-if>
+<div style="display: flex; flex-wrap: wrap; align-items: flex-start; gap: 14px">
+<sc-for list="{{ board.lanes }}" as="lane" hint-placeholder-count="3">
+<section aria-label="{{lane.name}}" style="flex: 1 1 280px; min-width: 0; display: flex; flex-direction: column; gap: 10px">
+<h2 style="margin: 0; display: flex; align-items: baseline; gap: 9px; padding: 0 4px; font: 600 13px/22px var(--title)">{{lane.name}}<sc-if value="{{ lane.hasLine }}" hint-placeholder-val="{{ false }}"><span style="color: var(--text-dim); font: 400 12.5px var(--body)">{{lane.line}}</span></sc-if><span style="margin-left: auto; color: var(--text-dim); font-weight: 500">{{lane.count}}</span></h2>
+<div style="display: flex; flex-direction: column; gap: 10px; min-height: 140px; padding: 10px; border: 1px dashed var(--line-dim); border-radius: 12px">
+<sc-for list="{{ lane.items }}" as="t" hint-placeholder-count="2">
+<button type="button" class="card" title="{{t.hint}}" onClick="{{ t.act }}" style="display: flex; flex-direction: column; gap: 8px; width: 100%; padding: 10px 12px; border: 1px solid var(--line-dim); border-radius: 10px; box-sizing: border-box">
+<span style="display: flex; align-items: flex-start; gap: 10px">
+<span class="tl" role="img" aria-label="{{t.stateName}}" style="background: var(--paper); color: var(--text); border-color: var(--line-dim)">@@GLYPH:t@@</span>
+<span style="flex: 1; min-width: 0; margin-top: 7px; font: 600 15px/20px var(--title); letter-spacing: -0.01em">{{t.title}}</span>
+<sc-if value="{{ t.hasClock }}" hint-placeholder-val="{{ false }}"><span style="flex: none; margin-top: 8px; font: 500 13px var(--mono)">{{t.clock}}</span></sc-if>
+<sc-if value="{{ t.isSingle }}" hint-placeholder-val="{{ true }}"><span role="img" aria-label="{{t.who}}" title="{{t.who}}" style="flex: none; margin-top: 4px"><svg class="face" viewBox="0 0 40 40" aria-hidden="true" style="background: {{t.faceBg}}"><use href="{{t.face}}"></use></svg></span></sc-if>
+<sc-if value="{{ t.isWay }}" hint-placeholder-val="{{ false }}"><span role="img" aria-label="{{t.wayWords}}" title="{{t.wayWords}}" style="flex: none; display: inline-flex; align-items: center; gap: 3px; margin-top: 6px"><sc-for list="{{ t.way }}" as="k" hint-placeholder-count="5"><sc-if value="{{ k.isFace }}" hint-placeholder-val="{{ true }}"><svg class="face" viewBox="0 0 40 40" aria-hidden="true" style="background: {{k.bg}}; width: 22px; height: 22px"><use href="{{k.face}}"></use></svg></sc-if><sc-if value="{{ k.isArrow }}" hint-placeholder-val="{{ false }}"><svg class="i s" viewBox="0 0 24 24" aria-hidden="true" style="color: var(--text-dim)"><use href="#i-arrow"></use></svg></sc-if><sc-if value="{{ k.isFwd }}" hint-placeholder-val="{{ false }}"><svg class="i b" viewBox="0 0 24 24" aria-hidden="true" style="width: 19px; height: 19px"><use href="#fw-2"></use></svg></sc-if></sc-for></span></sc-if>
+</span>
+<sc-if value="{{ t.hasChips }}" hint-placeholder-val="{{ false }}">
+<span style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-left: 44px">
+<sc-for list="{{ t.chips }}" as="w" hint-placeholder-count="1"><span class="chip" style="padding-left: {{w.pad}}"><sc-if value="{{ w.hasIcon }}" hint-placeholder-val="{{ true }}"><svg class="i s" viewBox="0 0 24 24" aria-hidden="true"><use href="{{w.icon}}"></use></svg></sc-if><sc-if value="{{ w.hasFace }}" hint-placeholder-val="{{ false }}"><svg class="face" viewBox="0 0 40 40" aria-hidden="true" style="background: {{w.faceBg}}; width: 18px; height: 18px"><use href="{{w.face}}"></use></svg></sc-if>{{w.label}}</span></sc-for>
+</span>
+</sc-if>
+</button>
+</sc-for>
+<sc-if value="{{ lane.isEmpty }}" hint-placeholder-val="{{ false }}"><p style="margin: auto; color: var(--text-dim); font-size: 13px">{{lane.none}}</p></sc-if>
+</div>
+</section>
+</sc-for>
+</div>
+</sc-if>
+<sc-if value="{{ isArt }}" hint-placeholder-val="{{ false }}">
+<header style="display: flex; flex-direction: column; gap: 2px">
+<div style="display: flex; align-items: center; gap: 10px"><h1 style="margin: 0; font: 600 22px/34px var(--title); letter-spacing: -0.01em">Artifacts</h1><span style="padding: 2px 9px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font: 600 12px var(--body)">{{artCount}}</span></div>
+<p style="margin: 0; color: var(--text-dim)">Every file handed back, newest first.</p>
+</header>
+<section aria-label="Files" style="overflow: hidden; background: var(--queue); border: 1px solid var(--line-dim); border-radius: 12px">
+<div aria-hidden="true" style="display: flex; align-items: center; gap: 14px; min-height: 36px; padding: 0 14px; background: var(--qhead); color: var(--text-dim); font: 600 11px var(--body); letter-spacing: 0.06em; text-transform: uppercase"><span style="flex: 3 1 220px">File</span><span style="flex: 0 0 64px; text-align: right">Size</span><span style="flex: 4 1 240px">Spot</span><span style="flex: 3 1 190px">Made by</span><span style="flex: 0 0 116px; text-align: right">When</span></div>
+<sc-for list="{{ arts }}" as="f" hint-placeholder-count="7">
+<button type="button" class="row" title="Opens the file" onClick="{{ f.open }}" style="display: flex; align-items: center; gap: 14px; width: 100%; padding: 11px 14px; border-top: 1px solid var(--line-dim); box-sizing: border-box">
+<span style="flex: 3 1 220px; min-width: 0; display: flex; align-items: center; gap: 10px"><span class="ext">{{f.ext}}</span><span style="min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 14px var(--title)">{{f.name}}</span></span>
+<span style="flex: 0 0 64px; text-align: right; font-size: 13px; color: var(--text-dim)">{{f.size}}</span>
+<span style="flex: 4 1 240px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px">{{f.task}}</span>
+<span style="flex: 3 1 190px; min-width: 0; display: flex; align-items: center; gap: 8px; font-size: 13px"><svg class="face" viewBox="0 0 40 40" aria-hidden="true" style="background: {{f.faceBg}}; width: 22px; height: 22px"><use href="{{f.face}}"></use></svg><span style="min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{f.by}}</span></span>
+<span style="flex: 0 0 116px; text-align: right; font-size: 12px; color: var(--text-dim)">{{f.when}}</span>
+</button>
+</sc-for>
+</section>
+</sc-if>
+<sc-if value="{{ isRun }}" hint-placeholder-val="{{ false }}">
+<header style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
+<button type="button" class="binb" title="Back to the Dashboard" aria-label="Back to the Dashboard" onClick="{{ goDash }}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chev-l"></use></svg></button>
+<span class="tl" role="img" aria-label="Needs action" style="background: var(--paper); color: var(--text); border-color: var(--line-dim)"><svg class="i b" viewBox="0 0 24 24" aria-hidden="true"><use href="#r-c"></use></svg></span>
+<div style="flex: 1 1 260px; min-width: 0; display: flex; flex-direction: column; gap: 2px"><h1 style="margin: 0; font: 600 20px/1.3 var(--title); letter-spacing: -0.01em">{{run.title}}</h1><p style="margin: 0; color: var(--text-dim)">Look at what the agent made.</p></div>
+<button type="button" class="btn" title="In the app a field opens for your words" onClick="{{ run.changes }}">Ask for changes</button>
+<button type="button" class="btn main" onClick="{{ run.accept }}">Accept</button>
+</header>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 14px; background: var(--queue); border: 1px solid var(--line-dim); border-radius: 12px">
+<span style="font: 600 12px var(--body); color: var(--text-dim)">The agent made:</span>
+<sc-for list="{{ run.files }}" as="w" hint-placeholder-count="2"><button type="button" title="Opens the file" onClick="{{ w.open }}"><span class="chip"><svg class="i s" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-clip"></use></svg>{{w.label}}</span></button></sc-for>
+<span style="margin-left: auto; color: var(--text-dim); font-size: 12.5px">Kept under Artifacts.</span>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: flex-start; gap: 16px">
+<section aria-label="The conversation" style="flex: 3 1 480px; min-width: 0; display: flex; flex-direction: column; gap: 14px; padding: 18px; background: var(--queue); border: 1px solid var(--line-dim); border-radius: 12px">
+<sc-for list="{{ run.talk }}" as="m" hint-placeholder-count="5"><div class="{{m.cls}}">{{m.text}}</div></sc-for>
+<span role="img" aria-label="Jump to the latest" title="Jump to the latest: shows when you have scrolled up" style="align-self: center; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--paper); border: 1px solid var(--line-dim)"><svg class="i s" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-down"></use></svg></span>
+<div style="display: flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--line-dim); background: var(--well); color: var(--text-dim)">Say something to the agent</div>
+</section>
+<aside style="flex: 1 1 280px; min-width: 0; display: flex; flex-direction: column; gap: 12px">
+<div class="pane"><h2>The Definition of Done</h2><p>{{run.dod}}</p>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 4px"><span style="font: 600 12px var(--body); color: var(--text-dim)">Requested artifact:</span><span class="chip"><svg class="i s" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-clip"></use></svg>File</span></div>
+</div>
+<div class="pane"><h2>Prompt</h2><p style="color: var(--text-dim)">{{run.prompt}}</p></div>
+<div style="display: flex; flex-direction: column; gap: 10px; padding: 4px 2px">
+<sc-for list="{{ run.mine }}" as="q" hint-placeholder-count="2"><button type="button" class="mine" title="Goes to this prompt in the conversation" onClick="{{ q.go }}"><span>{{q.text}}</span><span>{{q.at}}</span></button></sc-for>
+</div>
+</aside>
+</div>
+</sc-if>
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"$preview":{"width":1440,"height":1220}}'>
+class Component extends DCLogic {
+  state = {
+    screen: 'inbox', theme: null, moved: {}, binOpen: false, run: null, now: Date.now(), t0: Date.now(),
+    picks: { failed: '1' }, way: '1', pace: '1',
+    note: 'In, Dashboard and Out as the next unit is to build them. In: what came to you, and what you passed on or sent back. Dashboard: your own work, with what needs action in the middle. Out: what you asked of others. Your picks are in: the big dot with the mark for stopped or failed, the Dashboard’s icon going clockwise a box a second while something runs, a slower ring. Press a Spot and the mock does its main action.'
+  };
+
+  componentDidMount() {
+    this.timer = setInterval(() => this.setState({ now: Date.now() }), 1000);
+  }
+
+  componentWillUnmount() {
+    clearInterval(this.timer);
+  }
+
+  theme() {
+    return this.state.theme ?? this.props.theme ?? 'dark';
+  }
+
+@@OPTDEFS@@
+
+  pick(key) {
+    const list = this.openDefs()[key];
+    return list.find((o) => o.id === this.state.picks[key]) || list[0];
+  }
+
+  base() {
+    const t0 = this.state.t0;
+    return [
+      { id: 'a1', place: 'in-new', grp: 'direct', st: 'new', title: 'Add a retry to the image upload', dod: 'A failed upload is retried up to three times with a growing wait, and the upload tests pass.', from: 'bob', to: 'you', at: 'Dec 4, 8:31 AM', wants: ['pr-open'] },
+      { id: 'a2', place: 'in-new', grp: 'direct', st: 'new', title: 'Find out why checkout p95 doubled on Tuesday', dod: 'A short write-up names the cause and includes the query or graph that shows it.', from: 'priya', to: 'you', at: 'Dec 4, 8:40 AM', wants: ['file'], makes: ['checkout-p95.md', 'checkout-p95.csv'] },
+      { id: 'a4', place: 'in-new', grp: 'direct', st: 'new', title: 'Reply to Dana about the staging outage', dod: 'Dana has a reply saying what broke on staging, when it was fixed and what changed.', from: 'mo', to: 'you', at: 'Dec 4, 9:00 AM', wants: ['email'] },
+      { id: 'a5', place: 'in-new', grp: 'direct', st: 'new', title: 'Re-run the load test after the cache fix', dod: 'Today’s load test report is handed back.', from: 'bob', to: 'you', at: 'Dec 4, 9:10 AM', wants: ['file'], makes: ['load-test-report.pdf'] },
+      { id: 'a3', place: 'in-new', grp: 'fwd', st: 'fwdin', title: 'Bump the payments SDK to 4.2 in billing', dod: 'billing builds on 4.2, its tests pass and the changelog has a line.', from: 'mo', to: 'you', via: 'via Priya', at: 'Dec 4, 8:50 AM', wants: ['pr-merged'] },
+      { id: 'a7', place: 'in-new', grp: 'back', st: 'back', title: 'Audit the S3 bucket policies', dod: 'Every bucket policy is listed with who can read and who can write.', from: 'you', to: 'bob', at: 'Dec 4, 9:32 AM' },
+      { id: 'a6', place: 'in-new', grp: 'review', st: 'review', title: 'Show the delivery estimate on the cart page', dod: 'The cart page shows the delivery estimate under the total when the shipping service gives one, and nothing when it does not.', from: 'you', to: 'bob', at: 'Dec 4, 9:25 AM', handed: ['cart-estimate.png'] },
+      { id: 'e2', place: 'in-fwd', st: 'forwarded', title: 'Update the status page copy for Sunday’s maintenance', way: ['mo', 'you', 'priya'] },
+      { id: 'e3', place: 'in-fwd', st: 'forwarded', title: 'Translate the onboarding emails to German', way: ['bob', 'you', 'mo'] },
+      { id: 'c7', place: 'in-back', st: 'sentback', title: 'Clean up the old feature flags', from: 'bob', to: 'you' },
+      { id: 'c8', place: 'in-back', st: 'sentback', title: 'Speed up the nightly backup', from: 'priya', to: 'you' },
+      { id: 'c1', place: 'd-run', st: 'running', title: 'Cut the image proxy’s cold start', dod: 'After a deploy, the image proxy in feed-service answers its first request in under 300 ms.', from: 'bob', to: 'you', started: t0 - 252000, makes: ['cold-start-before-after.md'] },
+      { id: 'b2', place: 'd-act', st: 'stopped', title: 'Rename the billing feature flags to the new scheme', dod: 'Every billing flag follows the new scheme, and billing’s tests pass.', why: 'Has a question', from: 'bob', to: 'you' },
+      { id: 'b3', place: 'd-act', st: 'stopped', title: 'Backfill the currency column on orders', dod: 'Every order on staging has its currency set from its shop’s currency.', why: 'Needs a permission', from: 'priya', to: 'you' },
+      { id: 'b1', place: 'd-act', st: 'stopped', title: 'Write the runbook for rotating the API keys', dod: 'The runbook lists every step to rotate the payment provider’s API keys without downtime.', why: 'Needs an artifact', from: 'mo', to: 'you', makes: ['runbook-api-keys.md'] },
+      { id: 'b5', place: 'd-act', st: 'failed', title: 'Make the product search endpoint twice as fast', dod: 'GET /search in feed-service is at least twice as fast at p95.', why: 'Failed', from: 'bob', to: 'you' },
+      { id: 'n1', place: 'd-act', st: 'check', title: 'Write the release notes for 3.2', dod: 'The notes for 3.2 list every change a user will notice, newest first, in one file.', from: 'mo', to: 'you', files: ['release-notes-3.2.md'], review: true },
+      { id: 'n2', place: 'd-act', st: 'check', title: 'Chart last week’s error rate by service', dod: 'A chart of last week’s error rate for each service, with the numbers behind it.', from: 'priya', to: 'you', files: ['error-rate-by-service.csv', 'error-rate.png'] },
+      { id: 'c2', place: 'd-done', st: 'done', title: 'Add a health endpoint to feed-service', from: 'bob', to: 'you', under: 'bob' },
+      { id: 'c3', place: 'd-done', st: 'done', title: 'Fix the empty last page in the product list', from: 'bob', to: 'you' },
+      { id: 'c4', place: 'd-done', st: 'done', title: 'Add an index on orders.created_at', from: 'priya', to: 'you' },
+      { id: 'c6', place: 'd-done', st: 'done', title: 'Merge the hotfix for the login redirect', from: 'you', to: 'you' },
+      { id: 'd4', place: 's-wait', st: 'started', title: 'Make every /feed route answer within 200 ms', from: 'you', to: 'bob' },
+      { id: 'd1', place: 's-wait', st: 'awaiting', title: 'Add a dark mode to the docs site', from: 'you', to: 'bob' },
+      { id: 'd2', place: 's-wait', st: 'started', title: 'Rewrite the CSV importer to read rows as a stream', from: 'you', to: 'priya' },
+      { id: 'd3', place: 's-wait', st: 'awaiting', title: 'Move shop-web to React 19', from: 'you', to: 'mo' },
+      { id: 'e1', place: 's-fwd', st: 'forwarded', title: 'Tidy the staging database seeds', way: ['you', 'bob', 'priya'] },
+      { id: 'e4', place: 's-fwd', st: 'forwarded', title: 'Add rate limits to the public API', way: ['you', 'priya', 'mo'] },
+      { id: 'd5', place: 's-done', st: 'done', title: 'Bump the Node image to 24 in shop-web', from: 'you', to: 'bob', files: ['build.log'] },
+      { id: 'w1', place: 'bin', st: 'awaiting', title: 'Trim the Docker image for feed-service', from: 'you', to: 'mo', when: 'Withdrawn Dec 3' },
+      { id: 'w2', place: 'bin', st: 'awaiting', title: 'Draft the on-call rota for January', from: 'you', to: 'priya', when: 'Withdrawn Dec 2' },
+      { id: 'x1', place: 'in-bin', grp: 'direct', st: 'new', title: 'Tidy my notes on the cache rollout', dod: 'The notes are one page, in the order things happened.', from: 'you', to: 'you', at: 'Dec 3, 4:12 PM', wants: [], when: 'Removed Dec 3' }
+    ];
+  }
+
+  all() {
+    const moved = this.state.moved;
+    return this.base().map((t) => Object.assign({}, t, moved[t.id] || {}));
+  }
+
+  act(id) {
+    const t = this.all().find((x) => x.id === id);
+    if (!t) return;
+    const q = '“' + t.title + '”';
+    let to = null;
+    let note = 'In the app, pressing this opens it. There is nothing to act on here in the mock.';
+    if (t.place === 'in-new' && (t.st === 'new' || t.st === 'fwdin')) {
+      to = { place: 'd-run', st: 'running', started: Date.now() };
+      note = 'Ran ' + q + '. It left In and is on the Dashboard, under Running. Press it there to let the agent finish.';
+    } else if (t.place === 'in-new' && t.st === 'review') {
+      to = { place: 's-done', st: 'done', files: t.handed };
+      note = 'Signed off ' + q + '. It is done: under Out, in Done.';
+    } else if (t.place === 'in-new' && t.st === 'back') {
+      to = { place: 's-wait', st: 'awaiting' };
+      note = 'Sent ' + q + ' again. It is with Bob: under Out, in Waiting, with the hourglass until he starts it.';
+    } else if (t.place === 'd-act' && t.st !== 'check') {
+      to = { place: 'd-run', st: 'running', started: Date.now() };
+      note = q + ' is running again: on the Dashboard, under Running.';
+    } else if (t.place === 'd-run' && t.makes) {
+      to = { place: 'd-act', st: 'check', files: t.makes, fresh: true };
+      note = 'The agent finished ' + q + ' and handed back a file, so it waits under Needs action for you to look at it. The file is under Artifacts too.';
+    } else if (t.place === 'd-run') {
+      to = { place: 'd-done', st: 'done' };
+      note = 'The agent finished ' + q + '. No file was made, so it went straight to Done.';
+    } else if (t.place === 'd-act') {
+      this.setState({ screen: 'run', run: id, binOpen: false, note: 'This is the run’s screen while it waits for your look. Open a file, then press “Accept” or “Ask for changes”.' });
+      return;
+    } else if (t.place === 's-wait' && t.st === 'awaiting') {
+      to = { place: 'bin', when: 'Withdrawn just now' };
+      note = 'Withdrew ' + q + '. It is in the bin, beside Out’s title, and in no lane.';
+    } else if (t.place === 's-wait') {
+      note = 'The ring says one thing: it was started and is not finished. The card does not say what the other person’s agent is doing, or whether they are looking at its work.';
+    } else if (t.place === 'in-fwd' || t.place === 'in-back') {
+      note = 'A record of what you did with it: nothing here waits for you. In the app, pressing it opens the details.';
+    } else if (t.place === 's-fwd') {
+      note = 'You sent it; its receiver passed it on. The card shows the way and nothing else. When it is done it goes to Done.';
+    }
+    const moved = Object.assign({}, this.state.moved);
+    if (to) moved[id] = Object.assign({}, moved[id] || {}, to);
+    this.setState({ note: note, moved: moved });
+  }
+
+  restore(id) {
+    const t = this.all().find((x) => x.id === id);
+    if (!t) return;
+    const q = '“' + t.title + '”';
+    const own = t.place === 'in-bin';
+    const who = this.people()[t.to];
+    const moved = Object.assign({}, this.state.moved);
+    moved[id] = Object.assign({}, moved[id] || {}, own ? { place: 'in-new' } : { place: 's-wait', st: 'awaiting' });
+    this.setState({
+      moved: moved,
+      note: own ? 'Restored ' + q + '. It is in your In again, under “Sent to you”.' : 'Restored ' + q + '. It waits with ' + (who ? who.name : 'them') + ' again: in their In, and in your Waiting.'
+    });
+  }
+
+  settle(id, how) {
+    const t = this.all().find((x) => x.id === id);
+    if (!t) return;
+    const q = '“' + t.title + '”';
+    let to = null;
+    let note = '';
+    if (how === 'changes') {
+      to = { place: 'd-run', st: 'running', started: Date.now(), makes: t.files };
+      note = 'In the app a field opens for your words. Here the mock sent “Shorter, please: one screen at most.” to the agent, and ' + q + ' is running again.';
+    } else if (t.review) {
+      to = { place: 'd-done', st: 'done', under: t.from };
+      note = 'Accepted ' + q + '. Its sender asked to sign off, so it sits in Done marked “Under review” until they do.';
+    } else {
+      to = { place: 'd-done', st: 'done' };
+      note = 'Accepted ' + q + '. It is done.';
+    }
+    const moved = Object.assign({}, this.state.moved);
+    moved[id] = Object.assign({}, moved[id] || {}, to);
+    this.setState({ note: note, moved: moved, screen: 'dash', run: null });
+  }
+
+  runView() {
+    const t = this.all().find((x) => x.id === this.state.run);
+    if (!t) return { title: '', dod: '', prompt: '', files: [], talk: [], mine: [], accept: () => {}, changes: () => {} };
+    const files = t.files || [];
+    const say = (text) => () => this.setState({ note: text });
+    const mine = ['Leave out anything a user cannot see.', 'And name the file after the thing it is.'];
+    return {
+      title: t.title, dod: t.dod || '', prompt: 'Do what the Definition of Done says. Hand back what you make as a file.',
+      files: files.map((name) => ({ label: name, open: say('In the app, pressing a file opens it.') })),
+      talk: [
+        { cls: 'bub', text: 'I’m starting on it. First I’ll read what is already there.' },
+        { cls: 'bub me', text: mine[0] },
+        { cls: 'bub', text: 'Understood. I’ve left the internal changes out.' },
+        { cls: 'bub me', text: mine[1] },
+        { cls: 'bub', text: 'Done. I made ' + files.join(' and ') + '. Have a look before it goes on.' }
+      ],
+      mine: [{ text: mine[0], at: '9:12 AM' }, { text: mine[1], at: '9:20 AM' }].map((m) => Object.assign({ go: say('In the app, pressing one of your prompts scrolls the conversation to it and marks it for a moment.') }, m)),
+      accept: () => this.settle(t.id, 'accept'),
+      changes: () => this.settle(t.id, 'changes')
+    };
+  }
+
+  people() {
+    return {
+      bob: { name: 'Bob', face: '#f4', bg: 'var(--lilac)' },
+      priya: { name: 'Priya', face: '#f2', bg: 'var(--pink)' },
+      mo: { name: 'Mo', face: '#f3', bg: 'var(--aqua)' },
+      you: { name: 'You', face: '#f1', bg: 'var(--yellow)' }
+    };
+  }
+
+  view(t) {
+    const people = this.people();
+    const svg = (icon, name) => ({ name: name, isSvg: true, icon: icon, isOrbit: false, isDots: false, isPulse: false, dotsCls: 'dots' });
+    const orbit = (name) => ({ name: name, isSvg: false, icon: '', isOrbit: true, isDots: false, isPulse: false, dotsCls: 'dots' });
+    const alarm = this.pick('failed').icon;
+    const tiles = {
+      new: svg('#i-in', 'New'), fwdin: svg('#fw-2', 'Forwarded to you'), back: svg('#bk-2', 'Sent back to you'), review: svg('#r-c', 'To review'),
+      forwarded: svg('#fw-2', 'Forwarded'), sentback: svg('#bk-2', 'Sent back'),
+      stopped: svg(alarm, 'Stopped'), failed: svg(alarm, 'Failed'), check: svg('#r-c', 'Your agent is done: look at what it made'),
+      awaiting: svg('#w-1', 'Not started'), started: orbit('In progress'), running: orbit('Running'), done: svg('#d-a', 'Done')
+    };
+    const kinds = {
+      'pr-open': { icon: '#i-gh', label: 'Pull request · open' },
+      'pr-merged': { icon: '#i-gh', label: 'Pull request · merged' },
+      file: { icon: '#i-clip', label: 'File' },
+      link: { icon: '#i-link', label: 'Link' },
+      email: { icon: '#i-mail', label: 'Email' }
+    };
+    const hints = { new: 'In the mock: run it', fwdin: 'In the mock: run it', review: 'In the mock: sign it off', back: 'In the mock: send it again', stopped: 'In the mock: carry on', failed: 'In the mock: try again', running: 'In the mock: the agent finishes', check: 'Opens it: look at what the agent made', awaiting: 'In the mock: withdraw it' };
+    const tile = tiles[t.st];
+    const fresh = t.place === 'in-new';
+    const mine = t.from === 'you';
+    const who = people[mine ? t.to : t.from] || people.you;
+    const chip = (label, icon, person) => ({ label: label, hasIcon: !!icon, icon: icon || '', hasFace: !!person, face: person ? person.face : '', faceBg: person ? person.bg : 'transparent', pad: person ? '4px' : '9px' });
+    const asked = fresh && (t.st === 'new' || t.st === 'fwdin') ? (t.wants || []).map((k) => chip(kinds[k].label, kinds[k].icon)) : [];
+    const handed = fresh && t.st === 'review' ? (t.handed || []).map((name) => chip(name, '#i-clip')) : [];
+    const chips = asked.concat(handed);
+    const under = t.under ? people[t.under] : null;
+    const why = t.place === 'd-act' && t.why ? [chip(t.why)] : [];
+    const onCard = (!fresh && t.files ? t.files.map((name) => chip(name, '#i-clip')) : []).concat(why).concat(under ? [chip('Under review', '', under)] : []);
+    const way = [];
+    (t.way || []).forEach((id, i) => {
+      if (i === 1) way.push({ isFace: false, isArrow: true, isFwd: false, face: '', bg: 'transparent' });
+      if (i === 2) way.push({ isFace: false, isArrow: false, isFwd: true, face: '', bg: 'transparent' });
+      way.push({ isFace: true, isArrow: false, isFwd: false, face: people[id].face, bg: people[id].bg });
+    });
+    const said = (id, first) => (id === 'you' ? (first ? 'You' : 'you') : people[id].name);
+    const wayWords = t.way ? said(t.way[0], true) + ' sent it to ' + said(t.way[1], false) + '. ' + said(t.way[1], true) + ' passed it to ' + said(t.way[2], false) + '.' : '';
+    const canAct = !!hints[t.st] && (fresh || t.place === 'd-run' || t.place === 'd-act' || (t.place === 's-wait' && t.st === 'awaiting'));
+    return Object.assign({}, tile, {
+      title: t.title, stateName: tile.name, chips: onCard, hasChips: onCard.length > 0,
+      who: who.name, face: who.face, faceBg: who.bg, isSingle: !t.way, isWay: !!t.way, way: way, wayWords: wayWords,
+      via: t.via || '', hasVia: !!t.via && fresh, date: t.at || '', when: t.when || '',
+      wants: chips, hasWants: chips.length > 0, wantsLabel: handed.length ? 'Handed back:' : 'Requested artifact:', hasWantsLabel: asked.length + handed.length > 0,
+      hasClock: t.place === 'd-run', clock: t.place === 'd-run' ? this.clock(this.state.now - t.started) : '',
+      hint: canAct ? hints[t.st] : 'Opens it',
+      act: () => this.act(t.id)
+    });
+  }
+
+  arts(all) {
+    const people = this.people();
+    const size = { md: '6 KB', csv: '14 KB', png: '212 KB', pdf: '380 KB', log: '31 KB' };
+    const row = (name, task, by, agent, when) => {
+      const ext = name.slice(name.lastIndexOf('.') + 1);
+      const person = people[by];
+      return { name: name, ext: ext.toUpperCase(), size: size[ext] || '9 KB', task: task, by: agent ? person.name + ', with ' + agent : person.name + ', by hand', face: person.face, faceBg: person.bg, when: when, open: () => this.setState({ note: 'In the app, pressing a file opens it.' }) };
+    };
+    const fresh = [];
+    all.filter((t) => t.fresh && t.files).forEach((t) => t.files.forEach((name) => fresh.push(row(name, t.title, 'you', 'Claude Code', 'Just now'))));
+    return fresh.concat([
+      row('release-notes-3.2.md', 'Write the release notes for 3.2', 'you', 'Claude Code', 'Dec 4, 9:41 AM'),
+      row('error-rate-by-service.csv', 'Chart last week’s error rate by service', 'you', 'Claude Code', 'Dec 4, 9:18 AM'),
+      row('error-rate.png', 'Chart last week’s error rate by service', 'you', 'Claude Code', 'Dec 4, 9:18 AM'),
+      row('cart-estimate.png', 'Show the delivery estimate on the cart page', 'bob', 'Codex', 'Dec 3, 3:03 PM'),
+      row('build.log', 'Bump the Node image to 24 in shop-web', 'bob', 'Claude Code', 'Dec 3, 1:12 PM'),
+      row('health.md', 'Add a health endpoint to feed-service', 'you', 'Claude Code', 'Dec 3, 11:40 AM'),
+      row('incident-2026-11-28.pdf', 'Write up the November outage', 'priya', '', 'Dec 2, 4:55 PM')
+    ]);
+  }
+
+  clock(ms) {
+    const s = Math.max(0, Math.floor(ms / 1000));
+    const two = (n) => (n < 10 ? '0' + n : '' + n);
+    return two(Math.floor(s / 60)) + ':' + two(s % 60);
+  }
+
+  renderVals() {
+    const s = this.state;
+    const theme = this.theme();
+    const all = this.all();
+    const at = (place, st) => all.filter((t) => t.place === place && (!st || t.st === st)).map((t) => this.view(t));
+    const group = (name, icon, key) => {
+      const items = all.filter((t) => t.place === 'in-new' && t.grp === key).map((t) => this.view(t));
+      return { name: name, icon: icon, count: items.length, items: items };
+    };
+    const groups = [group('Sent to you', '#i-in', 'direct'), group('Forwarded to you', '#fw-2', 'fwd'), group('Sent back to you', '#bk-2', 'back'), group('To review', '#r-c', 'review')].filter((g) => g.count > 0);
+    const inboxCount = groups.reduce((n, g) => n + g.count, 0);
+    const news = { groups: groups, count: inboxCount, isEmpty: inboxCount === 0 };
+    const record = (title, icon, place, none, line) => {
+      const items = at(place);
+      return { title: title, icon: icon, items: items, count: items.length, isEmpty: items.length === 0, none: none, line: line };
+    };
+    const records = [record('Forwarded', '#fw-2', 'in-fwd', 'Nothing forwarded.', 'You passed these on'), record('Sent back', '#bk-2', 'in-back', 'Nothing sent back.', 'You sent these back')];
+    const lane = (name, place, none) => {
+      const items = at(place);
+      return { name: name, count: items.length, items: items, isEmpty: items.length === 0, line: '', hasLine: false, none: none || 'Nothing here.' };
+    };
+    const dashCount = at('d-act').length;
+    const boards = {
+      dash: { title: 'Dashboard', sub: 'The work you are doing.', lanes: [lane('Running', 'd-run', 'Nothing is running.'), lane('Needs action', 'd-act', 'Nothing needs action.'), lane('Done', 'd-done')] },
+      sent: { title: 'Out', sub: 'What you asked of others.', lanes: [lane('Waiting', 's-wait'), lane('Forwarded', 's-fwd'), lane('Done', 's-done')] }
+    };
+    const binned = (place) => all.filter((t) => t.place === place).map((t) => Object.assign({ id: t.id }, this.view(t), { when: t.when }));
+    const bin = binned('bin').map((w) => ({ title: w.title, who: w.who, face: w.face, faceBg: w.faceBg, when: w.when, say: 'Restore: sends it to ' + w.who + ' again', restore: () => this.restore(w.id) }));
+    const gone = binned('in-bin').map((w) => ({ title: w.title, when: w.when, say: 'Restore: back to your In', restore: () => this.restore(w.id) }));
+    const arts = this.arts(all);
+    const seg = (on) => (on ? 'seg on' : 'seg');
+    const shown = s.screen === 'run' ? 'dash' : s.screen;
+    const navc = (name) => (shown === name ? 'nav on' : 'nav');
+    const cur = (name) => (shown === name ? 'page' : 'false');
+    const go = (screen) => () => this.setState({ screen: screen, binOpen: false, run: null });
+    const open = this.openDefs();
+    const choice = (name, key, first) => ({
+      name: name,
+      options: open[key].map((o) => ({
+        label: o.id === 'a' ? first : o.id, on: s.picks[key] === o.id, cls: s.picks[key] === o.id ? 'seg n on' : 'seg n', title: name + ': ' + o.name,
+        pick: () => this.setState({ picks: Object.assign({}, this.state.picks, { [key]: o.id }) })
+      }))
+    });
+    const dash = this.dashDefs();
+    const flip = (name, key, list) => ({
+      name: name,
+      options: list.map((o) => ({ label: o.id, on: s[key] === o.id, cls: s[key] === o.id ? 'seg n on' : 'seg n', title: name + ': ' + o.name, pick: () => this.setState({ [key]: o.id }) }))
+    });
+    const choices = [choice('Stopped or failed', 'failed', 'A'), flip('The Dashboard’s icon while running', 'way', dash.ways), flip('its pace', 'pace', dash.paces)];
+    const busy = all.some((t) => t.place === 'd-run');
+    const isBoard = s.screen === 'dash' || s.screen === 'sent';
+    return {
+      theme: theme, note: s.note,
+      isInbox: s.screen === 'inbox', isBoard: isBoard, isSent: s.screen === 'sent', isArt: s.screen === 'art', isRun: s.screen === 'run',
+      run: this.runView(), choices: choices, makeIcon: '#c-2', dashCls: busy ? 'i dash go p' + s.way + ' s' + s.pace : 'i dash',
+      board: boards[s.screen] || boards.dash,
+      news: news, records: records, inboxCount: inboxCount,
+      inboxDot: inboxCount > 0 ? 'dot' : 'ring', hasInbox: inboxCount > 0, inboxTitle: inboxCount + ' new',
+      dashCount: dashCount, hasDash: dashCount > 0, dashTitle: dashCount + ' need action',
+      binCount: bin.length, hasBin: bin.length > 0, binItems: bin, binEmpty: bin.length === 0, binOpen: s.binOpen,
+      showBin: s.binOpen && s.screen === 'sent',
+      inBin: { count: gone.length, has: gone.length > 0, items: gone, empty: gone.length === 0, open: String(s.binOpen && s.screen === 'inbox'), show: s.binOpen && s.screen === 'inbox', title: 'The bin: ' + gone.length + (gone.length === 1 ? ' removed Spot' : ' removed Spots') },
+      binTitle: 'The bin: ' + bin.length + (bin.length === 1 ? ' withdrawn Spot' : ' withdrawn Spots'),
+      toggleBin: () => this.setState({ binOpen: !s.binOpen }),
+      arts: arts, artCount: arts.length,
+      nav: { inbox: navc('inbox'), dash: navc('dash'), sent: navc('sent'), art: navc('art') },
+      cur: { inbox: cur('inbox'), dash: cur('dash'), sent: cur('sent'), art: cur('art') },
+      c: { dark: seg(theme === 'dark'), light: seg(theme === 'light') },
+      p: { dark: theme === 'dark', light: theme === 'light' },
+      setDark: () => this.setState({ theme: 'dark' }), setLight: () => this.setState({ theme: 'light' }),
+      goInbox: go('inbox'), goDash: go('dash'), goSent: go('sent'), goArt: go('art'),
+      compose: () => this.setState({ note: 'The dot with its sparkle is a new Spot: pressing it opens the box for a new Spot over whatever screen is open. It stands where the banner stood. The box is not drawn in this mock.' }),
+      goMetrics: () => this.setState({ note: 'Prompt metrics has a board of its own in this mock, with its options: “Prompt metrics”.' }),
+      goGithub: () => this.setState({ note: 'The GitHub extension’s page is not drawn in this mock. Its item sits under the line, with its own quiet count.' }),
+      goSettings: () => this.setState({ note: 'Settings is not part of this mock.' }),
+      reset: () => this.setState({ moved: {}, binOpen: false, run: null, screen: 'inbox', t0: Date.now(), note: 'Back to the start.' })
+    };
+  }
+}
+</script>
+</body>
+</html>
