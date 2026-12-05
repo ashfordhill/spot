@@ -2309,3 +2309,44 @@ For the next person
 - Follow-ups 100 to 104 are what S27 leaves: a check's 10 s is a timer only, Install only for
   what Spot ships, open and merged may both be asked, the scripted agent's default address is no
   pull request's, and a plain link by hand on a task asking for a pull request.
+
+## 2026-12-04 · The owner's feedback of the evening, planned as S30 to S32
+
+Planning only, by the session that queues the units; no code.
+
+**What the owner asked, and where it went.**
+- After using S26 (two pictures, in the visual record): pages that scroll to their foot, the
+  Inbox without the quick line, "Review before done" at the foot of the new-task box, my own
+  messages in the agent's type, my prompts listed at the side of a run, the receipt's numbers, a
+  bin for withdrawn tasks: `docs/plan/units/s30.txt`. A little later: "Send a task" lives at the
+  head of the menu, drawn on the dot; the brief was changed before S30 started.
+- "Needs action" at the Inbox's left, Sent with "Forwarded" and without "Running", "Needs
+  review" on the Dashboard for files my agent made, "Under review" inside Done, an Artifacts
+  screen, file names with extensions: `docs/plan/units/s31.txt`.
+- Every state's icon drawn on the orange dot. The owner picked five from a mock (New as it is,
+  Review under the glass, Stopped as a square dot, Running as a ring, Done as a big dot with the
+  check inside; the picture is `.docs/visual/2026-12-04-owner-icon-picks.png`):
+  `docs/plan/units/s32.txt`, with one plain tile behind every icon.
+
+**The queue.** S27 (done) → S30 → S31 → S32 → S28 → S29. `runs/queue12.sh` runs it (not
+committed, as every queue script). S29's review covers S26, S27, S30, S31, S32 and S28.
+
+**The mock.** A second board, "the screens as queued", and a second round of icon options are on
+the owner's mock page; their sources and pictures are in `design/mock-2026-12-04/` (see its
+README). S31's brief tells its builder to look at the pictures first.
+
+**How it was checked.** The mock's boards were expanded with their own logic and looked at in
+the repository's Chromium (Playwright), both themes. No `pnpm check` and no e2e were run by this
+session: a builder was working in the tree the whole time.
+
+**For the next person.**
+- Still the owner's to choose, from round two of the mock: Failed, Awaiting, the two arrows
+  (Sent back and Forwarded, as a pair), the drawing of "Send a task", and which teammate filter
+  (A, B or C). S32 section 3 says what is built until then; change that section when they
+  choose, if S32 has not started, or write a small unit after it.
+- The teammate filter is in no brief yet. It was asked for Sent's lanes, which S31 changes to
+  Waiting, Forwarded and Done.
+- "One plain tile" in S32 is this session's reading of the owner's picture (the mock's switch
+  stood on it); they have not said it in words.
+- Not asked again, still open: "Send a task" on the Inbox too; emails checked by a copy to Spot;
+  web search for builders; "Make it a task" from a GitHub comment.
