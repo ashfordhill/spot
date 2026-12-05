@@ -3,10 +3,10 @@ import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 
 /*
- * What the desk serves for plugins' pages: `/spot-client.js` (the desk API for a page) and
+ * What the desk serves for extensions' pages: `/spot-client.js` (the desk API for a page) and
  * `/spot-tokens.css` (Spot's look: design/tokens.css, both themes, with the dark theme's title and
- * body fonts inside it, so a plugin's page that links it looks like Spot without anything else; the
- * light theme uses the system's type).
+ * body fonts inside it, so an extension's page that links it looks like Spot without anything
+ * else; the light theme uses the system's type).
  */
 
 const require = createRequire(import.meta.url);

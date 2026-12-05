@@ -13,16 +13,19 @@ import { join } from "node:path";
 import {
   type AgentInfo,
   type AskLine,
+  askedLine,
   askLead,
   type DeskState,
   type FileRef,
   type Handled,
   type LogLine,
+  outLine,
   type Person,
   Receipt,
   type Run,
   type RunState,
   type Task,
+  unknownKindLine,
 } from "@spot/core";
 import { buildHub } from "@spot/hub";
 import type { FastifyInstance } from "fastify";
@@ -31,7 +34,6 @@ import { type FakeAgent, fakeAgent } from "./agents/fake.ts";
 import type { AgentAdapter, AgentEvent, AgentSession, StartOptions } from "./agents/types.ts";
 import { buildDesk, type DeskOptions } from "./app.ts";
 import { readEvents } from "./hub-client.ts";
-import type { PullRequestState } from "./proofs.ts";
 import {
   ALLOWED_TEXT,
   CLOSED_QUESTION,
@@ -61,9 +63,9 @@ let work: string;
 let fake: FakeAgent;
 let starts: StartOptions[];
 let recorded: AgentAdapter;
-/** What the test's pull request checker answers. */
-let prState: PullRequestState;
-const checker = { checkPullRequest: async () => prState };
+
+/** SPOT_FAKE_AGENT as the tests found it: a test that sets it (withGitHub) has it put back. */
+const fakeAgentWas = process.env.SPOT_FAKE_AGENT;
 
 beforeEach(async () => {
   root = mkdtempSync(join(tmpdir(), "spot-runs-test-"));
@@ -83,13 +85,14 @@ beforeEach(async () => {
       return fake.start(options);
     },
   };
-  prState = "OPEN";
 });
 
 afterEach(async () => {
   for (const desk of desks) await desk.close();
   await hub.close();
   rmSync(root, { recursive: true, force: true });
+  if (fakeAgentWas === undefined) delete process.env.SPOT_FAKE_AGENT;
+  else process.env.SPOT_FAKE_AGENT = fakeAgentWas;
 });
 
 type Who = { desk: FastifyInstance; me: Person; home: string };
@@ -100,7 +103,6 @@ async function newDesk(home: string, more: Partial<DeskOptions> = {}): Promise<F
     webDist: join(root, "no-screens"),
     hubRetryMs: 100,
     agents: [recorded],
-    proofs: checker,
     ...more,
   });
   desks.push(desk);
@@ -209,8 +211,52 @@ async function senderSees(id: string, check: (task: Task) => void): Promise<Task
 
 const say = (id: string, text: string) => call(bob.desk, "POST", `/api/runs/${id}/say`, { text });
 
+/**
+ * Kinds of artifact as the desk's registry has them (unit S27): Spot's own File, Link and Email,
+ * and the GitHub extension's two pull requests. An artifact carries its kind's label, what it was
+ * handed back as (`ask`), and whether anyone checked it: an email has no check.
+ */
+const FILE = { kind: "file", ask: "file", label: "File", checked: true } as const;
+const LINK = { kind: "link", ask: "link", label: "Link", checked: true } as const;
+const EMAIL = { kind: "email", ask: "text", label: "Email", checked: false } as const;
+const OPEN_PR = {
+  kind: "github:pr-open",
+  ask: "link",
+  label: "Pull request · open",
+  checked: true,
+} as const;
+const MERGED_PR = {
+  kind: "github:pr-merged",
+  ask: "link",
+  label: "Pull request · merged",
+  checked: true,
+} as const;
+
 /** What the scripted agent hands back when the task asks for no kind of artifact (unit S22). */
-const RESULT_LINK = { kind: "link", value: "https://example.com/result", ok: true } as const;
+const RESULT_LINK = { ...LINK, value: "https://example.com/result", ok: true } as const;
+
+/** The pull request the scripted agent hands back when its mark names it (unit S27). */
+const PR = "https://github.com/example/repo/pull/7";
+
+/**
+ * Installs the GitHub extension Spot ships on each desk (unit S27: pull requests are its kinds,
+ * not Spot's). With SPOT_FAKE_AGENT=1, set here until the test ends, its check asks nobody: it
+ * reads the state in its data folder (`prState`), OPEN when none is written.
+ */
+async function withGitHub(...who: Who[]): Promise<void> {
+  process.env.SPOT_FAKE_AGENT = "1";
+  for (const one of who) {
+    const res = await call(one.desk, "POST", "/api/extensions", { id: "github" });
+    expect(res.statusCode, res.payload).toBe(200);
+  }
+}
+
+/** The state of every pull request, as the GitHub extension on this desk reads it. */
+function prState(who: Who, state: "OPEN" | "MERGED" | "CLOSED"): void {
+  const folder = join(who.home, "extension-data", "github");
+  mkdirSync(folder, { recursive: true });
+  writeFileSync(join(folder, "fake-pr-state"), state);
+}
 
 /** Accepts a run by hand (unit S22), with a link or a file when one is given. */
 const accept = (id: string, body: object = {}) =>
@@ -588,14 +634,18 @@ describe("[hold]", () => {
 
 describe("proofs", () => {
   it("holds a run without its pull request until it is accepted by hand, with a link", async () => {
-    const task = await send(["pr-open"]);
+    await withGitHub(ash, bob);
+    // Every pull request is closed here, so the link given below is not taken for the open pull
+    // request: Spot's own Link holds it.
+    prState(bob, "CLOSED");
+    const task = await send(["github:pr-open"]);
     const run = await execute(task, "Do it. [noproof]");
     const held = await reach(run.id, "needs-proof");
-    expect(held.proofs).toEqual([{ kind: "pr-open", value: "", ok: false }]);
+    expect(held.proofs).toEqual([{ ...OPEN_PR, value: "", ok: false }]);
     expect(held.summary).toBe("Every /feed route answers 429 past 60 calls a minute.");
     await senderSees(task.id, (t) => expect(t.needs).toBe("proof"));
     expect((await logOf(run.id)).map((line) => line.text)).toContain(
-      "Waiting for an artifact: an open pull request.",
+      "Waiting for an artifact: Pull request · open.",
     );
 
     // Nothing holds: it cannot be accepted (unit S22).
@@ -615,8 +665,8 @@ describe("proofs", () => {
     expect(seen.result).toMatchObject({
       summary: "Every /feed route answers 429 past 60 calls a minute.",
       proofs: [
-        { kind: "pr-open", value: "", ok: false },
-        { kind: "link", value: link, ok: true },
+        { ...OPEN_PR, value: "", ok: false },
+        { ...LINK, value: link, ok: true },
       ],
     });
     expect((await logOf(run.id)).map((line) => line.text)).toContain(
@@ -626,34 +676,39 @@ describe("proofs", () => {
   });
 
   it("waits for a pull request to be merged, and checks again when asked", async () => {
-    const task = await send(["pr-merged"]);
-    const run = await execute(task, "Merge it.");
+    await withGitHub(ash, bob);
+    prState(bob, "OPEN");
+    const task = await send(["github:pr-merged"]);
+    const run = await execute(task, `Merge it. [pr: ${PR}]`);
     const held = await reach(run.id, "needs-proof");
-    const address = "https://github.com/example/repo/pull/7";
-    expect(held.proofs).toEqual([{ kind: "pr-merged", value: address, ok: false }]);
-    expect(starts[0]?.prompt).toContain("- A pull request must be merged.");
+    // Open, not merged: it waits, with what the check said.
+    expect(held.proofs).toEqual([
+      { ...MERGED_PR, value: PR, ok: false, note: "It is open, not merged yet." },
+    ]);
+    expect(starts[0]?.prompt).toContain(askedLine("Pull request · merged"));
 
-    // Still open.
+    // Checked again: still open.
     const again = await call(bob.desk, "POST", `/api/runs/${run.id}/check`);
     expect(again.json<Run>()).toMatchObject({ state: "needs-proof" });
 
-    prState = "MERGED";
+    prState(bob, "MERGED");
     const merged = await call(bob.desk, "POST", `/api/runs/${run.id}/check`);
     expect(merged.json<Run>()).toMatchObject({
       state: "done",
-      proofs: [{ kind: "pr-merged", value: address, ok: true }],
+      proofs: [{ ...MERGED_PR, value: PR, ok: true }],
     });
+    expect(merged.json<Run>().proofs[0]).not.toHaveProperty("note");
     const seen = await senderSees(task.id, (t) => expect(t.status).toBe("done"));
-    expect(seen.result?.proofs).toEqual([{ kind: "pr-merged", value: address, ok: true }]);
+    expect(seen.result?.proofs).toEqual([{ ...MERGED_PR, value: PR, ok: true }]);
     expectError(await call(bob.desk, "POST", `/api/runs/${run.id}/check`), 409);
   });
 
   it("an open pull request is met by OPEN", async () => {
-    const run = await execute(await send(["pr-open"]), "Open one.");
+    await withGitHub(ash, bob);
+    prState(bob, "OPEN");
+    const run = await execute(await send(["github:pr-open"]), `Open one. [pr: ${PR}]`);
     const done = await reach(run.id, "done");
-    expect(done.proofs).toEqual([
-      { kind: "pr-open", value: "https://github.com/example/repo/pull/7", ok: true },
-    ]);
+    expect(done.proofs).toEqual([{ ...OPEN_PR, value: PR, ok: true }]);
   });
 
   it("hands a file back, and the sender downloads it through their own desk", async () => {
@@ -661,12 +716,10 @@ describe("proofs", () => {
     const run = await execute(task, "Write the file.");
     const done = await reach(run.id, "done");
     const out = join(bob.home, "tasks", task.id, "out", "result.txt");
-    expect(starts[0]?.prompt).toContain(
-      `put the files in ${join(bob.home, "tasks", task.id, "out")})`,
-    );
+    expect(starts[0]?.prompt).toContain(outLine(join(bob.home, "tasks", task.id, "out")));
     expect(readFileSync(out, "utf8")).toBe("result");
     expect(done.proofs).toEqual([
-      { kind: "file", value: expect.any(String), ok: true, name: "result.txt" },
+      { ...FILE, value: expect.any(String), ok: true, name: "result.txt" },
     ]);
 
     const seen = await senderSees(task.id, (t) => expect(t.status).toBe("done"));
@@ -681,7 +734,44 @@ describe("proofs", () => {
   it("takes a link", async () => {
     const run = await execute(await send(["link"]), "Put it up.");
     const done = await reach(run.id, "done");
-    expect(done.proofs).toEqual([{ kind: "link", value: "https://example.com/result", ok: true }]);
+    expect(done.proofs).toEqual([RESULT_LINK]);
+  });
+
+  it("a kind this desk does not have is not checked and does not hold; a link beyond is enough to accept", async () => {
+    // Ash has GitHub, so his task carries the kind's label; Bob has not installed it (unit S27).
+    await withGitHub(ash);
+    const task = await send(["github:pr-merged"]);
+    expect(task.done.labels).toEqual({ "github:pr-merged": "Pull request · merged" });
+    const kinds = (await call(bob.desk, "GET", "/api/artifact-kinds")).json<{ id: string }[]>();
+    expect(kinds.map((kind) => kind.id)).toEqual(["file", "link", "email"]);
+
+    const run = await execute(task, "Merge it.");
+    // The run prompt names it by the task's label, and says this desk cannot check it.
+    expect(starts[0]?.prompt).toContain(askedLine("Pull request · merged"));
+    expect(starts[0]?.prompt).toContain(unknownKindLine("Pull request · merged"));
+    // The scripted agent hands back the link asked of every task; the kind asked for is not held.
+    const held = await reach(run.id, "needs-proof");
+    const unchecked = {
+      kind: "github:pr-merged",
+      value: "",
+      ok: false,
+      checked: false,
+      label: "Pull request · merged",
+    };
+    expect(held.proofs).toEqual([unchecked, RESULT_LINK]);
+    expect((await logOf(run.id)).map((line) => line.text)).toContain(
+      "Waiting for an artifact: Pull request · merged.",
+    );
+
+    // The hub needs only one artifact that holds: Accept takes the run as done with the link.
+    const done = await accept(run.id);
+    expect(done.json<Run>()).toMatchObject({ state: "done", proofs: [unchecked, RESULT_LINK] });
+    expect(done.json<Run>().inputs.at(-1)).toMatchObject({
+      kind: "by-hand",
+      about: "Pull request · merged",
+    });
+    const seen = await senderSees(task.id, (t) => expect(t.status).toBe("done"));
+    expect(seen.result?.proofs).toEqual([unchecked, RESULT_LINK]);
   });
 });
 
@@ -832,8 +922,8 @@ describe("the agents", () => {
   it("lists the scripted agent when SPOT_FAKE_AGENT=1, and reads the fake pull request state", async () => {
     process.env.SPOT_FAKE_AGENT = "1";
     try {
-      // No agents and no checker given: the desk's own.
-      const dana = await joined("Dana", { agents: undefined, proofs: undefined });
+      // No agents given: the desk's own.
+      const dana = await joined("Dana", { agents: undefined });
       const agents = (await call(dana.desk, "GET", "/api/agents")).json<AgentInfo[]>();
       expect(agents.map((a) => a.id)).toEqual(["claude-code", "codex", "fake"]);
       expect(agents.find((a) => a.id === "fake")).toEqual({
@@ -851,19 +941,21 @@ describe("the agents", () => {
         "fable",
       ]);
 
-      // The checker reads <home>/fake-pr-state.
-      writeFileSync(join(dana.home, "fake-pr-state"), " MERGED\n");
+      // The GitHub extension's check reads fake-pr-state in its data folder (unit S27).
+      await withGitHub(ash, dana);
+      writeFileSync(join(dana.home, "extension-data", "github", "fake-pr-state"), " MERGED\n");
       const res = await call(ash.desk, "POST", "/api/tasks", {
         to: dana.me.id,
         title: "Merge",
-        done: { text: "Merged.", proofs: ["pr-merged"] },
+        done: { text: "Merged.", proofs: ["github:pr-merged"] },
       });
       const run = await call(dana.desk, "POST", `/api/tasks/${res.json<Task>().id}/execute`, {
-        prompt: "",
+        prompt: `[pr: ${PR}]`,
         folder: work,
         agent: "fake",
       });
-      await reach(run.json<Run>().id, "done", dana);
+      const done = await reach(run.json<Run>().id, "done", dana);
+      expect(done.proofs).toEqual([{ ...MERGED_PR, value: PR, ok: true }]);
     } finally {
       delete process.env.SPOT_FAKE_AGENT;
     }
@@ -957,7 +1049,7 @@ describe("what is handed back", () => {
       agent: "reporter",
     });
     const held = await reach(res.json<Run>().id, "needs-proof", carl);
-    expect(held.proofs).toEqual([{ kind: "file", value: "", ok: false }]);
+    expect(held.proofs).toEqual([{ ...FILE, value: "", ok: false }]);
     const notes = (await logOf(held.id, carl)).map((line) => line.text);
     for (const path of [secret, "../secret.txt", "link-to-secret.txt"]) {
       expect(notes).toContain(
@@ -1113,7 +1205,7 @@ describe("the hub away as a run ends", () => {
     await away.back();
     const done = await reach(run.id, "done");
     expect(done.proofs).toEqual([
-      { kind: "file", value: expect.any(String), ok: true, name: "result.txt" },
+      { ...FILE, value: expect.any(String), ok: true, name: "result.txt" },
     ]);
     const seen = await senderSees(task.id, (t) => expect(t.status).toBe("done"));
     const down = await call(ash.desk, "GET", `/api/files/${seen.result?.proofs[0]?.value}`);
@@ -1425,29 +1517,50 @@ describe("what a run measures", () => {
     await reach(run.id, "needs-proof");
     await call(bob.desk, "POST", `/api/runs/${run.id}/stop`);
     const seen = await senderSees(task.id, (t) => expect(t.status).toBe("stopped"));
-    expect(seen.result?.proofs).toEqual([{ kind: "file", value: "", ok: false }]);
+    expect(seen.result?.proofs).toEqual([{ ...FILE, value: "", ok: false }]);
     expect(seen.result?.usage).toMatchObject({ turns: 1, tokensIn: 1200, tokensOut: 300 });
   });
 
   it("keeps the time a turn worked when the desk closes while its proofs are being checked", async () => {
-    let asked = 0;
-    // A pull request checker that never answers: the desk closes while it is asked.
-    const dee = await joined("Dee", {
-      proofs: {
-        checkPullRequest: () => {
-          asked += 1;
-          return new Promise<PullRequestState>(() => {});
-        },
-      },
-    });
-    const task = await sendTo(dee, ["pr-open"]);
+    // An extension's kind whose check never answers (unit S27): the desk closes while it is asked.
+    // Its check leaves a file in its data folder, so the test knows it was asked.
+    const folder = join(root, "slow-extension");
+    mkdirSync(folder);
+    writeFileSync(
+      join(folder, "spot-extension.json"),
+      JSON.stringify({ id: "slow", name: "Slow", version: "0.1.0", main: "main.js" }),
+    );
+    writeFileSync(
+      join(folder, "main.js"),
+      `import { writeFileSync } from "node:fs";
+import { join } from "node:path";
+export function activate(spot) {
+  spot.artifacts.register({
+    id: "never",
+    label: "Never",
+    ask: "link",
+    hint: "x",
+    report: "This task asks for never: give it on a line NEVER: <address>.",
+    check: () => {
+      writeFileSync(join(spot.home, "asked"), "asked");
+      return new Promise(() => {});
+    },
+  });
+}
+`,
+    );
+    const dee = await joined("Dee");
+    const added = await call(dee.desk, "POST", "/api/extensions", { path: folder });
+    expect(added.statusCode, added.payload).toBe(200);
+    const asked = join(dee.home, "extension-data", "slow", "asked");
+    const task = await sendTo(dee, ["slow:never"]);
     const res = await call(dee.desk, "POST", `/api/tasks/${task.id}/execute`, {
-      prompt: "Open the pull request. [slow]",
+      prompt: "Take your time. [slow]",
       folder: work,
       agent: "fake",
     });
     const run = res.json<Run>();
-    await eventually(() => expect(asked).toBe(1), 20_000);
+    await eventually(() => expect(existsSync(asked)).toBe(true), 20_000);
     await dee.desk.close();
     desks = desks.filter((desk) => desk !== dee.desk);
 
@@ -1577,9 +1690,10 @@ describe("the inputs: what the person gave the agent", () => {
   });
 
   it("accepted by hand: with what held, the kinds that had not", async () => {
-    const task = await send(["pr-merged", "link"]);
+    await withGitHub(ash, bob);
+    const task = await send(["github:pr-merged", "link"]);
     // The pull request is open, not merged; the link holds.
-    const run = await execute(task, "Merge it.");
+    const run = await execute(task, `Merge it. [pr: ${PR}]`);
     await reach(run.id, "needs-proof");
     await accept(run.id);
     const done = await reach(run.id, "done");
@@ -1589,7 +1703,7 @@ describe("the inputs: what the person gave the agent", () => {
         by: bob.me.id,
         kind: "by-hand",
         text: "",
-        about: "a merged pull request",
+        about: "Pull request · merged",
       },
     ]);
     const seen = await senderSees(task.id, (t) => expect(t.status).toBe("done"));
@@ -1752,13 +1866,9 @@ describe("email, a kind of artifact (unit S26)", () => {
       "Write to Dana. [email: Dana <dana@shop.example.test> | Outage]",
     );
     const done = await reach(run.id, "done");
+    // One line of text (unit S27): the subject after " | "; an email is never checked.
     expect(done.proofs).toEqual([
-      {
-        kind: "email",
-        value: "Dana <dana@shop.example.test>",
-        ok: true,
-        subject: "Outage",
-      },
+      { ...EMAIL, value: "Dana <dana@shop.example.test> | Outage", ok: true },
     ]);
     const seen = await senderSees(task.id, (t) => expect(t.status).toBe("done"));
     expect(seen.result?.proofs).toEqual(done.proofs);
@@ -1770,35 +1880,37 @@ describe("email, a kind of artifact (unit S26)", () => {
     const task = await send(["email"]);
     const run = await execute(task, "Do it. [noproof]");
     const held = await reach(run.id, "needs-proof");
-    expect(held.proofs).toEqual([{ kind: "email", value: "", ok: false }]);
+    expect(held.proofs).toEqual([{ ...EMAIL, value: "", ok: false }]);
     expect((await logOf(run.id)).map((line) => line.text)).toContain(
-      "Waiting for an artifact: an email.",
+      "Waiting for an artifact: Email.",
     );
-    expectError(await accept(run.id, { email: { to: "" } }), 400);
-    expectError(await accept(run.id, { email: { to: "Dana", subject: "a\nb" } }), 400);
+    // An email is given as a line of text (unit S27): not empty, and one line.
+    expectError(await accept(run.id, { text: "" }), 400);
+    expectError(await accept(run.id, { text: "Dana | a\nb" }), 400);
     expect((await getRun(bob, run.id)).state).toBe("needs-proof");
-    const done = (await accept(run.id, { email: { to: "Dana" } })).json<Run>();
+    const done = (await accept(run.id, { text: "Dana" })).json<Run>();
     expect(done).toMatchObject({
       state: "done",
-      proofs: [{ kind: "email", value: "Dana", ok: true }],
+      proofs: [{ ...EMAIL, value: "Dana", ok: true }],
     });
-    expect(done.inputs.at(-1)).toMatchObject({ kind: "by-hand", about: "an email to Dana" });
+    expect(done.inputs.at(-1)).toMatchObject({ kind: "by-hand", about: "Dana" });
     await senderSees(task.id, (t) => expect(t.result?.proofs).toEqual(done.proofs));
   });
 
   it("finished by hand: who it went to is the artifact; with no one it is refused", async () => {
     const task = await send(["email"]);
     const by = (body: object) => call(bob.desk, "POST", `/api/tasks/${task.id}/done-by-hand`, body);
-    expectError(await by({ summary: "Wrote to her.", email: { to: "  " } }), 400);
-    expectError(await by({ summary: "Wrote to her.", email: {} }), 400);
-    const res = await by({ summary: "Wrote to her.", email: { to: "Dana" } });
+    // Who it went to is a line of text (unit S27): blank is no one; none given is refused too.
+    expectError(await by({ summary: "Wrote to her.", text: "  " }), 400);
+    expectError(await by({ summary: "Wrote to her." }), 400);
+    const res = await by({ summary: "Wrote to her.", text: "Dana" });
     expect(res.statusCode).toBe(200);
-    expect(res.json<Task>().result?.proofs).toEqual([{ kind: "email", value: "Dana", ok: true }]);
+    expect(res.json<Task>().result?.proofs).toEqual([{ ...EMAIL, value: "Dana", ok: true }]);
     // The desk keeps it as what I did by hand.
     const handled = (await call(bob.desk, "GET", "/api/handled")).json<Handled[]>();
     expect(handled[0]).toMatchObject({
       what: "by-hand",
-      artifact: { kind: "email", value: "Dana", ok: true },
+      artifact: { ...EMAIL, value: "Dana", ok: true },
     });
   });
 });
@@ -1872,7 +1984,8 @@ describe("an artifact always (unit S22)", () => {
       "LINK: not-a-link",
     ].join("\n");
     const carl = await joined("Carl", { agents: [recorded, reporting("reporter", report)] });
-    const task = await sendTo(carl, ["pr-merged"]);
+    await withGitHub(ash, carl);
+    const task = await sendTo(carl, ["github:pr-merged"]);
     const res = await call(carl.desk, "POST", `/api/tasks/${task.id}/execute`, {
       prompt: "",
       folder: work,
@@ -1881,23 +1994,30 @@ describe("an artifact always (unit S22)", () => {
     // Open, not merged: it waits, with the link it named beside (checked for its form only).
     const held = await reach(res.json<Run>().id, "needs-proof", carl);
     expect(held.proofs).toEqual([
-      { kind: "pr-merged", value: "https://github.com/example/repo/pull/9", ok: false },
-      { kind: "link", value: "https://preview.example.test/9", ok: true },
+      {
+        ...MERGED_PR,
+        value: "https://github.com/example/repo/pull/9",
+        ok: false,
+        note: "It is open, not merged yet.",
+      },
+      { ...LINK, value: "https://preview.example.test/9", ok: true },
     ]);
     expect((await logOf(held.id, carl)).map((line) => line.text)).toContain(
-      "Waiting for an artifact: a merged pull request.",
+      "Waiting for an artifact: Pull request · merged.",
     );
     const done = await call(carl.desk, "POST", `/api/runs/${held.id}/done`);
     expect(done.json<Run>()).toMatchObject({ state: "done", proofs: held.proofs });
     expect(done.json<Run>().inputs.at(-1)).toMatchObject({
       kind: "by-hand",
-      about: "a merged pull request",
+      about: "Pull request · merged",
     });
   });
 
   it("asked for no kind, what the report names and holds is enough", async () => {
     const report = "SPOT: done\nSUMMARY: Opened it.\nPR: https://github.com/example/repo/pull/9";
     const carl = await joined("Carl", { agents: [recorded, reporting("reporter", report)] });
+    // Its PR line is read by the first of GitHub's kinds that holds for it: open.
+    await withGitHub(carl);
     const task = await sendTo(carl);
     const res = await call(carl.desk, "POST", `/api/tasks/${task.id}/execute`, {
       prompt: "",
@@ -1906,16 +2026,17 @@ describe("an artifact always (unit S22)", () => {
     });
     const done = await reach(res.json<Run>().id, "done", carl);
     expect(done.proofs).toEqual([
-      { kind: "pr-open", value: "https://github.com/example/repo/pull/9", ok: true },
+      { ...OPEN_PR, value: "https://github.com/example/repo/pull/9", ok: true },
     ]);
     const seen = await senderSees(task.id, (t) => expect(t.status).toBe("done"));
     expect(seen.result?.proofs).toEqual(done.proofs);
   });
 
   it("a pull request named that is closed is no artifact", async () => {
-    prState = "CLOSED";
     const report = "SPOT: done\nSUMMARY: Opened it.\nPR: https://github.com/example/repo/pull/9";
     const carl = await joined("Carl", { agents: [recorded, reporting("reporter", report)] });
+    await withGitHub(carl);
+    prState(carl, "CLOSED");
     const task = await sendTo(carl);
     const res = await call(carl.desk, "POST", `/api/tasks/${task.id}/execute`, {
       prompt: "",

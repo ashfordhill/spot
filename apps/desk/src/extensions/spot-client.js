@@ -1,15 +1,18 @@
 /*
- * /spot-client.js: the desk API for a plugin's page (design section 9). The desk serves this file
- * as it is. In the page:
+ * /spot-client.js: the desk API for an extension's page (design section 9, docs/extensions.md).
+ * The desk serves this file as it is. In the page:
  *
  *   import { spot } from "/spot-client.js";
  *   const state = await spot.get("/api/state");
  *   const stop = spot.on("task", (task) => …);
+ *   spot.on("tally:totals", (rows) => …);
  *
  * get, post, patch and del answer the desk's JSON (nothing for 204) and throw an Error with the
  * desk's message and `status` when it refuses. `on` follows the desk's event stream and returns a
- * function that stops it. `tokens` is the address of Spot's tokens stylesheet. `face(avatar)`
- * draws a person's face as the screens do: the inside of a 40×40 <svg>.
+ * function that stops it; an event named `<extension id>:<name>` is one the extension's main sent
+ * with `spot.emit(name, data)`, and only that extension's own page (served under
+ * `/extensions/<id>/`) hears it. `tokens` is the address of Spot's tokens stylesheet.
+ * `face(avatar)` draws a person's face as the screens do: the inside of a 40×40 <svg>.
  *
  * Importing it puts the person's theme on the page (`<html data-theme>`, which the tokens read)
  * and keeps it there when the person changes it: the screens remember it in localStorage
@@ -62,16 +65,41 @@ async function call(method, path, body) {
   return type.includes("json") ? res.json() : res.blob();
 }
 
-/** One event stream for the page, opened with the first listener and closed with the last. */
-let stream = null;
-const listeners = new Map();
+/**
+ * The page's event streams: the desk's, and its own extension's (unit S27), each opened with its
+ * first listener and closed with its last.
+ */
+const streams = new Map();
+
+/** The extension whose page this is: `/extensions/<id>/…`; null on any other page. */
+function ownId() {
+  const path = globalThis.location?.pathname ?? "";
+  return /^\/extensions\/([a-z0-9-]+)\//.exec(path)?.[1] ?? null;
+}
+
+/** Where an event is heard: the desk's stream, or the extension's own. */
+function streamOf(event) {
+  const at = event.indexOf(":");
+  if (at < 0) return "/api/events";
+  const id = event.slice(0, at);
+  if (id !== ownId()) {
+    throw new Error(`Only ${id}'s own page hears its events (${event}).`);
+  }
+  return `/extensions/${id}/events`;
+}
 
 function on(event, fn) {
-  if (!stream) stream = new EventSource(desk("/api/events"));
+  const path = streamOf(event);
+  let open = streams.get(path);
+  if (!open) {
+    open = { source: new EventSource(desk(path)), listeners: new Map() };
+    streams.set(path, open);
+  }
+  const { source, listeners } = open;
   if (!listeners.has(event)) {
     const fns = new Set();
     listeners.set(event, fns);
-    stream.addEventListener(event, (message) => {
+    source.addEventListener(event, (message) => {
       const data = JSON.parse(message.data);
       for (const one of fns) one(data);
     });
@@ -79,10 +107,9 @@ function on(event, fn) {
   listeners.get(event).add(fn);
   return () => {
     listeners.get(event)?.delete(fn);
-    if ([...listeners.values()].every((fns) => fns.size === 0) && stream) {
-      stream.close();
-      stream = null;
-      listeners.clear();
+    if ([...listeners.values()].every((fns) => fns.size === 0) && streams.get(path) === open) {
+      source.close();
+      streams.delete(path);
     }
   };
 }

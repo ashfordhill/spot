@@ -4,19 +4,24 @@ import { isAbsolute, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   AcceptBody,
+  type ArtifactAsk,
   AskBody,
+  type DefinitionOfDone,
   DelayBody,
   DeskJoinBody,
   type DeskState,
   DoneByHandBody,
   ExecuteBody,
+  ExtensionAddBody,
+  ExtensionPatchBody,
+  type ExtensionSetting,
+  kindLabel,
   NoteBody,
   PassBody,
   PatchMeBody,
   PermitBody,
   type Person,
-  PluginAddBody,
-  PluginPatchBody,
+  type Proof,
   RejectBody,
   ReturnBody,
   ReviseBody,
@@ -39,55 +44,63 @@ import { Asks } from "./ask.ts";
 import { type Config, readConfig, writeConfig } from "./config.ts";
 import { HttpError, parse } from "./errors.ts";
 import { Events } from "./events.ts";
+import { carryOver } from "./extensions/carry.ts";
+import { ArtifactKinds } from "./extensions/kinds.ts";
+import { Extensions } from "./extensions/loader.ts";
+import { clientScript, tokensSheet } from "./extensions/page.ts";
 import { checkFolders, listFolders } from "./folders.ts";
 import { backWithMe, handledOf } from "./handled.ts";
 import { HubClient, HubLink } from "./hub-client.ts";
 import { Mirror } from "./mirror.ts";
-import { Plugins } from "./plugins/loader.ts";
-import { clientScript, tokensSheet } from "./plugins/page.ts";
-import { deskChecker, type ProofChecker } from "./proofs.ts";
+import { givenProof } from "./proofs.ts";
 import { type DeskContext, Runs } from "./runs.ts";
+import { activate as spotArtifacts } from "./spot-artifacts/main.ts";
 import { hasScreens, sendFileIn, sendStatic } from "./static.ts";
 import { Store } from "./store.ts";
 
 /*
  * The desk (design section 6): the person's own server on 127.0.0.1. It speaks to the hub for
  * them, keeps the hub's people and tasks in memory, keeps its settings in `desk.db`, runs their
- * agents and plugins, and serves the screens. Its HTTP API is also the plugin API.
+ * agents and extensions, and serves the screens. Its HTTP API is also the extension API.
  */
 
 /** The hub's limit on a file. */
 export const MAX_FILE_BYTES = 25 * 1024 * 1024;
 
-/** `apps/web/dist`, beside this package. */
-/** The scripted agent's own (a plugin's agent may have taken its id). */
+/** The scripted agent's own (an extension's agent may have taken its id). */
 const isPaced = (adapter: AgentAdapter): adapter is FakeAgent =>
   typeof (adapter as Partial<FakeAgent>).pace === "function";
 
+/** `apps/web/dist`, beside this package. */
 export const defaultWebDist = fileURLToPath(new URL("../../web/dist", import.meta.url));
+
+/** The extensions Spot ships (unit S27): the repository's `extensions/` folder. */
+export const shippedExtensions = fileURLToPath(new URL("../../../extensions", import.meta.url));
+
+/** Spot's own kinds of artifact, written as an extension's main (unit S27): their icons. */
+const spotArtifactsFolder = fileURLToPath(new URL("./spot-artifacts", import.meta.url));
 
 export type DeskOptions = {
   /**
-   * The home folder: `config.json`, `desk.db`, `tasks/`, `plugins/`; with the scripted agent,
-   * `scripted-sessions.json` (unit S25).
+   * The home folder: `config.json`, `desk.db`, `tasks/`, `extensions/`, `extension-data/`; with
+   * the scripted agent, `scripted-sessions.json` (unit S25).
    */
   home: string;
   /** The built screens, served at `/` when the folder exists. Default: `apps/web/dist`. */
   webDist?: string;
   /** How long to wait before following the hub again after the link is lost; 3 s (tests: less). */
   hubRetryMs?: number;
-  /** Where the desk says what happens to its link with the hub and its plugins. Default: nowhere. */
+  /** Where the desk says what happens to its link with the hub and its extensions. Default: nowhere. */
   log?: (line: string) => void;
   /**
    * More agents, added to Claude Code, Codex and (when SPOT_SCRIPTED_AGENT=1 or SPOT_FAKE_AGENT=1)
    * the scripted agent. One with the id of another takes its place.
    */
   agents?: AgentAdapter[];
-  /**
-   * How a pull request's state is found. Default: `gh pr view`; with SPOT_FAKE_AGENT=1, the text
-   * of `<home>/fake-pr-state` (OPEN when there is none).
-   */
-  proofs?: ProofChecker;
+  /** The extensions Spot ships, available to install (unit S27). Default: `extensions/`. */
+  shipped?: string;
+  /** How long a kind of artifact's check may take (unit S27): 10 s (tests: less). */
+  checkMs?: number;
   /**
    * Seed mode (unit S23; SPOT_SEED=1, set by the demo alone): a request's x-spot-at header is the
    * time of what it does, passed on to the hub, and a run of the scripted agent may be started
@@ -127,7 +140,12 @@ export async function buildDesk(options: DeskOptions): Promise<FastifyInstance> 
     ...builtInAgents(process.env, home),
     ...(options.agents ?? []),
   ]);
-  const checker = options.proofs ?? deskChecker(home);
+  const shipped = options.shipped ?? shippedExtensions;
+  // The kinds of artifact (unit S27): Spot's own and each extension's, in one registry.
+  const kinds = new ArtifactKinds(
+    () => events.emit("artifact-kinds", kinds.info()),
+    options.checkMs,
+  );
 
   // ── what the screens are told ─────────────────────────────────────────────
 
@@ -236,7 +254,7 @@ export async function buildDesk(options: DeskOptions): Promise<FastifyInstance> 
     store,
     events,
     agents,
-    checker,
+    kinds,
     me() {
       if (!config) throw new HttpError(409, NOT_JOINED);
       return config.me.id;
@@ -252,6 +270,51 @@ export async function buildDesk(options: DeskOptions): Promise<FastifyInstance> 
   };
   const runs = new Runs(context);
   const asks = new Asks(context);
+
+  /**
+   * The Definition of Done with a label for each kind it asks for (unit S27): the registry's, else
+   * the one the screens sent, else the one it had: a desk without the kind still draws its chip.
+   */
+  const labelled = (done: DefinitionOfDone, before?: DefinitionOfDone): DefinitionOfDone => ({
+    ...done,
+    labels: Object.fromEntries(
+      done.proofs.map((kind) => [
+        kind,
+        kindLabel(kind, kinds.get(kind)?.label, done.labels?.[kind], before?.labels?.[kind]),
+      ]),
+    ),
+  });
+
+  /**
+   * What a person finishing by hand hands back (unit S19, S27): a link, a file of theirs at the
+   * hub, or a line of text, as an artifact of the first kind of this desk it holds for.
+   */
+  const handedBack = async (body: DoneByHandBody, task: Task): Promise<Proof> => {
+    const kindOf = async (ask: ArtifactAsk, value: string, name?: string) => {
+      const given = name === undefined ? { value } : { value, name };
+      const proof = await givenProof(ask, given, task.done.proofs, [], kinds, {
+        task,
+        folder: null,
+      });
+      if (!proof) throw new HttpError(400, "This desk has no kind of artifact handed back so.");
+      return proof;
+    };
+    if (body.link !== undefined) return kindOf("link", body.link);
+    if (body.text !== undefined) return kindOf("text", body.text);
+    let found: Awaited<ReturnType<HubClient["fileRef"]>>;
+    try {
+      found = await hub().fileRef(body.fileId ?? "");
+    } catch (error) {
+      if (error instanceof HttpError && (error.status === 404 || error.status === 403)) {
+        throw new HttpError(400, "That file is not one you uploaded to the hub.");
+      }
+      throw error;
+    }
+    if (found.by !== null && found.by !== config?.me.id) {
+      throw new HttpError(400, "That file is not one you uploaded to the hub.");
+    }
+    return kindOf("file", found.file.id, found.file.name);
+  };
   lastState = JSON.stringify(state());
 
   /** What was last said of the link, so each change is said once. */
@@ -307,15 +370,20 @@ export async function buildDesk(options: DeskOptions): Promise<FastifyInstance> 
   // ends just after `close` began is kept alive (72 s) and holds the close up.
   const app = Fastify({ logger: false, forceCloseConnections: true });
 
-  const plugins = new Plugins(
-    { home, app, events, agents, settings: () => store.settings(), log },
-    (list) => store.patchSettings({ plugins: list }),
-    (list) => events.emit("plugins", list),
+  // A home kept before unit S27 is carried over once: plugins are extensions now.
+  carryOver(home, store, shipped, log);
+  const extensions = new Extensions(
+    { home, app, events, agents, kinds, settings: () => store.settings(), log },
+    (list) => store.patchSettings({ extensions: list }),
+    (list) => events.emit("extensions", list),
+    shipped,
   );
+  // Spot's own kinds of artifact, registered as an extension's main registers its own.
+  extensions.startSpot(spotArtifactsFolder, spotArtifacts);
 
-  // Plugins are switched off while the desk can still answer them.
+  // Extensions are switched off while the desk can still answer them.
   app.addHook("preClose", async () => {
-    await plugins.close();
+    await extensions.close();
     events.close();
   });
   app.addHook("onClose", async () => {
@@ -334,7 +402,7 @@ export async function buildDesk(options: DeskOptions): Promise<FastifyInstance> 
 
   app.setNotFoundHandler((request, reply) => {
     const path = request.url.split(/[?#]/, 1)[0] ?? "/";
-    const ours = /^\/(?:api|plugins)(?:[/?#]|$)/.test(path);
+    const ours = /^\/(?:api|extensions)(?:[/?#]|$)/.test(path);
     if (!ours && (request.method === "GET" || request.method === "HEAD") && hasScreens(webDist)) {
       return sendStatic(webDist, request.url, reply);
     }
@@ -413,13 +481,21 @@ export async function buildDesk(options: DeskOptions): Promise<FastifyInstance> 
       return mirror.task(request.params.id) ?? took(await hub().task(request.params.id));
     });
 
-    joined.post("/api/tasks", async (request) =>
-      took(await hub(atOf(request)).send(parse(SendBody, request.body))),
-    );
+    joined.post("/api/tasks", async (request) => {
+      const body = parse(SendBody, request.body);
+      return took(await hub(atOf(request)).send({ ...body, done: labelled(body.done) }));
+    });
 
-    joined.post<WithId>("/api/tasks/:id/revise", async (request) =>
-      took(await hub(atOf(request)).revise(request.params.id, parse(ReviseBody, request.body))),
-    );
+    joined.post<WithId>("/api/tasks/:id/revise", async (request) => {
+      const body = parse(ReviseBody, request.body);
+      const before = mirror.task(request.params.id)?.done;
+      return took(
+        await hub(atOf(request)).revise(request.params.id, {
+          ...body,
+          done: labelled(body.done, before),
+        }),
+      );
+    });
 
     joined.post<WithId>("/api/tasks/:id/withdraw", async (request) =>
       took(await hub(atOf(request)).withdraw(request.params.id)),
@@ -440,11 +516,18 @@ export async function buildDesk(options: DeskOptions): Promise<FastifyInstance> 
 
     // The receiver finishes a waiting task by hand (unit S19), with a link or a file: passed on to
     // the hub. The desk keeps its own record of it, for my Dashboard: the task has no run.
-    joined.post<WithId>("/api/tasks/:id/done-by-hand", async (request) =>
-      handledNow(
-        await hub(atOf(request)).doneByHand(request.params.id, parse(DoneByHandBody, request.body)),
-      ),
-    );
+    joined.post<WithId>("/api/tasks/:id/done-by-hand", async (request) => {
+      const body = parse(DoneByHandBody, request.body);
+      const id = request.params.id;
+      const task = mirror.task(id) ?? took(await hub().task(id));
+      const artifact = await handedBack(body, task);
+      return handledNow(
+        await hub(atOf(request)).doneByHand(id, {
+          summary: body.summary,
+          artifact,
+        }),
+      );
+    });
 
     // Review before done (unit S22): the sender signs the work off, or returns it with what should
     // change; passed on to the hub.
@@ -518,7 +601,7 @@ export async function buildDesk(options: DeskOptions): Promise<FastifyInstance> 
         if (value !== null) reply.header(header, value);
       }
       // Read whole (25 MB at most) before answering: the hub's connection is let go at once,
-      // however slowly the page (or a plugin) reads the answer.
+      // however slowly the page (or an extension) reads the answer.
       return reply.send(Buffer.from(await res.arrayBuffer()));
     });
   });
@@ -579,19 +662,24 @@ export async function buildDesk(options: DeskOptions): Promise<FastifyInstance> 
   app.patch("/api/settings", async (request) => {
     const patch = parse(SettingsPatch, request.body ?? {});
     if (patch.folders) patch.folders = checkFolders(patch.folders);
-    if (patch.plugins) {
-      const paths = new Set<string>();
-      patch.plugins = patch.plugins.flatMap(({ path, enabled }) => {
-        if (!isAbsolute(path))
-          throw new HttpError(400, `plugins: ${path} is not an absolute path.`);
+    if (patch.extensions) {
+      const seen = new Set<string>();
+      patch.extensions = patch.extensions.flatMap(({ id, path, enabled }): ExtensionSetting[] => {
+        if (id !== undefined) {
+          if (seen.has(`id:${id}`)) return [];
+          seen.add(`id:${id}`);
+          return [{ id, enabled }];
+        }
+        if (!path || !isAbsolute(path))
+          throw new HttpError(400, `extensions: ${path} is not an absolute path.`);
         const full = resolve(path);
-        if (paths.has(full)) return [];
-        paths.add(full);
+        if (seen.has(full)) return [];
+        seen.add(full);
         return [{ path: full, enabled }];
       });
     }
     store.patchSettings(patch);
-    if (patch.plugins) await plugins.sync();
+    if (patch.extensions) await extensions.sync();
     return store.settings();
   });
 
@@ -603,26 +691,32 @@ export async function buildDesk(options: DeskOptions): Promise<FastifyInstance> 
     return listFolders(under || homedir(), homedir());
   });
 
-  // ── plugins (design section 9) ────────────────────────────────────────────
+  // ── extensions (design section 9, unit S27) ──────────────────────────────
 
-  app.get("/api/plugins", async () => plugins.list());
+  app.get("/api/extensions", async () => extensions.list());
 
-  app.post("/api/plugins", async (request) => plugins.add(parse(PluginAddBody, request.body).path));
+  app.post("/api/extensions", async (request) => {
+    const body = parse(ExtensionAddBody, request.body);
+    return body.id !== undefined ? extensions.install(body.id) : extensions.add(body.path ?? "");
+  });
 
-  app.patch<WithId>("/api/plugins/:id", async (request) =>
-    plugins.setEnabled(request.params.id, parse(PluginPatchBody, request.body).enabled),
+  app.patch<WithId>("/api/extensions/:id", async (request) =>
+    extensions.setEnabled(request.params.id, parse(ExtensionPatchBody, request.body).enabled),
   );
 
-  app.delete<WithId>("/api/plugins/:id", async (request, reply) => {
-    await plugins.remove(request.params.id);
+  app.delete<WithId>("/api/extensions/:id", async (request, reply) => {
+    await extensions.remove(request.params.id);
     return reply.code(204).send();
   });
 
-  type PluginPath = { Params: { id: string; "*": string } };
+  // The kinds of artifact this desk has (unit S27): every chip, picker and field is drawn from it.
+  app.get("/api/artifact-kinds", async () => kinds.info());
 
-  // A plugin's own routes, while it is on.
-  app.all<PluginPath>("/plugins/:id/api/*", async (request, reply) => {
-    const found = plugins.route(request.params.id, request.method, request.params["*"]);
+  type ExtensionPath = { Params: { id: string; "*": string } };
+
+  // An extension's own routes, while it is on.
+  app.all<ExtensionPath>("/extensions/:id/api/*", async (request, reply) => {
+    const found = extensions.route(request.params.id, request.method, request.params["*"]);
     if (!found) throw new HttpError(404, "Not found.");
     (request as { params: unknown }).params = found.params;
     const answer = await found.handler(request, reply);
@@ -631,9 +725,29 @@ export async function buildDesk(options: DeskOptions): Promise<FastifyInstance> 
     return answer;
   });
 
-  // A plugin's own files.
-  app.get<PluginPath>("/plugins/:id/*", async (request, reply) => {
-    const folder = plugins.files(request.params.id);
+  // An extension's own events (`spot.emit`, unit S27), for its own page alone: the page asking is
+  // one served under `/extensions/<id>/`.
+  app.get<WithId>("/extensions/:id/events", async (request, reply) => {
+    const id = request.params.id;
+    let page = "";
+    try {
+      page = new URL(request.headers.referer ?? "").pathname;
+    } catch {
+      page = "";
+    }
+    if (!page.startsWith(`/extensions/${id}/`)) {
+      throw new HttpError(403, `Only ${id}'s own page hears its events.`);
+    }
+    reply.hijack();
+    if (!extensions.stream(id, reply.raw)) {
+      reply.raw.writeHead(404, { "content-type": "application/json" });
+      reply.raw.end(JSON.stringify({ error: "Not found." }));
+    }
+  });
+
+  // An extension's own files.
+  app.get<ExtensionPath>("/extensions/:id/*", async (request, reply) => {
+    const folder = extensions.files(request.params.id);
     if (!folder) throw new HttpError(404, "Not found.");
     return sendFileIn(folder, request.params["*"], reply);
   });
@@ -659,8 +773,8 @@ export async function buildDesk(options: DeskOptions): Promise<FastifyInstance> 
     events.add(reply.raw);
   });
 
-  // Last, once every route is there: a plugin's activate may call the desk API at once.
-  await plugins.start();
+  // Last, once every route is there: an extension's activate may call the desk API at once.
+  await extensions.start();
 
   return app;
 }

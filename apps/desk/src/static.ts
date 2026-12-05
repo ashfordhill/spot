@@ -74,17 +74,17 @@ export function sendStatic(root: string, url: string, reply: FastifyReply): Fast
 }
 
 /**
- * Answers with the file `path` (decoded, from the folder) inside `root`, as `/plugins/<id>/…` does:
+ * Answers with the file `path` (decoded, from the folder) inside `root`, as `/extensions/<id>/…` does:
  * 403 for a path that leaves the folder (symbolic links included), 404 when there is no such file.
  */
 export function sendFileIn(root: string, path: string, reply: FastifyReply): FastifyReply {
   if (path.includes("\0")) throw new HttpError(400, "That path cannot be read.");
   const top = realpathSync(root);
   const asked = resolve(top, `./${path}`);
-  if (!inside(top, asked)) throw new HttpError(403, "That path leaves the plugin's folder.");
+  if (!inside(top, asked)) throw new HttpError(403, "That path leaves the extension's folder.");
   if (!isFile(asked)) throw new HttpError(404, "Not found.");
   const real = realpathSync(asked);
-  if (!inside(top, real)) throw new HttpError(403, "That path leaves the plugin's folder.");
+  if (!inside(top, real)) throw new HttpError(403, "That path leaves the extension's folder.");
   return sendFile(real, reply);
 }
 

@@ -1,32 +1,33 @@
 import { randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { basename, isAbsolute, join } from "node:path";
+import { basename, dirname, isAbsolute, join } from "node:path";
 import { ALLOWED_TEXT, REFUSED_TEXT } from "../runs.ts";
 import {
   allowedOutput,
   askAnswer,
   asks,
+  type Brief,
   beyondGoOn,
   carryOut,
   closing,
   failedLine,
   failReason,
+  filled,
+  type Hand,
   handBackSteps,
   handBackText,
-  handsBackFile,
+  handKind,
+  handsOf,
   insteadOf,
   LINK_ADDRESS,
   lookAround,
   noted,
-  OUT_FOLDER,
   out,
   type Plan,
-  PR_ADDRESS,
   passed,
   planLine,
   planOf,
   promptAlso,
-  pullRequestSteps,
   type QuestionKind,
   questionKind,
   questionOf,
@@ -56,8 +57,8 @@ import type { AgentAdapter, AgentEvent, AgentSession, Refusal, StartOptions } fr
  * is told, until it is stopped. The mark may also be given as the model (`model: "hold"`), so the
  * prompt reads as it was written (the demo's examples do this). A message with several marks gives
  * one to each turn, in the order written (unit S17: "[ask] [deny]" asks, then is refused, then is
- * done); a model may name several too, parted by commas ("ask,deny"). Every turn past its marks, and a first turn with none, is done, with the proofs the
- * message asks for; its summary is The Definition of Done's text, as met. With permission "read"
+ * done); a model may name several too, parted by commas ("ask,deny"). Every turn past its marks, and a first turn with none, is done, with the artifacts the
+ * message asks for (unit S27: it fills in the report line each kind's sentence names, knowing no kind); its summary is The Definition of Done's text, as met. With permission "read"
  * (asking) it answers "You asked: <the last line of the message>".
  *
  * The acted way (unit S18; `acted: true`, which SPOT_SCRIPTED_ACTING=1 gives the desk's own; the demo sets it) acts
@@ -73,8 +74,10 @@ import type { AgentAdapter, AgentEvent, AgentSession, Refusal, StartOptions } fr
  *
  * A mark may give its words (unit S23, for the demo's examples, whose texts are given word for
  * word): [ask: the question], [deny: Tool input] (the tool refused), [fail: why]; and, for the turn
- * that is done, [summary: what it says it did], [file: the name of the file it hands back],
- * [link: the address it gives]. The demo gives them as the model, so its prompts read as written.
+ * that is done, [summary: what it says it did], and for each report line its word in small
+ * letters (unit S27): [file: the name of the file it hands back], [link: the address it gives],
+ * [email: who | subject], an extension's own ([pr: its address]). The demo gives them as the model,
+ * so its prompts read as written.
  */
 
 export const FAKE_MODEL = "demo-1";
@@ -151,8 +154,12 @@ type Memory = {
 };
 
 const MARKS = ["hold", "ask", "deny", "fail", "crash", "silent", "noproof", "slow"];
-/** The marks that only give words for the turn that is done (unit S23). */
-const TEXT_MARKS = ["summary", "file", "link", "email"];
+/**
+ * The marks that only give words for the turn that is done (unit S23): [summary: …], and one for
+ * each report line by its word (unit S27): [file: notes.md], [link: https://…], [email: Dana |
+ * Outage], an extension's own ([pr: https://…]).
+ */
+const TEXT_MARK = /^[a-z][a-z0-9-]*$/;
 
 /**
  * What the marks say (unit S23): the mark of each turn, the words each gave ([ask: …], [deny: …],
@@ -162,13 +169,14 @@ export type Script = {
   marks: string[];
   words: (string | null)[];
   summary: string | null;
-  file: string | null;
-  link: string | null;
-  /** Who the email went to, and after a "|" its subject (unit S26): "[email: Dana | Outage]". */
-  email: string | null;
+  /**
+   * What each report line gives, by its word in small letters (unit S27): the name of the file it
+   * hands back, the address, the words ("Dana | Outage").
+   */
+  given: Record<string, string>;
 };
 
-const MARK = /\[([a-z]+)(?::\s*([^\]]*))?\]/g;
+const MARK = /\[([a-z][a-z0-9-]*)(?::\s*([^\]]*))?\]/g;
 
 function scriptFrom(found: { name: string; words: string | null }[]): Script {
   const turns = found.filter((mark) => MARKS.includes(mark.name));
@@ -178,9 +186,14 @@ function scriptFrom(found: { name: string; words: string | null }[]): Script {
     marks: turns.map((mark) => mark.name),
     words: turns.map((mark) => mark.words?.trim() || null),
     summary: words("summary"),
-    file: words("file"),
-    link: words("link"),
-    email: words("email"),
+    given: Object.fromEntries(
+      found
+        .filter((mark) => !MARKS.includes(mark.name) && mark.name !== "summary")
+        .flatMap((mark) => {
+          const said = words(mark.name);
+          return said ? [[mark.name, said]] : [];
+        }),
+    ),
   };
 }
 
@@ -193,7 +206,9 @@ export function scriptOf(message: string, model: string | null): Script {
   const read = (text: string) =>
     [...text.matchAll(MARK)]
       .map((found) => ({ name: found[1] ?? "", words: found[2] ?? null }))
-      .filter((mark) => MARKS.includes(mark.name) || TEXT_MARKS.includes(mark.name));
+      .filter(
+        (mark) => MARKS.includes(mark.name) || (mark.words !== null && TEXT_MARK.test(mark.name)),
+      );
   const written = read(message);
   if (written.length > 0) return scriptFrom(written);
   if (model?.trim().startsWith("[")) return scriptFrom(read(model));
@@ -569,6 +584,17 @@ function recalled(file: string | undefined): [string, Memory][] {
     if (!Array.isArray(kept)) return [];
     for (const [, memory] of kept) {
       if (memory.acting && memory.acting.ending === null) memory.acting.ending = "lost";
+      // Kept before unit S27: the words its marks gave, and the task read back, as now.
+      const script = memory.script as Script & { file?: string; link?: string; email?: string };
+      if (script && !script.given) {
+        script.given = {};
+        for (const word of ["file", "link", "email"] as const) {
+          const said = script[word];
+          if (said) script.given[word] = said;
+        }
+      }
+      const brief = memory.acting?.plan.brief as Partial<Brief> | undefined;
+      if (brief && !brief.asked) Object.assign(brief, { asked: [], hands: [], always: [] });
     }
     return kept;
   } catch {
@@ -581,36 +607,52 @@ function lastLine(text: string): string {
   return (lines[lines.length - 1] ?? "").trim();
 }
 
-/** The lines of the message's proofs, which follow The Definition of Done's text. */
-const proofSentences = [
-  "- A pull request must be open.",
-  "- A pull request must be merged.",
-  "- A file must be handed back.",
-  "- A link must be given.",
-  "- An email must be sent.",
-];
-
 /** What it says it did: The Definition of Done's text, as met (or "Did it." without one). */
 export function summaryOf(message: string): string {
-  const after = message.split("\n## The Definition of Done\n")[1] ?? "";
-  const text: string[] = [];
-  for (const line of after.split("\n")) {
-    if (line.trim() === "" || proofSentences.includes(line)) break;
-    text.push(line.trim());
-  }
-  return text.join(" ") || "Did it.";
+  return readBrief(message, "").done || "Did it.";
 }
 
+/** The file it hands back on a hand's line: named by the hand's mark, else `name`. */
+const fileName = (hand: Hand, script: Script, name: string): string =>
+  script.given[hand.word.toLowerCase()] ?? name;
+
 /**
- * The email it says it sent (unit S26): the mark's words, or to the task's sender about its title.
+ * Each report line it gives (unit S27): one for each kind the message asks for that it can fill,
+ * else the line asked of every task that `kind` names; its mark's words, or what it fills in itself
+ * (an address, the file it writes into the run's folder for files, the sender and the title).
+ * `write` writes a file it hands back.
  */
-function emailOf(message: string, script: Script): string {
-  if (script.email) return script.email;
-  const lines = message.split("\n");
-  const sender =
-    /^From (.*), sent through Spot\.$/.exec(lines[1] ?? "")?.[1]?.trim() || "the sender";
-  const title = /^# Task: (.*)$/.exec(lines[0] ?? "")?.[1]?.trim() ?? "";
-  return title ? `${sender} | ${title}` : sender;
+export function handLines(
+  brief: Brief,
+  script: Script,
+  kind: "file" | "address",
+  name: string,
+  write: (path: string) => void,
+): string[] {
+  const lines: string[] = [];
+  for (const hand of handsOf(brief, kind)) {
+    const given = script.given[hand.word.toLowerCase()];
+    if (handKind(hand) === "file") {
+      if (!brief.outFolder) continue;
+      const path = join(brief.outFolder, fileName(hand, script, name));
+      write(path);
+      lines.push(`${hand.word}: ${path}`);
+      continue;
+    }
+    if (given) {
+      lines.push(`${hand.word}: ${given}`);
+      continue;
+    }
+    lines.push(
+      filled(hand, {
+        path: "",
+        address: LINK_ADDRESS,
+        who: brief.sender || "the sender",
+        text: brief.title,
+      }),
+    );
+  }
+  return lines;
 }
 
 /**
@@ -618,23 +660,14 @@ function emailOf(message: string, script: Script): string {
  * whatever the task, an artifact shows the work).
  */
 function doneText(message: string, script: Script): string {
+  const brief = readBrief(message, "");
   const lines = ["SPOT: done", `SUMMARY: ${script.summary ?? summaryOf(message)}`];
-  if (/pull request must be/.test(message))
-    lines.push("PR: https://github.com/example/repo/pull/7");
-  if (message.includes("A file must be handed back.")) {
-    const out = OUT_FOLDER.exec(message)?.[1];
-    if (out) {
-      mkdirSync(out, { recursive: true });
-      const path = join(out, script.file ?? "result.txt");
+  lines.push(
+    ...handLines(brief, script, "address", "result.txt", (path) => {
+      mkdirSync(dirname(path), { recursive: true });
       writeFileSync(path, "result");
-      lines.push(`FILE: ${path}`);
-    }
-  }
-  if (message.includes("- An email must be sent."))
-    lines.push(`EMAIL: ${emailOf(message, script)}`);
-  if (message.includes("A link must be given.") || lines.length === 2) {
-    lines.push(`LINK: ${script.link ?? "https://example.com/result"}`);
-  }
+    }),
+  );
   return lines.join("\n");
 }
 
@@ -643,9 +676,13 @@ function doneText(message: string, script: Script): string {
 function actingOf(start: StartOptions, ending: Ending | null, script: Script): Acting {
   const brief = readBrief(start.prompt, start.cwd);
   const plan = planOf(brief, start.prompt);
+  const fileHand = handsOf(brief, "file").find((hand) => handKind(hand) === "file");
   return {
     // The file it hands back is named as its mark says (unit S23).
-    plan: script.file ? { ...plan, handBack: script.file } : plan,
+    plan: {
+      ...plan,
+      handBack: fileHand ? fileName(fileHand, script, plan.handBack) : plan.handBack,
+    },
     script,
     failing: false,
     read: [],
@@ -747,7 +784,7 @@ function firstLead(acting: Acting, mark: string | null, words: string | null = n
       ? 3
       : mark === "silent" || mark === "noproof"
         ? 1
-        : pullRequestSteps(plan).length + handBackSteps(plan).length + 1;
+        : handBackSteps(plan).length + 1;
   const count = () => head().length + work(plan, { failOnce }).length + (also ? 1 : 0) + endLines;
   if (count() > MOST_LINES) look = look.slice(0, 4);
   if (count() > MOST_LINES) also = null;
@@ -878,31 +915,30 @@ function endingOf(
       return { lines: [say(text)], finalText: text, ending: "silent" };
     }
   }
-  // Done; [noproof] says so but hands back no proof.
-  const proofs = mark === "noproof" ? [] : [...pullRequestSteps(plan), ...handBackSteps(plan)];
-  const handing = proofs.some((line) => line.type === "tool" && line.text.startsWith("Write "));
+  // Done; [noproof] says so but hands back no artifact.
+  const steps = mark === "noproof" ? [] : handBackSteps(plan);
+  const handing = steps.length > 0;
   const report = ["SPOT: done", `SUMMARY: ${script.summary ?? summaryOf(first)}`];
   if (acting.leftOut) report[1] += ` Left out: ${acting.leftOut}, which was refused.`;
   let before: (() => void) | undefined;
   if (mark !== "noproof") {
-    if (/pull request must be/.test(first)) report.push(`PR: ${PR_ADDRESS}`);
-    const outFolder = plan.brief.outFolder;
-    if (handsBackFile(plan.brief.proofs) && outFolder) {
-      const path = join(outFolder, plan.handBack);
+    const writes: string[] = [];
+    report.push(
+      ...handLines(plan.brief, script, "file", plan.handBack, (path) => writes.push(path)),
+    );
+    if (writes.length > 0) {
       before = () => {
-        mkdirSync(outFolder, { recursive: true });
-        writeFileSync(path, handBackText(plan, acting.changed));
+        for (const path of writes) {
+          mkdirSync(dirname(path), { recursive: true });
+          writeFileSync(path, handBackText(plan, acting.changed));
+        }
       };
-      report.push(`FILE: ${path}`);
     }
-    if (first.includes("A link must be given."))
-      report.push(`LINK: ${script.link ?? LINK_ADDRESS}`);
-    if (plan.brief.proofs.includes("email")) report.push(`EMAIL: ${emailOf(first, script)}`);
   }
   // Its closing names what it changed by then (a message taken in meanwhile changes the file it
   // named already).
   const changed = [...acting.changed];
   const close = closing(plan, changed, acting.leftOut, handing ? plan.handBack : null);
   const text = [close, ...report].join("\n");
-  return { lines: [...proofs, say(text)], finalText: text, ending: "done", before };
+  return { lines: [...steps, say(text)], finalText: text, ending: "done", before };
 }

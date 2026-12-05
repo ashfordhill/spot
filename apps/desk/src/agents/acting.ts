@@ -1,17 +1,26 @@
 import { readFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
-import { askLead, fnv1a, mulberry32, noPrompt, type ProofKind } from "@spot/core";
+import { askedLine, askLead, fnv1a, mulberry32, noPrompt, outLine } from "@spot/core";
+import { ALWAYS } from "../spot-artifacts/main.ts";
 import type { Refusal } from "./types.ts";
 
 /*
  * The scripted agent's acted way (unit S18): the words it says, made from what it was given (the
- * task's title, the prompt, The Definition of Done, the proofs asked for, the folder's name, what
+ * task's title, the prompt, The Definition of Done, the artifacts asked for, the folder's name, what
  * the person typed) and from a seed taken from the task's title, so the same task always gives the
  * same lines. Everything here is pure, but `firstLineOf` (an attachment's first line, read from the
  * file it was given). How the lines are paced, and how a turn ends, is fake.ts's.
  */
 
 // ── what it was given ───────────────────────────────────────────────────────
+
+/**
+ * A line of the report a run's message asks for (unit S27), as a kind's sentence says it: its word
+ * ("FILE", "LINK", an extension's own), what follows the word with the parts to fill in angle
+ * brackets ("<who it went to> | <its subject>"), and the label of the kind it is for (null for the
+ * line asked of every task). The scripted agent knows no kind: it reads these.
+ */
+export type Hand = { word: string; template: string; label: string | null };
 
 /** The task, as the scripted agent reads it back from its first message. */
 export type Brief = {
@@ -22,7 +31,12 @@ export type Brief = {
   prompt: string;
   /** The Definition of Done's text, on one line. */
   done: string;
-  proofs: ProofKind[];
+  /** The labels of the kinds of artifact asked for, in order. */
+  asked: string[];
+  /** How each kind asked for is handed back, as a run's message says; none when asking. */
+  hands: Hand[];
+  /** How an artifact is handed back whatever the task (unit S22). */
+  always: Hand[];
   /** The attachments' paths on this machine. */
   attachments: string[];
   /** Where files handed back go (every run's message says, since unit S22). */
@@ -34,20 +48,49 @@ export type Brief = {
   folder: string;
 };
 
-const proofOfLine: Record<string, ProofKind> = {
-  "- A pull request must be open.": "pr-open",
-  "- A pull request must be merged.": "pr-merged",
-  "- A file must be handed back.": "file",
-  "- A link must be given.": "link",
-  "- An email must be sent.": "email",
-};
+const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const ASKED = askedLine("");
+const [OUT_BEFORE = "", OUT_AFTER = ""] = outLine("\u0000").split("\u0000");
 
-/** Where the files go, as a run's first message says: in the file line, or the artifact line. */
-export const OUT_FOLDER = /put the files in (.+?)\)\.?\s*$/m;
+/** Where the files go, as a run's message says. */
+export const OUT_FOLDER = new RegExp(`^${escaped(OUT_BEFORE)}(.+?)${escaped(OUT_AFTER)}\\s*$`, "m");
+
+/** A report line in a sentence: its word, a colon, and parts in angle brackets. */
+const HAND = /\b([A-Z][A-Z0-9-]*): (<[^>]+>(?:\s?[|/;,]\s?<[^>]+>)*)/g;
+
+/** The report lines a sentence asks for. */
+export function handsIn(sentence: string, label: string | null): Hand[] {
+  return [...sentence.matchAll(HAND)].map((found) => ({
+    word: found[1] ?? "",
+    template: found[2] ?? "",
+    label,
+  }));
+}
+
+/** What a hand gives: a file it writes, an address, or words. */
+export function handKind(hand: Hand): "file" | "address" | "text" {
+  if (/<[^>]*\bpath\b[^>]*>/i.test(hand.template)) return "file";
+  if (/<[^>]*\b(?:address|url)\b[^>]*>/i.test(hand.template)) return "address";
+  return "text";
+}
+
+/** What fills a hand's parts. */
+export type Filling = { path: string; address: string; who: string; text: string };
+
+/** A hand's line filled in: "EMAIL: Ann | Fix the footer". */
+export function filled(hand: Hand, filling: Filling): string {
+  const value = hand.template.replace(/<([^>]*)>/g, (_, part: string) => {
+    if (/\bpath\b/i.test(part)) return filling.path;
+    if (/\b(?:address|url)\b/i.test(part)) return filling.address;
+    if (/\b(?:who|whom|to)\b/i.test(part)) return filling.who;
+    return filling.text;
+  });
+  return `${hand.word}: ${value}`;
+}
 
 /** A mark of the scripted agent's, with its words if it has any, and the spaces after it. */
 const MARKS_IN_PROMPT =
-  /\[(?:hold|ask|deny|fail|crash|silent|noproof|slow|summary|file|link|email)(?::[^\]]*)?\][ \t]*/g;
+  /\[(?:hold|ask|deny|fail|crash|silent|noproof|slow)(?::[^\]]*)?\][ \t]*|\[[a-z][a-z0-9-]*:[^\]]*\][ \t]*/g;
 
 /** Reads the task back out of a run's first message (buildRunPrompt) or an ask's (buildAskPrompt). */
 export function readBrief(message: string, cwd: string): Brief {
@@ -57,7 +100,9 @@ export function readBrief(message: string, cwd: string): Brief {
     sender: /^From (.*), sent through Spot\.$/.exec(lines[1] ?? "")?.[1]?.trim() ?? "",
     prompt: "",
     done: "",
-    proofs: [],
+    asked: [],
+    hands: [],
+    always: [],
     attachments: [],
     outFolder: OUT_FOLDER.exec(message)?.[1] ?? null,
     question: null,
@@ -75,17 +120,34 @@ export function readBrief(message: string, cwd: string): Brief {
   const text: string[] = [];
   for (; i < lines.length; i++) {
     const line = lines[i] ?? "";
-    if (line.trim() === "" || proofOfLine[line]) break;
+    if (line.trim() === "" || line.startsWith(ASKED)) break;
     text.push(line.trim());
   }
-  for (; i < lines.length && proofOfLine[lines[i] ?? ""]; i++) {
-    brief.proofs.push(proofOfLine[lines[i] ?? ""] as ProofKind);
+  for (; i < lines.length && (lines[i] ?? "").startsWith(ASKED); i++) {
+    brief.asked.push((lines[i] ?? "").slice(ASKED.length).trim());
   }
   brief.done = text.join(" ");
   const attached = lines.indexOf("## Attachments", i);
   if (attached >= 0) {
     for (let j = attached + 1; (lines[j] ?? "").startsWith("- "); j++) {
       brief.attachments.push((lines[j] ?? "").slice(2));
+    }
+  }
+  // How to finish: after where the files go, one sentence for each kind asked for, in its order;
+  // then the one asked of every task.
+  const finish = lines.indexOf("## How to finish", i);
+  const out = finish < 0 ? -1 : lines.findIndex((line, at) => at > finish && OUT_FOLDER.test(line));
+  if (out >= 0) {
+    let kind = 0;
+    for (let j = out + 1; j < lines.length; j++) {
+      const line = lines[j] ?? "";
+      if (line === ALWAYS) {
+        brief.always = handsIn(line, null);
+        break;
+      }
+      if (line.startsWith("If you cannot go on")) break;
+      brief.hands.push(...handsIn(line, brief.asked[kind] ?? null));
+      kind += 1;
     }
   }
   if (lead >= 0)
@@ -413,28 +475,29 @@ export function work(plan: Plan, options: { failOnce: boolean }): Step[] {
 }
 
 /**
- * It hands back a file when a file is asked for, and when no kind is (unit S22: whatever the task,
- * an artifact shows the work).
+ * The report lines it gives: one for each kind asked for that it can fill, else (unit S22:
+ * whatever the task, an artifact shows the work) the line asked of every task that `kind` names: a
+ * file in the acted way, an address in the plain way.
  */
-export const handsBackFile = (proofs: readonly ProofKind[]): boolean =>
-  proofs.includes("file") || proofs.length === 0;
+export function handsOf(brief: Brief, kind: "file" | "address"): Hand[] {
+  if (brief.hands.length > 0) return brief.hands;
+  const always = brief.always.find((hand) => handKind(hand) === kind) ?? brief.always[0];
+  return always ? [always] : [];
+}
+
+/** Whether it hands back a file. */
+export const handsBackFile = (brief: Brief): boolean =>
+  handsOf(brief, "file").some((hand) => handKind(hand) === "file");
 
 /** Handing back the file, when it hands one back. */
 export function handBackSteps(plan: Plan): Step[] {
-  const { outFolder, proofs } = plan.brief;
-  if (!outFolder || !handsBackFile(proofs)) return [];
+  const { outFolder } = plan.brief;
+  if (!outFolder || !handsBackFile(plan.brief)) return [];
   return [tool(`Write ${join(outFolder, plan.handBack)}`)];
 }
 
-/** The pull request, when one is asked for: it opens one (the plain way's address). */
-export const PR_ADDRESS = "https://github.com/example/repo/pull/7";
+/** The address it gives when its mark gives none. */
 export const LINK_ADDRESS = "https://example.com/result";
-
-export function pullRequestSteps(plan: Plan): Step[] {
-  const { proofs } = plan.brief;
-  if (!proofs.includes("pr-open") && !proofs.includes("pr-merged")) return [];
-  return [tool("Bash gh pr create --fill"), out(PR_ADDRESS)];
-}
 
 /** What it says when it is done: what it changed, and that the check passes. */
 export function closing(
@@ -635,21 +698,6 @@ export function whereIAm(plan: Plan, progress: Progress): string {
 
 // ── asking my agent about a task (the ask panel) ────────────────────────────
 
-const proofWords: Record<ProofKind, string> = {
-  "pr-open": "an open pull request",
-  "pr-merged": "a merged pull request",
-  file: "a file handed back",
-  link: "a link",
-  email: "an email",
-};
-const proofMentioned: Record<ProofKind, RegExp> = {
-  "pr-open": /pull request|\bPR\b|\bmerge/i,
-  "pr-merged": /pull request|\bPR\b|\bmerge/i,
-  file: /\bfiles?\b|\bhand\b[^.]{0,30}\bback\b|\battach/i,
-  link: /\blinks?\b|\burl\b|\baddress\b|https?:\/\//i,
-  email: /\be-?mails?\b|\bmail\b|\breply\b|\bwrite (?:to|back)\b/i,
-};
-
 /** No prompt was written. */
 export function checkNoPrompt(brief: Brief): string | null {
   return brief.prompt.trim() === ""
@@ -674,14 +722,26 @@ export function checkNoFolder(brief: Brief, word: string): string | null {
   return `The prompt names no folder or file, so I would have to find where "${word}" lives in ${brief.folder} myself.`;
 }
 
-/** Each proof asked for that the prompt does not mention. */
+/** Words of a label too common to say the prompt mentions its kind. */
+const COMMON = new Set(["the", "and", "for", "with", "open", "new", "one", "all"]);
+
+/** Whether the prompt mentions a kind of artifact: a word of its label, or one beginning so. */
+export function mentions(prompt: string, label: string): boolean {
+  const said = prompt.toLowerCase().split(/[^a-z0-9]+/);
+  return label
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter((word) => word.length >= 3 && !COMMON.has(word))
+    .some((word) => said.some((one) => one.startsWith(word)));
+}
+
+/** Each kind of artifact asked for that the prompt does not mention. */
 export function checkProofsUnmentioned(brief: Brief): string[] {
   if (brief.prompt.trim() === "") return [];
-  return [...new Set(brief.proofs)]
-    .filter((kind) => !proofMentioned[kind].test(brief.prompt))
+  return [...new Set(brief.asked)]
+    .filter((label) => !mentions(brief.prompt, label))
     .map(
-      (kind) =>
-        `The Definition of Done asks for ${proofWords[kind]}, and the prompt does not mention it.`,
+      (label) => `The Definition of Done asks for "${label}", and the prompt does not mention it.`,
     );
 }
 
@@ -800,11 +860,12 @@ export function stepsOf(plan: Plan): string[] {
     ...(plan.test ? [`add a test in ${plan.test}`] : []),
     `run ${plan.check}`,
   ];
-  const { proofs } = plan.brief;
-  if (proofs.includes("pr-open") || proofs.includes("pr-merged")) steps.push("open a pull request");
-  if (handsBackFile(proofs)) steps.push(`hand back ${plan.handBack}`);
-  if (proofs.includes("link")) steps.push("give the link");
-  if (proofs.includes("email")) steps.push("send the email");
+  const { asked } = plan.brief;
+  if (asked.length === 0 || handsBackFile(plan.brief)) steps.push(`hand back ${plan.handBack}`);
+  for (const label of asked) {
+    const file = plan.brief.hands.some((hand) => hand.label === label && handKind(hand) === "file");
+    if (!file) steps.push(`hand back the ${label.toLowerCase()}`);
+  }
   return steps;
 }
 

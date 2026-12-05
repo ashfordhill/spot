@@ -51,6 +51,8 @@ describe("a run kept before unit S12", () => {
       inputs: [],
       // Kept before unit S21: it came to its state when it ended.
       since: "2026-12-02T10:15:00.000Z",
+      // Kept before unit S27: a file was handed back as a file, and was checked.
+      proofs: [{ kind: "file", value: "file-1", ok: true, ask: "file", checked: true }],
     });
     expect(record?.memo).toMatchObject({ inputsCut: false, handed: [] });
   });
@@ -155,7 +157,14 @@ describe("handled: a task I finished by hand (unit S19)", () => {
       to: null,
       reason: null,
       summary: "Merged after the checks passed.",
-      artifact: { kind: "link" as const, value: "https://git.example.test/pull/482", ok: true },
+      artifact: {
+        kind: "link",
+        value: "https://git.example.test/pull/482",
+        ok: true,
+        ask: "link" as const,
+        label: "Link",
+        checked: true,
+      },
       at: "2026-12-03T16:00:00.000Z",
     };
     store.putHandled(byHand);

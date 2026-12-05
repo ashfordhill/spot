@@ -377,7 +377,7 @@ describe("settings", () => {
       model: null,
       permission: "edits",
       folders: [],
-      plugins: [],
+      extensions: [],
     };
     expect((await call(desk, "GET", "/api/settings")).json()).toEqual(defaults);
 
@@ -755,7 +755,8 @@ describe("a task of my own, and done by hand (unit S19)", () => {
       to: null,
       reason: null,
       summary: "Merged after the checks passed.",
-      artifact: { kind: "link", value: link, ok: true },
+      // A link holds by its form, as Spot's own Link kind checks it (unit S27).
+      artifact: { kind: "link", value: link, ok: true, ask: "link", label: "Link", checked: true },
       at: done.events.at(-1)?.at,
     };
     expect(await handled(ash)).toEqual([record]);
@@ -866,7 +867,7 @@ describe("the screens", () => {
 
     // The API's own paths are never the screens.
     expectError(await call(desk, "GET", "/api/nothing"), 404);
-    expectError(await call(desk, "GET", "/plugins/tally/view"), 404);
+    expectError(await call(desk, "GET", "/extensions/tally/view"), 404);
     expectError(await call(desk, "POST", "/somewhere"), 404);
 
     // Paths that leave the folder, sent as they are (a browser or inject would tidy them first).

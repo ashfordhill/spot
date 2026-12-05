@@ -1,116 +1,90 @@
-import { execFile } from "node:child_process";
-import { readFileSync, realpathSync, statSync } from "node:fs";
-import { isAbsolute, join, relative, resolve, sep } from "node:path";
-import { Link, type Proof, type ProofKind, type ReportedEmail, SentTo } from "@spot/core";
+import { realpathSync, statSync } from "node:fs";
+import { isAbsolute, relative, resolve, sep } from "node:path";
+import {
+  type ArtifactAsk,
+  formHolds,
+  kindLabel,
+  type Proof,
+  type ProofKind,
+  type ReportLine,
+  type Task,
+} from "@spot/core";
+import type { ArtifactKinds, Checked, Given, Registered } from "./extensions/kinds.ts";
 
 /*
  * The artifacts (the code's proofs) of The Definition of Done (design section 7, "Artifacts"): what
- * the agent's report names is checked before a task counts as done.
+ * the agent's report hands back is checked before a task counts as done. Spot names no kind here
+ * (unit S27): each kind this desk has is in its registry (extensions/kinds.ts), with the word its
+ * report line begins with (`FILE`, `LINK`, an extension's own) and what is handed back on it:
  *
- * - pr-open, pr-merged: the first `PR:` address, asked of the checker. pr-open is met by OPEN or
- *   MERGED, and by any address the checker cannot tell about (UNKNOWN: no `gh`, or another host);
- *   pr-merged only by MERGED.
- * - file: every `FILE:` path that exists inside the run's folder or the task's `out/` is uploaded
- *   to the hub; met when at least one was.
- * - link: the first `LINK:` address that is an http or https address (its form only; never
- *   fetched).
- * - email (unit S26): the first `EMAIL:` line that says who it went to (one line of 1 to 200
- *   characters), with its subject when given. Spot does not check it: the statement is the artifact.
+ *   link   the first address on its lines that is an http or https one (else the first given);
+ *   file   every path on its lines that is a file inside the run's folder or the task's `out/`,
+ *          uploaded to the hub; held when at least one was;
+ *   text   the first line of text of the right form (else the first given).
  *
- * An artifact always (unit S22): what the report names beyond the kinds asked for is checked too,
- * and kept when it holds (a pull request as pr-open would be), so a task that asks for no kind
- * has one, and a kind that did not hold may be accepted by hand beside another that did.
+ * Then the kind's own check (kinds.ts). A kind asked for that this desk does not have is not
+ * checked and does not hold.
+ *
+ * An artifact always (unit S22): what the report hands back beyond the kinds asked for is checked
+ * too, and kept when it holds, so a task that asks for no kind has one, and a kind that did not
+ * hold may be accepted by hand beside another that did. Each line counts once: a line a kind asked
+ * for reads is not read again, and the first kind (in the registry's order) that holds on a line
+ * takes it.
  */
-
-export type PullRequestState = "OPEN" | "MERGED" | "CLOSED" | "UNKNOWN";
-
-export type ProofChecker = {
-  checkPullRequest(address: string): Promise<PullRequestState>;
-};
-
-const states: readonly PullRequestState[] = ["OPEN", "MERGED", "CLOSED", "UNKNOWN"];
-const asState = (text: string): PullRequestState => {
-  const word = text.trim().toUpperCase();
-  return (states as readonly string[]).includes(word) ? (word as PullRequestState) : "UNKNOWN";
-};
-
-export const githubPullRequest = /^https:\/\/github\.com\/[^/\s]+\/[^/\s]+\/pull\/\d+\/?$/;
-
-/** Asks `gh pr view <address> --json state`; UNKNOWN without `gh`, or for another host. */
-export function ghChecker(command = "gh"): ProofChecker {
-  return {
-    checkPullRequest(address) {
-      if (!githubPullRequest.test(address)) return Promise.resolve("UNKNOWN");
-      return new Promise((done) => {
-        execFile(
-          command,
-          ["pr", "view", address, "--json", "state"],
-          { timeout: 30_000 },
-          (error, out) => {
-            if (error) return done("UNKNOWN");
-            try {
-              done(asState(String(JSON.parse(String(out)).state ?? "")));
-            } catch {
-              done("UNKNOWN");
-            }
-          },
-        );
-      });
-    },
-  };
-}
-
-/** For the scripted agent: the text of `<home>/fake-pr-state`, or OPEN when there is none. */
-export function fileChecker(path: string): ProofChecker {
-  return {
-    async checkPullRequest() {
-      try {
-        return asState(readFileSync(path, "utf8"));
-      } catch {
-        return "OPEN";
-      }
-    },
-  };
-}
-
-/**
- * The desk's own checker: the file `<home>/fake-pr-state` with SPOT_FAKE_AGENT=1, `gh` otherwise.
- * SPOT_SCRIPTED_AGENT=1 changes nothing here: it only adds the scripted agent.
- */
-export function deskChecker(home: string, env: NodeJS.ProcessEnv = process.env): ProofChecker {
-  return env.SPOT_FAKE_AGENT === "1" ? fileChecker(join(home, "fake-pr-state")) : ghChecker();
-}
-
-/**
- * What a `SPOT: done` report names. `emails` (unit S26) is left out of what was kept before it, and
- * read as none.
- */
-export type Named = { prs: string[]; files: string[]; links: string[]; emails?: ReportedEmail[] };
 
 export type ProofContext = {
-  checker: ProofChecker;
-  /** The run's folder: a relative `FILE:` path is read from here. */
+  kinds: ArtifactKinds;
+  /** The task the artifacts are for, when the desk knows it: a kind's check is told it. */
+  task: Task | null;
+  /** The run's folder: a relative path is read from here. */
   folder: string;
   /** Folders a handed-back file may be in. */
   roots: string[];
   /** Uploads the file to the hub; its id and name, or null when it could not be. */
   upload(path: string): Promise<{ id: string; name: string } | null>;
-  /** Says something about a proof in the run's log. */
+  /** Says something about an artifact in the run's log. */
   note(text: string): void;
 };
 
-/** A pull request's state, asked of the checker; UNKNOWN when it cannot say. */
-async function stateOf(checker: ProofChecker, address: string): Promise<PullRequestState> {
-  try {
-    return await checker.checkPullRequest(address);
-  } catch {
-    return "UNKNOWN";
-  }
+/** An artifact of `kind` as its check came to. */
+export function proofOf(kind: Registered, given: Given, checked: Checked): Proof {
+  return {
+    kind: kind.id,
+    value: given.value,
+    ok: checked.ok,
+    ask: kind.ask,
+    label: kind.label,
+    checked: checked.checked,
+    ...(given.name !== undefined ? { name: given.name } : {}),
+    ...(checked.note ? { note: checked.note } : {}),
+  };
 }
 
-/** Uploads each file named that is inside the roots; a held file proof for each one uploaded. */
-async function handBack(paths: string[], context: ProofContext): Promise<Proof[]> {
-  const uploaded: Proof[] = [];
+/** A kind asked for with nothing handed back for it. */
+function missing(kind: ProofKind, registered: Registered | null, task: Task | null): Proof {
+  if (!registered) {
+    // Nobody on this desk can check it: "not checked", and it does not hold.
+    return {
+      kind,
+      value: "",
+      ok: false,
+      checked: false,
+      label: kindLabel(kind, task?.done.labels?.[kind]),
+    };
+  }
+  return {
+    kind,
+    value: "",
+    ok: false,
+    ask: registered.ask,
+    label: registered.label,
+    checked: registered.check !== null,
+  };
+}
+
+/** Uploads each file named that is inside the roots; one given for each uploaded. */
+async function handBack(paths: string[], context: ProofContext): Promise<Given[]> {
+  const uploaded: Given[] = [];
   for (const path of paths) {
     const full = inside(resolve(context.folder, path), context.roots);
     if (!full) {
@@ -118,111 +92,134 @@ async function handBack(paths: string[], context: ProofContext): Promise<Proof[]
       continue;
     }
     const file = await context.upload(full);
-    if (file) uploaded.push({ kind: "file", value: file.id, ok: true, name: file.name });
+    if (file) uploaded.push({ value: file.id, name: file.name, path: full });
   }
   return uploaded;
 }
 
-/** The first link named that is an http or https address. */
-const goodLink = (links: string[]): string | undefined =>
-  links.find((link) => Link.safeParse(link).success);
-
-/** An email reported as an artifact: who it went to, and its subject when it has one. */
-const emailProof = (email: ReportedEmail): Proof => {
-  const ok = SentTo.safeParse(email.to).success;
-  return {
-    kind: "email",
-    value: email.to.trim(),
-    ok,
-    ...(email.subject ? { subject: email.subject } : {}),
-  };
-};
-
-/** The first email named that says who it went to. */
-const goodEmail = (emails: ReportedEmail[] = []): ReportedEmail | undefined =>
-  emails.find((email) => SentTo.safeParse(email.to).success);
+/** The value to check of those on a kind's lines: the first of the right form, else the first. */
+const pick = (ask: ArtifactAsk, values: string[]): string | undefined =>
+  values.find((value) => formHolds(ask, value)) ?? values[0];
 
 /**
- * The proofs, one for each kind asked for (a file proof for each file handed back), then what the
- * report named beyond those kinds that holds (unit S22). Proofs met before (`previous`) are kept as
- * they are and not checked again.
+ * Checks what was handed back on `kind`'s lines: every file for a file, else the one picked. An
+ * empty list when nothing was handed back on them.
+ */
+async function checkLines(
+  kind: Registered,
+  values: string[],
+  context: ProofContext,
+): Promise<Proof[]> {
+  const check = { task: context.task, folder: context.folder };
+  if (kind.ask === "file") {
+    const files = await handBack(values, context);
+    const proofs: Proof[] = [];
+    for (const given of files) {
+      proofs.push(proofOf(kind, given, await context.kinds.check(kind, given, check)));
+    }
+    return proofs;
+  }
+  const value = pick(kind.ask, values);
+  if (value === undefined) return [];
+  const given = { value };
+  return [proofOf(kind, given, await context.kinds.check(kind, given, check))];
+}
+
+/**
+ * The artifacts, one for each kind asked for (an artifact for each file handed back), then what
+ * the report handed back beyond those kinds that holds (unit S22). Artifacts met before
+ * (`previous`) are kept as they are and not checked again.
  */
 export async function checkProofs(
   kinds: ProofKind[],
-  named: Named,
+  lines: ReportLine[],
   previous: Proof[],
   context: ProofContext,
 ): Promise<Proof[]> {
+  const valuesOf = (line: string) =>
+    lines.filter((one) => one.key === line).map((one) => one.value);
   const proofs: Proof[] = [];
+  /** The lines a kind asked for reads: not read again for what is beyond. */
+  const used = new Set<string>();
   for (const kind of kinds) {
+    const registered = context.kinds.get(kind);
+    if (registered) used.add(registered.line);
     const met = previous.filter((proof) => proof.kind === kind && proof.ok);
     if (met.length > 0) {
       proofs.push(...met);
       continue;
     }
-    switch (kind) {
-      case "pr-open":
-      case "pr-merged": {
-        const address = named.prs[0] ?? "";
-        if (address === "") {
-          proofs.push({ kind, value: "", ok: false });
-          break;
-        }
-        const state = await stateOf(context.checker, address);
-        const ok =
-          kind === "pr-merged"
-            ? state === "MERGED"
-            : state === "OPEN" || state === "MERGED" || state === "UNKNOWN";
-        proofs.push({ kind, value: address, ok });
-        break;
-      }
-      case "file": {
-        const uploaded = await handBack(named.files, context);
-        proofs.push(...(uploaded.length > 0 ? uploaded : [{ kind, value: "", ok: false }]));
-        break;
-      }
-      case "link": {
-        const address = goodLink(named.links);
-        proofs.push({ kind, value: address ?? named.links[0] ?? "", ok: address !== undefined });
-        break;
-      }
-      case "email": {
-        const email = goodEmail(named.emails) ?? named.emails?.[0];
-        proofs.push(email ? emailProof(email) : { kind, value: "", ok: false });
-        break;
-      }
+    if (!registered) {
+      proofs.push(missing(kind, null, context.task));
+      continue;
     }
+    const checked = await checkLines(registered, valuesOf(registered.line), context);
+    proofs.push(...(checked.length > 0 ? checked : [missing(kind, registered, context.task)]));
   }
-  return [...proofs, ...(await beyond(kinds, named, previous, context))];
+  return [...proofs, ...(await beyond(kinds, valuesOf, used, previous, context))];
 }
 
 /**
- * What the report named beyond the kinds asked for, when it holds (unit S22): a pull request (as
- * pr-open is checked), the files handed back, a link, an email (unit S26). Those held before are
- * kept as they are; one that does not hold is left out, for nobody asked for it.
+ * What the report handed back beyond the kinds asked for, when it holds (unit S22): each kind of
+ * this desk in the registry's order, on a line no kind asked for reads and no kind before it took.
+ * Those held before are kept as they are; one that does not hold is left out, for nobody asked for
+ * it.
  */
 async function beyond(
   kinds: ProofKind[],
-  named: Named,
+  valuesOf: (line: string) => string[],
+  used: Set<string>,
   previous: Proof[],
   context: ProofContext,
 ): Promise<Proof[]> {
   const asked = new Set<ProofKind>(kinds);
   const kept = previous.filter((proof) => proof.ok && !asked.has(proof.kind));
-  const has = (...some: ProofKind[]) => kept.some((proof) => some.includes(proof.kind));
   const more: Proof[] = [...kept];
-  const pr = named.prs[0];
-  if (pr && !asked.has("pr-open") && !asked.has("pr-merged") && !has("pr-open", "pr-merged")) {
-    const state = await stateOf(context.checker, pr);
-    if (state !== "CLOSED") more.push({ kind: "pr-open", value: pr, ok: true });
+  const taken = new Set(used);
+  for (const kind of kept) {
+    const line = context.kinds.get(kind.kind)?.line;
+    if (line) taken.add(line);
   }
-  if (!asked.has("file") && !has("file")) more.push(...(await handBack(named.files, context)));
-  const link = goodLink(named.links);
-  if (link && !asked.has("link") && !has("link"))
-    more.push({ kind: "link", value: link, ok: true });
-  const email = goodEmail(named.emails);
-  if (email && !asked.has("email") && !has("email")) more.push(emailProof(email));
+  for (const kind of context.kinds.list()) {
+    if (asked.has(kind.id) || taken.has(kind.line)) continue;
+    const values = valuesOf(kind.line);
+    if (values.length === 0) continue;
+    const held = (await checkLines(kind, values, context)).filter((proof) => proof.ok);
+    if (held.length === 0) continue;
+    more.push(...held);
+    taken.add(kind.line);
+  }
   return more;
+}
+
+/**
+ * What a person hands back by hand (Accept, done by hand; unit S27): a link, a file at the hub or
+ * a line of text, as an artifact of the first kind it holds for: the kinds the task asks for that
+ * take that form and do not hold yet (in the order asked), then this desk's kinds of that form (in
+ * the registry's order). One that holds for none is of the first kind tried, not holding. Null
+ * when this desk has no kind of that form.
+ */
+export async function givenProof(
+  ask: ArtifactAsk,
+  given: Given,
+  asked: ProofKind[],
+  held: readonly Proof[],
+  kinds: ArtifactKinds,
+  context: { task: Task | null; folder: string | null },
+): Promise<Proof | null> {
+  const first = asked
+    .filter((kind) => !held.some((proof) => proof.kind === kind && proof.ok))
+    .map((kind) => kinds.get(kind))
+    .filter((kind): kind is Registered => kind !== null && kind.ask === ask);
+  const rest = kinds.list().filter((kind) => kind.ask === ask && !first.includes(kind));
+  const tried = [...first, ...rest];
+  let fallback: Proof | null = null;
+  for (const kind of tried) {
+    const proof = proofOf(kind, given, await kinds.check(kind, given, context));
+    if (proof.ok) return proof;
+    fallback ??= proof;
+  }
+  return fallback;
 }
 
 /** The file's real path when it is a file inside one of the roots; null otherwise. */

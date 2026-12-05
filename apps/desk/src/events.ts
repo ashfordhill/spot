@@ -3,16 +3,17 @@ import type { DeskEventName } from "@spot/core";
 
 /*
  * The desk's own event stream (`GET /api/events`): server-sent events to the screens, and the same
- * events to listeners in the desk's own process (plugins, from unit S6 on). A comment line every
- * 25 s keeps each stream open.
+ * events to listeners in the desk's own process (extensions, from unit S6 on). A comment line every
+ * 25 s keeps each stream open. An extension's own events (`spot.emit`, unit S27) go on a stream of
+ * their own, one for each extension, which its page alone follows.
  */
 
-export type DeskEvent = { event: DeskEventName; data: unknown };
-export type DeskListener = (event: DeskEvent) => void;
+export type DeskEvent<Name extends string = DeskEventName> = { event: Name; data: unknown };
+export type DeskListener<Name extends string = DeskEventName> = (event: DeskEvent<Name>) => void;
 
-export class Events {
+export class Events<Name extends string = DeskEventName> {
   private readonly streams = new Set<ServerResponse>();
-  private readonly listeners = new Set<DeskListener>();
+  private readonly listeners = new Set<DeskListener<Name>>();
   private readonly timer: NodeJS.Timeout;
 
   constructor(heartbeatMs = 25_000) {
@@ -34,12 +35,12 @@ export class Events {
   }
 
   /** Calls `listener` with every event from now on. Returns a function that stops it. */
-  on(listener: DeskListener): () => void {
+  on(listener: DeskListener<Name>): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
   }
 
-  emit(event: DeskEventName, data: unknown): void {
+  emit(event: Name, data: unknown): void {
     this.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
     for (const listener of this.listeners) {
       try {

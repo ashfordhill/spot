@@ -2,6 +2,7 @@
   "id": "tally",
   "name": "Tally",
   "version": "0.1.0",
+  "description": "A card for each person: how many tasks they sent you and what your runs for them cost.",
   "icon": "icon.svg",
   "view": "view/index.html",
   "main": "main.js"

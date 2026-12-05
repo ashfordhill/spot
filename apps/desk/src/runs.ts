@@ -14,6 +14,7 @@ import {
   type FileRef,
   handedBackIds,
   type InputKind,
+  kindLabel,
   type LogKind,
   type LogLine,
   moveRefusal,
@@ -35,8 +36,10 @@ import type { AgentRegistry } from "./agents/registry.ts";
 import type { AgentEvent, AgentSession } from "./agents/types.ts";
 import { HttpError } from "./errors.ts";
 import type { Events } from "./events.ts";
+import type { ArtifactKinds } from "./extensions/kinds.ts";
 import type { HubClient } from "./hub-client.ts";
-import { checkProofs, type Named, type ProofChecker } from "./proofs.ts";
+import { checkProofs, givenProof } from "./proofs.ts";
+import { ALWAYS } from "./spot-artifacts/main.ts";
 import type { RunMemo, RunRecord, SeedClock, Store } from "./store.ts";
 
 /*
@@ -80,7 +83,8 @@ export type DeskContext = {
   store: Store;
   events: Events;
   agents: AgentRegistry;
-  checker: ProofChecker;
+  /** The kinds of artifact this desk has (unit S27). */
+  kinds: ArtifactKinds;
   /** My person id. A 409 before joining. */
   me(): string;
   /** The hub's client; `at` (seed mode, unit S23) is sent as the time of what it stamps. */
@@ -111,13 +115,20 @@ const needs: Partial<Record<RunState, Need>> = {
   "needs-proof": "proof",
 };
 const finished = (state: RunState) => state === "done" || state === "failed" || state === "stopped";
-const proofNames: Record<ProofKind, string> = {
-  "pr-open": "an open pull request",
-  "pr-merged": "a merged pull request",
-  file: "a file handed back",
-  link: "a link",
-  email: "an email",
-};
+
+/**
+ * The kinds asked for as the run prompt says them (unit S27): each by this desk's label and its
+ * sentence, or by the task's label with none when this desk does not have it.
+ */
+export function askedKinds(kinds: ArtifactKinds, task: Pick<Task, "done">) {
+  return task.done.proofs.map((kind) => {
+    const registered = kinds.get(kind);
+    return {
+      label: kindLabel(kind, registered?.label, task.done.labels?.[kind]),
+      report: registered?.report ?? null,
+    };
+  });
+}
 
 // ── the task's folders ──────────────────────────────────────────────────────
 
@@ -304,6 +315,8 @@ export class Runs {
       prompt: body.prompt,
       attachmentPaths,
       outFolder: outDir,
+      kinds: askedKinds(ctx.kinds, task),
+      always: ALWAYS,
     });
     // Once the hub is told, the task is running: a desk that is closing tells it nothing new.
     if (this.closing) throw new HttpError(503, "The desk is closing.");
@@ -470,7 +483,8 @@ export class Runs {
       if (state !== "needs-proof" && state !== "needs-input") {
         throw new HttpError(409, "Only a run waiting for an artifact or for you can be accepted.");
       }
-      const given = await this.artifactGiven(body);
+      const task = await this.taskOf(record.run.taskId);
+      const given = await this.artifactGiven(body, record, task);
       // What is given takes the place of one of its kind that did not hold.
       const proofs = given
         ? [
@@ -479,7 +493,9 @@ export class Runs {
           ]
         : record.run.proofs;
       if (!anyArtifact(proofs)) throw new HttpError(422, ARTIFACT_MISSING);
-      const unheld = unheldKinds(record.memo.kinds, proofs).map((kind) => proofNames[kind]);
+      const unheld = unheldKinds(record.memo.kinds, proofs).map((kind) =>
+        this.labelOf(kind, proofs, task),
+      );
       const about = given ? given.about : unheld.length > 0 ? unheld.join("\n") : null;
       this.given(record, "by-hand", "", about, at);
       if (given?.file)
@@ -494,20 +510,35 @@ export class Runs {
   }
 
   /**
-   * The link, the file or the email given with an accept, as an artifact; a file must be at the
-   * hub, and one I uploaded: the hub takes no other as handed back (an attachment of the task, say,
-   * is not). An email (unit S26) is who it went to: the statement that it was sent.
+   * The link, the file or the line of text given with an accept, as an artifact of the first kind
+   * it holds for (unit S27: the kinds the task asks for that do not hold yet, then this desk's); a
+   * file must be at the hub, and one I uploaded: the hub takes no other as handed back (an
+   * attachment of the task, say, is not).
    */
   private async artifactGiven(
     body: AcceptBody,
+    record: RunRecord,
+    task: Task | null,
   ): Promise<{ proof: Proof; about: string; file: FileRef | null } | null> {
+    const context = { task, folder: record.run.folder };
+    const kindOf = async (ask: "link" | "file" | "text", value: string, name?: string) => {
+      const given = name === undefined ? { value } : { value, name };
+      const proof = await givenProof(
+        ask,
+        given,
+        record.memo.kinds,
+        record.run.proofs,
+        this.ctx.kinds,
+        context,
+      );
+      if (!proof) throw new HttpError(400, `This desk has no kind of artifact handed back so.`);
+      return proof;
+    };
     if (body.link !== undefined) {
-      return { proof: { kind: "link", value: body.link, ok: true }, about: body.link, file: null };
+      return { proof: await kindOf("link", body.link), about: body.link, file: null };
     }
-    if (body.email !== undefined) {
-      const { to, subject } = body.email;
-      const proof: Proof = { kind: "email", value: to, ok: true, ...(subject ? { subject } : {}) };
-      return { proof, about: `an email to ${to}`, file: null };
+    if (body.text !== undefined) {
+      return { proof: await kindOf("text", body.text), about: body.text, file: null };
     }
     if (body.fileId === undefined) return null;
     let file: FileRef;
@@ -523,8 +554,27 @@ export class Runs {
       }
       throw error;
     }
-    const proof: Proof = { kind: "file", value: file.id, ok: true, name: file.name };
+    const proof = await kindOf("file", file.id, file.name);
     return { proof, about: file.name, file };
+  }
+
+  /** The task, as the desk knows it or the hub gives it; null when neither can. */
+  private async taskOf(id: string): Promise<Task | null> {
+    try {
+      return await this.ctx.task(id);
+    } catch {
+      return null;
+    }
+  }
+
+  /** A kind in words: this desk's label, the artifact's, the task's, else its id. */
+  private labelOf(kind: ProofKind, proofs: readonly Proof[], task: Task | null): string {
+    return kindLabel(
+      kind,
+      this.ctx.kinds.get(kind)?.label,
+      proofs.find((proof) => proof.kind === kind)?.label,
+      task?.done.labels?.[kind],
+    );
   }
 
   /**
@@ -814,15 +864,7 @@ export class Runs {
         return;
       }
       case "done": {
-        record.memo = {
-          ...record.memo,
-          named: {
-            prs: report.prs,
-            files: report.files,
-            links: report.links,
-            emails: report.emails,
-          },
-        };
+        record.memo = { ...record.memo, named: report.lines };
         await this.proofs(record, report.summary);
         return;
       }
@@ -835,11 +877,12 @@ export class Runs {
    */
   private async proofs(record: RunRecord, summary: string, at: string | null = null): Promise<Run> {
     const { run, memo } = record;
-    const named: Named = memo.named ?? { prs: [], files: [], links: [] };
     const { outDir } = taskFolders(this.ctx.home, run.taskId);
     const handed: FileRef[] = [];
-    const proofs = await checkProofs(memo.kinds, named, run.proofs, {
-      checker: this.ctx.checker,
+    const task = await this.taskOf(run.taskId);
+    const proofs = await checkProofs(memo.kinds, memo.named ?? [], run.proofs, {
+      kinds: this.ctx.kinds,
+      task,
       folder: run.folder,
       roots: [run.folder, outDir],
       upload: (path) => this.upload(run.id, path, handed),
@@ -849,7 +892,7 @@ export class Runs {
     const fresh = this.record(run.id);
     fresh.memo = { ...memo, handed: [...memo.handed, ...handed] };
     fresh.run = { ...fresh.run, costUsd: run.costUsd, usage: run.usage };
-    const missing = unheldKinds(memo.kinds, proofs).map((kind) => proofNames[kind]);
+    const missing = unheldKinds(memo.kinds, proofs).map((kind) => this.labelOf(kind, proofs, task));
     if (missing.length === 0 && anyArtifact(proofs)) {
       return this.settle(fresh, { state: "done", proofs, summary }, at);
     }

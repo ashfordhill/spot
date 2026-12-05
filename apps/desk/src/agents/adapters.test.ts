@@ -1,8 +1,8 @@
 import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { buildRunPrompt } from "@spot/core";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { runPrompt } from "../test/kinds.ts";
 import {
   claudeArgs,
   claudeCode,
@@ -693,21 +693,23 @@ const recorded = {
 };
 
 describe("the scripted agent's summary", () => {
-  const message = (text: string, proofs: ("pr-open" | "file")[] = []) =>
-    buildRunPrompt({
-      task: { title: "Write the release notes", done: { text, proofs } },
-      senderName: "Mo",
-      prompt: "Group them into features and fixes.",
-      attachmentPaths: [],
-      outFolder: "/tmp/out",
-    });
+  const message = (text: string, proofs: string[] = []) =>
+    runPrompt(
+      { title: "Write the release notes", done: { text, proofs } },
+      {
+        senderName: "Mo",
+        prompt: "Group them into features and fixes.",
+        attachmentPaths: [],
+        outFolder: "/tmp/out",
+      },
+    );
 
   it("is The Definition of Done's text, as met", () => {
     expect(summaryOf(message("The notes for 3.1 are handed back.", ["file"]))).toBe(
       "The notes for 3.1 are handed back.",
     );
     expect(
-      summaryOf(message("The notes are written.\nEach fix names its issue.", ["pr-open"])),
+      summaryOf(message("The notes are written.\nEach fix names its issue.", ["github:pr-open"])),
     ).toBe("The notes are written. Each fix names its issue.");
   });
 

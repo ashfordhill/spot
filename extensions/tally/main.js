@@ -1,7 +1,9 @@
 /*
- * Tally's main half. It adds one route, GET /plugins/tally/api/totals: for each person, how many
+ * Tally's main half. It adds one route, GET /extensions/tally/api/totals: for each person, how many
  * tasks they sent me and what my runs for them cost. It reads everything through spot.api, the
- * same desk API the screens use.
+ * same desk API the screens use. Its tally, every task sent to me, is the count on its menu item;
+ * whenever a task, a run or a person changes it counts again, and tells its own page the new
+ * totals (its own event, "tally:totals").
  */
 
 /** Each person who sent me something, or anyone on the hub but me; the most tasks first. */
@@ -32,6 +34,19 @@ async function totals(spot) {
     );
 }
 
+/** Counts again: the menu item's count, and the totals for its page. */
+async function recount(spot) {
+  const rows = await totals(spot);
+  spot.badge(rows.reduce((sum, row) => sum + row.tasks, 0));
+  spot.emit("totals", rows);
+}
+
 export function activate(spot) {
   spot.route("GET", "totals", () => totals(spot));
+  let counting = Promise.resolve();
+  const again = () => {
+    counting = counting.then(() => recount(spot)).catch((error) => spot.log(error.message));
+  };
+  for (const event of ["task", "run", "state"]) spot.on(event, again);
+  again();
 }

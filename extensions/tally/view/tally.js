@@ -2,8 +2,9 @@ import { spot } from "/spot-client.js";
 
 /*
  * Tally's view: one card for each person, with their face, how many tasks they sent me
- * and what my runs for them cost. It reads /plugins/tally/api/totals (the route its main half
- * adds) when it opens, and again whenever a task, a run or a person changes.
+ * and what my runs for them cost. It reads /extensions/tally/api/totals (the route its main half
+ * adds) when it opens, then draws the totals its main half sends whenever they change (its own
+ * event, "tally:totals").
  */
 
 const grid = document.querySelector(".grid");
@@ -89,6 +90,10 @@ function empty() {
 let reading = false;
 let again = false;
 
+function draw(rows) {
+  grid.replaceChildren(...(rows.length > 0 ? rows.map(card) : [empty()]));
+}
+
 async function show() {
   if (reading) {
     again = true;
@@ -96,8 +101,7 @@ async function show() {
   }
   reading = true;
   try {
-    const rows = await spot.get("/plugins/tally/api/totals");
-    grid.replaceChildren(...(rows.length > 0 ? rows.map(card) : [empty()]));
+    draw(await spot.get("/extensions/tally/api/totals"));
   } catch (error) {
     grid.replaceChildren(el("p", "slip bad", error.message));
   } finally {
@@ -109,5 +113,6 @@ async function show() {
   }
 }
 
-for (const event of ["task", "run", "state"]) spot.on(event, () => void show());
+// Its main half's own event: the totals, counted again.
+spot.on("tally:totals", draw);
 void show();

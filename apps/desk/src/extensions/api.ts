@@ -1,26 +1,28 @@
-import { mkdirSync } from "node:fs";
-import { join } from "node:path";
-import type { DeskEventName, Settings } from "@spot/core";
+import { mkdirSync, statSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { type DeskEventName, ExtensionFile, type Settings } from "@spot/core";
 import type { FastifyInstance, FastifyReply, FastifyRequest, InjectOptions } from "fastify";
 import type { AgentRegistry } from "../agents/registry.ts";
 import type { AgentAdapter, AgentSession, StartOptions } from "../agents/types.ts";
 import type { Events } from "../events.ts";
+import { inside } from "../static.ts";
+import type { ArtifactKind, ArtifactKinds } from "./kinds.ts";
 
 /*
- * The `spot` object a plugin's `activate(spot)` is given (design section 9), and what the desk
- * keeps of each plugin that is on: its routes, its listeners and its agents, all taken away when
- * it is switched off.
+ * The `spot` object an extension's `activate(spot)` is given (design section 9, docs/extensions.md),
+ * and what the desk keeps of each extension that is on: its routes, its listeners, its agents, its
+ * kinds of artifact (unit S27), all taken away when it is switched off or removed; and its count.
  */
 
 /**
- * A plugin's route. It gets Fastify's request and reply; what it returns is the answer (an object
+ * An extension's route. It gets Fastify's request and reply; what it returns is the answer (an object
  * as JSON, nothing as 204). An error it throws answers `{ error }` with the error's `statusCode`
  * (500 when it has none). `request.params` holds the `:name` parts of the route's path.
  */
-export type PluginHandler = (request: FastifyRequest, reply: FastifyReply) => unknown;
+export type ExtensionHandler = (request: FastifyRequest, reply: FastifyReply) => unknown;
 
 /** `spot.agents.start`: the agent (default: the settings'), then the adapter's own options. */
-export type PluginStartOptions = Partial<StartOptions> & {
+export type ExtensionStartOptions = Partial<StartOptions> & {
   cwd: string;
   prompt: string;
   agent?: string;
@@ -29,28 +31,41 @@ export type PluginStartOptions = Partial<StartOptions> & {
 export type Spot = {
   /** The desk API, called in-process: the same routes and the same answers as over HTTP. */
   api(method: string, path: string, body?: unknown): Promise<unknown>;
-  /** The events the screens get (`state`, `task`, `run`, `log`, `ask`, `plugins`). */
+  /** The events the screens get (`state`, `task`, `run`, `log`, `ask`, `extensions`, …). */
   on(event: DeskEventName, fn: (data: unknown) => void): () => void;
   agents: {
     list(): AgentAdapter[];
-    start(options: PluginStartOptions): AgentSession;
+    start(options: ExtensionStartOptions): AgentSession;
     register(adapter: AgentAdapter): void;
   };
-  /** Adds a route at `/plugins/<id>/api/<path>`. */
-  route(method: string, path: string, handler: PluginHandler): void;
-  /** `<SPOT_HOME>/plugin-data/<id>`: a folder of the plugin's own for its data. */
+  /** Kinds of artifact (unit S27): `<extension id>:<id>`. Returns a function that takes it away. */
+  artifacts: {
+    register(kind: ArtifactKind): () => void;
+  };
+  /** Adds a route at `/extensions/<id>/api/<path>`. */
+  route(method: string, path: string, handler: ExtensionHandler): void;
+  /** The count on the extension's menu item (unit S27); 0 takes it away. */
+  badge(count: number): void;
+  /** An event of its own, heard by its own page alone: `spot.on("<id>:<name>", fn)` there. */
+  emit(name: string, data?: unknown): void;
+  /** `<SPOT_HOME>/extension-data/<id>`: a folder of the extension's own for its data. */
   home: string;
   log(text: string): void;
 };
 
-/** What the plugins need of the desk. */
-export type PluginHost = {
+/** What the extensions need of the desk. */
+export type ExtensionHost = {
   home: string;
   app: FastifyInstance;
   events: Events;
   agents: AgentRegistry;
+  kinds: ArtifactKinds;
   settings(): Settings;
   log(line: string): void;
+  /** Something an extension shows changed (its count). */
+  changed(): void;
+  /** Sends an event of an extension's own to its own page. */
+  emit(id: string, name: string, data: unknown): void;
 };
 
 /** An error from `spot.api`: the desk's `{ error }` and its status. */
@@ -65,7 +80,7 @@ export class SpotApiError extends Error {
 
 const METHODS = new Set(["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]);
 
-type Route = { method: string; parts: string[]; handler: PluginHandler };
+type Route = { method: string; parts: string[]; handler: ExtensionHandler };
 
 const split = (path: string): string[] => path.split("/").filter((part) => part !== "");
 
@@ -113,24 +128,50 @@ export async function callDesk(
   return type.includes("json") ? res.json() : res.rawPayload;
 }
 
-/** One plugin that is on: its `spot`, and everything it added to the desk. */
-export class PluginRuntime {
+/** An event's name: lowercase letters, digits and dashes. */
+const EVENT_NAME = /^[a-z0-9-]+$/;
+
+/** A file of the extension's folder that is there, or null. */
+function fileIn(folder: string, file: string): string | null {
+  if (!ExtensionFile.safeParse(file).success) return null;
+  const full = resolve(folder, file);
+  if (!inside(folder, full)) return null;
+  try {
+    return statSync(full).isFile() ? full : null;
+  } catch {
+    return null;
+  }
+}
+
+/** A URL under `/extensions/<id>/` for one of the extension's files. */
+export const fileUrl = (id: string, file: string): string =>
+  `/extensions/${id}/${file.split("/").filter(Boolean).map(encodeURIComponent).join("/")}`;
+
+/** One extension that is on: its `spot`, and everything it added to the desk. */
+export class ExtensionRuntime {
   readonly spot: Spot;
   private readonly routes: Route[] = [];
   private readonly undo: Array<() => void> = [];
   /** The agent sessions it started whose events have not ended: stopped when it is switched off. */
   private readonly sessions = new Set<AgentSession>();
   private closed = false;
+  private agentCount = 0;
+  /** Its menu item's count. */
+  count = 0;
 
   constructor(
     readonly id: string,
-    host: PluginHost,
+    host: ExtensionHost,
+    /** Its folder, where its files (an artifact kind's icon) are. */
+    readonly folder: string,
   ) {
     const open = (what: string) => {
-      if (this.closed) throw new Error(`${what}: the plugin ${id} is switched off.`);
+      if (this.closed) throw new Error(`${what}: the extension ${id} is switched off.`);
     };
-    const home = join(host.home, "plugin-data", id);
-    mkdirSync(home, { recursive: true });
+    // Spot's own kinds (apps/desk/src/spot-artifacts) are written as an extension's main, with no
+    // data of their own.
+    const home = join(host.home, "extension-data", id);
+    if (id !== "spot") mkdirSync(home, { recursive: true });
 
     this.spot = {
       api: (method, path, body) => callDesk(host.app, method, path, body),
@@ -181,7 +222,23 @@ export class PluginRuntime {
           if (!ok) {
             throw new Error("spot.agents.register: an agent has id, name, check, models, start.");
           }
-          this.undo.push(host.agents.register(adapter));
+          const off = host.agents.register(adapter);
+          this.agentCount += 1;
+          this.undo.push(() => {
+            this.agentCount -= 1;
+            off();
+          });
+        },
+      },
+
+      artifacts: {
+        register: (kind) => {
+          open("spot.artifacts.register");
+          const off = host.kinds.register(id, kind, (file) =>
+            fileIn(folder, file) ? fileUrl(id, file) : null,
+          );
+          this.undo.push(off);
+          return off;
         },
       },
 
@@ -194,17 +251,40 @@ export class PluginRuntime {
         this.routes.push({ method: verb, parts: split(path), handler });
       },
 
+      badge: (count) => {
+        open("spot.badge");
+        const n = Number(count);
+        if (!Number.isFinite(n) || n < 0) throw new Error("spot.badge: a count is 0 or more.");
+        const next = Math.floor(n);
+        if (next === this.count) return;
+        this.count = next;
+        host.changed();
+      },
+
+      emit: (name, data) => {
+        open("spot.emit");
+        if (typeof name !== "string" || !EVENT_NAME.test(name)) {
+          throw new Error("spot.emit: a name is lowercase letters, digits and dashes.");
+        }
+        host.emit(id, name, data ?? null);
+      },
+
       home,
 
       log: (text) => host.log(`[${id}] ${String(text)}`),
     };
   }
 
-  /** The route for `method` and `path` (what follows `/plugins/<id>/api/`), and its params. */
+  /** What it registered: its routes, its agents; its kinds are the registry's to count. */
+  get adds(): { routes: number; agents: number } {
+    return { routes: this.routes.length, agents: this.agentCount };
+  }
+
+  /** The route for `method` and `path` (what follows `/extensions/<id>/api/`), and its params. */
   match(
     method: string,
     path: string,
-  ): { handler: PluginHandler; params: Record<string, string> } | null {
+  ): { handler: ExtensionHandler; params: Record<string, string> } | null {
     const parts = split(path);
     for (const route of this.routes) {
       if (route.method !== method || route.parts.length !== parts.length) continue;
@@ -222,16 +302,17 @@ export class PluginRuntime {
     return null;
   }
 
-  /** Takes away its routes, its listeners and its agents. */
+  /** Takes away its routes, its listeners, its agents, its kinds and its count. */
   dispose(): void {
     this.closed = true;
     this.routes.length = 0;
+    this.count = 0;
     for (const undo of this.undo.splice(0).reverse()) undo();
     for (const session of this.sessions) session.stop();
     this.sessions.clear();
   }
 
-  /** The session, kept until its events end, so that switching the plugin off can stop it. */
+  /** The session, kept until its events end, so that switching the extension off can stop it. */
   private keep(session: AgentSession): AgentSession {
     const sessions = this.sessions;
     const kept: AgentSession = {

@@ -1,7 +1,7 @@
 import {
-  type DoneByHandBody,
   type FileRef,
   type FinishBody,
+  type HubDoneByHandBody,
   type JoinBody,
   type JoinResult,
   type NoteBody,
@@ -70,7 +70,7 @@ export class HubClient {
   progress = (id: string, body: ProgressBody) => this.move(id, "progress", body);
   finish = (id: string, body: FinishBody) => this.move(id, "finish", body);
   pass = (id: string, body: PassBody) => this.move(id, "pass", body);
-  doneByHand = (id: string, body: DoneByHandBody) => this.move(id, "done-by-hand", body);
+  doneByHand = (id: string, body: HubDoneByHandBody) => this.move(id, "done-by-hand", body);
   signOff = (id: string) => this.move(id, "sign-off", {});
   returnWork = (id: string, body: ReturnBody) => this.move(id, "return", body);
   note = (id: string, body: NoteBody) =>

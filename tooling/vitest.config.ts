@@ -6,6 +6,11 @@ export default defineConfig({
   root: new URL("../", import.meta.url).pathname,
   test: {
     maxWorkers: Math.min(4, availableParallelism()),
-    projects: ["apps/*", "packages/*"],
+    projects: [
+      "apps/*",
+      "packages/*",
+      // The extensions Spot ships (unit S27) keep their own tests beside them, in plain JS.
+      { test: { name: "extensions", environment: "node", include: ["extensions/*/*.test.js"] } },
+    ],
   },
 });

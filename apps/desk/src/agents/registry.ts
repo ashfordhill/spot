@@ -9,11 +9,12 @@ import type { AgentAdapter } from "./types.ts";
 /*
  * The agents a desk knows: Claude Code and Codex always (whether they are installed or not), the
  * scripted agent (shown as "Demo agent") when SPOT_SCRIPTED_AGENT=1 or SPOT_FAKE_AGENT=1, and those
- * given to `buildDesk` or registered by plugins. One registered with the id of another takes its
+ * given to `buildDesk` or registered by extensions. One registered with the id of another takes its
  * place. The scripted agent is listed last.
  *
  * SPOT_SCRIPTED_AGENT=1 only adds the scripted agent (the demo's examples run with it while real
- * agents do the rest); SPOT_FAKE_AGENT=1 also reads pull requests from a file (app.ts).
+ * agents do the rest); SPOT_FAKE_AGENT=1 also tells an extension whose check asks something
+ * outside to read a file instead (docs/extensions.md).
  * SPOT_SCRIPTED_ACTING=1 gives it its acted way (unit S18: the demo sets it; no test does).
  */
 
@@ -47,7 +48,7 @@ export class AgentRegistry {
 
   /**
    * Adds an agent; one with the id of another takes its place. Returns a function that takes it
-   * away again (a plugin switched off), so the one it replaced is back.
+   * away again (an extension switched off), so the one it replaced is back.
    */
   register(adapter: AgentAdapter): () => void {
     this.adapters.set(adapter.id, [...(this.adapters.get(adapter.id) ?? []), adapter]);

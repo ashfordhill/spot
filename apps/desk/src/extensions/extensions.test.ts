@@ -16,7 +16,7 @@ import {
   type AgentInfo,
   avatarSvg,
   type DeskState,
-  type PluginInfo,
+  type ExtensionInfo,
   type Run,
   type Settings,
   type Task,
@@ -25,17 +25,18 @@ import { buildHub } from "@spot/hub";
 import type { FastifyInstance } from "fastify";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { fakeAgent } from "../agents/fake.ts";
-import { buildDesk } from "../app.ts";
+import { buildDesk, type DeskOptions } from "../app.ts";
 import { DUPLICATE } from "./loader.ts";
 import { clientFile, tokensFile } from "./page.ts";
 
-/** The example plugin, in the repository. */
-const TALLY = fileURLToPath(new URL("../../../../plugins/tally", import.meta.url));
+/** The extensions Spot ships, in the repository, and the example among them. */
+const SHIPPED = fileURLToPath(new URL("../../../../extensions", import.meta.url));
+const TALLY = join(SHIPPED, "tally");
 
 /*
- * Plugins in the desk (design section 9): found, loaded, switched off and on, added and removed;
- * the `spot` object; a plugin's files and routes; /spot-client.js and /spot-tokens.css. Each test
- * writes its plugins into a temporary folder.
+ * Extensions in the desk (design section 9): found, loaded, switched off and on, added and removed;
+ * the `spot` object; an extension's files and routes; /spot-client.js and /spot-tokens.css. Each test
+ * writes its extensions into a temporary folder.
  */
 
 const INVITE = "spot-test-invite";
@@ -45,7 +46,7 @@ let desks: FastifyInstance[];
 let hubs: FastifyInstance[];
 
 beforeEach(() => {
-  root = mkdtempSync(join(tmpdir(), "spot-plugins-test-"));
+  root = mkdtempSync(join(tmpdir(), "spot-extensions-test-"));
   home = join(root, "desk");
   desks = [];
   hubs = [];
@@ -59,11 +60,11 @@ afterEach(async () => {
 
 type Files = Record<string, string>;
 
-/** Writes a plugin's files into `folder`; `manifest` becomes its spot-plugin.json. */
-function plugin(folder: string, manifest: object | string, files: Files = {}): string {
+/** Writes an extension's files into `folder`; `manifest` becomes its spot-extension.json. */
+function extension(folder: string, manifest: object | string, files: Files = {}): string {
   mkdirSync(folder, { recursive: true });
   const text = typeof manifest === "string" ? manifest : JSON.stringify(manifest);
-  writeFileSync(join(folder, "spot-plugin.json"), text);
+  writeFileSync(join(folder, "spot-extension.json"), text);
   for (const [name, content] of Object.entries(files)) {
     mkdirSync(join(folder, name, ".."), { recursive: true });
     writeFileSync(join(folder, name), content);
@@ -71,13 +72,13 @@ function plugin(folder: string, manifest: object | string, files: Files = {}): s
   return folder;
 }
 
-/** A plugin in the desk's plugins folder. */
+/** An extension in the desk's extensions folder. */
 const inHome = (name: string, manifest: object | string, files: Files = {}) =>
-  plugin(join(home, "plugins", name), manifest, files);
+  extension(join(home, "extensions", name), manifest, files);
 
-/** A plugin somewhere else, to be added by its path. */
+/** An extension somewhere else, to be added by its path. */
 const elsewhere = (name: string, manifest: object | string, files: Files = {}) =>
-  plugin(join(root, "elsewhere", name), manifest, files);
+  extension(join(root, "elsewhere", name), manifest, files);
 
 const manifest = (id: string, more: object = {}) => ({
   id,
@@ -103,12 +104,18 @@ export function deactivate() {
 }
 `;
 
-async function newDesk(at = home): Promise<FastifyInstance> {
+/**
+ * A desk. Spot ships no extension to it unless a test says so (`shipped`): the tests of installing
+ * what Spot ships are below, with the repository's own `extensions/` or one of their own.
+ */
+async function newDesk(at = home, more: Partial<DeskOptions> = {}): Promise<FastifyInstance> {
   const desk = await buildDesk({
     home: at,
     webDist: join(root, "no-screens"),
     hubRetryMs: 100,
     agents: [fakeAgent({ delayMs: 1 })],
+    shipped: join(root, "shipped"),
+    ...more,
   });
   desks.push(desk);
   return desk;
@@ -120,12 +127,12 @@ const get = async <T>(desk: FastifyInstance, url: string): Promise<T> => {
   return res.json<T>();
 };
 
-const list = (desk: FastifyInstance) => get<PluginInfo[]>(desk, "/api/plugins");
+const list = (desk: FastifyInstance) => get<ExtensionInfo[]>(desk, "/api/extensions");
 
 const byId = async (desk: FastifyInstance, id: string) => {
   const found = (await list(desk)).filter((info) => info.id === id);
   expect(found).toHaveLength(1);
-  return found[0] as PluginInfo;
+  return found[0] as ExtensionInfo;
 };
 
 /** Runs `check` until it passes, for at most `ms`. */
@@ -203,7 +210,7 @@ async function sendToSelf(
 }
 
 describe("loading", () => {
-  it("loads a good plugin from the plugins folder: listed, its route answers, its files served", async () => {
+  it("loads a good extension from the extensions folder: listed, its route answers, its files served", async () => {
     inHome(
       "hello",
       manifest("hello", { icon: "icon.svg", view: "view/index.html", main: "main.js" }),
@@ -220,45 +227,50 @@ describe("loading", () => {
         id: "hello",
         name: "Hello",
         version: "0.1.0",
-        path: join(home, "plugins", "hello"),
+        description: "",
+        path: join(home, "extensions", "hello"),
+        shipped: false,
+        installed: true,
         enabled: true,
-        icon: "/plugins/hello/icon.svg",
-        view: "/plugins/hello/view/index.html",
+        icon: "/extensions/hello/icon.svg",
+        view: "/extensions/hello/view/index.html",
         error: null,
+        adds: { kinds: 0, agents: 0, routes: 4 },
+        badge: 0,
       },
     ]);
-    expect(await get(desk, "/plugins/hello/api/hello/ash")).toEqual({ hello: "ash" });
+    expect(await get(desk, "/extensions/hello/api/hello/ash")).toEqual({ hello: "ash" });
     const echo = await desk.inject({
       method: "POST",
-      url: "/plugins/hello/api/echo",
+      url: "/extensions/hello/api/echo",
       payload: { said: 1 },
     });
     expect(echo.json()).toEqual({ said: 1 });
-    expect((await desk.inject({ url: "/plugins/hello/api/nothing" })).statusCode).toBe(204);
-    const refused = await desk.inject({ url: "/plugins/hello/api/refuse" });
+    expect((await desk.inject({ url: "/extensions/hello/api/nothing" })).statusCode).toBe(204);
+    const refused = await desk.inject({ url: "/extensions/hello/api/refuse" });
     expect(refused.statusCode).toBe(418);
     expect(refused.json()).toEqual({ error: "No." });
-    expect((await desk.inject({ url: "/plugins/hello/api/nowhere" })).statusCode).toBe(404);
-    expect((await desk.inject({ url: "/plugins/other/api/hello/ash" })).statusCode).toBe(404);
+    expect((await desk.inject({ url: "/extensions/hello/api/nowhere" })).statusCode).toBe(404);
+    expect((await desk.inject({ url: "/extensions/other/api/hello/ash" })).statusCode).toBe(404);
 
-    const view = await desk.inject({ url: "/plugins/hello/view/index.html" });
+    const view = await desk.inject({ url: "/extensions/hello/view/index.html" });
     expect(view.statusCode).toBe(200);
     expect(view.headers["content-type"]).toContain("text/html");
     expect(view.body).toContain("<title>Hello</title>");
-    expect((await desk.inject({ url: "/plugins/hello/icon.svg" })).headers["content-type"]).toBe(
+    expect((await desk.inject({ url: "/extensions/hello/icon.svg" })).headers["content-type"]).toBe(
       "image/svg+xml",
     );
-    expect((await desk.inject({ url: "/plugins/hello/missing.png" })).statusCode).toBe(404);
-    expect(existsSync(join(home, "plugin-data", "hello"))).toBe(true);
+    expect((await desk.inject({ url: "/extensions/hello/missing.png" })).statusCode).toBe(404);
+    expect(existsSync(join(home, "extension-data", "hello"))).toBe(true);
   });
 
   it("lists a bad manifest and a throwing activate with their errors, and the desk still starts", async () => {
     inHome("broken", "{ not json");
     inHome("bad-id", manifest("Bad Id"));
     inHome("no-manifest", "{}");
-    rmSync(join(home, "plugins", "no-manifest", "spot-plugin.json"));
+    rmSync(join(home, "extensions", "no-manifest", "spot-extension.json"));
     inHome("missing-main", manifest("missing-main", { main: "main.js" }));
-    inHome("leaves", manifest("leaves", { view: "../broken/spot-plugin.json" }));
+    inHome("leaves", manifest("leaves", { view: "../broken/spot-extension.json" }));
     inHome("thrower", manifest("thrower", { main: "main.js" }), {
       "main.js": `export function activate(spot) {
         spot.route("GET", "half", () => "half");
@@ -273,21 +285,21 @@ describe("loading", () => {
     expect((await desk.inject({ url: "/api/state" })).statusCode).toBe(200);
     const errors = Object.fromEntries((await list(desk)).map((info) => [info.id, info.error]));
     expect(errors).toEqual({
-      "bad-id": expect.stringMatching(/^spot-plugin\.json: id: id is lowercase letters/),
-      broken: "spot-plugin.json is not JSON.",
-      leaves: expect.stringMatching(/^spot-plugin\.json: view: .*no way out of it\.$/),
+      "bad-id": expect.stringMatching(/^spot-extension\.json: id: id is lowercase letters/),
+      broken: "spot-extension.json is not JSON.",
+      leaves: expect.stringMatching(/^spot-extension\.json: view: .*no way out of it\.$/),
       "missing-main": "main: main.js is not in the folder.",
       "no-activate": "main.js does not export activate(spot).",
-      "no-manifest": "The folder has no spot-plugin.json.",
+      "no-manifest": "The folder has no spot-extension.json.",
       thrower: "boom",
     });
     // What the thrower added before it threw is gone.
-    expect((await desk.inject({ url: "/plugins/thrower/api/half" })).statusCode).toBe(404);
+    expect((await desk.inject({ url: "/extensions/thrower/api/half" })).statusCode).toBe(404);
     const thrower = await byId(desk, "thrower");
     expect(thrower.enabled).toBe(true);
   });
 
-  it("lists a second plugin with the same id with the error, and loads only the first", async () => {
+  it("lists a second extension with the same id with the error, and loads only the first", async () => {
     inHome("a-first", manifest("twin", { main: "main.js" }), {
       "main.js": `export function activate(spot) { spot.route("GET", "who", () => ({ who: "first" })); }`,
     });
@@ -303,8 +315,8 @@ describe("loading", () => {
       [false, DUPLICATE],
     ]);
     expect(twins[1]?.view).toBeNull();
-    expect(await get(desk, "/plugins/twin/api/who")).toEqual({ who: "first" });
-    expect((await desk.inject({ url: "/plugins/twin/index.html" })).statusCode).toBe(404);
+    expect(await get(desk, "/extensions/twin/api/who")).toEqual({ who: "first" });
+    expect((await desk.inject({ url: "/extensions/twin/index.html" })).statusCode).toBe(404);
   });
 });
 
@@ -314,39 +326,39 @@ describe("switching, adding and removing", () => {
     inHome("watcher", manifest("watcher", { main: "main.js" }), {
       "main.js": `const seen = [];
       export function activate(spot) {
-        spot.on("plugins", (list) => seen.push(list.map((p) => p.id + ":" + p.enabled).join(",")));
+        spot.on("extensions", (list) => seen.push(list.map((p) => p.id + ":" + p.enabled).join(",")));
         spot.route("GET", "seen", () => seen);
       }`,
     });
     const desk = await newDesk();
-    const deactivated = join(home, "plugin-data", "hello", "deactivated");
-    expect(await get(desk, "/plugins/hello/api/hello/bob")).toEqual({ hello: "bob" });
+    const deactivated = join(home, "extension-data", "hello", "deactivated");
+    expect(await get(desk, "/extensions/hello/api/hello/bob")).toEqual({ hello: "bob" });
 
     const off = await desk.inject({
       method: "PATCH",
-      url: "/api/plugins/hello",
+      url: "/api/extensions/hello",
       payload: { enabled: false },
     });
     expect(off.statusCode).toBe(200);
-    expect(off.json<PluginInfo>()).toMatchObject({ id: "hello", enabled: false, error: null });
+    expect(off.json<ExtensionInfo>()).toMatchObject({ id: "hello", enabled: false, error: null });
     expect(readFileSync(deactivated, "utf8")).toBe("yes");
-    expect((await desk.inject({ url: "/plugins/hello/api/hello/bob" })).statusCode).toBe(404);
-    expect((await get<Settings>(desk, "/api/settings")).plugins).toEqual([
-      { path: join(home, "plugins", "hello"), enabled: false },
+    expect((await desk.inject({ url: "/extensions/hello/api/hello/bob" })).statusCode).toBe(404);
+    expect((await get<Settings>(desk, "/api/settings")).extensions).toEqual([
+      { path: join(home, "extensions", "hello"), enabled: false },
     ]);
 
     rmSync(deactivated);
     const on = await desk.inject({
       method: "PATCH",
-      url: "/api/plugins/hello",
+      url: "/api/extensions/hello",
       payload: { enabled: true },
     });
-    expect(on.json<PluginInfo>().enabled).toBe(true);
-    expect(await get(desk, "/plugins/hello/api/hello/bob")).toEqual({ hello: "bob" });
+    expect(on.json<ExtensionInfo>().enabled).toBe(true);
+    expect(await get(desk, "/extensions/hello/api/hello/bob")).toEqual({ hello: "bob" });
     expect(existsSync(deactivated)).toBe(false);
 
-    // A plugins event each time the list changed: when the desk had loaded them, then twice.
-    expect(await get(desk, "/plugins/watcher/api/seen")).toEqual([
+    // An extensions event each time the list changed: when the desk had loaded them, then twice.
+    expect(await get(desk, "/extensions/watcher/api/seen")).toEqual([
       "hello:true,watcher:true",
       "hello:false,watcher:true",
       "hello:true,watcher:true",
@@ -355,7 +367,7 @@ describe("switching, adding and removing", () => {
       (
         await desk.inject({
           method: "PATCH",
-          url: "/api/plugins/nobody",
+          url: "/api/extensions/nobody",
           payload: { enabled: true },
         })
       ).statusCode,
@@ -365,54 +377,60 @@ describe("switching, adding and removing", () => {
   it("switched off stays off when the desk starts again", async () => {
     inHome("hello", manifest("hello", { main: "main.js" }), { "main.js": HELLO });
     const first = await newDesk();
-    await first.inject({ method: "PATCH", url: "/api/plugins/hello", payload: { enabled: false } });
+    await first.inject({
+      method: "PATCH",
+      url: "/api/extensions/hello",
+      payload: { enabled: false },
+    });
     await first.close();
     desks = [];
 
     const again = await newDesk();
     expect((await byId(again, "hello")).enabled).toBe(false);
-    expect((await again.inject({ url: "/plugins/hello/api/hello/x" })).statusCode).toBe(404);
+    expect((await again.inject({ url: "/extensions/hello/api/hello/x" })).statusCode).toBe(404);
   });
 
-  it("adds a plugin by its path and removes it; one in the plugins folder can only be switched off", async () => {
+  it("adds an extension by its path and removes it; one in the extensions folder can only be switched off", async () => {
     inHome("homely", manifest("homely"));
     const path = elsewhere("hello", manifest("hello", { main: "main.js" }), { "main.js": HELLO });
     const desk = await newDesk();
 
-    const added = await desk.inject({ method: "POST", url: "/api/plugins", payload: { path } });
+    const added = await desk.inject({ method: "POST", url: "/api/extensions", payload: { path } });
     expect(added.statusCode).toBe(200);
-    expect(added.json<PluginInfo>()).toMatchObject({
+    expect(added.json<ExtensionInfo>()).toMatchObject({
       id: "hello",
       path,
       enabled: true,
       error: null,
     });
     expect((await list(desk)).map((info) => info.id)).toEqual(["homely", "hello"]);
-    expect((await get<Settings>(desk, "/api/settings")).plugins).toEqual([{ path, enabled: true }]);
-    expect(await get(desk, "/plugins/hello/api/hello/ash")).toEqual({ hello: "ash" });
+    expect((await get<Settings>(desk, "/api/settings")).extensions).toEqual([
+      { path, enabled: true },
+    ]);
+    expect(await get(desk, "/extensions/hello/api/hello/ash")).toEqual({ hello: "ash" });
 
-    const again = await desk.inject({ method: "POST", url: "/api/plugins", payload: { path } });
+    const again = await desk.inject({ method: "POST", url: "/api/extensions", payload: { path } });
     expect(again.statusCode).toBe(409);
     for (const bad of ["relative/path", join(root, "nowhere"), join(path, "main.js")]) {
       const res = await desk.inject({
         method: "POST",
-        url: "/api/plugins",
+        url: "/api/extensions",
         payload: { path: bad },
       });
       expect(res.statusCode, bad).toBe(400);
     }
 
-    const gone = await desk.inject({ method: "DELETE", url: "/api/plugins/hello" });
+    const gone = await desk.inject({ method: "DELETE", url: "/api/extensions/hello" });
     expect(gone.statusCode).toBe(204);
     expect((await list(desk)).map((info) => info.id)).toEqual(["homely"]);
-    expect((await get<Settings>(desk, "/api/settings")).plugins).toEqual([]);
-    expect((await desk.inject({ url: "/plugins/hello/api/hello/ash" })).statusCode).toBe(404);
-    expect(existsSync(join(home, "plugin-data", "hello", "deactivated"))).toBe(true);
+    expect((await get<Settings>(desk, "/api/settings")).extensions).toEqual([]);
+    expect((await desk.inject({ url: "/extensions/hello/api/hello/ash" })).statusCode).toBe(404);
+    expect(existsSync(join(home, "extension-data", "hello", "deactivated"))).toBe(true);
 
-    expect((await desk.inject({ method: "DELETE", url: "/api/plugins/homely" })).statusCode).toBe(
-      403,
-    );
-    expect((await desk.inject({ method: "DELETE", url: "/api/plugins/hello" })).statusCode).toBe(
+    expect(
+      (await desk.inject({ method: "DELETE", url: "/api/extensions/homely" })).statusCode,
+    ).toBe(403);
+    expect((await desk.inject({ method: "DELETE", url: "/api/extensions/hello" })).statusCode).toBe(
       404,
     );
     expect((await list(desk)).map((info) => info.id)).toEqual(["homely"]);
@@ -422,28 +440,28 @@ describe("switching, adding and removing", () => {
     const one = elsewhere("one", manifest("twin"));
     const two = elsewhere("two", manifest("twin"));
     const desk = await newDesk();
-    await desk.inject({ method: "POST", url: "/api/plugins", payload: { path: one } });
+    await desk.inject({ method: "POST", url: "/api/extensions", payload: { path: one } });
     const second = await desk.inject({
       method: "POST",
-      url: "/api/plugins",
+      url: "/api/extensions",
       payload: { path: two },
     });
-    expect(second.json<PluginInfo>().error).toBe(DUPLICATE);
+    expect(second.json<ExtensionInfo>().error).toBe(DUPLICATE);
 
-    await desk.inject({ method: "DELETE", url: "/api/plugins/twin" });
+    await desk.inject({ method: "DELETE", url: "/api/extensions/twin" });
     expect(await list(desk)).toEqual([expect.objectContaining({ path: one, error: null })]);
   });
 
-  it("follows Settings.plugins when they are patched", async () => {
+  it("follows Settings.extensions when they are patched", async () => {
     const path = elsewhere("hello", manifest("hello", { main: "main.js" }), { "main.js": HELLO });
     const desk = await newDesk();
-    const patch = (plugins: object[]) =>
-      desk.inject({ method: "PATCH", url: "/api/settings", payload: { plugins } });
+    const patch = (extensions: object[]) =>
+      desk.inject({ method: "PATCH", url: "/api/settings", payload: { extensions } });
 
     expect((await patch([{ path, enabled: true }])).statusCode).toBe(200);
-    expect(await get(desk, "/plugins/hello/api/hello/x")).toEqual({ hello: "x" });
+    expect(await get(desk, "/extensions/hello/api/hello/x")).toEqual({ hello: "x" });
     await patch([{ path, enabled: false }]);
-    expect((await desk.inject({ url: "/plugins/hello/api/hello/x" })).statusCode).toBe(404);
+    expect((await desk.inject({ url: "/extensions/hello/api/hello/x" })).statusCode).toBe(404);
     await patch([]);
     expect(await list(desk)).toEqual([]);
     expect((await patch([{ path: "not/absolute", enabled: true }])).statusCode).toBe(400);
@@ -474,18 +492,18 @@ describe("the spot object", () => {
     const base = `http://127.0.0.1:${(desk.server.address() as AddressInfo).port}`;
 
     const overHttp = await (await fetch(`${base}/api/state`)).json();
-    const throughPlugin = await (await fetch(`${base}/plugins/asker/api/state`)).json();
+    const throughPlugin = await (await fetch(`${base}/extensions/asker/api/state`)).json();
     expect(throughPlugin).toEqual(overHttp);
     expect(throughPlugin).toMatchObject({ me: null, hub: { url: null, connected: false } });
 
-    expect(await get(desk, "/plugins/asker/api/refused")).toEqual({
+    expect(await get(desk, "/extensions/asker/api/refused")).toEqual({
       status: 409,
       message: "not joined",
     });
-    expect(await get(desk, "/plugins/asker/api/events")).toEqual({
+    expect(await get(desk, "/extensions/asker/api/events")).toEqual({
       message: "spot.api cannot follow /api/events: use spot.on.",
     });
-    expect(await get(desk, "/plugins/asker/api/settings")).toMatchObject({ permission: "ask" });
+    expect(await get(desk, "/extensions/asker/api/settings")).toMatchObject({ permission: "ask" });
     expect((await get<Settings>(desk, "/api/settings")).permission).toBe("ask");
   });
 
@@ -511,7 +529,7 @@ describe("the spot object", () => {
     );
     const res = await ash.inject({
       method: "POST",
-      url: `/plugins/passer/api/pass/${task.id}/${toBob}`,
+      url: `/extensions/passer/api/pass/${task.id}/${toBob}`,
     });
     expect(res.statusCode, res.body).toBe(200);
     expect(res.json<Task>()).toMatchObject({ id: task.id, to: toBob, via: [me] });
@@ -542,7 +560,7 @@ describe("the spot object", () => {
       log: (line) => said.push(line),
     });
     desks.push(desk);
-    expect(said).toContain(`[listener] listening in ${join(home, "plugin-data", "listener")}`);
+    expect(said).toContain(`[listener] listening in ${join(home, "extension-data", "listener")}`);
     const joined = await desk.inject({
       method: "POST",
       url: "/api/join",
@@ -552,11 +570,11 @@ describe("the spot object", () => {
 
     await sendToSelf(desk, me);
     await eventually(async () =>
-      expect(await get(desk, "/plugins/listener/api/tasks")).toEqual(["Echo the task"]),
+      expect(await get(desk, "/extensions/listener/api/tasks")).toEqual(["Echo the task"]),
     );
   });
 
-  it("an agent a plugin registers shows in GET /api/agents and runs a task", async () => {
+  it("an agent an extension registers shows in GET /api/agents and runs a task", async () => {
     inHome("echo", manifest("echo", { main: "main.js" }), {
       "main.js": `export function activate(spot) {
         spot.agents.register({
@@ -595,7 +613,7 @@ describe("the spot object", () => {
       reason: null,
       models: ["echo-1"],
     });
-    expect(await get(desk, "/plugins/echo/api/agents")).toContain("echo");
+    expect(await get(desk, "/extensions/echo/api/agents")).toContain("echo");
 
     const task = await sendToSelf(desk, state.me?.id ?? "");
     const started = await desk.inject({
@@ -615,15 +633,27 @@ describe("the spot object", () => {
     );
 
     // Switched off, its agent is gone.
-    await desk.inject({ method: "PATCH", url: "/api/plugins/echo", payload: { enabled: false } });
+    await desk.inject({
+      method: "PATCH",
+      url: "/api/extensions/echo",
+      payload: { enabled: false },
+    });
     const after = await get<AgentInfo[]>(desk, "/api/agents");
     expect(after.map((agent) => agent.id)).not.toContain("echo");
   });
 });
 
-describe("the example, plugins/tally", () => {
-  it("counts the tasks each person sent me and what my runs for them cost", async () => {
-    const { desk: ash, state, hubUrl } = await joinedDesk();
+describe("the example, extensions/tally", () => {
+  it("installed from what Spot ships: counts the tasks each person sent me and what my runs for them cost; its count is its tally", async () => {
+    const hub = await buildHub({ home: join(root, "hub"), invite: INVITE });
+    hubs.push(hub);
+    await hub.listen({ port: 0, host: "127.0.0.1" });
+    const hubUrl = `http://127.0.0.1:${(hub.server.address() as AddressInfo).port}`;
+    const { desk: ash, state } = await joinHub(
+      await newDesk(home, { shipped: SHIPPED }),
+      hubUrl,
+      "Ash",
+    );
     const { desk: bob } = await joinHub(await newDesk(join(root, "bob")), hubUrl, "Bob");
     const me = state.me?.id ?? "";
     const work = join(root, "work");
@@ -631,20 +661,26 @@ describe("the example, plugins/tally", () => {
 
     const added = await ash.inject({
       method: "POST",
-      url: "/api/plugins",
-      payload: { path: TALLY },
+      url: "/api/extensions",
+      payload: { id: "tally" },
     });
-    expect(added.json<PluginInfo>()).toEqual({
+    expect(added.json<ExtensionInfo>()).toEqual({
       id: "tally",
       name: "Tally",
       version: "0.1.0",
+      description:
+        "A card for each person: how many tasks they sent you and what your runs for them cost.",
       path: TALLY,
+      shipped: true,
+      installed: true,
       enabled: true,
-      icon: "/plugins/tally/icon.svg",
-      view: "/plugins/tally/view/index.html",
+      icon: "/extensions/tally/icon.svg",
+      view: "/extensions/tally/view/index.html",
       error: null,
+      adds: { kinds: 0, agents: 0, routes: 1 },
+      badge: 0,
     });
-    const view = await ash.inject({ url: "/plugins/tally/view/index.html" });
+    const view = await ash.inject({ url: "/extensions/tally/view/index.html" });
     expect(view.body).toContain('<link rel="stylesheet" href="/spot-tokens.css">');
 
     const run = await sendToSelf(bob, me, "Run this one");
@@ -662,31 +698,38 @@ describe("the example, plugins/tally", () => {
 
     type Row = { person: { name: string }; tasks: number; costUsd: number };
     await eventually(async () => {
-      const rows = await get<Row[]>(ash, "/plugins/tally/api/totals");
+      const rows = await get<Row[]>(ash, "/extensions/tally/api/totals");
       expect(rows.map((row) => [row.person.name, row.tasks, row.costUsd])).toEqual([
         ["Bob", 1, 0.01],
       ]);
     });
+    // Its count (unit S27): the tasks sent to me, the one taken back left out.
+    await eventually(async () => expect((await byId(ash, "tally")).badge).toBe(1));
+    // The Inbox's count is the desk's own: an extension's count is not one of its signals.
+    expect(Object.keys((await get<DeskState>(ash, "/api/state")).signals)).toEqual(["inbox"]);
   });
 });
 
-describe("a plugin's files", () => {
-  it("refuses any path that leaves the plugin's folder", async () => {
+describe("an extension's files", () => {
+  it("refuses any path that leaves the extension's folder", async () => {
     inHome("hello", manifest("hello", { view: "index.html" }), { "index.html": "hello" });
     writeFileSync(join(root, "secret.txt"), "secret");
-    symlinkSync(join(root, "secret.txt"), join(home, "plugins", "hello", "link.txt"));
-    symlinkSync(root, join(home, "plugins", "hello", "outside"));
+    symlinkSync(join(root, "secret.txt"), join(home, "extensions", "hello", "link.txt"));
+    symlinkSync(root, join(home, "extensions", "hello", "outside"));
     const desk = await newDesk();
     await desk.listen({ port: 0, host: "127.0.0.1" });
     const port = (desk.server.address() as AddressInfo).port;
 
-    expect(await rawGet(port, "/plugins/hello/index.html")).toEqual({ status: 200, body: "hello" });
+    expect(await rawGet(port, "/extensions/hello/index.html")).toEqual({
+      status: 200,
+      body: "hello",
+    });
     for (const path of [
-      "/plugins/hello/../../../secret.txt",
-      "/plugins/hello/%2e%2e/%2e%2e/%2e%2e/secret.txt",
-      "/plugins/hello/..%2f..%2f..%2fsecret.txt",
-      "/plugins/hello/link.txt",
-      "/plugins/hello/outside/secret.txt",
+      "/extensions/hello/../../../secret.txt",
+      "/extensions/hello/%2e%2e/%2e%2e/%2e%2e/secret.txt",
+      "/extensions/hello/..%2f..%2f..%2fsecret.txt",
+      "/extensions/hello/link.txt",
+      "/extensions/hello/outside/secret.txt",
     ]) {
       const res = await rawGet(port, path);
       expect(res.status, path).toBe(403);
@@ -695,7 +738,7 @@ describe("a plugin's files", () => {
   });
 });
 
-describe("for a plugin's page", () => {
+describe("for an extension's page", () => {
   it("serves /spot-client.js and the shared design stylesheet, with the dark theme's fonts", async () => {
     const desk = await newDesk();
     const client = await desk.inject({ url: "/spot-client.js" });
@@ -826,8 +869,8 @@ describe("for a plugin's page", () => {
   });
 });
 
-describe("a plugin's own agent sessions", () => {
-  // Added in the review (unit S7): a session a plugin started went on after it was switched off.
+describe("an extension's own agent sessions", () => {
+  // Added in the review (unit S7): a session an extension started went on after it was switched off.
   const starter = (work: string) =>
     inHome("starter", manifest("starter", { main: "main.js" }), {
       "main.js": `export function activate(spot) {
@@ -836,7 +879,7 @@ describe("a plugin's own agent sessions", () => {
       }`,
     });
 
-  it("are stopped when the plugin is switched off, and when the desk closes", async () => {
+  it("are stopped when the extension is switched off, and when the desk closes", async () => {
     const work = join(root, "work");
     mkdirSync(work, { recursive: true });
     starter(work);
@@ -857,13 +900,17 @@ describe("a plugin's own agent sessions", () => {
     await eventually(() => expect(fake.running()).toBe(1));
     const off = await desk.inject({
       method: "PATCH",
-      url: "/api/plugins/starter",
+      url: "/api/extensions/starter",
       payload: { enabled: false },
     });
     expect(off.statusCode).toBe(200);
     await eventually(() => expect(fake.running()).toBe(0));
 
-    await desk.inject({ method: "PATCH", url: "/api/plugins/starter", payload: { enabled: true } });
+    await desk.inject({
+      method: "PATCH",
+      url: "/api/extensions/starter",
+      payload: { enabled: true },
+    });
     await eventually(() => expect(fake.running()).toBe(1));
     await desk.close();
     desks = desks.filter((one) => one !== desk);

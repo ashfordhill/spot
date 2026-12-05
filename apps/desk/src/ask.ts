@@ -1,7 +1,13 @@
 import { type AskBody, type AskLine, buildAskPrompt } from "@spot/core";
 import type { AgentSession } from "./agents/types.ts";
 import { HttpError } from "./errors.ts";
-import { type DeskContext, existingFolder, fetchAttachments, taskFolders } from "./runs.ts";
+import {
+  askedKinds,
+  type DeskContext,
+  existingFolder,
+  fetchAttachments,
+  taskFolders,
+} from "./runs.ts";
 import type { AskSession } from "./store.ts";
 
 /*
@@ -50,6 +56,7 @@ export class Asks {
             task,
             senderName: ctx.personName(task.from),
             attachmentPaths,
+            labels: askedKinds(ctx.kinds, task).map((kind) => kind.label),
             question: body.text,
           });
 

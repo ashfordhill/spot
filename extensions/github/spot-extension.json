@@ -1,0 +1,8 @@
+{
+  "id": "github",
+  "name": "GitHub",
+  "version": "0.1.0",
+  "description": "Pull requests as artifacts: asks for one open or merged, and checks it with the GitHub CLI.",
+  "icon": "github.svg",
+  "main": "main.js"
+}

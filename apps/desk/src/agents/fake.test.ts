@@ -2,12 +2,13 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:f
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { buildAskPrompt, buildRunPrompt, type LogLine, type ProofKind, type Run } from "@spot/core";
+import type { LogLine, Run } from "@spot/core";
 import { buildHub } from "@spot/hub";
 import type { FastifyInstance } from "fastify";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { buildDesk } from "../app.ts";
 import { ALLOWED_TEXT, REFUSED_TEXT } from "../runs.ts";
+import { askPrompt, runPrompt } from "../test/kinds.ts";
 import {
   allowedOutput,
   CHECK_HEAD,
@@ -38,7 +39,7 @@ afterEach(() => {
   rmSync(root, { recursive: true, force: true });
 });
 
-type Task = { title: string; done: string; prompt?: string; proofs?: ProofKind[] };
+type Task = { title: string; done: string; prompt?: string; proofs?: string[] };
 const health: Task = {
   title: "Add the health endpoint",
   done: "GET /health answers 200 with the version.",
@@ -47,13 +48,15 @@ const health: Task = {
 };
 
 const messageOf = (task: Task) =>
-  buildRunPrompt({
-    task: { title: task.title, done: { text: task.done, proofs: task.proofs ?? [] } },
-    senderName: "Bob",
-    prompt: task.prompt ?? "",
-    attachmentPaths: [],
-    outFolder: join(root, "out"),
-  });
+  runPrompt(
+    { title: task.title, done: { text: task.done, proofs: task.proofs ?? [] } },
+    {
+      senderName: "Bob",
+      prompt: task.prompt ?? "",
+      attachmentPaths: [],
+      outFolder: join(root, "out"),
+    },
+  );
 
 const options = (more: Partial<StartOptions> = {}): StartOptions => ({
   cwd: "/work/feed-service",
@@ -163,15 +166,15 @@ describe("the acted way's first turn", () => {
     expect(other.lines.join("\n")).toContain("src/billing-flags.ts");
   });
 
-  it("hands back the proofs asked for: a pull request, a file it writes, a link", async () => {
-    const task = { ...health, proofs: ["pr-open", "file", "link"] as ProofKind[] };
-    const { lines, end } = await turn(acted(), { prompt: messageOf(task) });
+  it("hands back the artifacts asked for, on the lines their sentences name: an extension's, a file it writes, a link", async () => {
+    const task = { ...health, proofs: ["github:pr-open", "file", "link"] };
+    const pr = "https://github.com/example/repo/pull/7";
+    const { lines, end } = await turn(acted(), { prompt: messageOf(task), model: `[pr: ${pr}]` });
     const path = join(root, "out", "health-endpoint-notes.md");
-    expect(lines).toContain("tool: Bash gh pr create --fill");
     expect(lines).toContain(`tool: Write ${path}`);
     expect(end.finalText.split("\n").slice(-4)).toEqual([
       "SUMMARY: GET /health answers 200 with the version.",
-      "PR: https://github.com/example/repo/pull/7",
+      `PR: ${pr}`,
       `FILE: ${path}`,
       "LINK: https://example.com/result",
     ]);
@@ -204,7 +207,7 @@ describe("the acted way's first turn", () => {
     const silent = await turn(acted(), { model: "silent" });
     expect(silent.end.finalText).toBe("I think that is everything.");
 
-    const file = { ...health, proofs: ["file"] as ProofKind[] };
+    const file = { ...health, proofs: ["file"] };
     const noProof = await turn(acted(), { model: "noproof", prompt: messageOf(file) });
     expect(noProof.end.finalText).toMatch(/\nSPOT: done\nSUMMARY: [^\n]+$/);
     expect(existsSync(join(root, "out"))).toBe(false);
@@ -463,7 +466,9 @@ describe("an email (unit S26)", () => {
       ),
     );
     expect(marked.finalText).toContain("EMAIL: Dana <dana@shop.example.test> | Staging is back");
-    expect(scriptOf("Do it. [email: Dana | Outage]", null).email).toBe("Dana | Outage");
+    expect(scriptOf("Do it. [email: Dana | Outage]", null).given).toEqual({
+      email: "Dana | Outage",
+    });
   });
 
   it("the acted way too, and it says it will send it", async () => {
@@ -481,9 +486,7 @@ describe("marks that give their words (unit S23)", () => {
       marks: ["ask", "deny"],
       words: ["Rename them there too, or keep aliases?", 'Bash psql "$URL" -f a.sql'],
       summary: "Done as asked.",
-      file: "notes.md",
-      link: "https://shop-web.example.test/x",
-      email: null,
+      given: { file: "notes.md", link: "https://shop-web.example.test/x" },
     });
     expect(scriptOf("Push it. [fail: The build fails.]", "hold")).toMatchObject({
       marks: ["fail"],
@@ -636,16 +639,14 @@ describe("asking the acted way about a task", () => {
   const ask = (question: string, more: Partial<StartOptions> = {}) =>
     options({
       permission: "read",
-      prompt: buildAskPrompt({
-        task: {
+      prompt: askPrompt(
+        {
           title: "Add a dark mode to the docs site",
           prompt: "",
           done: { text: "Every page of the docs reads well in the dark.", proofs: [] },
         },
-        senderName: "Ash",
-        attachmentPaths: [],
-        question,
-      }),
+        { senderName: "Ash", attachmentPaths: [], question },
+      ),
       ...more,
     });
 

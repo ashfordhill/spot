@@ -10,11 +10,13 @@ import {
   type LogLine,
   type Pretend,
   type ProofKind,
+  type ReportLine,
   Run,
+  readOldKind,
+  readOldNamed,
   Settings,
   type SettingsPatch,
 } from "@spot/core";
-import type { Named } from "./proofs.ts";
 
 /*
  * The desk's records (design section 6): `desk.db` in the home folder.
@@ -102,8 +104,8 @@ export type RunMemo = {
   /** Tools granted after refusals. */
   allow: string[];
   extraDirs: string[];
-  /** What the last `SPOT: done` named, for checking the proofs again. */
-  named: Named | null;
+  /** The lines of the last `SPOT: done` that hand something back, for checking them again. */
+  named: ReportLine[] | null;
   /** False while the hub has not been told the run's latest state. */
   synced: boolean;
   /** Inputs were dropped, past 500 (unit S17). */
@@ -413,10 +415,11 @@ function toRecord(row: Record<string, unknown>): RunRecord {
       prompt: memo.prompt ?? "",
       message: memo.message ?? "",
       model: memo.model ?? null,
-      kinds: memo.kinds ?? [],
+      // Kinds and lines kept before unit S27 read as they are named now (old-kinds.ts).
+      kinds: (memo.kinds ?? []).map((kind) => String(readOldKind(kind))),
       allow: memo.allow ?? [],
       extraDirs: memo.extraDirs ?? [],
-      named: memo.named ?? null,
+      named: readOldNamed(memo.named ?? null),
       synced: memo.synced ?? true,
       inputsCut: memo.inputsCut ?? false,
       handed: memo.handed ?? [],

@@ -1,5 +1,5 @@
-import { buildAskPrompt, buildRunPrompt, type ProofKind } from "@spot/core";
 import { describe, expect, it } from "vitest";
+import { askPrompt, runPrompt } from "../test/kinds.ts";
 import {
   askAnswer,
   askFirstLine,
@@ -39,7 +39,9 @@ const brief = (more: Partial<Brief> = {}): Brief => ({
   sender: "Bob",
   prompt: "Add GET /health next to /ready. It answers 200 with the version from package.json.",
   done: "GET /health answers 200 with the version.",
-  proofs: [],
+  asked: [],
+  hands: [],
+  always: [],
   attachments: [],
   outFolder: null,
   question: null,
@@ -48,20 +50,19 @@ const brief = (more: Partial<Brief> = {}): Brief => ({
   ...more,
 });
 
-const runMessage = (prompt: string, proofs: ProofKind[] = [], attachments: string[] = []) =>
-  buildRunPrompt({
-    task: {
-      title: "Write the release notes for 3.1",
-      done: { text: "The notes are written.", proofs },
+const runMessage = (prompt: string, proofs: string[] = [], attachments: string[] = []) =>
+  runPrompt(
+    { title: "Write the release notes for 3.1", done: { text: "The notes are written.", proofs } },
+    {
+      senderName: "Mo",
+      prompt,
+      attachmentPaths: attachments,
+      outFolder: "/home/a/.spot/tasks/t/out",
     },
-    senderName: "Mo",
-    prompt,
-    attachmentPaths: attachments,
-    outFolder: "/home/a/.spot/tasks/t/out",
-  });
+  );
 
 describe("reading the task back from its message", () => {
-  it("finds the title, sender, prompt, Definition of Done, proofs, attachments and out folder", () => {
+  it("finds the title, sender, prompt, Definition of Done, artifacts, attachments and out folder", () => {
     const read = readBrief(
       runMessage("Group them.\n\nFeatures first.", ["file", "link"], ["/in/a.log"]),
       "/work/shop-web",
@@ -71,7 +72,16 @@ describe("reading the task back from its message", () => {
       sender: "Mo",
       prompt: "Group them.\n\nFeatures first.",
       done: "The notes are written.",
-      proofs: ["file", "link"],
+      asked: ["File", "Link"],
+      // Unit S27: the report line each kind's sentence names; it knows no kind.
+      hands: [
+        { word: "FILE", template: "<its path>", label: "File" },
+        { word: "LINK", template: "<address>", label: "Link" },
+      ],
+      always: [
+        { word: "LINK", template: "<address>", label: null },
+        { word: "FILE", template: "<path>", label: null },
+      ],
       attachments: ["/in/a.log"],
       outFolder: "/home/a/.spot/tasks/t/out",
       question: null,
@@ -100,16 +110,15 @@ describe("reading the task back from its message", () => {
 
   it("reads no prompt as none, and an ask's question", () => {
     expect(readBrief(runMessage(""), "/w").prompt).toBe("");
-    const asked = buildAskPrompt({
-      task: { title: "Tidy", prompt: "", done: { text: "Tidy.", proofs: ["pr-open"] } },
-      senderName: "Mo",
-      attachmentPaths: [],
-      question: "what is unclear here?",
-    });
+    const asked = askPrompt(
+      { title: "Tidy", prompt: "", done: { text: "Tidy.", proofs: ["github:pr-open"] } },
+      { senderName: "Mo", attachmentPaths: [], question: "what is unclear here?" },
+    );
     expect(readBrief(asked, "/w")).toMatchObject({
       title: "Tidy",
       done: "Tidy.",
-      proofs: ["pr-open"],
+      asked: ["Pull request · open"],
+      hands: [],
       question: "what is unclear here?",
     });
   });
@@ -260,17 +269,16 @@ describe("before running I would check", () => {
     expect(checkNoFolder(brief({ prompt: "" }), "health")).toBeNull();
   });
 
-  it("says which proof asked for the prompt does not mention", () => {
-    expect(checkProofsUnmentioned(brief({ proofs: ["pr-merged", "file", "link"] }))).toEqual([
-      "The Definition of Done asks for a merged pull request, and the prompt does not mention it.",
-      "The Definition of Done asks for a file handed back, and the prompt does not mention it.",
-      "The Definition of Done asks for a link, and the prompt does not mention it.",
+  it("says which artifact asked for the prompt does not mention, by its label", () => {
+    const asked = ["Pull request · merged", "File", "Link"];
+    expect(checkProofsUnmentioned(brief({ asked }))).toEqual([
+      'The Definition of Done asks for "Pull request · merged", and the prompt does not mention it.',
+      'The Definition of Done asks for "File", and the prompt does not mention it.',
+      'The Definition of Done asks for "Link", and the prompt does not mention it.',
     ]);
-    const said = "Open a pull request, hand the notes back and give me the link.";
-    expect(
-      checkProofsUnmentioned(brief({ prompt: said, proofs: ["pr-open", "file", "link"] })),
-    ).toEqual([]);
-    expect(checkProofsUnmentioned(brief({ prompt: "", proofs: ["file"] }))).toEqual([]);
+    const said = "Open a pull request, hand the notes back as files and give me the link.";
+    expect(checkProofsUnmentioned(brief({ prompt: said, asked }))).toEqual([]);
+    expect(checkProofsUnmentioned(brief({ prompt: "", asked: ["File"] }))).toEqual([]);
   });
 
   it("says when The Definition of Done has no number or name to check it by", () => {
@@ -315,7 +323,7 @@ describe("before running I would check", () => {
 });
 
 describe("answering a question about a task (the ask panel)", () => {
-  const plan = planOf(brief({ proofs: ["pr-open"] }));
+  const plan = planOf(brief({ asked: ["Pull request · open"] }));
 
   it("knows the kind of question", () => {
     expect(askKind("what is unclear here?")).toBe("unclear");
@@ -338,17 +346,17 @@ describe("answering a question about a task (the ask panel)", () => {
       "It asks me to add the health endpoint, and it is done when GET /health answers 200 with the version.",
     );
     expect(askFirstLine(plan, "how long?")).toBe(
-      'About 6 steps: read the README, find where "health" is used, change src/health-endpoint.ts, add a test in src/health-endpoint.test.ts, run pnpm test and open a pull request. Most of the time would go on pnpm test.',
+      'About 6 steps: read the README, find where "health" is used, change src/health-endpoint.ts, add a test in src/health-endpoint.test.ts, run pnpm test and hand back the pull request · open. Most of the time would go on pnpm test.',
     );
     expect(askFirstLine(plan, "Is it safe on Friday?")).toBe(
-      'You asked: Is it safe on Friday? If I ran it now, I would read the README, find where "health" is used, change src/health-endpoint.ts, add a test in src/health-endpoint.test.ts, run pnpm test and open a pull request.',
+      'You asked: Is it safe on Friday? If I ran it now, I would read the README, find where "health" is used, change src/health-endpoint.ts, add a test in src/health-endpoint.test.ts, run pnpm test and hand back the pull request · open.',
     );
   });
 
   it("always ends with what it would check", () => {
     for (const question of ["what is unclear here?", "how long?", "what does it want?", "why?"]) {
       expect(askAnswer(plan, question).checks).toBe(
-        `${CHECK_HEAD}\n- The Definition of Done asks for an open pull request, and the prompt does not mention it.`,
+        `${CHECK_HEAD}\n- The Definition of Done asks for "Pull request · open", and the prompt does not mention it.`,
       );
     }
   });
