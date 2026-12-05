@@ -2572,3 +2572,38 @@ both themes. No `pnpm check` and no e2e by this session: a builder was working i
 **For the next person.** If the owner picks other colours or forms before S35 starts
 (`ls runs/s35.prompt.txt`), change its sections 5 and 6 and the pictures it names. The queue is
 unchanged: S31 (running), S32, S33, S34, S28, S35, S29.
+
+## 2026-12-04 · The owner's choices for Prompt metrics: S35's brief brought to them
+
+**The owner chose** (quoted whole in `docs/plan/units/s35.txt`): violet for themselves and grey
+for everyone else; "You" as one band; the table as numbers with thin bars; the words as a
+cloud, shaped "into an oval or something so it's not just..lines"; their own words alone; no
+"Length of the first prompt" ("kill that"). And of the screen: no text beside "Your most used
+words"; no "In all" columns in the table; no "Everyone" head, no line under it and no key to
+the colours.
+
+**What was done.**
+- S35's brief (not started): the colours are the accent and a grey token `--rest`; the table has
+  no head and seven columns in three groups; the cloud is an oval laid out by a function in
+  core; a person's words go to that person alone, so the hub's route gives the asker their own
+  and nobody else's; the box of lengths and its measure are gone. S29's line follows.
+- The mock's Metrics board is rebuilt to the choices and published; its source and pictures in
+  `design/mock-2026-12-04/` are up to date. The colours and forms not chosen stay on its
+  controls.
+
+**This session's choices, not the owner's** (S35's section 6 lists them):
+- The oval is a small function of the brief's own (a spiral from the middle, 2.7 times as wide
+  as tall, the same picture on every draw), not a library. The owner had said "maybe there's a
+  library for that already somewhere"; d3-cloud (2.0.1, BSD-3-Clause) is the known one, and the
+  follow-ups of S35 will name it as the way to a tighter packing.
+- "Remove the 'In all' metric section" is read as: the three columns Completed, Sent and Tokens
+  spent leave the table (they stay in "You"). The owner was told this reading.
+- The table's rows after "You" are in the order of the names, now that Completed is no column.
+- The rule for the words (S35's section 4), as in the entry above.
+
+**How it was checked.** The board looked at in the repository's Chromium, both themes and two
+periods. No `pnpm check` and no e2e by this session: a builder was working in the tree.
+
+**For the next person.** The builders run on Opus 5.5 (`tools/run-plan.sh`, the "builder" role
+of the owner's launcher); the owner asked. The queue is unchanged: S31 (running), S32, S33,
+S34, S28, S35, S29.

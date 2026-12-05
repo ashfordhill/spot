@@ -17,11 +17,10 @@ its templates, not runnable here). `@@NAME@@` marks where a shared file is put i
   marked on the board and written in the units' briefs (S32 the icons and the Dashboard's icon,
   S34 the filter: way A). `optsym.html` holds every drawing by its id; `opt.css` the turning
   ring, the inks and the Dashboard icon's motion (`.dash`).
-- `Metrics.tpl.html`: the "Prompt metrics" screen in its second go, after the owner's look at
-  the first, with made-up numbers and words: a box "You", a table of every measure for each
-  person, a cloud of most used words and "Length of the first prompt". S35 builds it as the
-  board opens (`pictures/prompt-metrics.png`, `pictures/prompt-metrics-light.png`). Its "Mock
-  controls" hold what the owner was given to choose from: six pairs of colours (`schemes`; the
-  four pairs and both themes were checked for colour-blind separation and contrast) and three
-  forms each of "You", the table and the words; `pictures/prompt-metrics-other-choices.png`
-  shows one such mix, which is not built. The first go is in this folder's history.
+- `Metrics.tpl.html`: the "Prompt metrics" screen as the owner chose it, with made-up numbers
+  and words: a box "You", a table of seven measures for each person with no head and no key,
+  and "Your most used words" as a cloud in the shape of an oval (the function `oval` in its
+  script lays the words out along a spiral from the middle). S35 builds it as the board opens
+  (`pictures/prompt-metrics.png`, `pictures/prompt-metrics-light.png`). Its "Mock controls"
+  keep the colours and forms the owner did not choose (they chose C6, Y1, T1, W1): not built.
+  The two earlier goes are in this folder's history.

@@ -1,4 +1,4 @@
-UNIT S35: Prompt metrics: you, everyone in one table, and the words people use most
+UNIT S35: Prompt metrics: you, everyone in one table, and your most used words
 
 The owner, on the evening of 2026-12-04 (their words), first:
 
@@ -33,6 +33,22 @@ the first differ, this one holds):
 
 ("Option B" was the mock's table of every measure for each person.)
 
+They were then shown that screen in a second mock, with six pairs of colours and three forms of
+each part to choose from, and chose (the codes are the mock's):
+
+  "Can you shape the word cloud into an oval or something so it's not just..lines? maybe
+  there's a library for that already somewhere.  C6 · Y1 · T1 · W1 · P2 · L2 are my choices for
+  the metrics mockup. In the 'Your Most Used Words" don't include that text to the right of it.
+  Remove the'In all" metric section as well. Remove the "Everyone" and subtitle. jsut leave the
+  box unlabelled. kill the color legend too, unnecessary"
+
+  "and no I don't like "Length of the first Prompt". kill that"
+
+C6 is violet for me and grey for everyone else; Y1 is "You" as one band; T1 is the table as
+numbers with thin bars; W1 is the words as a cloud; P2 is my own words alone; L2 is no box
+"Length of the first prompt". "In all" was the table's first group of columns: Completed, Sent
+and Tokens spent.
+
 Units S30 to S34 came before you: read their handoff entries. Since S33 what is sent is called
 "a Spot" in every word a person reads, never "task"; names in the code and the API keep `task`.
 Everything must be right in both themes, with tokens, at 1440x900, 1100x700 and 420x800. The
@@ -41,13 +57,9 @@ decisions below are made; do not reopen them.
 The mock of the screen, with made-up numbers and words: design/mock-2026-12-04/Metrics.tpl.html,
 and its pictures design/mock-2026-12-04/pictures/prompt-metrics.png (dark) and
 prompt-metrics-light.png. Look at both and read the source: its sentences, its sizes and its
-order are the design. The mock has a bar of "Mock controls" with other colours and other forms
-of each part: they were shown to the owner to choose from. You build the screen as the mock
-opens, which is as the pictures show (the controls' C1, Y1, T1, W1, P1, L1), and no other
-form. The owner had not chosen among them when this was written: section 6 says which parts are
-this brief's choice. Keep each part a component of its own, fed by the same numbers, and the two
-colours as two tokens, so that another choice later is a small change. Where the mock and this
-brief differ, the brief holds.
+order are the design. The mock has a bar of "Mock controls" with the colours and forms the
+owner did not choose: build the screen as the mock opens, which is as the pictures show, and no
+other. Where the mock and this brief differ, the brief holds.
 
 The owner's demo runs on ports 4500, 4510 and 4511 from another copy of the repository. Leave it.
 Use your own: pnpm demo --ports 4530,4531,4532 --home /tmp/spot-s35
@@ -70,18 +82,19 @@ unfinished work. Do not change, stage or commit either.
 - The hub holds every Spot between its people: the prompt as sent, the prompt as run, the
   Definition of Done, the events, and the result with its usage and the prompts given during the
   run. The hub counts; a desk knows only its own Spots and cannot.
-- A new route on the hub gives, for a period, every person's numbers (section 3) and every
-  person's most used words (section 4). The desk passes it on as
+- A new route on the hub gives, for a period, every person's numbers (section 3) and, to the
+  person who asks, their own most used words (section 4). The desk passes it on as
   GET /api/metrics?period=7d|30d|all (docs/extensions.md: the web app uses nothing an extension
   could not use).
-- What the answer holds: people's names and ids; counts, means, medians and shares; and for each
-  person a list of words and short phrases with a count each. No prompt, no title, no Definition
+- What the answer holds: people's names and ids; counts, means, medians and shares; and the
+  asker's own list of words and short phrases with a count each. No prompt, no title, no Definition
   of Done, no reason and no summary is in it, whole or in part. A unit test sends Spots with a
   marked sentence in every text and proves that no marked sentence, and no marked word that
   section 4 does not let through, is in the answer.
-- Everyone on a hub may read everyone's numbers and words, their own included (the owner,
-  above). Write in docs/follow-ups.md, as a question for the owner, that this is meant to become
-  something for a manager, and that the words are the part to decide first.
+- Everyone on a hub may read everyone's numbers, their own included (the owner, above). A
+  person's words go to that person alone: nobody is given another's. Write in
+  docs/follow-ups.md, as a question for the owner, that reading the numbers is meant to become
+  something for a manager.
 - A withdrawn Spot counts nowhere. A Spot to oneself counts for what its person did (completed,
   tokens, prompts, first try) and in nothing about sending.
 
@@ -111,10 +124,8 @@ For a person as one who hands a Spot on or back, in the period:
 - Forwarded: how many times they passed a Spot on to someone else.
 - Sent back: how many times they sent a Spot back to whoever sent it.
 
-For the box "Length of the first prompt" (section 5.4):
-- Prompts per Spot as above, split by the length of the prompt as run: under 15 words, 15 to
-  40, over 40; for me, and for everyone else taken together, with how many Spots each of the
-  six numbers rests on.
+The screen shows Completed, Sent and Tokens spent for me alone (5.1) and the other seven for
+everyone (5.2). The route gives all ten for each person.
 
 --- 4. The most used words ---
 
@@ -145,8 +156,8 @@ and unit tests, so that it can be tuned without touching the hub or the screen.
   words, and a longer kept phrase from a shorter one inside it.
 - A word or phrase counts for a person only if it is in at least three of that person's prompts
   in the period: one pasted text cannot put its words on the screen.
-- For each person: the thirty most used, most first, the same count in the order of the
-  alphabet; each with its count.
+- The thirty most used, most first, the same count in the order of the alphabet; each with its
+  count.
 
 --- 5. The screen, from the top ---
 
@@ -155,95 +166,90 @@ and unit tests, so that it can be tuned without touching the hub or the screen.
   three numbers, each large with its name under it, a hairline between them: "Spots completed",
   "Spots sent", "Tokens spent". My numbers for the period, and nothing else: no other person,
   no team, no range.
-- The box's left edge is 4 px of my colour (section 6).
+- The box's left edge is 4 px of the accent (section 6).
 - Each number has a title that says it in words ("You finished 34 Spots in the last 30 days").
 
-5.2 "Everyone": the main part, a table of every measure for each person.
-- A row for each person on the hub: me first, named "You"; then everyone else, most completed
-  first, the same number in the order of their names. Each row starts with the face and the
-  name.
-- Ten columns in four groups, each group with a small head over its columns: "In all":
-  Completed, Sent, Tokens spent. "For each Spot they ran": Prompts per Spot, Tokens per Spot,
-  Done first try. "Of the Spots they sent": Came back, Prompt changed. "Passed along":
-  Forwarded, Sent back. A column's head has a title that says what it counts, in the words of
-  docs/rules.md.
+5.2 The main part: a table of every measure for each person, in a box with no head.
+- No name over the box, no line of explanation and no key to the colours: the faces and names
+  say who is who.
+- A row for each person on the hub: me first, named "You"; then everyone else in the order of
+  their names. Each row starts with the face and the name.
+- Seven columns in three groups, each group with a small head over its columns: "For each Spot
+  they ran": Prompts per Spot, Tokens per Spot, Done first try. "Of the Spots they sent": Came
+  back, Prompt changed. "Passed along": Forwarded, Sent back. A column's head has a title that
+  says what it counts, in the words of docs/rules.md.
 - A cell is the number and, under it, a thin bar: against the largest number in its column; a
-  share against 100. My bars are in my colour, everyone else's in the other (section 6). A cell
+  share against 100. My bars are in the accent, everyone else's in the grey (section 6). A cell
   whose number is nought has no bar; a mean, median or share with nothing under it reads "-"
   and has no bar. Every cell has a title: who, which measure, the number.
-- The box's head: "Everyone", then "Every measure, for each person. Point at a heading for what
-  it counts.", and at its right end the key: a square of each colour with "You" and "Everyone
-  else".
-- Where the window is too narrow for ten columns, the table moves sideways inside its box with
-  a scrollbar, and the faces and names stay in place at its left.
+- Where the window is too narrow for seven columns, the table moves sideways inside its box
+  with a scrollbar, and the faces and names stay in place at its left.
 
-5.3 The most used words, a cloud: the lower left box.
-- Its head: "Your most used words"; then, dim: In the prompts you wrote, without “a”, “the” and
-  the like. At its right end a face for each person, mine first and chosen at the start.
-  Pressing a face shows that person's words: the head then reads "Bob's most used words" and
-  the dim line "In the prompts Bob wrote, ...". The chosen face has the accent's ring. Each
-  face has a title and a label ("Your words", "Bob's words").
-- The words stand in lines, centred, each as large as it is used: from 13 px for the least used
-  to 42 px for the most, in the headings' type, in even steps of the count between the two.
-  The five most used are in the person's colour (mine in my colour, another person's in the
-  other colour); the next eleven in the text's colour; the rest in the dim text's colour. The
-  order puts the most used in the middle: take them most used first and set them by turns at
-  the end and at the start of the row (the mock's `mixed`).
+5.3 "Your most used words": a cloud in the shape of an oval, in a box across the page.
+- Its head is those four words and nothing else: no line beside them, no faces. The words are
+  mine alone.
+- Each word is as large as it is used: from 15 px for the least used to 54 px for the most, in
+  even steps of the count between the two, in the headings' type; weight 600 from 22 px, 500
+  under. The five most used are in the accent; the next eleven in the text's colour; the rest
+  in the dim text's colour.
+- The shape: the most used word is in the middle and the others gather round it in an oval,
+  wider than tall. A function in packages/core lays it out, with no dependency. It takes the
+  words with their sizes, most used first, and a way to measure a word's width, and gives each
+  word a place: each word in turn is tried along a spiral from the middle outwards, 2.7 times
+  as wide as tall, and takes the first place where its box, with 8 px of room at each side and
+  3 px above and below, touches no word already placed. The mock's `oval` is that function:
+  steps of a quarter of a radian, 0.9 px outwards for each radian, each word's start turned
+  2.4 radians on from the one before. The same words and sizes always give the same places:
+  nothing in it is random.
+- The web app measures each word in the type and size it is drawn in, once the fonts are loaded
+  (a canvas's measureText; the mock only estimates), and draws the words as SVG text at their
+  places. The picture is as large as its words need, in the middle of the box, and shrinks to
+  the box's width when it would be wider.
+- Where the box has less than 700 px of room the oval is 1.1 times as wide as tall and holds
+  the eighteen most used, so that the words stay readable at 420 wide.
 - Each word has a title, the word in curly quotes: “maybe”: 41 times in your prompts in the
-  last 30 days.
-- Fewer than five words for the person in the period: the box says "Not enough prompts yet."
+  last 30 days. The picture has a label that names the most used words.
+- Fewer than five words in the period: the box says "Not enough prompts yet."
+- The owner suggested a library for the shape. The known one is d3-cloud (2.0.1,
+  BSD-3-Clause). It is not used: the function is small, gives the same picture on every draw,
+  and its tests need no canvas; AGENTS.md adds a dependency only when the work cannot be done
+  sensibly without one. Write it in docs/follow-ups.md as the way to a tighter packing, should
+  the owner want one.
 
-5.4 "Length of the first prompt": the lower right box (under the words when narrow).
-- A small head, the key ("You", "Everyone else"), one sentence made from my numbers ("With a
-  first prompt over 40 words your agent needed 1.8 prompts for a Spot; under 15 words, 3.1."),
-  then for each of the three lengths two thin bars, one under the other, mine and everyone
-  else's, each with its number; and a last dim line: "Prompts per Spot: fewer means the first
-  prompt said enough."
-- The sentence says what the numbers are and never why. It is made only when each of my three
-  numbers rests on at least five Spots; otherwise the box says "Not enough Spots yet." in its
-  place and shows the bars it has, each with its count in its title.
-- The owner named the boxes to remove and this one was not among them; it is kept. Say so in
-  docs/follow-ups.md, as a question.
-
-5.5 Nothing in the period: under the head the screen says "Nothing to count in this period
+5.4 Nothing in the period: under the head the screen says "Nothing to count in this period
 yet." and shows no part.
 
-5.6 At 420 wide the parts stack in this order; the three numbers of "You" go one under the
+5.5 At 420 wide the parts stack in this order; the three numbers of "You" go one under the
 other; the table moves sideways as said.
 
 --- 6. Colours and how the marks are drawn ---
 
-- Two colours carry everything, and only two: mine and everyone else's, a complementary pair.
-  Two new tokens in design/tokens.css and design/dark.css: `--me` (#e67d1a in the dark theme,
-  #d9730d in the light) and `--them` (#4a93ea in the dark theme, #257de0 in the light). They
-  were checked for people who see colours differently and against each theme's surface; use
-  these values as they are.
-- `--me` is the hue of the Spot, a step made for bars; the Spot itself keeps `--spot`. No other
-  screen uses the two tokens.
-- The pair is this brief's choice from six shown to the owner (the mock's `schemes`); so are
-  the forms of the parts. If the owner has chosen otherwise by the time you read this, the
-  brief will say so here; if not, build this.
+- Two colours carry everything, and only two (the owner's choice): mine is the accent
+  (`--accent`, each theme's own); everyone else's is a grey, a new token `--rest` in
+  design/tokens.css and design/dark.css (#6c6790 in the dark theme, #8a93a6 in the light). The
+  orange is never the colour of a bar or a word here: it is the Spot itself.
 - Every number, name and head is in the text tokens, never in a mark's colour. The one
   exception is the cloud, whose words are its marks (5.3).
-- Bars are thin, rounded at the far end, square at the base, and start at zero: 4 px in the
-  table, 6 px in "Length of the first prompt".
+- Bars are thin, 4 px, rounded at the far end, square at the base, and start at zero.
 - Numbers line up (tabular figures). Tokens read in thousands with a K and no decimals ("64K"),
   from a million with an M and one decimal ("2.5M"), under a thousand as they are; prompts per
   Spot with one decimal; shares as whole per cents.
-- Plain CSS, with SVG only if a part needs it. No chart library and no new dependency.
-- Gone from the earlier plan, and not built: the filter by person; the three boxes "Tokens" and
-  "Asking for an artifact" and the six totals; "By person" as bars with a measure chosen; the
-  list "Sent back" of who to whom; the line of prompts per Spot over time.
+- Plain CSS, and SVG for the cloud. No chart library and no new dependency.
+- Not built, by the owner's word: a filter by person; a head, a line or a key on the table; the
+  columns Completed, Sent and Tokens spent in the table; other people's words; and the boxes
+  "Tokens", "Asking for an artifact", "Length of the first prompt", the six totals, "Sent back"
+  as a list of who to whom, and the line of prompts per Spot over time.
+- This brief's own choices, where the owner said only what they wanted: the rule for the words
+  (section 4); the oval's function and its numbers (5.3); the order of the table's rows.
 
 --- 7. The demo ---
 
 - The demo must show the screen full: enough finished Spots between its people over the past
   weeks, with receipts (prompts, tokens), some sent back, some passed on, some whose prompt was
-  changed before the run, and prompts of each length, that every column has numbers at "Last 30
-  days" and at "All time" and my three lengths have their five each.
+  changed before the run, that every column has numbers at "Last 30 days" and at "All time".
 - The demo's prompts are written so that each person has a manner of their own (one hedges, one
   insists, one is brief), with words and short phrases that come back often enough to pass the
-  rule of three prompts: the cloud must be full for each of them.
+  rule of three prompts: each of them, at their own desk, must see a full cloud of their own.
 - Dated in the past. If the demo's seeding cannot date a Spot in the past today, give the
   seeding the smallest way to do it; the hub's API gets no way to set a date.
 
@@ -251,18 +257,21 @@ other; the table moves sideways as said.
 
 - Unit tests, in core: the words. What is left out (the common words, code marks, paths,
   addresses, anything with a digit); contractions; phrases kept and not kept, and the counts
-  taken away from their words; the rule of three prompts; the order and the thirty.
+  taken away from their words; the rule of three prompts; the order and the thirty. And the
+  oval, with a made-up measure: the first word in the middle; no two boxes touching; the same
+  places on every call; wider than tall by about the proportion asked for; the narrow shape.
 - Unit tests, on the hub: each measure of section 3 against Spots made for it, at each edge
   (none; by hand; no tokens reported; returned for changes; sent back twice; passed on twice; a
-  Spot to oneself; withdrawn); the three periods; whose prompts count for whose words; the
-  answer holding no prompt or other text.
-- Unit tests, in the web app: "You" holding my three numbers and nobody else's; the table's
-  rows in order, its ten columns, a bar's length and colour, "-" and nought; the cloud's sizes,
-  colours and order, another person's face, "Not enough prompts yet."; the sentence of the
-  lengths with and without its five; the formats of the numbers; the empty period.
+  Spot to oneself; withdrawn); the three periods; whose prompts count for whose words; that the
+  asker gets their own words and nobody else's; the answer holding no prompt or other text.
+- Unit tests, in the web app: "You" holding my three numbers and nobody else's; the table
+  without a head or a key, its rows in order, its seven columns, a bar's length and colour, "-"
+  and nought; the cloud's sizes and colours, its head alone, "Not enough prompts yet."; the
+  formats of the numbers; the empty period.
 - Mouse tests: with two desks, Bob sends Ash Spots; Ash runs one with one prompt, one with
   three, sends one back; the screen, opened from the menu, shows those numbers in "You" and in
-  the table, the period changes them, and pressing Bob's face shows Bob's words.
+  the table, and the period changes them; Ash's cloud holds words from Ash's prompts and Bob's
+  desk shows Bob's.
 - The sample extension Tally stays as it is.
 - design/mockup.html: the screen, both themes. docs/extensions.md: the route and its answer.
   docs/rules.md: "Prompt metrics" (sections 3 and 4) and who may read. docs/guide.md and
@@ -270,7 +279,7 @@ other; the table moves sideways as said.
   one line for each thing done.
 - Look at it by mouse in both themes at the three sizes. Record under today's date heading in
   .docs/VISUAL_IMPROVEMENTS.md (files .docs/visual/<today>-s35-<name>.png, 1440x900, dark unless
-  said): the screen; the screen with Bob's words; the screen in the light theme; at 420x800.
+  said): the screen; the screen at Bob's desk; the screen in the light theme; at 420x800.
 - docs/follow-ups.md for what you left, with the questions for the owner: who may read whose
-  numbers and words; whether "Length of the first prompt" stays; and the forms and colours not
-  built. Your entry at the end of docs/handoff.md. All checks in AGENTS.md pass.
+  numbers; the library for the cloud; other languages. Your entry at the end of
+  docs/handoff.md. All checks in AGENTS.md pass.

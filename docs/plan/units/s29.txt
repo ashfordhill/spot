@@ -107,9 +107,9 @@ fix. At least:
   lane falling back when its person's last card leaves.
 - S35 (docs/plan/units/s35.txt): Prompt metrics after real work between two desks: does every
   number in "You" and in the table match what was done, at each period? Are the most used
-  words each person's own, and is anything in them that should not be (a file's name, an
-  address, a word from one pasted text)? Is any prompt's text in what the hub answers? The
-  lengths' sentence with too few Spots.
+  words at each desk that person's own and nobody else's, and is anything in them that should
+  not be (a file's name, an address, a word from one pasted text)? Is any prompt's text in
+  what the hub answers? Is the cloud an oval at each size, with no two words touching?
 - S28 and your own: connect, choose repositories, read each kind of item, fold, Done, reply,
   resolve, mention, the off field; the count; what the page says when GitHub does not answer
   (make the made-up source fail). Read every sentence on the page as someone who has never seen
