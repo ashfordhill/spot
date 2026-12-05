@@ -53,7 +53,12 @@ describe("a kind of artifact (unit S27)", () => {
     // A Definition of Done of today is read as it is.
     const now = { text: "x", proofs: ["file"], labels: { file: "File" } };
     expect(DefinitionOfDone.parse(now)).toEqual(now);
-    expect(DefinitionOfDone.safeParse({ text: "x", proofs: ["file", "file"] }).success).toBe(false);
+    const twice = DefinitionOfDone.safeParse({ text: "x", proofs: ["file", "file"] });
+    expect(twice.success).toBe(false);
+    // A person reads it (unit S29's review): "artifact", never "proof".
+    expect(twice.error?.issues.map((issue) => issue.message)).toEqual([
+      "Each artifact may be asked for once.",
+    ]);
   });
 
   it("reads an old artifact with what it was handed back as, whether it was checked, its label", () => {

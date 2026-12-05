@@ -481,7 +481,7 @@ The orange spot means "this needs you", and the Spot itself where it moves.
   default: "You sign off before it counts as done". For a Spot to myself it stays where it is, off
   and dim, and cannot be turned on: "Not for a Spot to yourself." Choosing myself or anyone else
   moves nothing in the box.
-- When such a Spot would be done, it is in review instead, with its result.
+- When such a Spot would be done, it is in review instead, with its summary and artifacts.
 - Only the sender moves it then: sign off (done) or send back with what should change (1 to
   2,000 characters). Nothing else can be done to it while in review.
 

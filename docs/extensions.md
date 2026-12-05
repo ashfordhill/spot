@@ -709,7 +709,7 @@ handed back a file that holds; the run waits for my own look before the Spot goe
 - The hub is told each change: the Spot's `needs` while the run waits for me (`input`,
   `permission`, `proof`, or `look` while it waits for my look: the Spot stays `running`, and its
   sender's Out shows it "In progress" whatever it is), and its outcome,
-  summary, proofs, cost, model, usage, the agent's name, the times and the inputs when it ends
+  summary, artifacts (`proofs`), cost, model, usage, the agent's name, the times and the inputs when it ends
   (done, failed or stopped). `say`, `stop`, `permit`, `check` and `done` answer
   once the hub has been told (or could not be: the run's log then has an `error` line, and the
   desk tells it again when its link with the hub is back).
@@ -739,8 +739,8 @@ handed back a file that holds; the run waits for my own look before the Spot goe
   of it came to `needs-look` reads it so when it starts, and tells the hub `needs: "look"`.
 - `GET /api/artifacts` (unit S31): `ArtifactFile[]`, `{ id, name, size, taskId, title, by, agent,
   byHand, at }`: every file handed back as an artifact (`ask` "file", holding) in a Spot I can
-  read, as its sender or as one who worked on it, from the Spots' results and my own latest runs
-  (a file my run handed back that the hub has not yet heard of as a result), newest first by `at`.
+  read, as its sender or as one who worked on it, from each Spot's `result` and my own latest runs
+  (a file my run handed back that the hub has not yet been told of), newest first by `at`.
   Not links, emails, an extension's kinds or a Spot's attachments. `size` is null and `by` the
   Spot's receiver for a file kept before S31; `agent` is the agent's name as shown when an agent
   made it, null by hand. The file itself is `GET /api/files/:id`. An extension reads it with

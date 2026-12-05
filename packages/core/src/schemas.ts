@@ -61,7 +61,10 @@ export const DefinitionOfDone = z.preprocess(
     text: z.string().trim().max(2000),
     proofs: z
       .array(ProofKind)
-      .refine((kinds) => new Set(kinds).size === kinds.length, "Each proof may be asked for once."),
+      .refine(
+        (kinds) => new Set(kinds).size === kinds.length,
+        "Each artifact may be asked for once.",
+      ),
     labels: z.record(z.string(), KindLabel).optional(),
   }),
 );
