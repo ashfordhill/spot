@@ -21,13 +21,15 @@ RUN --mount=type=cache,id=spot-pnpm,target=/pnpm/store \
 RUN pnpm --filter @spot/web build
 
 # What the hub and the desks need to run, for the image's own platform, without dev dependencies.
+# No install scripts: the one there is, esbuild's, only puts a second copy of its binary (11 MB)
+# where its command was; tsx uses esbuild's API, which runs the binary of its platform's package.
 FROM ${NODE_IMAGE} AS runtime-dependencies
 RUN npm install --global pnpm@12.16.1
 WORKDIR /app
 COPY . .
 RUN --mount=type=cache,id=spot-pnpm,target=/pnpm/store \
     pnpm --filter "@spot/hub..." --filter "@spot/desk..." install --prod --frozen-lockfile \
-      --store-dir /pnpm/store
+      --ignore-scripts --store-dir /pnpm/store
 # tools/demo.mjs starts the hub and the desks with `node --import tsx` from the top folder, where a
 # whole install has tsx as the root's own dev dependency; here it is the desk's.
 RUN ln -s ../apps/desk/node_modules/tsx node_modules/tsx
