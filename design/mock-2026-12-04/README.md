@@ -11,3 +11,11 @@ its templates, not runnable here). `@@NAME@@` marks where a shared file is put i
 - `Options.tpl.html`, `optsym.html`, `opt.css`, `optdefs.js`: the icon options. `optsym.html` holds
   every drawing by its id; `opt.css` the turning ring and the inks. The owner's picks are in the
   units' briefs, not here.
+  The board also holds the ways the Dashboard's menu icon can move while something runs (five
+  ways, three paces: `.dash` in `opt.css`), which the owner is choosing between.
+- `Metrics.tpl.html`: a "Prompt metrics" screen, shown to the owner with made-up numbers
+  (`pictures/prompt-metrics.png`, `pictures/prompt-metrics-you-and-bob.png`). It holds two
+  choices that are the owner's to make: people compared one measure at a time as bars, or every
+  measure at once as a table; "sent back" as a list of who to whom, or as a grid. In no brief
+  yet. Its charts use the accent for the people in question and a grey for the rest; the orange
+  is never a chart's colour: it stays the Spot itself.

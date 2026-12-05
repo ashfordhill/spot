@@ -2350,3 +2350,50 @@ session: a builder was working in the tree the whole time.
   stood on it); they have not said it in words.
 - Not asked again, still open: "Send a task" on the Inbox too; emails checked by a copy to Spot;
   web search for builders; "Make it a task" from a GitHub comment.
+
+## 2026-12-04 · Later the same evening: the owner's second and third rounds on the mock
+
+This entry brings the one above up to date; that one's "still to choose" list is no longer right.
+
+**Decided since, and written into the briefs before their units started.**
+- S31 (`docs/plan/units/s31.txt`): every row and card shows its title, chips and a face, with no
+  line of text under the title (section 6: what each line used to say, and what says it now);
+  the face is at a card's right; a lane's count is at the right of its head; "Needs review"
+  says "Your agent is done" at its head, not in its cards; a sender sees a receiver who is
+  reviewing as the Review tile and the chip "<Name> is reviewing their agent" ("their": Spot
+  knows nobody's pronouns; the owner wrote "her" of one person).
+- S32 (`docs/plan/units/s32.txt`): Awaiting with the dot at the top of the hourglass; the two
+  rounder hooks for Sent back and Forwarded; the menu's head is the dot with its sparkle and
+  the word "Spot", in place of the banner, and it is the "Send a task" button. The owner's
+  reason: the orange dot is a Spot, the task itself.
+
+**Shown on the mock, the owner still choosing. In no brief yet.**
+- Failed, with an exclamation mark: seven drawings (Options board; S32 section 3 says what is
+  built until they choose).
+- The Dashboard's menu icon while something runs: the orange moving from box to box; five ways
+  and three paces (Options board). With nothing running the top-left box is orange and still.
+- A "Prompt metrics" screen, in the menu above Artifacts (the Metrics board; made-up numbers):
+  a filter (Everyone, You, You and one teammate; a period), three findings, six totals, people
+  compared (A bars, or B a table), "sent back" (1 a list of who to whom, or 2 a grid), and
+  prompts per Spot over time.
+- The teammate filter on Sent's lanes: A, B or C (Options board).
+
+**What a metrics unit will have to add.** A receipt has the run's prompts, tokens and cost
+(`Usage`, `inputs` in `packages/core/src/schemas.ts`). Nothing records that a receiver changed
+the prompt before running it. A desk knows only the tasks it is part of (`GET /tasks` on the hub
+gives a person their own): counts between two other people need a new route on the hub that
+gives counts and no text, and the owner's word on who may see whose numbers. The sample
+extension Tally (`extensions/tally`) already counts tasks and cost by person.
+
+**The mock.** Sources and pictures in `design/mock-2026-12-04/` (its README says what each is).
+
+**How it was checked.** The boards were expanded with their own logic and looked at in the
+repository's Chromium, both themes; the Dashboard icon's motion by four pictures two seconds
+apart. No `pnpm check` and no e2e by this session: a builder was working in the tree.
+
+**For the next person.**
+- When the owner chooses Failed or the Dashboard icon's motion: into S32 if it has not started
+  (`ls runs/s32.prompt.txt`), else a small unit after it.
+- Asked of the owner, not yet answered: whether "task" becomes "Spot" in every word of the app,
+  or only in the menu's head and on Prompt metrics; who may see whose metrics.
+- The last two bullets of the entry above still stand ("One plain tile"; the four older offers).
