@@ -84,7 +84,7 @@ fix. At least:
   alone, using each thing the handbook lists; where the handbook was wrong or silent, fix the
   handbook (and Spot, if the fault is Spot's). Do not commit the throwaway.
 - S30 (docs/plan/units/s30.txt): every screen scrolled to its end at each size; the Inbox with
-  no quick line and its columns level with the lanes; "Send a task" and the bin on Sent; the
+  no quick line and its columns level with the lanes; "Send a task" at the head of the menu, from every screen; the bin on Sent; the
   new-task box switched between "You" and someone else; a run's side list, pressing a prompt,
   "Jump to the latest"; the receipt's prompts and its one "Tokens" line; a task withdrawn, found
   in the bin and nowhere else.

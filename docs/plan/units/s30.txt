@@ -55,11 +55,20 @@ unfinished work. Do not change, stage or commit either.
 - The two columns move up: their tops sit at the same height as the tops of the lanes on the
   Dashboard and on Sent, at each of the three sizes.
 
---- 3. Sent's bar ---
+--- 3. "Send a task" in the menu, and Sent's bar ---
 
-- "Send a task" moves from the right edge to the left: it follows the page's title, on the
-  title's line. The switch between the board's views stays at the right.
-- Next to it sits the bin (section 7).
+The owner, a little later the same evening: "I think the Send a Task can be done a little more
+clever - let it live above the Inbox menu option on the left and try to use dot symbolism to
+'Create'." This takes the place of "move the send a task to the left" above.
+
+- "Send a task" leaves Sent's bar. It is the first thing in the menu, above Inbox, on every
+  screen: the orange dot, large, with a dark plus inside it (a new dot is a new task), then the
+  words "Send a task". It is a button and not a screen: pressing it opens the new-task box over
+  whatever screen is open, and no menu item changes. Where the menu shows icons alone it is the
+  dot with its plus, with the title and label "Send a task".
+- A little space sets it apart from Inbox, Dashboard and Sent below it.
+- On Sent's bar the bin (section 7) sits at the left, after the page's title. The switch between
+  the board's views stays at the right.
 
 --- 4. The new-task box ---
 
@@ -111,8 +120,8 @@ unfinished work. Do not change, stage or commit either.
 --- 7. The bin ---
 
 - A sent task that is withdrawn goes to the bin. It is in no lane and on no other screen.
-- The bin is a button with a bin icon next to "Send a task", with a small quiet count when it
-  holds anything; its title and label say "The bin: <n> withdrawn tasks". Pressing it opens a
+- The bin is a button with a bin icon on Sent's bar, after the page's title, with a small quiet
+  count when it holds anything; its title and label say "The bin: <n> withdrawn tasks". Pressing it opens a
   pop-up, "Withdrawn": each task's title, who it was sent to and when it was withdrawn, newest
   first; pressing one opens its box to read, as Sent opens a done task. Empty, it says "Nothing
   withdrawn."
@@ -121,7 +130,8 @@ unfinished work. Do not change, stage or commit either.
 
 --- 8. Tests and records ---
 
-- Unit tests: the Inbox with no quick line; the new-task box with the switch at its foot, off
+- Unit tests: "Send a task" in the menu on every screen, opening the box and changing no menu
+  item; the Inbox with no quick line; the new-task box with the switch at its foot, off
   and fixed for "You", and the same height either way; my messages' type; the side list (none
   before the first, each kind of prompt, the order, three lines, pressing one); the jump button
   (when it shows, when it goes, the dot); the receipt with its prompts, without "Follow-ups" and
@@ -131,12 +141,14 @@ unfinished work. Do not change, stage or commit either.
   window's bottom and the last row is whole. The columns' tops against the lanes' tops. Send a
   follow-up in a run and see it join the side list; scroll the conversation up, press the
   prompt, land on it; press "Jump to the latest". Withdraw a task on Sent and find it in the
-  bin, and in no lane. Switch "You" and "Bob" in the new-task box: no field moves.
-- design/mockup.html: the Inbox without the line; Sent's bar; the new-task box; a run with the
+  bin, and in no lane. Press "Send a task" in the menu from the Inbox, from the Dashboard and
+  from a run's screen: the box opens over each, and a task sent to "You" lands in the Inbox. Switch "You" and "Bob" in the new-task box: no field moves.
+- design/mockup.html: the menu with "Send a task" at its head; the Inbox without the line; Sent's
+  bar with the bin; the new-task box; a run with the
   side list and the jump button; the receipt; the bin's pop-up; both themes.
 - Look at it by mouse in both themes at the three sizes. Record under today's date heading in
   .docs/VISUAL_IMPROVEMENTS.md (files .docs/visual/<today>-s30-<name>.png, 1440x900, dark unless
-  said): the Inbox scrolled to its end; Sent with its bar; the new-task box for "You"; a run with
+  said): the Inbox scrolled to its end; Sent with its bar and the menu's "Send a task"; the new-task box for "You"; a run with
   three prompts on the side and the jump button; the receipt; the bin.
 - docs/rules.md ("A task for myself", "Withdrawn", "The receipt"), docs/guide.md and
   docs/plan/design.md say what now exists; design section 12 gets the owner's words above and
