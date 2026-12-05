@@ -57,8 +57,8 @@ export type HubOptions = {
   /** The invite code. Without one, the code kept in `hub.json` is used (made on first start). */
   invite?: string;
   /**
-   * Seed mode (unit S23; `SPOT_SEED=1`, which only the demo sets): a request's `x-spot-at` header
-   * is "now" for what it stamps. Off, the header is ignored.
+   * Seed mode (unit S23; `SPOT_SEED=1`, which the demo sets, and since S35 the e2e tests' hub): a
+   * request's `x-spot-at` header is "now" for what it stamps. Off, the header is ignored.
    */
   seed?: boolean;
 };

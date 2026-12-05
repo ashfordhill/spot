@@ -10,8 +10,9 @@ import { install, open, uninstall } from "./helpers.ts";
  * Artifacts), and leaves fourteen in her In; Ash sends Bob twelve (her Out's Waiting); Tally is
  * installed for its page. On each screen the mouse wheel goes to the end: the part that scrolls ends
  * at the window's bottom edge, and its last row is whole, with the page's usual space after it
- * inside the scroll. In's columns begin as high as the lanes on the Dashboard and Out. Afterwards
- * what was sent is withdrawn and Tally removed: nothing is new on either In again.
+ * inside the scroll (Prompt metrics too, unit S35, and it never moves sideways). In's columns begin
+ * as high as the lanes on the Dashboard and Out. Afterwards what was sent is withdrawn and Tally
+ * removed: nothing is new on either In again.
  */
 
 test.describe.configure({ mode: "serial" });
@@ -191,10 +192,20 @@ for (const theme of THEMES) {
       }
     });
 
-    test(`${at}: Settings, Artifacts, a run and Tally's page scroll to the window's foot`, async () => {
+    test(`${at}: Settings, Prompt metrics, Artifacts, a run and Tally's page scroll to the window's foot`, async () => {
       await look(theme, size);
       await go("Settings");
       await atTheFoot("Settings", "main.main", ".page.settings > *", size.height);
+
+      // Prompt metrics (unit S35): the page scrolls in the page area, as Settings does; nothing of
+      // it is wider than the window.
+      await go("Prompt metrics");
+      await expect(ash.getByRole("region", { name: "You", exact: true })).toBeVisible();
+      await atTheFoot("Prompt metrics", "main.main", ".page.metrics > *", size.height);
+      const wide = await ash
+        .locator("main.main")
+        .evaluate((main) => main.scrollWidth - main.clientWidth);
+      expect(wide, "Prompt metrics moves sideways").toBeLessThanOrEqual(0);
 
       await go("Artifacts");
       await expect(ash.locator(".file-row")).toHaveCount(10);

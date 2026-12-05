@@ -12,7 +12,7 @@ import { ASH, BOB, HUB_PORT } from "./desks.ts";
  * what the specs make. HOME is a temporary folder too, holding projects/feed-service, so the folder
  * picker browses the same folders on every machine and nothing of the person's own is read or
  * written. A third person, Cleo, joins the hub directly (no desk), so a task can be passed on
- * between two desks that neither of them sent.
+ * between two desks that neither of them sent. The hub is in seed mode (unit S35), the desks not.
  */
 
 const root = fileURLToPath(new URL("../../../", import.meta.url));
@@ -96,6 +96,10 @@ async function startAll(
         SPOT_HUB_PORT: String(HUB_PORT),
         SPOT_HUB_HOST: "127.0.0.1",
         SPOT_INVITE: INVITE,
+        // Seed mode (unit S35): a request may give its own time (x-spot-at), so that
+        // metrics.spec.ts can date two moves weeks back and see the period change what is counted.
+        // The desks are not in it; no other spec gives a time.
+        SPOT_SEED: "1",
       },
       /^Invite code: /,
     ),

@@ -5,7 +5,8 @@ import { buildHub, readInvite } from "./app.ts";
 /*
  * Starts the hub. SPOT_HUB_HOME (default ~/.spot-hub), SPOT_HUB_PORT (4500), SPOT_HUB_HOST
  * (127.0.0.1) and SPOT_INVITE (default: made on first start and kept in hub.json). SPOT_SEED=1
- * turns seed mode on (unit S23): only the demo sets it, for its examples' times.
+ * turns seed mode on (unit S23): the demo sets it, for its examples' times, and the e2e tests' hub,
+ * so that a spec can date a move weeks back (unit S35).
  */
 
 const home = process.env.SPOT_HUB_HOME || join(homedir(), ".spot-hub");
