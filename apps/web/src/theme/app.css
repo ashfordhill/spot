@@ -1600,6 +1600,17 @@ a.sq:hover {
 .card.large .way {
   margin-top: 6px;
 }
+/* A narrow lane: the way goes under the title rather than leave it a few letters a line (S29's
+   review: "Transl / ate…" at 1100). */
+.card.large:has(> .way) {
+  flex-wrap: wrap;
+}
+.card.large:has(> .way) .lines {
+  flex-basis: 8em;
+}
+.card.large:has(> .way) .way {
+  margin-left: auto;
+}
 .way .face.tiny {
   width: 22px;
   height: 22px;
@@ -1896,14 +1907,15 @@ a.sq:hover {
   display: flex;
   gap: 8px;
 }
-/* With the two buttons in it, the bar gives its chips a line of their own sooner, so the title
-   keeps its room. */
+/* Under 1280px the bar gives its chips a line of their own, so the title keeps its room: with the
+   two buttons in it, and with the folder, agent, cost, Receipt and the sender (S29's review: at
+   1100 the title kept eight letters). */
 @media (max-width: 1280px) {
-  .runview .bar.looking {
+  .runview .bar {
     flex-wrap: wrap;
     gap: 8px;
   }
-  .bar.looking .run-meta {
+  .runview .bar .run-meta {
     flex: 1 0 100%;
     order: 1;
   }

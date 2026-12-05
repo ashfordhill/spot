@@ -753,3 +753,13 @@ Sent with a passed task: Priya's face and the forward arrow, still in Waiting.
 ![Dark: GitHub, a comment GitHub did not take: its reason, the words kept](visual/2026-12-05-s29-fix-github-away.png)
 
 ![Dark: GitHub, a review thread's row names its file](visual/2026-12-05-s29-fix-thread-file.png)
+
+![Dark: my own Spot's box, Install GitHub at the end of its kinds](visual/2026-12-05-s29-fix-install-own.png)
+
+![Dark: an email handed back, its chip's title holds all its words](visual/2026-12-05-s29-fix-email-chip.png)
+
+![Dark: Settings, a folder given without its whole path](visual/2026-12-05-s29-fix-path-error.png)
+
+![Dark, 1100 wide: Out, a forwarded card's title keeps its room beside the way](visual/2026-12-05-s29-fix-forwarded-1100.png)
+
+![Dark, 1100 wide: a run, its title whole, its chips on a line of their own](visual/2026-12-05-s29-fix-run-head-1100.png)

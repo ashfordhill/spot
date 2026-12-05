@@ -99,6 +99,21 @@ for (const size of SIZES) {
     expect(Math.round((panel?.y ?? 0) + (panel?.height ?? 0))).toBe(size.height);
   });
 
+  test(`${size.width}×${size.height}: a run's title keeps its room; under 1280 its chips have a line of their own`, async () => {
+    await ash.setViewportSize(size);
+    const runs = (await desk(ASH, "GET", "/api/runs")) as { id: string }[];
+    expect(runs.length).toBeGreaterThan(0);
+    await ash.goto(`${ASH}/#/run/${runs[0]?.id}`);
+    const title = await ash.locator(".runview .bar h2").boundingBox();
+    const chips = await ash.locator(".runview .run-meta").boundingBox();
+    expect(title && chips).toBeTruthy();
+    if (!title || !chips) return;
+    // S29's review: at 1100 the folder, agent, cost, Receipt and sender left the title 127px.
+    expect(title.width).toBeGreaterThan(300);
+    if (size.width <= 1280) expect(chips.y).toBeGreaterThan(title.y + title.height - 1);
+    await menuLink(ash, "In").click();
+  });
+
   test(`${size.width}×${size.height}: a lane holds all its cards; a card's title and face stay inside it`, async () => {
     await ash.setViewportSize(size);
     for (const name of ["Dashboard", "Out"]) {
@@ -127,6 +142,16 @@ for (const size of SIZES) {
         }),
       );
       expect(cut, name).toEqual([]);
+      // A card with the way in three faces leaves its title room for whole words (S29's review:
+      // "Transl / ate…" at 1100): narrower, the faces go under it.
+      const squeezed = await ash
+        .locator(".card.large:has(> .way) .title")
+        .evaluateAll((titles) =>
+          titles
+            .filter((title) => title.getBoundingClientRect().width < 100)
+            .map((title) => title.textContent),
+        );
+      expect(squeezed, name).toEqual([]);
     }
     // The long name is on the Dashboard's cards (Bob's runs on Ash's desk): no name beside the
     // face, the whole name its title and label (unit S31), the face inside the card.

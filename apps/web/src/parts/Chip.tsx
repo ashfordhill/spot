@@ -22,7 +22,13 @@ export function Chip({ children, tone, label, title, onPress, pressed, disabled 
   const className = tone ? `chip ${tone}` : "chip";
   if (!onPress) {
     // A chip that only shows: an icon standing alone is named, as a picture is.
-    if (!label) return <span className={className}>{children}</span>;
+    if (!label) {
+      return (
+        <span className={className} title={title}>
+          {children}
+        </span>
+      );
+    }
     return (
       <span className={className} role="img" title={title ?? label} aria-label={label}>
         {children}

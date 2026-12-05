@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { useDesk } from "../store.ts";
 import { GITHUB_KINDS, github, withGithubKinds } from "../test/github.ts";
 import { ash, extensionInfo, resetDesk, SPOT_KINDS } from "../testing.ts";
-import { ArtifactPicker, pickLines } from "./Proofs.tsx";
+import { ArtifactPicker, ProofLink, pickLines } from "./Proofs.tsx";
 
 /*
  * "Requested artifact", in lines (unit S33; the owner: "the core ones should be on their own line
@@ -185,5 +185,29 @@ describe("pickLines", () => {
         ["A", false],
       ],
     ]);
+  });
+});
+
+describe("an artifact handed back, as a Spot's box shows it (S29's review)", () => {
+  beforeEach(() => resetDesk(ash));
+
+  it("a line of text holds all its words in its title, however short the chip is drawn", () => {
+    render(
+      <ProofLink
+        proof={{
+          kind: "email",
+          value: "the vendor's support desk | The nightly import is fixed",
+          ok: true,
+          ask: "text",
+          label: "Email",
+          checked: false,
+        }}
+      />,
+    );
+    const chip = document.querySelector(".proof-email .chip") as HTMLElement;
+    expect(chip.textContent).toBe(
+      "Email · sent to the vendor's support desk | The nightly import is fixed",
+    );
+    expect(chip.getAttribute("title")).toBe(chip.textContent);
   });
 });
