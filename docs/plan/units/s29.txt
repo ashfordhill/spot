@@ -106,11 +106,11 @@ fix. At least:
   it has to move at 420 wide: the wheel, a hidden face pressed, "All", the count's words, the
   lane falling back when its person's last card leaves.
 - S35 (docs/plan/units/s35.txt): Prompt metrics after real work between two desks: does every
-  number in "You" and in the table match what was done, at each period (handled is forwarded,
-  sent back and done together)? Does the dot read as "Spot" in every head, and does each say
-  so in its title? Are the most used words at each desk that person's own and nobody else's,
-  and is anything in them that should not be (a file's name, an address, a word from one
-  pasted text)? Is any prompt's text in what the hub answers? Is the cloud an oval at each
+  number in "You" and in the three boxes match what was done, at each period (handled is
+  forwarded, sent back and done together)? Does the dot read as "Spot" in every head, and does
+  each say so in its title? Are the most used words at each desk that person's own and nobody
+  else's, and is anything in them that should not be (a file's name, an address, a word from
+  one pasted text)? Is any prompt's text in what the hub answers? Is the cloud an oval at each
   size, with no two words touching?
 - S36 (docs/plan/units/s36.txt): withdraw a sent Spot and restore it from the bin on Out, with
   the other desk open: is it back in both places, and can it be run? The same for one that had

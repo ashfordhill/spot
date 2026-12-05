@@ -2650,3 +2650,25 @@ builder was working in the tree.
 **For the next person.** The queue (`runs/queue15.sh`, not committed): S31 (running), S32, S33,
 S34, S36, S28, S35, S29. If the owner picks a form for the bars before S35 starts
 (`ls runs/s35.prompt.txt`), write it into section 5.2 of its brief.
+
+## 2026-12-05 · Prompt metrics: the measures in three boxes; "For each ● ran"
+
+**The owner said**, of the mock as it opens (form B1, the number and then its bar):
+"Metrics board great. just remove "they" from "they ran". and just split the boxes up instead 3
+boxes so it's not one long line, that's harder to read otherwise".
+
+**What was done.** `docs/plan/units/s35.txt` (not started), section 5.2: the measures are three
+boxes side by side, one for each group, each with its head and a row for every person; they go
+one under the other where they do not fit; the middle head is "For each", the dot, "ran"; B1 is
+the form of a cell. S29's line follows. The mock's Metrics board is rebuilt and published; its
+source and pictures in `design/mock-2026-12-04/` are up to date.
+
+**This session's choice:** the three boxes stand side by side while they fit (the owner said
+only "3 boxes"), sharing the width by their number of columns.
+
+**The queue.** S31 was refused by the service from 21:43 on 2026-12-04 and the runner has tried
+again every half hour since; nothing was lost, and it carries on from its session when a try is
+let through. Order unchanged: S31, S32, S33, S34, S36, S28, S35, S29 (`runs/queue15.sh`).
+
+**How it was checked.** The board looked at in the repository's Chromium, both themes. No
+`pnpm check` and no e2e by this session: a builder holds the tree.

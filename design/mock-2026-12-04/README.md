@@ -22,11 +22,11 @@ its templates, not runnable here). `@@NAME@@` marks where a shared file is put i
   S34 the filter: way A). `optsym.html` holds every drawing by its id; `opt.css` the turning
   ring, the inks and the Dashboard icon's motion (`.dash`).
 - `Metrics.tpl.html`: the "Prompt metrics" screen as the owner chose it, with made-up numbers
-  and words: a box "You" (handled, sent, tokens spent), a table of seven measures for each
-  person with no head and no key (the Spot's dot stands for the word in its heads), and "Your
+  and words: a box "You" (handled, sent, tokens spent), three boxes of measures side by side,
+  each with a row for every person (the Spot's dot stands for the word in their heads), and "Your
   most used words" as a cloud in the shape of an oval (the function `oval` in its script lays
   the words out along a spiral from the middle). S35 builds it as the board opens
   (`pictures/prompt-metrics.png`, `pictures/prompt-metrics-light.png`). Its "Mock controls"
   hold six ways to set a number beside its bar (`.b1` to `.b6` in its styles; `.b0` is how it
-  was), which the owner is choosing from: S35 builds B1 unless its brief says otherwise. The
+  was): the owner saw B1 and kept it, and S35 builds B1. The
   earlier goes are in this folder's history.

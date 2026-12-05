@@ -69,6 +69,11 @@ How this brief reads those two: the Spot's dot stands for the word "Spot" in thi
 heads and labels; what a person finished is called "Done", the app's word, and never
 "Completed"; "handled" is forwarded, sent back and done together.
 
+And, having seen that in the mock, as it opens, with the number and then its bar (form B1):
+
+  "Metrics board great. just remove "they" from "they ran". and just split the boxes up instead
+  3 boxes so it's not one long line, that's harder to read otherwise"
+
 Units S30 to S34 came before you: read their handoff entries. Since S33 what is sent is called
 "a Spot" in every word a person reads, never "task"; names in the code and the API keep `task`.
 Everything must be right in both themes, with tokens, at 1440x900, 1100x700 and 420x800. The
@@ -193,30 +198,28 @@ and unit tests, so that it can be tuned without touching the hub or the screen.
 - Each number has a title that says it in words ("You handled 43 Spots in the last 30 days: 34
   done, 6 sent back, 3 forwarded").
 
-5.2 The main part: a table of every measure for each person, in a box with no head.
-- No name over the box, no line of explanation and no key to the colours: the faces and names
-  say who is who.
-- A row for each person on the hub: me first, named "You"; then everyone else in the order of
-  their names. Each row starts with the face and the name.
-- Seven columns in three groups, in this order, each group with a small head over its columns:
-  the dot then "handled": Forwarded, Sent back, Done. "For each", the dot, "they ran":
-  "Prompts/" and the dot, "Tokens/" and the dot. "Sent" then the dot: Came back, Prompt
-  changed.
+5.2 The measures for everyone: three boxes side by side, one for each group.
+- Each box is a small table of its own: its head, the names of its columns, and a row for each
+  person on the hub with their face and name: me first, named "You"; then everyone else in the
+  order of their names. Every box has the names, so that no line runs the width of the page.
+- The three, in this order, with their heads and columns: the dot then "handled": Forwarded,
+  Sent back, Done. "For each", the dot, "ran": "Prompts/" and the dot, "Tokens/" and the dot.
+  "Sent" then the dot: Came back, Prompt changed.
+- A box's head is small and dim (the mock's `.lbl`). There is no other name over the boxes, no
+  line of explanation and no key to the colours: the faces and names say who is who.
 - The dot is the Spot's own: a round 8 px dot in `--spot`, in the line of the words, standing
   for the word "Spot". Every head that holds it has a title and a label in words ("Spots
-  handled", "For each Spot they ran", "Prompts per Spot", "Tokens per Spot", "Of the Spots they
-  sent"); a column's title also says what it counts, in the words of docs/rules.md.
+  handled", "For each Spot ran", "Prompts per Spot", "Tokens per Spot", "Of the Spots sent"); a
+  column's title also says what it counts, in the words of docs/rules.md.
 - A cell is one line: the number, set to the right in a slot 44 px wide, and then its bar,
   thin, as long as the number is of the largest in its column. The number and the bar have one
   colour: the accent in my row, the grey in everyone else's (section 6). A number of nought has
   no bar; a mean or median with nothing under it reads "-" and has no bar. Every cell has a
-  title: who, which measure, the number.
-- That is the mock's form B1, "The number, then the bar". The mock holds six such forms (B1 to
-  B6, its `.b1` to `.b6` styles) for the owner to choose from; they had not chosen when this
-  was written. If they have, this brief says so here; if not, build B1. Keep a cell one small
-  component, so that another form is a change of that component and its styles alone.
-- Where the window is too narrow for seven columns, the table moves sideways inside its box
-  with a scrollbar, and the faces and names stay in place at its left.
+  title: who, which measure, the number. This is the mock's form B1, the one the owner saw and
+  kept; its other forms (B2 to B6, and B0) are not built. Keep a cell one small component.
+- The boxes share the page's width by their number of columns (three, two, two) and are as
+  tall as each other. Where they do not fit side by side they go one under the other, each the
+  full width; a box never moves sideways and has no scrollbar.
 
 5.3 "Your most used words": a cloud in the shape of an oval, in a box across the page.
 - Its head is those four words and nothing else: no line beside them, no faces. The words are
@@ -253,7 +256,7 @@ and unit tests, so that it can be tuned without touching the hub or the screen.
 yet." and shows no part.
 
 5.5 At 420 wide the parts stack in this order; the three numbers of "You" go one under the
-other; the table moves sideways as said.
+other; the three boxes go one under the other.
 
 --- 6. Colours and how the marks are drawn ---
 
@@ -264,21 +267,22 @@ other; the table moves sideways as said.
   surface and still clearly apart from the accent; use these values as they are.
 - The orange is the colour of no bar, number or word here. It is the Spot itself, and on this
   screen that is the dot in the heads and labels.
-- The table's numbers have their bar's colour (the owner asked). Every other number, name and
+- The numbers in the three boxes have their bar's colour (the owner asked). Every other number, name and
   head is in the text tokens. The cloud's words are its marks (5.3).
 - Bars are thin, 4 px, rounded at the far end, square at the base, and start at zero.
 - Numbers line up (tabular figures). Tokens read in thousands with a K and no decimals ("64K"),
   from a million with an M and one decimal ("2.5M"), under a thousand as they are; prompts per
   Spot with one decimal.
 - Plain CSS, and SVG for the cloud. No chart library and no new dependency.
-- Not built, by the owner's word: a filter by person; a head, a line or a key on the table; the
+- Not built, by the owner's word: a filter by person; one table across the page; a name, a
+  line or a key over the measures; the
   word "Completed"; "Done first try"; shares in per cent; other people's words; and the boxes
   "Tokens", "Asking for an artifact", "Length of the first prompt", the six totals, "Sent back"
   as a list of who to whom, and the line of prompts per Spot over time.
 - This brief's own choices, where the owner said only what they wanted: the rule for the words
-  (section 4); the oval's function and its numbers (5.3); the order of the table's rows; the
-  dot in "For each ... they ran" and in the labels of "You"; the name "Prompt changed" kept
-  (the owner once called it "prompt additions"); the two values of the grey.
+  (section 4); the oval's function and its numbers (5.3); the order of the rows; the dot in
+  the labels of "You"; the name "Prompt changed" kept (the owner once called it "prompt
+  additions"); the two values of the grey; the boxes side by side while they fit.
 
 --- 7. The demo ---
 
@@ -304,14 +308,14 @@ other; the table moves sideways as said.
   words; that the asker gets their own words and nobody else's; the answer holding no prompt
   or other text.
 - Unit tests, in the web app: "You" holding my three numbers and nobody else's, the first of
-  them the sum; the table without a head or a key, its rows in order, its three groups and
-  seven columns in order, the dot with its words in every head that holds it, a cell's number
-  and bar in one colour, a bar's length, "-" and nought; the word "Completed" nowhere; the
-  cloud's sizes and colours, its head alone, "Not enough prompts yet."; the formats of the
-  numbers; the empty period.
+  them the sum; the three boxes in order, each with its head, its columns and every person's
+  row, me first; the dot with its words in every head that holds it ("For each Spot ran"); a
+  cell's number and bar in one colour, a bar's length, "-" and nought; the word "Completed"
+  nowhere; the cloud's sizes and colours, its head alone, "Not enough prompts yet."; the
+  formats of the numbers; the empty period.
 - Mouse tests: with two desks, Bob sends Ash Spots; Ash runs one with one prompt, one with
   three, sends one back; the screen, opened from the menu, shows those numbers in "You" and in
-  the table, and the period changes them; Ash's cloud holds words from Ash's prompts and Bob's
+  the three boxes, and the period changes them; Ash's cloud holds words from Ash's prompts and Bob's
   desk shows Bob's.
 - The sample extension Tally stays as it is.
 - design/mockup.html: the screen, both themes. docs/extensions.md: the route and its answer.

@@ -105,20 +105,21 @@
 <span title="{{n.title}}" style="flex: 1 1 150px; display: flex; flex-direction: column; gap: 3px; padding-left: 30px; border-left: 1px solid var(--line-dim)"><span class="num" style="font: 600 30px/1.1 var(--title); letter-spacing: -0.02em">{{n.value}}</span><span style="display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; color: var(--text-dim)"><sc-if value="{{ n.dot }}" hint-placeholder-val="{{ true }}"><i class="dot" aria-hidden="true"></i></sc-if>{{n.label}}</span></span>
 </sc-for>
 </section>
-<section class="box" aria-label="Everyone, measure by measure" style="display: flex; flex-direction: column; padding: 14px 0 10px">
-<div style="overflow-x: auto">
-<div class="{{table.cls}}" style="display: grid; grid-template-columns: 132px repeat(7, minmax(104px, 1fr)); min-width: 880px; padding: 0 12px">
+<div style="display: flex; flex-wrap: wrap; align-items: stretch; gap: 14px">
+<sc-for list="{{ boxes }}" as="x" hint-placeholder-count="3">
+<section class="box" aria-label="{{x.say}}" style="flex: {{x.grow}} 1 {{x.basis}}; display: flex; flex-direction: column; padding: 12px 10px 8px">
+<span class="lbl" title="{{x.say}}" style="display: flex; align-items: center; gap: 5px; padding: 2px 8px 8px"><sc-if value="{{ x.hasPre }}" hint-placeholder-val="{{ false }}"><span>{{x.pre}}</span></sc-if><i class="dot" aria-hidden="true"></i><sc-if value="{{ x.hasPost }}" hint-placeholder-val="{{ true }}"><span>{{x.post}}</span></sc-if></span>
+<div class="{{x.cls}}" style="display: grid; grid-template-columns: 100px repeat({{x.n}}, minmax(0, 1fr))">
 <span></span>
-<sc-for list="{{ table.groups }}" as="g" hint-placeholder-count="3"><span class="lbl" title="{{g.say}}" aria-label="{{g.say}}" style="grid-column: span {{g.span}}; display: flex; align-items: center; gap: 5px; margin: 0 10px 0 8px; padding: 4px 0 6px; border-bottom: 1px solid var(--line-dim)"><span>{{g.pre}}</span><i class="dot" aria-hidden="true"></i><span>{{g.post}}</span></span></sc-for>
-<span></span>
-<sc-for list="{{ table.cols }}" as="h" hint-placeholder-count="7"><span title="{{h.note}}" aria-label="{{h.say}}" style="padding: 8px 8px 6px; font: 600 12px/15px var(--body); color: var(--text-dim)">{{h.name}}<sc-if value="{{ h.dot }}" hint-placeholder-val="{{ false }}"><i class="dot" aria-hidden="true"></i></sc-if></span></sc-for>
-<sc-for list="{{ table.rows }}" as="r" hint-placeholder-count="4">
+<sc-for list="{{ x.cols }}" as="h" hint-placeholder-count="3"><span title="{{h.note}}" aria-label="{{h.say}}" style="padding: 4px 8px 6px; font: 600 12px/15px var(--body); color: var(--text-dim)">{{h.name}}<sc-if value="{{ h.dot }}" hint-placeholder-val="{{ false }}"><i class="dot" aria-hidden="true"></i></sc-if></span></sc-for>
+<sc-for list="{{ x.rows }}" as="r" hint-placeholder-count="4">
 <span class="who" style="padding: 9px 8px; {{r.edge}}"><svg class="face" viewBox="0 0 40 40" aria-hidden="true" style="background: {{r.bg}}; width: 24px; height: 24px"><use href="{{r.face}}"></use></svg>{{r.name}}</span>
-<sc-for list="{{ r.cells }}" as="c" hint-placeholder-count="7"><span title="{{c.title}}" class="{{c.cls}}" style="{{r.edge}}"><span class="num v"><b>{{c.val}}</b></span><svg class="curl" viewBox="0 0 22 20" aria-hidden="true"><path d="M0 17.5 C 10 17.5 11 10 22 10" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"></path></svg><span class="t"><i style="width: {{c.w}}"></i></span></span></sc-for>
+<sc-for list="{{ r.cells }}" as="c" hint-placeholder-count="3"><span title="{{c.title}}" class="{{c.cls}}" style="{{r.edge}}"><span class="num v"><b>{{c.val}}</b></span><svg class="curl" viewBox="0 0 22 20" aria-hidden="true"><path d="M0 17.5 C 10 17.5 11 10 22 10" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"></path></svg><span class="t"><i style="width: {{c.w}}"></i></span></span></sc-for>
 </sc-for>
 </div>
-</div>
 </section>
+</sc-for>
+</div>
 <section class="box" aria-label="Your most used words" style="display: flex; flex-direction: column; padding-bottom: 18px">
 <div class="hd"><h2>Your most used words</h2></div>
 <svg viewBox="{{words.box}}" role="img" aria-label="{{words.alt}}" style="display: block; width: {{words.width}}; max-width: calc(100% - 32px); height: auto; margin: 0 auto">
@@ -271,27 +272,31 @@ class Component extends DCLogic {
     const order = [people[0]].concat(others);
     const max = {};
     cols.forEach((col) => { max[col.key] = Math.max.apply(null, order.map((one) => stats[one.id][col.key])); });
-    const table = {
-      cls: 'b' + s.form,
-      groups: [
-        { pre: '', post: 'handled', say: 'Spots handled: forwarded, sent back or done', span: 3 },
-        { pre: 'For each', post: 'they ran', say: 'For each Spot they ran', span: 2 },
-        { pre: 'Sent', post: '', say: 'Of the Spots they sent', span: 2 }
-      ],
-      cols: cols.map((col) => ({ name: col.name, dot: !!col.dot, say: col.say, note: col.say + ': ' + col.note })),
-      rows: order.map((one, at) => ({
-        name: one.name, face: one.face, bg: one.bg,
-        edge: at === 0 ? 'border-top: 1px solid transparent' : 'border-top: 1px solid var(--line-dim)',
-        cells: cols.map((col) => {
-          const v = stats[one.id][col.key];
-          return {
-            val: this.fmt(col.kind, v), title: one.name + ' · ' + col.say + ': ' + this.fmt(col.kind, v),
-            cls: 'cell' + (one.id === 'you' ? ' me' : '') + (v === 0 ? ' z' : ''),
-            w: (max[col.key] ? Math.round((v / max[col.key]) * 100) : 0) + '%'
-          };
-        })
-      }))
-    };
+    const groups = [
+      { pre: '', post: 'handled', say: 'Spots handled: forwarded, sent back or done', keys: ['fwd', 'sentback', 'done'] },
+      { pre: 'For each', post: 'ran', say: 'For each Spot ran', keys: ['prompts', 'tokens'] },
+      { pre: 'Sent', post: '', say: 'Of the Spots sent', keys: ['back', 'changed'] }
+    ];
+    const boxes = groups.map((g) => {
+      const mine = cols.filter((col) => g.keys.indexOf(col.key) >= 0);
+      return {
+        pre: g.pre, post: g.post, hasPre: g.pre !== '', hasPost: g.post !== '', say: g.say,
+        n: mine.length, grow: mine.length, basis: (124 + mine.length * 104) + 'px', cls: 'b' + s.form,
+        cols: mine.map((col) => ({ name: col.name, dot: !!col.dot, say: col.say, note: col.say + ': ' + col.note })),
+        rows: order.map((one, at) => ({
+          name: one.name, face: one.face, bg: one.bg,
+          edge: at === 0 ? 'border-top: 1px solid transparent' : 'border-top: 1px solid var(--line-dim)',
+          cells: mine.map((col) => {
+            const v = stats[one.id][col.key];
+            return {
+              val: this.fmt(col.kind, v), title: one.name + ' · ' + col.say + ': ' + this.fmt(col.kind, v),
+              cls: 'cell' + (one.id === 'you' ? ' me' : '') + (v === 0 ? ' z' : ''),
+              w: (max[col.key] ? Math.round((v / max[col.key]) * 100) : 0) + '%'
+            };
+          })
+        }))
+      };
+    });
 
     const many = { 7: 0.3, 30: 1, all: 3.2 }[s.period];
     const list = this.phrases().you.map(([text, n]) => ({ text: text, n: Math.round(n * many) })).filter((w) => w.n >= 2);
@@ -310,7 +315,7 @@ class Component extends DCLogic {
       alt: 'Your most used words, the most used largest and in the middle: ' + list.slice(0, 8).map((w) => w.text).join(', ') + ' and more'
     };
 
-    const status = 'Every number and word here is made up, to show the screen. New, as you asked: “handled” is your main number and the table’s first group (Forwarded, Sent back, Done; the word “Completed” is gone); the Spot’s dot stands for the word in “Prompts/”, “Tokens/”, “Sent” and the labels; no “Done first try”; Came back and Prompt changed are counts. Yours to choose: how a number and its bar sit together, B1 to B6 (B0 is how it was). In B1 to B4 the number has the bar’s colour; B2 and B3 join the two. Shown now: B' + s.form + '.';
+    const status = 'Every number and word here is made up, to show the screen. New, as you asked: the measures are in three boxes, one for each group, each with its own names, so no line runs the width of the page; and the middle one reads “For each”, the dot, “ran”. B1 is what is built (the number, then its bar, in one colour); B2 to B6 and B0 stay here to compare. Shown now: B' + s.form + '.';
 
     return {
       theme: theme,
@@ -319,7 +324,7 @@ class Component extends DCLogic {
       setDark: () => this.setState({ theme: 'dark' }),
       setLight: () => this.setState({ theme: 'light' }),
       reset: () => this.setState({ theme: null, period: '30', form: '1' }),
-      forms: forms, periods: periods, status: status, nums: nums, table: table, words: words
+      forms: forms, periods: periods, status: status, nums: nums, boxes: boxes, words: words
     };
   }
 }
