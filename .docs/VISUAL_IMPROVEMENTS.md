@@ -661,3 +661,5 @@ Sent with a passed task: Priya's face and the forward arrow, still in Waiting.
 ![Dark: the receipt](visual/2026-12-04-s30-receipt.png)
 
 ![Dark: the bin](visual/2026-12-04-s30-bin.png)
+
+![](visual/2026-12-04-owner-metrics-bars.png)
