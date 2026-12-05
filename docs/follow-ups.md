@@ -989,9 +989,10 @@ people or more (the row then still moves at 420 wide).
 ## 131. "Done" on a GitHub comment is not a bin: a question for the owner (unit S36)
 
 The rule since S36 is that whatever a person can put in a bin, they can restore from it. The GitHub
-extension's "Done" on a pull request comment (unit S28, not built yet) marks a comment as dealt
-with; it is not a bin, and S36 did not touch it. Should a comment marked "Done" be put back the
-same way, with one press, or is marking it Done different from putting it away?
+extension's "Done" on a pull request comment (unit S28, whose brief is written and which is not
+built yet) puts the comment away on that page; it is not a bin, and S36 did not touch it. Should
+what is put away there have a way back too, with one press, or is marking a comment Done different
+from putting it away?
 
 ## 132. A restored Spot is "Received" when it came back (unit S36)
 
@@ -1013,4 +1014,14 @@ Restore goes back by the events: the last one that is not `withdrawn` or `restor
 up what Bob's runs of Ash's Spots cost, so the bins' spec is named to run after it (the specs run
 in the order of their names). It runs after `teammates.spec.ts` too, which leaves six Spots in
 Out's bin: it counts from what the bin holds when it starts.
+
+## 135. A hub that answers late may still make the move (unit S36, seen by mouse)
+
+Looking at Restore by mouse, the demo's hub was paused while Restore was pressed: after 15 s the
+bin's box said "The hub at http://127.0.0.1:4530 did not answer in time." and nothing moved. When
+the hub went on, it made the restore it had been sent, and the desk, told by the hub's event, moved
+the Spot out of the bin. The screens then agree with the hub, but the slip had said nothing moved.
+Every move to the hub works this way (withdraw, send back, pass on, run), not only Restore; a hub
+that cannot be reached at all makes no move. The owner may want the slip to say the move may still
+happen, or the desk to ask the hub afterwards.
 

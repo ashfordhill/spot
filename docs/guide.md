@@ -230,10 +230,10 @@ of each row of the bin is Restore, the circle arrow alone; resting the pointer o
 Spot goes: "Restore: sends it to Bob again", or "Restore: back to your In, to change and send
 again" for one Bob had sent back to you. Press it and nothing is asked: the row leaves, the box
 stays open and the count goes down. The Spot is where it was before you withdrew it, waiting in
-Out's Waiting and in Bob's In again (his count goes up, with no reload), or in your In under "Sent
-back to you"; nothing else about it changed. You can withdraw it and restore it again. The box of
-a Spot opened from the bin has the same Restore at its foot. When the hub cannot be reached, the
-box says so and nothing moves. A bin is never emptied.
+Out's Waiting and in Bob's In again (the count beside In goes up, with no reload), or in your In
+under "Sent back to you"; nothing else about it changed. You can withdraw it and restore it again.
+The box of a Spot opened from the bin has the same Restore at its foot. When the hub cannot be
+reached, the box says so and nothing moves. A bin is never emptied.
 
 **A Spot for yourself.** Press "Send a Spot" in the menu and choose "You", first among the faces;
 for yourself The Definition of Done may be left empty, and "Review before done" stays off and dim

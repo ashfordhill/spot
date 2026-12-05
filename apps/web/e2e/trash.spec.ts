@@ -15,8 +15,8 @@ import {
 /*
  * The bins give back (unit S36), by mouse, in two browsers at once. Ash sends Bob a Spot, withdraws
  * it and restores it from Out's bin with one press: the row leaves, the box stays open, the count
- * goes down; it waits in Ash's "Waiting" and in Bob's New again, his count up and beating, with no
- * reload, and Bob runs it. Ash removes a Spot of her own and restores it from In's bin, once from
+ * goes down; it waits in Ash's "Waiting" and in Bob's New again, the count up and beating, with no
+ * reload, and Bob runs it. Ash removes a Spot of their own and restores it from In's bin, once from
  * its row and once from the box of the Spot opened from its row; it ends in the bin, so both In's
  * are as they were, and the Spot Bob ran is done. Bob's run costs what a run costs, so this runs
  * after settings.spec.ts, whose Tally adds up what Bob's runs of Ash's Spots cost (the specs run in
@@ -90,7 +90,7 @@ test("a Spot withdrawn on Out is restored from its bin with one press: Bob has i
   await box.getByRole("button", { name: "Close" }).click();
   await expect(box).toBeHidden();
 
-  // Ash's Out has it in "Waiting"; Bob's In has it in New again, his count up and beating.
+  // Ash's Out has it in "Waiting"; Bob's In has it in New again, the count up and beating.
   await expect(
     region(ash, "Waiting").getByRole("button", { name: new RegExp(title) }),
   ).toBeVisible();

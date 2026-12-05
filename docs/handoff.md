@@ -3003,3 +3003,84 @@ and moves. The wheel listener is native and not passive (React's `onWheel` canno
 page). The button class is `.teammate`: the new-Spot box's picker already owns `.pick` (76px
 wide). The light theme's `.press:enabled:hover` changes the border, so the ring's rules include
 `:hover`. Specs that count the people on the e2e hub must sort before `teammates.spec.ts`.
+
+## 2026-12-05 · S36: whatever is in a bin can be put back
+
+**What changed.**
+- **A new move, restore** (`packages/core/src/machine.ts`): the sender's, from `withdrawn` only.
+  `restoresTo(task)` reads the last event that is not `withdrawn` or `restored`: `rejected` puts
+  it back as sent back to me, anything else as `waiting` with whoever had it. Nothing else of it
+  changes (title, prompt, Definition of Done, files, review, `to`, `via`); `needs` is cleared; a
+  new event kind, `restored` (`schemas.ts`). It can be withdrawn and restored again.
+  `receivedAt` (`todo.ts`) counts `restored`; `lastReturn` (`receipt.ts`) looks past a trailing
+  withdrawn/restored pair, so a "wants changes" survives the bin.
+- **Routes.** The hub's `POST /tasks/:id/restore` beside withdraw's (both people get the `task`
+  event); the desk's `POST /api/tasks/:id/restore` (`HubClient.restore`, then `took`). The
+  receiver's desk needed nothing new: the hub's event puts the Spot back in its mirror and its
+  signals, so it is in their New again with no reload. `docs/extensions.md` has the route.
+- **Places** (`places.ts`): `removedOf(tasks, me)`, `binOf`'s fellow for my own removed Spots
+  (`placesOf` puts them at "inbox/The bin"); `restoreWords(task, name)` gives Restore's words.
+- **The bins** (`apps/web/src/sent/Bin.tsx`, one component, `kind` "withdrawn" or "removed"):
+  each row is two buttons side by side, the row's press (opens the Spot) and Restore at its right
+  end, a small quiet square with the new `restore` icon (the mock's `i-restore`;
+  `design/icons/restore.svg`, copied to the app). One press restores, asks nothing; the row
+  leaves, the box stays open, the count goes down; a hub that cannot be reached shows on the
+  box's slip and nothing moves. The look box of a withdrawn Spot (`TaskBox.tsx`) has the same
+  Restore at its right and closes when it is done.
+- **In's bin** (`apps/web/src/inbox/Inbox.tsx`): after the title and the count, "The bin: 1
+  removed Spot"; the box "Removed", title and when, newest first, no face; "Nothing removed.".
+  Remove's title is "Remove: moves it to the bin"; it still asks "Remove this Spot?".
+- **The demo** (`tools/examples.mjs`): Ash's own "Tidy my notes on the cache rollout", removed,
+  so In's bin has one; `examples.test.ts` places it and checks both bins.
+- **Design and docs.** The mock: `restore` symbol, screen 57 with Restore on each row (one sent
+  back to me), new screen 66 for In's bin; both themes. AGENTS.md: **Bins give back.**
+  `docs/rules.md` (In's bar, the table's note, Withdrawn, A Spot for myself, a section "Bins give
+  back", Not decided), `docs/plan/design.md` (sections 4, 5, 6, 8 and a section 12 entry with
+  the owner's words), `docs/guide.md` (Restore, In's bin, the curl line), `docs/follow-ups.md`
+  (105 brought up to date; 131 to 135 new).
+
+**Commits.** c0bbc80 (core, hub, desk, the demo), 9cc1611 (the web app), 556b588 (the mouse test),
+90f9044 (the mock and the docs), and this one (wording fixes after the look by mouse in design.md,
+the guide and the spec's comment; follow-ups 131 and 135; the visual record and this entry).
+
+**How it was checked.** `pnpm check` (lint, types, 1259 unit tests; new: the restore describe in
+`machine.test.ts` (who and from what, back to waiting and to sent back, nothing else changed,
+twice, my own, the schema), `places.test.ts` (`removedOf`, places after a restore,
+`restoreWords`), `todo.test.ts`, `receipt.test.ts` (`lastReturn`), the hub's restore describe
+and an SSE test (the receiver is told of the withdraw and the restore and given the Spot again),
+the desk's restore describe (two desks: Bob's stream gets the Spot back and his In counts it;
+sent back goes to Ash's In; my own; 403s; the hub closed is a 502 and nothing moves), the web's
+`bin.test.tsx` (both bins, the two buttons and their titles, a press, the count, "Sent back to
+you", the hub away, the opened box's Restore, "Nothing removed.") and the updated `Sent.test.tsx`
+and `mine.test.tsx`). `pnpm test:e2e` (63 passed; new `trash.spec.ts`: Ash sends Bob a Spot,
+withdraws it, restores it from Out's bin with one press, the row leaving and the box staying; it
+is in Ash's Waiting and Bob's New with the count up and beating, no reload, and Bob runs it to
+done; Ash removes a Spot of their own and restores it from In's bin, from the row and from the
+opened box, and removes it again). `pnpm --filter @spot/web build`. By mouse in my demo (`pnpm
+demo --fake --ports 4530,4531,4532 --home /tmp/spot-s36`): withdrew two waiting Spots and the one
+Bob had sent back; both bins open in both themes at 1440x900, 1100x700 and 420x800; Restore
+pressed in Out's bin (Bob's In went from 3 to 4 and beat), for the sent-back one (back under
+"Sent back to you"), from In's bin ("Nothing removed.", back under "Sent to you"); the opened
+box's Restore; my hub paused while Restore was pressed (the slip "… did not answer in time." and
+the row stayed). The mock's screens 57 and 66 in Chromium in both themes. Pictures in
+`.docs/VISUAL_IMPROVEMENTS.md` under 2026-12-05.
+
+**What I decided** (the brief left these open):
+- Where a restore goes is read from the events, past any earlier withdrawn/restored pairs, so a
+  Spot can go round the bin any number of times (follow-up 133).
+- A restored Spot is "Received" when it came back, and sorts in New by that (follow-up 132).
+- For my own Spot, Restore says "Restore: back to your In"; a receiver the desk does not know is
+  "them".
+- The row's Restore is the small square the box's Close is; the opened box's Restore is a round
+  quiet button, the icon alone, its title the same words.
+- In's bin rows show no face (they are all mine); Out's keep who it was sent to.
+- The e2e spec is `trash.spec.ts`, so it runs after `settings.spec.ts`, whose Tally adds up what
+  Bob's runs of Ash's Spots cost (follow-up 134).
+
+**No new dependency.**
+
+**For the next person.** A new bin needs a place in `places.ts` (as `binOf` and `removedOf`),
+`BinBox` with a new `kind` and its words, and a move that puts its things back. A hub that answers
+after the desk's 15 s may still make the move after the slip said it did not (follow-up 135; true
+of every move). "Done" on a GitHub comment (S28) is the owner's question (follow-up 131).
+

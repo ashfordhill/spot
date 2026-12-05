@@ -929,7 +929,7 @@ Pressing the shade or Escape closes the dialog. One component serves five uses:
 | compose | "Send a task" at the head of the menu (S30; on Sent's bar before) | the heading "Send a task" at the top left; all can be edited; a row of faces to choose who it is for, "You" first (S19) | indigo ▶ (send); it is dull and does nothing until there is a receiver, a title and a Definition of Done (not needed when the receiver is me, S19: its caption then says "optional for yourself") |
 | revise | a row of In's Sent back to you (S31; the Inbox's Sent back, S26; a rejected card on Sent before) | all can be edited; the reason it came back is shown at the top on a red-edged slip | bin (withdraw, "Withdraw: moves it to the bin", S30) on the left, indigo ▶ (send again) |
 | review (S22, the mock's screen 50) | a row of In's To review (S31; the Inbox's Review, S26) | read-only, as look: The Definition of Done, the prompt (and the prompt as run when it differs), the summary with the Receipt button beside its heading and under it every artifact, its chip (which opens it) and the link or the file's name | red-tinted ✕ "Send back" on the left, indigo check "Sign off" (the main button) on the right; Send back swaps in a slot "What should change?" and turns the check into a red spot-back "Send it back", dull until there are words; ✕, now "Keep it", puts the slot away |
-| look | any card on Out; a file's task on Artifacts when I have no run or record of it (S31) | read-only; shows `runPrompt` when it differs from the prompt; once the run has ended the summary (done: the agent's, with its artifacts' chips; failed: the reason it failed; else "No summary" in the dim colour) with the Receipt button beside its heading (S17) | none (withdraw while it is `waiting`: the bin, "Withdraw: moves it to the bin", S30; S36: while it is `withdrawn`, opened from a bin, Restore at the right, its words beside it as its title says them) |
+| look | any card on Out; a file's task on Artifacts when I have no run or record of it (S31) | read-only; shows `runPrompt` when it differs from the prompt; once the run has ended the summary (done: the agent's, with its artifacts' chips; failed: the reason it failed; else "No summary" in the dim colour) with the Receipt button beside its heading (S17) | none (withdraw while it is `waiting`: the bin, "Withdraw: moves it to the bin", S30; S36: while it is `withdrawn`, opened from a bin, Restore at the right, a round quiet button with the icon alone, its `title` and `aria-label` the row's words) |
 
 - Attachments: rounded squares with the file name under each. Pressing one opens it in a new tab. In
   compose and revise a dashed tile with a `+` adds files (a file picker; dropping files on the
@@ -1299,9 +1299,9 @@ nothing (it can be put in the bin again): `POST /api/tasks/:id/restore`; the row
 the box stays open, the bin's count goes down. The task is where it was: in Out's Waiting (or
 Forwarded) and in its receiver's New, whose count goes up and beats, with no reload on their desk;
 in my In's "Sent back to you"; a task of my own in New, "Sent to you". When the hub cannot be
-reached, the box says so on its slip (the desk's words, "The hub at <url> cannot be reached."), as
-the app's other moves do, and nothing moves. The task's box opened from a row has the same Restore,
-a round quiet button at the right with its words beside it; restored, the box closes.
+reached, the box says so on its slip (the desk's words, "The hub at <url> cannot be reached.", or
+"… did not answer in time."), as the app's other moves do, and nothing moves. The task's box opened from a row has the same Restore,
+a round quiet button at the right, the icon alone with the same words; restored, the box closes.
 
 **In's bin** (S36, the mock's screen 66; `removedOf` in `places.ts`). The same button as Out's, on
 In's bar after the title and the count; its `title` "The bin: 2 removed Spots". It holds the tasks
