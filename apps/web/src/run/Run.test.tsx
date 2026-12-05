@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useDesk } from "../store.ts";
 import { GITHUB_LABELS, github, withGithubKinds } from "../test/github.ts";
-import { ash, bob, fakeDesk, receipt, resetDesk, result, run, task } from "../testing.ts";
+import { ash, bob, fakeDesk, lady, receipt, resetDesk, result, run, task } from "../testing.ts";
 import { MARK_MS, RunScreen } from "./Run.tsx";
 
 const line = (seq: number, kind: LogLine["kind"], text: string): LogLine => ({
@@ -417,6 +417,22 @@ describe("Under review, and what the task asks for (unit S31)", () => {
     [...document.querySelectorAll(".side .slot")].find(
       (slot) => slot.querySelector(".cap")?.textContent === "The Definition of Done",
     ) as HTMLElement;
+
+  it("a Spot that was passed on has the way it came at the head, in faces, in place of the sender's face and name (unit S40)", () => {
+    show({ state: "running" });
+    act(() => useDesk.setState({ tasks: { "t-run": { ...theTask(), via: [lady.id] } } }));
+    expect(document.querySelector(".bar .sender")).toBeNull();
+    const way = document.querySelector(".bar .run-meta > .way") as HTMLElement;
+    expect(way.className).toBe("way large");
+    expect(way.getAttribute("aria-label")).toBe(
+      "Bob sent it to Lady Allady. Lady Allady passed it to you.",
+    );
+    expect([...way.querySelectorAll(".face")].map((face) => face.className)).toEqual([
+      "face mini",
+      "face mini",
+      "face mini",
+    ]);
+  });
 
   it("done work waiting for its sender's sign-off says Under review by them at the head", () => {
     show({ state: "done", summary: "Fixed." });

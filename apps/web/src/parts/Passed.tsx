@@ -1,13 +1,15 @@
-import { called, type Person, type Task } from "@spot/core";
+import { type Person, type Task, taskWay, type Way } from "@spot/core";
 import { useMemo } from "react";
 import { SpotForward } from "../icons/index.tsx";
 import { useDesk } from "../store.ts";
-import { Face, you } from "./Face.tsx";
+import { you } from "./Face.tsx";
+import type { ShownWay } from "./Lanes.tsx";
 
 /*
  * Passing a task on (unit S13): who may get it, and who it went through. The receiver of a waiting
  * task may hand it to anyone on the hub but themselves and its sender; `via` lists those who passed
- * it on, oldest first.
+ * it on, oldest first. Since unit S40 the way it went is drawn in faces and two marks, no words
+ * (`WayFaces` in Lanes.tsx; `useWay` here), wherever the app says a Spot was passed on.
  */
 
 const nobody: Person[] = [];
@@ -28,62 +30,39 @@ export function usePeople(): Person[] {
   return useMemo(() => people.map((person) => you(person, me) ?? person), [people, me]);
 }
 
-/** "Passed on by Priya, Bob": the names of those in `via`, in order; me as "you". */
-export function passedBy(via: string[], people: Person[], me?: string | null): string {
-  const name = (id: string) =>
-    called(
-      people.find((person) => person.id === id),
-      me,
-      true,
-    ) || "someone";
-  return `Passed on by ${via.map(name).join(", ")}`;
+/**
+ * The way a Spot was passed on, as a screen draws it (unit S40): its faces, me as "You" with my
+ * face, and the whole way in words ("Mo sent it to Priya. Priya passed it to you."). Null for a
+ * Spot nobody passed on. `given` makes the way of something else than a task (a record of mine:
+ * `recordWay` in @spot/core); left out, the task's own way is drawn (`taskWay`).
+ */
+export function useWay(
+  task: Pick<Task, "from" | "to" | "via"> | null,
+  given?: (me: string, name: (id: string) => string) => Way | null,
+): ShownWay | null {
+  const people = usePeople();
+  const me = useDesk((desk) => desk.state?.me?.id) ?? "";
+  if (!task && !given) return null;
+  const name = (id: string) => people.find((person) => person.id === id)?.name ?? "";
+  const way = given ? given(me, name) : task ? taskWay(task, me, name) : null;
+  if (!way) return null;
+  return {
+    people: way.faces.map((id) => people.find((person) => person.id === id) ?? null),
+    words: way.words,
+  };
 }
 
 /**
- * The small forward arrow on a card (the spot-forward icon, unit S21), saying who passed the task
- * on; nothing when nobody did.
+ * The small forward arrow (the spot-forward icon, unit S21) where a card has room for one mark
+ * only: its title and label are the whole way in words (unit S40); nothing when nobody passed the
+ * Spot on.
  */
-export function Passed({ via }: { via: string[] }) {
-  const people = usePeople();
-  const me = useDesk((desk) => desk.state?.me?.id);
-  if (via.length === 0) return null;
-  const words = passedBy(via, people, me);
+export function Passed({ task }: { task: Pick<Task, "from" | "to" | "via"> }) {
+  const way = useWay(task);
+  if (!way) return null;
   return (
-    <span className="passed" role="img" title={words} aria-label={words}>
+    <span className="passed" role="img" title={way.words} aria-label={way.words}>
       <SpotForward className="i" />
-    </span>
-  );
-}
-
-/**
- * In the box, after the person: the spot-forward icon, "via" and the small faces of those it went
- * through, in order.
- */
-export function Via({ via }: { via: string[] }) {
-  const people = usePeople();
-  if (via.length === 0) return null;
-  return (
-    <span className="via">
-      <SpotForward className="i" />
-      <span className="from">via</span>
-      <span className="ones">
-        {via.map((id, at) => {
-          const person = people.find((p) => p.id === id);
-          return (
-            <span
-              // The same person may pass it on twice: their place in the order keys it.
-              // biome-ignore lint/suspicious/noArrayIndexKey: the order is the point.
-              key={`${id}-${at}`}
-              className="one"
-              role="img"
-              title={person?.name ?? "someone"}
-              aria-label={person?.name ?? "someone"}
-            >
-              {person && <Face avatar={person.avatar} mini />}
-            </span>
-          );
-        })}
-      </span>
     </span>
   );
 }

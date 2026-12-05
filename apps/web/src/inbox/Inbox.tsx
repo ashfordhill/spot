@@ -1,5 +1,4 @@
 import {
-  called,
   doneMissing,
   GROUP_TILES,
   type Handled,
@@ -27,7 +26,7 @@ import { Bar } from "../parts/Bar.tsx";
 import { Face, Who, you } from "../parts/Face.tsx";
 import { I } from "../parts/Icon.tsx";
 import { FaceAt, WayFaces } from "../parts/Lanes.tsx";
-import { passTargets, usePeople } from "../parts/Passed.tsx";
+import { passTargets, usePeople, useWay } from "../parts/Passed.tsx";
 import { HandedBack, Requested } from "../parts/Proofs.tsx";
 import { Slip } from "../parts/Slip.tsx";
 import { StateIcon } from "../parts/StateTile.tsx";
@@ -49,21 +48,25 @@ import { TaskBox } from "../taskbox/TaskBox.tsx";
  *                  its count; darker than its rows, unit S38), only when it holds something, oldest
  *                  first:
  *     Sent to you        a task sent straight to me.
- *     Forwarded to you   a task passed to me; the row says "via" and whom before its time.
+ *     Forwarded to you   a task passed to me; the row's first line ends with the way it came
+ *                        in faces (unit S40), in place of the sender's face and name.
  *     Sent back to you   a task I sent that came back. Opens the box to revise it.
  *                  A row, in two lines (unit S38): the title, and at the right the sender's face and
- *                  name; under it "Needs:" and a chip for each kind it asks for, and at the right,
- *                  level with the last line of chips, the day and time it reached me ("12/05
- *                  16:10"; "via Priya · " before it on one forwarded to me). No line of text. With
- *                  nothing in it, "Nothing new."
+ *                  name (on one forwarded to me, the way it came in faces: the sender, the arrow,
+ *                  the first to get it, the Forwarded mark, … me; unit S40); under it "Needs:" and a
+ *                  chip for each kind it asks for, and at the right, level with the last line of
+ *                  chips, the day and time it reached me ("12/05 16:10"), alone. No line of text.
+ *                  With nothing in it, "Nothing new."
  *   Review         work done on a task I sent, handed back for my sign-off (unit S39; "To review"
  *                  under New before), oldest first: the title and the person who did it;
  *                  "Handed back:" and its artifacts' chips, and when it came. Opens the review box.
  *                  "Nothing to review." (My own agent's work waiting for my look is not here: it
  *                  is the Dashboard's "Needs action", the owner: "Review is an action".)
  *   Forwarded      what I passed on (the desk's records), newest first: the title, the way in
- *                  faces: its sender → me ⤳ the one I passed it to. No chip, no status. Pressing it
- *                  opens the record's small box. "Nothing forwarded."
+ *                  faces: its sender → (those before me ⤳) me ⤳ the one I passed it to. No chip,
+ *                  no status. Pressing it opens the record's small box. "Nothing forwarded."
+ *                  (Other Spots than those I sent that their receiver passed on: those wait on
+ *                  Out, in Waiting.)
  *   Sent back      what I sent back, newest first: the title, the face of the one I sent it back
  *                  to. Pressing it opens its small box, with my reason. "Nothing sent back."
  * A record goes from its list when its task comes back to me. The count on In in the menu is New's
@@ -86,40 +89,16 @@ const message = (error: unknown) => (error instanceof Error ? error.message : St
 
 /**
  * At the right of a row's second line, at its lower right corner: the day and time it reached me
- * (unit S38: "12/05 16:10", small and dim), with "via Priya · " before it on a Spot forwarded to me.
+ * (unit S38: "12/05 16:10", small and dim), alone (unit S40: no "via Priya · " before it; the way
+ * a Spot forwarded to me came is in faces on its first line).
  */
-function When({ at, label, children }: { at: string; label: string; children?: ReactNode }) {
+function When({ at, label }: { at: string; label: string }) {
   return (
     <span className="row-when">
-      {children}
       <time className="ago" dateTime={at} title={`${label} ${when(at)}`}>
         {when(at)}
       </time>
     </span>
-  );
-}
-
-/** "via Priya" (or "via Priya, Bob"): who passed a task on before it reached me. */
-function ViaWords({ via }: { via: string[] }) {
-  const people = usePeople();
-  const me = useDesk((desk) => desk.state?.me?.id);
-  if (via.length === 0) return null;
-  const name = (id: string) =>
-    called(
-      people.find((person) => person.id === id),
-      me,
-      true,
-    ) || "someone";
-  const words = `via ${via.map(name).join(", ")}`;
-  return (
-    <>
-      <span className="via-words" title={words}>
-        {words}
-      </span>
-      <span className="sep" aria-hidden="true">
-        {" · "}
-      </span>
-    </>
   );
 }
 
@@ -153,6 +132,8 @@ function NewRow({ item, onOpen, onLift, onDrop, lifted }: RowProps) {
   const task = item.task;
   const fresh = item.group === "direct" || item.group === "forwarded";
   const person = you(usePerson(fresh ? task.from : item.by), me);
+  // Forwarded to me: the way it came, in faces, in the sender's place (unit S40).
+  const way = useWay(item.group === "forwarded" ? task : null);
   const lift = (event: DragEvent) => {
     // Firefox starts a drag only with something to carry.
     event.dataTransfer?.setData(DRAGGED, task.id);
@@ -170,33 +151,19 @@ function NewRow({ item, onOpen, onLift, onDrop, lifted }: RowProps) {
       onDragStart={onLift ? lift : undefined}
       onDragEnd={onDrop}
     >
-      <First title={task.title}>
-        <Who person={person} />
-      </First>
+      <First title={task.title}>{way ? <WayFaces way={way} /> : <Who person={person} />}</First>
       <span className="r2">
         {fresh && <Requested done={task.done} />}
         {item.group === "review" && <HandedBack proofs={task.result?.proofs ?? []} />}
-        <When at={item.since} label={item.group === "sent-back" ? "Sent back" : "Received"}>
-          {item.group === "forwarded" && <ViaWords via={task.via} />}
-        </When>
+        <When at={item.since} label={item.group === "sent-back" ? "Sent back" : "Received"} />
       </span>
     </button>
   );
 }
 
-/** The people of a way, by id; me as my own face. */
-function useFaces(ids: readonly string[]): (Person | null)[] {
-  const people = usePeople();
-  return ids.map((id) => people.find((person) => person.id === id) ?? null);
-}
-
 /** A Forwarded record: the way it went, sender → me ⤳ the one I passed it to. */
 function ForwardedRow({ record, onOpen }: { record: Handled; onOpen: () => void }) {
-  const me = useDesk((desk) => desk.state?.me?.id) ?? "";
-  const people = usePeople();
-  const name = (id: string) => people.find((person) => person.id === id)?.name ?? "";
-  const way = passedWay(record, me, name);
-  const faces = useFaces(way.faces);
+  const way = useWay(null, (me, name) => passedWay(record, me, name));
   return (
     <button
       type="button"
@@ -204,9 +171,7 @@ function ForwardedRow({ record, onOpen }: { record: Handled; onOpen: () => void 
       data-task={record.taskId}
       onClick={onOpen}
     >
-      <First title={record.title}>
-        <WayFaces way={{ people: faces, words: way.words }} />
-      </First>
+      <First title={record.title}>{way && <WayFaces way={way} />}</First>
     </button>
   );
 }

@@ -4,7 +4,8 @@ import { type ReactNode, useMemo } from "react";
 /* A person's face (design section 8, "Faces"): their portrait in a circle of their colour. */
 
 /**
- * `tiny` is 20px (in the Forwarded badge), `mini` 32px (the faces to pass a task to, and "via"),
+ * `tiny` is 20px (in the Forwarded badge), `mini` 32px (the faces to pass a task to, and the way
+ * at the head of a box: unit S40),
  * `small` 38px, `large` 96px.
  */
 type FaceProps = {

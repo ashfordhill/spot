@@ -97,7 +97,8 @@ function named(Icon: ComponentType<SvgProps>, name: string): ComponentType<SvgPr
  *   SpotReview    Review: under the glass, the dot in the lens.
  *   SpotBack      Sent back: a round hook, its arrow back to the left, the dot at its tail.
  *   SpotForward   Forwarded: Sent back's mirror image, its arrow on to the right; also the mark in
- *                 the way in faces, beside "via" and on the box's pass-on button.
+ *                 the way in faces (unit S40: wherever a Spot was passed on) and on the box's
+ *                 pass-on button.
  *   SpotFailed    Stopped or failed: a big dot, the exclamation mark on it.
  *   SpotAwaiting  Awaiting: the hourglass, the dot the sand still at the top.
  *   SpotRunning   Running: a thin ring at a third of the text's strength, the dot riding on it at

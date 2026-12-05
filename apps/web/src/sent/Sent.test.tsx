@@ -46,8 +46,8 @@ const startedEvent = {
   text: "",
 };
 
-describe("Out's lanes (unit S31: Waiting, Forwarded, Done; what needs me is on In)", () => {
-  it("put each status in its lane: not started and started in Waiting; passed on in Forwarded; Done holds done alone", () => {
+describe("Out's lanes (unit S40: Waiting and Done; what needs me is on In)", () => {
+  it("put each status in its lane: not started, started and passed on in Waiting; Done holds done alone", () => {
     // Newest first, as the store holds them.
     const sent = [
       mine("done, newest", { status: "done", result: ended(10) }),
@@ -64,8 +64,7 @@ describe("Out's lanes (unit S31: Waiting, Forwarded, Done; what needs me is on I
     ];
     const lanes = sentLanes(sent);
     expect(lanes.map((lane) => [lane.name, lane.items.map((t) => t.title)])).toEqual([
-      ["Waiting", ["waiting", "stopped", "running", "asks", "failed"]],
-      ["Forwarded", ["passed on"]],
+      ["Waiting", ["waiting", "stopped", "running", "passed on", "asks", "failed"]],
       ["Done", ["done, newest", "done, oldest", "passed, done"]],
     ]);
   });
@@ -82,14 +81,7 @@ describe("Out's lanes (unit S31: Waiting, Forwarded, Done; what needs me is on I
         const one = status === "rejected" ? rejected("it", "Why?") : mine("it", { status, via });
         const holding = sentLanes([one]).filter((lane) => lane.items.length > 0);
         const open = ["waiting", "running", "failed", "stopped"].includes(status);
-        const lane =
-          status === "done"
-            ? "Done"
-            : open
-              ? via.length > 0 && status !== "rejected"
-                ? "Forwarded"
-                : "Waiting"
-              : null;
+        const lane = status === "done" ? "Done" : open ? "Waiting" : null;
         expect([status, via, holding.map((one) => one.name)]).toEqual([
           status,
           via,
@@ -118,30 +110,25 @@ describe("Out (unit S31)", () => {
     expect(screen.queryByRole("button", { name: "Send a Spot" })).toBeNull();
     expect(screen.queryByRole("button", { name: "New task" })).toBeNull();
     expect(document.querySelector(".new")).toBeNull();
+    // Two lanes (unit S40: no "Forwarded"), sharing the width.
     expect(screen.getAllByRole("region").map((lane) => lane.getAttribute("aria-label"))).toEqual([
       "Waiting",
-      "Forwarded",
       "Done",
     ]);
-    expect(screen.getAllByText("No Spots")).toHaveLength(3);
+    expect(document.querySelector(".lanes")?.classList.contains("of-2")).toBe(true);
+    expect(screen.getAllByText("No Spots")).toHaveLength(2);
     expect([...document.querySelectorAll(".lane .head")].map((h) => h.textContent)).toEqual([
       "Waiting0",
-      "Forwarded0",
       "Done0",
     ]);
     // Each head a band of its state (unit S38): the state's icon, its name, its count in a pill; no
     // dot, no note.
     const heads = [...document.querySelectorAll(".lane > .band")];
-    expect(heads.map((head) => head.className)).toEqual([
-      "band waiting head",
-      "band forwarded head",
-      "band done head",
-    ]);
+    expect(heads.map((head) => head.className)).toEqual(["band waiting head", "band done head"]);
     expect(
       heads.map((head) => [...head.children].map((child) => child.getAttribute("class"))),
     ).toEqual([
       ["i spot-awaiting", "name", "count"],
-      ["i spot-forward", "name", "count"],
       ["i spot-done", "name", "count"],
     ]);
     expect(document.body.textContent).not.toMatch(/Todo|Paused|Sent|Running/);
@@ -332,7 +319,7 @@ describe("a card in Waiting (unit S31: one thing about their work; unit S38: by 
   });
 });
 
-describe("Forwarded (unit S31)", () => {
+describe("A Spot its receiver passed on, on Out (unit S40: in Waiting, its way in faces)", () => {
   beforeEach(() => {
     resetDesk(ash);
     localStorage.clear();
@@ -341,12 +328,15 @@ describe("Forwarded (unit S31)", () => {
   });
 
   const wayOf = (card: HTMLElement) => card.querySelector(".way") as HTMLElement;
+  const colours = (way: Element) =>
+    [...way.querySelectorAll(".face")].map((face) => face.getAttribute("style"));
 
-  it("a card: the title, and the way in three faces: me, the arrow with the spot, the one I sent it to, the Forwarded mark, the one who has it now", () => {
+  it("waits in Waiting: the title, and the way in three faces: me, the arrow with the spot, the one I sent it to, the Forwarded mark, the one who has it now", () => {
     const passed = mine("Rewrite the importer", { to: lady.id, via: [bob.id] });
     act(() => useDesk.setState({ sent: [passed] }));
     render(<Sent />);
-    const lane = screen.getByRole("region", { name: "Forwarded" });
+    expect(screen.queryByRole("region", { name: "Forwarded" })).toBeNull();
+    const lane = screen.getByRole("region", { name: "Waiting" });
     const card = cardOf("Rewrite the importer", lane);
     expect(card.querySelector(".state")).toBeNull();
     expect([...card.children].map((child) => child.className)).toEqual([
@@ -367,37 +357,64 @@ describe("Forwarded (unit S31)", () => {
     expect(parts[2]).toBe("face tiny");
     expect(parts[3]).toContain("mark");
     expect(parts[4]).toBe("face tiny");
-    const faces = [...way.querySelectorAll(".face")].map((face) => face.getAttribute("style"));
-    expect(faces).toEqual(
+    // Me first: the way starts with my face.
+    expect(colours(way)).toEqual(
       [ash, bob, lady].map((one) => expect.stringContaining(one.avatar.colour)),
     );
-    // No chip, no clock, no word of where it stands.
+    // Not started: no chip, no clock, no one face of its own.
     expect(card.textContent).toBe("Rewrite the importer");
     expect(card.querySelector(".chips, .clock, .face-at")).toBeNull();
-    expect(titlesIn(screen.getByRole("region", { name: "Waiting" }))).toEqual([]);
+    expect(titlesIn(screen.getByRole("region", { name: "Done" }))).toEqual([]);
   });
 
-  it("passed on more than once: me, the first receiver, the one who has it now; the words give the whole way", () => {
+  it("started by the one who has it now, it has the chip In progress, as any Spot in Waiting", () => {
+    const passed = mine("Rewrite the importer", {
+      to: lady.id,
+      via: [bob.id],
+      status: "running",
+      events: [{ ...startedEvent, by: lady.id }],
+    });
+    act(() => useDesk.setState({ sent: [passed] }));
+    render(<Sent />);
+    const card = cardOf("Rewrite the importer", screen.getByRole("region", { name: "Waiting" }));
+    expect(card.querySelector(".chips")?.textContent).toBe("In progress");
+    expect(wayOf(card).querySelectorAll(".face")).toHaveLength(3);
+  });
+
+  it("passed on twice: four faces and two Forwarded marks, under the title; the words give the whole way", () => {
     const twice = mine("Translate the emails", { to: priya.id, via: [bob.id, mo.id] });
     act(() => useDesk.setState({ sent: [twice] }));
     render(<Sent />);
-    const card = cardOf("Translate the emails", screen.getByRole("region", { name: "Forwarded" }));
+    const card = cardOf("Translate the emails", screen.getByRole("region", { name: "Waiting" }));
     const way = wayOf(card);
+    expect(way.className).toBe("way long");
     expect(way.getAttribute("aria-label")).toBe(
       "You sent it to Bob. Bob passed it to Mo. Mo passed it to Priya.",
     );
     expect(way.getAttribute("title")).toBe(way.getAttribute("aria-label"));
     expect(within(card).getByRole("img", { name: /Mo passed it to Priya/ })).toBe(way);
-    expect(way.querySelectorAll(".face")).toHaveLength(3);
+    const parts = [...way.children].map((child) => (child.getAttribute("class") ?? "").split(" "));
+    expect(parts.map((part) => part[1])).toEqual([
+      "tiny",
+      "arrow",
+      "tiny",
+      "mark",
+      "tiny",
+      "mark",
+      "tiny",
+    ]);
+    expect(colours(way)).toEqual(
+      [ash, bob, mo, priya].map((one) => expect.stringContaining(one.avatar.colour)),
+    );
   });
 
-  it("moves there when the pass is heard, without a reload; once done, it is in Done with the face of the one who did it", () => {
+  it("stays in Waiting when the pass is heard, without a reload, its one face giving way to the way; once done, it is in Done with the face of the one who did it", () => {
     const waiting = mine("Rewrite the importer", { to: bob.id });
     act(() => useDesk.setState({ sent: [waiting] }));
     render(<Sent />);
-    expect(titlesIn(screen.getByRole("region", { name: "Waiting" }))).toEqual([
-      "Rewrite the importer",
-    ]);
+    const waitingLane = () => screen.getByRole("region", { name: "Waiting" });
+    expect(titlesIn(waitingLane())).toEqual(["Rewrite the importer"]);
+    expect(cardOf("Rewrite the importer").querySelector(".way")).toBeNull();
     act(() =>
       useDesk.getState().putTask({
         ...waiting,
@@ -406,10 +423,11 @@ describe("Forwarded (unit S31)", () => {
         updatedAt: "2026-12-02T13:00:00.000Z",
       }),
     );
-    expect(titlesIn(screen.getByRole("region", { name: "Waiting" }))).toEqual([]);
-    expect(titlesIn(screen.getByRole("region", { name: "Forwarded" }))).toEqual([
-      "Rewrite the importer",
-    ]);
+    expect(titlesIn(waitingLane())).toEqual(["Rewrite the importer"]);
+    expect(cardOf("Rewrite the importer").querySelector(".face-at")).toBeNull();
+    expect(wayOf(cardOf("Rewrite the importer")).getAttribute("aria-label")).toBe(
+      "You sent it to Bob. Bob passed it to Lady Allady.",
+    );
     act(() =>
       useDesk.getState().putTask({
         ...waiting,
@@ -420,34 +438,38 @@ describe("Forwarded (unit S31)", () => {
         updatedAt: "2026-12-02T14:00:00.000Z",
       }),
     );
-    expect(titlesIn(screen.getByRole("region", { name: "Forwarded" }))).toEqual([]);
+    expect(titlesIn(waitingLane())).toEqual([]);
     const done = cardOf("Rewrite the importer", screen.getByRole("region", { name: "Done" }));
     expect(done.querySelector(".state")).toBeNull();
     expect(done.querySelector(".way")).toBeNull();
     expect(done.querySelector(".face-at")?.getAttribute("aria-label")).toBe("Lady Allady");
   });
 
-  it("the box says 'to' the one who has it, then 'via' and the faces of those it went through", () => {
-    const passed = mine("Rewrite the importer", { to: bob.id, via: [lady.id, ash.id] });
+  it("its box's head: the title, then the way's faces at 32px in place of 'to', the face and the name", () => {
+    const passed = mine("Rewrite the importer", { to: lady.id, via: [bob.id] });
     act(() => useDesk.setState({ sent: [passed] }));
     render(<Sent />);
     fireEvent.click(screen.getByRole("button", { name: "Rewrite the importer" }));
     const box = screen.getByRole("dialog", { name: "Rewrite the importer" });
     const top = box.querySelector(".top") as HTMLElement;
-    // The title, then the person and those it went through, together (under a long title they
-    // go to a line of their own as one).
-    expect([...top.children].map((child) => child.className)).toEqual(["", "whom"]);
-    const whom = top.querySelector(".whom") as HTMLElement;
-    expect([...whom.children].map((child) => child.className)).toEqual(["from", "who", "via"]);
-    expect(top.querySelector(".who .name")?.textContent).toBe("Bob");
-    // I am "You" there too (unit S37).
-    expect([...top.querySelectorAll(".via .one")].map((one) => one.getAttribute("title"))).toEqual([
-      "Lady Allady",
-      "You",
+    expect([...top.children].map((child) => child.className)).toEqual(["", "way large"]);
+    const way = top.querySelector(".way") as HTMLElement;
+    expect(way.getAttribute("aria-label")).toBe(
+      "You sent it to Bob. Bob passed it to Lady Allady.",
+    );
+    expect([...way.querySelectorAll(".face")].map((face) => face.className)).toEqual([
+      "face mini",
+      "face mini",
+      "face mini",
     ]);
+    expect(way.querySelector(".arrow")).not.toBeNull();
+    expect(way.querySelectorAll(".mark")).toHaveLength(1);
+    // No words: no "to", no name, no "via".
+    expect(top.textContent).toBe("Rewrite the importer");
+    expect(top.querySelector(".whom, .via")).toBeNull();
   });
 
-  it("the box of a task sent back after it was passed on shows 'via' too (revise, from In)", () => {
+  it("the box of one sent back to me after it was passed on has the way at its head too (revise, from In)", () => {
     const back = mine("Rewrite the importer", {
       to: bob.id,
       via: [lady.id],
@@ -459,17 +481,42 @@ describe("Forwarded (unit S31)", () => {
     fireEvent.click(screen.getByRole("button", { name: /Rewrite the importer/ }));
     const box = screen.getByRole("dialog", { name: "Rewrite the importer" });
     expect(box.className).toContain("revise");
-    const via = box.querySelector(".top .via") as HTMLElement;
-    expect(via.previousElementSibling?.className).toBe("who");
-    expect(via.querySelector(".one")?.getAttribute("title")).toBe("Lady Allady");
+    const way = box.querySelector(".top .way.large") as HTMLElement;
+    expect(way.getAttribute("aria-label")).toBe(
+      "You sent it to Lady Allady. Lady Allady passed it to Bob.",
+    );
+    expect(box.querySelector(".top .whom, .top .via")).toBeNull();
   });
 
-  it("a task never passed on shows no way and no 'via'", () => {
+  it("in the other views: a list strip ends with the way; a square keeps one face, the way in its title's words", () => {
+    const passed = mine("Rewrite the importer", { to: lady.id, via: [bob.id] });
+    act(() => useDesk.setState({ sent: [passed] }));
+    localStorage.setItem("spot.view.sent", "list");
+    const list = render(<Sent />);
+    const strip = document.querySelector(".lane .strip") as HTMLElement;
+    expect(strip.querySelector(".end .way")?.getAttribute("aria-label")).toBe(
+      "You sent it to Bob. Bob passed it to Lady Allady.",
+    );
+    list.unmount();
+    localStorage.setItem("spot.view.sent", "thumbnails");
+    render(<Sent />);
+    const square = document.querySelector(".lane .card.thumb") as HTMLElement;
+    expect(square.getAttribute("title")).toBe(
+      "Rewrite the importer · You sent it to Bob. Bob passed it to Lady Allady.",
+    );
+    expect(square.querySelectorAll(".face")).toHaveLength(1);
+  });
+
+  it("a Spot never passed on keeps its head: 'to', the face and the name; no way", () => {
     act(() => useDesk.setState({ sent: [mine("Audit the bucket rules")] }));
     render(<Sent />);
     expect(document.querySelector(".way, .passed")).toBeNull();
+    expect(cardOf("Audit the bucket rules").querySelector(".face-at")).not.toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Audit the bucket rules" }));
-    expect(screen.getByRole("dialog").querySelector(".via")).toBeNull();
+    const top = screen.getByRole("dialog").querySelector(".top") as HTMLElement;
+    expect(top.querySelector(".way, .via")).toBeNull();
+    expect(top.querySelector(".whom .from")?.textContent).toBe("to");
+    expect(top.querySelector(".whom .who .name")?.textContent).toBe("Bob");
   });
 });
 

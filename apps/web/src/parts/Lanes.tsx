@@ -95,21 +95,21 @@ export function WayFaces({ way, large = false }: { way: ShownWay; large?: boolea
     ) : (
       <span key={`face-${at}`} className={large ? "face mini" : "face tiny"} />
     );
+  // Before the second face the arrow with the spot; before each one after it, the Forwarded mark.
+  const mark = (at: number) =>
+    at === 1 ? (
+      <SpotTo key={`mark-${at}`} className="i arrow" />
+    ) : (
+      <SpotForward key={`mark-${at}`} className="i mark" />
+    );
   const classes = ["way", large && "large", way.people.length > 3 && "long"]
     .filter(Boolean)
     .join(" ");
   return (
     <span className={classes} role="img" title={way.words} aria-label={way.words}>
-      {way.people.flatMap((person, at) => {
-        if (at === 0) return [face(person, at)];
-        const mark =
-          at === 1 ? (
-            <SpotTo key={`mark-${at}`} className="i arrow" />
-          ) : (
-            <SpotForward key={`mark-${at}`} className="i mark" />
-          );
-        return [mark, face(person, at)];
-      })}
+      {way.people.flatMap((person, at) =>
+        at === 0 ? [face(person, at)] : [mark(at), face(person, at)],
+      )}
     </span>
   );
 }
@@ -175,9 +175,16 @@ function LargeCard({ item }: { item: Shown }) {
   );
 }
 
-/** A square's `title`: "<title> · <name>". */
-export const squareTitle = (item: Pick<Shown, "title" | "person">): string =>
-  item.person ? `${item.title} · ${item.person.name}` : item.title;
+/**
+ * A square's `title`: "<title> · <name>"; for a Spot that was passed on, "<title> · " and the whole
+ * way in words (unit S40: a square has room for one face, the one who has it now).
+ */
+export const squareTitle = (item: Pick<Shown, "title" | "person" | "way">): string =>
+  item.way
+    ? `${item.title} · ${item.way.words}`
+    : item.person
+      ? `${item.title} · ${item.person.name}`
+      : item.title;
 
 function Square({ item }: { item: Shown }) {
   const said = squareTitle(item);

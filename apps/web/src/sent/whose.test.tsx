@@ -45,17 +45,19 @@ const done = (to: string, title: string, minute: number, more: Partial<Task> = {
     ...more,
   });
 
-/** Ash's Out: Waiting with Bob ×3, Mo ×2, Priya, Cleo; Forwarded with Lady and Mo; Done with Bob alone. */
+/**
+ * Ash's Out: Waiting with Bob ×3, Mo ×2, Priya, Cleo; Done with Bob alone. Two in Waiting were
+ * passed on (unit S40): Priya's came through Bob, one of Mo's through Lady; each counts under the
+ * one who has it now.
+ */
 const OUT = () => [
   sent(bob.id, "Fix the flaky checkout test"),
   sent(mo.id, "Raise the disk alert"),
   sent(bob.id, "Move shop-web to React 19", { status: "running" }),
-  sent(priya.id, "Rewrite the CSV importer"),
+  sent(priya.id, "Rewrite the CSV importer", { via: [bob.id] }),
   sent(cleo.id, "Answer the refund ticket"),
   sent(bob.id, "Add a dark mode to the docs site"),
-  sent(mo.id, "Rotate the staging keys", { status: "failed" }),
-  sent(lady.id, "Tidy the staging seeds", { via: [bob.id] }),
-  sent(mo.id, "Add rate limits", { via: [priya.id] }),
+  sent(mo.id, "Rotate the staging keys", { status: "failed", via: [lady.id] }),
   done(bob.id, "Bump the Node image", 10),
 ];
 
@@ -173,19 +175,34 @@ describe("Out's row of faces (unit S34)", () => {
     expect(titles("Waiting")).toHaveLength(7);
   });
 
-  it("filters each lane by itself", () => {
+  it("counts a Spot that was passed on under the one who has it now (unit S40)", () => {
     show(OUT());
+    // Bob passed Priya's on: it is not among Bob's three.
+    fireEvent.click(face("Waiting", "Bob: 3 Spots"));
+    expect(titles("Waiting")).not.toContain("Rewrite the CSV importer");
+    fireEvent.click(face("Waiting", "Priya: 1 Spot"));
+    expect(titles("Waiting")).toEqual(["Rewrite the CSV importer"]);
+    expect(lane("Waiting").querySelector(".card .way")?.getAttribute("aria-label")).toBe(
+      "You sent it to Bob. Bob passed it to Priya.",
+    );
+    expect(within(rowOf("Waiting") as HTMLElement).queryByRole("button", { name: /Lady/ })).toBe(
+      null,
+    );
+  });
+
+  it("filters each lane by itself", () => {
+    show([...OUT(), done(mo.id, "Renew the certificates", 12)]);
     fireEvent.click(face("Waiting", "Mo: 2 Spots"));
-    // Forwarded: the one who has it now, Lady and Mo.
-    expect(titles("Forwarded")).toEqual(["Tidy the staging seeds", "Add rate limits"]);
-    expect(count("Forwarded")).toBe("2");
-    fireEvent.click(face("Forwarded", "Lady Allady: 1 Spot"));
-    expect(titles("Forwarded")).toEqual(["Tidy the staging seeds"]);
-    expect(count("Forwarded")).toBe("1 of 2");
+    // Done: Bob and Mo, one each.
+    expect(titles("Done")).toEqual(["Renew the certificates", "Bump the Node image"]);
+    expect(count("Done")).toBe("2");
+    fireEvent.click(face("Done", "Bob: 1 Spot"));
+    expect(titles("Done")).toEqual(["Bump the Node image"]);
+    expect(count("Done")).toBe("1 of 2");
     // Waiting kept its own choice.
     expect(count("Waiting")).toBe("2 of 7");
     expect(face("Waiting", "Mo: 2 Spots").getAttribute("aria-pressed")).toBe("true");
-    expect(face("Forwarded", "Mo: 1 Spot").getAttribute("aria-pressed")).toBe("false");
+    expect(face("Done", "Mo: 1 Spot").getAttribute("aria-pressed")).toBe("false");
   });
 
   it("has no row in a lane whose cards are all one person's, or that has none", () => {
@@ -196,8 +213,8 @@ describe("Out's row of faces (unit S34)", () => {
     first.unmount();
     show([sent(bob.id, "One"), sent(bob.id, "Two")]);
     expect(rowOf("Waiting")).toBeNull();
-    expect(rowOf("Forwarded")).toBeNull();
-    expect(within(lane("Forwarded")).getByText("No Spots")).toBeTruthy();
+    expect(rowOf("Done")).toBeNull();
+    expect(within(lane("Done")).getByText("No Spots")).toBeTruthy();
   });
 
   it("has the row in each of the three views", () => {
@@ -312,7 +329,7 @@ describe("the choice across screens and a reload (unit S34)", () => {
   });
 
   it("holds when I go to another screen and come back; nothing of it is kept for a reload", async () => {
-    const tasks = OUT();
+    const tasks = [...OUT(), done(mo.id, "Renew the certificates", 12)];
     fakeDesk({
       "GET /api/state": deskState(ash, { people }),
       "GET /api/tasks?box=inbox": [],
@@ -331,14 +348,14 @@ describe("the choice across screens and a reload (unit S34)", () => {
     goTo("#/sent");
     await waitFor(() => expect(rowOf("Waiting")).not.toBeNull());
     fireEvent.click(face("Waiting", "Mo: 2 Spots"));
-    fireEvent.click(face("Forwarded", "Lady Allady: 1 Spot"));
+    fireEvent.click(face("Done", "Bob: 1 Spot"));
     goTo("#/inbox");
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("In");
     goTo("#/dashboard");
     goTo("#/sent");
     expect(count("Waiting")).toBe("2 of 7");
     expect(face("Waiting", "Mo: 2 Spots").getAttribute("aria-pressed")).toBe("true");
-    expect(count("Forwarded")).toBe("1 of 2");
+    expect(count("Done")).toBe("1 of 2");
     // Held in the app's memory alone: nothing in the browser's storage, and a new page (a reload)
     // starts with no choice, at All.
     expect(Object.keys(localStorage).filter((key) => !key.startsWith("spot.view"))).toEqual([]);

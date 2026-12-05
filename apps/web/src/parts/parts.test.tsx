@@ -1,9 +1,15 @@
+import type { Task } from "@spot/core";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
+import { useDesk } from "../store.ts";
+import { ash, bob, deskState, person, resetDesk } from "../testing.ts";
 import { dollars, timeOfDay, when } from "./ago.ts";
+import { WayFaces } from "./Lanes.tsx";
+import { Passed, useWay } from "./Passed.tsx";
 import { keptView, useView, type ViewScreen, ViewSwitch } from "./ViewSwitch.tsx";
 
-/* The day and time, how long a run has been going, the cost, and the view switch. */
+/* The day and time, how long a run has been going, the cost, the view switch, and the way a Spot
+   came in faces. */
 
 describe("the day and time (unit S16; written 12/05 16:10 since unit S38)", () => {
   /** A time of the viewer's own day, so the test reads the same in every time zone. */
@@ -110,5 +116,80 @@ describe("the view switch", () => {
   it("is Large when what is kept is not a view", () => {
     localStorage.setItem("spot.view.sent", "huge");
     expect(keptView("sent")).toBe("large");
+  });
+});
+
+describe("the way a Spot came, in faces (unit S40)", () => {
+  const mo = person("Mo");
+  const priya = person("Priya");
+  beforeEach(() => {
+    resetDesk(ash);
+    useDesk.setState({ state: deskState(ash, { people: [bob, ash, mo, priya] }) });
+  });
+
+  const classes = (way: Element) => [...way.children].map((child) => child.getAttribute("class"));
+  const colours = (way: Element) =>
+    [...way.querySelectorAll(".face")].map((face) => face.getAttribute("style"));
+
+  function Way({ task, large }: { task: Pick<Task, "from" | "to" | "via">; large?: boolean }) {
+    const way = useWay(task);
+    return way ? <WayFaces way={way} large={large} /> : null;
+  }
+
+  it("draws three faces for a Spot passed on once: the sender, the arrow with the spot, the first to get it, the Forwarded mark, who has it now", () => {
+    render(<Way task={{ from: mo.id, via: [priya.id], to: ash.id }} />);
+    const way = screen.getByRole("img", {
+      name: "Mo sent it to Priya. Priya passed it to you.",
+    });
+    expect(way.className).toBe("way");
+    expect(way.getAttribute("title")).toBe(way.getAttribute("aria-label"));
+    expect(classes(way)).toEqual([
+      "face tiny",
+      "i arrow spot-to",
+      "face tiny",
+      "i mark spot-forward",
+      "face tiny",
+    ]);
+    // Me last, with my own face; no face has a title of its own: they are told apart by place.
+    expect(colours(way)).toEqual(
+      [mo, priya, ash].map((one) => expect.stringContaining(one.avatar.colour)),
+    );
+    expect(way.querySelector("[title]:not(.way)")).toBeNull();
+    expect(way.textContent).toBe("");
+  });
+
+  it("draws the whole way of a Spot passed on twice: four faces and two Forwarded marks; me first when I sent it", () => {
+    render(<Way task={{ from: ash.id, via: [bob.id, mo.id], to: priya.id }} large />);
+    const way = screen.getByRole("img", {
+      name: "You sent it to Bob. Bob passed it to Mo. Mo passed it to Priya.",
+    });
+    expect(way.className).toBe("way large long");
+    expect(classes(way)).toEqual([
+      "face mini",
+      "i arrow spot-to",
+      "face mini",
+      "i mark spot-forward",
+      "face mini",
+      "i mark spot-forward",
+      "face mini",
+    ]);
+    expect(colours(way)).toEqual(
+      [ash, bob, mo, priya].map((one) => expect.stringContaining(one.avatar.colour)),
+    );
+  });
+
+  it("draws nothing for a Spot nobody passed on", () => {
+    const { container } = render(<Way task={{ from: mo.id, via: [], to: ash.id }} />);
+    expect(container.innerHTML).toBe("");
+  });
+
+  it("keeps one mark where a card has room for no more (Passed), titled with the whole way in words", () => {
+    const { container } = render(<Passed task={{ from: mo.id, via: [priya.id], to: ash.id }} />);
+    const mark = container.querySelector(".passed") as HTMLElement;
+    expect(mark.getAttribute("title")).toBe("Mo sent it to Priya. Priya passed it to you.");
+    expect(mark.getAttribute("aria-label")).toBe(mark.getAttribute("title"));
+    expect(mark.querySelectorAll("svg")).toHaveLength(1);
+    render(<Passed task={{ from: mo.id, via: [], to: ash.id }} />);
+    expect(document.querySelectorAll(".passed")).toHaveLength(1);
   });
 });

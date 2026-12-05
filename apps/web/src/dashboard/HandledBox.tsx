@@ -1,8 +1,10 @@
-import type { Handled } from "@spot/core";
+import { type Handled, recordWay } from "@spot/core";
 import { when } from "../parts/ago.ts";
 import { Badge } from "../parts/Badge.tsx";
 import { Box } from "../parts/Box.tsx";
 import { Who, you } from "../parts/Face.tsx";
+import { WayFaces } from "../parts/Lanes.tsx";
+import { useWay } from "../parts/Passed.tsx";
 import { ProofLink } from "../parts/Proofs.tsx";
 import { Slot } from "../parts/Slot.tsx";
 import { useDesk, usePerson } from "../store.ts";
@@ -14,7 +16,8 @@ import { useDesk, usePerson } from "../store.ts";
  * hand, what I did and its artifact. Nothing can be done in it: the task is no longer mine, or is
  * done. One done by hand that waits for its sender's review (unit S22) says so at its head, "Under
  * review by" its sender, with the "Under review" badge (unit S31). Pressing the shade or Escape
- * closes it.
+ * closes it. One that was passed on (by me, or to me before I sent it back or did it) has the way
+ * it went in faces at its head in place of "from" and the sender (unit S40).
  */
 
 const captions: Record<Handled["what"], string> = {
@@ -29,14 +32,19 @@ export function HandledBox({ record, onClose }: { record: Handled; onClose: () =
   const to = usePerson(record.to ?? "");
   const byHand = record.what === "by-hand";
   const inReview = useDesk((desk) => desk.tasks[record.taskId]?.status === "in-review");
+  const way = useWay(null, (me, name) => recordWay(record, me, name));
   return (
     <Box label={record.title} onClose={onClose} className="handled">
       <div className="top">
         <h2>{record.title}</h2>
-        <div className="whom">
-          <span className="from">{byHand && inReview ? "Under review by" : "from"}</span>
-          <Who person={sender} />
-        </div>
+        {way && !(byHand && inReview) ? (
+          <WayFaces way={way} large />
+        ) : (
+          <div className="whom">
+            <span className="from">{byHand && inReview ? "Under review by" : "from"}</span>
+            <Who person={sender} />
+          </div>
+        )}
       </div>
       <Slot caption={captions[record.what]}>
         <div className="did">

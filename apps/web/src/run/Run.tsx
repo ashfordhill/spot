@@ -44,6 +44,8 @@ import { Chip } from "../parts/Chip.tsx";
 import { Clock } from "../parts/Clock.tsx";
 import { Face } from "../parts/Face.tsx";
 import { I } from "../parts/Icon.tsx";
+import { WayFaces } from "../parts/Lanes.tsx";
+import { useWay } from "../parts/Passed.tsx";
 import {
   askedChips,
   FileChip,
@@ -73,7 +75,8 @@ import { goodLink, goodText } from "../taskbox/TaskBox.tsx";
  * A run (design section 8, "A run"; the mock's screen 4). The bar: back, the state tile, the
  * title, the clock while it runs (unit S21: minutes and seconds since it started, counting), the
  * folder, model and cost chips, the button that opens the receipt once the run has ended (unit
- * S17), the sender's face and stop. The log well, which loads the lines there are and then follows
+ * S17), the sender's face (the way it came in faces, on a Spot that was passed on: unit S40) and
+ * stop. The log well, which loads the lines there are and then follows
  * the event stream, keeping to the bottom unless the person has scrolled up. On the right: The
  * Definition of Done with a row for each artifact asked for (the code's proofs); while the run
  * waits for an artifact (unit S22), the row to give one: a link, or a file by the paperclip, then
@@ -578,6 +581,8 @@ export function RunScreen({ id }: { id: string }) {
   const latest = useDesk((desk) =>
     run ? desk.runs.find((r) => r.taskId === run.taskId)?.id === run.id : false,
   );
+  // A Spot that was passed on: the way it came, in faces, in the sender's place (unit S40).
+  const way = useWay(task);
   // Me, as a screen names me (unit S37): "you" in the receipt's words.
   const mine = usePerson(me ?? "");
   const [receipt, setReceipt] = useState(false);
@@ -701,15 +706,19 @@ export function RunScreen({ id }: { id: string }) {
           )}
           {/* The receipt is the task's: its latest run's, once that has ended. */}
           {over(run.state) && latest && <ReceiptButton onPress={() => setReceipt(true)} />}
-          {sender && (
-            <span
-              className="sender"
-              title={inReview ? `Under review by ${called(sender, me, true)}` : sender.name}
-            >
-              {inReview && <span className="by">Under review by</span>}
-              <Face avatar={sender.avatar} small />
-              <span className="name">{sender.name}</span>
-            </span>
+          {way && !inReview ? (
+            <WayFaces way={way} large />
+          ) : (
+            sender && (
+              <span
+                className="sender"
+                title={inReview ? `Under review by ${called(sender, me, true)}` : sender.name}
+              >
+                {inReview && <span className="by">Under review by</span>}
+                <Face avatar={sender.avatar} small />
+                <span className="name">{sender.name}</span>
+              </span>
+            )
           )}
         </div>
         {looking && (

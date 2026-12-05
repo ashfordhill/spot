@@ -453,7 +453,7 @@ describe("In (unit S31)", () => {
     expect(passed.querySelector(".box.receive")).not.toBeNull();
   });
 
-  it("a row forwarded to me says 'via' and whom, after the sender", () => {
+  it("a row forwarded to me ends its first line with the way it came in faces; the time stands alone at its foot (unit S40)", () => {
     put([], [passedAt("Bump the SDK", "2026-12-02T10:00:00.000Z")]);
     render(<Inbox />);
     const row = within(screen.getByRole("region", { name: "Forwarded to you" })).getByRole(
@@ -461,11 +461,32 @@ describe("In (unit S31)", () => {
       { name: /Bump the SDK/ },
     );
     expect(row.querySelector(".state")).toBeNull();
-    expect(row.querySelector(".who .name")?.textContent).toBe("Bob");
-    // "via Lady Allady · " before the time, at the right of the second line (unit S38).
+    // The title, then the way: Bob, the arrow, Lady, the Forwarded mark, me; no face and name.
+    const first = row.querySelector(".r1") as HTMLElement;
+    expect([...first.children].map((child) => child.className)).toEqual(["title", "way"]);
+    expect(first.querySelector(".who")).toBeNull();
+    const way = first.querySelector(".way") as HTMLElement;
+    const words = "Bob sent it to Lady Allady. Lady Allady passed it to you.";
+    expect(way.getAttribute("role")).toBe("img");
+    expect(way.getAttribute("title")).toBe(words);
+    expect(way.getAttribute("aria-label")).toBe(words);
+    // The size the faces have in In's Forwarded list.
+    expect([...way.children].map((child) => child.getAttribute("class"))).toEqual([
+      "face tiny",
+      "i arrow spot-to",
+      "face tiny",
+      expect.stringContaining("mark"),
+      "face tiny",
+    ]);
+    // Me last: the way ends with my face.
+    expect([...way.querySelectorAll(".face")].map((face) => face.getAttribute("style"))).toEqual(
+      [bob, lady, ash].map((one) => expect.stringContaining(one.avatar.colour)),
+    );
+    // No "via Lady Allady · " at the foot: the time alone.
     const at = row.querySelector(".row-when") as HTMLElement;
-    expect(at.querySelector(".via-words")?.textContent).toBe("via Lady Allady");
-    expect(at.textContent).toMatch(/^via Lady Allady · \d{2}\/\d{2} \d{2}:\d{2}$/);
+    expect([...at.children].map((child) => child.className)).toEqual(["ago"]);
+    expect(at.textContent).toMatch(/^\d{2}\/\d{2} \d{2}:\d{2}$/);
+    expect(row.textContent).not.toMatch(/via/);
   });
 
   it("a Review row (unit S39; To review before): the title, 'Handed back:' and its chips, no summary; who did it and when; it opens the review box", () => {
@@ -672,6 +693,30 @@ describe("In's records: Forwarded and Sent back (unit S31)", () => {
     const back = screen.getByRole("dialog", { name: "Clean up the flags" });
     expect(within(back).getByText("I sent it back")).toBeTruthy();
     expect(within(back).getByText("Not mine: the feed is Mo's.")).toBeTruthy();
+  });
+
+  it("a record's box has the way at its head when it was passed on: in faces at 32px, in place of 'from' and the sender (unit S40)", () => {
+    records([
+      record("Bump the SDK", "forwarded", "2026-12-02T10:00:00.000Z", { via: [mo.id] }),
+      record("Clean up the flags", "sent-back", "2026-12-02T11:00:00.000Z"),
+    ]);
+    render(<Inbox />);
+    fireEvent.click(screen.getByRole("button", { name: /Bump the SDK/ }));
+    const passed = screen.getByRole("dialog", { name: "Bump the SDK" });
+    const top = passed.querySelector(".top") as HTMLElement;
+    // Bob sent it to Mo, Mo passed it to me, I passed it to Lady: four faces, under the title.
+    expect([...top.children].map((child) => child.className)).toEqual(["", "way large long"]);
+    expect(top.querySelector(".way")?.getAttribute("aria-label")).toBe(
+      "Bob sent it to Mo. Mo passed it to you. You passed it to Lady Allady.",
+    );
+    expect(top.querySelectorAll(".face.mini")).toHaveLength(4);
+    expect(top.textContent).toBe("Bump the SDK");
+    fireEvent.keyDown(document, { key: "Escape" });
+    // Sent back, never passed on: "from" and the sender, as before.
+    fireEvent.click(screen.getByRole("button", { name: /Clean up the flags/ }));
+    const back = screen.getByRole("dialog", { name: "Clean up the flags" });
+    expect(back.querySelector(".top .way")).toBeNull();
+    expect(back.querySelector(".top .whom")?.textContent).toBe("fromBob");
   });
 
   it("a record goes from its list when its task is back with me, and the task is New again", () => {

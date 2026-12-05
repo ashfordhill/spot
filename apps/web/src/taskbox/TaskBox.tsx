@@ -39,7 +39,8 @@ import { Dots } from "../parts/Dots.tsx";
 import { Face, Who, you } from "../parts/Face.tsx";
 import { FolderPicker } from "../parts/FolderPicker.tsx";
 import { I } from "../parts/Icon.tsx";
-import { passTargets, usePeople, Via } from "../parts/Passed.tsx";
+import { WayFaces } from "../parts/Lanes.tsx";
+import { passTargets, usePeople, useWay } from "../parts/Passed.tsx";
 import { ArtifactPicker, ProofLink, Requested, useHandFields } from "../parts/Proofs.tsx";
 import { ReceiptBox, ReceiptButton } from "../parts/Receipt.tsx";
 import { RoundButton } from "../parts/RoundButton.tsx";
@@ -67,7 +68,10 @@ import { useDesk, usePerson } from "../store.ts";
  *   review:  from a card to review (unit S22). As look draws a done task, with every artifact
  *            (each opens); then "Sign off", and "Send back", which opens "What should change?"
  *            and sends once it has words.
- * Every use shows, after the person, who passed the task on ("via" and their faces).
+ * Every use shows at its head, at the right of the title, the person it is from or to; a Spot that
+ * was passed on shows instead the way it went, in faces and two marks and no words (unit S40,
+ * `WayFaces`: the sender, the arrow, the first to get it, then the Forwarded mark and each who got
+ * it; the last has it now), its words the faces' title and label.
  */
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -76,18 +80,31 @@ export { toggleProof } from "../parts/Proofs.tsx";
 
 // ── Parts every use shares ──────────────────────────────────────────────────
 
-type TopProps = { title: string; word: string; person: Person | null; via: string[] };
+type TopProps = {
+  title: string;
+  word: string;
+  person: Person | null;
+  task: Pick<Task, "from" | "to" | "via">;
+};
 
-function Top({ title, word, person, via }: TopProps) {
+/**
+ * The head of the box: the title, and at its right "from" or "to" and the person; for a Spot that
+ * was passed on, its way in faces in their place (unit S40), under the title at its left where
+ * they do not fit beside it (a way of four faces; a narrow window).
+ */
+function Top({ title, word, person, task }: TopProps) {
+  const way = useWay(task);
   return (
     <div className="top">
       <h2>{title}</h2>
-      {/* The person and who it went through stay together: under a long title, on a line of their own. */}
-      <div className="whom">
-        <span className="from">{word}</span>
-        <Who person={person} />
-        <Via via={via} />
-      </div>
+      {way ? (
+        <WayFaces way={way} large />
+      ) : (
+        <div className="whom">
+          <span className="from">{word}</span>
+          <Who person={person} />
+        </div>
+      )}
     </div>
   );
 }
@@ -692,7 +709,7 @@ function Receive({ task, onClose, onPass }: ReceiveProps) {
 
   return (
     <Box label={task.title} className="receive" onClose={onClose} aside={aside}>
-      <Top title={task.title} word="from" person={sender} via={task.via} />
+      <Top title={task.title} word="from" person={sender} task={task} />
       <div className="middle">
         <Attachments files={task.files} />
         {returned && (
@@ -1037,6 +1054,8 @@ type WithdrawProps = {
 
 function Revise({ task, onClose }: { task: Task; onClose: () => void }) {
   const receiver = usePerson(task.to);
+  // Passed on before it was sent back to me: its way in faces in the person's place (unit S40).
+  const way = useWay(task);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const tools = useDraft(task, setError);
@@ -1059,10 +1078,13 @@ function Revise({ task, onClose }: { task: Task; onClose: () => void }) {
     <Box label={task.title} className="revise" onClose={onClose} onDropFiles={tools.add}>
       <div className="top">
         <p className="slip bad reason">{reasonOf(task)}</p>
-        <div className="whom">
-          <Who person={receiver} />
-          <Via via={task.via} />
-        </div>
+        {way ? (
+          <WayFaces way={way} large />
+        ) : (
+          <div className="whom">
+            <Who person={receiver} />
+          </div>
+        )}
       </div>
       <div className="middle">
         <DraftFields tools={tools} />
@@ -1142,7 +1164,7 @@ function Look({ task, onClose }: { task: Task; onClose: () => void }) {
         title={task.title}
         word={own ? "from" : "to"}
         person={own ? you(receiver, me) : receiver}
-        via={task.via}
+        task={task}
       />
       <div className="middle">
         <Attachments files={task.files} />
@@ -1244,7 +1266,7 @@ function Review({ task, onClose }: { task: Task; onClose: () => void }) {
 
   return (
     <Box label={task.title} className="look review" onClose={onClose}>
-      <Top title={task.title} word="to" person={receiver} via={task.via} />
+      <Top title={task.title} word="to" person={receiver} task={task} />
       <div className="middle">
         <Attachments files={task.files} />
         <Done done={task.done} />

@@ -567,7 +567,8 @@ svg.i {
    person's face and name (or the way in faces, or the face alone on a record). The second: the
    chips ("Needs:" and the kinds, or "Handed back:" and what came back) and at the right, at the
    row's lower right corner, level with the last line of chips, the day and time it reached me
-   ("via Priya · " before it on a Spot forwarded to me). A record has its first line alone. */
+   (on a Spot forwarded to me, the way it came is in faces on the first line: unit S40). A record
+   has its first line alone. */
 .task.card {
   display: flex;
   flex-direction: column;
@@ -597,6 +598,20 @@ svg.i {
 .task .r1 > :not(.title) {
   margin-left: auto;
 }
+/* A way of four faces or more goes under the title, at the left (unit S40). */
+.task .r1:has(> .way.long) {
+  flex-wrap: wrap;
+  row-gap: 6px;
+}
+.task .r1:has(> .way.long) > .title {
+  flex-basis: 100%;
+}
+.task .r1 > .way {
+  margin-top: 1px;
+}
+.task .r1 > .way.long {
+  margin-left: 0;
+}
 .task.card.record .r1 {
   align-items: center;
 }
@@ -623,8 +638,8 @@ svg.i {
   overflow: hidden;
   overflow-wrap: anywhere;
 }
-/* The time at the row's lower right: 11px, regular, dim, its figures in columns; "via Priya · "
-   before it. */
+/* The time at the row's lower right: 11px, regular, dim, its figures in columns, alone (unit S40:
+   no "via Priya · " before it). */
 .task .row-when {
   flex: none;
   margin-left: auto;
@@ -636,16 +651,6 @@ svg.i {
   font: 400 11px / 18px var(--font-body);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-}
-/* "via Priya": who passed it on before it reached me. */
-.task .via-words {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.task .sep {
-  white-space: pre;
 }
 .task .ago {
   font: inherit;
@@ -1702,16 +1707,16 @@ a.sq:hover {
 .card.large .way {
   margin-top: 6px;
 }
-/* A narrow lane: the way goes under the title rather than leave it a few letters a line (S29's
-   review: "Transl / ate…" at 1100). */
+/* A narrow lane: the way goes under the title, at the left, rather than leave it a few letters a
+   line (S29's review: "Transl / ate…" at 1100); a way of four faces or more always (unit S40). */
 .card.large:has(> .way) {
   flex-wrap: wrap;
 }
 .card.large:has(> .way) .lines {
   flex-basis: 8em;
 }
-.card.large:has(> .way) .way {
-  margin-left: auto;
+.card.large:has(> .way.long) .lines {
+  flex-basis: 100%;
 }
 .way .face.tiny {
   width: 22px;
@@ -1727,6 +1732,25 @@ a.sq:hover {
   width: 19px;
   height: 19px;
   color: var(--text);
+}
+/* At the head of a box or a run (unit S40): the faces at 32px, the arrow and the mark at 19px. */
+.way.large {
+  gap: 5px;
+}
+.way.large .arrow {
+  width: 19px;
+  height: 19px;
+}
+/* A box's head: the way at the right of the title while both fit; a way of four faces or more,
+   or a narrow window, under it at the left (unit S40). */
+.box .top > .way {
+  margin-left: auto;
+}
+.box .top:has(> .way.long) h2 {
+  flex-basis: 100%;
+}
+.box .top > .way.long {
+  margin-left: 0;
 }
 
 /* Thumbnails: a square with the state tile, and the face over its lower right corner. */
@@ -2552,6 +2576,17 @@ a.sq:hover {
   }
   .box .top h2 {
     flex: 1 0 100%;
+  }
+  .box .top > .way,
+  .task .r1 > .way {
+    margin-left: 0;
+  }
+  .task .r1:has(> .way) {
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+  .task .r1:has(> .way) > .title {
+    flex-basis: 100%;
   }
   .acts {
     gap: 6px;

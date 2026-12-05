@@ -210,7 +210,7 @@ describe("passing a task on", () => {
     expect(bar().querySelector(".passto")).toBeNull();
   });
 
-  it('a row passed on to me is under "Forwarded to you" and says "via" and whom, before the time (unit S31; S38)', () => {
+  it('a row passed on to me is under "Forwarded to you", the way it came in faces on its first line (unit S31; S40)', () => {
     const passed = task({ title: "Bump the SDK", from: mo.id, via: [lady.id, bob.id] });
     const plain = task({ title: "Fix the test", from: bob.id });
     act(() => useDesk.setState({ inbox: [passed, plain] }));
@@ -218,18 +218,24 @@ describe("passing a task on", () => {
     const row = card("Bump the SDK");
     expect(row.closest(".queue-group")?.getAttribute("aria-label")).toBe("Forwarded to you");
     expect(row.querySelector(".state")).toBeNull();
-    // The sender's face and name at the right of the first line; at the right of the second, who
-    // passed it on, then the day and time (unit S38).
-    expect(row.querySelector(".r1 .who .name")?.textContent).toBe("Mo");
+    // Passed on twice: four faces and two Forwarded marks, the whole way in its words; under the
+    // title, at the left (a way of four faces). No sender's face and name; the time alone.
+    expect(row.querySelector(".r1 .who")).toBeNull();
+    const way = row.querySelector(".r1 .way") as HTMLElement;
+    expect(way.className).toBe("way long");
+    expect(way.getAttribute("aria-label")).toBe(
+      "Mo sent it to Lady Allady. Lady Allady passed it to Bob. Bob passed it to you.",
+    );
+    expect(way.querySelectorAll(".face")).toHaveLength(4);
+    expect(way.querySelectorAll(".mark")).toHaveLength(2);
     const end = row.querySelector(".r2 .row-when") as HTMLElement;
-    expect([...end.children].map((child) => child.className)).toEqual(["via-words", "sep", "ago"]);
-    expect(end.querySelector(".via-words")?.textContent).toBe("via Lady Allady, Bob");
-    expect(end.querySelector(".via-words")?.getAttribute("title")).toBe("via Lady Allady, Bob");
+    expect([...end.children].map((child) => child.className)).toEqual(["ago"]);
     // It can still be picked up and passed on.
     expect(row.getAttribute("draggable")).toBe("true");
     const straight = card("Fix the test");
     expect(straight.closest(".queue-group")?.getAttribute("aria-label")).toBe("Sent to you");
-    expect(straight.querySelector(".via-words")).toBeNull();
+    expect(straight.querySelector(".way")).toBeNull();
+    expect(straight.querySelector(".r1 .who .name")?.textContent).toBe("Bob");
     expect(document.querySelector(".passed")).toBeNull();
   });
 });
@@ -338,20 +344,32 @@ describe("passing a task on from the box", () => {
     expect(within(box).getByRole("button", { name: "Send back" })).toBeTruthy();
   });
 
-  it("the box says who it came through: 'via' and their small faces, in order, after the sender", () => {
+  it("the box's head is the way it came, in faces at 32px with its marks, in place of 'from' and the rest (unit S40)", () => {
     const passed = task({ title: "Bump the SDK", from: mo.id, via: [lady.id, bob.id] });
     act(() => useDesk.setState({ inbox: [passed] }));
     render(<Inbox />);
     const box = openBox("Bump the SDK");
     const top = box.querySelector(".top") as HTMLElement;
-    const via = top.querySelector(".via") as HTMLElement;
-    expect(via.previousElementSibling?.className).toBe("who");
-    expect(via.querySelector(".from")?.textContent).toBe("via");
-    // The spot-forward icon before the word (unit S21).
-    expect(via.firstElementChild?.getAttribute("class")).toBe("i spot-forward");
-    const ones = [...via.querySelectorAll(".one")];
-    expect(ones.map((one) => one.getAttribute("title"))).toEqual(["Lady Allady", "Bob"]);
-    expect(ones.every((one) => one.querySelector(".face.mini"))).toBe(true);
+    expect([...top.children].map((child) => child.className)).toEqual(["", "way large long"]);
+    expect(top.textContent).toBe("Bump the SDK");
+    expect(top.querySelector(".whom, .via, .who")).toBeNull();
+    const way = top.querySelector(".way") as HTMLElement;
+    expect(way.getAttribute("title")).toBe(
+      "Mo sent it to Lady Allady. Lady Allady passed it to Bob. Bob passed it to you.",
+    );
+    // Mo, the arrow, Lady, the mark, Bob, the mark, me: in order, the faces at 32px.
+    expect([...way.children].map((child) => child.getAttribute("class"))).toEqual([
+      "face mini",
+      "i arrow spot-to",
+      "face mini",
+      "i mark spot-forward",
+      "face mini",
+      "i mark spot-forward",
+      "face mini",
+    ]);
+    expect([...way.querySelectorAll(".face")].map((face) => face.getAttribute("style"))).toEqual(
+      [mo, lady, bob, ash].map((one) => expect.stringContaining(one.avatar.colour)),
+    );
     // Mo may not get it back from me (he sent it); Lady and Bob may.
     fireEvent.click(within(box).getByRole("button", { name: "Pass it on" }));
     expect(
