@@ -649,3 +649,15 @@ Sent with a passed task: Priya's face and the forward arrow, still in Waiting.
 ![Dark: the new-task box's picker with GitHub installed](visual/2026-12-04-s27-new-task-picker.png)
 
 ![](visual/2026-12-04-owner-icon-picks.png)
+
+![Dark: the Inbox scrolled to its end](visual/2026-12-04-s30-inbox-foot.png)
+
+![Dark: Sent with its bar, the bin after the title, and the menu's Send a task](visual/2026-12-04-s30-sent-bar.png)
+
+![Dark: the new-task box for You](visual/2026-12-04-s30-new-task-you.png)
+
+![Dark: a run with three prompts on the side and the jump to the latest](visual/2026-12-04-s30-run-side.png)
+
+![Dark: the receipt](visual/2026-12-04-s30-receipt.png)
+
+![Dark: the bin](visual/2026-12-04-s30-bin.png)
