@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Spot: Failed with an exclamation mark, and the teammate filter</title>
+<title>Spot: stopped or failed with an exclamation mark, and the teammate filter</title>
 <script src="./support.js"></script>
 </head>
 <body>
@@ -71,8 +71,8 @@
 <main style="display: flex; flex-direction: column; gap: 40px; padding: 28px 32px 48px; box-sizing: border-box">
 <section aria-label="The icons still open" style="display: flex; flex-direction: column; gap: 16px">
 <header style="display: flex; flex-direction: column; gap: 4px">
-<h1 style="margin: 0; font: 600 24px/1.25 var(--title); letter-spacing: -0.01em">Round three: Failed, with an exclamation mark</h1>
-<p style="margin: 0; color: var(--text-dim); max-width: 780px">Everything else is decided, and shown in the strip below and on the right as it will be built: Awaiting with the dot at the top, the hooks for Sent back and Forwarded, and the head of the menu as the dot with its sparkle and “Spot”. Failed is the one left: six ways to give it an exclamation mark. What shows as chosen is my suggestion until you press another.</p>
+<h1 style="margin: 0; font: 600 24px/1.25 var(--title); letter-spacing: -0.01em">Round three: stopped or failed, with an exclamation mark</h1>
+<p style="margin: 0; color: var(--text-dim); max-width: 780px">Everything else is decided, and shown in the strip below and on the right as it will be built: Awaiting with the dot at the top, the hooks for Sent back and Forwarded, and the head of the menu as the dot with its sparkle and “Spot”. One drawing is left, and it now stands for two states: a run of yours that stopped and one that failed, both under the Dashboard’s “Needs action”. Six ways to give it an exclamation mark. What shows as chosen is my suggestion until you press another. The square dot you picked for Stopped is not a tile any more.</p>
 </header>
 <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px; padding: 10px 14px; background: var(--queue); border: 1px solid var(--line-dim); border-radius: 12px">
 <span style="font: 600 11px var(--body); letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-dim)">Decided</span>
@@ -114,7 +114,7 @@
 </div>
 <div style="display: flex; flex-direction: column; gap: 14px">
 <div style="overflow: hidden; background: var(--queue); border: 1px solid var(--line-dim); border-radius: 12px">
-<h2 style="margin: 0; display: flex; align-items: center; min-height: 44px; padding: 0 14px; background: var(--qhead); font: 600 15px var(--title); letter-spacing: -0.01em">All nine, on a row</h2>
+<h2 style="margin: 0; display: flex; align-items: center; min-height: 44px; padding: 0 14px; background: var(--qhead); font: 600 15px var(--title); letter-spacing: -0.01em">All eight, on a row</h2>
 <sc-for list="{{ rows }}" as="r" hint-placeholder-count="9">
 <div style="display: flex; align-items: flex-start; gap: 12px; padding: 7px 14px; border-top: 1px solid var(--line-dim)">
 <span class="tl" role="img" aria-label="{{r.stateName}}" style="background: {{r.tileBg}}; color: {{r.tileFg}}; border-color: {{r.tileLine}}">@@GLYPH:r@@</span>
@@ -126,9 +126,9 @@
 <div style="display: flex; flex-wrap: wrap; align-items: flex-start; gap: 14px 22px">
 <div style="flex: none; width: 204px; display: flex; flex-direction: column; gap: 4px; padding: 16px 12px; background: var(--rail); border: 1px solid var(--line-dim); border-radius: 12px; box-sizing: border-box">
 <span class="nav head"><svg class="i h" viewBox="0 0 24 24" aria-hidden="true"><use href="{{makeIcon}}"></use></svg><span>Spot</span></span>
-<span class="nav on"><svg class="i b" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-in"></use></svg><span>Inbox</span><span class="count">12</span></span>
-<span class="nav"><svg class="{{dashCls}}" viewBox="0 0 24 24" aria-hidden="true"><rect class="a" x="3.5" y="3.5" width="6.5" height="6.5" rx="1"></rect><rect class="b" x="14" y="3.5" width="6.5" height="6.5" rx="1"></rect><rect class="c" x="3.5" y="14" width="6.5" height="6.5" rx="1"></rect><rect class="d" x="14" y="14" width="6.5" height="6.5" rx="1"></rect></svg><span>Dashboard</span></span>
-<span class="nav"><svg class="i b" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-out"></use></svg><span>Sent</span></span>
+<span class="nav on"><svg class="i b" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-in"></use></svg><span>In</span><span class="count">7</span></span>
+<span class="nav"><svg class="{{dashCls}}" viewBox="0 0 24 24" aria-hidden="true"><rect class="a" x="3.5" y="3.5" width="6.5" height="6.5" rx="1"></rect><rect class="b" x="14" y="3.5" width="6.5" height="6.5" rx="1"></rect><rect class="c" x="3.5" y="14" width="6.5" height="6.5" rx="1"></rect><rect class="d" x="14" y="14" width="6.5" height="6.5" rx="1"></rect></svg><span>Dashboard</span><span class="count">6</span></span>
+<span class="nav"><svg class="i b" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-out"></use></svg><span>Out</span></span>
 </div>
 <div style="flex: 1 1 200px; min-width: 0; display: flex; flex-direction: column; gap: 8px">
 <h3 style="margin: 0; color: var(--text-dim); font: 600 11px var(--body); letter-spacing: 0.06em; text-transform: uppercase">Small, as on a badge</h3>
@@ -136,7 +136,7 @@
 <sc-for list="{{ rows }}" as="m" hint-placeholder-count="9"><span style="display: inline-flex; align-items: center; gap: 7px; font-size: 13px"><span class="smg">@@GLYPH:m@@</span>{{m.stateName}}</span></sc-for>
 </div>
 <h3 style="margin: 10px 0 0; color: var(--text-dim); font: 600 11px var(--body); letter-spacing: 0.06em; text-transform: uppercase">A task passed on</h3>
-<div style="display: flex; align-items: center; gap: 7px; font: 600 13px var(--body)"><svg class="face" viewBox="0 0 40 40" aria-hidden="true" style="background: var(--lilac)"><use href="#f4"></use></svg>Bob<svg class="i b" viewBox="0 0 24 24" aria-hidden="true" style="margin: 0 2px"><use href="{{fwdIcon}}"></use></svg><svg class="face" viewBox="0 0 40 40" aria-hidden="true" style="background: var(--pink)"><use href="#f2"></use></svg>Priya</div>
+<div style="display: flex; align-items: center; gap: 7px; font: 600 13px var(--body)"><svg class="face" viewBox="0 0 40 40" aria-hidden="true" style="background: var(--yellow)"><use href="#f1"></use></svg>You<svg class="i s" viewBox="0 0 24 24" aria-hidden="true" style="color: var(--text-dim)"><use href="#i-arrow"></use></svg><svg class="face" viewBox="0 0 40 40" aria-hidden="true" style="background: var(--lilac)"><use href="#f4"></use></svg>Bob<svg class="i b" viewBox="0 0 24 24" aria-hidden="true" style="margin: 0 2px"><use href="{{fwdIcon}}"></use></svg><svg class="face" viewBox="0 0 40 40" aria-hidden="true" style="background: var(--pink)"><use href="#f2"></use></svg>Priya</div>
 </div>
 </div>
 </div>
@@ -145,12 +145,12 @@
 <section aria-label="The teammate filter" style="display: flex; flex-direction: column; gap: 16px">
 <header style="display: flex; flex-direction: column; gap: 4px">
 <h2 style="margin: 0; font: 600 24px/1.25 var(--title); letter-spacing: -0.01em">Filter a lane by teammate</h2>
-<p style="margin: 0; color: var(--text-dim); max-width: 760px">Three ways to do it, each working here on the same lane. Every lane of Sent (Waiting, Forwarded, Done) would get its own. Turn the mouse wheel over the faces, then press one.</p>
+<p style="margin: 0; color: var(--text-dim); max-width: 760px">Three ways to do it, each working here on the same lane. Every lane of Out (Waiting, Forwarded, Done) would get its own. Turn the mouse wheel over the faces, then press one.</p>
 </header>
 <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px">
-<span style="margin-right: 6px; font: 600 22px/38px var(--title); letter-spacing: -0.01em">Sent</span>
+<span style="margin-right: 6px; font: 600 22px/38px var(--title); letter-spacing: -0.01em">Out</span>
 <span class="fake q" role="img" aria-label="The bin: 2 withdrawn tasks" title="The bin: 2 withdrawn tasks"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-bin"></use></svg><span class="n">2</span></span>
-<span style="margin-left: 8px; color: var(--text-dim); font-size: 13px">Also shown: the bin for withdrawn tasks, after Sent’s title. “Send a task” has moved to the menu.</span>
+<span style="margin-left: 8px; color: var(--text-dim); font-size: 13px">Also shown: the bin for withdrawn tasks, after Out’s title. “Send a task” has moved to the menu.</span>
 </div>
 <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; align-items: start">
 <div style="display: flex; flex-direction: column; gap: 10px">
@@ -226,8 +226,7 @@ class Component extends DCLogic {
       { key: 'new', name: 'New', was: 'A', fixed: true, tint: null, title: 'Add a retry to the image upload', two: 'Requested artifact: Pull request · open', options: one('#i-in') },
       { key: 'review', name: 'Review', was: 'C', fixed: true, tint: 'var(--sky)', title: 'Show the delivery estimate on the cart page', two: 'Handed back: cart-estimate.png', options: one('#r-c') },
       { key: 'back', name: 'Sent back', was: '2', fixed: true, tint: null, title: 'Audit the S3 bucket policies', two: 'Bob sent it back: “Which account? There are three.”', options: one('#bk-2') },
-      { key: 'stopped', name: 'Stopped', was: 'D', fixed: true, tint: 'var(--yellow)', title: 'Rename the billing feature flags to the new scheme', two: 'Has a question: rename them in shop-web too?', options: one('#s-d') },
-      { key: 'failed', pick: 'failed', name: 'Failed', where: 'Your run could not finish.', tint: 'var(--red)', first: 'A · YOUR FIRST PICK', title: 'Make the product search endpoint twice as fast', two: 'Could not finish: 2 of 14 search tests fail.', options: many(open.failed, 'icon') },
+      { key: 'failed', pick: 'failed', name: 'Stopped or failed', where: 'A run of yours needs you.', tint: 'var(--red)', first: 'A · YOUR FIRST PICK', title: 'Make the product search endpoint twice as fast', two: 'Could not finish: 2 of 14 search tests fail.', options: many(open.failed, 'icon') },
       { key: 'awaiting', name: 'Awaiting', was: '1', fixed: true, tint: 'var(--lilac)', title: 'Add a dark mode to the docs site', two: 'Bob has not started.', options: one('#w-1') },
       { key: 'running', name: 'Running', was: 'C', fixed: true, tint: 'var(--aqua)', title: 'Cut the image proxy’s cold start', two: '03:32', options: [{ id: 'a', name: 'Your pick', kind: 'orbit' }] },
       { key: 'done', name: 'Done', was: 'A', fixed: true, tint: 'var(--mint)', title: 'Fix the empty last page in the product list', two: 'Done', options: one('#d-a') },
@@ -275,7 +274,7 @@ class Component extends DCLogic {
       { title: 'Make every /feed route answer within 200 ms', to: 'bob', st: 'running' },
       { title: 'Rewrite the CSV importer to read rows as a stream', to: 'priya', st: 'awaiting' },
       { title: 'Bump the Node image to 24 in shop-web', to: 'mo', st: 'awaiting' },
-      { title: 'Move shop-web to React 19', to: 'dana', st: 'failed' },
+      { title: 'Move shop-web to React 19', to: 'dana', st: 'running' },
       { title: 'Add a dark mode to the docs site', to: 'bob', st: 'awaiting' },
       { title: 'Write the release notes for 3.2', to: 'lee', st: 'running' },
       { title: 'Audit the S3 bucket policies', to: 'sam', st: 'awaiting' },
@@ -351,7 +350,7 @@ class Component extends DCLogic {
     const rows = defs.filter((def) => !def.menu).map((def) => Object.assign({ stateName: def.name, title: def.title, two: def.two }, this.tileOf(def), this.glyph(this.pickOf(def))));
     const find = (key) => defs.find((def) => def.key === key);
     const word = (key) => { const def = find(key); return said(def, this.pickOf(def)); };
-    const picked = 'Shown now: Failed ' + word('failed') + ' · the Dashboard’s icon ' + this.state.way + ', pace ' + this.state.pace + '. Tell me those, and the filter: A, B or C.';
+    const picked = 'Shown now: stopped or failed ' + word('failed') + ' · the Dashboard’s icon ' + this.state.way + ', pace ' + this.state.pace + '. Tell me those, and the filter: A, B or C.';
     const seg = (on) => (on ? 'seg on' : 'seg');
     const dash = this.dashDefs();
     const ways = dash.ways.map((w) => ({
