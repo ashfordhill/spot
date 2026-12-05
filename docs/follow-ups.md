@@ -849,3 +849,37 @@ A file handed back before S31 has no `size`, `by` or `at` on its artifact: the A
 shows no size, the task's receiver as its maker (with the agent named in the task's result), and
 when the task ended. A file handed back by hand before S19's records has no maker but the receiver
 either. Nothing goes back to fill these in.
+
+## 115. The menu's head before joining a hub is there, and cannot be pressed (unit S32)
+
+S30 left Send a task out of the menu until the desk joined a hub; the banner above it still said
+"Spot". S32 took the banner away and made Send a task the menu's head, so before joining the head
+is shown, off (`disabled`), and the name stays at the top of the menu. If the owner would rather
+it went to Settings' Hub well, or was left out as before, it is one line in `Rail.tsx`.
+
+## 116. The two marks are drawn nowhere in the app (unit S32)
+
+`design/icons/spot.svg` (the dark theme's mark) and `mark.svg` (the light's) were the banner's.
+With the banner gone nothing in the app draws them; the app keeps its copies (the theme test still
+holds them equal to `design/icons/`), and the page has no favicon. The brief said the favicon and
+`mark.svg` do not change, so both files stay as they are.
+
+## 117. An extension cannot draw Spot's tiles without copying them (unit S32)
+
+`/spot-tokens.css` gives an extension `--spot` and the new `--on-spot`, but the tile's rule
+(`.state` in the web app's `app.css`) and the eight drawings live in the web app; no extension
+draws a state today. If one should, the tile's rule and the drawings could be served alongside
+the tokens.
+
+## 118. In the Thumbnails view the face can hide Running's dot as it goes round (unit S32)
+
+A thumbnail lays the person's face over the lower right of the state's tile, as it did before
+S32. Running's dot passes under the face for part of each turn. Nothing is lost (the tile is named
+"Running" and the ring shows), but the face could sit a little lower if the owner minds.
+
+## 119. Old rules left in the mock (unit S32)
+
+The mock keeps a few rules and symbols no screen now uses: the hopping dots' sizes in In's heads
+and the List view's strips, the banner's `r-spot` and `d-spot` symbols (the marks' drawings),
+and S26's tile icons `eye-check`, `warn`, `glass` and `stop-filled` (`check` still serves
+buttons; the stop button draws `stop`). They do no harm; a tidy of the mock could take them out.

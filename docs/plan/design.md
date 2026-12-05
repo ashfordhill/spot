@@ -27,7 +27,7 @@ written with those words and capitals) and attachments (optional).
 | Run | One execution of a task by the receiver's agent in a folder on their machine. |
 | Agent | A coding agent the person already has installed (Claude Code, Codex). Spot drives its command line; it is not an agent itself. |
 | Extension | A folder a desk installs (S27; "plugin" from S6 to S26): one Spot ships (Tally, GitHub) or a person's own. It can add a page with its own menu item and count, kinds of artifact, agents, routes and events, use everything the screens use, and use the agents (section 9, `docs/extensions.md`). |
-| The spot | The orange dot. Lit, it means "this needs you"; inside the two spot icons (S21) it is the task itself being moved. It is used for nothing else. |
+| The spot | The orange dot. Lit, it means "this needs you"; inside the two spot icons (S21) and, since S32, in every state's icon it is the task itself: what is drawn around it, or what it has become, says where the task stands. It is used for nothing else. |
 
 ## 3. Shape
 
@@ -741,8 +741,9 @@ same in both, only the paint differs. `<html data-theme="dark">` or `"light"`:
 - *Dark*, the default (unit S16b): a dark workspace a team would use at work: quiet surfaces, thin
   lines, plain shapes, careful type. Its character comes from a few things only, each used with
   restraint: the colour of the dark itself, a deep aubergine (`--desk` #15131f); the spot, orange,
-  for "this needs you" (and, inside the two spot icons, the task being moved; S21) and nothing else; small pastel accents for state (the state tiles, the
-  outcome badges, the faces' backgrounds); a heading typeface with some personality, Space Grotesk,
+  for "this needs you" (and, inside the two spot icons and every state's icon, the task itself;
+  S21, S32) and nothing else; small pastel accents for state (the outcome badges, the chips, the
+  faces' backgrounds; S32: no longer behind the state tiles); a heading typeface with some personality, Space Grotesk,
   for headings only (screen names, task titles, lane names, box headings, at weight 600); a faint
   dot grid on the page (1px dots, 24px apart). Everything else is plain: IBM Plex Sans for the rest,
   buttons included, JetBrains Mono for the log, the receipt's lines and code; panels and cards on
@@ -753,8 +754,8 @@ same in both, only the paint differs. `<html data-theme="dark">` or `"light"`:
   `--accent` bar on its left edge. Page heads have no box: the name at 22px in the light theme's
   line. Cards: `--card`, under the mouse `--card-up` and the `--line` line, work that is over
   `--card-dim` with its title dim; the facts on a card's last line have no fill, dim words parted by
-  a middle dot. State tiles are the state's pastel with an `--ink` icon; the three with the spot
-  (New, Sent back, Forwarded) on `--paper` with the `--line-dim` line (S26). Buttons: the main one `--accent` with `--on-accent` words, the others `--paper` with the
+  a middle dot. State tiles (S32) are all one plain square: `--paper`, the `--line-dim` line, the
+  icon's lines in `--text`. Buttons: the main one `--accent` with `--on-accent` words, the others `--paper` with the
   line, the one that throws something away with its icon in `--danger`; radius 8px; a little
   lighter under the mouse; nothing moves when pressed. A choice of a few: the chosen one
   `--accent-soft` with light words, the others dim. A box or pop-up: `--panel`, the line, `--r-box`,
@@ -773,23 +774,35 @@ well changes it at once and remembers it in that browser; other windows of the d
 pages included, follow.
 
 **Sidebar** (both themes; the dark one in its own colours, above). The sidebar is 216px wide, the
-full height of the window, with the Spot mark and name; the mark is the theme's own (the spot in the
-dark, the redesign's in the light). In, Dashboard and Out come first (S31); then (S27), under a
+full height of the window. Until S32 a banner at its head held the Spot mark and name (the mark the
+theme's own); S32 took it away: the menu's head is Send a task (below). In, Dashboard and Out come
+next (S31); then (S27), under a
 thin line that shows only while some extension has an item, an item for each extension that is on
 and has a page (its icon, or the puzzle piece, and its name). Artifacts (S31: the artifacts icon,
 `design/icons/artifacts.svg`, no count) and Settings sit together at the bottom, Artifacts just
 above Settings.
 
-**Send a task** (S30, the mock's screens 45 and 52) is the first thing in the menu, above In,
-on every screen, with a little space under it: the orange spot, large, with a dark plus in it (a
-new spot is a new task; `design/icons/spot-new.svg`), then the words "Send a task". It is a button,
-not a screen: pressing it opens the new-task box over whatever screen is open, and no menu item
-changes. In the 60px icon layout it is the spot alone, with the `title` and `aria-label` "Send a
-task". It is not there before the desk has joined a hub. The selected
+**Send a task** (S30, the mock's screens 45 and 52; S32, screen 62) is the first thing in the
+menu, its head, on every screen, with a little space under it. Since S32 it is the orange dot with
+its sparkle (a new spot is a new task; `design/icons/spot-new.svg`, the owner's c-2), 28px, then
+the word "Spot" in the type the banner had (the title face at 23px, weight 750, tight); S30 drew
+it as the spot with a dark plus and the words "Send a task". Its `title` and `aria-label` are
+"Send a task"; under the pointer it lights as a menu item does. It is a button, not a screen:
+pressing it opens the new-task box over whatever screen is open, and no menu item changes. In the
+60px icon layout it is the dot with its sparkle alone. Before the desk has joined a hub it is
+there but cannot be pressed (S32; S30 left it out then, when the banner still held the name). The
+page's title, the favicon and `design/icons/mark.svg` stay as they were. The selected
 screen has an indigo-tinted background. The three screens' icons (S26) are the spot coming in
 (In: an arrow down into a tray, the spot above it), the stencil (Dashboard: four squares, the
 top-left one in the spot's colour) and the spot going out (Out: an arrow up out of the tray, the
-spot under it, always orange). Two items have a count (S31): In and the Dashboard. At the right edge
+spot under it, always orange). S32: while at least one run of mine is running (the Dashboard's
+Running holds a card; `boardRunning` in `places.ts`, the same list the lane shows), the orange
+goes round the Dashboard's four squares clockwise (top left, top right, bottom right, bottom
+left), one a second, four seconds a round, one square lit at a time, each fading in and out over
+about a quarter of a second (`.dash.go`, keyframes `lit`, the numbers of the mock's
+`.dash.go.p1.s1` in its opt.css). With nothing running, and for a person who asks for less motion,
+it is still, the top-left square lit. It starts and stops without a reload, in the icon layout
+too; the count is apart from it. Two items have a count (S31): In and the Dashboard. At the right edge
 of the item, a small round chip in the spot's colour with a dark number, nothing at zero,
 `role="img"`: on In the size of its New (`signals.inbox`), named "<n> new under In"; on the
 Dashboard the size of its Needs action (`signals.dashboard`), named "<n> on the Dashboard need action". Each
@@ -1034,27 +1047,35 @@ The same small box opens from In's Forwarded and Sent back: "I passed it on" or 
 when, to whom, and under "Why?" my reason. It is kept in the desk's own record (`Handled`).
 
 State tiles (S26: one icon for each state, `TileKind` and `TILE_NAMES` in `places.ts`, drawn by
-`parts/StateTile.tsx`; the mock's screen 52). The tile has a `title` and an `aria-label`, the
-state's name; the three with the spot are on the paper colour with a thin line, the others on
-their pastel with an `--ink` icon, in both themes:
+`parts/StateTile.tsx`; the mock's screens 52 and 62). The tile has a `title` and an `aria-label`,
+the state's name. S32: every state is drawn on the orange dot, the task itself, from one table
+(`DRAWINGS` in `StateTile.tsx`, a file each in `design/icons/`): lines in the text's colour, 2
+wide, round ends; the dot in `--spot`; anything drawn on the dot in `--on-spot` (#15131f in both
+themes), 2.2 wide. Every tile is one plain square, 34px, radius 8px: `--paper`, the `--line-dim`
+line, the icon 20px in `--text` (the ring 24px), in both themes; no pastel behind any state.
 
-| State | Where | Tile colour | Icon |
-| --- | --- | --- | --- |
-| New | a task sent straight to me, waiting | paper | the spot coming in (`design/icons/spot-in.svg`) |
-| Review | work that came for my review; my run waiting for my own look (S31) | sky | the eye with a check (`IconEyeCheck`) |
-| Sent back | a task sent back to me; one I sent back | paper | the spot going back (`spot-back.svg`) |
-| Stopped | a run that waits for me (a question, a permission, an artifact, changes asked for) or that I stopped | red | S31: drawn as Failed, the warning triangle; named "Stopped" (the filled square is on no row or card; the button that stops an agent keeps it) |
-| Failed | a run that failed | red | the warning triangle (`IconAlertTriangle`) |
-| Awaiting | someone else has to act and has not started: Out's Waiting | lilac | the hourglass (`IconHourglassEmpty`) |
-| Running | an agent works on it; on Out (S31), named "In progress": the receiver has started it | aqua | three dots, hopping (still for a person who asks for less motion) |
-| Done | done, signed off, or done by hand | mint | the check (`IconCheck`) |
-| Forwarded | a task passed to me; one I passed on; on Out, one its receiver passed on | paper | the spot going on (`spot-forward.svg`) |
+| State | Where | Icon (S32; the owner's id) |
+| --- | --- | --- |
+| New | a task sent straight to me, waiting | the spot coming into the tray (`design/icons/spot-in.svg`, as S26 drew it) |
+| Review | work that came for my review; my run waiting for my own look (S31) | the dot under a magnifying glass (`spot-review.svg`, r-c) |
+| Sent back | a task sent back to me; one I sent back | a round hook back, the dot at its tail (`spot-back.svg`, bk-2) |
+| Stopped | a run that waits for me (a question, a permission, an artifact, changes asked for) or that I stopped | drawn as Failed; named "Stopped" (the button that stops an agent keeps its filled square) |
+| Failed | a run that failed | the big dot with an exclamation mark on it (`spot-failed.svg`, f-2) |
+| Awaiting | someone else has to act and has not started: Out's Waiting | the hourglass, the dot the sand still at the top (`spot-awaiting.svg`, w-1) |
+| Running | an agent works on it; on Out (S31), named "In progress": the receiver has started it | a ring at a third of the text's strength, the dot riding on it, once round in 2.4 s, even, for ever; still, the dot at the top, for less motion (`spot-running.svg`) |
+| Done | done, signed off, or done by hand | the big dot with a check on it (`spot-done.svg`, d-a) |
+| Forwarded | a task passed to me; one I passed on; on Out, one its receiver passed on | Sent back's mirror image, the hook going on (`spot-forward.svg`, fw-2) |
+
+The ring takes the place of the hopping dots wherever they stood for a state (In's group heads, the
+cards); the ask panel's three dots, while an agent writes, are not a state and stay. Done and
+Failed are the same big dot, told apart by the check and the mark; at the smallest size they show
+(17px, a row of the List view) both read. In's group heads draw their state at 15px.
 
 **The two spot icons** (S21; `design/icons/spot-back.svg` and `spot-forward.svg`, the mock's
 screen 49). The task itself being moved: on a 24px grid, 2px round strokes, the spot a 5px filled
-circle in `--spot`, the arrow in `currentColor`. spot-back: the spot at the lower right; an arrow
-leaves it, curves over and points back to the left. spot-forward: the spot at the left; a straight
-arrow leaves it to the right. They are the tile of sent-back and forwarded cards and rows, stand
+circle in `--spot`, the hook in `currentColor`. Since S32 (the owner's bk-2 and fw-2) they are
+mirror images: spot-back an arrow to the left that turns round and down into a hook, the spot at
+its tail, lower left; spot-forward the same to the right, the spot lower right. They are the tile of sent-back and forwarded cards and rows, stand
 before the words in the receipt's Sent back and Forwarded badges, on the task box's send-back and
 pass-on buttons, in the way in faces (S31), on In's Forwarded and Sent back heads, and beside "via".
 
@@ -1272,9 +1293,11 @@ A new person's seed is their name; their colour is picked from the seven by the 
 New is empty), `dashboard.svg` (the stencil; S26: its top-left square in the spot's colour),
 `spot-out.svg` (Out, S26: the spot going out), `artifacts.svg` (S31: a page with a folded corner and
 lines), `settings.svg` (S16b; S15's second set is gone; S26
-replaced `inbox.svg` and `sent.svg`). The mark at the top of the rail is the theme's own: `spot.svg` (the spot) in the dark,
-`mark.svg` (the redesign's) in the light. The two spot icons (S21, above) are drawn for Spot and
-inlined from `design/icons/` (copied into the app). Every other icon comes from `@tabler/icons-react` at `stroke={2.4}`:
+replaced `inbox.svg` and `sent.svg`). The mark at the top of the rail was the theme's own
+(`spot.svg` in the dark, `mark.svg` in the light) until S32 took the banner away; both files stay.
+The two spot icons (S21, above) and, since S32, every state's icon (`spot-review`, `spot-failed`,
+`spot-awaiting`, `spot-running`, `spot-done`) and the menu's head (`spot-new`) are drawn for Spot
+and inlined from `design/icons/` (copied into the app). Every other icon comes from `@tabler/icons-react` at `stroke={2.4}`:
 
 | Use | Icon |
 | --- | --- |
@@ -1284,7 +1307,7 @@ inlined from `design/icons/` (copied into the app). Every other icon comes from 
 | send back (confirm); a task sent back (S21) | spot-back (`design/icons/spot-back.svg`, S21) |
 | pass it on; a task passed on; via (S13, S21) | spot-forward (`design/icons/spot-forward.svg`, S21) |
 | withdraw; remove a task of my own (S19); the bin on Out's bar (S30) | `IconTrash` |
-| Send a task, at the head of the menu (S30) | spot-new (`design/icons/spot-new.svg`): the spot, large, with a dark plus |
+| Send a task, the menu's head (S30; S32) | spot-new (`design/icons/spot-new.svg`): the dot with its sparkle (c-2) |
 | jump to the latest, in a run (S30) | `IconArrowDown` |
 | say | `IconArrowUp` |
 | stop (S31: no longer a tile; Stopped is drawn as Failed) | `IconPlayerStopFilled` |
@@ -1300,12 +1323,14 @@ inlined from `design/icons/` (copied into the app). Every other icon comes from 
 | check, allow; done by hand (S19); Accept, sign off (S22) | `IconCheck` |
 | attach a file as the artifact (S19); hand back a file instead (S22); a file's chip (S31) | `IconPaperclip` |
 | an artifact that held, did not (the receipt) | `IconCheck`, `IconX` |
-| the Review tile (S22; a run waiting for my look, S31) | `IconEyeCheck` |
+| the Review tile (S22; a run waiting for my look, S31) | S32: spot-review (`design/icons/spot-review.svg`) |
 | save the note, change the note (the receipt) | `IconArrowUp`, `IconEdit` |
 | open the receipt; copy it as JSON (S17) | `IconReceipt`, `IconCopy` |
 | check again | `IconRefresh` |
-| the Awaiting tile (S26) | `IconHourglassEmpty` |
-| the Failed tile; the Stopped tile (S31) | `IconAlertTriangle` |
+| the Awaiting tile (S26) | S32: spot-awaiting (`design/icons/spot-awaiting.svg`) |
+| the Failed tile; the Stopped tile (S31) | S32: spot-failed (`design/icons/spot-failed.svg`) |
+| the Running tile; Out's In progress (S32) | spot-running (`design/icons/spot-running.svg`) |
+| the Done tile (S32) | spot-done (`design/icons/spot-done.svg`) |
 | what was refused (the run's permission panel) | `IconKey` |
 | the note's edit tile (the receipt) | `IconEdit` |
 | new face | `IconDice5` |
@@ -2151,3 +2176,72 @@ What was done (section 8 and `docs/rules.md` say the whole of it):
 - Rows and cards: a title and no line of text, chips under it, the face at the right with its name
   as its label, no badges; a lane's head with its count at the right; the way in faces on
   forwarded rows and cards.
+
+### Every state drawn on the orange dot, the menu's head, the Dashboard's icon while something runs, 2026-12-04 (unit S32)
+
+The owner, on the evening of 2026-12-04, after using what S26 made (their words):
+
+> "For Done items, instead of giving them the green checkmark icon, give them a large orange dot
+> icon to match the theme of the app and maybe like a checkmark inside it..? idk, something with
+> the orange dot to indicate done. actuallly...let's make every icon something to do with the
+> orange dot to represent its state. Give me several optiosn for each icon in a mockup"
+
+and later, with a picture of the options they pressed (`.docs/visual/2026-12-04-owner-icon-picks.png`):
+
+> "I picked these options, although I don't like the Failed and Awaiting ones. the hourglass is
+> nice but maybe the dot could be in the middle instead of the bottom? or at the top? or maybe
+> just not an hourglass. not sure. and for the forwarded, can we make it curvy like the send back
+> one is. and for both can the arrow curve a little more circular to complement the Running
+> circular symbol."
+
+and after a second round of options:
+
+> "for Failed I want an exclamation so give me some different styles with that. for Awaiting, I
+> like 1. [...] For the Arrows, I chose 2. and Send a task I choose 2."
+
+> "for Send a task just have the orange dot (with the sparkly to represent new) and Spot (then we
+> would remove the dot spot banner). Because the orange dot will represent a Spot! and that will
+> be the task object."
+
+and, when the screens were named "In" and "Out" and "Needs action" went to the Dashboard (S31):
+
+> "the Dashboard can show the Needs Actions as it does, while either using the excalamation (this
+> could count for stopped items AND errored items) and the review icon. so we don't need a stop
+> icon there anymore but I suppose one would still be used within the agent chat"
+
+and, from the third round of options (the stopped-or-failed drawing, option 1; the Dashboard's
+icon, way 1 at pace 1):
+
+> "for A, I want 1. For the dashboard icon. 1 clockwise and once a second. I think for the
+> running icon it could slow down a little too. it's a little fast."
+
+> "If the Dashboard has something running, it should have a slow, non-distracting animation where
+> the orange color moves between boxs"
+
+What was done (section 8 and `docs/rules.md` say the whole of it):
+
+- Every state is drawn on the orange dot, from one table (`DRAWINGS` in `parts/StateTile.tsx`):
+  New as it was; Review the dot under the glass (r-c); Sent back and Forwarded round hooks, mirror
+  images, the dot at the tail (bk-2, fw-2); Stopped and Failed the big dot with the exclamation
+  mark (f-2); Awaiting the hourglass with the dot at the top (w-1); Running the faint ring with
+  the dot riding on it; Done the big dot with the check (d-a).
+- A token for the ink on the dot, `--on-spot` (#15131f in both themes); the app writes no colour.
+- A file for each drawing in `design/icons/` (`spot-review`, `spot-failed`, `spot-awaiting`,
+  `spot-running`, `spot-done`; `spot-back` and `spot-forward` redrawn; `spot-new` the dot with
+  its sparkle, c-2), copied into the app and kept the same by a test.
+- One plain tile behind every state: the paper, the dim line, the icon in the text's colour; the
+  pastels behind tiles are gone in both themes; badges and chips keep theirs, and the marks in
+  the Sent back and Forwarded badges and the way in faces are the new hooks.
+- Running's ring turns once in 2.4 s, evenly, for ever, and stands still (the dot at the top) for
+  less motion; it takes the hopping dots' place on tiles, cards, strips and In's heads; the ask
+  panel's writing dots stay.
+- The menu's banner is gone; its head is Send a task as the dot with its sparkle and "Spot" in
+  the banner's type (the dot alone in the icon layout), titled "Send a task", lit by the pointer
+  as an item is, opening the new-task box over any screen; before joining it shows, off.
+- The menu's Dashboard icon: while a run of mine is running (`boardRunning`, the lane's own list),
+  the orange goes round the four boxes clockwise, a box a second (`.dash.go`, keyframes `lit`);
+  still, top left, with nothing running and for less motion; it starts and stops with no reload.
+- The mock: every tile redrawn on its plain square in both themes, no banner on any screen, the
+  menu's head "Spot", the Dashboard's icon moving on the screens where a run of mine runs, and a
+  new screen 62 with the eight drawings on their tile, large and small, the menu's head, and the
+  Dashboard's icon still and moving.

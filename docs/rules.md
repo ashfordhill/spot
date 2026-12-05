@@ -29,10 +29,13 @@ One place for each task (S26, S31): a task is on one screen at a time, in one gr
   **Done**. On its bar, after the title, the bin: what I sent and withdrew (S30).
 
 The menu, top to bottom: **Send a task**, **In**, **Dashboard**, **Out**; at its foot, together,
-**Artifacts** and **Settings**. Send a task is first on every screen (S30): the orange spot with a
-dark plus, and the words. It opens the new-task box over the screen I am on and lights no menu
-item. Where the menu shows icons alone, it is the spot, titled "Send a task". The pages'
-addresses (`#/inbox`, `#/sent`) and the code's names keep the old words; a person reads In and Out.
+**Artifacts** and **Settings**. Send a task is first on every screen (S30), the menu's head: there
+is no banner above it (S32). It is the orange dot with its sparkle, a new task, and the word
+"Spot" in the type the banner had; its title and label are "Send a task", and the pointer lights
+it as it lights a menu item. It opens the new-task box over the screen I am on and lights no menu
+item. Before joining a hub it cannot be pressed. Where the menu shows icons alone, it is the dot
+with its sparkle, titled "Send a task". The pages' addresses (`#/inbox`, `#/sent`) and the code's
+names keep the old words; a person reads In and Out.
 
 **The table.** A task that was sent to me:
 
@@ -95,12 +98,26 @@ who has it now; the whole way in words is the title and label of the three toget
 to Bob. Bob passed it to Mo. Mo passed it to Priya.").
 
 **Tiles.** Every row and card starts with its state's tile, one icon for each state, named by its
-title: New (the spot coming in), Review (the eye with a check), Sent back (the spot going back),
-Failed (the warning triangle, red), Awaiting (the hourglass: someone else has to act), Running
-(three hopping dots; still for a person who asks for less motion), Done (the check), Forwarded (the
-spot going on). A stopped run shows Failed's tile, named "Stopped" (S31); the filled square shows
-on no row and no card, and the button that stops a running agent keeps its icon. On Out, a started
-task shows the Running tile named "In progress".
+title (S32): the orange dot is the task, and what is drawn around it, or what it has become, says
+where it stands. Lines in the text's colour, 2 wide, round ends; the dot in the spot's colour;
+anything drawn on the dot in a dark ink, the same in both themes.
+- New: the spot coming into the tray.
+- Review: the dot under a magnifying glass. A run waiting for my look has it too.
+- Sent back: a round hook back, the dot at its tail.
+- Stopped or failed: one drawing, the big dot with an exclamation mark on it; the tile is named
+  "Stopped" or "Failed". The button that stops a running agent keeps its own icon.
+- Awaiting: the hourglass, the dot the sand still at the top (someone else has to act).
+- Running: a faint ring, the dot riding on it, once round in 2.4 seconds, evenly, for ever; still,
+  the dot at the top, for a person who asks for less motion. On Out, a started task shows it named
+  "In progress". The three hopping dots that stood for running are gone; the ask panel's dots,
+  while an agent writes, stay.
+- Done: the big dot with a check on it.
+- Forwarded: Sent back's mirror image, the hook going on, the dot at its tail; the same drawing is
+  the mark in the way in faces.
+
+Every tile is the same plain square: the paper's colour, a thin dim line, no colour behind any
+state, in both themes. Badges and chips keep their colours; a small state mark inside one is the
+same drawing, sized to it.
 
 **Times.** A card in the Dashboard's Running shows a clock that counts up from the run's last
 start, every second: a failed or stopped run told something starts again, and its clock with it;
@@ -285,10 +302,16 @@ The orange spot means "this needs you", and the task itself where it moves.
     before S31; now they count here.
 - In's icon is the spot coming in: its dot is orange while New holds anything, a hollow ring when
   it is empty.
-- The Dashboard's icon is the stencil with its top-left square in the spot's colour; Out's is the
-  spot going out, its dot always orange. These are part of their drawings: nothing changes them.
-- Inside the New, Sent back and Forwarded tiles, and the way in faces' Forwarded mark, the spot is
-  the task itself, being moved.
+- The Dashboard's icon is the stencil of four boxes. While at least one run of mine is running (the
+  Dashboard's Running holds a card), the orange goes round the boxes clockwise, top left, top
+  right, bottom right, bottom left, one box a second, four seconds a round; one box is lit at a
+  time, each fading in and out over about a quarter of a second (S32). With nothing running, and
+  for a person who asks for less motion, it is still: the top-left box in the spot's colour. It
+  starts and stops as runs start and end, with no reload, in the icon-only menu too. Its count is
+  apart from this and does not change with it.
+- Out's icon is the spot going out, its dot always orange; the menu's head is the dot with its
+  sparkle. These are part of their drawings: nothing changes them.
+- In every state's tile, and the way in faces' Forwarded mark, the dot is the task itself (S32).
 - Nowhere else: no lane head and no other menu item lights. Artifacts has no count.
 
 ## Artifacts

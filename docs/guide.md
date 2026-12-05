@@ -117,6 +117,16 @@ Every row and card shows its state's tile (one icon for each state; its name sho
 pointer rests on it), its title and no line of text under it (unit S31): what a line used to say,
 a chip says, or the tile, or the lane. Everything else is one press away.
 
+Since unit S32 every state is drawn on the orange dot, the task itself, on one plain tile (the
+paper's colour, a thin line, no colour behind it): **New**, the dot coming into the tray;
+**Review**, the dot under a magnifying glass; **Sent back**, a round hook back with the dot at its
+tail; **Stopped** and **Failed**, one drawing, the big dot with an exclamation mark; **Awaiting**,
+the hourglass with the dot at the top; **Running** (and Out's "In progress"), a faint ring with the
+dot riding round it, once in 2.4 seconds (still, the dot at the top, if your system asks for less
+motion); **Done**, the big dot with a check; **Forwarded**, the hook going on. All eight are in
+`design/icons` (`spot-in`, `spot-review`, `spot-back`, `spot-failed`, `spot-awaiting`,
+`spot-running`, `spot-done`, `spot-forward`) and side by side on the mock's screen 62.
+
 - **In**: two columns side by side (one under the other on a narrow window: New, then Forwarded,
   then Sent back), beginning right under the bar.
   - **New**, on the left: what waits for you, in groups, each under a small head with its icon,
@@ -149,15 +159,17 @@ a chip says, or the tile, or the lane. Everything else is one press away.
   head: **Running** (your running runs, with the clock), **Needs action** (your runs that stopped
   or failed, and those waiting for your own look at what your agent made, oldest first) and
   **Done** (your own done work, newest first). In Needs action a stopped run and a failed one show
-  the same tile, the warning triangle, named "Stopped" or "Failed", and a chip says why: "Has a
-  question", "Needs a permission", "Needs an artifact", "Stopped by you", "Wants changes" (its
-  sender returned it) or "Failed". A run waiting for your look has the Review tile and a chip for
-  each file it made, with its name: press one to open the file. With nothing in it the lane says
-  "Nothing needs action." In Done, work waiting for its sender's sign-off has the chip "Under
-  review" with the sender's face; signed off, the chip goes. A card opens the run; a task you did
-  by hand opens its small box. The menu's Dashboard has a count, drawn as In's: how many cards
-  Needs action holds. A run whose task came back to your In, or was sent back, passed on or
-  withdrawn, leaves the board.
+  the same tile, the big dot with an exclamation mark, named "Stopped" or "Failed", and a chip
+  says why: "Has a question", "Needs a permission", "Needs an artifact", "Stopped by you", "Wants
+  changes" (its sender returned it) or "Failed". A run waiting for your look has the Review tile
+  and a chip for each file it made, with its name: press one to open the file. With nothing in it
+  the lane says "Nothing needs action." In Done, work waiting for its sender's sign-off has the
+  chip "Under review" with the sender's face; signed off, the chip goes. A card opens the run; a
+  task you did by hand opens its small box. The menu's Dashboard has a count, drawn as In's: how
+  many cards Needs action holds. While a run of yours is running, the orange in the Dashboard's
+  icon goes round its four boxes, clockwise, a box a second (unit S32); with nothing running, or if
+  your system asks for less motion, it stays on the top-left box. A run whose task came back to
+  your In, or was sent back, passed on or withdrawn, leaves the board.
 - **Out**: what you asked of others, three lanes: **Waiting** (its receiver has it and has not
   finished: the hourglass while they have not started, the Running tile named "In progress" once
   they have; nothing else of their work, no clock), **Forwarded** (its receiver passed it on: the
@@ -176,10 +188,11 @@ a chip says, or the tile, or the lane. Everything else is one press away.
   Extensions), two on a middling one (You, Theme, Hub and Agent; Folders and Extensions), one on a
   narrow one.
 
-**Send a task** is the first thing in the menu, above In, on every screen (unit S30): the
-orange spot, large, with a dark plus, then the words (the spot alone, with its name when the
-pointer rests on it, where the menu shows icons alone). It opens the new-task box over the screen
-you are on; nothing in the menu lights or changes, and closing the box leaves you where you were.
+**Send a task** is the first thing in the menu, its head, on every screen (units S30, S32): there
+is no banner; the orange dot with its sparkle, then "Spot" in large type (the dot alone, its name
+"Send a task" when the pointer rests on it, where the menu shows icons alone). It opens the
+new-task box over the screen you are on; nothing in the menu lights or changes, and closing the
+box leaves you where you were. Before you join a hub it is there but cannot be pressed.
 
 The Dashboard and Out each have a view switch on the bar, and each keeps its own choice:
 **Large** (the default: the lanes side by side filling the window; a card is one line, the tile,
