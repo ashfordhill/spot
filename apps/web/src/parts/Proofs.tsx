@@ -8,7 +8,7 @@ import {
   kindLabel,
   type Proof,
 } from "@spot/core";
-import { IconPuzzle } from "@tabler/icons-react";
+import { IconPaperclip, IconPuzzle } from "@tabler/icons-react";
 import { type CSSProperties, useState } from "react";
 import { api } from "../api.ts";
 import { useDesk } from "../store.ts";
@@ -81,10 +81,13 @@ export const useChip = (kind: string, ...labels: (string | null | undefined)[]):
 const askFor = (proof: Proof, chip: KindChip): ArtifactAsk => proof.ask ?? chip.ask ?? "link";
 
 /**
- * The words of an artifact handed back: its kind's label; for a line of text, the hint and the
- * text after it ("Email · sent to Dana").
+ * The words of an artifact handed back: its kind's label; for a file, its name with its extension
+ * ("checkout-p95.csv", unit S31); for a line of text, the hint and the text after it ("Email ·
+ * sent to Dana").
  */
 export function proofWords(proof: Proof, chip: KindChip): string {
+  // A file handed back says its name (unit S31); one only asked for, its kind's ("File").
+  if (askFor(proof, chip) === "file" && proof.name) return proof.name;
   if (askFor(proof, chip) !== "text" || proof.value.trim() === "") return chip.label;
   const hint = chip.hint.trim();
   const lead = hint === "" ? "" : `${hint[0]?.toLowerCase()}${hint.slice(1)} `;
@@ -323,7 +326,7 @@ export function ProofLink({ proof }: { proof: Proof }) {
       href={href}
       target="_blank"
       rel="noopener noreferrer"
-      title={proof.value}
+      title={proof.ask === "file" && proof.name ? `Open ${proof.name}` : proof.value}
     >
       {inside}
     </a>
@@ -366,4 +369,24 @@ export function useHandFields(done: Done | null, held: readonly Proof[]) {
     text: fieldChip("text", done, held, kinds),
     file: fieldChip("file", done, held, kinds),
   };
+}
+
+/**
+ * A file the agent made, as a chip with its name (unit S31: on a "Needs action" card waiting for my
+ * look, and on the run's screen): pressing it opens the file in a new tab.
+ */
+export function FileChip({ proof }: { proof: Proof }) {
+  const name = proof.name ?? "File";
+  return (
+    <a
+      className="chip file press"
+      href={api.fileUrl(proof.value)}
+      target="_blank"
+      rel="noopener noreferrer"
+      title={`Open ${name}`}
+    >
+      <I of={IconPaperclip} />
+      <span>{name}</span>
+    </a>
+  );
 }

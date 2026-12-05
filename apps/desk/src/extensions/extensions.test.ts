@@ -705,8 +705,12 @@ describe("the example, extensions/tally", () => {
     });
     // Its count (unit S27): the tasks sent to me, the one taken back left out.
     await eventually(async () => expect((await byId(ash, "tally")).badge).toBe(1));
-    // The Inbox's count is the desk's own: an extension's count is not one of its signals.
-    expect(Object.keys((await get<DeskState>(ash, "/api/state")).signals)).toEqual(["inbox"]);
+    // In's count and the Dashboard's are the desk's own (unit S31): an extension's count is not
+    // one of its signals.
+    expect(Object.keys((await get<DeskState>(ash, "/api/state")).signals)).toEqual([
+      "inbox",
+      "dashboard",
+    ]);
   });
 });
 

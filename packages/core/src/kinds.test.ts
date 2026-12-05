@@ -231,7 +231,9 @@ describe("the agent's report and the run prompt know no kind", () => {
     const lines = prompt.split("\n");
     expect(lines).toContain("- Artifact asked for: Email");
     expect(lines).toContain("- Artifact asked for: Pull request · merged");
-    expect(lines).toContain("Put any file you hand back in /out.");
+    expect(lines).toContain(
+      "Put any file you hand back in /out. Spot keeps each file handed back under Artifacts.",
+    );
     expect(lines).toContain("Say who it went to with EMAIL: <who>.");
     expect(lines).toContain(
       "This task also asks for Pull request · merged, which this desk cannot check: hand back what you can.",

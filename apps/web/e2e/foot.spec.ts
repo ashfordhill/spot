@@ -6,12 +6,12 @@ import { install, open, uninstall } from "./helpers.ts";
 /*
  * Every page scrolls to its foot (unit S30), by mouse, at 1440×900, 1100×700 and 420×800, in both
  * themes. The desks are given enough to scroll first: Bob sends Ash twenty-four tasks, of which Ash
- * runs ten (her Dashboard's Done) and leaves fourteen in her Inbox; Ash sends Bob twelve (her
- * Sent's Waiting); Tally is installed for its page. On each screen the mouse wheel goes to the end:
- * the part that scrolls ends at the window's bottom edge, and its last row is whole, with the
- * page's usual space after it inside the scroll. The Inbox's columns begin as high as the lanes on
- * the Dashboard and Sent. Afterwards what was sent is withdrawn and Tally removed: the inboxes are
- * empty again.
+ * runs ten, each handing back a file that she accepts (her Dashboard's Done, and ten files on
+ * Artifacts), and leaves fourteen in her In; Ash sends Bob twelve (her Out's Waiting); Tally is
+ * installed for its page. On each screen the mouse wheel goes to the end: the part that scrolls ends
+ * at the window's bottom edge, and its last row is whole, with the page's usual space after it
+ * inside the scroll. In's columns begin as high as the lanes on the Dashboard and Out. Afterwards
+ * what was sent is withdrawn and Tally removed: nothing is new on either In again.
  */
 
 test.describe.configure({ mode: "serial" });
@@ -40,14 +40,30 @@ async function call<T>(base: string, method: string, path: string, body?: object
   return (await res.json()) as T;
 }
 
-const send = (from: string, to: string, title: string) =>
+const send = (from: string, to: string, title: string, proofs: string[] = []) =>
   call<Task>(from, "POST", "/api/tasks", {
     to,
     title,
     prompt: "Tidy it up.",
-    done: { text: "It is tidy, and the tests pass.", proofs: [] },
+    done: { text: "It is tidy, and the tests pass.", proofs },
     fileIds: [],
   });
+
+/** Waits until every task's latest run on Ash's desk is in `state`; gives those runs. */
+async function runsIn(tasks: Task[], state: string): Promise<Run[]> {
+  let found: Run[] = [];
+  await expect
+    .poll(
+      async () => {
+        const runs = await call<Run[]>(ASH, "GET", "/api/runs");
+        found = tasks.flatMap((task) => runs.filter((r) => r.taskId === task.id));
+        return tasks.every((task) => found.some((r) => r.taskId === task.id && r.state === state));
+      },
+      { timeout: 30_000 },
+    )
+    .toBe(true);
+  return found;
+}
 
 test.beforeAll(async ({ browser }) => {
   const extensions = await call<{ id: string; installed: boolean }[]>(
@@ -62,19 +78,18 @@ test.beforeAll(async ({ browser }) => {
   const folder = join(process.env.SPOT_E2E_BASE ?? "", "home", "projects", "feed-service");
 
   const toAsh: Task[] = [];
-  for (let i = 1; i <= 24; i++) toAsh.push(await send(BOB, ashId, `Foot task ${i} for Ash`));
+  for (let i = 1; i <= 24; i++)
+    toAsh.push(await send(BOB, ashId, `Foot task ${i} for Ash`, i <= 10 ? ["file"] : []));
   const ran = toAsh.slice(0, 10);
-  for (const task of ran)
-    await call(ASH, "POST", `/api/tasks/${task.id}/execute`, { prompt: "Tidy it up.", folder });
-  await expect
-    .poll(
-      async () => {
-        const runs = await call<Run[]>(ASH, "GET", "/api/runs");
-        return ran.every((task) => runs.some((r) => r.taskId === task.id && r.state === "done"));
-      },
-      { timeout: 30_000 },
-    )
-    .toBe(true);
+  for (const [at, task] of ran.entries())
+    await call(ASH, "POST", `/api/tasks/${task.id}/execute`, {
+      prompt: `Tidy it up. [file: foot-${at + 1}.csv]`,
+      folder,
+    });
+  // Each hands back a file, so each waits for Ash's own look (unit S31); she accepts them all.
+  for (const run of await runsIn(ran, "needs-look"))
+    await call(ASH, "POST", `/api/runs/${run.id}/done`, {});
+  await runsIn(ran, "done");
   for (const task of toAsh.slice(10)) waiting.push({ desk: BOB, id: task.id });
   for (let i = 1; i <= 12; i++) {
     const task = await send(ASH, bobId, `Foot task ${i} for Bob`);
@@ -149,22 +164,22 @@ for (const theme of THEMES) {
   for (const size of SIZES) {
     const at = `${theme}, ${size.width}×${size.height}`;
 
-    test(`${at}: the Inbox, the Dashboard and Sent scroll to the window's foot; the columns begin with the lanes`, async () => {
+    test(`${at}: In, the Dashboard and Out scroll to the window's foot; the columns begin with the lanes`, async () => {
       await look(theme, size);
-      await go("Inbox");
+      await go("In");
       // Nothing between the bar and the columns (unit S30: the quick line is gone).
       await expect(ash.locator(".quick")).toHaveCount(0);
       await expect(ash.locator(".task-queue").first()).toBeVisible();
       const columns = await ash.locator(".task-queue").first().boundingBox();
       const inbox = await atTheFoot(
-        "Inbox",
+        "In",
         ".page.inbox .panel",
         ".task-queue, .task.card",
         size.height,
       );
-      expect(inbox.scrolls, "the Inbox holds more than the window").toBe(true);
+      expect(inbox.scrolls, "In holds more than the window").toBe(true);
 
-      for (const name of ["Dashboard", "Sent"]) {
+      for (const name of ["Dashboard", "Out"]) {
         await go(name);
         await ash.getByRole("button", { name: "Large", exact: true }).click();
         const lane = await ash.locator(".lanes .lane").first().boundingBox();
@@ -176,10 +191,14 @@ for (const theme of THEMES) {
       }
     });
 
-    test(`${at}: Settings, a run and Tally's page scroll to the window's foot`, async () => {
+    test(`${at}: Settings, Artifacts, a run and Tally's page scroll to the window's foot`, async () => {
       await look(theme, size);
       await go("Settings");
       await atTheFoot("Settings", "main.main", ".page.settings > *", size.height);
+
+      await go("Artifacts");
+      await expect(ash.locator(".file-row")).toHaveCount(10);
+      await atTheFoot("Artifacts", ".page.artifacts .panel", ".files-head, .file-row", size.height);
 
       await go("Dashboard");
       await ash

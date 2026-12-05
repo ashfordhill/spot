@@ -82,6 +82,7 @@ describe("handled: the tasks I sent back or passed on (unit S16)", () => {
       from: "bob",
       what: "sent-back" as const,
       to: null,
+      via: [],
       reason: "Which flags? Name them.",
       summary: null,
       artifact: null,
@@ -93,6 +94,7 @@ describe("handled: the tasks I sent back or passed on (unit S16)", () => {
       from: "mo",
       what: "forwarded" as const,
       to: "priya",
+      via: ["bob"],
       reason: null,
       summary: null,
       artifact: null,
@@ -110,6 +112,7 @@ describe("handled: the tasks I sent back or passed on (unit S16)", () => {
       ...back,
       what: "forwarded",
       to: "mo",
+      via: [],
       reason: null,
       at: "2026-12-03T16:00:00.000Z",
     });
@@ -143,6 +146,8 @@ describe("handled: a task I finished by hand (unit S19)", () => {
         from: "bob",
         what: "sent-back",
         to: null,
+        // Kept before unit S31: nobody it went through before me.
+        via: [],
         reason: "Which flags?",
         summary: null,
         artifact: null,
@@ -155,6 +160,7 @@ describe("handled: a task I finished by hand (unit S19)", () => {
       from: "ash",
       what: "by-hand" as const,
       to: null,
+      via: [],
       reason: null,
       summary: "Merged after the checks passed.",
       artifact: {

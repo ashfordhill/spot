@@ -220,7 +220,7 @@ describe("unit S19: a task of my own and done by hand", () => {
     }
   });
 
-  it("a record kept before reads with no summary and no artifact", () => {
+  it("a record kept before reads with no summary, no artifact and nobody it went through", () => {
     const old = {
       taskId: "task-1",
       title: "Clean up the old flags",
@@ -230,6 +230,6 @@ describe("unit S19: a task of my own and done by hand", () => {
       reason: "Not mine.",
       at: "2026-12-03T14:00:00.000Z",
     };
-    expect(Handled.parse(old)).toEqual({ ...old, summary: null, artifact: null });
+    expect(Handled.parse(old)).toEqual({ ...old, summary: null, artifact: null, via: [] });
   });
 });

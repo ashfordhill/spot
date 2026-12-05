@@ -1,7 +1,17 @@
 import { join } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 import { ASH, BOB } from "./desks.ts";
-import { chooseFolder, compose, countOn, install, open, tileOf } from "./helpers.ts";
+import {
+  cardOf,
+  chooseFolder,
+  compose,
+  countOn,
+  go,
+  install,
+  open,
+  region,
+  tileOf,
+} from "./helpers.ts";
 
 /*
  * Bob sends Ash tasks; Ash runs one and sends one back. By mouse, in two browsers at once, with
@@ -26,8 +36,7 @@ test.afterAll(async () => {
   await bob.context().close();
 });
 
-const requestsNone = (page: Page) =>
-  page.getByRole("region", { name: "Requests" }).locator(".queue-none");
+const nothingNew = (page: Page) => region(page, "New").locator(".queue-none");
 
 const rateLimits = {
   title: "Add rate limits to the feed API",
@@ -37,9 +46,9 @@ const rateLimits = {
     "Put a rate limit in front of every /feed route. [pr: https://github.com/example/feed/pull/3]",
 };
 
-test("Bob sends Ash a task with a file; it reaches her inbox and her rail", async () => {
-  await expect(requestsNone(ash)).toHaveText("Nothing new, nothing to review, nothing sent back.");
-  await expect(countOn(ash, "Inbox")).toHaveCount(0);
+test("Bob sends Ash a task with a file; it reaches her In and her menu", async () => {
+  await expect(nothingNew(ash)).toHaveText("Nothing new.");
+  await expect(countOn(ash, "In")).toHaveCount(0);
 
   await compose(bob, {
     to: "Ash",
@@ -48,11 +57,10 @@ test("Bob sends Ash a task with a file; it reaches her inbox and her rail", asyn
     file: join(process.env.SPOT_E2E_BASE ?? "", "limits.txt"),
   });
 
-  const card = bob.getByRole("button", { name: new RegExp(rateLimits.title) });
-  await expect(tileOf(card)).toHaveAttribute("aria-label", "Awaiting");
+  await expect(tileOf(cardOf(bob, rateLimits.title))).toHaveAttribute("aria-label", "Awaiting");
 
   await expect(ash.getByRole("button", { name: new RegExp(rateLimits.title) })).toBeVisible();
-  await expect(countOn(ash, "Inbox")).toHaveText("1");
+  await expect(countOn(ash, "In")).toHaveText("1");
 });
 
 test("Ash reads it, edits the prompt, picks a folder and runs it; Bob sees it done", async () => {
@@ -79,16 +87,15 @@ test("Ash reads it, edits the prompt, picks a folder and runs it; Bob sees it do
 
   await run.click();
   await expect(box).toBeHidden();
-  await expect(requestsNone(ash)).toBeVisible();
-  await expect(countOn(ash, "Inbox")).toHaveCount(0);
+  await expect(nothingNew(ash)).toBeVisible();
+  await expect(countOn(ash, "In")).toHaveCount(0);
 
-  const card = bob.getByRole("button", { name: new RegExp(rateLimits.title) });
-  await expect(tileOf(card)).toHaveAttribute("aria-label", "Done");
+  await expect(tileOf(cardOf(bob, rateLimits.title))).toHaveAttribute("aria-label", "Done");
 });
 
-test("Ash sends a task back with a reason; Bob sees it in his Inbox with the spot-back tile, and its count", async () => {
+test("Ash sends a task back with a reason; Bob sees it in his In with the spot-back tile, and its count", async () => {
   const title = "Move the cron jobs to the queue";
-  await expect(countOn(bob, "Inbox")).toHaveCount(0);
+  await expect(countOn(bob, "In")).toHaveCount(0);
   await compose(bob, { to: "Ash", title, done: "Every cron job runs from the queue." });
 
   await ash.getByRole("button", { name: new RegExp(title) }).click();
@@ -101,14 +108,16 @@ test("Ash sends a task back with a reason; Bob sees it in his Inbox with the spo
   await expect(box.getByLabel("Why?")).toHaveValue("Which queue? We have two.");
   await back.click();
   await expect(box).toBeHidden();
-  await expect(requestsNone(ash)).toBeVisible();
+  await expect(nothingNew(ash)).toBeVisible();
+  // Ash's In keeps it under "Sent back", with Bob's face.
+  const mine = cardOf(region(ash, "Sent back"), title);
+  await expect(tileOf(mine)).toHaveAttribute("aria-label", "Sent back");
+  await expect(mine.getByRole("img", { name: "Bob", exact: true })).toBeVisible();
 
-  // It needs Bob (unit S26): in his Inbox, under Sent back, counted; not on his Sent.
-  await bob.getByRole("link", { name: "Inbox" }).click();
-  const card = bob
-    .getByRole("region", { name: "Sent back" })
-    .getByRole("button", { name: new RegExp(title) });
+  // It needs Bob: in his In, under "Sent back to you", counted; not on his Out.
+  await go(bob, "In");
+  const card = cardOf(region(bob, "Sent back to you"), title);
   await expect(tileOf(card)).toHaveAttribute("aria-label", "Sent back");
-  await expect(countOn(bob, "Inbox")).toHaveText("1");
-  await expect(countOn(bob, "Sent")).toHaveCount(0);
+  await expect(countOn(bob, "In")).toHaveText("1");
+  await expect(countOn(bob, "Out")).toHaveCount(0);
 });

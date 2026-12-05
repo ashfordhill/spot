@@ -1,16 +1,16 @@
 import { expect, type Page, test } from "@playwright/test";
 import { ASH, BOB } from "./desks.ts";
-import { badgeOf, card, chooseFolder, countOn, open, tileOf } from "./helpers.ts";
+import { card, cardOf, chooseFolder, countOn, go, open, region, tileOf } from "./helpers.ts";
 
 /*
  * Tasks for myself, done by hand (unit S19), by mouse. Ash sends two tasks to "You" from "Send a
  * task" at the head of the menu (unit S30: the quick line is gone), and a third with a prompt: all
- * in Ash's inbox from "You", none on Sent. One is finished
- * by hand (a link as its artifact): it is in Ash's Dashboard's Done, "by hand". Another gets its
- * Definition of Done written and is run with the scripted agent. The pasted one is passed to Bob,
- * who finds it in Bob's inbox from Ash and does it by hand: Ash's Sent has it in Done, and its
- * receipt says "Done by hand". A fourth is removed, asked once. Every test leaves both inboxes
- * empty and nothing sent back.
+ * in Ash's In, under "Sent to you", from "You"; none on Out. One is finished by hand (a link as its
+ * artifact): it is in Ash's Dashboard's Done with the Done tile and its title alone (unit S31).
+ * Another gets its Definition of Done written and is run with the scripted agent. The pasted one is
+ * passed to Bob, who finds it in Bob's In from Ash and does it by hand: Ash's Out has it in Done,
+ * and its receipt says "Done by hand". A fourth is removed, asked once. Every test leaves nothing
+ * new on either In and nothing sent back.
  */
 
 test.describe.configure({ mode: "serial" });
@@ -45,33 +45,37 @@ async function forMe(title: string, prompt = "") {
   await expect(box).toBeHidden();
 }
 
-test("two tasks sent to You from the menu are in my inbox from You, and neither is on Sent", async () => {
-  await ash.getByRole("link", { name: "Inbox" }).click();
+test("two tasks sent to You from the menu are in my In from You, and neither is on Out", async () => {
+  await go(ash, "In");
   // No line for a task for myself (unit S30).
   await expect(ash.getByRole("textbox", { name: "A task for myself" })).toHaveCount(0);
 
   await forMe(plants);
   await expect(card(ash, plants)).toBeVisible();
   await forMe(lunch);
-  // The newest is last.
-  const titles = ash.locator(".task.card .title");
+  // The newest is last, under "Sent to you".
+  const titles = region(ash, "Sent to you").locator(".task.card .title");
   await expect(titles).toHaveText([plants, lunch]);
   for (const title of [plants, lunch]) {
     await expect(card(ash, title).locator(".who .name")).toHaveText("You");
     await expect(card(ash, title).locator(".who .face")).toBeVisible();
   }
 
-  await ash.getByRole("link", { name: "Sent" }).click();
-  await expect(ash.getByRole("heading", { name: "Sent", exact: true })).toBeVisible();
+  await go(ash, "Out");
+  await expect(ash.getByRole("heading", { name: "Out", exact: true })).toBeVisible();
   await expect(card(ash, plants)).toHaveCount(0);
   await expect(card(ash, lunch)).toHaveCount(0);
-  await expect(countOn(ash, "Sent")).toHaveCount(0);
+  await expect(countOn(ash, "Out")).toHaveCount(0);
 });
 
 test("a third with a prompt and no Definition of Done keeps its prompt; its Definition of Done is still to write", async () => {
-  await ash.getByRole("link", { name: "Inbox" }).click();
+  await go(ash, "In");
   await forMe(load, "The cache fix is merged.\nCompare p95 with last week's run.");
-  await expect(ash.locator(".task.card .title")).toHaveText([plants, lunch, load]);
+  await expect(region(ash, "Sent to you").locator(".task.card .title")).toHaveText([
+    plants,
+    lunch,
+    load,
+  ]);
 
   await card(ash, load).click();
   const box = ash.getByRole("dialog", { name: load });
@@ -86,7 +90,7 @@ test("a third with a prompt and no Definition of Done keeps its prompt; its Defi
   await expect(box).toBeHidden();
 });
 
-test("one finished by hand, with a link, is in my Dashboard's Done, 'by hand'", async () => {
+test("one finished by hand, with a link, is in my Dashboard's Done, its title alone", async () => {
   await card(ash, plants).click();
   const box = ash.getByRole("dialog", { name: plants });
   const hand = box.getByRole("button", { name: "Done by hand" });
@@ -104,13 +108,15 @@ test("one finished by hand, with a link, is in my Dashboard's Done, 'by hand'", 
   await expect(card(ash, plants)).toHaveCount(0);
 
   await ash.getByRole("link", { name: "Dashboard" }).click();
-  const done = ash.getByRole("region", { name: "Done" });
-  const shown = done.getByRole("button", { name: new RegExp(plants) });
-  await expect(shown.locator(".fact", { hasText: "by hand" })).toBeVisible();
-  await expect(badgeOf(shown)).toHaveAttribute("aria-label", "Done");
+  const done = region(ash, "Done");
+  const shown = cardOf(done, plants);
   await expect(tileOf(shown)).toHaveAttribute("aria-label", "Done");
-  await expect(shown.locator(".two")).toHaveText("Watered them all, the fern twice.");
-  await shown.click();
+  // No line under the title, no badge, no chip: what was done is one press away (unit S31).
+  await expect(shown.locator(".lines")).toHaveText(plants);
+  await expect(shown.locator(".badge, .chip")).toHaveCount(0);
+  await expect(shown).not.toContainText("Watered them all");
+  await expect(shown.getByRole("img", { name: "You", exact: true })).toBeVisible();
+  await done.getByRole("button", { name: plants }).click();
   const what = ash.getByRole("dialog", { name: plants });
   await expect(what.getByText("I did it by hand")).toBeVisible();
   await expect(what.getByRole("link", { name: "Link" })).toHaveAttribute("href", link);
@@ -119,7 +125,7 @@ test("one finished by hand, with a link, is in my Dashboard's Done, 'by hand'", 
 });
 
 test("another is run with the scripted agent once its Definition of Done is written", async () => {
-  await ash.getByRole("link", { name: "Inbox" }).click();
+  await go(ash, "In");
   await card(ash, lunch).click();
   const box = ash.getByRole("dialog", { name: lunch });
   await chooseFolder(ash, box);
@@ -132,16 +138,13 @@ test("another is run with the scripted agent once its Definition of Done is writ
   await expect(box).toBeHidden();
 
   await ash.getByRole("link", { name: "Dashboard" }).click();
-  const done = ash.getByRole("region", { name: "Done" });
-  await expect(badgeOf(done.getByRole("button", { name: new RegExp(lunch) }))).toHaveAttribute(
-    "aria-label",
-    "Done",
-    { timeout: 20_000 },
-  );
+  await expect(tileOf(cardOf(region(ash, "Done"), lunch))).toHaveAttribute("aria-label", "Done", {
+    timeout: 20_000,
+  });
 });
 
-test("one passed to Bob is in Bob's inbox from me; done by hand there, my Sent has it in Done, and its receipt says so", async () => {
-  await ash.getByRole("link", { name: "Inbox" }).click();
+test("one passed to Bob is in Bob's In from me; done by hand there, my Out has it in Done, and its receipt says so", async () => {
+  await go(ash, "In");
   await card(ash, load).click();
   const box = ash.getByRole("dialog", { name: load });
   await box.getByLabel("The Definition of Done").fill("p95 is under 200 ms.");
@@ -151,10 +154,10 @@ test("one passed to Bob is in Bob's inbox from me; done by hand there, my Sent h
   await expect(card(ash, load)).toHaveCount(0);
 
   // Bob: from Ash, as any task, with no "via".
-  await bob.getByRole("link", { name: "Inbox" }).click();
-  const got = card(bob, load);
+  await go(bob, "In");
+  const got = cardOf(region(bob, "Sent to you"), load);
   await expect(got.locator(".who .name")).toHaveText("Ash");
-  await expect(got.locator(".passed")).toHaveCount(0);
+  await expect(got.locator(".via-words")).toHaveCount(0);
   await got.click();
   const bobs = bob.getByRole("dialog", { name: load });
   await expect(bobs.getByText("p95 is under 200 ms.")).toBeVisible();
@@ -164,11 +167,10 @@ test("one passed to Bob is in Bob's inbox from me; done by hand there, my Sent h
   await bobs.getByPlaceholder("A link to what you did").press("Enter");
   await expect(bobs).toBeHidden();
 
-  await ash.getByRole("link", { name: "Sent" }).click();
-  const done = ash.getByRole("region", { name: "Done" });
-  const sent = done.getByRole("button", { name: new RegExp(load) });
-  await expect(badgeOf(sent)).toHaveAttribute("aria-label", "Done");
-  await sent.click();
+  await go(ash, "Out");
+  const done = region(ash, "Done");
+  await expect(tileOf(cardOf(done, load))).toHaveAttribute("aria-label", "Done");
+  await done.getByRole("button", { name: load }).click();
   const look = ash.getByRole("dialog", { name: load });
   await look.getByRole("button", { name: "Receipt", exact: true }).click();
   const numbers = ash.getByRole("region", { name: "The numbers" });
@@ -182,7 +184,7 @@ test("one passed to Bob is in Bob's inbox from me; done by hand there, my Sent h
 });
 
 test("a task of my own is removed once asked", async () => {
-  await ash.getByRole("link", { name: "Inbox" }).click();
+  await go(ash, "In");
   await forMe("Throw this one away");
   await card(ash, "Throw this one away").click();
   const box = ash.getByRole("dialog", { name: "Throw this one away" });
@@ -191,5 +193,6 @@ test("a task of my own is removed once asked", async () => {
   await box.getByRole("button", { name: "Remove it" }).click();
   await expect(box).toBeHidden();
   await expect(card(ash, "Throw this one away")).toHaveCount(0);
-  await expect(ash.locator(".task.card")).toHaveCount(0);
+  await expect(region(ash, "New").locator(".task.card")).toHaveCount(0);
+  await expect(region(ash, "New").locator(".queue-none")).toHaveText("Nothing new.");
 });

@@ -6,6 +6,8 @@ import {
   AcceptBody,
   type ArtifactAsk,
   AskBody,
+  actionCount,
+  artifactFiles,
   type DefinitionOfDone,
   DelayBody,
   DeskJoinBody,
@@ -17,6 +19,7 @@ import {
   type ExtensionSetting,
   kindLabel,
   NoteBody,
+  newCount,
   PassBody,
   PatchMeBody,
   PermitBody,
@@ -33,7 +36,6 @@ import {
   seedTimeOf,
   type Task,
   todo,
-  todoCount,
   UploadQuery,
 } from "@spot/core";
 import Fastify, { type FastifyError, type FastifyInstance, type FastifyRequest } from "fastify";
@@ -150,11 +152,11 @@ export async function buildDesk(options: DeskOptions): Promise<FastifyInstance> 
   // ── what the screens are told ─────────────────────────────────────────────
 
   /**
-   * The todo set (unit S21) counted: everything in the Inbox, both columns (unit S26: only the
-   * Inbox has a count; nothing else needs me).
+   * The todo set (unit S21) counted for the menu (unit S31): In's "New", and the Dashboard's
+   * "Needs action". Out holds nothing that needs me.
    */
   const signalsOf = (me: string): Signals => {
-    if (!config) return { inbox: 0 };
+    if (!config) return { inbox: 0, dashboard: 0 };
     const set = todo({
       me,
       tasks: mirror.tasks(),
@@ -162,7 +164,7 @@ export async function buildDesk(options: DeskOptions): Promise<FastifyInstance> 
       handled: store.handled().map((record) => record.taskId),
       complete: mirror.connected,
     });
-    return { inbox: todoCount(set) };
+    return { inbox: newCount(set), dashboard: actionCount(set) };
   };
 
   const state = (): DeskState => {
@@ -434,6 +436,18 @@ export async function buildDesk(options: DeskOptions): Promise<FastifyInstance> 
 
   // The tasks I sent back or passed on, newest first (unit S16); also in the state.
   app.get("/api/handled", async () => (config ? store.handled() : []));
+
+  // The Artifacts screen (unit S31): every file handed back as an artifact in a task I can read,
+  // as its sender or as one who worked on it, newest first.
+  app.get("/api/artifacts", async () => {
+    if (!config) return [];
+    return artifactFiles({
+      me: config.me.id,
+      tasks: mirror.tasks(),
+      runs: runs.list(),
+      agentName: (id) => agents.get(id)?.name ?? id,
+    });
+  });
 
   app.post("/api/join", async (request) => {
     if (config || joining) throw new HttpError(409, "already joined");

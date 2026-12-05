@@ -142,7 +142,7 @@ describe("joining", () => {
       me: ash.me,
       hub: { url: hubUrl, connected: true },
       people: [ash.me],
-      signals: { inbox: 0 },
+      signals: { inbox: 0, dashboard: 0 },
       handled: [],
     });
     const config = JSON.parse(readFileSync(join(root, "desk-1", "config.json"), "utf8"));
@@ -197,7 +197,7 @@ describe("before joining", () => {
       me: null,
       hub: { url: null, connected: false },
       people: [],
-      signals: { inbox: 0 },
+      signals: { inbox: 0, dashboard: 0 },
       handled: [],
     });
     const routes: [Method, string, object?][] = [
@@ -231,7 +231,7 @@ describe("the life of a task, seen from two desks", () => {
     expect(task).toMatchObject({ from: ash.me.id, to: bob.me.id, status: "waiting" });
     await eventually(async () => {
       expect(ids(await box(bob, "inbox"))).toEqual([task.id]);
-      expect((await state(bob)).signals).toEqual({ inbox: 1 });
+      expect((await state(bob)).signals).toEqual({ inbox: 1, dashboard: 0 });
     });
     expect(ids(await box(ash, "sent"))).toEqual([task.id]);
     expect(await box(ash, "inbox")).toEqual([]);
@@ -248,7 +248,7 @@ describe("the life of a task, seen from two desks", () => {
       expect(sent?.status).toBe("rejected");
       expect(sent?.events.at(-1)).toMatchObject({ kind: "rejected", by: bob.me.id, text: reason });
       // It is in A's todo set (unit S21): the rail's spot on Inbox counts it.
-      expect((await state(ash)).signals).toEqual({ inbox: 1 });
+      expect((await state(ash)).signals).toEqual({ inbox: 1, dashboard: 0 });
     });
     expect((await state(bob)).signals.inbox).toBe(0);
 
@@ -261,7 +261,7 @@ describe("the life of a task, seen from two desks", () => {
       status: "waiting",
       title: "Add rate limits to feed-service",
     });
-    expect((await state(ash)).signals).toEqual({ inbox: 0 });
+    expect((await state(ash)).signals).toEqual({ inbox: 0, dashboard: 0 });
     await eventually(async () => {
       const inbox = await box(bob, "inbox");
       expect(ids(inbox)).toEqual([task.id]);
@@ -555,7 +555,7 @@ describe("passing a task on", () => {
     expect(names.length === 2 || names.length === 3).toBe(true);
     expect(seen[0]?.data).toMatchObject({ id: task.id, to: bob.me.id });
     expect(seen.at(-1)?.data).toMatchObject({
-      signals: { inbox: 0 },
+      signals: { inbox: 0, dashboard: 0 },
       handled: [{ taskId: task.id, what: "forwarded", to: bob.me.id }],
     });
   });
@@ -583,6 +583,7 @@ describe("handled: the tasks I sent back or passed on (unit S16)", () => {
       from: bob.me.id,
       what: "sent-back",
       to: null,
+      via: [],
       reason: "Which routes? Name them.",
       summary: null,
       artifact: null,
@@ -621,6 +622,7 @@ describe("handled: the tasks I sent back or passed on (unit S16)", () => {
         from: cleo.me.id,
         what: "forwarded",
         to: bob.me.id,
+        via: [],
         reason: null,
         summary: null,
         artifact: null,
@@ -633,7 +635,10 @@ describe("handled: the tasks I sent back or passed on (unit S16)", () => {
     // Bob passes it back: live with Ash again.
     await eventually(async () => expect(ids(await box(bob, "inbox"))).toEqual([task.id]));
     await call(bob.desk, "POST", `/api/tasks/${task.id}/pass`, { to: ash.me.id });
-    expect((await handled(bob)).map((h) => [h.what, h.to])).toEqual([["forwarded", ash.me.id]]);
+    // Bob's record says Ash passed it to him first (unit S31: the way In shows it).
+    expect((await handled(bob)).map((h) => [h.what, h.to, h.via])).toEqual([
+      ["forwarded", ash.me.id, [ash.me.id]],
+    ]);
     await eventually(async () => {
       expect(ids(await box(ash, "inbox"))).toEqual([task.id]);
       expect(await handled(ash)).toEqual([]);
@@ -689,7 +694,9 @@ describe("a task of my own, and done by hand (unit S19)", () => {
     expect(task).toMatchObject({ from: ash.me.id, to: ash.me.id, done: { text: "" } });
     expect(ids(await box(ash, "inbox"))).toEqual([task.id]);
     expect(await box(ash, "sent")).toEqual([]);
-    await eventually(async () => expect((await state(ash)).signals).toEqual({ inbox: 1 }));
+    await eventually(async () =>
+      expect((await state(ash)).signals).toEqual({ inbox: 1, dashboard: 0 }),
+    );
     // Bob's desk never hears of it.
     expectError(await call(bob.desk, "GET", `/api/tasks/${task.id}`), 404);
     expect(await box(bob, "inbox")).toEqual([]);
@@ -753,6 +760,7 @@ describe("a task of my own, and done by hand (unit S19)", () => {
       from: bob.me.id,
       what: "by-hand",
       to: null,
+      via: [],
       reason: null,
       summary: "Merged after the checks passed.",
       // A link holds by its form, as Spot's own Link kind checks it (unit S27).

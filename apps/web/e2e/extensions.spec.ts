@@ -1,6 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { ASH, BOB } from "./desks.ts";
-import { card, compose, open, uninstall } from "./helpers.ts";
+import { card, compose, go, open, uninstall } from "./helpers.ts";
 
 /*
  * Extensions are installed by choice (unit S27), by mouse, in two browsers at once. A desk without
@@ -27,7 +27,7 @@ test.beforeAll(async ({ browser }) => {
 });
 
 test.afterAll(async () => {
-  // Takes the task back, so Bob's inbox is as it was.
+  // Takes the task back, so Bob's In is as it was.
   type Task = { id: string; title: string; status: string };
   const tasks = (await (await fetch(`${ASH}/api/tasks`)).json()) as Task[];
   for (const task of tasks.filter((one) => one.title === title && one.status === "waiting")) {
@@ -44,7 +44,7 @@ const extensionsOf = (page: Page) =>
 
 /** The new-task box's kinds of artifact, by their chips' words; the box is closed again. */
 async function offered(page: Page): Promise<string[]> {
-  await rail(page).getByRole("link", { name: "Sent" }).click();
+  await go(page, "Out");
   await page.getByRole("button", { name: "Send a task", exact: true }).click();
   const box = page.getByRole("dialog", { name: "Send a task" });
   const chips = box.getByRole("group", { name: "Requested artifact" }).getByRole("button");
@@ -97,7 +97,7 @@ test("asked of a desk without GitHub: a dim chip and Install GitHub; one press d
     proofs: ["Pull request · merged"],
   });
 
-  await rail(bob).getByRole("link", { name: "Inbox" }).click();
+  await go(bob, "In");
   await card(bob, title).click();
   const box = bob.getByRole("dialog", { name: title });
   const row = box.locator(".artifacts-row");

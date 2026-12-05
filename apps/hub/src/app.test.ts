@@ -276,6 +276,9 @@ describe("the life of a task", () => {
       costUsd: 0.12,
     });
     expect(progressed.json()).toMatchObject({ status: "running", needs: "input", costUsd: 0.12 });
+    // Waiting for its maker's own look at the files the agent made (unit S31): still running.
+    const looking = await call(lady, "POST", `${url}/progress`, { needs: "look", costUsd: 0.12 });
+    expect(looking.json()).toMatchObject({ status: "running", needs: "look" });
 
     const proofs = [
       { kind: "github:pr-open", value: "https://github.com/acme/feed/pull/12", ok: true },
@@ -840,8 +843,19 @@ describe("the inputs and the receipt (unit S17)", () => {
       // The time and the tokens; no turns (unit S30).
       usage: { workMs: 0, tokensIn: null, tokensOut: null },
       costUsd: 0.06,
+      // Who handed it back, its size and when, from the hub's record of it (unit S31).
       proofs: [
-        { kind: "file", value: notes.id, ok: true, name: "notes.md", ask: "file", checked: true },
+        {
+          kind: "file",
+          value: notes.id,
+          ok: true,
+          name: "notes.md",
+          ask: "file",
+          checked: true,
+          size: notes.size,
+          by: lady.person.id,
+          at: expect.any(String),
+        },
       ],
       files: [notes],
       summary: "Pushed and tagged.",
@@ -1041,7 +1055,15 @@ describe("done by hand (unit S19)", () => {
     const file = await upload(lady, "steps.md", Buffer.from("1. merged"), "text/markdown");
     const res = await call(lady, "POST", `${url}/done-by-hand`, { artifact: fileOf(file.id) });
     expect(res.statusCode).toBe(200);
-    expect(res.json<Task>().result?.proofs).toEqual([{ ...fileOf(file.id), name: "steps.md" }]);
+    expect(res.json<Task>().result?.proofs).toEqual([
+      {
+        ...fileOf(file.id),
+        name: "steps.md",
+        size: file.size,
+        by: lady.person.id,
+        at: expect.any(String),
+      },
+    ]);
     expect((await call(bob, "GET", `/files/${file.id}`)).statusCode).toBe(200);
     expectError(await call(key, "GET", `/files/${file.id}`), 403);
   });
@@ -1688,10 +1710,31 @@ describe("files", () => {
       proofs: [{ kind: "file", value: out.id, ok: true, name: "something-else.md" }],
     });
     expect(done.statusCode).toBe(200);
-    // The file's name is the hub's own record of it.
-    expect(done.json<Task>().result?.proofs).toEqual([
-      { kind: "file", value: out.id, ok: true, name: "report.md", ask: "file", checked: true },
-    ]);
+    // The file's name, its size and who handed it back are the hub's own record of it (unit S31);
+    // when, the time it came here, as the desk said none.
+    const [proof] = done.json<Task>().result?.proofs ?? [];
+    expect(proof).toEqual({
+      kind: "file",
+      value: out.id,
+      ok: true,
+      name: "report.md",
+      ask: "file",
+      checked: true,
+      size: 8,
+      by: lady.person.id,
+      at: expect.any(String),
+    });
+    // When the desk says when it was handed back, that is kept.
+    const given = "2026-12-04T09:00:00.000Z";
+    const again = await send(bob, lady, { done: { text: "Again.", proofs: ["file"] } });
+    const next = await upload(lady, "again.md", Buffer.from("# Again"), "text/markdown");
+    await call(lady, "POST", `/tasks/${again.id}/start`, { runPrompt: "" });
+    const kept = await call(lady, "POST", `/tasks/${again.id}/finish`, {
+      outcome: "done",
+      summary: "Wrote it again.",
+      proofs: [{ kind: "file", value: next.id, ok: true, at: given, by: bob.person.id }],
+    });
+    expect(kept.json<Task>().result?.proofs[0]).toMatchObject({ at: given, by: lady.person.id });
     expect((await call(bob, "GET", `/files/${out.id}`)).body).toBe("# Report");
     expectError(await call(key, "GET", `/files/${out.id}`), 403);
   });

@@ -210,22 +210,27 @@ describe("passing a task on", () => {
     expect(bar().querySelector(".passto")).toBeNull();
   });
 
-  it("a card passed on to me has the small forward arrow after the sender's face, naming who passed it", () => {
+  it('a row passed on to me is under "Forwarded to you" with the Forwarded tile and says "via" and whom (unit S31)', () => {
     const passed = task({ title: "Bump the SDK", from: mo.id, via: [lady.id, bob.id] });
     const plain = task({ title: "Fix the test", from: bob.id });
     act(() => useDesk.setState({ inbox: [passed, plain] }));
     render(<Inbox />);
-    const arrow = within(card("Bump the SDK")).getByRole("img", {
-      name: "Passed on by Lady Allady, Bob",
-    });
-    expect(arrow.getAttribute("title")).toBe("Passed on by Lady Allady, Bob");
-    expect(arrow.className).toBe("passed");
-    expect(arrow.parentElement?.className).toBe("who");
-    // Right after the face, before the name, as on Sent's List: a long name cannot push it away.
-    expect(arrow.previousElementSibling?.className).toBe("face");
-    expect(arrow.nextElementSibling?.className).toBe("name");
-    expect(arrow.querySelector("svg.spot-forward")).not.toBeNull();
-    expect(card("Fix the test").querySelector(".passed")).toBeNull();
+    const row = card("Bump the SDK");
+    expect(row.closest(".queue-group")?.getAttribute("aria-label")).toBe("Forwarded to you");
+    expect(row.querySelector(".state")?.getAttribute("aria-label")).toBe("Forwarded");
+    expect(row.querySelector(".state svg.spot-forward")).not.toBeNull();
+    // The sender's face and name, then who passed it on, then the day and time.
+    const end = row.querySelector(".row-end") as HTMLElement;
+    expect([...end.children].map((child) => child.className)).toEqual(["who", "via-words", "ago"]);
+    expect(end.querySelector(".who .name")?.textContent).toBe("Mo");
+    expect(end.querySelector(".via-words")?.textContent).toBe("via Lady Allady, Bob");
+    expect(end.querySelector(".via-words")?.getAttribute("title")).toBe("via Lady Allady, Bob");
+    // It can still be picked up and passed on.
+    expect(row.getAttribute("draggable")).toBe("true");
+    const straight = card("Fix the test");
+    expect(straight.closest(".queue-group")?.getAttribute("aria-label")).toBe("Sent to you");
+    expect(straight.querySelector(".via-words")).toBeNull();
+    expect(document.querySelector(".passed")).toBeNull();
   });
 });
 

@@ -1,5 +1,6 @@
 import type {
   AgentInfo,
+  ArtifactFile,
   ArtifactKindInfo,
   AskLine,
   Avatar,
@@ -143,6 +144,8 @@ export const api = {
       }),
     ),
   fileUrl: (fileId: string) => `/api/files/${id(fileId)}`,
+  /** Every file handed back as an artifact in a task I can read, newest first (unit S31). */
+  artifacts: () => call<ArtifactFile[]>("GET", "/api/artifacts"),
   settings: () => call<Settings>("GET", "/api/settings"),
   patchSettings: (patch: SettingsPatch) => call<Settings>("PATCH", "/api/settings", patch),
   folders: (under?: string) =>

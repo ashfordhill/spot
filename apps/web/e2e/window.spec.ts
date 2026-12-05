@@ -1,13 +1,14 @@
 import { expect, type Page, test } from "@playwright/test";
 import { ASH, BOB } from "./desks.ts";
-import { open } from "./helpers.ts";
+import { menuLink, open } from "./helpers.ts";
 
 /*
  * The page used, at three window sizes (1920×1080, 1440×900, 1100×700), on what the earlier specs
  * left on the desks, with a name of 24 characters and a title of 120: every screen's bar spans the
- * page area, so it does not move between screens; the inbox's list runs down to the window's
- * bottom edge (unit S30); a lane is as long as its cards, the lanes scrolling as one; and no fact
- * on a card is cut through. Runs last: it renames Bob for a while and leaves two tasks in Ash's inbox.
+ * page area, so it does not move between screens; In's list runs down to the window's bottom edge
+ * (unit S30); a lane is as long as its cards, the lanes scrolling as one; and a card's title and
+ * face stay inside it (unit S31: a card is its title, its chips and a face). Runs last: it renames
+ * Bob for a while and leaves two tasks in Ash's In.
  */
 
 const SIZES = [
@@ -82,26 +83,26 @@ async function barSpansThePage(page: Page, width: number) {
   expect(Math.round(bar.x + bar.width)).toBe(width - inset);
 }
 
-const screens = ["Inbox", "Dashboard", "Sent", "Settings"];
+const screens = ["In", "Dashboard", "Out", "Artifacts", "Settings"];
 
 for (const size of SIZES) {
-  test(`${size.width}×${size.height}: each bar spans the page area; the inbox fills it`, async () => {
+  test(`${size.width}×${size.height}: each bar spans the page area; In fills it`, async () => {
     await ash.setViewportSize(size);
     for (const name of screens) {
-      await ash.getByRole("navigation").getByRole("link", { name }).click();
+      await menuLink(ash, name).click();
       await expect(ash.locator(".topbar h1")).toHaveText(name);
       await barSpansThePage(ash, size.width);
     }
     // The list runs down to the window's bottom edge (unit S30): no strip under it.
-    await ash.getByRole("navigation").getByRole("link", { name: "Inbox" }).click();
+    await menuLink(ash, "In").click();
     const panel = await ash.locator(".panel").boundingBox();
     expect(Math.round((panel?.y ?? 0) + (panel?.height ?? 0))).toBe(size.height);
   });
 
-  test(`${size.width}×${size.height}: a lane holds all its cards; no fact is cut through`, async () => {
+  test(`${size.width}×${size.height}: a lane holds all its cards; a card's title and face stay inside it`, async () => {
     await ash.setViewportSize(size);
-    for (const name of ["Dashboard", "Sent"]) {
-      await ash.getByRole("navigation").getByRole("link", { name }).click();
+    for (const name of ["Dashboard", "Out"]) {
+      await menuLink(ash, name).click();
       await ash.getByRole("button", { name: "Large", exact: true }).click();
       await expect(ash.locator(".lanes .lane").first()).toBeVisible();
       const lanes = await ash.locator(".lanes").evaluate((lanes) => {
@@ -117,31 +118,30 @@ for (const size of SIZES) {
       });
       // A lane holds all its cards (unit S30: the lanes scroll as one, not each by itself).
       for (const lane of lanes) expect(lane.scrolls, `${name}: ${lane.name}`).toBe(false);
-      const cut = await ash.locator(".card.large .facts").evaluateAll((rows) =>
-        rows.flatMap((row) => {
-          const right = row.getBoundingClientRect().right;
-          return [...row.querySelectorAll(".fact")]
-            .filter((fact) => fact.getBoundingClientRect().right > right + 0.5)
-            .map((fact) => fact.textContent);
+      const cut = await ash.locator(".card.large").evaluateAll((cards) =>
+        cards.flatMap((card) => {
+          const right = card.getBoundingClientRect().right;
+          return [...card.querySelectorAll(".title, .face-at, .way, .clock")]
+            .filter((part) => part.getBoundingClientRect().right > right + 0.5)
+            .map((part) => part.textContent || part.getAttribute("aria-label"));
         }),
       );
       expect(cut, name).toEqual([]);
     }
-    // The long name is on the Dashboard's cards (Bob's runs on Ash's desk), under the face, cut
-    // with "…" inside the card, the whole name its title.
-    await ash.getByRole("navigation").getByRole("link", { name: "Dashboard" }).click();
-    const unit = ash.locator(".card.large .person-unit", { hasText: /^Bartholomew/ }).first();
-    await expect(unit).toBeVisible();
-    await expect(unit).toHaveAttribute("title", /^Bartholomew/);
+    // The long name is on the Dashboard's cards (Bob's runs on Ash's desk): no name beside the
+    // face, the whole name its title and label (unit S31), the face inside the card.
+    await menuLink(ash, "Dashboard").click();
+    const face = ash.locator(".card.large .face-at[title^=Bartholomew]").first();
+    await expect(face).toBeVisible();
+    await expect(face).toHaveAttribute("aria-label", LONG_NAME);
     const inside = () =>
-      unit.evaluate((node) => {
+      face.evaluate((node) => {
         const card = node.closest(".card") as HTMLElement;
-        const name = node.querySelector(".name") as HTMLElement;
         return [
-          name.getBoundingClientRect().right <= card.getBoundingClientRect().right,
-          name.scrollWidth > name.clientWidth,
+          node.getBoundingClientRect().right <= card.getBoundingClientRect().right,
+          (card.textContent ?? "").includes("Bartholomew"),
         ];
       });
-    await expect.poll(inside).toEqual([true, true]);
+    await expect.poll(inside).toEqual([true, false]);
   });
 }

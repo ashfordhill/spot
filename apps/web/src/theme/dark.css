@@ -226,16 +226,6 @@
   color: var(--text-dim);
 }
 
-/* The facts on a card's last line: no fill, dim words, parted by a middle dot. */
-[data-theme="dark"] .fact {
-  padding: 0;
-  background: none;
-}
-[data-theme="dark"] .fact + .fact::before {
-  content: "·";
-  margin-right: 6px;
-}
-
 /* State tiles: a rounded square, the state's pastel with an ink icon; the three with the spot on
    the paper colour with a thin line (unit S26). */
 [data-theme="dark"] :is(.state, .card.strip .state) {

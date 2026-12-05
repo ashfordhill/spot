@@ -11,20 +11,22 @@ import { useTheme } from "../theme/theme.ts";
  * opens the new-task box over whatever screen is open, and no item changes. Where the menu shows
  * icons alone it is the dot with its plus. A little space parts it from the items under it.
  *
- * Then Spot's own items, Inbox, Dashboard and Sent;
- * below them, after a thin line, an item for each extension that is on and has a page (its icon, or
- * the puzzle piece; unit S27); Settings at the bottom as the bottom link. The line shows only when
- * an extension has an item.
+ * Then Spot's own items, In, Dashboard and Out (unit S31: the Inbox and Sent before; their
+ * addresses are still #/inbox and #/sent); below them, after a thin line, an item for each
+ * extension that is on and has a page (its icon, or the puzzle piece; unit S27). At the menu's
+ * foot, together, Artifacts (unit S31) and Settings. The line shows only when an extension has an
+ * item.
  *
- * The Inbox's count (unit S26): at the right edge of its item, a small round chip in the spot's
- * colour, how many things the Inbox holds (`signals.inbox`, both columns), nothing at zero; it
- * beats for the first 10 seconds after that number goes up. Where the rail shows icons alone, it
- * sits on the icon's corner. The Inbox's icon is the spot coming in: its dot orange while the
- * Inbox holds anything, a hollow ring when it is empty. The orange in the Dashboard's and Sent's
+ * In's count (unit S26; "New" alone since S31): at the right edge of its item, a small round chip
+ * in the spot's colour, how many things wait for me in "New" (`signals.inbox`), nothing at zero; it
+ * beats for the first 10 seconds after that number goes up. The Dashboard has one drawn the same
+ * way (unit S31): how many of my runs need action (`signals.dashboard`). Where the rail shows icons
+ * alone, a count sits on the icon's corner. In's icon is the spot coming in: its dot orange while
+ * "New" holds anything, a hollow ring when it is empty. The orange in the Dashboard's and Out's
  * icons is part of their drawing; nothing changes them.
  *
- * An extension's item may have a count of its own (`spot.badge`, unit S27), drawn as the Inbox's
- * is but in quiet colours and never beating; it never changes the Inbox's count or its dot.
+ * An extension's item may have a count of its own (`spot.badge`, unit S27), drawn as In's is but
+ * in quiet colours and never beating; it never changes In's count or its dot.
  *
  * One set of line icons (design/icons) in both themes; the mark at the top is the theme's own (the
  * spot in the dark, the redesign's mark in the light).
@@ -59,15 +61,26 @@ type TileProps = {
   count?: number;
   /** An extension's count (unit S27): quiet colours, no beat. */
   quietCount?: boolean;
+  /** What the count says, as its title and label; "<n> in <label>" else. */
+  said?: (count: number) => string;
   className?: string;
 };
 
-function Tile({ href, label, icon, on, count = 0, quietCount = false, className }: TileProps) {
+function Tile({
+  href,
+  label,
+  icon,
+  on,
+  count = 0,
+  quietCount = false,
+  said: saying,
+  className,
+}: TileProps) {
   const beat = useBeat(count);
   const live = beat && !quietCount;
   const classes = ["tile", className, on && "on"].filter(Boolean).join(" ");
   const id = `count-${label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
-  const said = quietCount ? `${count} in ${label}` : `${count} in the ${label}`;
+  const said = saying ? saying(count) : `${count} in ${label}`;
   const countClass = ["count", quietCount && "quiet", live && "live"].filter(Boolean).join(" ");
   return (
     <a
@@ -106,8 +119,8 @@ type RailProps = {
 
 export function Rail({ screen, signals, onSend, extensions = [], extension = null }: RailProps) {
   const Mark = marks[useTheme()];
-  const { dashboard: Dashboard, sent: Sent, settings: Cog, send: New } = icons;
-  const Inbox = signals.inbox > 0 ? icons.inbox : icons.inboxEmpty;
+  const { dashboard: Dashboard, sent: Out, artifacts: Files, settings: Cog, send: New } = icons;
+  const In = signals.inbox > 0 ? icons.inbox : icons.inboxEmpty;
   return (
     <nav className="rail" aria-label="Screens">
       <div className="rail-brand">
@@ -128,18 +141,21 @@ export function Rail({ screen, signals, onSend, extensions = [], extension = nul
       )}
       <Tile
         href="#/inbox"
-        label="Inbox"
-        icon={<Inbox className={signals.inbox > 0 ? "inbox-icon" : "inbox-icon empty"} />}
+        label="In"
+        icon={<In className={signals.inbox > 0 ? "inbox-icon" : "inbox-icon empty"} />}
         on={screen === "inbox"}
         count={signals.inbox}
+        said={(n) => `${n} new under In`}
       />
       <Tile
         href="#/dashboard"
         label="Dashboard"
         icon={<Dashboard />}
         on={screen === "dashboard" || screen === "run"}
+        count={signals.dashboard}
+        said={(n) => `${n} on the Dashboard need action`}
       />
-      <Tile href="#/sent" label="Sent" icon={<Sent />} on={screen === "sent"} />
+      <Tile href="#/sent" label="Out" icon={<Out />} on={screen === "sent"} />
       {extensions.length > 0 && <hr className="rail-line" />}
       {extensions.map((one) => (
         <Tile
@@ -153,6 +169,13 @@ export function Rail({ screen, signals, onSend, extensions = [], extension = nul
           className="extension"
         />
       ))}
+      <Tile
+        href="#/artifacts"
+        label="Artifacts"
+        icon={<Files />}
+        on={screen === "artifacts"}
+        className="quiet"
+      />
       <Tile
         href="#/settings"
         label="Settings"

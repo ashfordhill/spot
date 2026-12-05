@@ -12,6 +12,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   type AgentInfo,
+  type ArtifactFile,
   type AskLine,
   askedLine,
   askLead,
@@ -386,7 +387,11 @@ describe("a run", () => {
       kind: "ask",
       text: "Which branch should I use?",
     });
-    expect((await call(bob.desk, "GET", "/api/state")).json<DeskState>().signals.inbox).toBe(1);
+    // It needs action on the Dashboard (unit S31): the menu counts it there, not under In.
+    expect((await call(bob.desk, "GET", "/api/state")).json<DeskState>().signals).toEqual({
+      inbox: 0,
+      dashboard: 1,
+    });
 
     expect((await say(run.id, "Use main.")).statusCode).toBe(204);
     const done = await reach(run.id, "done");
@@ -401,7 +406,10 @@ describe("a run", () => {
       expect(t.status).toBe("done");
       expect(t.result?.costUsd).toBe(0.02);
     });
-    expect((await call(bob.desk, "GET", "/api/state")).json<DeskState>().signals.inbox).toBe(0);
+    expect((await call(bob.desk, "GET", "/api/state")).json<DeskState>().signals).toEqual({
+      inbox: 0,
+      dashboard: 0,
+    });
 
     // A done run hears nothing more.
     expectError(await say(run.id, "One more thing."), 409);
@@ -452,7 +460,10 @@ describe("a run", () => {
       expect(t.status).toBe("failed");
       expect(t.events.at(-1)).toMatchObject({ kind: "failed", text: "The tests cannot pass." });
     });
-    expect((await call(bob.desk, "GET", "/api/state")).json<DeskState>().signals.inbox).toBe(1);
+    expect((await call(bob.desk, "GET", "/api/state")).json<DeskState>().signals).toEqual({
+      inbox: 0,
+      dashboard: 1,
+    });
 
     expect((await say(run.id, "Try again with the fix.")).statusCode).toBe(204);
     // say answers once the hub is told; the scripted agent (1 ms a step) may be done by then.
@@ -464,27 +475,27 @@ describe("a run", () => {
     });
   });
 
-  it("a stopped run needs me (unit S21): it is in the todo set the Inbox counts; its since says when it stopped", async () => {
+  it("a stopped run needs me (unit S21): it is in the todo set the Dashboard counts (unit S31); its since says when it stopped", async () => {
     const task = await send();
     const run = await execute(task, "", { model: "hold" });
     expect(run.since).toBe(run.startedAt);
     const signals = async () =>
       (await call(bob.desk, "GET", "/api/state")).json<DeskState>().signals;
-    expect(await signals()).toEqual({ inbox: 0 });
+    expect(await signals()).toEqual({ inbox: 0, dashboard: 0 });
     await eventually(async () => expect((await logOf(run.id)).length).toBeGreaterThanOrEqual(1));
 
     const stopped = (await call(bob.desk, "POST", `/api/runs/${run.id}/stop`)).json<Run>();
     expect(stopped.state).toBe("stopped");
     expect(stopped.since).toBe(stopped.endedAt);
     expect(Date.parse(stopped.since)).toBeGreaterThanOrEqual(Date.parse(run.since));
-    await eventually(async () => expect(await signals()).toEqual({ inbox: 1 }));
+    await eventually(async () => expect(await signals()).toEqual({ inbox: 0, dashboard: 1 }));
 
-    // Sent back from there: no longer with Bob, so in no group of his; in Ash's "Sent back".
+    // Sent back from there: no longer with Bob, so in no group of his; in Ash's "Sent back to you".
     await call(bob.desk, "POST", `/api/tasks/${task.id}/reject`, { reason: "Not now." });
-    await eventually(async () => expect(await signals()).toEqual({ inbox: 0 }));
+    await eventually(async () => expect(await signals()).toEqual({ inbox: 0, dashboard: 0 }));
     await eventually(async () => {
       const ashes = (await call(ash.desk, "GET", "/api/state")).json<DeskState>().signals;
-      expect(ashes).toEqual({ inbox: 1 });
+      expect(ashes).toEqual({ inbox: 1, dashboard: 0 });
     });
   });
 
@@ -506,12 +517,12 @@ describe("a run", () => {
     const task = await send();
     const run = await execute(task, "Try it. [fail]");
     await reach(run.id, "failed");
-    const inbox = async () =>
-      (await call(bob.desk, "GET", "/api/state")).json<DeskState>().signals.inbox;
-    expect(await inbox()).toBe(1);
+    const signals = async () =>
+      (await call(bob.desk, "GET", "/api/state")).json<DeskState>().signals;
+    expect(await signals()).toEqual({ inbox: 0, dashboard: 1 });
 
     await call(bob.desk, "POST", `/api/tasks/${task.id}/reject`, { reason: "Not like this." });
-    await eventually(async () => expect(await inbox()).toBe(0));
+    await eventually(async () => expect(await signals()).toEqual({ inbox: 0, dashboard: 0 }));
     const revised = await call(ash.desk, "POST", `/api/tasks/${task.id}/revise`, {
       title: task.title,
       prompt: "Try the other way.",
@@ -519,11 +530,8 @@ describe("a run", () => {
       fileIds: [],
     });
     expect(revised.statusCode).toBe(200);
-    // Back in Bob's inbox: the inbox says so; the run that failed before does not need him.
-    await eventually(async () => {
-      const state = (await call(bob.desk, "GET", "/api/state")).json<DeskState>();
-      expect(state.signals).toEqual({ inbox: 1 });
-    });
+    // Back in Bob's In: In says so; the run that failed before does not need him.
+    await eventually(async () => expect(await signals()).toEqual({ inbox: 1, dashboard: 0 }));
 
     const passed = await call(bob.desk, "POST", `/api/tasks/${task.id}/pass`, {
       to: cleo.me.id,
@@ -531,7 +539,7 @@ describe("a run", () => {
     expect(passed.statusCode).toBe(200);
     // The task is no longer Bob's, so his desk lets it go; its old run still needs nobody.
     expect((await call(bob.desk, "GET", `/api/tasks/${task.id}`)).statusCode).toBe(404);
-    expect(await inbox()).toBe(0);
+    expect(await signals()).toEqual({ inbox: 0, dashboard: 0 });
   });
 
   it("fails with the agent's error when it crashes, and asks when it ends without a report", async () => {
@@ -714,15 +722,28 @@ describe("proofs", () => {
   it("hands a file back, and the sender downloads it through their own desk", async () => {
     const task = await send(["file"]);
     const run = await execute(task, "Write the file.");
+    // A file handed back waits for my look (unit S31); accepted, the task goes on.
+    await reach(run.id, "needs-look");
+    expect((await accept(run.id)).statusCode).toBe(200);
     const done = await reach(run.id, "done");
     const out = join(bob.home, "tasks", task.id, "out", "result.txt");
     expect(starts[0]?.prompt).toContain(outLine(join(bob.home, "tasks", task.id, "out")));
     expect(readFileSync(out, "utf8")).toBe("result");
     expect(done.proofs).toEqual([
-      { ...FILE, value: expect.any(String), ok: true, name: "result.txt" },
+      {
+        ...FILE,
+        value: expect.any(String),
+        ok: true,
+        name: "result.txt",
+        size: 6,
+        by: bob.me.id,
+        at: expect.any(String),
+      },
     ]);
 
     const seen = await senderSees(task.id, (t) => expect(t.status).toBe("done"));
+    // The hub keeps who made it, its size and when, as the desk said (unit S31).
+    expect(seen.result?.proofs).toEqual(done.proofs);
     const fileId = seen.result?.proofs[0]?.value ?? "";
     expect(fileId).toBe(done.proofs[0]?.value);
     const down = await call(ash.desk, "GET", `/api/files/${fileId}`);
@@ -1080,7 +1101,10 @@ describe("what is handed back", () => {
       folder: work,
       agent: "reporter",
     });
-    const done = await reach(res.json<Run>().id, "done", carl);
+    const id = res.json<Run>().id;
+    await reach(id, "needs-look", carl);
+    expect((await call(carl.desk, "POST", `/api/runs/${id}/done`, {})).statusCode).toBe(200);
+    const done = await reach(id, "done", carl);
     const types = [];
     for (const proof of done.proofs) {
       const down = await call(ash.desk, "GET", `/api/files/${proof.value}`);
@@ -1203,9 +1227,11 @@ describe("the hub away as a run ends", () => {
     // The file could not be uploaded: the run waits for it.
     await reach(run.id, "needs-proof");
     await away.back();
+    await reach(run.id, "needs-look");
+    expect((await accept(run.id)).statusCode).toBe(200);
     const done = await reach(run.id, "done");
     expect(done.proofs).toEqual([
-      { ...FILE, value: expect.any(String), ok: true, name: "result.txt" },
+      expect.objectContaining({ ...FILE, ok: true, name: "result.txt", size: 6 }),
     ]);
     const seen = await senderSees(task.id, (t) => expect(t.status).toBe("done"));
     const down = await call(ash.desk, "GET", `/api/files/${seen.result?.proofs[0]?.value}`);
@@ -2061,6 +2087,167 @@ describe("an artifact always (unit S22)", () => {
   });
 });
 
+describe("my own look at what my agent made (unit S31)", () => {
+  const signals = async (who: Who) =>
+    (await call(who.desk, "GET", "/api/state")).json<DeskState>().signals;
+  const artifacts = async (who: Who) =>
+    (await call(who.desk, "GET", "/api/artifacts")).json<ArtifactFile[]>();
+
+  it("a run that hands back a file waits for me; the sender sees it running, as any started task", async () => {
+    const task = await send(["file"]);
+    const run = await execute(task, "Write the file.");
+    const looking = await reach(run.id, "needs-look");
+    expect(looking.proofs).toEqual([
+      expect.objectContaining({ ...FILE, ok: true, name: "result.txt", size: 6, by: bob.me.id }),
+    ]);
+    expect(looking.summary).not.toBeNull();
+    expect(looking.endedAt).toBeNull();
+    expect((await logOf(run.id)).at(-1)).toMatchObject({
+      kind: "note",
+      text: "Look at what the agent made, then accept it or ask for changes.",
+    });
+    // The hub has it running, waiting for its receiver's look; nothing is done or in review yet.
+    const seen = await senderSees(task.id, (t) => expect(t.needs).toBe("look"));
+    expect(seen).toMatchObject({ status: "running", result: null });
+    expect(seen.events.map((event) => event.kind)).toEqual(["sent", "started"]);
+    // It needs action on Bob's Dashboard; Ash has nothing to do.
+    await eventually(async () => expect(await signals(bob)).toEqual({ inbox: 0, dashboard: 1 }));
+    expect(await signals(ash)).toEqual({ inbox: 0, dashboard: 0 });
+  });
+
+  it("not for a link, an email or an extension's kind, and not for a task finished by hand", async () => {
+    await withGitHub(bob);
+    const link = await execute(await send(["link"]), "Put it up.");
+    await reach(link.id, "done");
+    const email = await execute(
+      await send(["email"]),
+      "Write to Dana. [email: Dana <dana@shop.example.test> | Outage]",
+    );
+    await reach(email.id, "done");
+    const pr = await execute(await send(["github:pr-open"]), `Open it. [pr: ${PR}]`);
+    await reach(pr.id, "done");
+    // Asked for nothing, the scripted agent hands back a link.
+    const plain = await execute(await send(), "Do it.");
+    expect((await reach(plain.id, "done")).proofs).toEqual([RESULT_LINK]);
+    // By hand, with a file: no run, no look; done at once.
+    const task = await send(["file"]);
+    const up = await bob.desk.inject({
+      method: "POST",
+      url: "/api/files?name=notes.md",
+      headers: { "content-type": "text/markdown" },
+      payload: Buffer.from("# Notes\n"),
+    });
+    const byHand = await call(bob.desk, "POST", `/api/tasks/${task.id}/done-by-hand`, {
+      summary: "Wrote the notes.",
+      fileId: up.json<FileRef>().id,
+    });
+    expect(byHand.json<Task>()).toMatchObject({ status: "done" });
+  });
+
+  it("Accept: the task goes on as it would have at the run's end; nothing is given with it", async () => {
+    const task = await send(["file"]);
+    const run = await execute(task, "Write the file.");
+    const looking = await reach(run.id, "needs-look");
+    expectError(await accept(run.id, { link: "https://example.com/other" }), 400);
+    const accepted = (await accept(run.id)).json<Run>();
+    expect(accepted).toMatchObject({ state: "done", proofs: looking.proofs });
+    expect(accepted.inputs).toEqual([]);
+    expect((await logOf(run.id)).at(-1)).toMatchObject({ kind: "note", text: "Accepted." });
+    const seen = await senderSees(task.id, (t) => expect(t.status).toBe("done"));
+    expect(seen.result?.proofs).toEqual(looking.proofs);
+    expect(await signals(bob)).toEqual({ inbox: 0, dashboard: 0 });
+    // Done, it is accepted no more.
+    expectError(await accept(run.id), 409);
+  });
+
+  it("Accept on a task sent with Review before done: it goes to its sender's review", async () => {
+    const task = await send(["file"], { review: true });
+    const run = await execute(task, "Write the file.");
+    await reach(run.id, "needs-look");
+    expect((await accept(run.id)).statusCode).toBe(200);
+    await senderSees(task.id, (t) => expect(t.status).toBe("in-review"));
+    await eventually(async () => expect(await signals(ash)).toEqual({ inbox: 1, dashboard: 0 }));
+  });
+
+  it("Ask for changes: what I write goes to the agent in the same session; it runs again and stops for my look again", async () => {
+    const task = await send(["file"]);
+    const run = await execute(task, "Write the file.");
+    await reach(run.id, "needs-look");
+    const turns = starts.length;
+    expect((await say(run.id, "Name the limit in the file.")).statusCode).toBe(204);
+    expect(starts).toHaveLength(turns + 1);
+    expect(starts.at(-1)).toMatchObject({
+      prompt: "Name the limit in the file.",
+      resume: expect.stringMatching(/^fake-/),
+    });
+    // Still nothing for the sender but a started task.
+    const again = await reach(run.id, "needs-look");
+    expect(again.inputs.at(-1)).toMatchObject({
+      kind: "message",
+      text: "Name the limit in the file.",
+    });
+    expect(again.proofs).toEqual([
+      expect.objectContaining({ ...FILE, ok: true, name: "result.txt" }),
+    ]);
+    const seen = await senderSees(task.id, (t) => expect(t.needs).toBe("look"));
+    expect(seen.status).toBe("running");
+    expect((await accept(run.id)).json<Run>().state).toBe("done");
+    await senderSees(task.id, (t) => expect(t.status).toBe("done"));
+  });
+
+  it("a desk that was closed when it happened catches up: the sender's hears of it as a started task; the receiver's keeps the look through a restart", async () => {
+    const task = await send(["file"]);
+    // Ash's desk is closed while Bob's agent works and hands back its file.
+    await ash.desk.close();
+    desks = desks.filter((desk) => desk !== ash.desk);
+    const run = await execute(task, "Write the file.");
+    await reach(run.id, "needs-look");
+    ash = { ...ash, desk: await newDesk(ash.home) };
+    const seen = await senderSees(task.id, (t) => expect(t.needs).toBe("look"));
+    expect(seen).toMatchObject({ status: "running", result: null });
+    expect(await signals(ash)).toEqual({ inbox: 0, dashboard: 0 });
+
+    // Bob's desk closes and starts again: the run still waits for his look, and counts.
+    await bob.desk.close();
+    desks = desks.filter((desk) => desk !== bob.desk);
+    bob = { ...bob, desk: await newDesk(bob.home) };
+    expect((await getRun(bob, run.id)).state).toBe("needs-look");
+    await eventually(async () => expect((await signals(bob)).dashboard).toBe(1));
+    expect((await accept(run.id)).json<Run>().state).toBe("done");
+    await senderSees(task.id, (t) => expect(t.status).toBe("done"));
+  });
+
+  it("lists the file on Artifacts for the one who made it and for the sender, with who made it and with what", async () => {
+    const task = await send(["file"]);
+    const run = await execute(task, "Write the file.");
+    const looking = await reach(run.id, "needs-look");
+    const fileId = looking.proofs[0]?.value ?? "";
+    // While it waits for my look: mine to see; the sender has nothing yet.
+    expect(await artifacts(bob)).toEqual([
+      {
+        id: fileId,
+        name: "result.txt",
+        size: 6,
+        taskId: task.id,
+        title: task.title,
+        by: bob.me.id,
+        agent: expect.any(String),
+        byHand: false,
+        at: expect.any(String),
+      },
+    ]);
+    expect(await artifacts(ash)).toEqual([]);
+    await accept(run.id);
+    await senderSees(task.id, (t) => expect(t.status).toBe("done"));
+    const [mine] = await artifacts(bob);
+    await eventually(async () => expect(await artifacts(ash)).toEqual([mine]));
+    expect(mine).toMatchObject({ id: fileId, by: bob.me.id, byHand: false });
+    // Someone the task never reached sees none of it.
+    const cleo = await joined("Cleo");
+    expect(await artifacts(cleo)).toEqual([]);
+  });
+});
+
 describe("review before done (unit S22)", () => {
   const signOff = (who: Who, id: string) => call(who.desk, "POST", `/api/tasks/${id}/sign-off`);
   const giveBack = (who: Who, id: string, reason: string) =>
@@ -2075,9 +2262,9 @@ describe("review before done (unit S22)", () => {
     const first = await reach(run.id, "done");
     const inReview = await senderSees(task.id, (t) => expect(t.status).toBe("in-review"));
     expect(inReview.result?.proofs).toEqual(first.proofs);
-    // It is the sender's to review: it counts in their Inbox, not in the receiver's.
-    await eventually(async () => expect(await signals(ash)).toEqual({ inbox: 1 }));
-    expect(await signals(bob)).toEqual({ inbox: 0 });
+    // It is the sender's to review: it counts in their In, not in the receiver's.
+    await eventually(async () => expect(await signals(ash)).toEqual({ inbox: 1, dashboard: 0 }));
+    expect(await signals(bob)).toEqual({ inbox: 0, dashboard: 0 });
 
     // Only the sender, only with what should change.
     expectError(await signOff(bob, task.id), 403);
@@ -2096,7 +2283,7 @@ describe("review before done (unit S22)", () => {
       kind: "ask",
       text: `Ash wants changes: ${reason}`,
     });
-    await eventually(async () => expect((await signals(bob)).inbox).toBe(1));
+    await eventually(async () => expect((await signals(bob)).dashboard).toBe(1));
     // Not in review now: nothing to sign off (the hub's 403, as for every move out of turn).
     expectError(await signOff(ash, task.id), 403);
 

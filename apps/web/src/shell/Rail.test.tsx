@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import artifactsIcon from "../icons/artifacts.svg?raw";
 import dashboardIcon from "../icons/dashboard.svg?raw";
 import { hollow } from "../icons/index.tsx";
 import markIcon from "../icons/mark.svg?raw";
@@ -11,7 +12,8 @@ import { extensionInfo } from "../testing.ts";
 import { setTheme, THEME_KEY } from "../theme/theme.ts";
 import { BEAT_MS, Rail, tiled } from "./Rail.tsx";
 
-const signals = (inbox: number) => ({ inbox });
+/** In's count ("New") and the Dashboard's ("Needs action"), as the desk tells them (unit S31). */
+const signals = (inbox: number, dashboard = 0) => ({ inbox, dashboard });
 const link = (label: string) => screen.getByRole("link", { name: label });
 const countOf = (label: string) => link(label).querySelector(".count");
 
@@ -44,20 +46,22 @@ describe("the rail", () => {
     const { container } = render(<Rail screen="inbox" signals={signals(1)} />);
     const brand = () => drawing(container.querySelector(".rail-brand svg"));
     expect(brand()).toEqual(file(spotIcon));
-    expect(iconOf("Inbox")).toEqual(file(spotInIcon));
+    expect(iconOf("In")).toEqual(file(spotInIcon));
     expect(iconOf("Dashboard")).toEqual(file(dashboardIcon));
-    expect(iconOf("Sent")).toEqual(file(spotOutIcon));
+    expect(iconOf("Out")).toEqual(file(spotOutIcon));
+    expect(iconOf("Artifacts")).toEqual(file(artifactsIcon));
     expect(container.querySelector(".mark")).toBeNull();
 
     act(() => setTheme("light"));
     expect(brand()).toEqual(file(markIcon));
-    expect(iconOf("Inbox")).toEqual(file(spotInIcon));
+    expect(iconOf("In")).toEqual(file(spotInIcon));
     expect(iconOf("Dashboard")).toEqual(file(dashboardIcon));
-    expect(iconOf("Sent")).toEqual(file(spotOutIcon));
+    expect(iconOf("Out")).toEqual(file(spotOutIcon));
+    expect(iconOf("Artifacts")).toEqual(file(artifactsIcon));
     expect(container.querySelector(".mark")).toBeNull();
   });
 
-  it("draws the Inbox as the spot coming in, Sent as the spot going out, the Dashboard's top-left square in the spot's colour (unit S26)", () => {
+  it("draws In as the spot coming in, Out as the spot going out, the Dashboard's top-left square in the spot's colour (unit S26)", () => {
     const shapes = (text: string) => new DOMParser().parseFromString(text, "image/svg+xml");
     const spotFill = (el: Element | null) => el?.getAttribute("style") ?? "";
     // The dot above the tray, and the dot below the tray: each the spot's colour.
@@ -72,98 +76,176 @@ describe("the rail", () => {
     expect(rects).toHaveLength(4);
     expect(spotFill(rects[0] ?? null)).toContain("var(--spot");
     for (const rect of rects.slice(1)) expect(rect.getAttribute("style")).toBeNull();
+    // Artifacts (unit S31): two sheets, one over the other, in the menu's line, no colour.
+    const files = shapes(artifactsIcon).documentElement;
+    expect(files.getAttribute("viewBox")).toBe("0 0 24 24");
+    expect(files.getAttribute("stroke-width")).toBe("1.6");
+    expect(files.querySelectorAll("path")).toHaveLength(3);
+    expect(artifactsIcon).not.toContain("--spot");
   });
 
-  it("has Inbox, Dashboard and Sent, then Settings, and marks the screen you are on", () => {
-    render(<Rail screen="sent" signals={signals(0)} />);
+  it("has In, Dashboard and Out, then Artifacts and Settings at its foot, and marks the screen you are on (unit S31)", () => {
+    const { rerender } = render(<Rail screen="sent" signals={signals(0)} />);
     const tiles = screen.getAllByRole("link");
     expect(tiles.map((tile) => tile.getAttribute("aria-label"))).toEqual([
-      "Inbox",
+      "In",
       "Dashboard",
-      "Sent",
+      "Out",
+      "Artifacts",
       "Settings",
     ]);
+    expect(tiles.map((tile) => tile.getAttribute("title"))).toEqual([
+      "In",
+      "Dashboard",
+      "Out",
+      "Artifacts",
+      "Settings",
+    ]);
+    expect(tiles.map((tile) => tile.textContent)).toEqual([
+      "In",
+      "Dashboard",
+      "Out",
+      "Artifacts",
+      "Settings",
+    ]);
+    // The addresses keep the code's names.
     expect(tiles.map((tile) => tile.getAttribute("href"))).toEqual([
       "#/inbox",
       "#/dashboard",
       "#/sent",
+      "#/artifacts",
       "#/settings",
     ]);
-    expect(link("Sent").className).toContain("on");
-    expect(link("Inbox").className).not.toContain("on");
+    expect(link("Out").className).toContain("on");
+    expect(link("In").className).not.toContain("on");
+    // Artifacts just above Settings, the two together at the foot.
+    expect(link("Artifacts").className).toContain("quiet");
     expect(link("Settings").className).toContain("quiet");
+    expect(link("Artifacts").nextElementSibling).toBe(link("Settings"));
+    rerender(<Rail screen="artifacts" signals={signals(0)} />);
+    expect(link("Artifacts").className).toContain("on");
+    expect(link("Artifacts").getAttribute("aria-current")).toBe("page");
+    expect(link("Out").className).not.toContain("on");
+    // A run is the Dashboard's.
+    rerender(<Rail screen="run" signals={signals(0)} />);
+    expect(link("Dashboard").className).toContain("on");
   });
 
-  it("counts on the Inbox alone, in a chip at its right; nothing at zero (unit S26)", () => {
+  it("counts New on In, in a chip at its right; nothing at zero (unit S26; New alone, unit S31)", () => {
     const { rerender } = render(<Rail screen="inbox" signals={signals(0)} />);
-    expect(countOf("Inbox")).toBeNull();
+    expect(countOf("In")).toBeNull();
     expect(document.querySelectorAll(".rail .count")).toHaveLength(0);
 
-    // The Inbox holds three, in both columns.
+    // New holds three.
     rerender(<Rail screen="inbox" signals={signals(3)} />);
-    const chip = countOf("Inbox");
+    const chip = countOf("In");
     expect(chip?.textContent).toBe("3");
-    expect(chip?.getAttribute("aria-label")).toBe("3 in the Inbox");
-    expect(chip?.getAttribute("title")).toBe("3 in the Inbox");
-    expect(link("Inbox").getAttribute("aria-describedby")).toBe(chip?.id);
-    expect(link("Inbox").lastElementChild).toBe(chip);
+    expect(chip?.getAttribute("aria-label")).toBe("3 new under In");
+    expect(chip?.getAttribute("title")).toBe("3 new under In");
+    expect(link("In").getAttribute("aria-describedby")).toBe(chip?.id);
+    expect(link("In").lastElementChild).toBe(chip);
 
-    for (const on of ["dashboard", "sent", "run", "settings"] as const) {
+    for (const on of ["dashboard", "sent", "run", "artifacts", "settings"] as const) {
       rerender(<Rail screen={on} signals={signals(3)} />);
       expect(document.querySelectorAll(".rail .count")).toHaveLength(1);
-      expect(countOf("Inbox")?.textContent).toBe("3");
+      expect(countOf("In")?.textContent).toBe("3");
       expect(countOf("Dashboard")).toBeNull();
-      expect(countOf("Sent")).toBeNull();
+      expect(countOf("Out")).toBeNull();
+      expect(countOf("Artifacts")).toBeNull();
     }
   });
 
-  it("draws the Inbox's dot hollow when it holds nothing, orange when it holds anything (unit S26)", () => {
+  it("counts on the Dashboard the runs that need action, drawn as In's count; nothing at zero; Out and Artifacts never count (unit S31)", () => {
+    const { rerender } = render(<Rail screen="inbox" signals={signals(0, 0)} />);
+    expect(countOf("Dashboard")).toBeNull();
+
+    rerender(<Rail screen="inbox" signals={signals(0, 2)} />);
+    const chip = countOf("Dashboard");
+    expect(chip?.textContent).toBe("2");
+    expect(chip?.getAttribute("aria-label")).toBe("2 on the Dashboard need action");
+    expect(chip?.getAttribute("title")).toBe("2 on the Dashboard need action");
+    expect(link("Dashboard").getAttribute("aria-describedby")).toBe(chip?.id);
+    expect(link("Dashboard").lastElementChild).toBe(chip);
+    // Not quiet: drawn as In's is.
+    expect(chip?.className).toBe("count live");
+    expect(countOf("In")).toBeNull();
+    // The Dashboard's count leaves In's dot hollow.
+    expect(link("In").querySelector(":scope > svg")?.getAttribute("class")).toBe(
+      "inbox-icon empty",
+    );
+
+    rerender(<Rail screen="dashboard" signals={signals(4, 1)} />);
+    expect([countOf("In")?.textContent, countOf("Dashboard")?.textContent]).toEqual(["4", "1"]);
+    expect(countOf("Out")).toBeNull();
+    expect(countOf("Artifacts")).toBeNull();
+    expect(countOf("Settings")).toBeNull();
+
+    rerender(<Rail screen="dashboard" signals={signals(4, 0)} />);
+    expect(countOf("Dashboard")).toBeNull();
+    expect(link("Dashboard").getAttribute("aria-describedby")).toBeNull();
+  });
+
+  it("draws In's dot hollow when New holds nothing, orange when it holds anything (unit S26)", () => {
     const { rerender } = render(<Rail screen="inbox" signals={signals(0)} />);
-    expect(iconOf("Inbox")).toEqual(file(hollow(spotInIcon)));
-    const ring = link("Inbox").querySelector(":scope > svg circle");
+    expect(iconOf("In")).toEqual(file(hollow(spotInIcon)));
+    const ring = link("In").querySelector(":scope > svg circle");
     expect(ring?.getAttribute("fill")).toBe("none");
     expect(ring?.getAttribute("stroke")).toBe("currentColor");
-    expect(link("Inbox").querySelector(":scope > svg")?.getAttribute("class")).toBe(
+    expect(link("In").querySelector(":scope > svg")?.getAttribute("class")).toBe(
       "inbox-icon empty",
     );
 
     rerender(<Rail screen="inbox" signals={signals(1)} />);
-    expect(iconOf("Inbox")).toEqual(file(spotInIcon));
-    expect(link("Inbox").querySelector(":scope > svg circle")?.getAttribute("style")).toContain(
+    expect(iconOf("In")).toEqual(file(spotInIcon));
+    expect(link("In").querySelector(":scope > svg circle")?.getAttribute("style")).toContain(
       "var(--spot",
     );
   });
 
-  it("changes nothing but the Inbox with its count: the Dashboard and Sent look the same at 0 and at 5", () => {
+  it("changes nothing but the items with counts: the Dashboard's icon, Out, Artifacts and Settings look the same at 0 and at 5", () => {
     const { rerender } = render(<Rail screen="inbox" signals={signals(0)} />);
-    const before = [iconOf("Dashboard"), iconOf("Sent"), iconOf("Settings")];
-    const classes = () => ["Dashboard", "Sent", "Settings"].map((name) => link(name).className);
+    const names = ["Dashboard", "Out", "Artifacts", "Settings"];
+    const before = names.map(iconOf);
+    const classes = () => names.map((name) => link(name).className);
     const classesBefore = classes();
     rerender(<Rail screen="inbox" signals={signals(5)} />);
-    expect([iconOf("Dashboard"), iconOf("Sent"), iconOf("Settings")]).toEqual(before);
+    expect(names.map(iconOf)).toEqual(before);
     expect(classes()).toEqual(classesBefore);
     expect(link("Dashboard").textContent).toBe("Dashboard");
-    expect(link("Sent").textContent).toBe("Sent");
+    expect(link("Out").textContent).toBe("Out");
+    rerender(<Rail screen="inbox" signals={signals(5, 5)} />);
+    expect(names.map(iconOf)).toEqual(before);
+    expect(link("Out").textContent).toBe("Out");
   });
 
-  it("beats on the chip for ten seconds after the number goes up, and not for the number it starts with", () => {
+  it("beats on a chip for ten seconds after its number goes up, and not for the number it starts with", () => {
     vi.useFakeTimers();
-    const { rerender } = render(<Rail screen="inbox" signals={signals(1)} />);
-    expect(countOf("Inbox")?.className).toBe("count");
+    const { rerender } = render(<Rail screen="inbox" signals={signals(1, 1)} />);
+    expect(countOf("In")?.className).toBe("count");
+    expect(countOf("Dashboard")?.className).toBe("count");
 
-    rerender(<Rail screen="inbox" signals={signals(2)} />);
-    expect(countOf("Inbox")?.className).toBe("count live");
+    rerender(<Rail screen="inbox" signals={signals(2, 1)} />);
+    expect(countOf("In")?.className).toBe("count live");
+    expect(countOf("Dashboard")?.className).toBe("count");
 
     act(() => vi.advanceTimersByTime(BEAT_MS - 100));
-    expect(countOf("Inbox")?.className).toBe("count live");
+    expect(countOf("In")?.className).toBe("count live");
     act(() => vi.advanceTimersByTime(200));
-    expect(countOf("Inbox")?.className).toBe("count");
+    expect(countOf("In")?.className).toBe("count");
 
-    rerender(<Rail screen="inbox" signals={signals(1)} />);
-    expect(countOf("Inbox")?.className).toBe("count");
+    rerender(<Rail screen="inbox" signals={signals(1, 1)} />);
+    expect(countOf("In")?.className).toBe("count");
+
+    // The Dashboard's beats the same way when it rises; not when it falls.
+    rerender(<Rail screen="inbox" signals={signals(1, 3)} />);
+    expect(countOf("Dashboard")?.className).toBe("count live");
+    act(() => vi.advanceTimersByTime(BEAT_MS + 100));
+    expect(countOf("Dashboard")?.className).toBe("count");
+    rerender(<Rail screen="inbox" signals={signals(1, 2)} />);
+    expect(countOf("Dashboard")?.className).toBe("count");
   });
 
-  it("has a tile for each extension that is on and has a view, below Sent, its icon or the puzzle", () => {
+  it("has a tile for each extension that is on and has a view, below Out, its icon or the puzzle", () => {
     const extensions = tiled([
       extensionInfo("tally"),
       extensionInfo("plain", { icon: null }),
@@ -177,11 +259,12 @@ describe("the rail", () => {
     );
     const tiles = screen.getAllByRole("link");
     expect(tiles.map((tile) => tile.getAttribute("aria-label"))).toEqual([
-      "Inbox",
+      "In",
       "Dashboard",
-      "Sent",
+      "Out",
       "Tally",
       "Plain",
+      "Artifacts",
       "Settings",
     ]);
     const tally = screen.getByRole("link", { name: "Tally" });
@@ -213,8 +296,8 @@ describe("the rail", () => {
     );
     const line = container.querySelectorAll("hr.rail-line");
     expect(line).toHaveLength(1);
-    // Between Sent and the first extension's item.
-    expect(line[0]?.previousElementSibling).toBe(link("Sent"));
+    // Between Out and the first extension's item.
+    expect(line[0]?.previousElementSibling).toBe(link("Out"));
     expect(line[0]?.nextElementSibling).toBe(link("Tally"));
   });
 
@@ -243,19 +326,19 @@ describe("the rail", () => {
     expect(countOf("Tally")).toBeNull();
   });
 
-  it("never changes the Inbox's count or its dot with an extension's badge (unit S27)", () => {
+  it("never changes In's count or its dot with an extension's badge (unit S27)", () => {
     const tally = (badge: number) => [extensionInfo("tally", { badge })];
     const { rerender } = render(<Rail screen="inbox" signals={signals(0)} extensions={tally(4)} />);
-    expect(countOf("Inbox")).toBeNull();
-    expect(iconOf("Inbox")).toEqual(file(hollow(spotInIcon)));
-    expect(link("Inbox").querySelector(":scope > svg")?.getAttribute("class")).toBe(
+    expect(countOf("In")).toBeNull();
+    expect(iconOf("In")).toEqual(file(hollow(spotInIcon)));
+    expect(link("In").querySelector(":scope > svg")?.getAttribute("class")).toBe(
       "inbox-icon empty",
     );
 
     rerender(<Rail screen="inbox" signals={signals(1)} extensions={tally(9)} />);
-    expect(countOf("Inbox")?.textContent).toBe("1");
-    expect(countOf("Inbox")?.getAttribute("aria-label")).toBe("1 in the Inbox");
-    expect(iconOf("Inbox")).toEqual(file(spotInIcon));
+    expect(countOf("In")?.textContent).toBe("1");
+    expect(countOf("In")?.getAttribute("aria-label")).toBe("1 new under In");
+    expect(iconOf("In")).toEqual(file(spotInIcon));
     expect(countOf("Tally")?.textContent).toBe("9");
     expect(document.querySelectorAll(".rail .count")).toHaveLength(2);
   });
@@ -268,9 +351,9 @@ describe("the rail", () => {
     expect(send.getAttribute("aria-label")).toBe("Send a task");
     expect(send.tagName).toBe("BUTTON");
     expect(send.getAttribute("href")).toBeNull();
-    // Right under the mark, before Inbox.
+    // Right under the mark, before In.
     expect(container.querySelector(".rail-brand")?.nextElementSibling).toBe(send);
-    expect(send.nextElementSibling).toBe(link("Inbox"));
+    expect(send.nextElementSibling).toBe(link("In"));
     expect(drawing(send.querySelector(":scope > svg"))).toEqual(file(spotNewIcon));
     // The spot's colour, and the plus in the dark ink.
     const shapes = new DOMParser().parseFromString(spotNewIcon, "image/svg+xml");

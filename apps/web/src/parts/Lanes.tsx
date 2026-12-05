@@ -1,160 +1,141 @@
-import type { BadgeKind, CardTime, Lane, Person } from "@spot/core";
+import type { Lane, Person } from "@spot/core";
+import { IconArrowRight } from "@tabler/icons-react";
 import type { CSSProperties, ReactNode } from "react";
-import { dollars, duration } from "./ago.ts";
-import { Badge, badgeWords } from "./Badge.tsx";
+import { SpotForward } from "../icons/index.tsx";
 import { Clock } from "./Clock.tsx";
-import { Face, PersonUnit } from "./Face.tsx";
-import { Passed } from "./Passed.tsx";
+import { Face } from "./Face.tsx";
+import { I } from "./Icon.tsx";
 import type { View } from "./ViewSwitch.tsx";
 
 /*
- * The lanes of the Dashboard and Sent, always all shown, in each of the three views. A lane is a
- * labeled group showing its count and cards, or "No tasks". (What needs me is in the inbox alone,
- * unit S26: no lane holds it.)
- *   Large:      the lanes side by side filling the page (in rows when too narrow); a card of three
- *               lines: the state tile, the title and the person (face, name under it) at the top
- *               right; what matters for its state; the facts, and at their right end the outcome
- *               badge when it has one.
+ * The lanes of the Dashboard and Out, always all shown, in each of the three views. A lane is a
+ * group with its name and, at the right end of its head, its count; empty, it says so ("No tasks",
+ * or the lane's own words: "Nothing needs action.").
+ *   Large:      the lanes side by side filling the page (in rows when too narrow). A card is one
+ *               line (unit S31): the state tile, the title, and at the right the clock (only a
+ *               running run on the Dashboard) and the face (its name the face's title and label),
+ *               or the way in three faces (Out's Forwarded). No line of text under the title: what
+ *               a line used to say, the tile, the lane and the chips say. Chips, when there are
+ *               any, sit on a second line under the title; a card with none is as tall as its title.
  *   Thumbnails: the same lanes; a square holding the state tile with the face over its corner.
- *   List:       one list; each lane's head, then its rows, the columns in line down the list.
+ *   List:       one list; each lane's head, then its rows: the tile, the title, the chips, the
+ *               clock, the face, in columns in line down the list.
+ * A card's chips may open something of their own (a file the agent made): the card is then a frame
+ * with one button under its words that opens the card, and the chips stand above it.
  */
 
-// A lane, and the one time a card shows, are @spot/core's (places.ts): where each state shows is
-// decided there, for the screens and the examples' test alike.
-export type { CardTime, Lane } from "@spot/core";
+export type { Lane } from "@spot/core";
 
-/** What a card, square or row shows of a run, a sent task, or a task I handled. */
+/** The way a task went, in three faces (unit S31): who sent it, who got it, who has it now. */
+export type ShownWay = { people: [Person | null, Person | null, Person | null]; words: string };
+
+/** What a card, square or row shows of a run, a sent task, or a task I did by hand. */
 export type Shown = {
   id: string;
   title: string;
   tile: ReactNode;
-  /** The second line: what matters for its state. */
-  line: string;
-  /** The sender of a run, the receiver of a sent task (the one it is with now). */
+  /** The chips under the title, on a second line; none, and the card is one line. */
+  chips?: ReactNode;
+  /** A running run's clock: from when it counts. Only the Dashboard's "Running" has one. */
+  clock?: string | null;
+  /** The face at the right: the sender of a run, the receiver of a sent task. */
   person: Person | null;
-  /** A sent task's: those who passed it on, in order; the small forward arrow says so. */
-  via?: string[];
-  cost: number | null;
-  time: CardTime;
+  /** Out's "Forwarded": the way in three faces, in place of the one face. */
+  way?: ShownWay | null;
   /** Done: the card is dimmed. */
   over: boolean;
-  /** How many times the task was sent back (unit S19): a chip says so from 2. */
-  sentBack?: number;
-  /** How many times its sender returned the work for changes (unit S22): a chip from 2. */
-  returned?: number;
-  /** The outcome badge, and whether it comes down now. */
-  badge?: { kind: BadgeKind; to?: Person | null; lands: boolean; onLanded: () => void } | null;
   open: () => void;
 };
 
 const classes = (...names: (string | false | null | undefined)[]) =>
   names.filter(Boolean).join(" ");
 
-/** What the card's time says once it has stopped moving, or null for a clock or for none. */
-export function timeOf(time: CardTime): string | null {
-  if (!time || time === "by-hand") return time === "by-hand" ? "by hand" : null;
-  return "worked" in time ? duration(time.worked) : null;
+/** A face at a card's right: the person's name is its title and its label. */
+export function FaceAt({ person }: { person: Person }) {
+  return (
+    <span className="face-at" role="img" title={person.name} aria-label={person.name}>
+      <Face avatar={person.avatar} mini />
+    </span>
+  );
 }
-
-/** The card's time as drawn: the running clock, or the words. */
-function TimeText({ time }: { time: CardTime }) {
-  if (time && time !== "by-hand" && "running" in time) return <Clock since={time.running} />;
-  return <>{timeOf(time)}</>;
-}
-
-/** The chip of a task sent back twice or more (unit S19), or null: none for 0 or 1. */
-export const sentBackChip = (count: number | undefined): string | null =>
-  count !== undefined && count >= 2 ? `sent back ×${count}` : null;
-
-/** The chip of work returned for changes twice or more (unit S22), or null: none for 0 or 1. */
-export const returnedChip = (count: number | undefined): string | null =>
-  count !== undefined && count >= 2 ? `returned ×${count}` : null;
-
-type Fact = {
-  kind: "cost" | "time" | "sent-back" | "returned";
-  text: string | null;
-  node: ReactNode;
-};
 
 /**
- * The facts under a Large card, in order: the cost, the time, how often it was sent back, how
- * often it was returned for changes.
+ * The way a task went, in three faces in one line (unit S31): the sender, a small plain arrow, the
+ * first receiver, the Forwarded mark (the dot is the task), the one who has it now. The whole way
+ * in words is the title and label of the three together.
  */
-function factsOf(item: Shown): Fact[] {
-  const fact = (kind: Fact["kind"], text: string | null): Fact | null =>
-    text ? { kind, text, node: text } : null;
-  const clock =
-    item.time && item.time !== "by-hand" && "running" in item.time
-      ? {
-          kind: "time" as const,
-          text: null,
-          node: <TimeText time={item.time} />,
-        }
-      : null;
-  const all = [
-    fact("cost", dollars(item.cost)),
-    clock ?? fact("time", timeOf(item.time)),
-    fact("sent-back", sentBackChip(item.sentBack)),
-    fact("returned", returnedChip(item.returned)),
-  ];
-  return all.filter((one): one is Fact => one !== null);
+export function WayFaces({ way }: { way: ShownWay }) {
+  const [from, first, now] = way.people;
+  const face = (person: Person | null) =>
+    person ? <Face avatar={person.avatar} tiny /> : <span className="face tiny" />;
+  return (
+    <span className="way" role="img" title={way.words} aria-label={way.words}>
+      {face(from)}
+      <I of={IconArrowRight} className="arrow" />
+      {face(first)}
+      <SpotForward className="i mark" />
+      {face(now)}
+    </span>
+  );
+}
+
+/** At a card's right end: the clock, then the face or the way. */
+function End({ item }: { item: Shown }) {
+  return (
+    <>
+      {item.clock && <Clock since={item.clock} className="clock" />}
+      {item.way ? <WayFaces way={item.way} /> : item.person && <FaceAt person={item.person} />}
+    </>
+  );
 }
 
 function Head({ lane }: { lane: Lane<unknown> }) {
-  const count = lane.items.length;
   const tone = lane.name.toLowerCase().replaceAll(" ", "-");
   return (
     <h2 className={`head ${tone}`}>
       <span>{lane.name}</span>
-      {count > 0 && <span className="count">{count}</span>}
+      <span className="count">{lane.items.length}</span>
     </h2>
   );
 }
 
-function BadgeOf({ item }: { item: Shown }) {
-  if (!item.badge) return null;
+/**
+ * A card that opens with one button under its words, so that a chip on it can open something of
+ * its own (a link inside a button is not allowed).
+ */
+function Card({
+  item,
+  className,
+  children,
+}: {
+  item: Shown;
+  className: string;
+  children: ReactNode;
+}) {
   return (
-    <Badge
-      kind={item.badge.kind}
-      to={item.badge.to}
-      lands={item.badge.lands}
-      onLanded={item.badge.onLanded}
-    />
+    <div className={classes("card sticker", className, item.over && "over")} data-card={item.id}>
+      <button
+        type="button"
+        className="open press"
+        title={item.title}
+        aria-label={item.title}
+        onClick={item.open}
+      />
+      {children}
+    </div>
   );
 }
 
 function LargeCard({ item }: { item: Shown }) {
-  const all = factsOf(item);
   return (
-    <button
-      type="button"
-      className={classes("card large sticker press", item.over && "over")}
-      onClick={item.open}
-    >
-      <span className="one">
-        {item.tile}
-        <span className="title" title={item.title}>
-          {item.title}
-        </span>
-        <Passed via={item.via ?? []} />
-        {item.person && <PersonUnit person={item.person} />}
+    <Card item={item} className="large">
+      {item.tile}
+      <span className="lines">
+        <span className="title">{item.title}</span>
+        {item.chips && <span className="chips">{item.chips}</span>}
       </span>
-      <span className="two" title={item.line || undefined}>
-        {item.line}
-      </span>
-      {(all.length > 0 || item.badge) && (
-        <span className="tail">
-          <span className="facts">
-            {all.map((fact) => (
-              <span key={fact.kind} className="fact" title={fact.text ?? undefined}>
-                {fact.node}
-              </span>
-            ))}
-          </span>
-          <BadgeOf item={item} />
-        </span>
-      )}
-    </button>
+      <End item={item} />
+    </Card>
   );
 }
 
@@ -164,13 +145,12 @@ export const squareTitle = (item: Pick<Shown, "title" | "person">): string =>
 
 function Square({ item }: { item: Shown }) {
   const said = squareTitle(item);
-  const badge = item.badge ? ` · ${badgeWords(item.badge.kind, item.badge.to)}` : "";
   return (
     <button
       type="button"
       className={classes("card thumb sticker press", item.over && "over")}
       title={said}
-      aria-label={`${said}${badge}`}
+      aria-label={said}
       onClick={item.open}
     >
       <span className="pic">
@@ -182,63 +162,40 @@ function Square({ item }: { item: Shown }) {
 }
 
 function Row({ item }: { item: Shown }) {
-  const cost = dollars(item.cost);
-  const back = sentBackChip(item.sentBack);
-  const returned = returnedChip(item.returned);
   return (
-    <button
-      type="button"
-      className={classes("card strip sticker press", item.over && "over")}
-      onClick={item.open}
-    >
+    <Card item={item} className="strip">
       {item.tile}
-      <span className="title" title={item.title}>
-        {item.title}
+      <span className="title">{item.title}</span>
+      <span className="chips">{item.chips}</span>
+      <span className="end">
+        <End item={item} />
       </span>
-      <span className="two" title={item.line || undefined}>
-        {back && <span className="fact">{back}</span>}
-        {returned && <span className="fact">{returned}</span>}
-        {item.line}
-      </span>
-      <span className="person">
-        {item.person && <Face avatar={item.person.avatar} />}
-        <Passed via={item.via ?? []} />
-        <span title={item.person?.name}>{item.person?.name}</span>
-      </span>
-      <span className="dim cost">{cost}</span>
-      <span className="dim age">
-        <TimeText time={item.time} />
-      </span>
-      <span className="outcome">
-        <BadgeOf item={item} />
-      </span>
-    </button>
+    </Card>
   );
 }
 
 type LanesProps = {
   lanes: Lane<Shown>[];
   view: View;
+  /** What an empty lane says, by its name; "No tasks" else. */
+  none?: Record<string, string>;
 };
 
-export function Lanes({ lanes, view }: LanesProps) {
+export function Lanes({ lanes, view, none = {} }: LanesProps) {
+  const empty = (lane: Lane<Shown>) => none[lane.name] ?? "No tasks";
   if (view === "list") {
     return (
       <div className="lanes list">
         {lanes.map((lane) => (
           <section key={lane.name} className="lane" aria-label={lane.name}>
             <Head lane={lane} />
-            {lane.items.length === 0 ? (
-              <div className="cards">
-                <p className="none strip">No tasks</p>
-              </div>
-            ) : (
-              <div className="cards">
-                {lane.items.map((item) => (
-                  <Row key={item.id} item={item} />
-                ))}
-              </div>
-            )}
+            <div className="cards">
+              {lane.items.length === 0 ? (
+                <p className="none strip">{empty(lane)}</p>
+              ) : (
+                lane.items.map((item) => <Row key={item.id} item={item} />)
+              )}
+            </div>
           </section>
         ))}
       </div>
@@ -253,7 +210,7 @@ export function Lanes({ lanes, view }: LanesProps) {
         <section key={lane.name} className="lane" aria-label={lane.name}>
           <Head lane={lane} />
           {lane.items.length === 0 ? (
-            <p className="none">No tasks</p>
+            <p className="none">{empty(lane)}</p>
           ) : (
             <div className={view === "thumbnails" ? "cards squares" : "cards"}>
               {lane.items.map((item) =>

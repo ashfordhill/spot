@@ -49,7 +49,17 @@ describe("the inbox without the quick line (unit S30)", () => {
     expect(document.querySelector(".quick")).toBeNull();
     const bar = document.querySelector(".page.inbox > .topbar") as HTMLElement;
     expect(bar.nextElementSibling?.className).toBe("panel");
-    expect(screen.getByText("Nothing new, nothing to review, nothing sent back.")).toBeTruthy();
+    expect(screen.getByText("Nothing new.")).toBeTruthy();
+  });
+
+  it('puts a task for myself under In\'s "Sent to you", from "You" (unit S31)', () => {
+    act(() => useDesk.setState({ inbox: [mine({ title: "Tidy the notes" })] }));
+    render(<Inbox />);
+    const group = screen.getByRole("region", { name: "Sent to you" });
+    const row = within(group).getByRole("button", { name: /Tidy the notes/ });
+    expect(row.querySelector(".who .name")?.textContent).toBe("You");
+    expect(row.querySelector(".state")?.getAttribute("aria-label")).toBe("New");
+    expect(screen.queryByRole("region", { name: "To review" })).toBeNull();
   });
 
   it("adds nothing when several lines are pasted on it", () => {

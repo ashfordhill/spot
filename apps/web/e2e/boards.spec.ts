@@ -1,13 +1,26 @@
 import { expect, type Page, test } from "@playwright/test";
 import { ASH, BOB } from "./desks.ts";
-import { badgeOf, card, chooseFolder, compose, countOn, open, tileOf } from "./helpers.ts";
+import {
+  card,
+  cardOf,
+  chooseFolder,
+  compose,
+  countOn,
+  go,
+  open,
+  region,
+  tileOf,
+} from "./helpers.ts";
 
 /*
- * What the boards say (unit S16), by mouse. Ash sends a task of Bob's back and finds it in her
- * Dashboard's Done with "Sent back"; Bob sends it again, so it leaves her Done and is in her inbox;
- * she passes it on to Cleo and finds "Forwarded to" with Cleo's name. A run that fails is in the
- * inbox's right column, under "Failed" (unit S26), and on no board. Each test leaves both inboxes
- * empty and nothing sent back.
+ * What the boards say (unit S16; the places of unit S31), by mouse. Ash sends a task of Bob's back:
+ * it is in her In under "Sent back" with Bob's face, and in Bob's In under "Sent back to you"; on
+ * no board. Bob sends it again, so its record goes from Ash's list and it is new with her again;
+ * she passes it on to Cleo: it is in her In under "Forwarded" with the way in three faces, on no
+ * other screen of hers, and in Bob's Out under "Forwarded" with his way. A run that fails is in the
+ * Dashboard's "Needs action" with the Failed tile and its chip, counted on the Dashboard alone,
+ * while Bob's Out says only "In progress". Each test leaves nothing new on either In and nothing
+ * sent back.
  */
 
 test.describe.configure({ mode: "serial" });
@@ -25,17 +38,15 @@ test.afterAll(async () => {
   await bob.context().close();
 });
 
-const lane = (page: Page, name: string) => page.getByRole("region", { name });
-
-test("a task I send back is in my Dashboard's Done with Sent back, until it comes back to me; one I pass on says Forwarded to and the name", async () => {
+test("a task I send back is in my In under Sent back, and in its sender's under Sent back to you; one I pass on is under Forwarded with the way in three faces, and on its sender's Out under Forwarded", async () => {
   const title = "Rotate the API keys";
   await compose(bob, { to: "Ash", title, done: "No key older than 90 days is in use." });
 
-  // The inbox says when it came: month, day, hour, minute and AM or PM.
-  await ash.getByRole("link", { name: "Inbox" }).click();
-  await expect(card(ash, title).locator("time")).toHaveText(
-    /^[A-Z][a-z]{2} \d{1,2}, \d{1,2}:\d{2} (AM|PM)$/,
-  );
+  // In says when it came: month, day, hour, minute and AM or PM; under "Sent to you".
+  await go(ash, "In");
+  const fresh = cardOf(region(ash, "Sent to you"), title);
+  await expect(tileOf(fresh)).toHaveAttribute("aria-label", "New");
+  await expect(fresh.locator("time")).toHaveText(/^[A-Z][a-z]{2} \d{1,2}, \d{1,2}:\d{2} (AM|PM)$/);
   await card(ash, title).click();
   const box = ash.getByRole("dialog", { name: title });
   await box.getByRole("button", { name: "Send back" }).click();
@@ -43,20 +54,23 @@ test("a task I send back is in my Dashboard's Done with Sent back, until it come
   await box.getByRole("button", { name: "Send it back" }).click();
   await expect(box).toBeHidden();
 
-  // On Ash's Dashboard, in Done: the spot-back tile, Bob, the reason, "Sent back".
-  await ash.getByRole("link", { name: "Dashboard" }).click();
-  const back = lane(ash, "Done").getByRole("button", { name: new RegExp(title) });
+  // On Ash's In, under "Sent back": the spot-back tile, the title alone, Bob's face at the right.
+  const back = cardOf(region(ash, "Sent back"), title);
   await expect(tileOf(back)).toHaveAttribute("aria-label", "Sent back");
-  await expect(back.locator(".person-unit .name")).toHaveText("Bob");
-  await expect(back.locator(".two")).toHaveText("Which keys? The payments ones are not mine.");
-  await expect(badgeOf(back)).toHaveAttribute("aria-label", "Sent back");
-  await expect(back.locator(".fact")).toHaveCount(0);
+  await expect(back.locator(".lines")).toHaveText(title);
+  await expect(back.getByRole("img", { name: "Bob", exact: true })).toBeVisible();
+  await expect(back.locator(".badge")).toHaveCount(0);
+  await expect(cardOf(region(ash, "New"), title)).toHaveCount(0);
+  // On no board of hers.
+  await go(ash, "Dashboard");
+  await expect(card(ash, title)).toHaveCount(0);
+  await go(ash, "In");
 
   // Its box reads what I did, and nothing can be done in it.
   await back.click();
   const what = ash.getByRole("dialog", { name: title });
   await expect(what.locator(".whom")).toContainText("Bob");
-  await expect(badgeOf(what)).toHaveAttribute("aria-label", "Sent back");
+  await expect(what.locator(".badge")).toHaveAttribute("aria-label", "Sent back");
   await expect(what.locator("time")).toHaveText(
     /^[A-Z][a-z]{2} \d{1,2}, \d{4}, \d{1,2}:\d{2} (AM|PM)$/,
   );
@@ -65,53 +79,77 @@ test("a task I send back is in my Dashboard's Done with Sent back, until it come
   await ash.keyboard.press("Escape");
   await expect(what).toBeHidden();
 
-  // Bob sends it again: it is live with Ash, so it leaves her Done, at once. Bob's Inbox counts
-  // it, where the task he got back waits under "Sent back"; it is not on his Sent (unit S26).
-  await expect(countOn(bob, "Inbox")).toHaveText("1");
-  await expect(countOn(bob, "Sent")).toHaveCount(0);
-  await bob.getByRole("link", { name: "Sent" }).click();
+  // Bob's In counts it, under "Sent back to you"; it is not on his Out.
+  await expect(countOn(bob, "In")).toHaveText("1");
+  await expect(countOn(bob, "Out")).toHaveCount(0);
+  await go(bob, "Out");
   await expect(card(bob, title)).toHaveCount(0);
-  await bob.getByRole("link", { name: "Inbox" }).click();
-  await card(bob, title).click();
+  await go(bob, "In");
+  const returned = cardOf(region(bob, "Sent back to you"), title);
+  await expect(tileOf(returned)).toHaveAttribute("aria-label", "Sent back");
+  // Bob sends it again: it is new with Ash, so its record leaves her "Sent back", at once.
+  await returned.click();
   const revise = bob.getByRole("dialog", { name: title });
   await revise.getByLabel("Prompt").fill("Only the keys of the feed service.");
   await revise.getByRole("button", { name: "Send again" }).click();
   await expect(revise).toBeHidden();
   await expect(back).toHaveCount(0);
+  await expect(cardOf(region(ash, "Sent to you"), title)).toBeVisible();
 
   // Ash passes it on to Cleo with the box's button.
-  await ash.getByRole("link", { name: "Inbox" }).click();
   await card(ash, title).click();
   const again = ash.getByRole("dialog", { name: title });
   await again.getByRole("button", { name: "Pass it on" }).click();
   await again.getByRole("button", { name: "Pass it to Cleo" }).click();
   await expect(again).toBeHidden();
-  await expect(card(ash, title)).toHaveCount(0);
 
-  await ash.getByRole("link", { name: "Dashboard" }).click();
-  const passed = lane(ash, "Done").getByRole("button", { name: new RegExp(title) });
+  // Ash's In, "Forwarded": the tile, the title, the way in three faces, named in words.
+  const passed = cardOf(region(ash, "Forwarded"), title);
   await expect(tileOf(passed)).toHaveAttribute("aria-label", "Forwarded");
-  const badge = passed.getByRole("img", { name: "Forwarded to Cleo" });
-  await expect(badge).toBeVisible();
-  await expect(badge.locator(".to .name")).toHaveText("Cleo");
-  await expect(badge.locator(".to .face")).toBeVisible();
-  // In List too, in its own column.
-  await ash.getByRole("button", { name: "List" }).click();
-  await expect(
-    lane(ash, "Done")
-      .getByRole("button", { name: new RegExp(title) })
-      .getByRole("img", { name: "Forwarded to Cleo" }),
-  ).toBeVisible();
-  await ash.getByRole("button", { name: "Large" }).click();
+  await expect(passed.locator(".lines")).toHaveText(title);
+  const way = passed.getByRole("img", { name: "Bob sent it to you. You passed it to Cleo." });
+  await expect(way).toBeVisible();
+  await expect(way.locator(".face")).toHaveCount(3);
+  await expect(passed.locator(".chip, .clock, .badge")).toHaveCount(0);
+  await expect(cardOf(region(ash, "New"), title)).toHaveCount(0);
+  // Pressing it opens my record: from Bob, forwarded to Cleo.
+  await passed.click();
+  const record = ash.getByRole("dialog", { name: title });
+  await expect(record.locator(".whom")).toContainText("Bob");
+  await expect(record.locator(".badge")).toHaveAttribute("aria-label", "Forwarded to Cleo");
+  await ash.keyboard.press("Escape");
+  await expect(record).toBeHidden();
+  // On no other screen of Ash's.
+  for (const name of ["Dashboard", "Out"]) {
+    await go(ash, name);
+    await expect(card(ash, title)).toHaveCount(0);
+  }
 
-  // Bob withdraws it while it waits with Cleo: nothing is left sent back or waiting.
-  await bob.getByRole("link", { name: "Sent" }).click();
+  // Bob's Out, "Forwarded": his way, Bob → Ash ⤳ Cleo; no chip, no clock; in List too.
+  await go(bob, "Out");
+  const his = cardOf(region(bob, "Forwarded"), title);
+  await expect(tileOf(his)).toHaveAttribute("aria-label", "Forwarded");
+  const hisWay = his.getByRole("img", { name: "You sent it to Ash. Ash passed it to Cleo." });
+  await expect(hisWay.locator(".face")).toHaveCount(3);
+  await expect(his.locator(".chip, .clock")).toHaveCount(0);
+  await expect(cardOf(region(bob, "Waiting"), title)).toHaveCount(0);
+  await bob.getByRole("button", { name: "List" }).click();
+  await expect(
+    cardOf(region(bob, "Forwarded"), title).getByRole("img", {
+      name: "You sent it to Ash. Ash passed it to Cleo.",
+    }),
+  ).toBeVisible();
+  await bob.getByRole("button", { name: "Large" }).click();
+
+  // Bob withdraws it while it waits with Cleo: nothing is left waiting; Ash's record stays.
   await card(bob, title).click();
   await bob.getByRole("dialog", { name: title }).getByRole("button", { name: "Withdraw" }).click();
   await expect(card(bob, title)).toHaveCount(0);
+  await go(ash, "In");
+  await expect(passed).toBeVisible();
 });
 
-test("a run that fails is in the inbox under Failed, with its error and no time, on no board; saying something starts it again", async () => {
+test("a run that fails is in the Dashboard's Needs action with the Failed tile and its chip, counted there alone; Bob's Out says In progress; saying something starts it again", async () => {
   const title = "Fix the flaky login test";
   await compose(bob, {
     to: "Ash",
@@ -119,44 +157,44 @@ test("a run that fails is in the inbox under Failed, with its error and no time,
     done: "The login test passes ten times in a row.",
     prompt: "[fail]",
   });
-  await ash.getByRole("link", { name: "Inbox" }).click();
+  await go(ash, "In");
   await card(ash, title).click();
   const box = ash.getByRole("dialog", { name: title });
   await chooseFolder(ash, box);
   await box.getByRole("button", { name: "Run" }).click();
   await expect(box).toBeHidden();
 
-  // Running, it is on the Dashboard; failed, it leaves it for the inbox's right column.
-  await ash.getByRole("link", { name: "Inbox" }).click();
-  const failed = lane(ash, "Failed").getByRole("button", { name: new RegExp(title) });
-  await expect(
-    lane(ash, "Stopped or failed").getByRole("button", { name: new RegExp(title) }),
-  ).toBeVisible();
+  // Failed, it is in "Needs action": the Failed tile, the chip, no clock, no line of text.
+  await go(ash, "Dashboard");
+  const failed = cardOf(region(ash, "Needs action"), title);
   await expect(tileOf(failed)).toHaveAttribute("aria-label", "Failed");
-  await expect(failed.locator(".two")).toHaveText("The tests cannot pass.");
-  await expect(failed.locator(".badge")).toHaveCount(0);
-  await ash.getByRole("link", { name: "Dashboard" }).click();
+  await expect(failed.locator(".chips")).toHaveText("Failed");
+  await expect(failed.locator(".clock")).toHaveCount(0);
+  await expect(failed.getByRole("img", { name: "Bob", exact: true })).toBeVisible();
+  await expect(cardOf(region(ash, "Running"), title)).toHaveCount(0);
+  // Only the Dashboard counts it (unit S31).
+  await expect(countOn(ash, "Dashboard")).toHaveText("1");
+  await expect(countOn(ash, "In")).toHaveCount(0);
+  await go(ash, "In");
   await expect(card(ash, title)).toHaveCount(0);
-  // Only the Inbox counts it (unit S26).
-  await expect(countOn(ash, "Inbox")).toHaveText("1");
-  await expect(countOn(ash, "Dashboard")).toHaveCount(0);
-  // Bob's Sent has it waiting for Ash, with the failed tile and why, in Ash's name.
-  await bob.getByRole("link", { name: "Sent" }).click();
-  const waiting = lane(bob, "Waiting").getByRole("button", { name: new RegExp(title) });
-  await expect(tileOf(waiting)).toHaveAttribute("aria-label", "Failed");
-  await expect(waiting.locator(".two")).toHaveText("Ash's run failed: The tests cannot pass.");
+  // Bob's Out has it waiting, "In progress", and nothing of how her run went.
+  await go(bob, "Out");
+  const waiting = cardOf(region(bob, "Waiting"), title);
+  await expect(tileOf(waiting)).toHaveAttribute("aria-label", "In progress");
+  await expect(waiting.locator(".chip, .clock")).toHaveCount(0);
 
-  // Ash says something: it runs again and ends done, in Done with its badge.
-  await ash.getByRole("link", { name: "Inbox" }).click();
-  await failed.click();
+  // Ash says something: it runs again and ends done, in Done with the Done tile.
+  await go(ash, "Dashboard");
+  await card(ash, title).click();
   const field = ash.getByLabel("Say something to the agent");
   await field.fill("Try once more.");
   await ash.getByRole("button", { name: "Say", exact: true }).click();
   await expect(tileOf(ash.locator(".bar"))).toHaveAttribute("aria-label", "Done");
   await ash.getByRole("link", { name: "Back" }).click();
-  const done = lane(ash, "Done").getByRole("button", { name: new RegExp(title) });
-  await expect(badgeOf(done)).toHaveAttribute("aria-label", "Done");
-  await expect(countOn(ash, "Inbox")).toHaveCount(0);
-  await ash.getByRole("link", { name: "Inbox" }).click();
-  await expect(card(ash, title)).toHaveCount(0);
+  const done = cardOf(region(ash, "Done"), title);
+  await expect(tileOf(done)).toHaveAttribute("aria-label", "Done");
+  await expect(done.locator(".badge")).toHaveCount(0);
+  await expect(countOn(ash, "Dashboard")).toHaveCount(0);
+  await expect(cardOf(region(bob, "Done"), title)).toBeVisible();
+  await expect(cardOf(region(bob, "Waiting"), title)).toHaveCount(0);
 });

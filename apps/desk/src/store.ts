@@ -76,7 +76,8 @@ const schema = `
     reason TEXT,
     at TEXT NOT NULL,
     summary TEXT,
-    artifact TEXT
+    artifact TEXT,
+    via TEXT
   );
 `;
 
@@ -87,6 +88,7 @@ const added: [table: string, column: string, definition: string][] = [
   ["asks", "folder", "TEXT"],
   ["handled", "summary", "TEXT"],
   ["handled", "artifact", "TEXT"],
+  ["handled", "via", "TEXT"],
 ];
 
 const keys = Object.keys(Settings.shape) as (keyof Settings)[];
@@ -343,11 +345,11 @@ export class Store {
   putHandled(record: Handled): void {
     this.db
       .prepare(
-        `INSERT INTO handled (task_id, title, from_id, what, to_id, reason, at, summary, artifact)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `INSERT INTO handled (task_id, title, from_id, what, to_id, reason, at, summary, artifact, via)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (task_id) DO UPDATE SET title = excluded.title, from_id = excluded.from_id,
            what = excluded.what, to_id = excluded.to_id, reason = excluded.reason, at = excluded.at,
-           summary = excluded.summary, artifact = excluded.artifact`,
+           summary = excluded.summary, artifact = excluded.artifact, via = excluded.via`,
       )
       .run(
         record.taskId,
@@ -359,6 +361,7 @@ export class Store {
         record.at,
         record.summary,
         record.artifact === null ? null : JSON.stringify(record.artifact),
+        JSON.stringify(record.via),
       );
   }
 
@@ -380,6 +383,8 @@ export class Store {
           reason: row.reason ?? null,
           summary: row.summary ?? null,
           artifact: typeof row.artifact === "string" ? readJson(row.artifact) : null,
+          // Kept before unit S31: none.
+          via: typeof row.via === "string" ? (readJson(row.via) ?? []) : [],
           at: row.at,
         });
         return record.success ? [record.data] : [];

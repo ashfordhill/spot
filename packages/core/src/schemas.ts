@@ -106,6 +106,13 @@ export const Proof = z.preprocess(
     name: z.string().optional(),
     checked: z.boolean().optional(),
     note: z.string().max(200).optional(),
+    /**
+     * A file handed back (unit S31), as the hub keeps it: its size in bytes, who handed it back and
+     * when. The hub fills them from its record of the file; an artifact kept before has none.
+     */
+    size: z.number().int().nonnegative().optional(),
+    by: id.optional(),
+    at: time.optional(),
   }),
 );
 export type Proof = z.infer<typeof Proof>;
@@ -238,7 +245,11 @@ export const TaskStatus = z.enum([
 ]);
 export type TaskStatus = z.infer<typeof TaskStatus>;
 
-export const Need = z.enum(["input", "permission", "proof"]);
+/**
+ * What a running task waits for its receiver for: an answer, a permission, an artifact, or (unit
+ * S31) their own look at the files their agent made.
+ */
+export const Need = z.enum(["input", "permission", "proof", "look"]);
 export type Need = z.infer<typeof Need>;
 
 export const TaskEventKind = z.enum([
@@ -312,6 +323,11 @@ export const Handled = z.object({
   from: id,
   what: HandledWhat,
   to: id.nullable(),
+  /**
+   * Who passed it on before it reached me, oldest first (unit S31: the way it went, in words);
+   * [] but for a task I passed on, and for a record kept before.
+   */
+  via: z.array(id).default([]),
   reason: z.string().nullable(),
   summary: z.string().nullable().default(null),
   artifact: Proof.nullable().default(null),
@@ -499,11 +515,16 @@ export type ErrorBody = z.infer<typeof ErrorBody>;
 export const Permission = z.enum(["ask", "edits", "full"]);
 export type Permission = z.infer<typeof Permission>;
 
+/**
+ * "needs-look" (unit S31): the agent is done and handed back at least one file; the run waits for
+ * the person's own look at what it made, then "Accept" (done) or "Ask for changes" (running again).
+ */
 export const RunState = z.enum([
   "running",
   "needs-input",
   "needs-permission",
   "needs-proof",
+  "needs-look",
   "done",
   "failed",
   "stopped",
@@ -692,13 +713,15 @@ export const ArtifactKindInfo = z.object({
 export type ArtifactKindInfo = z.infer<typeof ArtifactKindInfo>;
 
 /**
- * How much needs me (unit S21: the todo set, `todo` in todo.ts). Only the Inbox has a count (unit
- * S26): the menu shows it on the Inbox, and the Inbox's dot goes hollow at zero. The Dashboard and
- * Sent hold nothing that needs me, so they have none.
+ * How much needs me (unit S21: the todo set, `todo` in todo.ts), counted for the menu (unit S31):
+ * In's "New", and the Dashboard's "Needs action". In's dot goes hollow at zero. Out holds nothing
+ * that needs me, so it has none.
  */
 export const Signals = z.object({
-  /** The size of my todo set: everything in the Inbox, both columns. */
+  /** In's "New": what waits for me there (the screen's code name is still the inbox). */
   inbox: z.number().int().nonnegative(),
+  /** The Dashboard's "Needs action": my runs that stopped, failed or wait for my look. */
+  dashboard: z.number().int().nonnegative().default(0),
 });
 export type Signals = z.infer<typeof Signals>;
 
@@ -712,6 +735,27 @@ export const DeskState = z.object({
   handled: z.array(Handled).default([]),
 });
 export type DeskState = z.infer<typeof DeskState>;
+
+/**
+ * One file on the Artifacts screen (unit S31; `GET /api/artifacts`): a file handed back as an
+ * artifact of a task I can read, as its sender or as one who worked on it. `size` is null when it
+ * is not known (an artifact kept before S31); `by` is who made it (null when not known); `agent`
+ * the agent's name as shown when an agent made it, null by hand or when not known; `byHand` true
+ * when it was handed back by hand, with no run; `at` when it was handed back (else when its run
+ * ended).
+ */
+export const ArtifactFile = z.object({
+  id,
+  name: z.string(),
+  size: z.number().int().nonnegative().nullable(),
+  taskId: id,
+  title: z.string(),
+  by: id.nullable(),
+  agent: z.string().nullable(),
+  byHand: z.boolean(),
+  at: time,
+});
+export type ArtifactFile = z.infer<typeof ArtifactFile>;
 
 /** `POST /api/join`: the hub's join body and the hub's address (http or https). */
 export const DeskJoinBody = JoinBody.extend({

@@ -30,6 +30,23 @@ export function duration(ms: number): string {
   return minutes % 60 === 0 ? `${hours} h` : `${hours} h ${minutes % 60} min`;
 }
 
+/**
+ * A file's size (unit S31): "820 B", "14 KB", "1.4 MB" (one place under ten), "" when not known.
+ */
+export function bytes(size: number | null): string {
+  if (size === null || !(size >= 0)) return "";
+  if (size < 1000) return `${size} B`;
+  const units = ["KB", "MB", "GB"];
+  let n = size / 1000;
+  let unit = 0;
+  while (n >= 1000 && unit < units.length - 1) {
+    n /= 1000;
+    unit += 1;
+  }
+  const shown = n < 10 ? (Math.round(n * 10) / 10).toString() : String(Math.round(n));
+  return `${shown} ${units[unit]}`;
+}
+
 /** A whole number with thousands commas: 48,210. */
 export const thousands = (n: number): string =>
   String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ",");

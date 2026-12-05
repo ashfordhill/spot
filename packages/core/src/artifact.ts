@@ -1,4 +1,13 @@
-import { type ArtifactAsk, GivenText, Link, type Proof, type ProofKind } from "./schemas.ts";
+import {
+  type ArtifactAsk,
+  type ArtifactFile,
+  GivenText,
+  Link,
+  type Proof,
+  type ProofKind,
+  type Run,
+  type Task,
+} from "./schemas.ts";
 
 /*
  * An artifact always (unit S22): no task becomes done, or goes to review, without at least one
@@ -57,3 +66,73 @@ export const kindExtension = (kind: ProofKind): string | null =>
  */
 export const kindLabel = (kind: ProofKind, ...labels: (string | null | undefined)[]): string =>
   labels.find((label): label is string => typeof label === "string" && label.trim() !== "") ?? kind;
+
+// ── the Artifacts screen (unit S31) ─────────────────────────────────────────
+
+/** A file handed back: held, of the form "file", at the hub (its id the value). */
+export const heldFile = (proof: Proof): boolean =>
+  proof.ok && askOf(proof) === "file" && proof.value !== "";
+
+type FilesInput = {
+  me: string;
+  /** Every task I can read: those I sent or received, as the desk has them. */
+  tasks: Iterable<Task>;
+  /** My runs: what a run of mine handed back that the task's result does not hold yet. */
+  runs: readonly Run[];
+  /** An agent's name as shown ("Claude Code"), by its id. */
+  agentName: (id: string) => string;
+};
+
+/**
+ * Every file handed back as an artifact in a task I can read, as its sender or as one who worked
+ * on it (unit S31), newest first: those of each task's result (who made it: the hub's record, else
+ * the one the task is with, whose result it is; the agent, unless it was done by hand), then those
+ * a latest run of mine handed back that its task's result does not hold yet (a run waiting for my
+ * look, say). Only files: not links, emails or an extension's kinds, nor a task's attachments.
+ * Each file once.
+ */
+export function artifactFiles({ me, tasks, runs, agentName }: FilesInput): ArtifactFile[] {
+  const files = new Map<string, ArtifactFile>();
+  const all = [...tasks];
+  for (const task of all) {
+    const result = task.result;
+    if (!result || (task.from !== me && task.to !== me)) continue;
+    for (const proof of result.proofs.filter(heldFile)) {
+      if (files.has(proof.value)) continue;
+      files.set(proof.value, {
+        id: proof.value,
+        name: proof.name ?? proof.value,
+        size: proof.size ?? null,
+        taskId: task.id,
+        title: task.title,
+        by: proof.by ?? task.to,
+        agent: result.byHand ? null : result.agent || null,
+        byHand: result.byHand,
+        at: proof.at ?? result.endedAt,
+      });
+    }
+  }
+  const titles = new Map(all.map((task) => [task.id, task.title]));
+  const latest = new Map<string, Run>();
+  for (const run of runs) {
+    const before = latest.get(run.taskId);
+    if (!before || before.startedAt < run.startedAt) latest.set(run.taskId, run);
+  }
+  for (const run of latest.values()) {
+    for (const proof of run.proofs.filter(heldFile)) {
+      if (files.has(proof.value)) continue;
+      files.set(proof.value, {
+        id: proof.value,
+        name: proof.name ?? proof.value,
+        size: proof.size ?? null,
+        taskId: run.taskId,
+        title: titles.get(run.taskId) ?? run.title,
+        by: proof.by ?? me,
+        agent: agentName(run.agent) || null,
+        byHand: false,
+        at: proof.at ?? run.since,
+      });
+    }
+  }
+  return [...files.values()].sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
+}

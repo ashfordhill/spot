@@ -134,6 +134,7 @@ describe("seed mode (unit S23)", () => {
     const sentAt = "2026-12-02T09:30:00.000Z";
     const startAt = "2026-12-02T10:02:00.000Z";
     const answerAt = "2026-12-02T10:20:00.000Z";
+    const acceptAt = "2026-12-02T10:40:00.000Z";
     const sent = (await send(ash, bob, sentAt)).json<Task>();
     expect(sent.createdAt).toBe(sentAt);
 
@@ -176,6 +177,15 @@ describe("seed mode (unit S23)", () => {
       answerAt,
     );
     expect(said.statusCode).toBe(204);
+    // A file handed back waits for its maker's look (unit S31), from when the pretend turn ended.
+    const looking = await reach(bob, id, "needs-look");
+    const lookedAt = looking.since;
+    expect(ms(lookedAt)).toBeGreaterThan(ms(answerAt));
+    expect(ms(lookedAt)).toBeLessThanOrEqual(ms(answerAt) + PRETEND.workMs);
+    // The file was handed back then.
+    expect(looking.proofs[0]?.at).toBe(lookedAt);
+    const accepted = await post(bob, `/api/runs/${id}/done`, {}, acceptAt);
+    expect(accepted.statusCode, accepted.payload).toBe(200);
     const run = await reach(bob, id, "done");
 
     // The pretend figures, in place of what the agent measured.
@@ -191,9 +201,8 @@ describe("seed mode (unit S23)", () => {
     ]);
     expect(run.startedAt).toBe(startAt);
     const endedAt = run.endedAt ?? "";
-    // The second turn began at the answer; the work, between the two turns, is the pretend time.
-    expect(ms(endedAt)).toBeGreaterThan(ms(answerAt));
-    expect(ms(endedAt)).toBeLessThanOrEqual(ms(answerAt) + PRETEND.workMs);
+    // Accepted when the request said; the wait for the look is not the agent's time.
+    expect(endedAt).toBe(acceptAt);
 
     // Every line between the start and the end, in order; the answer at its given time.
     const log = (await bob.desk.inject({ url: `/api/runs/${id}/log` })).json<LogLine[]>();

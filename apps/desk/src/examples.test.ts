@@ -2,26 +2,31 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
+  type ArtifactFile,
   anyArtifact,
   type BoardItem,
-  boardBadge,
-  boardTime,
+  boardClock,
+  boardTile,
   dashboardLanes,
   type Handled,
   type Lane,
   type LogLine,
   type Person,
   type Place,
+  passedWay,
   placesOf,
   Receipt,
   type Run,
   receivedAt,
+  recordLists,
   sentLanes,
-  sentTime,
+  sentTile,
+  sentWay,
   type Task,
+  TODO_GROUPS,
   type Todo,
-  taskBadge,
   todo,
+  underReview,
 } from "@spot/core";
 import { buildHub } from "@spot/hub";
 import type { FastifyInstance } from "fastify";
@@ -35,9 +40,10 @@ import { buildDesk } from "./app.ts";
  * the test ports (4501, 4512, 4513), in seed mode, with the scripted agent in its acted way, as the
  * demo has it: no network, no real agent. Then checked against the rules (docs/rules.md), from what
  * each desk's API gives the screens, with the app's own functions that say where a state belongs
- * (@spot/core: `todo`, `dashboardLanes`, `sentLanes`, `placesOf`, `boardBadge`, `boardTime`,
- * `sentTime`), so the examples and the screens cannot drift apart; and the place of each task
- * against the table of docs/rules.md (unit S26), written out here from the states alone.
+ * (@spot/core: `todo`, `recordLists`, `dashboardLanes`, `sentLanes`, `placesOf`, `boardTile`,
+ * `boardClock`, `underReview`, `sentTile`, `sentWay`), so the examples and the screens cannot
+ * drift apart; and the place of each task against the table of docs/rules.md (unit S31), written
+ * out here from the states alone.
  */
 
 const INVITE = "spot-examples-invite";
@@ -127,10 +133,14 @@ type View = {
   runs: Run[];
   handled: Handled[];
   set: Todo;
+  /** In's records: "Forwarded" and "Sent back". */
+  records: Lane<Handled>[];
   board: Lane<BoardItem>[];
   sentBoard: Lane<Task>[];
-  /** Where each task shows, by its id: "inbox/New", "dashboard/Running", "sent/Waiting", … */
+  /** Where each task shows, by its id: "inbox/Sent to you", "dashboard/Running", "sent/Waiting", … */
   places: Map<string, string[]>;
+  /** The Artifacts screen's list (unit S31). */
+  files: ArtifactFile[];
 };
 
 async function view(url: string): Promise<View> {
@@ -138,6 +148,7 @@ async function view(url: string): Promise<View> {
   const tasks = await get<Task[]>(url, "/api/tasks");
   const sent = await get<Task[]>(url, "/api/tasks?box=sent");
   const runs = await get<Run[]>(url, "/api/runs");
+  const files = await get<ArtifactFile[]>(url, "/api/artifacts");
   const byId = Object.fromEntries(tasks.map((task) => [task.id, task]));
   const me = state.me.id;
   const handled = state.handled;
@@ -164,9 +175,11 @@ async function view(url: string): Promise<View> {
     runs,
     handled,
     set,
-    board: dashboardLanes({ runs, handled, tasks: byId, me }),
+    records: recordLists(handled, byId, me),
+    board: dashboardLanes({ runs, handled, tasks: byId, me, complete: true }),
     sentBoard: sentLanes(sent),
     places,
+    files,
   };
 }
 
@@ -180,25 +193,20 @@ function places<T>(lanes: Lane<T>[]): [string, T][] {
 const counted = (lanes: Lane<unknown>[]) =>
   Object.fromEntries(lanes.map((lane) => [lane.name, lane.items.length]));
 
-/** The inbox's groups, and how many each holds. */
-const inboxCounts = (set: Todo) => ({
-  New: set.new.length,
-  Review: set.review.length,
-  "Sent back": set["sent-back"].length,
-  Stopped: set.stopped.length,
-  Failed: set.failed.length,
-});
+/** In's "New", group by group, and how many each holds. */
+const newCounts = (set: Todo) =>
+  Object.fromEntries(TODO_GROUPS.map(({ group, name }) => [name, set[group].length]));
 
 /**
- * Where the table of docs/rules.md (unit S26, "Each state, from both sides") puts each task of
+ * Where the table of docs/rules.md (unit S31, "Each state, from both sides") puts each task of
  * mine, from its state alone: one place for each task, or none.
- *   The doer: not started, inbox/New; agent working, dashboard/Running; the run waits or was
- *   stopped (a question, a permission, an artifact, stopped by me, returned for changes),
- *   inbox/Stopped; the run failed, inbox/Failed; waiting for the sender's sign-off,
- *   dashboard/In review; done, sent back or passed on by me, dashboard/Done.
- *   The sender: with the other person and no agent working, sent/Waiting; their agent working,
- *   sent/Running; done, sent/Done; came for my review, inbox/Review; sent back to me,
- *   inbox/Sent back; withdrawn, Sent's bin (unit S30), in no lane.
+ *   Sent to me: waiting, sent straight to me, inbox/Sent to you; reached me by a pass, inbox/
+ *   Forwarded to you; I passed it on, inbox/Forwarded; I sent it back, inbox/Sent back; my run
+ *   running, dashboard/Running; my run stopped (any kind), failed or waiting for my look,
+ *   dashboard/Needs action; done, waiting for its sender's sign-off or not, dashboard/Done.
+ *   Sent by me: not finished and not passed on, sent/Waiting; passed on, not finished, sent/
+ *   Forwarded; handed back for my sign-off, inbox/To review; sent back to me, inbox/Sent back to
+ *   you; done, sent/Done; withdrawn, Out's bin, in no lane.
  */
 function rulePlaces(v: View): Map<string, string> {
   const want = new Map<string, string>();
@@ -211,29 +219,31 @@ function rulePlaces(v: View): Map<string, string> {
   for (const task of v.tasks) {
     const record = records.get(task.id);
     if (record) {
-      // Sent back, passed on or done by hand by me: what I did with it.
-      want.set(task.id, task.status === "in-review" ? "dashboard/In review" : "dashboard/Done");
+      // Passed on or sent back by me: In's records; done by hand: the Dashboard's Done.
+      const lists = { forwarded: "inbox/Forwarded", "sent-back": "inbox/Sent back" } as const;
+      want.set(task.id, record.what === "by-hand" ? "dashboard/Done" : lists[record.what]);
       continue;
     }
     if (task.to === v.me) {
       const run = latest.get(task.id);
-      if (task.status === "waiting") want.set(task.id, "inbox/New");
-      else if (task.status === "in-review") want.set(task.id, "dashboard/In review");
-      else if (task.status === "done") want.set(task.id, "dashboard/Done");
+      if (task.status === "waiting")
+        want.set(task.id, task.via.length > 0 ? "inbox/Forwarded to you" : "inbox/Sent to you");
+      else if (task.status === "in-review" || task.status === "done")
+        want.set(task.id, "dashboard/Done");
       else if (run?.state === "running") want.set(task.id, "dashboard/Running");
-      else if (run?.state === "failed") want.set(task.id, "inbox/Failed");
-      else if (run) want.set(task.id, "inbox/Stopped");
+      else if (run) want.set(task.id, "dashboard/Needs action");
       continue;
     }
     if (task.from !== v.me) continue;
+    const passed = task.via.length > 0;
     const place: Record<Task["status"], string | null> = {
-      waiting: "sent/Waiting",
-      failed: "sent/Waiting",
-      stopped: "sent/Waiting",
-      running: task.needs ? "sent/Waiting" : "sent/Running",
+      waiting: passed ? "sent/Forwarded" : "sent/Waiting",
+      failed: passed ? "sent/Forwarded" : "sent/Waiting",
+      stopped: passed ? "sent/Forwarded" : "sent/Waiting",
+      running: passed ? "sent/Forwarded" : "sent/Waiting",
       done: "sent/Done",
-      "in-review": "inbox/Review",
-      rejected: "inbox/Sent back",
+      "in-review": "inbox/To review",
+      rejected: "inbox/Sent back to you",
       withdrawn: "sent/The bin",
     };
     const at = place[task.status];
@@ -241,7 +251,8 @@ function rulePlaces(v: View): Map<string, string> {
   }
   // A task I passed on is no longer mine to read: its record alone says where it is.
   for (const record of v.handled)
-    if (!want.has(record.taskId)) want.set(record.taskId, "dashboard/Done");
+    if (!want.has(record.taskId))
+      want.set(record.taskId, record.what === "forwarded" ? "inbox/Forwarded" : "inbox/Sent back");
   return want;
 }
 
@@ -267,79 +278,168 @@ const titlesAt = (v: View, place: string) =>
 
 // ── the checks ──────────────────────────────────────────────────────────────
 
-describe("the demo's examples on Ash's desk (units S23, S26)", () => {
+describe("the demo's examples on Ash's desk (units S23, S26, S31)", () => {
   it("are counted group by group and lane by lane as the brief has them", () => {
-    expect(inboxCounts(ash.set)).toEqual({
-      New: 5,
-      Review: 1,
-      "Sent back": 1,
-      Stopped: 4,
-      Failed: 1,
+    // Every group of New holds something (unit S31).
+    expect(newCounts(ash.set)).toEqual({
+      "Sent to you": 3,
+      "Forwarded to you": 1,
+      "Sent back to you": 1,
+      "To review": 1,
     });
-    expect(counted(ash.board)).toEqual({ Running: 1, "In review": 1, Done: 6 });
-    // Waiting holds 21 and 22, and the task Bob's desk has waiting in New (Ash sent it).
-    expect(counted(ash.sentBoard)).toEqual({ Waiting: 3, Running: 1, Done: 1 });
+    // Two passed on, two sent back.
+    expect(counted(ash.records)).toEqual({ Forwarded: 2, "Sent back": 2 });
+    expect(counted(ash.board)).toEqual({ Running: 1, "Needs action": 6, Done: 6 });
+    // Waiting holds 21 and 22, the task Bob's desk has in New and the one Bob's agent works on.
+    expect(counted(ash.sentBoard)).toEqual({ Waiting: 4, Forwarded: 2, Done: 1 });
   });
 
   it("are the examples of the brief, each in its place", () => {
-    expect(ash.set.new.map((item) => item.task.title)).toEqual([
+    const titles = (items: { task: Task }[]) => items.map((item) => item.task.title);
+    expect(titles(ash.set.direct)).toEqual([
       "Add a retry to the image upload",
-      "Find out why checkout p95 doubled on Tuesday",
-      "Bump the payments SDK to 4.2 in billing",
       "Reply to Dana about the staging outage",
       "Re-run the load test after the cache fix",
     ]);
-    expect(ash.set.stopped.map((item) => [item.run.title, item.run.state]).sort()).toEqual(
+    expect(titles(ash.set.forwarded)).toEqual(["Bump the payments SDK to 4.2 in billing"]);
+    expect(titles(ash.set["sent-back"])).toEqual(["Audit the S3 bucket policies"]);
+    expect(titles(ash.set.review)).toEqual(["Show the delivery estimate on the cart page"]);
+    // Needs action: every kind of stop, a failure and my own look, oldest first.
+    expect(ash.set.action.map((item) => [item.run.title, item.why])).toEqual([
+      ["Make the product search endpoint twice as fast", "failed"],
+      ["Write the runbook for rotating the API keys", "artifact"],
+      ["Rename the billing feature flags to the new scheme", "question"],
+      ["Backfill the currency column on orders", "permission"],
+      ["Move the nightly report job onto the queue", "stopped"],
+      ["Find out why checkout p95 doubled on Tuesday", "look"],
+    ]);
+    expect(ash.records.map((list) => [list.name, list.items.map((r) => r.title)])).toEqual([
       [
-        ["Rename the billing feature flags to the new scheme", "needs-input"],
-        ["Backfill the currency column on orders", "needs-permission"],
-        ["Write the runbook for rotating the API keys", "needs-proof"],
-        ["Move the nightly report job onto the queue", "stopped"],
-      ].sort(),
-    );
-    expect(ash.set.failed.map((item) => item.run.title)).toEqual([
-      "Make the product search endpoint twice as fast",
-    ]);
-    expect(ash.set.review.map((item) => item.task.title)).toEqual([
-      "Show the delivery estimate on the cart page",
-    ]);
-    expect(ash.set["sent-back"].map((item) => item.task.title)).toEqual([
-      "Audit the S3 bucket policies",
+        "Forwarded",
+        [
+          "Translate the onboarding emails to German",
+          "Update the status page copy for Sunday's maintenance",
+        ],
+      ],
+      ["Sent back", ["Check the VAT rounding on invoices", "Clean up the old feature flags"]],
     ]);
     const at = (lane: string) =>
       places(ash.board)
         .filter(([where]) => where === lane)
         .map(([, item]) => titleOf(item));
     expect(at("Running")).toEqual(["Cut the image proxy's cold start"]);
-    expect(at("In review")).toEqual(["Add a health endpoint to feed-service"]);
     expect(at("Done").sort()).toEqual(
       [
         "Write the release notes for 3.1",
         "Add an index on orders.created_at",
         "Fix the empty last page in the product list",
         "Merge the hotfix for the login redirect",
-        "Clean up the old feature flags",
-        "Update the status page copy for Sunday's maintenance",
+        "Add a health endpoint to feed-service",
+        "Share last week's checkout load test report",
       ].sort(),
     );
+    // One under review, with Bob's face.
+    const review = places(ash.board).flatMap(([, item]) => {
+      const by = underReview(item, ash.byId);
+      return by ? [[titleOf(item), named(ash, by)]] : [];
+    });
+    expect(review).toEqual([["Add a health endpoint to feed-service", "Bob"]]);
     const sentAt = (lane: string) =>
       places(ash.sentBoard)
         .filter(([where]) => where === lane)
-        .map(([, task]) => task.title);
+        .map(([, task]) => [task.title, sentTile(task)]);
     expect(sentAt("Waiting").sort()).toEqual(
       [
-        "Rewrite the CSV importer to read rows as a stream",
-        "Move shop-web to React 19",
-        "Add a dark mode to the docs site",
+        ["Rewrite the CSV importer to read rows as a stream", "awaiting"],
+        ["Move shop-web to React 19", "in-progress"],
+        ["Add a dark mode to the docs site", "awaiting"],
+        ["Make every /feed route answer within 200 ms", "in-progress"],
       ].sort(),
     );
-    expect(sentAt("Running")).toEqual(["Make every /feed route answer within 200 ms"]);
-    expect(sentAt("Done")).toEqual(["Bump the Node image to 24 in shop-web"]);
-    // What came for my review and what was sent back to me are not on Sent (unit S26).
+    expect(sentAt("Forwarded").sort()).toEqual(
+      [
+        ["Tidy the staging database seeds", "forwarded"],
+        ["Add rate limits to the public API", "forwarded"],
+      ].sort(),
+    );
+    expect(sentAt("Done")).toEqual([["Bump the Node image to 24 in shop-web", "done"]]);
+    // What came for my review and what was sent back to me are not on Out (unit S26).
     expect(titlesAt(ash, "sent/Waiting")).not.toContain("Audit the S3 bucket policies");
     expect(
       [...ash.places.values()].flat().filter((place) => place.startsWith("sent/")),
-    ).toHaveLength(5);
+    ).toHaveLength(7);
+  });
+
+  it("show the way a task went in faces and words (unit S31)", () => {
+    const name = (id: string) => named(ash, id) ?? "";
+    const way = (title: string) => {
+      const task = ash.sent.find((t) => t.title === title);
+      if (!task) throw new Error(`no task "${title}"`);
+      const { faces, words } = sentWay(task, ash.me, name);
+      return [faces.map((id) => (id === ash.me ? "You" : name(id))), words];
+    };
+    expect(way("Tidy the staging database seeds")).toEqual([
+      ["You", "Bob", "Priya"],
+      "You sent it to Bob. Bob passed it to Mo. Mo passed it to Priya.",
+    ]);
+    expect(way("Add rate limits to the public API")).toEqual([
+      ["You", "Priya", "Mo"],
+      "You sent it to Priya. Priya passed it to Mo.",
+    ]);
+    const passed = ash.handled.find((r) => r.title.startsWith("Update the status page copy"));
+    expect(passedWay(passed as Handled, ash.me, name).words).toBe(
+      "Mo sent it to you. You passed it to Priya.",
+    );
+  });
+
+  it("keep every file handed back under Artifacts, of several types, with who made it (unit S31)", () => {
+    const shown = ash.files.map((file) => [
+      file.name,
+      named(ash, file.by),
+      file.byHand ? "by hand" : file.agent,
+      file.size !== null && file.size > 0,
+    ]);
+    expect(shown.sort()).toEqual(
+      [
+        ["release-notes-3.1.md", "Ash", "Demo agent", true],
+        ["2026_12_02_orders_created_at.sql", "Ash", "Demo agent", true],
+        ["empty-last-page.md", "Ash", "Demo agent", true],
+        ["health.md", "Ash", "Demo agent", true],
+        ["checkout-p95.csv", "Ash", "Demo agent", true],
+        ["load-test-report.pdf", "Ash", "by hand", true],
+        ["build-node-24.log", "Bob", "Demo agent", true],
+        ["cart-estimate.png", "Bob", "Demo agent", true],
+      ].sort(),
+    );
+    // Newest first.
+    const times = ash.files.map((file) => file.at);
+    expect(times).toEqual([...times].sort().reverse());
+    // Each a name with its extension; several types.
+    const types = new Set(ash.files.map((file) => file.name.split(".").at(-1)));
+    expect([...types].sort()).toEqual(["csv", "log", "md", "pdf", "png", "sql"]);
+    // Bob reads the files of the tasks he can read.
+    expect(bob.files.map((file) => file.name).sort()).toEqual(
+      ["build-node-24.log", "cart-estimate.png", "empty-last-page.md", "health.md"].sort(),
+    );
+  });
+
+  it("open as what their names say", async () => {
+    const open = async (name: string) => {
+      const file = ash.files.find((one) => one.name === name);
+      const res = await fetch(`${ashUrl}/api/files/${file?.id}`);
+      return {
+        type: res.headers.get("content-type") ?? "",
+        body: Buffer.from(await res.arrayBuffer()),
+      };
+    };
+    const csv = await open("checkout-p95.csv");
+    expect(csv.body.toString().split("\n")[0]).toBe("hour,p95_ms,requests,errors");
+    const png = await open("cart-estimate.png");
+    expect(png.type).toContain("image/png");
+    expect([...png.body.subarray(0, 4)]).toEqual([0x89, 0x50, 0x4e, 0x47]);
+    const pdf = await open("load-test-report.pdf");
+    expect(pdf.type).toContain("application/pdf");
+    expect(pdf.body.subarray(0, 8).toString()).toBe("%PDF-1.4");
   });
 
   it("say what the brief gives them to say", async () => {
@@ -366,7 +466,14 @@ describe("the demo's examples on Ash's desk (units S23, S26)", () => {
     expect(upload.files.map((file) => file.name)).toEqual(["upload-errors.log"]);
     const log = await (await fetch(`${ashUrl}/api/files/${upload.files[0]?.id}`)).text();
     expect(log.trimEnd().split("\n")).toHaveLength(12);
-    expect(task("Find out why checkout p95 doubled on Tuesday").prompt).toBe("");
+    const p95 = task("Find out why checkout p95 doubled on Tuesday");
+    expect(p95.prompt).toBe("");
+    // Its run waits for Ash's own look at the figures it made (unit S31); Priya sees it started.
+    expect(run("Find out why checkout p95 doubled on Tuesday")).toMatchObject({
+      state: "needs-look",
+      proofs: [expect.objectContaining({ kind: "file", name: "checkout-p95.csv", ok: true })],
+    });
+    expect(p95).toMatchObject({ status: "running", needs: "look", result: null });
     const sdk = task("Bump the payments SDK to 4.2 in billing");
     expect(named(ash, sdk.from)).toBe("Mo");
     expect(sdk.via.map((id) => named(ash, id))).toEqual(["Priya"]);
@@ -413,6 +520,7 @@ describe("the demo's examples on Ash's desk (units S23, S26)", () => {
         value: "https://shop-web.example.test/preview/cart-eta",
         ok: true,
       }),
+      expect.objectContaining({ kind: "file", name: "cart-estimate.png", ok: true }),
     ]);
     expect(task("Audit the S3 bucket policies").events.at(-1)).toMatchObject({
       kind: "rejected",
@@ -468,7 +576,8 @@ describe("the demo's examples on Ash's desk (units S23, S26)", () => {
     expect(run("Fix the empty last page in the product list").inputs).toEqual([
       expect.objectContaining({ kind: "answer", text: change }),
     ]);
-    // 18: by hand, with the link; 19, 20: what Ash did with them.
+    // 18: by hand, with the link; one more by hand, with a PDF; 19, 20 and two more (unit S31):
+    // what Ash did with them.
     expect(
       ash.handled
         .map((record) => [record.title, record.what, record.to && named(ash, record.to)])
@@ -476,16 +585,28 @@ describe("the demo's examples on Ash's desk (units S23, S26)", () => {
     ).toEqual(
       [
         ["Merge the hotfix for the login redirect", "by-hand", null],
+        ["Share last week's checkout load test report", "by-hand", null],
         ["Clean up the old feature flags", "sent-back", null],
+        ["Check the VAT rounding on invoices", "sent-back", null],
         ["Update the status page copy for Sunday's maintenance", "forwarded", "Priya"],
+        ["Translate the onboarding emails to German", "forwarded", "Mo"],
       ].sort(),
     );
-    expect(ash.handled.find((record) => record.what === "by-hand")?.artifact).toMatchObject({
+    const record = (title: string) => ash.handled.find((one) => one.title === title);
+    expect(record("Merge the hotfix for the login redirect")?.artifact).toMatchObject({
       kind: "link",
       value: "https://git.example.test/shop-web/pull/482",
     });
-    expect(ash.handled.find((record) => record.what === "sent-back")?.reason).toBe(
+    expect(record("Share last week's checkout load test report")?.artifact).toMatchObject({
+      kind: "file",
+      name: "load-test-report.pdf",
+      by: ash.me,
+    });
+    expect(record("Clean up the old feature flags")?.reason).toBe(
       "Which ones? There's no list of the flags that are dead.",
+    );
+    expect(record("Check the VAT rounding on invoices")?.reason).toBe(
+      "Which invoices? The rounding changed twice this year.",
     );
     // 22.
     expect(task("Move shop-web to React 19").events.at(-1)).toMatchObject({
@@ -495,23 +616,32 @@ describe("the demo's examples on Ash's desk (units S23, S26)", () => {
   });
 });
 
-describe("the demo's examples on Bob's desk (units S23, S26)", () => {
-  it("fill every group of the inbox and every lane of both boards", () => {
-    for (const [group, count] of Object.entries(inboxCounts(bob.set)))
-      expect(count, `Inbox ${group}`).toBeGreaterThan(0);
+describe("the demo's examples on Bob's desk (units S23, S26, S31)", () => {
+  it("fill every group of In but Forwarded to you, In's two lists, and every lane of both boards", () => {
+    for (const [group, count] of Object.entries(newCounts(bob.set)))
+      if (group !== "Forwarded to you") expect(count, `In ${group}`).toBeGreaterThan(0);
+    for (const [list, count] of Object.entries(counted(bob.records)))
+      expect(count, `In ${list}`).toBeGreaterThan(0);
     for (const [lane, count] of Object.entries(counted(bob.board)))
       expect(count, `Dashboard ${lane}`).toBeGreaterThan(0);
     for (const [lane, count] of Object.entries(counted(bob.sentBoard)))
-      expect(count, `Sent ${lane}`).toBeGreaterThan(0);
-    const titles = bob.set.new.map((item) => item.task.title);
+      expect(count, `Out ${lane}`).toBeGreaterThan(0);
+    const titles = bob.set.direct.map((item) => item.task.title);
     expect(titles).toEqual(["Add a dark mode to the docs site", "Ask Mo for the new staging URL"]);
-    expect(bob.set.stopped.map((item) => item.run.state)).toEqual(["needs-input"]);
-    expect(bob.set.failed.map((item) => item.run.title)).toEqual(["Move shop-web to React 19"]);
-    // Ash's run of Bob's task that asks a question: on Bob's Sent, Waiting, not Running.
-    expect(titlesAt(bob, "sent/Waiting")).toContain(
-      "Rename the billing feature flags to the new scheme",
-    );
-    expect(titlesAt(bob, "sent/Running")).toEqual(["Cut the image proxy's cold start"]);
+    expect(bob.set.action.map((item) => [item.run.title, item.why])).toEqual([
+      ["Move shop-web to React 19", "failed"],
+      ["Show the refund status on the order page", "question"],
+    ]);
+    // Ash's run of Bob's task that asks a question: on Bob's Out, Waiting, In progress.
+    const rename = bob.sent.find((t) => t.title.startsWith("Rename the billing feature flags"));
+    expect(titlesAt(bob, "sent/Waiting")).toContain(rename?.title);
+    expect(rename && sentTile(rename)).toBe("in-progress");
+    expect(titlesAt(bob, "sent/Forwarded")).toEqual(["Translate the onboarding emails to German"]);
+    // Bob passed the seeds on: his record, nowhere on his Out.
+    expect(titlesAt(bob, "inbox/Forwarded")).toEqual([]);
+    expect(bob.records[0]?.items.map((record) => record.title)).toEqual([
+      "Tidy the staging database seeds",
+    ]);
   });
 });
 
@@ -526,33 +656,35 @@ describe("the demo's examples follow the rules (docs/rules.md)", () => {
       expect(Object.fromEntries(v.places)).toEqual(
         Object.fromEntries([...want].map(([id, where]) => [id, [where]])),
       );
-      // Sent: none of my own, none withdrawn.
+      // Out: none of my own, none withdrawn, none I passed on.
+      const passed = new Set(
+        v.handled.filter((r) => r.what === "forwarded").map((record) => record.taskId),
+      );
       for (const [place, task] of places(v.sentBoard)) {
         expect(task.to, `${place}: ${task.title}`).not.toBe(v.me);
         expect(task.status, `${place}: ${task.title}`).not.toBe("withdrawn");
+        expect(passed.has(task.id), `${place}: ${task.title}`).toBe(false);
       }
     });
 
-    it(`${name}: badges only where an outcome is, a clock only on what runs, no time on what waits`, () => {
+    it(`${name}: a clock only on what runs on the Dashboard; tiles as the lanes say; nothing of their run on Out`, () => {
       const v = get();
       for (const [place, item] of places(v.board)) {
-        const badge = boardBadge(item, v.byId);
-        const time = boardTime(item, v.byId);
         const what = `${place}: ${titleOf(item)}`;
-        if (place === "Running") expect(badge, what).toBeNull();
-        if (place === "In review") expect(badge, what).toBe("in-review");
-        if (place === "Done") expect(badge, what).not.toBeNull();
         const running = "run" in item && item.run.state === "running";
-        expect(time !== null && typeof time === "object" && "running" in time, what).toBe(running);
-        if (place === "In review") expect(time, what).toBeNull();
+        expect(boardClock(item, v.byId) !== null, what).toBe(running);
+        const tile = boardTile(item);
+        if (place === "Running") expect(tile, what).toBe("running");
+        if (place === "Needs action") expect(["stopped", "failed", "review"], what).toContain(tile);
+        if (place === "Done") expect(tile, what).toBe("done");
+        if (place !== "Done") expect(underReview(item, v.byId), what).toBeNull();
       }
       for (const [place, task] of places(v.sentBoard)) {
         const what = `${place}: ${task.title}`;
-        expect(taskBadge(task) !== null, what).toBe(place === "Done");
-        const time = sentTime(task);
-        const clock = time !== null && typeof time === "object" && "running" in time;
-        expect(clock, what).toBe(task.status === "running" && task.needs === null);
-        if (place === "Waiting") expect(time, what).toBeNull();
+        const tile = sentTile(task);
+        if (place === "Waiting") expect(["awaiting", "in-progress"], what).toContain(tile);
+        if (place === "Forwarded") expect(tile, what).toBe("forwarded");
+        if (place === "Done") expect(tile, what).toBe("done");
       }
     });
   }
@@ -629,7 +761,7 @@ describe("the demo's examples follow the rules (docs/rules.md)", () => {
       expect(Date.parse(task.createdAt), task.title).toBeLessThanOrEqual(Date.now());
     }
     for (const v of [ash, bob])
-      for (const item of v.set.new) {
+      for (const item of [...v.set.direct, ...v.set.forwarded]) {
         const at = Date.parse(receivedAt(item.task, v.me));
         expect(at, item.task.title).toBeGreaterThanOrEqual(Date.parse(morning(0)));
         expect(at, item.task.title).toBeLessThanOrEqual(started.getTime());

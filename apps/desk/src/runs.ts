@@ -13,6 +13,7 @@ import {
   FileName,
   type FileRef,
   handedBackIds,
+  heldFile,
   type InputKind,
   kindLabel,
   type LogKind,
@@ -113,6 +114,7 @@ const needs: Partial<Record<RunState, Need>> = {
   "needs-input": "input",
   "needs-permission": "permission",
   "needs-proof": "proof",
+  "needs-look": "look",
 };
 const finished = (state: RunState) => state === "done" || state === "failed" || state === "stopped";
 
@@ -413,6 +415,12 @@ export class Runs {
         this.given(record, "answer", text, record.run.question ?? "", at);
       else this.given(record, "message", text, null, at);
       this.line(id, "me", text, at);
+      // Changes asked for after my look (unit S31): what the agent hands back next is checked
+      // afresh, as after a return; the files it handed back before stay at the hub.
+      if (state === "needs-look") {
+        record.run = { ...record.run, proofs: [], summary: null };
+        record.memo = { ...record.memo, named: null };
+      }
       await this.resume(record, text, {}, this.personAt(record, at));
       await this.told(id);
     });
@@ -480,6 +488,7 @@ export class Runs {
     return this.locked(id, async () => {
       const record = this.record(id);
       const { state } = record.run;
+      if (state === "needs-look") return this.looked(record, body, at);
       if (state !== "needs-proof" && state !== "needs-input") {
         throw new HttpError(409, "Only a run waiting for an artifact or for you can be accepted.");
       }
@@ -507,6 +516,23 @@ export class Runs {
       await this.told(id);
       return run;
     });
+  }
+
+  /**
+   * Accepted after my own look at what the agent made (unit S31): what would have happened at the
+   * run's end happens now: it is done, with what it handed back (the hub puts the task in review
+   * when its sender asked to sign it off). Nothing is given with it, and nothing is kept as an
+   * input: the agent's work is taken as it is.
+   */
+  private async looked(record: RunRecord, body: AcceptBody, at: string | null): Promise<Run> {
+    if (body.link !== undefined || body.fileId !== undefined || body.text !== undefined) {
+      throw new HttpError(400, "A run waiting for your look is accepted as it is.");
+    }
+    this.line(record.run.id, "note", "Accepted.", at);
+    const summary = record.run.summary ?? "";
+    const run = this.settle(record, { state: "done", proofs: record.run.proofs, summary }, at);
+    await this.told(record.run.id);
+    return run;
   }
 
   /**
@@ -555,7 +581,9 @@ export class Runs {
       throw error;
     }
     const proof = await kindOf("file", file.id, file.name);
-    return { proof, about: file.name, file };
+    // When: the time the run settles (`settle` fills it in, a seeded run's time too).
+    const made = { size: file.size, by: this.ctx.me() };
+    return { proof: proof.ok ? { ...proof, ...made } : proof, about: file.name, file };
   }
 
   /** The task, as the desk knows it or the hub gives it; null when neither can. */
@@ -880,7 +908,7 @@ export class Runs {
     const { outDir } = taskFolders(this.ctx.home, run.taskId);
     const handed: FileRef[] = [];
     const task = await this.taskOf(run.taskId);
-    const proofs = await checkProofs(memo.kinds, memo.named ?? [], run.proofs, {
+    const checked = await checkProofs(memo.kinds, memo.named ?? [], run.proofs, {
       kinds: this.ctx.kinds,
       task,
       folder: run.folder,
@@ -888,12 +916,27 @@ export class Runs {
       upload: (path) => this.upload(run.id, path, handed),
       note: (text) => this.line(run.id, "note", text),
     });
+    // A file handed back says its size, who made it and when (unit S31), as the hub keeps it.
+    const proofs = checked.map((proof) => this.made(proof, handed));
     if (this.closing) return run;
     const fresh = this.record(run.id);
     fresh.memo = { ...memo, handed: [...memo.handed, ...handed] };
     fresh.run = { ...fresh.run, costUsd: run.costUsd, usage: run.usage };
     const missing = unheldKinds(memo.kinds, proofs).map((kind) => this.labelOf(kind, proofs, task));
     if (missing.length === 0 && anyArtifact(proofs)) {
+      // My own look first (unit S31): the agent handed back a file, so the run waits for me to
+      // look at what it made before the task goes on.
+      if (proofs.some(heldFile)) {
+        if (fresh.run.state !== "needs-look") {
+          this.line(
+            run.id,
+            "note",
+            "Look at what the agent made, then accept it or ask for changes.",
+            at,
+          );
+        }
+        return this.settle(fresh, { state: "needs-look", proofs, summary }, at);
+      }
       return this.settle(fresh, { state: "done", proofs, summary }, at);
     }
     if (fresh.run.state !== "needs-proof") {
@@ -901,6 +944,17 @@ export class Runs {
       this.line(run.id, "note", `Waiting for an artifact${what}.`, at);
     }
     return this.settle(fresh, { state: "needs-proof", proofs, summary }, at);
+  }
+
+  /**
+   * A file this run just handed back, with its size, who made it (me) and when (unit S31); any
+   * other artifact as it is.
+   */
+  private made(proof: Proof, handed: readonly FileRef[]): Proof {
+    const file = heldFile(proof) ? handed.find((one) => one.id === proof.value) : undefined;
+    if (!file || proof.by !== undefined) return proof;
+    // When: the time the run settles (`settle` fills it in, a seeded run's time too).
+    return { ...proof, size: file.size, by: this.ctx.me() };
   }
 
   /** Hands a file back: uploads it to the hub and adds it to `handed`. Its id and name, or null. */
@@ -989,12 +1043,17 @@ export class Runs {
     }
     // When it came to this state (unit S21); the same state settled again keeps its time.
     const since = change.state === record.run.state ? record.run.since : now;
+    // A file just handed back (its maker known, its time not yet) was handed back now (unit S31).
+    const proofs = change.proofs?.map((proof) =>
+      proof.by !== undefined && proof.at === undefined ? { ...proof, at: now } : proof,
+    );
     record.run = {
       ...record.run,
       question: null,
       denied: [],
       error: null,
       ...change,
+      ...(proofs ? { proofs } : {}),
       endedAt: end ? now : null,
       since,
     };

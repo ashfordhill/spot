@@ -15,6 +15,7 @@ import {
   checkVagueWords,
   clip,
   ending,
+  handBackFile,
   holdsACheck,
   missing,
   NOTHING_MISSING,
@@ -359,5 +360,25 @@ describe("answering a question about a task (the ask panel)", () => {
         `${CHECK_HEAD}\n- The Definition of Done asks for "Pull request · open", and the prompt does not mention it.`,
       );
     }
+  });
+});
+
+describe("the file it hands back (unit S31)", () => {
+  const plan = planOf(readBrief(runMessage("Find out why checkout p95 doubled."), "/w"));
+
+  it("holds what its name says: a CSV, a PNG, a PDF; text for anything else", () => {
+    const csv = String(handBackFile(plan, [], "/w/out/checkout-p95.csv"));
+    expect(csv.split("\n")[0]).toBe("hour,p95_ms,requests,errors");
+    expect(csv.trimEnd().split("\n")).toHaveLength(25);
+    const png = handBackFile(plan, [], "cart-estimate.png") as Buffer;
+    expect([...png.subarray(0, 8)]).toEqual([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    const pdf = (handBackFile(plan, [], "load-test-report.pdf") as Buffer).toString("latin1");
+    expect(pdf.startsWith("%PDF-1.4")).toBe(true);
+    expect(pdf.trimEnd().endsWith("%%EOF")).toBe(true);
+    expect(pdf).toContain("(# Write the release notes for 3.1) Tj");
+    const md = handBackFile(plan, ["src/notes.ts"], "notes.md");
+    expect(String(md)).toContain("- src/notes.ts changed");
+    // The same task gives the same file.
+    expect(handBackFile(plan, [], "a.png")).toEqual(handBackFile(plan, [], "b.png"));
   });
 });

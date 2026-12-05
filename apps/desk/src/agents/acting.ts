@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
-import { basename, dirname, join } from "node:path";
+import { basename, dirname, extname, join } from "node:path";
+import { crc32, deflateSync } from "node:zlib";
 import { askedLine, askLead, fnv1a, mulberry32, noPrompt, outLine } from "@spot/core";
 import { ALWAYS } from "../spot-artifacts/main.ts";
 import type { Refusal } from "./types.ts";
@@ -522,6 +523,112 @@ export function handBackText(plan: Plan, changed: string[]): string {
   for (const file of changed) lines.push(`- ${file} changed`);
   lines.push(`- ${plan.check}: ${passed(plan, 1)}`, "");
   return lines.join("\n");
+}
+
+/**
+ * What a file it hands back holds, by the kind its name says (unit S31: the demo's files are of
+ * several types, and each opens as what its name says): a CSV of the figures, a small picture for a
+ * PNG, a one-page PDF, the text above for anything else.
+ */
+export function handBackFile(plan: Plan, changed: string[], name: string): string | Buffer {
+  const text = handBackText(plan, changed);
+  switch (extname(name).toLowerCase()) {
+    case ".csv":
+      return csvOf(plan);
+    case ".png":
+      return pngOf(seeded(plan, "picture"));
+    case ".pdf":
+      return pdfOf(text.split("\n").filter((line) => line.trim() !== ""));
+    default:
+      return text;
+  }
+}
+
+/** Figures by the hour, from the seed: the hour, p95 in ms, the requests, the errors. */
+function csvOf(plan: Plan): string {
+  const random = seeded(plan, "figures");
+  const rows = ["hour,p95_ms,requests,errors"];
+  for (let hour = 0; hour < 24; hour += 1) {
+    const busy = hour >= 9 && hour <= 20;
+    const p95 = Math.round((busy ? 420 : 260) + random() * (busy ? 480 : 90));
+    const requests = Math.round((busy ? 5200 : 900) + random() * 1800);
+    const errors = Math.round(random() * (busy ? 14 : 3));
+    rows.push(`${String(hour).padStart(2, "0")}:00,${p95},${requests},${errors}`);
+  }
+  return `${rows.join("\n")}\n`;
+}
+
+/** A PNG chunk: its length, its type, its data, its CRC. */
+function chunk(type: string, data: Buffer): Buffer {
+  const head = Buffer.alloc(4);
+  head.writeUInt32BE(data.length);
+  const body = Buffer.concat([Buffer.from(type, "ascii"), data]);
+  const tail = Buffer.alloc(4);
+  tail.writeUInt32BE(crc32(body));
+  return Buffer.concat([head, body, tail]);
+}
+
+/** A small picture: bars on a light ground, their heights from the seed (240 by 120). */
+function pngOf(random: () => number): Buffer {
+  const width = 240;
+  const height = 120;
+  const bars = Array.from({ length: 8 }, () => 20 + Math.round(random() * 80));
+  const rows: Buffer[] = [];
+  for (let y = 0; y < height; y += 1) {
+    const row = Buffer.alloc(1 + width * 3);
+    for (let x = 0; x < width; x += 1) {
+      const bar = Math.floor((x - 12) / 28);
+      const inBar = x >= 12 && (x - 12) % 28 < 20 && bar < bars.length;
+      const up = inBar && height - 10 - y < (bars[bar] ?? 0) && y < height - 10;
+      const [r, g, b] = up ? [232, 106, 51] : [246, 241, 234];
+      row.writeUInt8(r, 1 + x * 3);
+      row.writeUInt8(g, 2 + x * 3);
+      row.writeUInt8(b, 3 + x * 3);
+    }
+    rows.push(row);
+  }
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width, 0);
+  header.writeUInt32BE(height, 4);
+  header.writeUInt8(8, 8);
+  header.writeUInt8(2, 9);
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk("IHDR", header),
+    chunk("IDAT", deflateSync(Buffer.concat(rows))),
+    chunk("IEND", Buffer.alloc(0)),
+  ]);
+}
+
+/** A one-page PDF with the lines in Helvetica, top to bottom. */
+function pdfOf(lines: string[]): Buffer {
+  const safe = (line: string) =>
+    line
+      .replace(/[^\x20-\x7e]/g, "?")
+      .replace(/[\\()]/g, (c) => `\\${c}`)
+      .slice(0, 90);
+  const text = lines
+    .slice(0, 40)
+    .map((line, i) => `BT /F1 11 Tf 56 ${780 - i * 16} Td (${safe(line)}) Tj ET`)
+    .join("\n");
+  const objects = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>",
+    `<< /Length ${Buffer.byteLength(text)} >>\nstream\n${text}\nendstream`,
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+  ];
+  let out = "%PDF-1.4\n";
+  const offsets: number[] = [];
+  objects.forEach((body, i) => {
+    offsets.push(Buffer.byteLength(out));
+    out += `${i + 1} 0 obj\n${body}\nendobj\n`;
+  });
+  const xref = Buffer.byteLength(out);
+  out += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+  for (const offset of offsets) out += `${String(offset).padStart(10, "0")} 00000 n \n`;
+  out += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return Buffer.from(out, "latin1");
 }
 
 // ── how a turn may end ──────────────────────────────────────────────────────

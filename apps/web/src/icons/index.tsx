@@ -1,5 +1,6 @@
 import type { ComponentType, SVGProps } from "react";
 import type { Theme } from "../theme/theme.ts";
+import artifacts from "./artifacts.svg?raw";
 import dashboard from "./dashboard.svg?raw";
 import mark from "./mark.svg?raw";
 import settings from "./settings.svg?raw";
@@ -49,12 +50,14 @@ export const hollow = (markup: string): string =>
   );
 
 export const icons = {
-  /** The Inbox: the spot coming in; its dot hollow while the Inbox holds nothing (unit S26). */
+  /** In (the Inbox before S31): the spot coming in; its dot hollow while "New" holds nothing. */
   inbox: fromFile(spotIn, "InboxIcon"),
   inboxEmpty: fromFile(hollow(spotIn), "InboxIcon"),
   dashboard: fromFile(dashboard, "DashboardIcon"),
-  /** Sent: the spot going out, its dot always orange (unit S26). */
+  /** Out (Sent before S31): the spot going out, its dot always orange (unit S26). */
   sent: fromFile(spotOut, "SentIcon"),
+  /** Artifacts (unit S31): two sheets, one over the other: the files handed back. */
+  artifacts: fromFile(artifacts, "ArtifactsIcon"),
   /**
    * "Send a task", at the head of the menu (unit S30): the spot, large, with a dark plus inside: a
    * new dot is a new task.

@@ -9,11 +9,12 @@ import { useDesk, usePerson } from "../store.ts";
 
 /*
  * The small box of a task I sent back or passed on (unit S16), or did by hand (unit S19), from its
- * card on my Dashboard. It reads the title, from whom, what I did and when, to whom, and my reason;
- * done by hand, what I did and its artifact. Nothing can be done in it: the task is no longer
- * mine, or is done. One done by hand that waits for its sender's review (unit S22) says so at its
- * head, "In review by" its sender, with the "In review" badge. Pressing the shade or Escape closes
- * it.
+ * record (In's "Forwarded" and "Sent back" since unit S31; a task done by hand from the Dashboard's
+ * "Done"). It reads the title, from whom, what I did and when, to whom, and my reason; done by
+ * hand, what I did and its artifact. Nothing can be done in it: the task is no longer mine, or is
+ * done. One done by hand that waits for its sender's review (unit S22) says so at its head, "Under
+ * review by" its sender, with the "Under review" badge (unit S31). Pressing the shade or Escape
+ * closes it.
  */
 
 const captions: Record<Handled["what"], string> = {
@@ -33,7 +34,7 @@ export function HandledBox({ record, onClose }: { record: Handled; onClose: () =
       <div className="top">
         <h2>{record.title}</h2>
         <div className="whom">
-          <span className="from">{byHand && inReview ? "In review by" : "from"}</span>
+          <span className="from">{byHand && inReview ? "Under review by" : "from"}</span>
           <Who person={sender} />
         </div>
       </div>

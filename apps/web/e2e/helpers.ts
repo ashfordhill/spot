@@ -1,8 +1,8 @@
 import { type Browser, expect, type Locator, type Page } from "@playwright/test";
 
 /*
- * What the specs share: a page for each desk, writing a task from the menu, the Inbox's count in the
- * menu, a card's state tile and its badge.
+ * What the specs share: a page for each desk, writing a task from the menu, the counts in the menu
+ * (In's and the Dashboard's) and a card's state tile.
  */
 
 export const open = async (browser: Browser, url: string) => {
@@ -12,15 +12,18 @@ export const open = async (browser: Browser, url: string) => {
   return page;
 };
 
-/** The count chip on a menu item (unit S26): only the Inbox has one, and none at zero. */
-export const countOn = (page: Page, tile: string) =>
-  page.getByRole("navigation").getByRole("link", { name: tile }).locator(".count");
+/** The menu's link to a screen, by its whole name ("In" is in "Settings"). */
+export const menuLink = (page: Page, name: string) =>
+  page.getByRole("navigation", { name: "Screens" }).getByRole("link", { name, exact: true });
+
+/** Goes to a screen from the menu: "In", "Dashboard", "Out", "Artifacts", "Settings". */
+export const go = (page: Page, name: string) => menuLink(page, name).click();
+
+/** The count chip on a menu item: In's (New) and the Dashboard's (Needs action), none at zero. */
+export const countOn = (page: Page, tile: string) => menuLink(page, tile).locator(".count");
 
 /** A row's or card's state tile (unit S26: its state's name is its label). */
 export const tileOf = (where: Locator) => where.locator(".state").first();
-
-/** A card's outcome badge (Done, Sent back, Forwarded to …, In review). */
-export const badgeOf = (where: Locator) => where.locator(".badge");
 
 type Listed = { id: string; installed: boolean };
 
@@ -59,9 +62,9 @@ export type Draft = {
   review?: boolean;
 };
 
-/** On Sent, writes a task in the new-task box from the menu's "Send a task" (unit S30), and sends it. */
+/** On Out, writes a task in the new-task box from the menu's "Send a task" (unit S30), and sends it. */
 export async function compose(page: Page, draft: Draft) {
-  await page.getByRole("link", { name: "Sent" }).click();
+  await go(page, "Out");
   await page.getByRole("navigation").getByRole("button", { name: "Send a task" }).click();
   const box = page.getByRole("dialog", { name: "Send a task" });
   const send = box.getByRole("button", { name: "Send" });
@@ -103,6 +106,20 @@ export async function chooseFolder(page: Page, box: Locator) {
   await expect(box.getByRole("button", { name: /^Folder: .*feed-service$/ })).toBeVisible();
 }
 
-/** A card, on the inbox, Sent or the dashboard, by its title. */
+/** A card, on In, Out or the Dashboard, by its title (on Out and the Dashboard: its open button). */
 export const card = (page: Page, title: string) =>
   page.getByRole("main").getByRole("button", { name: new RegExp(title) });
+
+const whole = (text: string) => new RegExp(`^${text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`);
+
+/**
+ * A row or card by its whole title, all of it: its tile, title, chips and face (unit S31: a card
+ * on the Dashboard and Out is a frame whose open button is `card`; a row of In is the button).
+ */
+export const cardOf = (where: Page | Locator, title: string) => {
+  const page = "page" in where ? where.page() : where;
+  return where.locator(".card").filter({ has: page.locator(".title", { hasText: whole(title) }) });
+};
+
+/** A lane of the Dashboard or Out, a column of In, or a group of its "New", by its name. */
+export const region = (page: Page, name: string) => page.getByRole("region", { name, exact: true });

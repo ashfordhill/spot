@@ -139,9 +139,12 @@ describe("a run", () => {
     expect(sender.getAttribute("title")).toBe(bob.name);
 
     fireEvent.click(button("Stop"));
+    // A stop wears Failed's tile, named "Stopped" (unit S31).
     await waitFor(() =>
-      expect(document.querySelector(".bar .state")?.className).toBe("state stopped"),
+      expect(document.querySelector(".bar .state")?.getAttribute("data-kind")).toBe("stopped"),
     );
+    expect(document.querySelector(".bar .state")?.className).toBe("state failed");
+    expect(document.querySelector(".bar .state")?.getAttribute("aria-label")).toBe("Stopped");
     expect(calls.at(-1)).toMatchObject({ method: "POST", path: "/api/runs/r1/stop" });
     expect(screen.queryByRole("button", { name: "Stop" })).toBeNull();
   });
@@ -370,6 +373,156 @@ describe("a run", () => {
     expect(document.querySelector(".bar .state")?.getAttribute("aria-label")).toBe("Running");
     act(() => useDesk.getState().take("run", { ...mine, state: "needs-input" }));
     expect(document.querySelector(".bar .state")?.getAttribute("aria-label")).toBe("Stopped");
+  });
+});
+
+describe("Under review, and what the task asks for (unit S31)", () => {
+  beforeEach(() => resetDesk(ash));
+
+  /** The Definition of Done's card on the side. */
+  const doneCard = () =>
+    [...document.querySelectorAll(".side .slot")].find(
+      (slot) => slot.querySelector(".cap")?.textContent === "The Definition of Done",
+    ) as HTMLElement;
+
+  it("done work waiting for its sender's sign-off says Under review by them at the head", () => {
+    show({ state: "done", summary: "Fixed." });
+    act(() => useDesk.setState({ tasks: { "t-run": { ...theTask(), status: "in-review" } } }));
+    const sender = document.querySelector(".bar .sender") as HTMLElement;
+    expect(sender.getAttribute("title")).toBe(`Under review by ${bob.name}`);
+    expect(sender.querySelector(".by")?.textContent).toBe("Under review by");
+    expect(sender.querySelector(".name")?.textContent).toBe(bob.name);
+    // Signed off: the sender's name alone.
+    act(() => useDesk.setState({ tasks: { "t-run": { ...theTask(), status: "done" } } }));
+    expect(sender.getAttribute("title")).toBe(bob.name);
+    expect(sender.querySelector(".by")).toBeNull();
+    expect(document.body.textContent).not.toMatch(/In review/);
+  });
+
+  it("is not under review while it runs, even when the task waits on it", () => {
+    show({ state: "running" });
+    act(() => useDesk.setState({ tasks: { "t-run": { ...theTask(), status: "in-review" } } }));
+    expect(document.querySelector(".bar .sender .by")).toBeNull();
+  });
+
+  it("ends The Definition of Done with Requested artifact: and the chips of what the task asks for", () => {
+    withGithubKinds();
+    show({ state: "running" });
+    const card = doneCard();
+    const row = card.lastElementChild as HTMLElement;
+    expect(row.className).toBe("artifacts-row");
+    expect(row.querySelector(".artifacts-label")?.textContent).toBe("Requested artifact:");
+    expect([...row.querySelectorAll(".chip")].map((chip) => chip.textContent)).toEqual([
+      "Pull request · merged",
+      "Link",
+    ]);
+  });
+
+  it("has no Requested artifact: when the task asks for none", () => {
+    show({ state: "running" });
+    act(() =>
+      useDesk.setState({
+        tasks: { "t-run": { ...theTask(), done: { text: "It passes.", proofs: [] } } },
+      }),
+    );
+    expect(doneCard().querySelector(".artifacts-row")).toBeNull();
+    expect(screen.queryByText("Requested artifact:")).toBeNull();
+  });
+});
+
+describe("my own look at what my agent made (unit S31)", () => {
+  beforeEach(() => resetDesk(ash));
+
+  const made = [
+    { kind: "file", value: "file-7", ok: true, ask: "file", name: "notes.md" },
+    { kind: "file", value: "file-8", ok: true, ask: "file", name: "table.csv" },
+    // Not files the agent made: a link, and a file that did not hold.
+    { kind: "link", value: "https://example.com/result", ok: true, ask: "link" },
+    { kind: "file", value: "", ok: false, ask: "file" },
+  ] as const;
+
+  /** A run whose agent is done and handed back files, waiting for my look. */
+  const looking = (answers: Record<string, unknown> = {}) =>
+    show({ state: "needs-look", summary: "Wrote the notes.", proofs: [...made] }, [], answers);
+
+  it("has the Review tile, the look's line under the title, and the summary", () => {
+    looking();
+    const tile = document.querySelector(".bar .state") as HTMLElement;
+    expect(tile.getAttribute("data-kind")).toBe("review");
+    expect(tile.getAttribute("aria-label")).toBe("Review");
+    expect(document.querySelector(".bar .run-title .look-line")?.textContent).toBe(
+      "Look at what the agent made",
+    );
+    expect(screen.getByText("Wrote the notes.")).toBeTruthy();
+  });
+
+  it("shows the files the agent made as chips that open them, kept under Artifacts", () => {
+    looking();
+    const section = screen.getByRole("region", { name: "The agent made" });
+    expect(section.querySelector(".cap")?.textContent).toBe("The agent made:");
+    const chips = within(section).getAllByRole("link");
+    expect(chips.map((chip) => chip.textContent)).toEqual(["notes.md", "table.csv"]);
+    expect(chips.map((chip) => chip.getAttribute("href"))).toEqual([
+      "/api/files/file-7",
+      "/api/files/file-8",
+    ]);
+    expect(chips.every((chip) => chip.getAttribute("target") === "_blank")).toBe(true);
+    expect(chips.map((chip) => chip.className)).toEqual(["chip file press", "chip file press"]);
+    expect(section.querySelector(".kept")?.textContent).toBe("Kept under Artifacts.");
+  });
+
+  it("has no field until Ask for changes is pressed", () => {
+    looking();
+    expect(screen.queryByLabelText("Say something to the agent")).toBeNull();
+    expect(screen.queryByLabelText("What should the agent change?")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Say" })).toBeNull();
+    expect(button("Ask for changes").getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("Accept is the main button: the task goes on as at the run's end", async () => {
+    const { calls } = looking({ "POST /api/runs/r1/done": after("done") });
+    const accept = button("Accept");
+    expect(accept.className).toBe("btn primary press");
+    expect(button("Ask for changes").className).toBe("btn press");
+    // Ask for changes first, then Accept.
+    expect(accept.previousElementSibling).toBe(button("Ask for changes"));
+    fireEvent.click(accept);
+    await waitFor(() =>
+      expect(calls.at(-1)).toEqual({ method: "POST", path: "/api/runs/r1/done", body: {} }),
+    );
+    // Done: no look, no buttons, no files section.
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Accept" })).toBeNull());
+    expect(screen.queryByRole("button", { name: "Ask for changes" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "The agent made" })).toBeNull();
+    expect(document.querySelector(".look-line")).toBeNull();
+  });
+
+  it("Ask for changes opens the field; what is typed goes to the agent in the same session", async () => {
+    const { calls } = looking({ "POST /api/runs/r1/say": null });
+    fireEvent.click(button("Ask for changes"));
+    expect(button("Ask for changes").getAttribute("aria-expanded")).toBe("true");
+    const field = screen.getByLabelText("What should the agent change?") as HTMLTextAreaElement;
+    expect(field.getAttribute("placeholder")).toBe("What should the agent change?");
+    expect(field.value).toBe("");
+    expect(document.activeElement).toBe(field);
+    fireEvent.change(field, { target: { value: "Add the dates." } });
+    fireEvent.keyDown(field, { key: "Enter" });
+    await waitFor(() =>
+      expect(calls.at(-1)).toEqual({
+        method: "POST",
+        path: "/api/runs/r1/say",
+        body: { text: "Add the dates." },
+      }),
+    );
+    await waitFor(() => expect(field.value).toBe(""));
+
+    // The run goes on: the field becomes the usual one, and a later look starts with it closed.
+    act(() => useDesk.getState().take("run", { ...after("running"), proofs: [] }));
+    expect(screen.getByLabelText("Say something to the agent")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Ask for changes" })).toBeNull();
+    act(() => useDesk.getState().take("run", { ...after("needs-look"), proofs: [...made] }));
+    expect(screen.queryByLabelText("What should the agent change?")).toBeNull();
+    expect(button("Ask for changes").getAttribute("aria-expanded")).toBe("false");
   });
 });
 

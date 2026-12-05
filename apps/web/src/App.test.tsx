@@ -10,6 +10,7 @@ describe("the routes", () => {
     expect(parseRoute("#/inbox")).toEqual({ screen: "inbox" });
     expect(parseRoute("#/dashboard")).toEqual({ screen: "dashboard" });
     expect(parseRoute("#/sent")).toEqual({ screen: "sent" });
+    expect(parseRoute("#/artifacts")).toEqual({ screen: "artifacts" });
     expect(parseRoute("#/settings")).toEqual({ screen: "settings" });
     expect(parseRoute("#/run/r-1")).toEqual({ screen: "run", id: "r-1" });
     expect(parseRoute("#/extension/tally")).toEqual({ screen: "extension", id: "tally" });
@@ -47,7 +48,7 @@ describe("the app", () => {
     expect(screen.getByRole("button", { name: "Join" })).toBeTruthy();
   });
 
-  it("opens on the inbox once joined, and keeps it current from the event stream", async () => {
+  it("opens on In once joined, and keeps it and the menu's counts current from the event stream (unit S31)", async () => {
     fakeDesk({
       "GET /api/state": deskState(ash),
       "GET /api/tasks?box=inbox": [],
@@ -57,17 +58,20 @@ describe("the app", () => {
     render(<App />);
     act(() => FakeEventSource.last?.onopen?.());
     await waitFor(() => expect(window.location.hash).toBe("#/inbox"));
-    expect(screen.getByText("Nothing new, nothing to review, nothing sent back.")).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("In");
+    expect(screen.getByText("Nothing new.")).toBeTruthy();
 
     const waiting = task({ title: "Fix the flaky checkout test", from: bob.id });
     act(() => {
       FakeEventSource.last?.emit("task", waiting);
-      FakeEventSource.last?.emit("state", deskState(ash, { signals: { inbox: 1 } }));
+      FakeEventSource.last?.emit("state", deskState(ash, { signals: { inbox: 1, dashboard: 2 } }));
     });
     expect(screen.getByRole("button", { name: /Fix the flaky checkout test/ })).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Inbox" }).querySelector(".count")?.textContent).toBe(
-      "1",
-    );
+    const count = (name: string) =>
+      screen.getByRole("link", { name }).querySelector(".count")?.textContent;
+    expect(count("In")).toBe("1");
+    expect(count("Dashboard")).toBe("2");
+    expect(screen.getByRole("link", { name: "Out" }).querySelector(".count")).toBeNull();
 
     act(() => {
       FakeEventSource.last?.emit("task", {
@@ -77,7 +81,7 @@ describe("the app", () => {
       });
     });
     expect(screen.queryByRole("button", { name: /Fix the flaky checkout test/ })).toBeNull();
-    expect(screen.getByText("Nothing new, nothing to review, nothing sent back.")).toBeTruthy();
+    expect(screen.getByText("Nothing new.")).toBeTruthy();
   });
 
   it("shows an extension's view in a frame filling the main area; its tile follows the extensions event", async () => {
@@ -154,6 +158,7 @@ describe("the app", () => {
       "GET /api/runs": [shown],
       "GET /api/runs/r-1/log?after=0": [],
       "GET /api/tasks/t-1": task({ id: "t-1", title: shown.title }),
+      "GET /api/artifacts": [],
     });
     window.location.hash = "#/inbox";
     render(<App />);
@@ -161,9 +166,10 @@ describe("the app", () => {
     await waitFor(() => expect(screen.getByRole("link", { name: "Tally" })).toBeTruthy());
 
     const screens = [
-      ["#/inbox", "Inbox"],
+      ["#/inbox", "In"],
       ["#/dashboard", "Dashboard"],
-      ["#/sent", "Sent"],
+      ["#/sent", "Out"],
+      ["#/artifacts", "Artifacts"],
       ["#/settings", "Settings"],
       ["#/run/r-1", "Dashboard"],
       ["#/extension/tally", "Tally"],
@@ -179,10 +185,10 @@ describe("the app", () => {
         window.dispatchEvent(new HashChangeEvent("hashchange"));
       });
       const send = screen.getByRole("button", { name: "Send a task" });
-      // The first thing in the menu, under the mark, above Inbox.
+      // The first thing in the menu, under the mark, above In.
       const tiles = [...document.querySelectorAll(".rail .tile")];
       expect(tiles[0]).toBe(send);
-      expect(tiles[1]?.getAttribute("aria-label")).toBe("Inbox");
+      expect(tiles[1]?.getAttribute("aria-label")).toBe("In");
       const before = marked();
       expect(before).toContain(`${on} (on)`);
       const page = document.querySelector("main")?.innerHTML;
@@ -200,7 +206,7 @@ describe("the app", () => {
       expect(screen.queryByRole("dialog", { name: "Send a task" })).toBeNull();
     }
 
-    // A task to "You" from it lands in my inbox.
+    // A task to "You" from it lands in my In.
     const mine = task({ id: "t-mine", from: ash.id, to: ash.id, title: "Water the plants" });
     calls.length = 0;
     fakeDesk({ "POST /api/tasks": mine });
@@ -216,6 +222,29 @@ describe("the app", () => {
     expect(
       screen.getByRole("button", { name: /Water the plants/ }).closest(".page.inbox"),
     ).not.toBeNull();
+  });
+
+  it("opens Artifacts from the menu: the screen at #/artifacts, its item on (unit S31)", async () => {
+    fakeDesk({
+      "GET /api/state": deskState(ash),
+      "GET /api/tasks?box=inbox": [],
+      "GET /api/tasks?box=sent": [],
+      "GET /api/runs": [],
+      "GET /api/artifacts": [],
+    });
+    window.location.hash = "#/artifacts";
+    render(<App />);
+    act(() => FakeEventSource.last?.onopen?.());
+    await waitFor(() =>
+      expect(
+        screen.getByText("No files yet. A file handed back as an artifact shows here."),
+      ).toBeTruthy(),
+    );
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Artifacts");
+    expect(screen.getByRole("link", { name: "Artifacts" }).classList.contains("on")).toBe(true);
+    expect(screen.getByRole("link", { name: "Artifacts" }).getAttribute("href")).toBe(
+      "#/artifacts",
+    );
   });
 
   it("has no Send a task before joining", async () => {

@@ -223,6 +223,18 @@ export async function buildHub(options: HubOptions): Promise<FastifyInstance> {
       return found.file;
     });
 
+  /**
+   * A file handed back as an artifact, as the hub keeps it (unit S31): its name, its size and who
+   * handed it back, from the hub's record of the file; when, as the desk says, else when it came.
+   */
+  const handedFile = (proof: Proof): Proof => {
+    const found = store.file(proof.value);
+    if (!found) return proof;
+    const { file, byId, at } = found;
+    // When it was handed back: as the desk says (it knows the moment), else when it came here.
+    return { ...proof, name: file.name, size: file.size, by: byId, at: proof.at ?? at };
+  };
+
   /** Keeps the task and tells its two people, and `also` (one who has just passed it on). */
   const save = (task: Task, also?: string): Task => {
     store.saveTask(task);
@@ -304,8 +316,8 @@ export async function buildHub(options: HubOptions): Promise<FastifyInstance> {
       const proofs = body.proofs.map((given) => {
         const proof = { ...given, ok: artifactHolds(given) };
         if (askOf(proof) !== "file" || proof.value === "") return proof;
-        const [file] = uploadedBy(request.me.id, [proof.value]);
-        return { ...proof, name: file?.name ?? proof.name };
+        uploadedBy(request.me.id, [proof.value]);
+        return handedFile(proof);
       });
       // An artifact always (unit S22): nothing is done, or goes to review, without one that holds:
       // one of the right form, a file at the hub (above), that the desk's check of its kind held.
@@ -400,7 +412,7 @@ export async function buildHub(options: HubOptions): Promise<FastifyInstance> {
     if (askOf(artifact) === "file") {
       const [file] = uploadedBy(me, [artifact.value]);
       if (!file) throw new HttpError(400, "That file is not one you uploaded to the hub.");
-      artifact = { ...artifact, name: file.name };
+      artifact = handedFile(artifact);
     }
     if (!artifact.ok) {
       const why = artifact.note ? `: ${artifact.note}` : ".";

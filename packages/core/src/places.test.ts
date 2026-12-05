@@ -1,24 +1,31 @@
 import { describe, expect, it } from "vitest";
 import {
-  awaitingThem,
+  actionTile,
   binOf,
+  boardClock,
   boardTile,
   dashboardLanes,
+  NOTHING_NEEDS_ACTION,
   type Place,
+  passedWay,
   placesOf,
-  runLine,
+  RECORD_LISTS,
+  recordLists,
   runTile,
   sentLanes,
-  sentLine,
   sentTile,
+  sentWay,
   TILE_NAMES,
+  todoTile,
+  underReview,
+  wayWords,
 } from "./places.ts";
 import { type Handled, noUsage, type Run, RunState, type Task, TaskStatus } from "./schemas.ts";
-import { todo, todoItems } from "./todo.ts";
+import { newCount, todo, todoItems } from "./todo.ts";
 
 /*
- * One place for each task (unit S26): the table of the brief, line by line, from both sides, and
- * that no task is on two screens.
+ * One place for each task (unit S26; the table of unit S31): the table of the brief, line by line,
+ * from both sides, and that no task is on two screens.
  */
 
 const ME = "person-me";
@@ -80,24 +87,25 @@ const run = (of: Task, more: Partial<Run> = {}): Run => {
   };
 };
 
-const handled = (of: Task, what: Handled["what"]): Handled => ({
+const handled = (of: Task, what: Handled["what"], more: Partial<Handled> = {}): Handled => ({
   taskId: of.id,
   title: of.title,
   from: of.from,
   what,
   to: what === "forwarded" ? CLEO : null,
+  via: [],
   reason: what === "sent-back" ? "Which bucket?" : null,
   summary: what === "by-hand" ? "Merged it." : null,
   artifact:
     what === "by-hand" ? { kind: "link", value: "https://x.example.test/1", ok: true } : null,
   at: at(5),
+  ...more,
 });
 
+type Seen = { me?: string; runs?: Run[]; handled?: Handled[]; tasks?: Task[] };
+
 /** Where the task is for `me`, as "screen/where" strings. */
-const where = (
-  of: Task,
-  input: { me?: string; runs?: Run[]; handled?: Handled[]; tasks?: Task[] } = {},
-): string[] => {
+const where = (of: Task, input: Seen = {}): string[] => {
   const places = placesOf({
     me: input.me ?? ME,
     tasks: input.tasks ?? [of],
@@ -108,30 +116,105 @@ const where = (
   return (places.get(of.id) ?? []).map((p: Place) => `${p.screen}/${p.where}`);
 };
 
-describe("one place for each task: as the one doing the work (unit S26)", () => {
-  it("not started: Inbox, New", () => {
-    expect(where(task())).toEqual(["inbox/New"]);
+/** The Dashboard's card of the task, as `me` sees it: its lane, tile, chip of who signs it off. */
+const card = (of: Task, input: Seen = {}) => {
+  const tasks = Object.fromEntries((input.tasks ?? [of]).map((t) => [t.id, t]));
+  for (const lane of dashboardLanes({
+    runs: input.runs ?? [],
+    handled: input.handled ?? [],
+    tasks,
+    me: input.me ?? ME,
+    complete: true,
+  })) {
+    for (const item of lane.items) {
+      const id = "run" in item ? item.run.taskId : item.handled.taskId;
+      if (id !== of.id) continue;
+      return {
+        lane: lane.name,
+        tile: boardTile(item),
+        why: "run" in item ? (item.why ?? null) : null,
+        review: underReview(item, tasks),
+        clock: boardClock(item, tasks) !== null,
+      };
+    }
+  }
+  return null;
+};
+
+describe("one place for each task: a task that was sent to me (unit S31)", () => {
+  it("waiting for me, sent straight to me: In, Sent to you", () => {
+    expect(where(task())).toEqual(["inbox/Sent to you"]);
     // A task of my own too.
-    expect(where(task({ from: ME }))).toEqual(["inbox/New"]);
+    expect(where(task({ from: ME }))).toEqual(["inbox/Sent to you"]);
   });
 
-  it("an agent is working: Dashboard, Running", () => {
+  it("waiting for me, reached me by a pass: In, Forwarded to you", () => {
+    expect(where(task({ from: CLEO, via: [BOB] }))).toEqual(["inbox/Forwarded to you"]);
+    expect(where(task({ from: CLEO, via: [BOB, CLEO] }))).toEqual(["inbox/Forwarded to you"]);
+  });
+
+  it("I passed it on: In, Forwarded, and it stays there", () => {
+    const passed = task({ to: CLEO, via: [ME] });
+    // No longer mine to read; the record says what I did.
+    expect(where(passed, { tasks: [], handled: [handled(passed, "forwarded")] })).toEqual([
+      "inbox/Forwarded",
+    ]);
+    // Still known here, with Cleo, running or done: still there.
+    for (const status of ["waiting", "running", "done"] as const) {
+      const now = { ...passed, status };
+      expect(where(now, { handled: [handled(now, "forwarded")] })).toEqual(["inbox/Forwarded"]);
+    }
+    // Passed back to me: New, and the record is gone from its list.
+    const passedBack = task({ to: ME, via: [ME, CLEO] });
+    expect(where(passedBack, { handled: [handled(passedBack, "forwarded")] })).toEqual([
+      "inbox/Forwarded to you",
+    ]);
+  });
+
+  it("I sent it back: In, Sent back, and it stays there", () => {
+    const back = task({ status: "rejected" });
+    expect(where(back, { handled: [handled(back, "sent-back")] })).toEqual(["inbox/Sent back"]);
+    // Sent back after its run failed: the run leaves; the record stays.
+    const failedFirst = task({ status: "rejected" });
+    expect(
+      where(failedFirst, {
+        runs: [run(failedFirst, { state: "failed" })],
+        handled: [handled(failedFirst, "sent-back")],
+      }),
+    ).toEqual(["inbox/Sent back"]);
+    // Sent again: New, and the record goes.
+    const again = task({ status: "waiting" });
+    expect(where(again, { handled: [handled(again, "sent-back")] })).toEqual(["inbox/Sent to you"]);
+  });
+
+  it("my run of it is running: Dashboard, Running, with the clock", () => {
     const mine = task({ status: "running" });
     expect(where(mine, { runs: [run(mine)] })).toEqual(["dashboard/Running"]);
+    expect(card(mine, { runs: [run(mine)] })).toMatchObject({ tile: "running", clock: true });
   });
 
-  it("my run waits or was stopped (a question, a permission, an artifact, stopped by me, returned for changes): Inbox, Stopped", () => {
-    for (const state of ["needs-input", "needs-permission", "needs-proof"] as const) {
+  it("my run stopped (every kind of stop) or failed: Dashboard, Needs action, Failed's tile, a chip that says why", () => {
+    const kinds = [
+      ["needs-input", "question"],
+      ["needs-permission", "permission"],
+      ["needs-proof", "artifact"],
+    ] as const;
+    for (const [state, why] of kinds) {
       const mine = task({ status: "running", needs: "input" });
-      expect([state, where(mine, { runs: [run(mine, { state })] })]).toEqual([
-        state,
-        ["inbox/Stopped"],
-      ]);
+      const runs = [run(mine, { state })];
+      expect([state, where(mine, { runs })]).toEqual([state, ["dashboard/Needs action"]]);
+      expect(card(mine, { runs })).toEqual({
+        lane: "Needs action",
+        tile: "stopped",
+        why,
+        review: null,
+        clock: false,
+      });
     }
     const stopped = task({ status: "stopped" });
-    expect(where(stopped, { runs: [run(stopped, { state: "stopped" })] })).toEqual([
-      "inbox/Stopped",
-    ]);
+    const halted = [run(stopped, { state: "stopped" })];
+    expect(where(stopped, { runs: halted })).toEqual(["dashboard/Needs action"]);
+    expect(card(stopped, { runs: halted })).toMatchObject({ tile: "stopped", why: "stopped" });
     const returned = task({
       status: "running",
       needs: "input",
@@ -141,84 +224,147 @@ describe("one place for each task: as the one doing the work (unit S26)", () => 
         { at: at(4), by: BOB, kind: "returned", text: "Shorter, please." },
       ],
     });
-    const asks = run(returned, { state: "needs-input", question: "Bob wants changes: Shorter." });
-    expect(where(returned, { runs: [asks] })).toEqual(["inbox/Stopped"]);
-  });
-
-  it("my run failed: Inbox, Failed", () => {
-    const mine = task({ status: "failed" });
-    expect(where(mine, { runs: [run(mine, { state: "failed" })] })).toEqual(["inbox/Failed"]);
-  });
-
-  it("waits for its sender's sign-off: Dashboard, In review", () => {
-    const mine = task({ status: "in-review", review: true });
-    expect(where(mine, { runs: [run(mine, { state: "done" })] })).toEqual(["dashboard/In review"]);
-    // Done by hand, in review: the same.
-    const byHand = task({ status: "in-review", review: true });
-    expect(where(byHand, { handled: [handled(byHand, "by-hand")] })).toEqual([
-      "dashboard/In review",
+    const asks = [run(returned, { state: "needs-input", question: "Bob wants changes: Shorter." })];
+    expect(where(returned, { runs: asks })).toEqual(["dashboard/Needs action"]);
+    expect(card(returned, { runs: asks })).toMatchObject({ tile: "stopped", why: "changes" });
+    const failed = task({ status: "failed" });
+    const broke = [run(failed, { state: "failed" })];
+    expect(where(failed, { runs: broke })).toEqual(["dashboard/Needs action"]);
+    expect(card(failed, { runs: broke })).toMatchObject({ tile: "failed", why: "failed" });
+    // A stop and a failure look alike: the Failed tile, named "Stopped" or "Failed".
+    expect([actionTile("question"), actionTile("failed"), actionTile("look")]).toEqual([
+      "stopped",
+      "failed",
+      "review",
     ]);
   });
 
-  it("done; sent back by me; passed on by me: Dashboard, Done", () => {
+  it("my agent is done and made a file: Dashboard, Needs action, the Review tile", () => {
+    const mine = task({ status: "running", review: true });
+    const file = { kind: "file", value: "f-1", ok: true, ask: "file" as const, name: "a.md" };
+    const runs = [run(mine, { state: "needs-look", proofs: [file] })];
+    expect(where(mine, { runs })).toEqual(["dashboard/Needs action"]);
+    expect(card(mine, { runs })).toEqual({
+      lane: "Needs action",
+      tile: "review",
+      why: "look",
+      review: null,
+      clock: false,
+    });
+  });
+
+  it("done, waiting for its sender's sign-off: Dashboard, Done, with Under review and the sender", () => {
+    const mine = task({ status: "in-review", review: true });
+    const runs = [run(mine, { state: "done" })];
+    expect(where(mine, { runs })).toEqual(["dashboard/Done"]);
+    expect(card(mine, { runs })).toEqual({
+      lane: "Done",
+      tile: "done",
+      why: null,
+      review: BOB,
+      clock: false,
+    });
+    // Done by hand, under review: the same.
+    const byHand = task({ status: "in-review", review: true });
+    const records = [handled(byHand, "by-hand")];
+    expect(where(byHand, { handled: records })).toEqual(["dashboard/Done"]);
+    expect(card(byHand, { handled: records })).toMatchObject({ review: BOB });
+    // Signed off: the chip goes.
+    const signed = { ...mine, status: "done" as const };
+    expect(card(signed, { runs })).toMatchObject({ lane: "Done", review: null });
+    // Returned for changes: Needs action.
+    const back = {
+      ...mine,
+      status: "running" as const,
+      needs: "input" as const,
+      events: [...mine.events, { at: at(9), by: BOB, kind: "returned" as const, text: "No." }],
+    };
+    const asks = [{ ...runs[0], state: "needs-input" as const } as Run];
+    expect(card(back, { runs: asks })).toMatchObject({ lane: "Needs action", why: "changes" });
+  });
+
+  it("done: Dashboard, Done", () => {
     const done = task({ status: "done" });
     expect(where(done, { runs: [run(done, { state: "done" })] })).toEqual(["dashboard/Done"]);
     const byHand = task({ status: "done" });
     expect(where(byHand, { handled: [handled(byHand, "by-hand")] })).toEqual(["dashboard/Done"]);
-    const back = task({ status: "rejected" });
-    expect(where(back, { handled: [handled(back, "sent-back")] })).toEqual(["dashboard/Done"]);
-    // Sent back after its run failed: the run leaves; the record stays.
-    const failedFirst = task({ status: "rejected" });
-    expect(
-      where(failedFirst, {
-        runs: [run(failedFirst, { state: "failed" })],
-        handled: [handled(failedFirst, "sent-back")],
-      }),
-    ).toEqual(["dashboard/Done"]);
-    // Passed on: no longer mine to read; the record says what I did.
-    const passed = task({ to: CLEO, via: [ME] });
-    expect(where(passed, { tasks: [], handled: [handled(passed, "forwarded")] })).toEqual([
-      "dashboard/Done",
-    ]);
-    // Still known here, waiting with Cleo: still Done for me (the e2e found it gone, unit S26).
-    expect(where(passed, { handled: [handled(passed, "forwarded")] })).toEqual(["dashboard/Done"]);
-    // Passed back to me: New, and the record is not on the board while the desk still has it.
-    const passedBack = task({ to: ME, via: [ME, CLEO] });
-    expect(where(passedBack, { handled: [handled(passedBack, "forwarded")] })).toEqual([
-      "inbox/New",
-    ]);
+  });
+
+  it("a task for myself is never under review", () => {
+    const own = task({ from: ME, status: "done", review: true });
+    expect(card(own, { runs: [run(own, { state: "done" })] })).toMatchObject({ review: null });
   });
 });
 
-describe("one place for each task: as the sender (unit S26)", () => {
+describe("one place for each task: a task that I sent (unit S31)", () => {
   const sent = (more: Partial<Task> = {}) => task({ from: ME, to: BOB, ...more });
 
-  it("the other person has it and no agent is working (not started, or their run waits, was stopped or failed): Sent, Waiting", () => {
+  it("its receiver has not started it: Out, Waiting, the hourglass", () => {
     expect(where(sent())).toEqual(["sent/Waiting"]);
-    expect(where(sent({ status: "stopped" }))).toEqual(["sent/Waiting"]);
-    expect(where(sent({ status: "failed" }))).toEqual(["sent/Waiting"]);
-    for (const needs of ["input", "permission", "proof"] as const) {
-      expect([needs, where(sent({ status: "running", needs }))]).toEqual([needs, ["sent/Waiting"]]);
+    expect(sentTile(sent())).toBe("awaiting");
+  });
+
+  it("started and not finished, whatever its run does: Out, Waiting, In progress", () => {
+    const states = [
+      { status: "running" },
+      { status: "running", needs: "input" },
+      { status: "running", needs: "permission" },
+      { status: "running", needs: "proof" },
+      { status: "running", needs: "look" },
+      { status: "stopped" },
+      { status: "failed" },
+    ] as const;
+    for (const more of states) {
+      const one = sent(more);
+      expect([more, where(one), sentTile(one)]).toEqual([more, ["sent/Waiting"], "in-progress"]);
     }
+    // Returned for changes: the same.
+    const returned = sent({
+      status: "running",
+      needs: "input",
+      events: [
+        { at: at(1), by: ME, kind: "sent", text: "" },
+        { at: at(6), by: ME, kind: "returned", text: "Wrong page." },
+      ],
+    });
+    expect([where(returned), sentTile(returned)]).toEqual([["sent/Waiting"], "in-progress"]);
   });
 
-  it("their agent is working: Sent, Running", () => {
-    expect(where(sent({ status: "running" }))).toEqual(["sent/Running"]);
+  it("its receiver passed it on, not finished: Out, Forwarded; done, Out, Done", () => {
+    for (const status of ["waiting", "running", "stopped", "failed"] as const) {
+      const passed = sent({ to: CLEO, via: [BOB], status });
+      expect([status, where(passed), sentTile(passed)]).toEqual([
+        status,
+        ["sent/Forwarded"],
+        "forwarded",
+      ]);
+    }
+    expect(where(sent({ to: CLEO, via: [BOB], status: "done" }))).toEqual(["sent/Done"]);
   });
 
-  it("done: Sent, Done", () => {
+  it("handed back for my sign-off: In, To review", () => {
+    expect(where(sent({ status: "in-review", review: true }))).toEqual(["inbox/To review"]);
+    expect(where(sent({ status: "in-review", review: true, via: [BOB], to: CLEO }))).toEqual([
+      "inbox/To review",
+    ]);
+  });
+
+  it("sent back to me: In, Sent back to you", () => {
+    expect(where(sent({ status: "rejected" }))).toEqual(["inbox/Sent back to you"]);
+  });
+
+  it("done: Out, Done", () => {
     expect(where(sent({ status: "done" }))).toEqual(["sent/Done"]);
   });
 
-  it("came for my review: Inbox, Review, not on Sent", () => {
-    expect(where(sent({ status: "in-review", review: true }))).toEqual(["inbox/Review"]);
+  it("withdrawn: Out's bin, and nowhere for the one it was sent to", () => {
+    expect(where(sent({ status: "withdrawn" }))).toEqual(["sent/The bin"]);
+    expect(where(sent({ status: "withdrawn" }), { me: BOB })).toEqual([]);
+    // A task of my own I removed is not in the bin: it was never sent.
+    expect(where(task({ from: ME, to: ME, status: "withdrawn" }))).toEqual([]);
   });
 
-  it("was sent back to me: Inbox, Sent back, not on Sent", () => {
-    expect(where(sent({ status: "rejected" }))).toEqual(["inbox/Sent back"]);
-  });
-
-  it("keeps the rules the table does not name: one finished by hand and returned waits with them; withdrawn is in the bin alone; a task of my own is never on Sent", () => {
+  it("keeps the rules the table does not name: one finished by hand and returned waits with them", () => {
     const returned = sent({
       status: "waiting",
       events: [
@@ -227,15 +373,16 @@ describe("one place for each task: as the sender (unit S26)", () => {
       ],
     });
     expect(where(returned)).toEqual(["sent/Waiting"]);
-    expect(where(returned, { me: BOB })).toEqual(["inbox/New"]);
-    // Withdrawn (unit S30): in Sent's bin, in no lane; nowhere for the one it was sent to.
-    expect(where(sent({ status: "withdrawn" }))).toEqual(["sent/The bin"]);
-    expect(where(sent({ status: "withdrawn" }), { me: BOB })).toEqual([]);
-    // A task of my own I removed is not in the bin: it was never sent.
-    expect(where(task({ from: ME, to: ME, status: "withdrawn" }))).toEqual([]);
+    expect(where(returned, { me: BOB })).toEqual(["inbox/Sent to you"]);
+  });
+
+  it("a task for myself is never on Out; a task I passed on is never on Out", () => {
     for (const status of TaskStatus.options) {
-      const own = task({ from: ME, to: ME, status });
+      const own = task({ from: ME, to: ME, status, review: true });
       expect(where(own).filter((place) => place.startsWith("sent"))).toEqual([]);
+      const passed = task({ to: CLEO, via: [ME], status });
+      const mine = where(passed, { handled: [handled(passed, "forwarded")] });
+      expect([status, mine.filter((place) => place.startsWith("sent"))]).toEqual([status, []]);
     }
   });
 });
@@ -262,7 +409,7 @@ describe("the bin (unit S30)", () => {
     const bin = binOf([early, waiting, late, mine, theirs], ME);
     expect(bin.map((item) => item.task.id)).toEqual([late.id, early.id]);
     expect(bin.map((item) => item.at)).toEqual([at(9), at(3)]);
-    // In no lane of Sent.
+    // In no lane of Out.
     for (const lane of sentLanes([early, late])) expect(lane.items).toEqual([]);
   });
 
@@ -272,17 +419,24 @@ describe("the bin (unit S30)", () => {
   });
 });
 
-describe("no task is on two screens (unit S26)", () => {
+describe("no task is on two screens (unit S26, S31)", () => {
   it("for every status and every state of my run, from both sides", () => {
     for (const status of TaskStatus.options) {
       for (const state of [null, ...RunState.options]) {
         for (const needs of [null, "input"] as const) {
-          const one = task({ status, needs: status === "running" ? needs : null, review: true });
-          const runs = state ? [run(one, { state })] : [];
-          const mine = where(one, { runs });
-          expect([status, state, needs, mine.length <= 1]).toEqual([status, state, needs, true]);
-          const theirs = where(one, { me: BOB });
-          expect([status, needs, theirs.length <= 1]).toEqual([status, needs, true]);
+          for (const via of [[], [CLEO]]) {
+            const one = task({
+              status,
+              needs: status === "running" ? needs : null,
+              review: true,
+              via,
+            });
+            const runs = state ? [run(one, { state })] : [];
+            const mine = where(one, { runs });
+            expect([status, state, needs, mine.length <= 1]).toEqual([status, state, needs, true]);
+            const theirs = where(one, { me: BOB });
+            expect([status, needs, theirs.length <= 1]).toEqual([status, needs, true]);
+          }
         }
       }
     }
@@ -294,14 +448,14 @@ describe("no task is on two screens (unit S26)", () => {
         const one = task({ status, review: true });
         const mine = where(one, { handled: [handled(one, what)] });
         expect([what, status, mine.length <= 1]).toEqual([what, status, true]);
-        // Back in my inbox (sent again, or returned by hand), it is in New alone.
-        if (status === "waiting") expect([what, mine]).toEqual([what, ["inbox/New"]]);
+        // Back with me (sent again, or returned by hand), it is in New alone.
+        if (status === "waiting") expect([what, mine]).toEqual([what, ["inbox/Sent to you"]]);
         expect(where(one, { me: BOB }).length <= 1).toBe(true);
       }
     }
   });
 
-  it("holds nothing on the Dashboard or Sent that needs me", () => {
+  it("holds nothing on Out that needs me, and on the Dashboard only Needs action", () => {
     const failing = task({ status: "failed" });
     const asking = task({ status: "running", needs: "input" });
     const back = task({ from: ME, to: BOB, status: "rejected" });
@@ -309,151 +463,136 @@ describe("no task is on two screens (unit S26)", () => {
     const runs = [run(failing, { state: "failed" }), run(asking, { state: "needs-input" })];
     const tasks = [failing, asking, back, review];
     const lanes = [
-      ...dashboardLanes({ runs, tasks: Object.fromEntries(tasks.map((t) => [t.id, t])) }),
+      ...dashboardLanes({ runs, tasks: Object.fromEntries(tasks.map((t) => [t.id, t])), me: ME }),
       ...sentLanes([back, review]),
     ];
-    expect(lanes.map((lane) => lane.items.length)).toEqual([0, 0, 0, 0, 0, 0]);
-    expect(todoItems(todo({ me: ME, tasks, runs }))).toHaveLength(4);
+    expect(lanes.map((lane) => [lane.name, lane.items.length])).toEqual([
+      ["Running", 0],
+      ["Needs action", 2],
+      ["Done", 0],
+      ["Waiting", 0],
+      ["Forwarded", 0],
+      ["Done", 0],
+    ]);
+    expect(todoItems(todo({ me: ME, tasks, runs }))).toHaveLength(2);
   });
 
-  it("names three lanes on each board, and no Todo", () => {
+  it("names three lanes on each board", () => {
     expect(dashboardLanes({ runs: [] }).map((lane) => lane.name)).toEqual([
       "Running",
-      "In review",
+      "Needs action",
       "Done",
     ]);
-    expect(sentLanes([]).map((lane) => lane.name)).toEqual(["Waiting", "Running", "Done"]);
+    expect(sentLanes([]).map((lane) => lane.name)).toEqual(["Waiting", "Forwarded", "Done"]);
+    expect(NOTHING_NEEDS_ACTION).toBe("Nothing needs action.");
   });
 });
 
-describe("one icon for each state (unit S26)", () => {
-  it("names each tile", () => {
-    expect(Object.values(TILE_NAMES)).toEqual([
-      "New",
-      "Review",
-      "Sent back",
-      "Stopped",
-      "Failed",
-      "Awaiting",
-      "Running",
-      "Done",
-      "Forwarded",
+describe("In's records (unit S31)", () => {
+  it("lists what I passed on and what I sent back, newest first, each in its own list", () => {
+    const a = task({ to: CLEO, via: [ME] });
+    const b = task({ status: "rejected" });
+    const c = task({ to: CLEO, via: [ME] });
+    const records = [
+      handled(a, "forwarded", { at: at(3) }),
+      handled(b, "sent-back", { at: at(4) }),
+      handled(c, "forwarded", { at: at(8) }),
+      handled(task({ status: "done" }), "by-hand"),
+    ];
+    const lists = recordLists(records, {}, ME);
+    expect(lists.map((list) => [list.name, list.items.map((r) => r.taskId)])).toEqual([
+      ["Forwarded", [c.id, a.id]],
+      ["Sent back", [b.id]],
     ]);
+    expect(RECORD_LISTS.map((list) => [list.name, list.none])).toEqual([
+      ["Forwarded", "Nothing forwarded."],
+      ["Sent back", "Nothing sent back."],
+    ]);
+    // A task that comes back to me leaves its list, and is New.
+    const back = { ...b, status: "waiting" as const };
+    expect(recordLists(records, { [b.id]: back }, ME)[1]?.items).toEqual([]);
+    expect(newCount(todo({ me: ME, tasks: [back], runs: [] }))).toBe(1);
   });
 
-  it("gives a run of mine running, stopped for every kind of stop, failed, done, and awaiting while in review", () => {
+  it("gives the way in faces and words: the sender, me, the one I passed it to", () => {
+    const names: Record<string, string> = { [BOB]: "Bob", [CLEO]: "Cleo", "person-mo": "Mo" };
+    const name = (id: string) => names[id] ?? "";
+    const passed = task({ to: CLEO, via: [ME] });
+    expect(passedWay(handled(passed, "forwarded"), ME, name)).toEqual({
+      faces: [BOB, ME, CLEO],
+      words: "Bob sent it to you. You passed it to Cleo.",
+    });
+    // Mo had passed it to me first.
+    const record = handled(passed, "forwarded", { via: ["person-mo"] });
+    expect(passedWay(record, ME, name)).toEqual({
+      faces: [BOB, ME, CLEO],
+      words: "Bob sent it to Mo. Mo passed it to you. You passed it to Cleo.",
+    });
+  });
+
+  it("gives Out's way: me, the first receiver, the one who has it now; the words say all of it", () => {
+    const names: Record<string, string> = { [BOB]: "Bob", [CLEO]: "Priya", "person-mo": "Mo" };
+    const name = (id: string) => names[id] ?? "";
+    const once = task({ from: ME, to: CLEO, via: [BOB] });
+    expect(sentWay(once, ME, name)).toEqual({
+      faces: [ME, BOB, CLEO],
+      words: "You sent it to Bob. Bob passed it to Priya.",
+    });
+    const twice = task({ from: ME, to: CLEO, via: [BOB, "person-mo"] });
+    expect(sentWay(twice, ME, name)).toEqual({
+      faces: [ME, BOB, CLEO],
+      words: "You sent it to Bob. Bob passed it to Mo. Mo passed it to Priya.",
+    });
+    expect(wayWords([ME, BOB], ME, name)).toBe("You sent it to Bob.");
+  });
+});
+
+describe("one icon for each state (unit S26, S31)", () => {
+  it("names each tile", () => {
+    expect(TILE_NAMES).toEqual({
+      new: "New",
+      review: "Review",
+      "sent-back": "Sent back",
+      stopped: "Stopped",
+      failed: "Failed",
+      awaiting: "Awaiting",
+      running: "Running",
+      "in-progress": "In progress",
+      done: "Done",
+      forwarded: "Forwarded",
+    });
+  });
+
+  it("gives a run of mine running, stopped for every kind of stop, failed, review while it waits for my look, done", () => {
     const tiles = Object.fromEntries(RunState.options.map((state) => [state, runTile({ state })]));
     expect(tiles).toEqual({
       running: "running",
       "needs-input": "stopped",
       "needs-permission": "stopped",
       "needs-proof": "stopped",
+      "needs-look": "review",
       done: "done",
       failed: "failed",
       stopped: "stopped",
     });
-    expect(runTile({ state: "done" }, { status: "in-review" })).toBe("awaiting");
   });
 
-  it("gives a sent task awaiting while it is with the other person, failed when their run failed, running, done", () => {
-    expect(sentTile({ status: "waiting", needs: null })).toBe("awaiting");
-    expect(sentTile({ status: "stopped", needs: null })).toBe("awaiting");
-    expect(sentTile({ status: "running", needs: "permission" })).toBe("awaiting");
-    expect(sentTile({ status: "failed", needs: null })).toBe("failed");
-    expect(sentTile({ status: "running", needs: null })).toBe("running");
-    expect(sentTile({ status: "done", needs: null })).toBe("done");
-    expect(awaitingThem({ status: "done", needs: null })).toBe(false);
+  it("gives In's groups their tiles", () => {
+    const set = todo({
+      me: ME,
+      tasks: [
+        task(),
+        task({ via: [CLEO] }),
+        task({ from: ME, to: BOB, status: "rejected" }),
+        task({ from: ME, to: BOB, status: "in-review", review: true }),
+      ],
+      runs: [],
+    });
+    expect(todoItems(set).map(todoTile)).toEqual(["new", "forwarded", "sent-back", "review"]);
   });
 
-  it("gives what I handled the spot going back or on, or done; awaiting while in review", () => {
+  it("gives what I did by hand done", () => {
     const one = task({ status: "done" });
-    expect(boardTile({ handled: handled(one, "sent-back") })).toBe("sent-back");
-    expect(boardTile({ handled: handled(one, "forwarded") })).toBe("forwarded");
     expect(boardTile({ handled: handled(one, "by-hand") })).toBe("done");
-    const review = { ...one, status: "in-review" as const };
-    expect(boardTile({ handled: handled(review, "by-hand") }, { [one.id]: review })).toBe(
-      "awaiting",
-    );
-  });
-});
-
-describe("what a row or card says (unit S26)", () => {
-  it("says which kind of stop it is, in words", () => {
-    const of = task({ status: "running", needs: "input" });
-    expect(runLine(run(of, { state: "needs-input", question: "Which branch?" }), of)).toBe(
-      "Has a question: Which branch?",
-    );
-    expect(
-      runLine(run(of, { state: "needs-permission", denied: [{ tool: "Bash", input: "x" }] })),
-    ).toBe("Needs a permission before it can go on.");
-    expect(
-      runLine(
-        run(of, {
-          state: "needs-proof",
-          proofs: [{ kind: "file", value: "", ok: false, label: "File" }],
-        }),
-      ),
-    ).toBe("Needs an artifact: File.");
-    // Each by its label: the artifact's, else the task's, else its id (unit S27).
-    const asked = task({
-      status: "running",
-      needs: "proof",
-      done: { text: "x", proofs: ["github:pr-open", "email"], labels: { "github:pr-open": "PR" } },
-    });
-    expect(
-      runLine(
-        run(asked, {
-          state: "needs-proof",
-          proofs: [
-            { kind: "github:pr-open", value: "", ok: false },
-            { kind: "email", value: "", ok: false, label: "Email" },
-            { kind: "x:y", value: "", ok: false },
-          ],
-        }),
-        asked,
-      ),
-    ).toBe("Needs an artifact: PR, Email and x:y.");
-    expect(runLine(run(of, { state: "needs-proof" }))).toBe("Needs an artifact.");
-    expect(runLine(run(of, { state: "stopped" }))).toBe("Stopped by you.");
-    const returned = task({
-      status: "running",
-      needs: "input",
-      events: [{ at: at(4), by: BOB, kind: "returned", text: "Shorter." }],
-    });
-    expect(
-      runLine(
-        run(returned, { state: "needs-input", question: "Bob wants changes: Shorter." }),
-        returned,
-      ),
-    ).toBe("Bob wants changes: Shorter.");
-    expect(runLine(run(of, { state: "failed", error: "The tests fail." }))).toBe("The tests fail.");
-    expect(runLine(run(of, { state: "running" }))).toBe("shop-web");
-  });
-
-  it("says on Sent why a task waits with the other person, in their name", () => {
-    const of = (more: Partial<Task>) => task({ from: ME, to: BOB, ...more });
-    expect(sentLine(of({ status: "running", needs: "input" }), "Bob")).toBe(
-      "Bob's run has a question",
-    );
-    expect(sentLine(of({ status: "running", needs: "permission" }), "Bob")).toBe(
-      "Bob's run needs a permission",
-    );
-    expect(sentLine(of({ status: "running", needs: "proof" }), "Bob")).toBe(
-      "Bob's run needs an artifact",
-    );
-    expect(sentLine(of({ status: "stopped" }), "Bob")).toBe("Bob's run was stopped");
-    const failed = of({
-      status: "failed",
-      events: [{ at: at(3), by: BOB, kind: "failed", text: "The build fails." }],
-    });
-    expect(sentLine(failed, "Bob")).toBe("Bob's run failed: The build fails.");
-    const returned = of({
-      status: "running",
-      needs: "input",
-      events: [{ at: at(4), by: ME, kind: "returned", text: "Shorter." }],
-    });
-    expect(sentLine(returned, "Bob")).toBe("You asked Bob for changes: Shorter.");
-    expect(sentLine(of({}), "Bob")).toBe("It is done.");
-    expect(sentLine(of({ status: "running" }), "Bob")).toBe("It is done.");
   });
 });

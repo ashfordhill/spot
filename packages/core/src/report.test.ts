@@ -54,7 +54,7 @@ describe("buildRunPrompt", () => {
         "When The Definition of Done is met, end your last message with these lines:",
         "SPOT: done",
         "SUMMARY: <one or two sentences>",
-        "Put any file you hand back in /home/b/.spot/tasks/t1/out.",
+        "Put any file you hand back in /home/b/.spot/tasks/t1/out. Spot keeps each file handed back under Artifacts.",
         PR_OPEN.report,
         FILE.report,
         ALWAYS,
@@ -94,7 +94,7 @@ describe("buildRunPrompt", () => {
       always: ALWAYS,
     });
     expect(text).toContain(
-      `SUMMARY: <one or two sentences>\nPut any file you hand back in /out.\n${ALWAYS}\nIf you cannot go on`,
+      `SUMMARY: <one or two sentences>\nPut any file you hand back in /out. Spot keeps each file handed back under Artifacts.\n${ALWAYS}\nIf you cannot go on`,
     );
     expect(text.match(/artifact/g)).toHaveLength(1);
   });

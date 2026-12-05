@@ -14,8 +14,8 @@ import {
   failReason,
   filled,
   type Hand,
+  handBackFile,
   handBackSteps,
-  handBackText,
   handKind,
   handsOf,
   insteadOf,
@@ -930,7 +930,7 @@ function endingOf(
       before = () => {
         for (const path of writes) {
           mkdirSync(dirname(path), { recursive: true });
-          writeFileSync(path, handBackText(plan, acting.changed));
+          writeFileSync(path, handBackFile(plan, acting.changed, path));
         }
       };
     }

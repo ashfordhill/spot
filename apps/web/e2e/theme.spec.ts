@@ -18,12 +18,12 @@ test("the app is dark by default; Light, chosen in Settings, shows at once and s
 }) => {
   const page = await open(browser, `${ASH}/#/inbox`);
   const rail = page.getByRole("navigation", { name: "Screens" });
-  await expect(page.getByRole("heading", { level: 1, name: "Inbox" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "In", exact: true })).toBeVisible();
   expect(await theme(page)).toBe("dark");
   expect(await background(page)).toBe("rgb(21, 19, 31)"); // --desk, dark
-  // One set of line icons in both themes; the mark at the top is the spot in the dark, and the
-  // screen's name is in the dark theme's title font.
-  await expect(rail.locator("a.tile > svg")).toHaveCount(4);
+  // One set of line icons in both themes (In, Dashboard, Out, Artifacts, Settings); the mark at
+  // the top is the spot in the dark, and the screen's name is in the dark theme's title font.
+  await expect(rail.locator("a.tile > svg")).toHaveCount(5);
   await expect(rail.locator(".rail-brand circle")).toHaveAttribute("fill", "#ff9a1f");
   expect(await titleFont(page)).toContain("Space Grotesk");
 
@@ -39,7 +39,7 @@ test("the app is dark by default; Light, chosen in Settings, shows at once and s
     "aria-checked",
     "true",
   );
-  await expect(rail.locator("a.tile > svg")).toHaveCount(4);
+  await expect(rail.locator("a.tile > svg")).toHaveCount(5);
   await expect(rail.locator('.rail-brand circle[fill="#ff9a1f"]')).toHaveCount(0);
   expect(await titleFont(page)).not.toContain("Space Grotesk");
   expect(loads).toEqual([]);

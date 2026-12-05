@@ -3,6 +3,7 @@ import {
   anyArtifact,
   checkedProof,
   type FileRef,
+  heldFile,
   type LogLine,
   type Proof,
   type Run,
@@ -44,11 +45,13 @@ import { Face } from "../parts/Face.tsx";
 import { I } from "../parts/Icon.tsx";
 import {
   askedChips,
+  FileChip,
   InstallButton,
   ProofInside,
   proofHref,
   proofRows,
   proofWords,
+  Requested,
   toInstall,
   UNKNOWN_KIND,
   useChip,
@@ -76,8 +79,14 @@ import { goodLink, goodText } from "../taskbox/TaskBox.tsx";
  * Then the prompt that was run, the summary when done, the error when failed. At the bottom, the
  * field to say something to the agent; it is hidden on a done run. Work its sender returned for
  * changes asks what they want changed, the field holding their words to send on as they are. Done
- * work that waits for its sender's review says "In review by" them at the head, with the review
- * tile.
+ * work that waits for its sender's review says "Under review by" them at the head (unit S31).
+ *
+ * Unit S31: The Definition of Done ends with "Requested artifact:" and the chips of what the task
+ * asks for, as a row of In shows them. A run whose agent is done and handed back a file waits for
+ * my own look (needs-look): the Review tile, "Look at what the agent made" under the title, the
+ * files it made as chips to open ("Kept under Artifacts."), and two buttons: "Accept" (the main
+ * one: the task goes on as it would have at the run's end) and "Ask for changes", which opens the
+ * field at the foot; what is typed there goes to the agent in the same session, and it runs again.
  *
  * Unit S30: what I sent is set in the type the agent's words are, in its bubble. Under The
  * Definition of Done and the prompt (and the summary or the error), "Your prompts": what I sent
@@ -475,13 +484,14 @@ function Side({ run, task, moves, lines, onGo }: SideProps) {
           </div>
         )}
         {run.state === "needs-proof" && <ArtifactRow run={run} task={task} moves={moves} />}
+        {task && <Requested done={task.done} />}
       </Slot>
       {prompt.trim() !== "" && (
         <Slot caption="Prompt">
           <p className="text">{prompt}</p>
         </Slot>
       )}
-      {run.state === "done" && run.summary && (
+      {(run.state === "done" || run.state === "needs-look") && run.summary && (
         <Slot caption="Summary">
           <p className="text">{run.summary}</p>
         </Slot>
@@ -499,9 +509,19 @@ type SayProps = {
   onSay: (text: string) => Promise<boolean>;
   /** What the field holds at first: the sender's words, on work they returned for changes. */
   initial?: string;
+  /** The field's words: "Say something to the agent", or what changes I ask for. */
+  words?: string;
+  /** Takes the cursor at once (the field "Ask for changes" opens). */
+  focus?: boolean;
 };
 
-function Say({ busy, onSay, initial = "" }: SayProps) {
+function Say({
+  busy,
+  onSay,
+  initial = "",
+  words = "Say something to the agent",
+  focus = false,
+}: SayProps) {
   const [text, setText] = useState(initial);
   const send = async () => {
     if (!text.trim() || busy) return;
@@ -512,8 +532,10 @@ function Say({ busy, onSay, initial = "" }: SayProps) {
       <textarea
         className="field well"
         rows={1}
-        placeholder="Say something to the agent"
-        aria-label="Say something to the agent"
+        placeholder={words}
+        aria-label={words}
+        // biome-ignore lint/a11y/noAutofocus: "Ask for changes" opens the field to write in.
+        autoFocus={focus}
         value={text}
         maxLength={20000}
         onChange={(event) => setText(event.target.value)}
@@ -548,6 +570,13 @@ export function RunScreen({ id }: { id: string }) {
   );
   const myName = useDesk((desk) => desk.state?.me?.name ?? "me");
   const [receipt, setReceipt] = useState(false);
+  // "Ask for changes" pressed: the field at the foot is open for what should change.
+  const [asking, setAsking] = useState(false);
+  // The field closes once the run goes on: a later look starts with it closed.
+  const state = run?.state;
+  useEffect(() => {
+    if (state !== "needs-look") setAsking(false);
+  }, [state]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const frame = useRef<HTMLDivElement>(null);
@@ -610,6 +639,9 @@ export function RunScreen({ id }: { id: string }) {
   };
   // Done, and waiting for its sender's sign-off (unit S22).
   const inReview = run.state === "done" && task?.status === "in-review";
+  // My agent is done and made files, for my own look (unit S31).
+  const looking = run.state === "needs-look";
+  const made = run.proofs.filter(heldFile);
   // Asked what the sender wants changed (unit S22): the answer field holds their words.
   const back = task?.events.findLast((event) => event.kind === "returned");
   const wanted =
@@ -631,12 +663,15 @@ export function RunScreen({ id }: { id: string }) {
 
   return (
     <>
-      <div className="bar">
+      <div className={looking ? "bar looking" : "bar"}>
         <a href="#/dashboard" className="sq sticker press" title="Back" aria-label="Back">
           <I of={IconArrowLeft} />
         </a>
-        <Tile kind={runTile(run, task)} />
-        <h2 title={run.title}>{run.title}</h2>
+        <Tile kind={runTile(run)} />
+        <div className="run-title">
+          <h2 title={run.title}>{run.title}</h2>
+          {looking && <p className="look-line">Look at what the agent made</p>}
+        </div>
         <div className="run-meta">
           {run.state === "running" && <Clock since={runClock(run, task)} className="chip" />}
           <Chip label={`Folder: ${run.folder}`}>
@@ -656,14 +691,39 @@ export function RunScreen({ id }: { id: string }) {
           {/* The receipt is the task's: its latest run's, once that has ended. */}
           {over(run.state) && latest && <ReceiptButton onPress={() => setReceipt(true)} />}
           {sender && (
-            <span className="sender" title={inReview ? `In review by ${sender.name}` : sender.name}>
-              {inReview && <span className="by">In review by</span>}
+            <span
+              className="sender"
+              title={inReview ? `Under review by ${sender.name}` : sender.name}
+            >
+              {inReview && <span className="by">Under review by</span>}
               <Face avatar={sender.avatar} small />
               <span className="name">{sender.name}</span>
             </span>
           )}
         </div>
-        {!over(run.state) && (
+        {looking && (
+          <div className="look-buttons">
+            <button
+              type="button"
+              className="btn press"
+              aria-expanded={asking}
+              disabled={busy}
+              onClick={() => setAsking(true)}
+            >
+              Ask for changes
+            </button>
+            <button
+              type="button"
+              className="btn primary press"
+              disabled={busy}
+              onClick={() => void move(() => api.accept(run.id, {}))}
+            >
+              Accept
+            </button>
+          </div>
+        )}
+        {/* Waiting for my look, the agent has stopped: Accept or Ask for changes, nothing to stop. */}
+        {!over(run.state) && !looking && (
           <button
             type="button"
             className="sq stop sticker press"
@@ -676,6 +736,15 @@ export function RunScreen({ id }: { id: string }) {
           </button>
         )}
       </div>
+      {looking && (
+        <section className="made" aria-label="The agent made">
+          <span className="cap">The agent made:</span>
+          {made.map((proof) => (
+            <FileChip key={proof.value} proof={proof} />
+          ))}
+          <span className="kept">Kept under Artifacts.</span>
+        </section>
+      )}
       <div className="cols">
         {/* The conversation, and the field under it; the side runs down to the foot. */}
         <div className="thread">
@@ -694,11 +763,13 @@ export function RunScreen({ id }: { id: string }) {
             }
           />
           {error && <Slip>{error}</Slip>}
-          {run.state !== "done" && (
+          {run.state !== "done" && (!looking || asking) && (
             <Say
               // The sender's words come into the field once, as the run asks for the change.
-              key={wanted}
-              initial={wanted}
+              key={looking ? "changes" : wanted}
+              initial={looking ? "" : wanted}
+              words={looking ? "What should the agent change?" : undefined}
+              focus={looking}
               busy={busy}
               onSay={(text) =>
                 move(async () => {

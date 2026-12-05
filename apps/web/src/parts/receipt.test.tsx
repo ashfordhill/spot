@@ -6,6 +6,7 @@ import { PR_OPEN } from "../test/github.ts";
 import { ash, bob, fakeDesk, receipt, resetDesk, SPOT_KINDS } from "../testing.ts";
 import { duration, thousands, when } from "./ago.ts";
 import { Badge, type BadgeKind, runBadge, taskBadge, useLanding } from "./Badge.tsx";
+import { FileChip } from "./Proofs.tsx";
 import {
   type Bill,
   costOf,
@@ -100,12 +101,13 @@ describe("the receipt's numbers", () => {
       // One line for the tokens, their sum (unit S30): no turns, no tokens in and out.
       ["Tokens", "50,325"],
       ["Pull request · open", ""],
-      ["File", ""],
+      // A file handed back says its name (unit S31).
+      ["release-notes.md", ""],
       ["release-notes.md"],
       ["Cost", "$0.06"],
     ]);
     // A check when the proof held, a cross when it did not: in the order given.
-    expect(within(receipt).getByRole("img", { name: "File: held" })).toBeTruthy();
+    expect(within(receipt).getByRole("img", { name: "release-notes.md: held" })).toBeTruthy();
     expect(
       within(receipt).getByRole("img", { name: "Pull request · open: did not hold" }),
     ).toBeTruthy();
@@ -271,13 +273,29 @@ describe("the receipt's counts and a task done by hand (unit S19)", () => {
     );
     expect(lines.map(({ kind, ok, checked, words }) => ({ kind, ok, checked, words }))).toEqual([
       { kind: "link", ok: true, checked: true, words: "Link" },
-      { kind: "file", ok: true, checked: true, words: "File" },
+      // A file handed back says its name (unit S31).
+      { kind: "file", ok: true, checked: true, words: "a.md" },
       { kind: "acme:ticket", ok: false, checked: true, words: "Ticket" },
       { kind: "github:pr-open", ok: true, checked: true, words: "Pull request · open" },
     ]);
     // A kind this desk does not have: its chip has no icon (the puzzle is drawn).
     expect(lines[2]?.chip).toMatchObject({ known: false, icon: null, label: "Ticket" });
     expect(lines[3]?.chip).toMatchObject({ known: true, icon: "/extensions/github/github.svg" });
+  });
+
+  it("a file handed back is a chip with its name that opens it in a new tab (unit S31)", () => {
+    const { rerender } = render(
+      <FileChip proof={{ kind: "file", value: "f-1", ok: true, ask: "file", name: "a.md" }} />,
+    );
+    const chip = screen.getByRole("link", { name: "a.md" });
+    expect(chip.className).toBe("chip file press");
+    expect(chip.getAttribute("href")).toBe("/api/files/f-1");
+    expect(chip.getAttribute("target")).toBe("_blank");
+    expect(chip.getAttribute("title")).toBe("Open a.md");
+    expect(chip.querySelector("svg")).not.toBeNull();
+    // One with no name says "File".
+    rerender(<FileChip proof={{ kind: "file", value: "f-2", ok: true, ask: "file" }} />);
+    expect(screen.getByRole("link", { name: "File" }).getAttribute("title")).toBe("Open File");
   });
 
   it("draws each kind's own icon on its line, the puzzle for one this desk does not have", () => {
@@ -399,6 +417,12 @@ describe("the outcome badge", () => {
     expect(passed.querySelector(".words")?.textContent).toBe("Forwarded to");
     expect(passed.querySelector(".to .face")).not.toBeNull();
     expect(passed.querySelector(".to .name")?.textContent).toBe("Bob");
+    // Work that waits for its sender's sign-off is "Under review" ("In review" before unit S31).
+    rerender(<Badge kind="in-review" />);
+    const review = screen.getByRole("img", { name: "Under review" });
+    expect(review.className).toBe("badge in-review");
+    expect(review.textContent).toBe("Under review");
+    expect(screen.queryByText("In review")).toBeNull();
   });
 
   /** A screen that shows one task's badge, as its state changes. */

@@ -37,8 +37,12 @@ export const noDone = "None is written yet.";
 /** The line of The Definition of Done that names a kind asked for (unit S27). */
 export const askedLine = (label: string): string => `- Artifact asked for: ${label}`;
 
-/** Where the files handed back go: every run has its own folder for them. */
-export const outLine = (outFolder: string): string => `Put any file you hand back in ${outFolder}.`;
+/**
+ * Where the files handed back go: every run has its own folder for them; Spot keeps each file
+ * handed back under Artifacts (unit S31), so the agent knows where its work goes.
+ */
+export const outLine = (outFolder: string): string =>
+  `Put any file you hand back in ${outFolder}. Spot keeps each file handed back under Artifacts.`;
 
 /** The sentence for a kind asked for that this desk does not have (unit S27). */
 export const unknownKindLine = (label: string): string =>

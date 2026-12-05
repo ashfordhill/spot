@@ -20,7 +20,7 @@ export function handledOf(task: Task, me: string): Handled | null {
       (event.kind === "rejected" || event.kind === "passed" || event.kind === "done"),
   );
   if (!event) return null;
-  const base = { taskId: task.id, title: task.title, from: task.from, at: event.at };
+  const base = { taskId: task.id, title: task.title, from: task.from, via: [], at: event.at };
   if (event.kind === "done") {
     // A run's ending is not kept here: only a task finished by hand, which has no run.
     if (!task.result?.byHand) return null;
@@ -35,8 +35,12 @@ export function handledOf(task: Task, me: string): Handled | null {
   }
   if (event.kind === "passed") {
     if (task.from === me) return null;
+    // Who passed it on before it reached me (unit S31: In's words for the way it went): `via` up
+    // to my own pass, the last time I am in it.
+    const mine = task.via.lastIndexOf(me);
     return {
       ...base,
+      via: mine < 0 ? task.via : task.via.slice(0, mine),
       what: "forwarded",
       to: event.text,
       reason: null,

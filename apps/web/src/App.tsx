@@ -1,4 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { Artifacts } from "./artifacts/Artifacts.tsx";
 import { Dashboard } from "./dashboard/Dashboard.tsx";
 import { Inbox } from "./inbox/Inbox.tsx";
 import { RunScreen } from "./run/Run.tsx";
@@ -10,21 +11,22 @@ import { follow, useDesk } from "./store.ts";
 import { TaskBox } from "./taskbox/TaskBox.tsx";
 
 /*
- * The screens and their hash routes (design section 8): #/inbox, #/dashboard, #/run/<id>, #/sent,
- * #/settings, #/extension/<id>. The app opens on #/inbox, or on #/settings while the desk has not
+ * The screens and their hash routes (design section 8): #/inbox (In), #/dashboard, #/run/<id>,
+ * #/sent (Out), #/artifacts (unit S31), #/settings, #/extension/<id>. The addresses keep the names
+ * In and Out had before unit S31. The app opens on #/inbox, or on #/settings while the desk has not
  * joined a hub.
  *
  * "Send a task" at the head of the menu (unit S30) opens the new-task box over whatever screen is
  * open; the screen stays as it is.
  */
 
-export type Route =
-  | { screen: "inbox" | "dashboard" | "sent" | "settings" }
-  | { screen: "run" | "extension"; id: string };
+type Plain = "inbox" | "dashboard" | "sent" | "artifacts" | "settings";
+
+export type Route = { screen: Plain } | { screen: "run" | "extension"; id: string };
 
 export function parseRoute(hash: string): Route | null {
-  const plain = /^#\/(inbox|dashboard|sent|settings)$/.exec(hash);
-  if (plain) return { screen: plain[1] as "inbox" | "dashboard" | "sent" | "settings" };
+  const plain = /^#\/(inbox|dashboard|sent|artifacts|settings)$/.exec(hash);
+  if (plain) return { screen: plain[1] as Plain };
   const withId = /^#\/(run|extension)\/([^/]+)$/.exec(hash);
   if (withId?.[2]) {
     return { screen: withId[1] as "run" | "extension", id: decodeURIComponent(withId[2]) };
@@ -76,6 +78,7 @@ export function App() {
         {screen === "dashboard" && joined && <Dashboard />}
         {route?.screen === "run" && joined && <RunScreen key={route.id} id={route.id} />}
         {screen === "sent" && joined && <Sent />}
+        {screen === "artifacts" && joined && <Artifacts />}
         {screen === "settings" && <Settings />}
         {route?.screen === "extension" && joined && <ExtensionScreen id={route.id} />}
       </main>

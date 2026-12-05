@@ -4,11 +4,11 @@ import { card, chooseFolder, compose, open } from "./helpers.ts";
 
 /*
  * Unit S30, by mouse, in two browsers at once. "Send a task" at the head of the menu opens the
- * new-task box over the Inbox, the Dashboard and a run's screen, and changes no menu item; a task
- * to "You" from it lands in the Inbox. Choosing "You" or "Bob" in the box moves no field. A run
- * gets what Ash sends it on its side, newest last: pressing one goes to it in the conversation,
- * and "Jump to the latest" goes back down. A task Ash withdraws on Sent is in the bin and in no
- * lane. Everything made is finished, removed or withdrawn: both inboxes are as they were.
+ * new-task box over In, the Dashboard and a run's screen, and changes no menu item; a task to
+ * "You" from it lands in In. Choosing "You" or "Bob" in the box moves no field. A run gets what
+ * Ash sends it on its side, newest last: pressing one goes to it in the conversation, and "Jump to
+ * the latest" goes back down. A task Ash withdraws on Out is in the bin and in no lane. Everything
+ * made is finished, removed or withdrawn: both In's are as they were (unit S31: In and Out).
  */
 
 test.describe.configure({ mode: "serial" });
@@ -46,7 +46,7 @@ const longAnswer = (n: number) =>
     ...Array.from({ length: 11 }, (_, i) => `- point ${n}.${i + 1}`),
   ].join("\n");
 
-test("Send a task, at the head of the menu, opens the box over the Inbox, the Dashboard and a run, changing no menu item", async () => {
+test("Send a task, at the head of the menu, opens the box over In, the Dashboard and a run, changing no menu item", async () => {
   // A run to stand on: one of Ash's own, done by the scripted agent.
   await sendATask(ash).click();
   let box = newTask(ash);
@@ -55,7 +55,7 @@ test("Send a task, at the head of the menu, opens the box over the Inbox, the Da
   await box.getByLabel("The Definition of Done").fill("The checklist is in order.");
   await box.getByRole("button", { name: "Send" }).click();
   await expect(box).toBeHidden();
-  await menu(ash).getByRole("link", { name: "Inbox" }).click();
+  await menu(ash).getByRole("link", { name: "In", exact: true }).click();
   await card(ash, "Sort the release checklist").click();
   const run = ash.getByRole("dialog", { name: "Sort the release checklist" });
   await chooseFolder(ash, run);
@@ -67,19 +67,19 @@ test("Send a task, at the head of the menu, opens the box over the Inbox, the Da
   const runAt = ash.url();
 
   for (const [where, url] of [
-    ["Inbox", `${ASH}/#/inbox`],
+    ["In", `${ASH}/#/inbox`],
     ["Dashboard", `${ASH}/#/dashboard`],
     ["a run", runAt],
   ] as const) {
     if (where === "a run") {
       await menu(ash).getByRole("link", { name: "Dashboard" }).click();
       await card(ash, "Sort the release checklist").first().click();
-    } else await menu(ash).getByRole("link", { name: where }).click();
+    } else await menu(ash).getByRole("link", { name: where, exact: true }).click();
     await expect(ash).toHaveURL(url);
     // A run's screen lights the Dashboard, as it always has.
     await expect(menu(ash).locator(".tile.on")).toHaveAttribute(
       "aria-label",
-      where === "Inbox" ? "Inbox" : "Dashboard",
+      where === "In" ? "In" : "Dashboard",
     );
     const before = await lit(ash);
     // The first thing in the menu.
@@ -91,13 +91,13 @@ test("Send a task, at the head of the menu, opens the box over the Inbox, the Da
     expect(await lit(ash), where).toEqual(before);
 
     if (where === "a run") {
-      // A task to "You", from over a run's screen: it lands in the Inbox.
+      // A task to "You", from over a run's screen: it lands in In.
       await box.getByRole("radio", { name: "You" }).click();
       await box.getByLabel("Title").fill("Water the plants on the fourth floor");
       await box.getByRole("button", { name: "Send" }).click();
       await expect(box).toBeHidden();
       await expect(ash).toHaveURL(url);
-      await menu(ash).getByRole("link", { name: "Inbox" }).click();
+      await menu(ash).getByRole("link", { name: "In", exact: true }).click();
       const mine = card(ash, "Water the plants on the fourth floor");
       await expect(mine.locator(".who .name")).toHaveText("You");
       // Removed again, as a task of my own is.
@@ -114,7 +114,7 @@ test("Send a task, at the head of the menu, opens the box over the Inbox, the Da
 });
 
 test("choosing You or Bob in the new-task box moves no field; for You the switch stays, off and fixed", async () => {
-  await menu(ash).getByRole("link", { name: "Inbox" }).click();
+  await menu(ash).getByRole("link", { name: "In", exact: true }).click();
   await sendATask(ash).click();
   const box = newTask(ash);
   const parts: Locator[] = [
@@ -156,12 +156,14 @@ test("choosing You or Bob in the new-task box moves no field; for You the switch
 test("what Ash sends a run joins its side; a prompt pressed is found in the conversation; Jump to the latest goes back down", async () => {
   const title = "Cut the branch for the spring release";
   await compose(bob, { to: "Ash", title, done: "The branch is cut.", prompt: `Cut it. ${STEPS}` });
-  await menu(ash).getByRole("link", { name: "Inbox" }).click();
+  await menu(ash).getByRole("link", { name: "In", exact: true }).click();
   await card(ash, title).click();
   const box = ash.getByRole("dialog", { name: title });
   await chooseFolder(ash, box);
   await box.getByRole("button", { name: "Run" }).click();
   await expect(box).toBeHidden();
+  // Unit S31: the run is on the Dashboard (Running, then Needs action), not on In.
+  await menu(ash).getByRole("link", { name: "Dashboard" }).click();
   await card(ash, title).click();
   await expect(ash).toHaveURL(/#\/run\//);
 
@@ -243,13 +245,13 @@ test("what Ash sends a run joins its side; a prompt pressed is found in the conv
   await expect(ash.locator(".bar .state")).toHaveAttribute("aria-label", "Done");
 });
 
-test("a task withdrawn on Sent is in the bin, and in no lane", async () => {
+test("a task withdrawn on Out is in the bin, and in no lane", async () => {
   const title = "Rename the staging bucket";
   await compose(ash, { to: "Bob", title, done: "The bucket has its new name." });
   const bin = ash.getByRole("button", { name: /^The bin: \d+ withdrawn tasks?$/ });
   const before = Number(/\d+/.exec((await bin.getAttribute("aria-label")) ?? "")?.[0]);
   // Bob has it.
-  await menu(bob).getByRole("link", { name: "Inbox" }).click();
+  await menu(bob).getByRole("link", { name: "In", exact: true }).click();
   await expect(card(bob, title)).toBeVisible();
 
   await card(ash, title).click();
@@ -263,7 +265,7 @@ test("a task withdrawn on Sent is in the bin, and in no lane", async () => {
     `The bin: ${before + 1} withdrawn task${before === 0 ? "" : "s"}`,
   );
   await expect(bin.locator(".count")).toHaveText(String(before + 1));
-  // In no lane, in any view; gone from Bob's inbox.
+  // In no lane, in any view; gone from Bob's In.
   await expect(ash.locator(".lanes").getByText(title)).toHaveCount(0);
   await expect(card(bob, title)).toHaveCount(0);
 
@@ -283,9 +285,9 @@ test("a task withdrawn on Sent is in the bin, and in no lane", async () => {
   await expect(withdrawn).toBeVisible();
   await withdrawn.getByRole("button", { name: "Close" }).click();
   await expect(withdrawn).toBeHidden();
-  // Nowhere else: not on Ash's Dashboard or in her Inbox.
-  for (const name of ["Dashboard", "Inbox"]) {
-    await menu(ash).getByRole("link", { name }).click();
+  // Nowhere else: not on Ash's Dashboard or in her In.
+  for (const name of ["Dashboard", "In"]) {
+    await menu(ash).getByRole("link", { name, exact: true }).click();
     await expect(ash.getByRole("main").getByText(title)).toHaveCount(0);
   }
 });

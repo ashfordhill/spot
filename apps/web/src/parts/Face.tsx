@@ -50,16 +50,3 @@ export function Who({ person, children }: { person: Person | null; children?: Re
     </span>
   );
 }
-
-/**
- * The person on a Large card (unit S16): one unit at its top right, the face with the name under
- * it on one line, cut with "…" (the whole name as its `title`).
- */
-export function PersonUnit({ person }: { person: Person }) {
-  return (
-    <span className="person-unit" title={person.name}>
-      <Face avatar={person.avatar} small />
-      <span className="name">{person.name}</span>
-    </span>
-  );
-}

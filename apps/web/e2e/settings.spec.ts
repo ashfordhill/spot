@@ -1,13 +1,23 @@
 import { expect, type Page, test } from "@playwright/test";
 import { ASH, BOB } from "./desks.ts";
-import { card, chooseFolder, compose, open, uninstall } from "./helpers.ts";
+import {
+  card,
+  cardOf,
+  chooseFolder,
+  compose,
+  go,
+  open,
+  region,
+  tileOf,
+  uninstall,
+} from "./helpers.ts";
 
 /*
  * Settings and extensions, by mouse: Bob installs Tally from the extensions Spot ships (unit S27),
  * its item comes under the menu's line with its count, and he follows a task Ash sent him on its
  * screen, then switches it off and removes it; Bob changes his name and face and Ash sees it; Ash
  * changes the permission and her next task box has it. Each test puts back what it changed, and
- * leaves both inboxes empty and nothing sent back.
+ * leaves nothing new on either In and nothing sent back.
  */
 
 test.describe.configure({ mode: "serial" });
@@ -50,9 +60,9 @@ async function fromAshToBob(): Promise<number> {
   return (await sentToBob()).filter((task) => task.from === ashId).length;
 }
 
-/** Opens the task from the inbox, chooses the folder and runs it. */
+/** Opens the task from In, chooses the folder and runs it. */
 async function run(page: Page, title: string) {
-  await rail(page).getByRole("link", { name: "Inbox" }).click();
+  await go(page, "In");
   await card(page, title).click();
   const box = page.getByRole("dialog", { name: title });
   await chooseFolder(page, box);
@@ -83,14 +93,14 @@ test("Tally: installed from Available, its item under the line with its count; a
   await expect(tile.locator("img")).toHaveAttribute("src", "/extensions/tally/icon.svg");
   await expect(rail(bob).locator(".rail-line + a.extension")).toHaveCount(1);
 
-  // Ash sends Bob a task: Tally's count, in quiet colours, says it; the Inbox's own is its own.
+  // Ash sends Bob a task: Tally's count, in quiet colours, says it; In's own is its own.
   const title = "Count the extension's tasks";
   await compose(ash, { to: "Bob", title, done: "They are counted." });
   const count = tile.locator(".count.quiet");
   await expect(count).toHaveText(String((await sentToBob()).length));
   await expect(count).toHaveAttribute("aria-label", `${(await sentToBob()).length} in Tally`);
   await run(bob, title);
-  await expect(card(ash, title).locator(".state")).toHaveAttribute("aria-label", "Done");
+  await expect(tileOf(cardOf(region(ash, "Done"), title))).toHaveAttribute("aria-label", "Done");
 
   await tile.click();
   await expect(bob).toHaveURL(/#\/extension\/tally$/);
@@ -120,7 +130,7 @@ test("Tally: installed from Available, its item under the line with its count; a
 
 test("a new name and a new face: the other desk shows them without reloading", async () => {
   // Ash's compose box shows Bob's name and face.
-  await rail(ash).getByRole("link", { name: "Sent" }).click();
+  await go(ash, "Out");
   await ash.getByRole("button", { name: "Send a task", exact: true }).click();
   const box = ash.getByRole("dialog", { name: "Send a task" });
   const before = await box.getByRole("radio", { name: "Bob" }).locator("svg").innerHTML();
@@ -167,14 +177,14 @@ test("the permission chosen in Settings is on the chip of a task box opened afte
 
   const title = "Check the chip";
   await compose(bob, { to: "Ash", title, done: "The chip says ask." });
-  await rail(ash).getByRole("link", { name: "Inbox" }).click();
+  await go(ash, "In");
   await card(ash, title).click();
   const box = ash.getByRole("dialog", { name: title });
   await expect(box.getByRole("button", { name: "Permission: ask" })).toBeVisible();
   await chooseFolder(ash, box);
   await box.getByRole("button", { name: "Run" }).click();
   await expect(box).toBeHidden();
-  await expect(ash.getByRole("region", { name: "Requests" }).locator(".queue-none")).toBeVisible();
+  await expect(region(ash, "New").locator(".queue-none")).toHaveText("Nothing new.");
 
   // Back to edits, for the tests after this one.
   await rail(ash).getByRole("link", { name: "Settings" }).click();

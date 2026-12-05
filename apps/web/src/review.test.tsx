@@ -4,7 +4,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Dashboard } from "./dashboard/Dashboard.tsx";
 import { HandledBox } from "./dashboard/HandledBox.tsx";
 import { Inbox } from "./inbox/Inbox.tsx";
-import { Lanes } from "./parts/Lanes.tsx";
 import { ReceiptBox } from "./parts/Receipt.tsx";
 import { RunScreen } from "./run/Run.tsx";
 import { Sent } from "./sent/Sent.tsx";
@@ -24,9 +23,10 @@ import {
 } from "./testing.ts";
 
 /*
- * Review before done, and an artifact always (unit S22), on the screens: the review box, the
- * "To review" group, the "In review" lane, the run waiting for an artifact, the run asked for
- * changes; and no word "proof" on any screen.
+ * Review before done, and an artifact always (unit S22), on the screens: the review box, In's
+ * "To review" group, "Under review" on the Dashboard's Done (unit S31; "In review" and a lane of its
+ * own before), the run waiting for an artifact, the run asked for changes; and no word "proof" on
+ * any screen.
  */
 
 const at = (minute: number) => new Date(Date.UTC(2026, 11, 4, 9, minute)).toISOString();
@@ -83,7 +83,9 @@ describe("the review box (unit S22)", () => {
       "/api/files/file-9",
       "https://preview.example.test/7",
     ]);
-    expect(within(box).getByText("notes.md")).toBeTruthy();
+    // A file's chip says its name (unit S31).
+    const file = box.querySelector('.artifacts a[href="/api/files/file-9"]') as HTMLElement;
+    expect(file.textContent).toBe("notes.md");
     // Sign off and Send back; nothing else to do.
     expect(
       [...box.querySelectorAll(".acts button")].map((b) => b.getAttribute("aria-label")),
@@ -137,7 +139,7 @@ describe("the review box (unit S22)", () => {
 describe("To review, for the sender (unit S22)", () => {
   beforeEach(() => resetDesk(bob));
 
-  it("is the inbox's Review group, before Sent back (unit S26): the tile, the summary, what came back, who did it, when it came", () => {
+  it("is In's To review group, after Sent back to you (unit S31): the Review tile, the title, what came back, who did it, when it came; no summary", () => {
     fakeDesk({});
     const back = task({
       id: "t-back",
@@ -149,27 +151,31 @@ describe("To review, for the sender (unit S22)", () => {
     });
     useDesk.setState({ sent: [forReview(), back] });
     render(<Inbox />);
-    const requests = screen.getByRole("region", { name: "Requests" });
-    const groups = [...requests.querySelectorAll(".queue-group")].map((group) =>
+    const fresh = screen.getByRole("region", { name: "New" });
+    const groups = [...fresh.querySelectorAll(".queue-group")].map((group) =>
       group.getAttribute("aria-label"),
     );
-    expect(groups).toEqual(["Review", "Sent back"]);
-    const group = screen.getByRole("region", { name: "Review" });
+    expect(groups).toEqual(["Sent back to you", "To review"]);
+    const group = screen.getByRole("region", { name: "To review" });
     const row = within(group).getByRole("button", { name: /Add the health endpoint/ });
     expect(row.querySelector(".state")?.getAttribute("aria-label")).toBe("Review");
-    expect(row.querySelector(".sub .two")?.textContent).toBe(
-      "GET /health answers 200 with the version.",
-    );
+    // The title, and under it what came back: no line of text (unit S31).
+    expect([...(row.querySelector(".lines")?.children ?? [])].map((c) => c.className)).toEqual([
+      "title",
+      "artifacts-row",
+    ]);
+    expect(row.textContent).not.toContain("GET /health answers 200 with the version.");
+    // A file handed back says its name (unit S31).
     expect(
       [...(row.querySelector(".artifacts-row")?.children ?? [])].map((c) => c.textContent),
-    ).toEqual(["Handed back:", "Pull request · open", "File", "Link"]);
+    ).toEqual(["Handed back:", "Pull request · open", "notes.md", "Link"]);
     expect(row.querySelector(".who .name")?.textContent).toBe("Ash");
     expect(row.querySelector("time.ago")?.getAttribute("datetime")).toBe(at(9));
     fireEvent.click(row);
     expect(screen.getByRole("button", { name: "Sign off" })).toBeTruthy();
   });
 
-  it("is on neither Sent nor the Dashboard: it needs me, so it is in the inbox alone (unit S26)", () => {
+  it("is on neither Out nor the Dashboard: it needs me, so it is on In alone (unit S26)", () => {
     fakeDesk({});
     useDesk.setState({ sent: [forReview()] });
     const { unmount } = render(<Sent />);
@@ -180,7 +186,7 @@ describe("To review, for the sender (unit S22)", () => {
   });
 });
 
-describe("In review, for the receiver (unit S22)", () => {
+describe("Under review, for the receiver (unit S22; the words since S31)", () => {
   beforeEach(() => resetDesk(ash));
 
   const mine = (status: Task["status"], more: Partial<Run> = {}) => {
@@ -199,55 +205,65 @@ describe("In review, for the receiver (unit S22)", () => {
     return done;
   };
 
-  it("is a lane between Running and Done: the review tile, the summary, the badge, no time", () => {
+  it("is in Done with the chip Under review and the sender's face (unit S31): no lane of its own, no summary, no time", () => {
     fakeDesk({});
     mine("in-review");
     render(<Dashboard />);
     const lanes = screen.getAllByRole("region").filter((r) => r.classList.contains("lane"));
     expect(lanes.map((lane) => lane.getAttribute("aria-label"))).toEqual([
       "Running",
-      "In review",
+      "Needs action",
       "Done",
     ]);
-    const lane = screen.getByRole("region", { name: "In review" });
-    const card = within(lane).getByRole("button", { name: /Add the health endpoint/ });
-    // Someone else has to act: the hourglass (unit S26).
-    expect(card.querySelector(".state")?.getAttribute("aria-label")).toBe("Awaiting");
-    expect(card.querySelector(".state")?.className).toBe("state awaiting");
-    expect(card.querySelector(".two")?.textContent).toBe(
-      "GET /health answers 200 with the version.",
-    );
-    const badge = within(card).getByRole("img", { name: "In review" });
-    expect(badge.className).toBe("badge in-review");
-    // No time: neither a clock nor the time worked.
-    expect(card.textContent).not.toContain("1 min");
-    expect(card.querySelector(".clock")).toBeNull();
-    fireEvent.click(card);
+    const lane = screen.getByRole("region", { name: "Done" });
+    const card = within(lane)
+      .getByRole("button", { name: "Add the health endpoint" })
+      .closest(".card") as HTMLElement;
+    expect(card.querySelector(".state")?.getAttribute("aria-label")).toBe("Done");
+    expect(card.querySelector(".state")?.className).toBe("state done");
+    const chip = within(card).getByRole("img", { name: "Under review by Bob" });
+    expect(chip.className).toBe("chip");
+    expect(chip.textContent).toBe("Under review");
+    expect(chip.querySelector(".face")).not.toBeNull();
+    // No summary, no badge, no time: neither a clock nor the time worked.
+    expect(card.textContent).toBe("Add the health endpointUnder review");
+    expect(card.querySelector(".badge, .clock, .two")).toBeNull();
+    fireEvent.click(within(card).getByRole("button", { name: "Add the health endpoint" }));
     expect(window.location.hash).toBe("#/run/r-review");
   });
 
-  it("signed off, it is Done with the Done badge; returned, the run is in the inbox under Stopped", () => {
+  it("signed off, it is Done with no chip; returned, the run needs action: 'Wants changes'", () => {
     fakeDesk({});
     mine("done");
     const { unmount } = render(<Dashboard />);
     const done = screen.getByRole("region", { name: "Done" });
-    expect(done.querySelector(".badge")?.getAttribute("aria-label")).toBe("Done");
-    expect(within(screen.getByRole("region", { name: "In review" })).getByText("No tasks"));
+    const card = within(done)
+      .getByRole("button", { name: "Add the health endpoint" })
+      .closest(".card") as HTMLElement;
+    expect(card.querySelector(".chips")).toBeNull();
+    expect(screen.queryByText("Under review")).toBeNull();
+    expect(document.querySelector(".badge")).toBeNull();
     unmount();
 
-    mine("running", { state: "needs-input", question: "Bob wants changes: Add a header." });
+    mine("running", {
+      state: "needs-input",
+      question: "Bob wants changes: Add a header.",
+      endedAt: at(12),
+    });
     const returned = forReview({ status: "running", needs: "input" });
     returned.events.push({ at: at(12), by: bob.id, kind: "returned", text: "Add a header." });
     useDesk.setState({ tasks: { "t-review": returned } });
-    const { unmount: away } = render(<Dashboard />);
-    expect(document.querySelectorAll(".card")).toHaveLength(0);
-    away();
-    render(<Inbox />);
-    const stopped = screen.getByRole("region", { name: "Stopped" });
-    expect(within(stopped).getByText("Bob wants changes: Add a header.")).toBeTruthy();
+    render(<Dashboard />);
+    const action = screen.getByRole("region", { name: "Needs action" });
+    const back = within(action)
+      .getByRole("button", { name: "Add the health endpoint" })
+      .closest(".card") as HTMLElement;
+    expect(back.querySelector(".state")?.getAttribute("aria-label")).toBe("Stopped");
+    expect(back.querySelector(".chips")?.textContent).toBe("Wants changes");
+    expect(within(screen.getByRole("region", { name: "Done" })).getByText("No tasks")).toBeTruthy();
   });
 
-  it("the run's head says In review by the sender; its receipt has the In review badge", async () => {
+  it("the run's head says Under review by the sender; its receipt has the Under review badge", async () => {
     fakeDesk({
       "GET /api/runs/r-review/log?after=0": [],
       "GET /api/tasks/t-review/receipt": receipt({ task: { ...receipt().task, id: "t-review" } }),
@@ -255,19 +271,20 @@ describe("In review, for the receiver (unit S22)", () => {
     mine("in-review");
     render(<RunScreen id="r-review" />);
     const head = document.querySelector(".run-meta .sender") as HTMLElement;
-    expect(head.textContent).toBe("In review byBob");
-    expect(head.getAttribute("title")).toBe("In review by Bob");
-    // The bar's tile is the awaiting tile, as on its card.
-    expect(document.querySelector(".bar > .state")?.getAttribute("aria-label")).toBe("Awaiting");
+    expect(head.textContent).toBe("Under review byBob");
+    expect(head.getAttribute("title")).toBe("Under review by Bob");
+    // The bar's tile is the Done tile, as on its card (unit S31).
+    expect(document.querySelector(".bar > .state")?.getAttribute("aria-label")).toBe("Done");
     fireEvent.click(screen.getByRole("button", { name: "Receipt" }));
     const box = await screen.findByRole("dialog", { name: "Receipt" });
-    expect(await within(box).findByRole("img", { name: "In review" })).toBeTruthy();
+    expect(await within(box).findByRole("img", { name: "Under review" })).toBeTruthy();
+    expect(within(box).queryByRole("img", { name: "In review" })).toBeNull();
     expect(within(box).queryByRole("img", { name: "Done" })).toBeNull();
     // Nothing else is done to work in review: no note is written on it while it waits.
     expect(within(box).queryByLabelText("A line for Bob")).toBeNull();
   });
 
-  it("done by hand, its small box says In review by the sender", () => {
+  it("done by hand, its small box says Under review by the sender", () => {
     useDesk.setState({ tasks: { "t-review": forReview() } });
     render(
       <HandledBox
@@ -277,6 +294,7 @@ describe("In review, for the receiver (unit S22)", () => {
           from: bob.id,
           what: "by-hand",
           to: null,
+          via: [],
           reason: null,
           summary: "Done in the gateway.",
           artifact: { kind: "link", value: "https://git.example.test/pull/1", ok: true },
@@ -285,8 +303,8 @@ describe("In review, for the receiver (unit S22)", () => {
         onClose={() => {}}
       />,
     );
-    expect(document.querySelector(".whom")?.textContent).toBe("In review byBob");
-    expect(screen.getByRole("img", { name: "In review" })).toBeTruthy();
+    expect(document.querySelector(".whom")?.textContent).toBe("Under review byBob");
+    expect(screen.getByRole("img", { name: "Under review" })).toBeTruthy();
   });
 
   it("returned by hand: the task box says what the sender wants changed, above the Definition of Done", () => {
@@ -304,47 +322,6 @@ describe("In review, for the receiver (unit S22)", () => {
     expect(wants.textContent).toBe("Bob wants changes: Link the issue too.");
     const caption = screen.getByText("The Definition of Done");
     expect(wants.compareDocumentPosition(caption) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  });
-
-  it("a card returned twice or more says so: 'returned ×2'", () => {
-    render(
-      <Lanes
-        view="large"
-        lanes={[
-          {
-            name: "Done",
-            items: [
-              {
-                id: "x",
-                title: "It",
-                tile: null,
-                line: "",
-                person: null,
-                cost: null,
-                time: null,
-                over: true,
-                returned: 2,
-                open: () => {},
-              },
-              {
-                id: "y",
-                title: "Once",
-                tile: null,
-                line: "",
-                person: null,
-                cost: null,
-                time: null,
-                over: true,
-                returned: 1,
-                open: () => {},
-              },
-            ],
-          },
-        ]}
-      />,
-    );
-    expect(screen.getByText("returned ×2")).toBeTruthy();
-    expect(screen.queryByText("returned ×1")).toBeNull();
   });
 });
 

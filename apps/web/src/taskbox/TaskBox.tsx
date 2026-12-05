@@ -1302,8 +1302,9 @@ function Review({ task, onClose }: { task: Task; onClose: () => void }) {
                 // biome-ignore lint/suspicious/noArrayIndexKey: two files handed back are two rows.
                 <li key={`${proof.kind}-${i}`}>
                   <ProofLink proof={proof} />
-                  {/* A line of text's chip says it already (an email's "sent to", unit S26). */}
-                  {proof.ask !== "text" && (
+                  {/* A line of text's chip says it already (an email's "sent to", unit S26), and a
+                      file's chip its name (unit S31). */}
+                  {proof.ask !== "text" && !(proof.ask === "file" && proof.name) && (
                     <span className="dim" title={proof.name ?? proof.value}>
                       {proof.name ?? proof.value}
                     </span>

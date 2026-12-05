@@ -21,7 +21,9 @@ describe("the copies of design/", () => {
     const icons = readdirSync(folder).filter((name) => name.endsWith(".svg"));
     // Unit S26: the Inbox is the spot coming in (spot-in), Sent the spot going out (spot-out).
     // Unit S30: "Send a task" at the head of the menu is a new spot, with a plus (spot-new).
+    // Unit S31: Artifacts, at the menu's foot, two sheets one over the other (artifacts).
     expect(icons.sort()).toEqual([
+      "artifacts.svg",
       "dashboard.svg",
       "mark.svg",
       "settings.svg",

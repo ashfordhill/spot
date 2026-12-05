@@ -184,10 +184,10 @@ export class Store {
       .run(file.id, file.name, file.size, file.mime, byId, createdAt);
   }
 
-  /** The file and who uploaded it, or null. */
-  file(id: string): { file: FileRef; byId: string } | null {
+  /** The file, who uploaded it and when (unit S31), or null. */
+  file(id: string): { file: FileRef; byId: string; at: string } | null {
     const row = this.db.prepare("SELECT * FROM files WHERE id = ?").get(id);
-    return row ? { file: toFile(row), byId: String(row.by_id) } : null;
+    return row ? { file: toFile(row), byId: String(row.by_id), at: String(row.created_at) } : null;
   }
 
   readFile(id: string): Buffer {

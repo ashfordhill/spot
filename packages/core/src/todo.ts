@@ -1,73 +1,90 @@
 import type { Run, RunState, Task } from "./schemas.ts";
 
 /*
- * What needs me (unit S21; in two columns since S26): one rule, the todo set. The inbox is the
- * whole set and nothing else holds it (unit S26: a task is on one screen at a time); the desk counts
- * it for the Inbox's count in the menu. Its groups, in this order, in two columns:
- *   Requests
- *     New           tasks that wait with me: status waiting, to me (from others or from myself).
- *     Review        tasks I sent that wait for me to sign them off (unit S22: status in-review).
- *     Sent back     tasks I sent that were sent back to me (status rejected).
- *   Stopped or failed
- *     Stopped       my runs that wait for me or were stopped: needs-input (a question, or work its
- *                   sender returned for changes), needs-permission, needs-proof (an artifact),
- *                   stopped. The latest run of a task only, and only while the task is with me.
- *     Failed        my runs that failed, the same way.
+ * What needs me (unit S21; on two screens since S31): one rule, the todo set. The desk counts it
+ * for the menu, and the screens draw it:
+ *   In, "New" (what waits for me), in groups, in this order:
+ *     Sent to you        tasks that wait with me, sent straight to me (from others or from myself).
+ *     Forwarded to you   tasks that wait with me that reached me by a pass (`via` is not empty).
+ *     Sent back to you   tasks I sent that their receiver sent back (status rejected).
+ *     To review          tasks I sent that wait for me to sign them off (unit S22: in-review).
+ *   The Dashboard, "Needs action" (unit S31): my runs that stopped (a question, a permission, an
+ *     artifact, stopped by me, returned for changes by their sender), that failed, or that wait
+ *     for my own look at the files my agent made (needs-look). The latest run of a task only, and
+ *     only while the task is still with me.
  * Anything else is in no group. Within a group, the one that has needed me longest comes first.
+ * What I passed on and what I sent back are In's records (the desk's `Handled`): nothing waits for
+ * me in them, and they are not here.
  */
 
-export type TodoGroup = "new" | "review" | "sent-back" | "stopped" | "failed";
+/** In's "New", its groups (unit S31). */
+export type TodoGroup = "direct" | "forwarded" | "sent-back" | "review";
 
-/** The inbox's two columns (unit S26). */
-export type TodoColumn = "requests" | "stopped";
-
-/** The groups in their order, with the names the screens give them and the column each is in. */
-export const TODO_GROUPS: readonly { group: TodoGroup; name: string; column: TodoColumn }[] = [
-  { group: "new", name: "New", column: "requests" },
-  { group: "review", name: "Review", column: "requests" },
-  { group: "sent-back", name: "Sent back", column: "requests" },
-  { group: "stopped", name: "Stopped", column: "stopped" },
-  { group: "failed", name: "Failed", column: "stopped" },
+/** The groups in their order, with the names the screens give them. */
+export const TODO_GROUPS: readonly { group: TodoGroup; name: string }[] = [
+  { group: "direct", name: "Sent to you" },
+  { group: "forwarded", name: "Forwarded to you" },
+  { group: "sent-back", name: "Sent back to you" },
+  { group: "review", name: "To review" },
 ];
 
-/** The two columns in their order: the name at the head, and the one dim line when it is empty. */
-export const TODO_COLUMNS: readonly { column: TodoColumn; name: string; none: string }[] = [
-  {
-    column: "requests",
-    name: "Requests",
-    none: "Nothing new, nothing to review, nothing sent back.",
-  },
-  { column: "stopped", name: "Stopped or failed", none: "None of your runs is stopped or failed." },
-];
+/** "New" with nothing in it says so in one dim line. */
+export const NOTHING_NEW = "Nothing new.";
 
-/** A thing that needs me, and since when. */
+/** A thing in In's "New", and since when it needs me. */
 export type TodoItem =
-  /** Waiting with me; `since` is when it reached me. */
-  | { group: "new"; task: Task; since: string }
-  /**
-   * A run of mine that waits for me, was stopped, or failed; `since` is when the run came to its
-   * state; `task` is null while the task is not known.
-   */
-  | { group: "stopped" | "failed"; run: Run; task: Task | null; since: string }
+  /** Waiting with me, sent straight to me; `since` is when it reached me. */
+  | { group: "direct"; task: Task; since: string }
+  /** Waiting with me, passed to me by someone it was sent to (unit S13); since it reached me. */
+  | { group: "forwarded"; task: Task; since: string }
   /** `by` did the work, which came to me for review at `since` (unit S22). */
   | { group: "review"; task: Task; by: string; since: string }
   /** `by` sent it back to me, at `since`. */
   | { group: "sent-back"; task: Task; by: string; since: string };
 
-/** An item of the right column: a run of mine. */
-export type RunItem = Extract<TodoItem, { group: "stopped" | "failed" }>;
+/**
+ * Why a run of mine needs action (unit S31), each the words of a chip: "Has a question", "Needs a
+ * permission", "Needs an artifact", "Stopped by you", "Wants changes" (its sender returned it),
+ * "Failed", and "look": my agent is done and made files, for me to look at.
+ */
+export type ActionWhy =
+  | "question"
+  | "permission"
+  | "artifact"
+  | "stopped"
+  | "changes"
+  | "failed"
+  | "look";
 
-export type Todo = {
-  new: Extract<TodoItem, { group: "new" }>[];
-  review: Extract<TodoItem, { group: "review" }>[];
-  "sent-back": Extract<TodoItem, { group: "sent-back" }>[];
-  stopped: RunItem[];
-  failed: RunItem[];
+/** The chip under a "Needs action" card's title, by why (none for a look: its files are its chips). */
+export const ACTION_WORDS: Record<Exclude<ActionWhy, "look">, string> = {
+  question: "Has a question",
+  permission: "Needs a permission",
+  artifact: "Needs an artifact",
+  stopped: "Stopped by you",
+  changes: "Wants changes",
+  failed: "Failed",
 };
 
 /**
- * The run states that wait for me (unit S26: all of them "Stopped", one icon): a question (or a
- * return for changes), a permission, an artifact, or stopped by me. A failed run is "Failed".
+ * A run of mine in "Needs action": why, and since when (when the run came to its state); `task`
+ * is null while the task is not known.
+ */
+export type ActionItem = { run: Run; task: Task | null; since: string; why: ActionWhy };
+
+export type Todo = {
+  direct: Extract<TodoItem, { group: "direct" }>[];
+  forwarded: Extract<TodoItem, { group: "forwarded" }>[];
+  "sent-back": Extract<TodoItem, { group: "sent-back" }>[];
+  review: Extract<TodoItem, { group: "review" }>[];
+  /** The Dashboard's "Needs action", oldest first. */
+  action: ActionItem[];
+};
+
+/**
+ * The run states that wait for me (unit S26; in "Needs action" since S31): a question (or a return
+ * for changes), a permission, an artifact, stopped by me, and my own look at what my agent made.
+ * A failed run is there too.
  */
 export const STOPPED: readonly RunState[] = [
   "needs-input",
@@ -75,6 +92,9 @@ export const STOPPED: readonly RunState[] = [
   "needs-proof",
   "stopped",
 ];
+
+/** The states of a run of mine that need action: those above, my look, and failed. */
+export const NEEDS_ACTION: readonly RunState[] = [...STOPPED, "needs-look", "failed"];
 
 /** The task statuses a run of mine can leave it in while it is still with me. */
 const WITH_ME: readonly Task["status"][] = ["running", "failed", "stopped"];
@@ -123,6 +143,28 @@ export function stillWithMe(
   return task.to === me && WITH_ME.includes(task.status);
 }
 
+/** Did the task's sender just return the work for changes (its last move, unit S22)? */
+export const returnedNow = (task: Pick<Task, "events"> | null): boolean =>
+  task?.events.at(-1)?.kind === "returned";
+
+/** Why a run of mine needs action, by its state (and, for a question, whether it was returned). */
+export function actionWhy(run: Pick<Run, "state">, task: Pick<Task, "events"> | null): ActionWhy {
+  switch (run.state) {
+    case "needs-input":
+      return returnedNow(task) ? "changes" : "question";
+    case "needs-permission":
+      return "permission";
+    case "needs-proof":
+      return "artifact";
+    case "needs-look":
+      return "look";
+    case "failed":
+      return "failed";
+    default:
+      return "stopped";
+  }
+}
+
 type TodoInput = {
   me: string;
   /** Every task I sent or received that is known. */
@@ -145,22 +187,21 @@ export function todo({ me, tasks, runs, handled = [], complete = false }: TodoIn
   const gone = new Set(handled);
   const all = [...byId.values()];
 
-  const waiting = all
-    .filter((task) => task.to === me && task.status === "waiting")
-    .map((task) => ({
-      group: "new" as const,
-      task,
-      since: receivedAt(task, me),
-    }));
+  const waiting = all.filter((task) => task.to === me && task.status === "waiting");
+  const direct = waiting
+    .filter((task) => task.via.length === 0)
+    .map((task) => ({ group: "direct" as const, task, since: receivedAt(task, me) }));
+  const forwarded = waiting
+    .filter((task) => task.via.length > 0)
+    .map((task) => ({ group: "forwarded" as const, task, since: receivedAt(task, me) }));
 
-  const mine = latestRuns(runs).filter((run) =>
-    stillWithMe(run, byId.get(run.taskId), me, gone, complete),
-  );
-  const runItem =
-    (group: RunItem["group"]) =>
-    (run: Run): RunItem => ({ group, run, task: byId.get(run.taskId) ?? null, since: run.since });
-  const stopped = mine.filter((run) => STOPPED.includes(run.state)).map(runItem("stopped"));
-  const failed = mine.filter((run) => run.state === "failed").map(runItem("failed"));
+  const action = latestRuns(runs)
+    .filter((run) => NEEDS_ACTION.includes(run.state))
+    .filter((run) => stillWithMe(run, byId.get(run.taskId), me, gone, complete))
+    .map((run): ActionItem => {
+      const task = byId.get(run.taskId) ?? null;
+      return { run, task, since: run.since, why: actionWhy(run, task) };
+    });
 
   const review = all
     // A task of my own is never in review (unit S22).
@@ -186,11 +227,11 @@ export function todo({ me, tasks, runs, handled = [], complete = false }: TodoIn
     });
 
   return {
-    new: oldestFirst(waiting),
-    review: oldestFirst(review),
+    direct: oldestFirst(direct),
+    forwarded: oldestFirst(forwarded),
     "sent-back": oldestFirst(back),
-    stopped: oldestFirst(stopped),
-    failed: oldestFirst(failed),
+    review: oldestFirst(review),
+    action: oldestFirst(action),
   };
 }
 
@@ -202,30 +243,25 @@ export function cameForReview(task: Task): string {
   return task.events.findLast((event) => event.kind === "done")?.at ?? task.updatedAt;
 }
 
-/** How many things need me: the size of the set (the Inbox's count in the menu, unit S26). */
-export const todoCount = (set: Todo): number =>
+/** How much waits for me in In's "New" (the count beside "In" in the menu, unit S31). */
+export const newCount = (set: Todo): number =>
   TODO_GROUPS.reduce((count, { group }) => count + set[group].length, 0);
 
-/** The set's items, group after group, in order. */
+/** How many runs of mine need action (the count beside "Dashboard" in the menu, unit S31). */
+export const actionCount = (set: Todo): number => set.action.length;
+
+/** In's "New", group after group, in order. */
 export const todoItems = (set: Todo): TodoItem[] =>
   TODO_GROUPS.flatMap(({ group }): TodoItem[] => set[group]);
 
-/** A column of the inbox as the screen shows it: its groups that hold anything, and its count. */
-export type ShownColumn<T = TodoItem> = {
-  column: TodoColumn;
-  name: string;
-  none: string;
-  count: number;
-  groups: { group: TodoGroup; name: string; items: T[] }[];
-};
+/** A group of "New" as the screen shows it: its name, its items. */
+export type ShownGroup = { group: TodoGroup; name: string; items: TodoItem[] };
 
-/** The inbox's two columns (unit S26): a group with nothing in it is left out. */
-export function todoColumns(set: Todo): ShownColumn[] {
-  return TODO_COLUMNS.map(({ column, name, none }) => {
-    const groups = TODO_GROUPS.filter((g) => g.column === column)
-      .map(({ group, name }) => ({ group, name, items: set[group] as TodoItem[] }))
-      .filter((group) => group.items.length > 0);
-    const count = groups.reduce((sum, group) => sum + group.items.length, 0);
-    return { column, name, none, count, groups };
-  });
+/** In's "New" as the screen shows it (unit S31): a group with nothing in it is left out. */
+export function newGroups(set: Todo): ShownGroup[] {
+  return TODO_GROUPS.map(({ group, name }) => ({
+    group,
+    name,
+    items: set[group] as TodoItem[],
+  })).filter((group) => group.items.length > 0);
 }

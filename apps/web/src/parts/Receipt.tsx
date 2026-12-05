@@ -611,7 +611,7 @@ export function ReceiptBox({ taskId, reader, onClose }: ReceiptBoxProps) {
         : { side: "sender", from: reader.from, note: receipt.note }
       : null;
   // Done alone has a badge (unit S21): a stopped or failed run's receipt says how it ended. Done
-  // work that waits for its sender's sign-off is "In review" (unit S22).
+  // work that waits for its sender's sign-off is "Under review" (unit S22; the words since S31).
   const inReview = useDesk((desk) => desk.tasks[taskId]?.status === "in-review");
   const badge: BadgeKind | null =
     receipt?.status === "done" ? (inReview ? "in-review" : "done") : null;

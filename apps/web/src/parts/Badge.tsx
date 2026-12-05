@@ -4,15 +4,16 @@ import { SpotBack, SpotForward } from "../icons/index.tsx";
 import { Face } from "./Face.tsx";
 
 /*
- * The outcome badge (unit S16): one part wherever it shows: the "Done" lanes of the Dashboard and
- * Sent (Large cards, List rows) and the receipt. A pill at 14px; in the dark theme flat, the
+ * The outcome badge (unit S16): since unit S31 only in the receipt and in the small box of a task
+ * I passed on, sent back or did by hand (the cards say what they need by their tile and chips). A pill at 14px; in the dark theme flat, the
  * state's pastel with ink words in the body font, in the light the redesign's pill in the title
  * font; never turned.
  *   Done          a run or task that was actually done                 mint
  *   Sent back     a task I sent back: the spot-back icon, the words    pink
  *   Forwarded to  a task I passed on: the spot-forward icon, the words, then the person's small
  *                 face and name                                         sky
- *   In review     work I did that waits for its sender's sign-off (unit S22)    sky
+ *   Under review  work I did that waits for its sender's sign-off (unit S22; "In review" before
+ *                 unit S31)                                            sky
  * Since unit S21 there is no "Not done" (a run waiting for an artifact is in "Todo"; its tile and
  * its words say it) and no "Stopped" (a stopped run is in "Todo"; its tile says it). A failed card
  * has none either. When it comes while the screen is open, it lands once (in the dark it grows
@@ -26,7 +27,7 @@ const words: Record<BadgeKind, string> = {
   done: "Done",
   "sent-back": "Sent back",
   forwarded: "Forwarded to",
-  "in-review": "In review",
+  "in-review": "Under review",
 };
 
 type BadgeProps = {
