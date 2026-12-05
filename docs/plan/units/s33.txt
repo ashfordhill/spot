@@ -1,4 +1,5 @@
-UNIT S33: what is sent is called a Spot, in every word a person reads
+UNIT S33: what is sent is called a Spot, in every word a person reads; and the kinds of
+artifact in the box for a new Spot, in lines
 
 The owner, on the evening of 2026-12-04, when the menu's head became the orange dot and the word
 "Spot" (their words):
@@ -8,6 +9,12 @@ The owner, on the evening of 2026-12-04, when the menu's head became the orange 
 and, asked whether "task" becomes "Spot" in every word of the app or only in the menu's head:
 
   "Spot should be used, never Task."
+
+and, of the box for a new Spot:
+
+  "In the Requested artifact for Create a Spot, the core ones should be on their own line and
+  additinal types beneath that. Since GitHub is a plugin/extension (or will be) then just show
+  that on its own lines"
 
 Units S30, S31 and S32 came before you: read their handoff entries. S31 named the screens "In"
 and "Out"; S32 made the menu's head the dot with its sparkle and the word "Spot". Everything
@@ -64,7 +71,30 @@ unfinished work. Do not change, stage or commit either.
 - Write in docs/follow-ups.md, as a question for the owner: whether the API and the code should
   be renamed too, and what that would break.
 
---- 4. Tests and records ---
+--- 4. "Requested artifact", in lines ---
+
+This is the chooser labelled "Requested artifact" (`ArtifactPicker` in
+apps/web/src/parts/Proofs.tsx): in the box for a new Spot, and wherever else a Definition of
+Done is written. Today every kind this desk has is a chip in one run.
+
+- Its first line holds Spot's own kinds alone: File, Link and Email, in the desk's order.
+- Under it, one line for each installed extension that brings kinds (GitHub brings two), in the
+  order the menu lists the extensions. A line starts with the extension's icon and its name, in
+  the label's dim type, and then its kinds as chips.
+- A kind the Spot asks for already that this desk does not have keeps its place on a last line
+  of its own, dim, as now, until it is turned off.
+- A desk with no extension's kinds shows the one line, as now.
+- In a narrow window a line wraps inside itself; a new extension still starts a new line.
+- Nothing else changes: how a chip turns on and off, how it looks, the order in which the kinds
+  are kept, and every place where kinds are only shown (rows, cards, the card "The Definition
+  of Done"): those stay one run of chips.
+
+--- 5. Tests and records ---
+
+- Unit tests of the chooser: Spot's own kinds on the first line; one line for each extension
+  with its name; no extension, one line; a kind this desk does not have, on its own last line;
+  turning a chip on and off keeps the stored order as before.
+- design/mockup.html: the box for a new Spot with GitHub's line under Spot's own; both themes.
 
 - A test that fails when the word comes back: it reads the sources of the web app and of the
   repository's extensions, and docs/guide.md and docs/rules.md, and finds "task" or "tasks" as a
@@ -78,7 +108,8 @@ unfinished work. Do not change, stage or commit either.
 - Every existing unit test and mouse test that looked for the old words is mended to the new.
 - Look at every screen by mouse in both themes at the three sizes, reading every sentence.
   Record under today's date heading in .docs/VISUAL_IMPROVEMENTS.md (files
-  .docs/visual/<today>-s33-<name>.png, 1440x900, dark unless said): In; the box for a new Spot;
-  a run's screen; Out with the bin open; Out in the light theme.
+  .docs/visual/<today>-s33-<name>.png, 1440x900, dark unless said): In; the box for a new Spot
+  with the GitHub extension installed, its line under Spot's own; a run's screen; Out with the
+  bin open; Out in the light theme.
 - docs/follow-ups.md for what you left. Your entry at the end of docs/handoff.md. All checks in
   AGENTS.md pass.
