@@ -44,17 +44,20 @@ Spots first.
 **The demo's people and what to try first** (unit S23). A small shop with three repositories
 (`shop-web`, `billing`, `feed-service`): Ash (you, the first desk; backend: billing and
 feed-service), Bob (the second desk; frontend: shop-web), Priya (data and payments) and Mo
-(operations), who have no desk. Ash's In (unit S31): something in each group of New (three sent
-to Ash, one forwarded, one sent back, one to review) and two of each in Forwarded and Sent back;
+(operations), who have no desk; and (unit S34) Cleo (support), Femi (testing), Jun (design) and
+Rosa (the shop's words), who have no desk either and are only sent things. Ash's In (unit S31):
+something in each group of New (three sent to Ash, one forwarded, one sent back, one to review)
+and two of each in Forwarded and Sent back;
 Ash's Dashboard: one running, six that need action (two kinds of stop, a question, a permission, a
-failed run and one waiting for Ash's look), six done (one under review); Ash's Out: four waiting,
-two forwarded (one of them twice), one done. Try first: open "checkout-p95.csv" on "Find out why
+failed run and one waiting for Ash's look), six done (one under review); Ash's Out: nine waiting,
+from seven people (more faces than a narrow window shows, so that row moves), two forwarded (one
+of them twice), three done, from three people. Try first: open "checkout-p95.csv" on "Find out why
 checkout p95 doubled on Tuesday" (Dashboard, Needs action), then Accept it or Ask for changes;
 answer "Rename the billing feature flags to the new scheme"; allow or refuse what "Backfill the
 currency column on orders" wants to run; sign off "Show the delivery estimate on the cart page"
 (In, To review); open the receipt of "Write the release notes for 3.1" (Dashboard, Done: the full
-trail); look at the files on Artifacts; in Bob's window, sign off "Add a health endpoint to
-feed-service". The files the examples speak of have names that say what they are
+trail); look at the files on Artifacts; press a face in Out's Waiting to see only that person's
+Spots; in Bob's window, sign off "Add a health endpoint to feed-service". The files the examples speak of have names that say what they are
 (`runbook-api-keys.md`, `checkout-p95.csv`, `load-test-report.pdf`, `build.log`,
 `cart-estimate.png`), and the scripted agent writes each as its name says. Both desks fill every
 place a Spot can be; [the rules](rules.md) say why each is where it is.
@@ -178,7 +181,13 @@ motion); **Done**, the big dot with a check; **Forwarded**, the hook going on. A
   three faces, you, a small arrow, the first receiver, the spot-forward mark, the one who has it
   now; the whole way in words when the pointer rests on them) and **Done**. Work that came for your
   review and a Spot sent back to you are in In, not here; so is a Spot you passed on. On the bar,
-  after the title, the bin (below); the view switch is at the right.
+  after the title, the bin (below); the view switch is at the right. Under each lane's head, when
+  more than one person has a card in it, a row of faces (unit S34): "All", then a face for each of
+  them, most cards first (the pointer on a face says who and how many, "Bob: 3 Spots"). Press a
+  face to see only that person's cards in that lane (the count says "2 of 7"); press it again, or
+  "All", to see everyone. Each lane keeps its own choice while the app is open, on other screens
+  too; a reload starts at "All". When the faces do not fit, turn the mouse wheel over the row to
+  move them (the page stays still until they reach the end); a faded end has more faces.
 - **Artifacts** (unit S31), at the menu's foot above Settings: every file handed back as an
   artifact in a Spot you can read, as its sender or as one who worked on it, newest first. A row:
   the name with a small mark for its type ("MD", "CSV", "PDF"), its size, the Spot's title, who

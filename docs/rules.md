@@ -1,7 +1,7 @@
 # The rules
 
-What happens to a Spot, written from the code as it is after unit S31, for the owner to read and
-correct. A Spot is what one person sends another: on every screen and in every word a person
+What happens to a Spot, written from the code as it is after unit S31 (S34 adds Out's rows of
+faces), for the owner to read and correct. A Spot is what one person sends another: on every screen and in every word a person
 reads it is "a Spot" (S33); the code, the routes and what is stored keep `task`.
 "The receiver" is the person a Spot was sent to; "the sender" is the person who sent it. A Spot
 for myself has me as both.
@@ -28,7 +28,8 @@ One place for each Spot (S26, S31): a Spot is on one screen at a time, in one gr
   else). A lane's head: its name, and its count at the right end, 0 too.
 - **Out**: what I asked of others, three lanes: **Waiting** (not started, or started and not
   finished, whatever its run does), **Forwarded** (its receiver passed it on, not finished) and
-  **Done**. On its bar, after the title, the bin: what I sent and withdrew (S30).
+  **Done**. On its bar, after the title, the bin: what I sent and withdrew (S30). Each lane can
+  show one teammate's Spots alone, by the row of faces under its head (S34, below).
 
 The menu, top to bottom: **Send a Spot**, **In**, **Dashboard**, **Out**; at its foot, together,
 **Artifacts** and **Settings**. Send a Spot is first on every screen (S30), the menu's head: there
@@ -98,6 +99,33 @@ the Forwarded mark (the spot going on: the dot is the Spot), the one who has it 
 stands for me. Passed on more than once, the faces are the sender, the first receiver and the one
 who has it now; the whole way in words is the title and label of the three together ("You sent it
 to Bob. Bob passed it to Mo. Mo passed it to Priya.").
+
+**Out's rows of faces (S34).** Each lane of Out can be filtered by teammate, each lane by
+itself:
+- Between the lane's head and its cards, a row: the word "All", then one face for each person
+  who has a card in the lane, most cards first, then by name. Faces alone: no names and no counts
+  in the row; a face's title and label say both ("Bob: 3 Spots"; "Mo: 1 Spot"), and "All"'s title
+  says how many the lane holds ("Everyone: 7 Spots").
+- Whose face stands for a card: in "Waiting" and "Done" the one the Spot was sent to, in
+  "Forwarded" the one who has it now; in each lane the face the card shows at its right (a Spot
+  passed on and then done is the one who did it, as its Done card shows).
+- Pressing a face shows only that person's cards in that lane, and marks the face with the
+  accent's ring; the other faces turn grey until the pointer is on them. Pressing "All", or the
+  chosen face again, brings everyone back. One person at a time. "All" is chosen at the start, and
+  is marked the same way.
+- With a face chosen, the lane's count says how many are shown of how many ("2 of 7").
+- A lane whose cards are all one person's, or that has none, has no row. When the chosen person's
+  last card leaves the lane (done, sent back, withdrawn, passed on to someone else), or the lane's
+  row goes, the lane is back at "All", whichever screen is open at the time.
+- A choice holds while the app stays open, on every screen and back on Out; it is kept nowhere,
+  so a reload starts at "All".
+- When the faces do not fit the lane's width, they move sideways beside "All", which stays where it
+  is: the mouse wheel over the row moves them, and while they can still move that way the page does
+  not scroll; a wheel or a pad that scrolls sideways moves them too. No scrollbar is drawn; an end
+  where faces are hidden fades. By keyboard each face is a button, and the one in focus comes into
+  view.
+- In every view (Large, Thumbnails, List). Not on the Dashboard, not on In, not in the bin. No
+  search, no choosing two people.
 
 **Tiles.** Every row and card starts with its state's tile, one icon for each state, named by its
 title (S32): the orange dot is the Spot, and what is drawn around it, or what it has become, says

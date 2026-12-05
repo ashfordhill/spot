@@ -938,3 +938,47 @@ extensions made outside the repository too, but nothing can check those.
 The lines under Spot's own follow the order of the menu, which is the order the extensions were
 installed. Nothing lets a person reorder them; if the owner wants GitHub always first, or the
 lines sorted by name, it is one line in `pickLines` (`apps/web/src/parts/Proofs.tsx`).
+
+## 125. The other faces turn grey, not see-through (unit S34)
+
+On the options board the faces not chosen are see-through (`.fbtn.dim`, opacity .45). The app lets
+nothing but the shade be see-through (`theme.test.ts`), so while a face is chosen the others are
+drawn grey (`filter: grayscale(0.9)`) until the pointer is on them. If the owner prefers them faded
+into the lane, it is one rule in `app.css` and a change to that test.
+
+## 126. Whose face stands for a Spot passed on and then done (unit S34)
+
+The brief: in "Waiting" and "Done" the face is the one the Spot was sent to. A Spot I sent to Bob
+that Bob passed to Mo, and Mo did, is in Done with Mo's face on its card (`to`). The row counts
+it as Mo's, the face the card shows, so pressing a face never shows a card with another face on
+it (`outFaceOf` in `places.ts`). If the owner means the first person it was sent to, it is that
+one function (`via[0] ?? to`), and then the card's face should change with it.
+
+## 127. When a lane's row goes, its choice goes too (unit S34)
+
+A lane whose cards are all one person's has no row. When a choice leaves its lane that way (Mo
+was chosen, and Bob's last card left, so all that is left is Mo's), the lane goes back to "All"
+as it does when the chosen person's last card leaves; when someone else's card comes back, the
+row shows "All" chosen, not Mo. Nobody chose this; it keeps a choice from holding where no row
+shows it.
+
+## 128. A face for someone the desk does not know (unit S34)
+
+The row draws a face for each person in the desk's list of people. A card whose person is not in
+that list (it cannot happen on one hub today) has no face on its card and none in the row; it
+shows under "All" only.
+
+## 129. The e2e hub keeps the people the row's test adds (unit S34)
+
+`apps/web/e2e/teammates.spec.ts` joins six people to the test hub, so that Ash's "Waiting" has
+more faces than a window 420 wide shows, and nobody can leave a hub. Specs that count the people
+on the hub (the faces to pass a Spot to, in `pass.spec.ts`) must run before it; they do, as the
+specs run in the order of their names. It puts its six Spots in the bin when it ends.
+
+## 130. More people in the demo (unit S34)
+
+The demo now has eight people: the four of unit S23 and Cleo, Femi, Jun and Rosa, who only ever
+receive a Spot from Ash (so Out's rows show, one of them too long for a narrow window). They are
+in every face picker (Send a Spot, pass it on) and will be in Prompt metrics (S35) with little to
+show. If the owner wants a smaller cast, fewer of them will do as long as Ash's "Waiting" keeps six
+people or more (the row then still moves at 420 wide).

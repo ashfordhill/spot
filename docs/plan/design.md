@@ -990,7 +990,9 @@ Pressing the shade or Escape closes the dialog. One component serves five uses:
   that answer into the prompt slot.
 
 **Lanes and views (Dashboard and Out).** Lanes have a pale slate fill, rounded corners and a
-light border. A lane's head: its name, and its count at the right end (0 too; S31). Empty lanes
+light border. A lane's head: its name, and its count at the right end (0 too; S31; on Out, with a
+face chosen, "2 of 7", S34). Out's lanes may have a row of faces between the head and the cards
+(S34, below); the Dashboard's have none. Empty lanes
 say "No Spots" (S33; the Dashboard's Needs action, "Nothing needs action."). There is no "Todo" lane
 (S26): what needs me is in In's New and the Dashboard's Needs action. The three icon buttons in
 the view switch (`parts/ViewSwitch.tsx`) highlight the selected view in pale indigo. Each board
@@ -1216,6 +1218,39 @@ three lanes, always shown (`sentLanes`):
   Forwarded tile, the title and the way in faces (me, the first receiver, the one who has it now),
   their words as the `title` and `aria-label`. No chip, no clock, no word of where it stands.
 - "Done", newest first by when each ended: the Done tile, the title, the face.
+
+**Out's rows of faces** (S34, the owner's way A, "faces alone"; the options board of
+`design/mock-2026-12-04/Options.tpl.html`, its `.strip`; the mock's screens 24, 64 and 65;
+`laneFaces`, `laneChoice`, `laneShown`, `laneCount`, `faceWords`, `keepChoices` in `places.ts`;
+`sent/Whose.tsx`). Each lane is filtered by teammate by itself, in every view:
+
+- Between the lane's head and its cards, a row: "All" (a pill, 34px high, `--paper`, the dim line,
+  the dim words; its `title` "Everyone: <n> Spots"), then one face for each person who has a card
+  in the lane, most cards first, then by name. Faces alone, 32px (`Face mini`), each a button with
+  2px round it and a 2px ring; no names and no counts in the row: a face's `title` and
+  `aria-label` say both ("Bob: 3 Spots", "Mo: 1 Spot"). The row is a group named "<lane> by
+  teammate".
+- Whose face stands for a card (`outFaceOf`): in Waiting and Done the one the task was sent to, in
+  Forwarded the one who has it now; both are `to`, the face the card shows.
+- Pressing a face shows only that person's cards in that lane (in the lane's order) and marks it:
+  the ring in `--accent`, `aria-pressed`; the other faces are grey (`filter: grayscale`) until the
+  pointer is on them. Pressing "All", or the chosen face again, brings everyone back. One person at
+  a time. "All" is chosen at the start and marked the same way: the `--accent` line, 2px, on
+  `--accent-soft` with light words.
+- With a face chosen, the lane's count says "<shown> of <all>".
+- A lane whose cards are all one person's, or that has none, has no row. When the chosen person's
+  last card leaves the lane, or the row goes, the lane is back at "All" (the store lets the choice
+  go whenever Out's tasks change, whichever screen is open).
+- The choice is the store's (`outChosen`, by the lane's name; `chooseOut`): it holds while the app
+  is open, on every screen; it is kept nowhere, so a reload starts at "All".
+- When the faces do not fit, they move sideways beside "All", which stays at the row's start: the
+  mouse wheel over the row ("All" too) moves them, and while they can still move that way the page
+  does not scroll (the row hears the wheel itself, not passively, and stops it; a turn the page has
+  already begun to scroll with, which a browser will not let be stopped, is left to the page, so the
+  two never move at once); a wheel or a pad that scrolls sideways moves them too. No scrollbar; an
+  end where faces are hidden fades over 28px (a mask). By keyboard each face is a button; the one
+  in focus is brought into view, 28px clear of the fade.
+- Not on the Dashboard, not on In, not in the bin; no search; no choosing two people.
 
 Work that came for my review and a task sent back to me need me: they are in In (To review, Sent
 back to you), not here. A task I passed on is never on Out (it was sent to me: In's Forwarded); a
@@ -1464,7 +1499,10 @@ Extensions run with the person's own rights, like an editor's extension: there i
   else) and fills them with examples (`tools/examples.mjs`, rewritten in S23): one small shop with
   three repositories (`shop-web`, `billing`, `feed-service`, small projects in `.spot-dev/work/`,
   saved as both desks' folders) and four people, Ash (backend), Bob (frontend), Priya (data and
-  payments) and Mo (operations); Priya and Mo join the hub directly. The tasks are the small things
+  payments) and Mo (operations); Priya and Mo join the hub directly. S34 adds four teammates who
+  join it directly too and are only sent things, Cleo (support), Femi (testing), Jun (design) and
+  Rosa (the shop's words), so that Ash's Out has seven people's Spots in Waiting (its row moves in a
+  window 420 wide) and three people's in Done (Priya's and Mo's done by hand at the hub). The tasks are the small things
   a team asks for in chat: every prompt names its folder, every Definition of Done can be checked,
   and the texts the brief gives (a question, a refusal, an error, a summary, a file's name, a link)
   are said word for word, given to the scripted agent as marks with words in the run's model
@@ -2298,3 +2336,40 @@ What was done (sections 2, 5, 7, 8 and 9 say the whole of it):
   a kind asked for that this desk does not have. Nothing else about the chips changed.
 - Asked back to the owner (`docs/follow-ups.md`): whether the code and the API should be renamed
   too, and what that would break.
+
+### Each lane of Out filtered by teammate: a row of faces, 2026-12-05 (unit S34)
+
+The owner, on the evening of 2026-12-04 (their words; the screen was then called Sent and had a
+lane "Running"):
+
+> "'Running' should have a like slider (scrollable) picker where mouse scrolls moves the
+> selections horizontally. And this would be for selecting a teammate to filter by (by their
+> icons) and an 'all' option as well, to go back to the default. This should be a filter
+> do-able by each of the 3 sections (Waiting, Running, Done)."
+
+They were shown three ways to do it in a mock and chose the first:
+
+> "For the filter you can do the Faces alone (a)."
+
+What was done (section 8 and `docs/rules.md` say the whole of it):
+
+- A row under the head of each of Out's lanes (Waiting, Forwarded, Done; S31's names): "All", then
+  a face for each person with a card in the lane, most cards first, then by name.
+- Faces alone, 32px: no names and no counts in the row; a face's title and label say both ("Bob: 3
+  Spots").
+- Whose face: in Waiting and Done the one it was sent to, in Forwarded the one who has it now (the
+  face each card shows).
+- A face pressed: only that person's cards, the face in the accent's ring, the others grey; again,
+  or "All", everyone. One at a time; "All" chosen at the start, marked the same way.
+- The lane's count with a face chosen: "2 of 7".
+- Each lane by itself; no row for a lane of one person or none; back to "All" when the person's
+  last card leaves.
+- The choice held in the app's memory across screens, gone after a reload.
+- The wheel over the row moves the faces sideways and keeps the page still while they can move; a
+  pad's sideways scroll too; no scrollbar, a faded end where faces are hidden; "All" stays put; by
+  keyboard the face in focus comes into view.
+- In all three views; not on the Dashboard, on In or in the bin.
+- The demo: four more teammates, so Ash's Waiting holds seven people's Spots and Done three
+  people's.
+- The mock: screen 24 with its rows, 64 with Waiting filtered, 65 at 420 wide with the row moved;
+  both themes.
