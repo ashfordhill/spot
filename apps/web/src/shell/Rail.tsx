@@ -1,8 +1,9 @@
-import type { ExtensionInfo, Signals } from "@spot/core";
+import type { ExtensionInfo, Person, Signals } from "@spot/core";
 import { IconPuzzle } from "@tabler/icons-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { CREATE, CREATE_SPOT } from "../create/Create.tsx";
 import { icons } from "../icons/index.tsx";
+import { Face } from "../parts/Face.tsx";
 import { I } from "../parts/Icon.tsx";
 import { useLessMotion } from "../parts/motion.ts";
 
@@ -36,6 +37,12 @@ import { useLessMotion } from "../parts/motion.ts";
  *
  * An extension's item may have a count of its own (`spot.badge`, unit S27), drawn as In's is but
  * in quiet colours and never beating; it never changes In's count or its dot.
+ *
+ * Settings has my face at its right end, where another item has its count (unit S40, the owner: so
+ * that it is clear at all times who "You" are): 24px, drawn by `avatarSvg` as everywhere, the
+ * robot if that is my kind; it follows my face as it changes in Settings. No word is added to the
+ * item or its title. Before the desk has joined there is none. Where the menu shows icons alone,
+ * the item keeps its icon and my face, 16px, sits on its corner as a count does.
  *
  * One set of line icons (design/icons) in both themes.
  */
@@ -77,6 +84,8 @@ type TileProps = {
   quietCount?: boolean;
   /** What the count says, as its title and label; "<n> in <label>" else. */
   said?: (count: number) => string;
+  /** My face at its right end, where a count stands (Settings, unit S40). */
+  face?: Person["avatar"] | null;
   className?: string;
 };
 
@@ -89,6 +98,7 @@ function Tile({
   count = 0,
   quietCount = false,
   said: saying,
+  face = null,
   className,
 }: TileProps) {
   const beat = useBeat(count);
@@ -116,6 +126,11 @@ function Tile({
           {count}
         </span>
       )}
+      {face && (
+        <span className="tile-face" aria-hidden="true">
+          <Face avatar={face} />
+        </span>
+      )}
     </a>
   );
 }
@@ -135,6 +150,8 @@ type RailProps = {
   extensions?: ExtensionInfo[];
   /** The extension whose screen is open. */
   extension?: string | null;
+  /** My face, on Settings (unit S40); none before the desk has joined. */
+  me?: Person["avatar"] | null;
 };
 
 export function Rail({
@@ -144,6 +161,7 @@ export function Rail({
   running = false,
   extensions = [],
   extension = null,
+  me = null,
 }: RailProps) {
   const {
     dashboard: Dashboard,
@@ -215,6 +233,7 @@ export function Rail({
         label="Settings"
         icon={<Cog />}
         on={screen === "settings"}
+        face={me}
         className="quiet"
       />
     </nav>

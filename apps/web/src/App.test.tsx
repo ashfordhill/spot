@@ -1,9 +1,17 @@
+import { avatarSvg } from "@spot/core";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { App, parseRoute } from "./App.tsx";
 import { EMPTY_DRAFT, useDesk } from "./store.ts";
 import { FakeEventSource } from "./test-setup.ts";
 import { ash, bob, deskState, extensionInfo, fakeDesk, run, SPOT_KINDS, task } from "./testing.ts";
+
+/** A face as the page holds it: avatarSvg's drawing, read back from an <svg>. */
+const drawn = (avatar: Parameters<typeof avatarSvg>[0]) => {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.innerHTML = avatarSvg(avatar);
+  return svg.innerHTML;
+};
 
 describe("the routes", () => {
   it("reads the hash routes of the design", () => {
@@ -356,6 +364,38 @@ describe("the app", () => {
       window.dispatchEvent(new HashChangeEvent("hashchange"));
     });
     expect(screen.queryByRole("region", { name: "Create a Spot" })).toBeNull();
+  });
+
+  it("has my face on the menu's Settings once joined, and changes it at once with the dice (unit S40)", async () => {
+    const rolled = { ...ash.avatar, seed: "rolled" };
+    fakeDesk({
+      "GET /api/state": deskState(ash),
+      "GET /api/tasks?box=inbox": [],
+      "GET /api/tasks?box=sent": [],
+      "GET /api/runs": [],
+      "PATCH /api/me": () => ({ ...ash, avatar: rolled }),
+    });
+    render(<App />);
+    act(() => FakeEventSource.last?.onopen?.());
+    await waitFor(() => expect(window.location.hash).toBe("#/inbox"));
+    const faceOnSettings = () =>
+      screen.getByRole("link", { name: "Settings" }).querySelector(".tile-face svg")?.innerHTML;
+    expect(faceOnSettings()).toBe(drawn(ash.avatar));
+    act(() => {
+      window.location.hash = "#/settings";
+      window.dispatchEvent(new HashChangeEvent("hashchange"));
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "New face" }));
+    await waitFor(() => expect(faceOnSettings()).toBe(drawn(rolled)));
+    expect(drawn(rolled)).not.toBe(drawn(ash.avatar));
+  });
+
+  it("has no face on the menu's Settings before joining (unit S40)", async () => {
+    fakeDesk({ "GET /api/state": deskState(null) });
+    render(<App />);
+    act(() => FakeEventSource.last?.onopen?.());
+    await waitFor(() => expect(window.location.hash).toBe("#/settings"));
+    expect(screen.getByRole("link", { name: "Settings" }).querySelector(".tile-face")).toBeNull();
   });
 
   it("moves the menu's Dashboard icon while a run of mine is running, as the lane fills and empties, with no reload (unit S32)", async () => {

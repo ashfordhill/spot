@@ -1,3 +1,4 @@
+import { avatarSvg } from "@spot/core";
 import { act, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import artifactsIcon from "../icons/artifacts.svg?raw";
@@ -8,7 +9,7 @@ import spotInIcon from "../icons/spot-in.svg?raw";
 import spotNewIcon from "../icons/spot-new.svg?raw";
 import spotOutIcon from "../icons/spot-out.svg?raw";
 import { LESS_MOTION } from "../parts/motion.ts";
-import { extensionInfo } from "../testing.ts";
+import { ash, extensionInfo } from "../testing.ts";
 import { setTheme, THEME_KEY } from "../theme/theme.ts";
 import { BEAT_MS, inWords, Rail, tiled } from "./Rail.tsx";
 
@@ -21,6 +22,13 @@ function askLessMotion(less: boolean) {
     removeEventListener: () => {},
   })) as unknown as typeof window.matchMedia;
 }
+
+/** A face as the page holds it: avatarSvg's drawing, read back from an <svg>. */
+const drawn = (avatar: Parameters<typeof avatarSvg>[0]) => {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.innerHTML = avatarSvg(avatar);
+  return svg.innerHTML;
+};
 
 /** In's count (New and Review, unit S39) and the Dashboard's ("Needs action"), as the desk tells them (unit S31). */
 const signals = (inbox: number, dashboard = 0) => ({ inbox, dashboard });
@@ -445,6 +453,40 @@ describe("the rail", () => {
     expect(create.getAttribute("href")).toBeNull();
     expect(create.getAttribute("aria-disabled")).toBe("true");
     expect(create.className).toBe("tile create off");
+  });
+
+  it("has my face on Settings at its right end, where a count stands: no word added to the item or its title; none before joining (unit S40)", () => {
+    const { rerender } = render(<Rail screen="inbox" signals={signals(0)} me={ash.avatar} />);
+    const settings = link("Settings");
+    const face = settings.lastElementChild as HTMLElement;
+    expect(face.className).toBe("tile-face");
+    expect(face.getAttribute("aria-hidden")).toBe("true");
+    // Drawn by avatarSvg, as everywhere.
+    expect(face.querySelector(".face")?.getAttribute("style")).toContain(ash.avatar.colour);
+    expect(face.querySelector(".face svg")?.innerHTML).toBe(drawn(ash.avatar));
+    expect(settings.textContent).toBe("Settings");
+    expect(settings.getAttribute("title")).toBe("Settings");
+    expect(settings.getAttribute("aria-label")).toBe("Settings");
+    // The item's own parts as they were: its icon and its word, then my face; its mark when open.
+    expect([...settings.children].map((child) => child.tagName.toLowerCase())).toEqual([
+      "svg",
+      "span",
+      "span",
+    ]);
+    expect(settings.children[1]?.className).toBe("tile-label");
+    rerender(<Rail screen="settings" signals={signals(0)} me={ash.avatar} />);
+    expect(link("Settings").className).toBe("tile quiet on");
+    expect(link("Settings").getAttribute("aria-current")).toBe("page");
+    // No other item has a face.
+    expect(document.querySelectorAll(".tile-face")).toHaveLength(1);
+    // The robot, when that is my kind.
+    const robot = { ...ash.avatar, kind: "robot" as const };
+    rerender(<Rail screen="settings" signals={signals(0)} me={robot} />);
+    expect(link("Settings").querySelector(".face svg")?.innerHTML).toBe(drawn(robot));
+    // Before joining: none.
+    rerender(<Rail screen="settings" signals={signals(0)} joined={false} me={null} />);
+    expect(link("Settings").querySelector(".tile-face")).toBeNull();
+    expect(document.querySelector(".tile-face, .rail .face")).toBeNull();
   });
 
   describe("the Dashboard's icon (unit S32)", () => {

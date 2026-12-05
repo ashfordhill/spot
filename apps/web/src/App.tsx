@@ -75,6 +75,7 @@ export function App() {
         running={joined && running}
         extensions={joined ? tiled(extensions) : []}
         extension={route?.screen === "extension" ? route.id : null}
+        me={state.me?.avatar ?? null}
       />
       <main className={mainClass[screen ?? ""] ?? "main"}>
         {screen === "create" && joined && <Create />}

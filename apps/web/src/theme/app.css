@@ -134,6 +134,18 @@ svg.i {
   background: color-mix(in srgb, var(--rail-muted) 35%, var(--rail));
   color: var(--rail-text);
 }
+/* My face on Settings (unit S40), where another item has its count: 24px, so it is clear at all
+   times who "You" are. */
+.tile .tile-face {
+  flex: none;
+  margin-left: auto;
+  display: grid;
+}
+.tile .tile-face .face {
+  width: 24px;
+  height: 24px;
+  border-width: 1px;
+}
 
 /* Create (unit S39, the owner's M2; the menu's head "Send a Spot", a banner, from S30 to S38): an
    item of the size and type of the others, the orange dot with its sparkle as its icon and the word
@@ -261,6 +273,16 @@ svg.i {
     padding: 0 5px;
     font-size: 11px;
     line-height: 18px;
+  }
+  /* My face on Settings' corner, 16px, as a count sits (unit S40). */
+  .tile .tile-face {
+    position: absolute;
+    top: 3px;
+    right: 3px;
+  }
+  .tile .tile-face .face {
+    width: 16px;
+    height: 16px;
   }
 }
 
