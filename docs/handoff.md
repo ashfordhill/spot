@@ -3582,3 +3582,76 @@ scrolling by wheel and bar. Nothing read from or written to the real GitHub.
 `<SPOT_HOME>/extension-data/github/` and press Refresh. S38 and S39 (the owner's new look: the
 content's type, the heads, Create as a page, Artifacts as a file listing, a Review column) are
 next and were not touched here.
+
+## 2026-12-05 · S38: the look the owner chose: Figtree, heads as bands, rows without tiles, sections, kinds in colour, "Needs:", short times, a robot ninja
+
+**What changed.**
+- Type (the owner's F4, S0, T1): `--font-body` is Figtree in both themes, 14px
+  (`@fontsource-variable/figtree` 5.3.0, pinned, in apps/web and apps/desk, which serves it to
+  extension pages; `@fontsource/ibm-plex-sans` and `design/fonts/ibm-plex-sans-*` are gone, the
+  dependency swap is the owner's own choice). The title type is for the menu, a screen's large title
+  and a column's or lane's head only; a box's title is Figtree 600, a row's and a card's 400, a
+  name beside a face 12px at 500; no letter spacing on content but the sections' small caps.
+- Heads (H3): `parts/Band.tsx` draws every column's and lane's head on In, the Dashboard and Out:
+  the state's colour (`--state-*`, a pair a theme in tokens.css) at 15% over `--well`, 56px or
+  more, the icon 23px, the name 16px 600, the count in a pill at 24%, the note at the right, no dot.
+  GitHub's "Comments" and "Review requests" heads are plain, in the title type, a neutral pill.
+- Rows and cards (R0): no state tile on any row or card (Thumbnails' squares and a run's bar keep
+  theirs). The Dashboard's look says "Review" in a chip before its files; Out's started Spot says
+  "In progress". In's row is two lines: the title and the person; the chips and the time, which
+  goes under the chips where both do not fit. The way's first arrow is `spot-to`, the spot at its
+  left (`design/icons/spot-to.svg`).
+- Sections (K1): In's groups fold (their heads on `--section-head`, the rows on `--panel`), kept in
+  `localStorage` `spot.in.folded`.
+- Kinds (C3): `ArtifactKind.hue` (0 to 360, optional; `ArtifactKindInfo.hue` null without); a kind's
+  icon is drawn in `--on-kind` on a 12px square of `oklch(0.80 0.12 hue)` (dark) or
+  `oklch(0.50 0.13 hue)` (light); File 262, Link 195, Email 75, GitHub's open 150 and merged 310;
+  no hue, a dim square; a kind the desk lacks, the puzzle piece and no square. Chips are neutral,
+  18px (the picker's 26px, the chosen one with the accent line). The file chip is File's.
+- Words: "Needs:" for "Requested artifact:" (`apps/web/src/needs.test.ts` keeps it out of what a
+  person reads), 16px under the Definition of Done's text; times "12/05 16:10", with the year
+  "12/05/2026 16:10" (`when` in `parts/ago.ts`; GitHub's own copy in `extensions/github/view/clock.js`).
+- No count beside "In"; the bins 28px with a 15px icon and their count at the corner, 20px from the
+  title; GitHub's head buttons 28px.
+- Faces (N2): `Avatar.kind` ("person" or "robot", none a person); `avatarSvg` draws a robot ninja
+  for "robot" (`robotParts`; the person is unchanged, stroke for stroke) and `spot.face` in
+  `/spot-client.js` the same; Settings' You has two icon chips under the face, "A person" and "A
+  robot ninja"; the dice keeps the kind; the hub keeps it (join and `PATCH /api/me`, any other
+  kind refused). The demo's Ash is a robot (`tools/demo.mjs`; `--keep` turns an old Ash into one).
+- design/mockup.html: an S38 block of styles, screens 78 (In), 79 (In at 420), 80 (Dashboard), 81
+  (Out), 82 (a Spot's box), 83 (the kinds' colours) and 84 (Settings' You and the robots); the
+  older screens and GitHub's take the words, times and pills. Docs: docs/rules.md (Heads, Times,
+  Faces), docs/guide.md, docs/extensions.md (`hue`, `avatar.kind`, the fonts), docs/plan/design.md
+  (sections 3, 8, 9 and 12), docs/follow-ups.md (45 updated; 162 to 165). Visual record: s38-in,
+  -in-light, -in-420, -dashboard, -dashboard-light, -out, -box, -new-box-kinds, -github,
+  -settings-you, -metrics.
+
+**What I decided.**
+- Every band sits over `--well`, in both themes: over the dark `--panel` a band's dim note fell
+  under 4.5:1. `apps/web/src/theme/contrast.test.ts` checks the bands, the section heads and the
+  kinds' squares against the tokens in both themes.
+- The colour of a kind is made on its square (`.kind-square`), where `--hue` is set; made on the
+  chip it took hue 0 for every kind (the browser resolves `var(--hue)` where `--kind` is declared).
+  The picker's chips override the faces' `.pick` tile they share a class with. Both were found by
+  looking at the demo and are now in `apps/web/e2e/kinds.spec.ts` (the squares painted apart; a
+  chip's square and words in one line), which fails on either mistake.
+- A chip handed back says "missing" or "not checked" in words beside it, not in a colour.
+- In's group heads fold, as the owner's board did; folded is kept per browser.
+- The face's two choices are icon chips under the face, not "beside the dice" (follow-up 164).
+- A box's head and a bin's row never had a tile, so none was added (follow-up 163). The mock's
+  older screens keep their unit's heads and tiles (follow-up 162).
+
+**How it was checked.** `pnpm check`: lint, types and 1591 unit tests pass (bands, rows without
+tiles, the folding sections, "Needs:", the times, kinds' hues and squares, `hue` in the registry,
+the robot ninja and its kind through core, the desk, the hub and `/spot-client.js`, the contrast
+of the tokens). `pnpm test:e2e`: 86 pass, with `kinds.spec.ts` (a new Spot asking for File and a
+merged pull request: both chips on their squares in the picker, on Bob's In and box and on Ash's
+Out) and `face.spec.ts` (the robot chosen and rolled, seen on both desks). `pnpm --filter @spot/web
+build` passes. By mouse on my demo (`pnpm demo --ports 4530,4531,4532 --home /tmp/spot-s38`) in
+both themes at 1440x900, 1100x700 and 420x800: In (folding a section, the rows, the way), the
+Dashboard in its three views, Out and its bin, a run, a Spot's box, the new Spot's box with kinds
+chosen, GitHub, Settings with the robot, Prompt metrics and Artifacts.
+
+**For the next person.** S39 is next: Create in the menu and as a page (M2), the menu's order,
+In's "Review" column and Artifacts in folders by day (A2). `image.png` at the root (a picture of
+another app's menu) and `.docs/readme/` are not this unit's and were left alone, not committed.
