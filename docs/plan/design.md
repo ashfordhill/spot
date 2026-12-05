@@ -19,14 +19,14 @@ written with those words and capitals) and attachments (optional).
 | Word | Meaning |
 | --- | --- |
 | Hub | The shared mailbox a team runs once. It holds people, tasks and files. It runs no agents. |
-| Desk | The app each person runs on their own machine: the screens, their agents, their plugins. |
+| Desk | The app each person runs on their own machine: the screens, their agents, their extensions. |
 | Task | What one person sends another. |
 | The Definition of Done | What it means for the task to be finished: a sentence or two, plus the kinds of artifact it asks for, if any. |
-| Artifact | Something handed back that shows the work: a pull request (open or merged), a file handed back, a link. No task is done without one that holds (S22). The screens, the guide and this design say "artifact"; the code, the stored data and the routes keep the older word, proof (`Proof`, `proofs`, `ProofKind`, `needs-proof`), as they are (S22). |
+| Artifact | Something handed back that shows the work, of a kind the desk has (S27): Spot's own file, link and email, or an extension's (GitHub's pull request, open or merged). No task is done without one that holds (S22). The screens, the guide and this design say "artifact"; the code, the stored data and the routes keep the older word, proof (`Proof`, `proofs`, `ProofKind`, `needs-proof`), as they are (S22). |
 | Review before done | A task's switch (S22): its sender signs the work off before it counts as done; until then the task is in review. |
 | Run | One execution of a task by the receiver's agent in a folder on their machine. |
 | Agent | A coding agent the person already has installed (Claude Code, Codex). Spot drives its command line; it is not an agent itself. |
-| Plugin | A folder a person adds to their desk. It can add a screen with its own rail icon, use everything the screens use, and use the agents. |
+| Extension | A folder a desk installs (S27; "plugin" from S6 to S26): one Spot ships (Tally, GitHub) or a person's own. It can add a page with its own menu item and count, kinds of artifact, agents, routes and events, use everything the screens use, and use the agents (section 9, `docs/extensions.md`). |
 | The spot | The orange dot. Lit, it means "this needs you"; inside the two spot icons (S21) it is the task itself being moved. It is used for nothing else. |
 
 ## 3. Shape
@@ -37,7 +37,7 @@ written with those words and capitals) and attachments (optional).
 │ desk  (127.0.0.1)    │◄────►│ hub              │◄────►│ desk  (127.0.0.1)    │
 │  web screens         │ HTTP │  people, tasks,  │ HTTP │  web screens         │
 │  agents (claude, …)  │ +SSE │  files           │ +SSE │  agents (claude, …)  │
-│  plugins             │      └──────────────────┘      │  plugins             │
+│  extensions          │      └──────────────────┘      │  extensions          │
 └──────────────────────┘                                └──────────────────────┘
 ```
 
@@ -47,9 +47,10 @@ Repository layout (pnpm workspace):
 | --- | --- | --- |
 | `packages/core` | `@spot/core` | Types, zod schemas, the task state machine, the agent report parser, the avatar drawing. No Node-only imports. |
 | `apps/hub` | `@spot/hub` | The hub: Fastify and `node:sqlite`. |
-| `apps/desk` | `@spot/desk` | The desk: Fastify, `node:sqlite`, the hub client, agents, runs, plugins; serves the built web app. |
+| `apps/desk` | `@spot/desk` | The desk: Fastify, `node:sqlite`, the hub client, agents, runs, extensions and the registry of artifact kinds (Spot's own in `src/spot-artifacts/`); serves the built web app. |
 | `apps/web` | `@spot/web` | The screens: React and Vite, plain CSS. |
-| `plugins/tally` | (none) | The example plugin. |
+| `extensions/tally` | (none) | The example extension Spot ships (S27; `plugins/tally` before): a page, a route, a count, an event of its own. |
+| `extensions/github` | (none) | The GitHub extension Spot ships (S27): the two pull request kinds of artifact. |
 
 Versions to pin (the same as the owner's other repositories): pnpm 12.16.1, Node >=24,
 typescript 7.0.2, @biomejs/biome 2.5.15, vitest 5.0.0, @playwright/test 1.63.0, @types/node 24.19.2,
@@ -74,13 +75,20 @@ type Colour = "lilac" | "yellow" | "pink" | "peach" | "aqua" | "mint" | "sky";
 type Avatar = { seed: string; colour: Colour };
 type Person = { id: string; name: string; avatar: Avatar; joinedAt: string };
 
-type ProofKind = "pr-open" | "pr-merged" | "file" | "link" | "email";   // email: S26
-type DefinitionOfDone = { text: string; proofs: ProofKind[] };     // text 0..2000 chars (S19); proofs unique
+type ProofKind = string;            // S27: no fixed list. "name" (Spot's own: "file", "link", "email")
+                                    // or "<extension>:<name>" ("github:pr-open", "github:pr-merged");
+                                    // lowercase letters, digits and dashes
+type ArtifactAsk = "link" | "file" | "text";                       // what is handed back (S27)
+type DefinitionOfDone = { text: string; proofs: ProofKind[];       // text 0..2000 chars (S19); proofs unique
+  labels?: Record<ProofKind, string> };                            // S27: each kind's label, 1..80, as
+                                                                   // the sender's desk had it
 type FileRef = { id: string; name: string; size: number; mime: string };
-type Proof = { kind: ProofKind; value: string; ok: boolean;        // value: a URL, a file id for "file",
-                                                                   // or for "email" who it went to (S26)
+type Proof = { kind: ProofKind; value: string; ok: boolean;        // value: an address, a file's id at the
+                                                                   // hub, or one line of text (S27)
+  ask?: ArtifactAsk; label?: string;                               // S27: its form; its kind's label
+  checked?: boolean;                                               // S27: false: "not checked"
   name?: string;                                                   // a file handed back: its name (S12)
-  subject?: string };                                              // an email's subject, when given (S26)
+  note?: string };                                                 // S27: what its check said, 0..200
 type Usage = { workMs: number; turns: number;                     // whole numbers, none below zero (S12)
   tokensIn: number | null; tokensOut: number | null };             // null: the agent reports none
 type InputKind = "message" | "answer" | "allow" | "refuse" | "by-hand" | "stop";   // unit S17
@@ -123,11 +131,16 @@ Names are 1..24 characters, trimmed, unique on a hub without regard to case. Ids
 
 A task's `result` is set whenever its run ends (unit S12): done, failed or stopped. Its `summary` is
 the agent's for done and "" otherwise (a failed run's reason stays the `failed` event's text); its
-`proofs` are as far as they were checked. Tasks and runs kept before S12 read with
-`usage` `{ workMs: 0, turns: 0, tokensIn: null, tokensOut: null }`, `agent` "" and `note` "" (zod
-defaults), and the hub fills an old result's `startedAt` and `endedAt` from the task's last
-`started` event and its last change. A task kept before S13 reads with `via` []. A result kept
-before S19 reads with `byHand` false. A task kept before S22 reads with `review` false.
+`proofs` are as far as they were checked. Tasks and runs kept before S12 read with `usage`
+`{ workMs: 0, turns: 0, tokensIn: null, tokensOut: null }`, `agent` "" and `note` "" (zod defaults),
+and the hub fills an old result's `startedAt` and `endedAt` from the task's last `started` event and
+its last change. A task kept before S13 reads with `via` []. A result kept before S19 reads with
+`byHand` false. A task kept before S22 reads with `review` false. What was kept before S27 is read
+by one table, `packages/core/src/old-kinds.ts` (the only place in `apps/` and `packages/` outside
+tests that names the old kinds): `pr-open` and `pr-merged` read as `github:pr-open` and
+`github:pr-merged`, with their labels; an artifact with no `ask` as a file (`file`), a line of text
+not checked (`email`) or a link (the rest); an email's `subject` as part of its value,
+"<who> | <subject>".
 
 **A task of my own** (unit S19): `from` = `to`. It is in my inbox, never on Sent (in no lane, and it
 does not light Sent's spot). Its Definition of Done may be empty while it waits, and is needed
@@ -138,22 +151,25 @@ send back (the hub answers 403). Passed on, it is an ordinary task from me, with
 its sender, not someone who passed it on. Nobody else can read it.
 
 **Done by hand** (unit S19): the receiver finishes a waiting task without running it, with an
-artifact that shows what was done: a link (http or https), a file uploaded first, or an email (who it
-went to; S26). The task is
+artifact that shows what was done: a link (http or https), a file uploaded first, or a line of text
+(S27; an email's "<who> | <subject>"), of the kind the receiver's desk finds for it and as its check
+found it (section 6). The task is
 `done`, with `result` `{ summary, proofs: [the artifact, held], costUsd: null, model: null, usage:
 none, agent: "", startedAt = endedAt = now, note: "", inputs: [], inputsCut: false, byHand: true }`,
 `costUsd` null and the event `done` with text "". Its receipt says "Done by hand" in the place of the
 agent, model, time, turns and tokens.
 
 **An artifact always** (unit S22). No task becomes done, or goes to review, without at least one
-artifact that holds: a link (an http or https address: its form alone is checked; it is never
-fetched), a file handed back (at the hub), a pull request (checked as section 7 says; its
-address an http or https one, as a link's, S25), or an email (S26: a statement that it was sent, not
-checked; it holds when it says who it went to). When The Definition of Done names kinds, each of them must hold; when it names none, any one artifact will
-do (`artifactHolds`, `anyArtifact` and `unheldKinds` in `packages/core/src/artifact.ts`). `apply`
-refuses a `finish` as done, and a done by hand, with none that holds; the hub answers 422 "Hand back
-an artifact first: a link, a file, a pull request or an email that shows the work." whoever sends it. Tasks
-already done in an old store stay done.
+artifact that holds, of any kind the desk has (S27: its registry, section 9): Spot's own link (an
+http or https address: its form alone is checked; it is never fetched), file (handed back, at the
+hub) and email (a line of text, a statement that it was sent, not checked), or an extension's
+(GitHub's pull requests, open or merged, section 9). When The Definition of Done names kinds, each
+of them must hold; when it names none, any one artifact will do (`artifactHolds`, `anyArtifact` and
+`unheldKinds` in `packages/core/src/artifact.ts`). `@spot/core` and the hub know no kind (S27): an
+artifact holds when the desk's check said so (`ok`) and its value is in the form its `ask` names.
+`apply` refuses a `finish` as done, and a done by hand, with none that holds; the hub answers 422
+"Hand back an artifact first: something that shows the work." whoever sends it. Tasks already done
+in an old store stay done.
 
 **Review before done** (unit S22). A task sent with `review` true does not become done when its run
 ends with its artifacts holding, or when it is finished by hand: it becomes `in-review`, with its
@@ -177,8 +193,9 @@ own words are not kept (they stay in the receiver's log), but for the question a
 `answer`: what they typed while the run waited for input; `about` is the agent's question, whole.
 `allow`, `refuse`: a permission settled; `text` ""; `about` what was asked for, one line for each
 thing as the run's screen shows it (the tool and its input). `by-hand`: a run accepted by hand
-(S22: "Accept"; "done by hand" before); `text` ""; `about` the link or the file's name the person
-gave, else the kinds asked for that had not held, one a line ("a merged pull request"), or null.
+(S22: "Accept"; "done by hand" before); `text` ""; `about` the link, the file's name or the line of
+text the person gave, else the labels of the kinds asked for that had not held, one a line ("Pull
+request · merged"), or null.
 `stop`: the run stopped by the person; `text` "", `about` null. `text` and `about` keep 20,000
 characters each (longer is cut, with " …" at the end); a run keeps 500 inputs (later ones are
 dropped and the result says `inputsCut: true`). The first prompt is not an input: it is the task's
@@ -193,7 +210,7 @@ shows, as one JSON document, built from the task and its result.
 type GivenPrompt = { at: string; by: string; text: string };
 type Receipt = {
   task: { id: string; title: string; from: string; to: string; via: string[];
-          done: { text: string; proofs: ProofKind[] } };
+          done: { text: string; proofs: ProofKind[]; labels?: Record<ProofKind, string> } };
   status: "done" | "failed" | "stopped";                          // how the run ended (in review: "done")
   startedAt: string; endedAt: string;
   prompts: { sent: GivenPrompt;    // the task's prompt, by the sender, at the last "sent" or "revised"
@@ -226,7 +243,7 @@ they are.
 | start | receiver | waiting, failed, stopped | running | sets `runPrompt`; event `started`; only with a Definition of Done (S19) |
 | progress | receiver | running | running | sets `needs` and `costUsd`; no event |
 | finish | receiver | running | done, failed, stopped; in-review (S22) | sets `result` (every outcome, with the run's usage, agent, times and inputs; `note` ""), the event text (failed: the reason); clears `needs`. Done only with an artifact that holds (S22: 422 otherwise); in-review in place of done when `review` |
-| done-by-hand | receiver | waiting | done; in-review when `review` (S22) | input `{ summary, artifact }` (S19): sets `result` (`byHand` true, the artifact its one entry in `proofs`, no usage, no cost), clears `needs` and `costUsd`; event `done` with text ""; only with a Definition of Done, but for a task of my own |
+| done-by-hand | receiver | waiting | done; in-review when `review` (S22) | input `{ summary, artifact }` (S19; S27: the artifact as the receiver's desk made and checked it, of any kind): sets `result` (`byHand` true, the artifact its one entry in `proofs`, no usage, no cost), clears `needs` and `costUsd`; event `done` with text ""; only with a Definition of Done, but for a task of my own |
 | note | receiver | done, failed, stopped | (the same) | sets `result.note` (0..200, one line; "" takes it away); no event; refused when the task has no result |
 | pass | receiver | waiting | waiting | input `{ to }`: not the receiver, not the sender (the hub: someone on the hub); sets `to`, adds the receiver to `via`, sets `result`, `runPrompt` and `costUsd` to null (S14: an earlier run was the one who passed it's); event `passed` with the new receiver's id as text. The same person may get it again later. Only with a Definition of Done; a task of my own keeps `via` [] (S19) |
 | sign-off | sender | in-review | done | event `signed-off` (S22) |
@@ -262,7 +279,8 @@ hex; the hub stores its SHA-256. Errors are `{ error: string }` with 400 (bad in
 your task, or a move the table forbids; a receipt for anyone but its two people; a send-back of a
 task of my own), 404 (a receipt before any run of the task has ended), 409 (name taken; a note
 before the run has ended; a pass of a task that is not waiting; a start, pass or done by hand while
-the Definition of Done is empty, S19), 422 (a finish as done with no artifact that holds, S22). A
+the Definition of Done is empty, S19), 422 (a finish as done with no artifact that holds, S22; an
+artifact handed back by hand that does not hold, S27). A
 task sent or revised to someone else with an empty Definition of Done is 400 (S19). A sign-off or a
 return by anyone but the sender, or of a task that is not in review, is 403, as any move the table
 forbids (S22). A move refused for the task's state says so in the screens' words (S25;
@@ -275,7 +293,7 @@ it has been sent back.", never "rejected" or "in-review".
 | `GET /me` | | `Person` |
 | `PATCH /me` | `{ name?, avatar? }` | `Person` |
 | `GET /people` | | `Person[]` |
-| `POST /tasks` | `{ to, title, prompt, done, fileIds, review? }` | `Task`; `review` (S22) false when left out, and on a task to myself |
+| `POST /tasks` | `{ to, title, prompt, done, fileIds, review? }` | `Task`; `review` (S22) false when left out, and on a task to myself; `done.labels` (S27) kept as given |
 | `GET /tasks` | | every task I sent or received, newest first |
 | `GET /tasks/:id` | | `Task` |
 | `POST /tasks/:id/revise` | `{ title, prompt, done, fileIds, review? }` | `Task`; `review` left out keeps the task's own (S22) |
@@ -287,7 +305,7 @@ it has been sent back.", never "rejected" or "in-review".
 | `PUT /tasks/:id/note` | `{ note }` | `Task`: the receiver only (403 for the sender, 404 for anyone else), once the task is done, failed or stopped (409 otherwise) |
 | `GET /tasks/:id/receipt` | | `Receipt` (S17): for the sender and the person the task is with (403 for anyone else; 404 for no such task, and while it has no result); `files` are the hub's records of the files handed back |
 | `POST /tasks/:id/pass` | `{ to }` | `Task`: the receiver only (403 for the sender, 404 for anyone else, the one who passed it included), while it waits (409 otherwise); 400 for a `to` that is the receiver, the sender or nobody on the hub |
-| `POST /tasks/:id/done-by-hand` | `{ summary, link?, fileId?, email? }` | `Task` (S19): the receiver only (403 for the sender, 404 for anyone else), while it waits (409 otherwise, and while its Definition of Done is empty but on a task of my own); 400 unless exactly one of `link` (http or https), `fileId` (a file on the hub) and `email` (S26: `{ to, subject? }`, `to` one line of 1..200, `subject` one line of up to 200) is given ("Give one artifact: a link, a file or an email, not more."); `summary` 0..2000. The artifact is the result's one proof, held: a link proof, a file proof with the file's name, or an email proof (`value` who it went to, `subject` when given) |
+| `POST /tasks/:id/done-by-hand` | `{ summary, artifact }` | `Task` (S19): the receiver only (403 for the sender, 404 for anyone else), while it waits (409 otherwise, and while its Definition of Done is empty but on a task of my own); `summary` 0..2000. S27: `artifact` is a `Proof` as the receiver's desk made and checked it, of any kind (the hub knows none); one whose `ask` is "file" must be a file the receiver uploaded (400 otherwise) and gets the hub's name of it; one that does not hold is 422 "What was handed back does not hold: <its note>". It is the result's one proof |
 | `POST /tasks/:id/sign-off` | | `Task` (S22): the sender only, while it is in review (403 otherwise; 404 for anyone else); it is done |
 | `POST /tasks/:id/return` | `{ reason }` | `Task` (S22): the sender only, while it is in review (403 otherwise; 404 for anyone else); `reason` 1..2000 (400 otherwise); running with `needs` "input", or waiting for a task done by hand |
 | `POST /files?name=<name>` | raw bytes, at most 25 MB | `FileRef` |
@@ -303,7 +321,12 @@ Home folder: `SPOT_HOME`, default `~/.spot`. Port `SPOT_PORT`, default 4510. Alw
   `artifact`).
 - `tasks/<taskId>/in/`: the task's attachments, downloaded when a run or an ask starts.
 - `tasks/<taskId>/out/`: files the agent hands back.
-- `plugins/`: plugins dropped here are found at start.
+- `extensions/`: extensions dropped here are found at start (S27; `plugins/` before).
+- `extension-data/<id>/`: each extension's own data (`spot.home`), kept when it is removed.
+
+A desk that starts on a home from before S27 carries it over once
+(`apps/desk/src/extensions/carry.ts`): `plugins/` becomes `extensions/`, `plugin-data/` becomes
+`extension-data/`, and `Settings.plugins` becomes `Settings.extensions`.
 
 The desk keeps the hub's people and tasks in memory: it loads them when it starts and whenever the
 event stream reconnects (retry every 3 s), then follows `GET /events`. A task I passed on is let go
@@ -329,7 +352,7 @@ type Handled = { taskId: string; title: string; from: string;   // from: the sen
   at: string };                                                 // when
 ```
 
-### The desk's API (also the plugin API)
+### The desk's API (also the extension API)
 
 Errors are `{ error: string }`. All bodies are JSON unless noted.
 
@@ -341,14 +364,14 @@ Errors are `{ error: string }`. All bodies are JSON unless noted.
 | `GET /api/tasks?box=inbox` | | tasks sent to me that are `waiting`, oldest first |
 | `GET /api/tasks?box=sent` | | tasks I sent to someone else, except `withdrawn`, newest first (S19: a task of my own is not on Sent) |
 | `GET /api/tasks/:id` | | `Task` |
-| `POST /api/tasks` | `{ to, title, prompt, done, fileIds, review? }` | `Task` (S22: `review`) |
-| `POST /api/tasks/:id/revise` | `{ title, prompt, done, fileIds, review? }` | `Task` (S22: `review` left out keeps it) |
+| `POST /api/tasks` | `{ to, title, prompt, done, fileIds, review? }` | `Task` (S22: `review`); the desk fills `done.labels` (S27): each kind's label from its registry, else the one given |
+| `POST /api/tasks/:id/revise` | `{ title, prompt, done, fileIds, review? }` | `Task` (S22: `review` left out keeps it; S27: `done.labels` as for a send, else the task's own) |
 | `POST /api/tasks/:id/withdraw` | | `Task` |
 | `POST /api/tasks/:id/reject` | `{ reason }` | `Task`; the desk keeps a `Handled` of it (S16) |
 | `PUT /api/tasks/:id/note` | `{ note }` | `Task` (passed on to the hub) |
 | `GET /api/tasks/:id/receipt` | | `Receipt` (S17): passed on to the hub once the hub has been told how this desk's run of the task ended; the receiver's desk answers from its own run when the hub cannot be reached |
 | `POST /api/tasks/:id/pass` | `{ to }` | `Task` (passed on to the hub); the task leaves this desk's memory, since it is no longer mine; the desk keeps a `Handled` of it (S16) |
-| `POST /api/tasks/:id/done-by-hand` | `{ summary, link?, fileId?, email? }` | `Task` (passed on to the hub, S19; S26: `email` `{ to, subject? }`); the desk keeps a `Handled` of it |
+| `POST /api/tasks/:id/done-by-hand` | `{ summary, link?, fileId?, text? }` | `Task` (passed on to the hub, S19); exactly one of `link`, `fileId` (a file I uploaded) and `text` (S27: one line, 1..500; an email's "<who> \| <subject>"; S26's `email` is gone), else 400. The desk makes it an artifact of the first kind it holds for: the kinds the task asks for in that form (`ask`) that have not held yet, in the order asked, then the desk's kinds of that form, in the registry's order; when it holds for none, of the first tried (400 when the desk has no kind of that form). It checks it and gives the hub `{ summary, artifact }`; the desk keeps a `Handled` of it |
 | `POST /api/tasks/:id/sign-off` | | `Task` (passed on to the hub, S22) |
 | `POST /api/tasks/:id/return` | `{ reason }` | `Task` (passed on to the hub, S22) |
 | `GET /api/handled` | | `Handled[]`: the tasks I sent back, passed on or did by hand, newest first (S16, S19); also in the state |
@@ -360,7 +383,7 @@ Errors are `{ error: string }`. All bodies are JSON unless noted.
 | `POST /api/runs/:id/stop` | | `Run` |
 | `POST /api/runs/:id/permit` | `{ allow: boolean }` | `Run` |
 | `POST /api/runs/:id/check` | | `Run` (checks the artifacts again now; 409 unless it waits for one) |
-| `POST /api/runs/:id/done` | `{ link?, fileId?, email? }` (or none) | `Run`: Accept (S22; "done by hand" before), in needs-proof or needs-input (409 otherwise): a link (http or https; never fetched), a file already at the hub and uploaded by me (422 when it is not, S25) or an email (S26: `{ to, subject? }`, held, not checked) given by the person counts with the run's artifacts; 422 "Hand back an artifact first: …" unless at least one then holds; 400 for more than one at once |
+| `POST /api/runs/:id/done` | `{ link?, fileId?, text? }` (or none) | `Run`: Accept (S22; "done by hand" before), in needs-proof or needs-input (409 otherwise): a link (http or https; never fetched), a file already at the hub and uploaded by me (422 when it is not, S25) or a line of text (S27; `email` is gone) given by the person is an artifact of the kind found as for done by hand, in place of any of that kind that had not held, and counts with the run's artifacts; 422 "Hand back an artifact first: …" unless at least one then holds; 400 for more than one at once |
 | `GET /api/tasks/:id/ask` | | `AskLine[]` |
 | `POST /api/tasks/:id/ask` | `{ text, folder }` | 204; the answer arrives as events |
 | `POST /api/files?name=<name>` | raw bytes | `FileRef` (passed on to the hub) |
@@ -370,11 +393,12 @@ Errors are `{ error: string }`. All bodies are JSON unless noted.
 | `GET /api/folders?under=<path>` | | `{ path, parent, folders: string[] }`: the folders inside `under` (default: the home folder), hidden ones left out, for the folder picker |
 | `GET /api/agents` | | `{ id, name, ok, version, reason, models }[]` |
 | `PUT /api/agents/fake/delay` | `{ ms: number \| null }` (0 to 60000) | 204: the scripted agent's time between lines from now on; `null` gives it back its own (S18; the examples' seeding uses it). 404 when the desk has no scripted agent |
-| `GET /api/plugins` | | `PluginInfo[]` |
-| `POST /api/plugins` | `{ path }` | `PluginInfo` |
-| `PATCH /api/plugins/:id` | `{ enabled }` | `PluginInfo` |
-| `DELETE /api/plugins/:id` | | 204 |
-| `GET /api/events` | | server-sent events: `state`, `task`, `run`, `log` (`{ runId, line }`), `ask` (`{ taskId, line }`), `plugins` |
+| `GET /api/extensions` | | `ExtensionInfo[]` (S27): those installed, in the order installed, then those Spot ships that are not |
+| `POST /api/extensions` | `{ id }` or `{ path }` | `ExtensionInfo`: one Spot ships installed (404 when it ships none with that id), or the folder at that absolute path added; loaded at once; 409 when it is there already |
+| `PATCH /api/extensions/:id` | `{ enabled }` | `ExtensionInfo` |
+| `DELETE /api/extensions/:id` | | 204: removed; one Spot ships is available again; its data folder is kept; 403 for one in `<SPOT_HOME>/extensions/` |
+| `GET /api/artifact-kinds` | | `ArtifactKindInfo[]` (S27): the kinds this desk has, in the order registered, Spot's own first |
+| `GET /api/events` | | server-sent events: `state`, `task`, `run`, `log` (`{ runId, line }`), `ask` (`{ taskId, line }`), `extensions` (`ExtensionInfo[]`), `artifact-kinds` (`ArtifactKindInfo[]`, S27) |
 
 ```ts
 type Permission = "ask" | "edits" | "full";
@@ -395,10 +419,20 @@ type LogLine = { seq: number; at: string; kind: "agent" | "tool" | "out" | "me" 
 // out: what the tool just used gave back, drawn under its tool line (S18; only the scripted agent's acted way gives it)
 type AskLine = { seq: number; at: string; who: "me" | "agent"; text: string; open: boolean };  // open: still being written
 type Settings = { agent: string; model: string | null; permission: Permission; folders: string[];
-  plugins: { path: string; enabled: boolean }[] };
-// defaults: agent "claude-code", model null, permission "edits", folders [], plugins []
-type PluginInfo = { id: string; name: string; version: string; path: string; enabled: boolean;
-  icon: string | null; view: string | null; error: string | null };   // icon and view are URLs under /plugins/<id>/
+  extensions: ({ id: string; enabled: boolean }                   // S27: one Spot ships, by its id
+    | { path: string; enabled: boolean })[] };                    // or a folder, by its absolute path
+// defaults: agent "claude-code", model null, permission "edits", folders [], extensions []
+type ExtensionInfo = { id: string; name: string; version: string; description: string;
+  path: string;
+  shipped: boolean; installed: boolean; enabled: boolean;         // S27: Spot ships it; this desk has it
+  icon: string | null; view: string | null;                       // URLs under /extensions/<id>/
+  error: string | null;                                           // why it is not loaded
+  adds: { kinds: number; agents: number; routes: number };        // S27: what it registered while on
+  badge: number };                                                // S27: its item's count, 0 for none
+type ArtifactKindInfo = { id: ProofKind; label: string;           // S27
+  icon: string | null;                                            // an SVG's address, or null
+  ask: ArtifactAsk; hint: string;                                 // what is handed back; the field's words
+  from: string };                                                 // the extension's id, or "spot"
 ```
 
 Signals (S26): `inbox` = the whole todo set, both of the Inbox's columns (section 8): the tasks
@@ -414,8 +448,9 @@ keeps the run's agent session, so `say` carries on where it ended. It does this 
 return (the run remembers the return's time). A desk that was closed when the return came catches
 up when it starts. A task done by hand has no run: it is in my inbox again, waiting.
 
-The desk serves `apps/web/dist` at `/` when that folder exists, `/spot-client.js` (section 9) and
-`/plugins/<id>/…` (a plugin's own files).
+The desk serves `apps/web/dist` at `/` when that folder exists, `/spot-client.js` (section 9),
+`/extensions/<id>/…` (an extension's own files; `/extensions/spot/` the icons of Spot's own kinds)
+and `/extensions/<id>/events` (an extension's own events, for its own page alone; S27).
 
 ## 7. Agents
 
@@ -450,15 +485,21 @@ turn; null when the agent reports none.
 
 Adapters shipped: `claude-code` (Claude Code), `codex` (Codex) and `fake` (the scripted agent,
 shown as "Demo agent" and listed last wherever agents are listed since S21, its id still `fake`;
-registered only when `SPOT_SCRIPTED_AGENT=1` or `SPOT_FAKE_AGENT=1`; the second also reads pull
-requests from `<SPOT_HOME>/fake-pr-state`). Details are in the brief for unit S3; its marks, with
+registered only when `SPOT_SCRIPTED_AGENT=1` or `SPOT_FAKE_AGENT=1`; with the second, the GitHub
+extension reads a pull request's state from `<SPOT_HOME>/extension-data/github/fake-pr-state`, S27).
+They and any agent an extension adds are in one registry (`spot.agents.register`, section 9): the
+rest of the desk knows no agent by name. Details are in the brief for unit S3; its marks, with
 `[hold]` (S10), are in `docs/guide.md`. A mark may also be given as the run's model
 (`"model": "hold"`), leaving the prompt as written (S11); its summary is The Definition of Done's
 text. Several marks give one to each turn, in the order written, then the turns are done (S17:
 `[ask] [fail] [deny]`, or the model `"ask,fail,deny"`). A mark may give its words (S23):
-`[ask: …]`, `[deny: Tool input]`, `[fail: …]`, and for the done turn `[summary: …]`, `[file: …]`
-(the name of the file handed back) and `[link: …]`; as the model they are written as in a prompt
-(`"[ask: …] [file: notes.md]"`). Its model is `demo-1` (S23: "fake" no longer shows on a receipt).
+`[ask: …]`, `[deny: Tool input]`, `[fail: …]`, and for the done turn `[summary: …]` and, for each
+report line, its word in small letters (S27; it knows no kind): `[file: …]` (the name of the file
+handed back), `[link: …]`, `[email: who | subject]`, an extension's own (`[pr: <address>]`). A line
+with no mark gets what it fills in itself: an address is `https://example.com/result` (no pull
+request's), an email goes to the sender about the title. As the model they are written as in a
+prompt (`"[ask: …] [file: notes.md]"`). Its model is `demo-1` (S23: "fake" no longer shows on a
+receipt).
 
 The scripted agent has two ways (S18), `fakeAgent({ acted })`:
 
@@ -533,7 +574,8 @@ any later turn given for real measures. The hub is told each move at the run's o
 
 ### What the agent is told
 
-The run's first message is built by `buildRunPrompt` in `@spot/core`:
+The run's first message is built by `buildRunPrompt` in `@spot/core`, which names no kind (S27):
+the desk gives it the label and the `report` sentence of each kind asked for, from its registry.
 
 ```
 # Task: <title>
@@ -544,12 +586,7 @@ The Definition of Done.">
 
 ## The Definition of Done
 <text>
-<one line for each kind of artifact asked for:>
-- A pull request must be open.            (pr-open)
-- A pull request must be merged.          (pr-merged)
-- A file must be handed back.             (file)
-- A link must be given.                   (link)
-- An email must be sent.                  (email, S26)
+- Artifact asked for: <its label>         (one line for each kind asked for, S27)
 
 ## Attachments                            (only when there are some)
 - <absolute path>
@@ -558,13 +595,12 @@ The Definition of Done.">
 When The Definition of Done is met, end your last message with these lines:
 SPOT: done
 SUMMARY: <one or two sentences>
-PR: <the pull request's address>          (when a pull request is asked for)
-FILE: <path>                              (one line for each file handed back; put the files in <out folder>)
-LINK: <address>                           (when a link is asked for)
-This task asks for an email: once it is sent, say so with EMAIL: <who it went to> | <its subject>
-(the subject may be left out).            (when an email is asked for, S26)
+Put any file you hand back in <out folder>.
+<the kind's report sentence>              (one for each kind asked for, S27; for one this desk does
+                                           not have: "This task also asks for <label>, which this
+                                           desk cannot check: hand back what you can.")
 Whatever the task, hand back at least one artifact that shows the work, a link or a file: LINK:
-<address> (http or https), or FILE: <path> (put the files in <out folder>).     (always, S22)
+<address> (http or https), or FILE: <path>.     (always, S22; from Spot's own kinds, S27)
 If you cannot go on without the person, end with:
 SPOT: ask
 QUESTION: <what you need from them>
@@ -573,10 +609,18 @@ SPOT: failed
 REASON: <why>
 ```
 
+The sentences, as registered: File "This task asks for a file: hand each one back on a line of its
+own, FILE: <its path>."; Link "This task asks for a link: give it on a line LINK: <address> (http or
+https)."; Email "This task asks for an email: once it is sent, say so with EMAIL: <who it went to> |
+<its subject> (the subject may be left out)."; GitHub's "This task asks for an open pull request:
+once it is open, give its address on a line PR: <the pull request's address>." (and the merged
+one's, "a merged pull request: once it is merged").
+
 `parseReport(finalText)` in `@spot/core` reads the **last** `SPOT:` line of the agent's final
 message and the lines after it:
-`{ kind: "done"; summary; prs: string[]; files: string[]; links: string[]; emails: { to; subject? }[] } | { kind: "ask"; question } | { kind: "failed"; reason } | { kind: "none" }`
-(`emails`, S26: each `EMAIL:` line, who it went to before the first "|", the subject after it).
+`{ kind: "done"; summary; lines: { key; value }[] } | { kind: "ask"; question } | { kind: "failed"; reason } | { kind: "none" }`
+(S27: `lines` are the report's fields after `SUMMARY:`, each a word in capitals and what follows its
+colon; a kind's `line` says which word is its own, `FILE`, `LINK`, `EMAIL`, `PR`).
 
 ### How a run moves
 
@@ -587,9 +631,9 @@ message and the lines after it:
 
    The person's moves are kept as the run's `inputs` (S17), in order, as they are made: `say` (a
    `message`, or an `answer` with the run's question while it is `needs-input`), `permit` (`allow`
-   or `refuse`, with the refused tools and inputs), Accept (`by-hand`, with the link or file given,
-   else the kinds that had not held; S22) and `stop` (`stop`). A run started again after it failed or was stopped keeps them
-   and adds to them.
+   or `refuse`, with the refused tools and inputs), Accept (`by-hand`, with the link, file or line
+   of text given, else the labels of the kinds that had not held; S22) and `stop` (`stop`). A run
+   started again after it failed or was stopped keeps them and adds to them.
 3. At `turn-end`, in this order:
    - `error` set: state `failed`, hub `finish failed`.
    - `denied` not empty: state `needs-permission`, hub `progress { needs: "permission" }`.
@@ -603,7 +647,7 @@ message and the lines after it:
      artifact holds (S22): state `done`, hub `finish done` with the summary, artifacts, cost and
      model (the hub puts the task in review when it has `review`). Something missing: state
      `needs-proof`, hub `progress { needs: "proof" }`, and the note "Waiting for an artifact: <the
-     kinds missing>." or, with none asked for, "Waiting for an artifact." (S22).
+     labels of the kinds missing>." or, with none asked for, "Waiting for an artifact." (S22).
    Every `finish` (done, failed, stopped) also carries the run's artifacts as far as they were
    checked, its `usage`, the agent's name as shown, its start and end, and its `inputs` (S17).
 4. `stop`: kill the agent, state `stopped`, hub `finish stopped`.
@@ -611,10 +655,10 @@ message and the lines after it:
    session with that text and puts the run back to `running` (the hub gets `start` again if the
    task had left `running`). `say` on a `done` run is refused.
 6. `done` (Accept, S22; "done by hand" before) is allowed in `needs-proof` and `needs-input`. A
-   link or a file the person gives is an artifact of the run, in place of any of its kind that had
-   not held; with at least one artifact then holding the run becomes `done` with them (a kind asked
-   for that still does not hold is accepted so), and the hub gets `finish done`; with none, 422 and
-   the run waits as it was.
+   link, a file or a line of text the person gives is an artifact of the run, of the kind found as
+   for done by hand (section 6, S27), in place of any of its kind that had not held; with at least
+   one artifact then holding the run becomes `done` with them (a kind asked for that still does not
+   hold is accepted so), and the hub gets `finish done`; with none, 422 and the run waits as it was.
 7. When the desk starts and finds a run marked `running`, the agent is gone: the run becomes
    `needs-input` with the question "Spot was closed while this was running. Say something to carry on."
 8. A return (S22, section 6): the done run goes to `needs-input` with "<sender's name> wants
@@ -625,27 +669,32 @@ Cost is sent to the hub with every `progress` and `finish`.
 
 ### Artifacts (`proofs` in the code)
 
-For each kind The Definition of Done asks for:
+The kinds are the desk's registry's (S27, section 9; `apps/desk/src/proofs.ts` names none). Each
+kind has a `line`, the word its report line begins with, and an `ask`, the form it is handed back
+in. For each kind The Definition of Done asks for, the desk reads its lines in the report, as its
+`ask` says:
 
-- `pr-open`, `pr-merged`: the first `PR:` address. If it is a GitHub pull request address and `gh`
-  is installed, `gh pr view <address> --json state` gives OPEN, MERGED or CLOSED. `pr-open` is met
-  by OPEN or MERGED; `pr-merged` by MERGED. Without `gh`, or for another host, `pr-open` is met by
-  any address and `pr-merged` is not met (the person uses "Accept" once another artifact holds).
-- `file`: every `FILE:` path that exists is uploaded to the hub; met when at least one was.
-- `link`: met by the first `LINK:` address that starts with `http://` or `https://`.
-- `email` (S26): met by the first `EMAIL:` line that says who it went to (one line of 1..200
-  characters); its subject, when given, is kept with it. Spot sends no mail and checks none: the
-  agent's word that it was sent is the artifact, and every screen that shows an artifact's state says
-  "not checked" for it.
+- `link`: the first address on its lines that is an http or https one (else the first given).
+- `file`: every path on its lines that is a file inside the run's folder or the task's `out/` is
+  uploaded to the hub; held when at least one was. Another path is noted in the log and left alone.
+- `text`: the first line of the right form, one line of 1..500 characters (else the first given).
 
-What the report names beyond the kinds asked for counts too (S22), when it holds: its pull request
-(as `pr-open` is checked; a CLOSED one is left out), the files it hands back, its link, its email
-(S26). With no kind
-asked for, any one of them is enough. One that does not hold is left out, since nobody asked for it.
+Then the kind's own `check(given, context)`, if it has one (10 s; a check that throws or takes
+longer does not hold, `checked` false, with a note). Spot's own: File holds once uploaded; Link by
+its form alone, never fetched; Email has no check: it holds when given, `checked` false, "not
+checked" on every screen (Spot sends no mail and reads none). GitHub's (section 9):
+`gh pr view <address> --json state`; open holds for OPEN or MERGED and when `gh` cannot say (with a
+note), merged for MERGED only; an address not shaped like a pull request's holds for neither. A kind
+asked for that this desk does not have is `checked` false and does not hold, with the label the task
+carries.
+
+What the report names beyond the kinds asked for counts too (S22), when it holds: a line of any
+kind the desk has, each line once, the first kind (in the registry's order) that holds on it
+taking it. With no kind asked for, any one of them is enough. One that does not hold is left out,
+since nobody asked for it.
 
 While any run is in `needs-proof`, the desk checks its artifacts again every two minutes, and at once
-on `POST /api/runs/:id/check`. The checker is an object passed in (`checkPullRequest(address)`), so
-tests give their own.
+on `POST /api/runs/:id/check`. The kinds' checks are the registry's, so tests register their own.
 
 ### Asking my agent about a task
 
@@ -656,14 +705,14 @@ question. Later questions resume the same session. The transcript is kept in `as
 
 ## 8. The screens
 
-Follow `design/mockup.html` for the current screen examples and `design/tokens.css` for the
-palette and typography. Where each state of a task shows, from both people's sides (screen, lane,
-inbox group, tile, badge, time, what pressing opens, what each can do next), what lights the spot
-and what the receipt holds: [the rules on one page](../rules.md) (unit S23). The functions that say
-where a state belongs are `@spot/core`'s (`packages/core/src/places.ts` and `todo.ts`): the
-screens and the demo's examples' test both use them. The app's routes are `#/inbox`, `#/dashboard`, `#/run/<id>`, `#/sent`,
-`#/settings` and `#/plugin/<id>`. It opens on `#/inbox`, or on `#/settings` when the desk has
-not joined a hub.
+Follow `design/mockup.html` for the current screen examples and `design/tokens.css` for the palette
+and typography. Where each state of a task shows, from both people's sides (screen, lane, inbox
+group, tile, badge, time, what pressing opens, what each can do next), what lights the spot and what
+the receipt holds: [the rules on one page](../rules.md) (unit S23). The functions that say where a
+state belongs are `@spot/core`'s (`packages/core/src/places.ts` and `todo.ts`): the screens and the
+demo's examples' test both use them. The app's routes are `#/inbox`, `#/dashboard`, `#/run/<id>`,
+`#/sent`, `#/settings` and `#/extension/<id>` (S27; `#/plugin/<id>` before). It opens on `#/inbox`,
+or on `#/settings` when the desk has not joined a hub.
 
 **Two themes** (unit S15). Spot has two looks on one layout; every screen, word and control is the
 same in both, only the paint differs. `<html data-theme="dark">` or `"light"`:
@@ -699,27 +748,30 @@ the shared rules; `design/dark.css` paints what the dark theme draws differently
 `[data-theme="dark"]`; most of the dark comes from the tokens through app.css, as the light's does);
 the web app keeps exact copies of both. A script in the head of `index.html` sets the theme from
 localStorage `spot.theme` before the first paint (anything but "light" is dark). Settings' Theme
-well changes it at once and remembers it in that browser; other windows of the desk, plugin pages
-included, follow.
+well changes it at once and remembers it in that browser; other windows of the desk, extension
+pages included, follow.
 
 **Sidebar** (both themes; the dark one in its own colours, above). The sidebar is 216px wide, the
-full height of the window, with the Spot mark and name; the mark is the theme's own (the spot in
-the dark, the redesign's in the light). Inbox, Dashboard and
-Sent come first, followed by labeled plugins with views. Settings sits at the bottom. The
-selected screen has an indigo-tinted background. The three screens' icons (S26) are the spot coming
-in (Inbox: an arrow down into a tray, the spot above it), the stencil (Dashboard: four squares, the
-top-left one in the spot's colour) and the spot going out (Sent: an arrow up out of the tray, the spot
-under it, always orange). Only the Inbox has a count: at the right edge of its item, a small round
-chip in the spot's colour with a dark number, the size of the todo set (`signals.inbox`, both
+full height of the window, with the Spot mark and name; the mark is the theme's own (the spot in the
+dark, the redesign's in the light). Inbox, Dashboard and Sent come first; then (S27), under a thin
+line that shows only while some extension has an item, an item for each extension that is on and has
+a page (its icon, or the puzzle piece, and its name). Settings sits at the bottom. The selected
+screen has an indigo-tinted background. The three screens' icons (S26) are the spot coming in
+(Inbox: an arrow down into a tray, the spot above it), the stencil (Dashboard: four squares, the
+top-left one in the spot's colour) and the spot going out (Sent: an arrow up out of the tray, the
+spot under it, always orange). Only the Inbox has a count: at the right edge of its item, a small
+round chip in the spot's colour with a dark number, the size of the todo set (`signals.inbox`, both
 columns), nothing at zero, `role="img"` named "<n> in the Inbox"; it beats for the first 10 seconds
 after that number increases. The Inbox icon's dot is orange while the Inbox holds anything and a
 hollow ring when it is empty. Below 700px the sidebar uses a 60px icon layout with accessible
-labels, and the chip sits on the Inbox icon's corner.
+labels, and the chip sits on the Inbox icon's corner. An extension's item may carry a count of its
+own (`spot.badge`, S27), drawn as the Inbox's chip but in the quiet colours, not the spot's, and
+never beating; an extension never changes the Inbox's count or its dot.
 
 **The page area.** Inbox, Dashboard, Sent and Settings start with a page heading and any
 screen controls. Workspace headings are 30px (the title font). Inbox, Dashboard and Sent
 have a short description beneath the heading. Controls sit at the right when there is room.
-The page inset is 32px and narrows to 14px in the compact layout. A run and a plugin supply
+The page inset is 32px and narrows to 14px in the compact layout. A run and an extension supply
 their own content above their pages.
 
 **The todo set** (S21; its groups and columns S26). Everything that needs me, worked out by one
@@ -763,7 +815,8 @@ and a chevron. In a table under 440px wide the person and the time go under the 
 - Sent back: the Sent back tile; the reason; the person who sent it back; "Sent back", when it came
   back. Pressing it opens the task box to revise it.
 - Stopped: the Stopped tile; which kind of stop, in words: "Has a question: <the question>",
-  "Needs a permission before it can go on.", "Needs an artifact: <the kinds missing>.", "Stopped by
+  "Needs a permission before it can go on.", "Needs an artifact: <the labels of the kinds
+  missing>." (S27: "Needs an artifact: Pull request · merged."), "Stopped by
   you.", or for a return "<sender> wants changes: <reason>" (`runLine`); the task's sender;
   "Since", when the run came to that state (`Run.since`). Pressing it opens the run's screen.
 - Failed: the Failed tile; the error; the task's sender; "Since". Pressing it opens the run.
@@ -807,15 +860,22 @@ Pressing the shade or Escape closes the dialog. One component serves five uses:
 | compose | "Send a task" on Sent's bar | the heading "Send a task" at the top left; all can be edited; a row of faces to choose who it is for, "You" first (S19) | indigo ▶ (send); it is dull and does nothing until there is a receiver, a title and a Definition of Done (not needed when the receiver is me, S19: its caption then says "optional for yourself") |
 | revise | a Sent back row in the Inbox (S26; a rejected card on Sent before) | all can be edited; the reason it came back is shown at the top on a red-edged slip | bin (withdraw) on the left, indigo ▶ (send again) |
 | review (S22, the mock's screen 50) | a Review row in the Inbox (S26) | read-only, as look: The Definition of Done, the prompt (and the prompt as run when it differs), the summary with the Receipt button beside its heading and under it every artifact, its chip (which opens it) and the link or the file's name | red-tinted ✕ "Send back" on the left, indigo check "Sign off" (the main button) on the right; Send back swaps in a slot "What should change?" and turns the check into a red spot-back "Send it back", dull until there are words; ✕, now "Keep it", puts the slot away |
-| look | any other card on Sent | read-only; shows `runPrompt` when it differs from the prompt; once the run has ended the summary (done: the agent's, with the pull request and link chips; failed: the reason it failed; else "No summary" in the dim colour) with the Receipt button beside its heading (S17) | none (withdraw while it is `waiting`) |
+| look | any other card on Sent | read-only; shows `runPrompt` when it differs from the prompt; once the run has ended the summary (done: the agent's, with its artifacts' chips; failed: the reason it failed; else "No summary" in the dim colour) with the Receipt button beside its heading (S17) | none (withdraw while it is `waiting`) |
 
 - Attachments: rounded squares with the file name under each. Pressing one opens it in a new tab. In
   compose and revise a dashed tile with a `+` adds files (a file picker; dropping files on the
   box works too) and each attachment tile has a small ✕.
 - The Definition of Done: the text, then "Requested artifact:" and a chip for each kind asked for
   (S26). In compose and revise (and on a task of my own) the picker, labelled "Requested artifact",
-  has five chips that are toggles: "Pull request · open", "Pull request · merged" (choosing one
-  clears the other), "File", "Link", "Email". With none chosen any one artifact will do (S22).
+  has a toggle chip for each kind the sender's own desk has (S27, `GET /api/artifact-kinds`):
+  Spot's first, "File", "Link", "Email", then each extension's in the order registered (with
+  GitHub installed, "Pull request · open", "Pull request · merged"); in revise, a kind the task
+  asks for that the desk does not have comes last, dim. Any may be chosen together (S26's "never
+  both pull requests" went with S27). With none chosen any one artifact will do (S22).
+- A kind this desk does not have (S27): its chip is dim, in the label the task carries, with the
+  puzzle piece and the title "From an extension this desk does not have". When the kind's prefix is
+  an extension Spot ships, the row of chips ends with a quiet "Install <name>" (in the task box and
+  on the run's screen); one press installs it and the chips are drawn as the extension's own.
 - Review before done (S22, the mock's screen 25): in compose and revise, under the chips, a switch
   (`role="switch"`, `aria-label` "Review before done", its `title` saying on or off), off by
   default, with "Review before done" beside it and under that the dim line "You sign off before it
@@ -836,7 +896,7 @@ Pressing the shade or Escape closes the dialog. One component serves five uses:
   closes the box. Pressing the button again puts the row away. ✕ and ↪ each put the other's slot
   away; ▶ runs as before.
 - A task of my own (S19, the mock's screen 46): "from" and "You" with my face. The Definition of
-  Done is a field with its four artifact toggles; while it is empty its slot has the `--accent` line
+  Done is a field with its artifact toggles; while it is empty its slot has the `--accent` line
   and its caption says "needed to run it or pass it on", and ▶ and ↪ are dull. What I write is kept
   (a revise: I am its sender) before it is run, passed on or done by hand. There is no send back:
   the bin (`IconTrash`, "Remove") takes ✕'s place; pressed, the chips go and the row asks once,
@@ -845,12 +905,15 @@ Pressing the shade or Escape closes the dialog. One component serves five uses:
 - Done by hand (S19, the mock's screen 47): for any waiting task, a round neutral button with
   `IconCheck` beside ▶, `title` and `aria-label` "Done by hand". Pressed, it stays pressed in and
   the slot under The Definition of Done (the prompt's, the size it has, as Why? and Pass to take it)
-  holds the caption "Done by hand" and two rows: a field "A link to what you did" (or, once a file
-  is attached, its name with a small ✕) and the paperclip ("Attach a file instead": a file picker;
-  the file is uploaded at once); then a one-line field "What you did (optional)" and the round
-  arrow (`IconArrowUp`, "Finish by hand"), dull until there is a good http or https link or an
-  uploaded file. Enter in either field or the arrow finishes the task; the box closes. Pressing the
-  check again puts the row away. The word for what was done, a link or a file, is the artifact.
+  holds the caption "Done by hand" and two rows: a field for a link (its words the `hint` of the
+  link kind the task asks for, "The pull request's address", else "A link to what you did"), a
+  field "Sent to" for a line of text (the desk's text kind's hint, Email's; S26), or, once a file is
+  attached, its name with a small ✕, and the paperclip ("Attach a file instead": a file picker; the
+  file is uploaded at once); each field only when the desk has a kind of that form (S27); then a
+  one-line field "What you did (optional)" and the round arrow (`IconArrowUp`, "Finish by hand"),
+  dull until there is one good link, line of text or uploaded file. Enter in any field or the arrow
+  finishes the task; the box closes. Pressing the check again puts the row away. What was given is
+  the artifact, of the kind the desk finds (section 6).
 - Via (S13): in every use with a task, after the person, the spot-forward icon (S21, 16px, dim),
   "via" and the small faces (32px) of the people in `via`, in order, each with its name as `title`. The person and "via" stay together:
   beside the title while both fit, else on a line of their own under it, at the right (S14).
@@ -963,27 +1026,33 @@ arrow leaves it to the right. They are the tile of sent-back and forwarded cards
 before the words in the Sent back and Forwarded badges, on the task box's send-back and pass-on
 buttons, on a card passed on, and beside "via".
 
-**A run.** As drawn: back, state tile, title, the clock while it runs (S21), folder chip, model chip, cost chip (coin and dollars
-to two places; left out when the agent gives no cost), the Receipt button once the run has ended
-and it is its task's latest run (S17), the sender's face with the name beside it (S16; in review,
-S22: "In review by" before it, and the Awaiting tile in the state tile's place, S26), stop (while it can
-be stopped). The white log follows the bottom unless the person has scrolled up. The text uses plain
-agent lines, muted tool lines with a `›`, neutral user bubbles, tinted question panels, italic
-notes and red errors. In `needs-permission` a tinted panel lists what was refused with ✓ (allow) and ✕
-(refuse) buttons. On the right, in a column as wide as the receipt (360px) where the window has
-room (290px at least; it scrolls when it holds more than fits): The Definition of Done with one row for each artifact (S26: its
-chip with its words, yellow while missing, mint when met, then the state in a dim word: "missing",
-"met", or for an email "not checked"; a met pull request or link opens in a new tab; no badge since
-S21; while in `needs-proof` the artifact row, S22, the mock's screen 31: a field "A link that shows
-the work" on its own line, then a field "Sent to" (S26: who an email went to), the paperclip "Hand
+**A run.** As drawn: back, state tile, title, the clock while it runs (S21), folder chip, model
+chip, cost chip (coin and dollars to two places; left out when the agent gives no cost), the Receipt
+button once the run has ended and it is its task's latest run (S17), the sender's face with the name
+beside it (S16; in review, S22: "In review by" before it, and the Awaiting tile in the state tile's
+place, S26), stop (while it can be stopped). The white log follows the bottom unless the person has
+scrolled up. The text uses plain agent lines, muted tool lines with a `›`, neutral user bubbles,
+tinted question panels, italic notes and red errors. In `needs-permission` a tinted panel lists what
+was refused with ✓ (allow) and ✕ (refuse) buttons. On the right, in a column as wide as the receipt
+(360px) where the window has room (290px at least; it scrolls when it holds more than fits): The
+Definition of Done with one row for each artifact (S26: its chip with its words, yellow while
+missing, mint when met, dim for a kind this desk does not have (S27, with "Install <name>" after the
+rows for one Spot ships), then the state in a dim word: "missing", "met", or for one nobody checked
+(an email; S27: a kind with no check, one whose check failed, one this desk does not have) "not
+checked", a check's note as that word's title; a met link or file opens in a new tab; no badge since
+S21; while in `needs-proof` the artifact row, S22, the mock's screen 31: a field for a link on its
+own line (its words the hint of the link kind asked for, else "A link that shows the work"; S27),
+then a field "Sent to" (S26: who an email went to; the desk's text kind's hint), the paperclip "Hand
 back a file instead" (a file picker; the file is uploaded at once and its name with a small ✕ takes
-the fields' place), "Check again", and "Accept" (`IconCheck`, mint while it can be pressed), off
-until, counting what was just given (one of a link, a file and an email at most), at least one
-artifact holds; Enter in either field accepts too), then the prompt that was run, then the summary when done (the receipt is not drawn here
-since S17: the button in the head opens it). While the run is going nothing more shows: the chips at the top say
-its cost. The field at the bottom sends with the button or with Enter (Shift+Enter makes a new
-line); it is hidden on a `done` run. On a run returned for changes (S22) it starts holding the
-sender's reason, to be sent as it is or rewritten; any other question leaves it empty.
+the fields' place), each field only when the desk has a kind of that form, "Check again", and
+"Accept" (`IconCheck`, mint while it can be pressed), off until, counting what was just given (one
+of a link, a line of text and a file at most), at least one artifact holds; Enter in either field
+accepts too), then the prompt that was run, then the summary when done (the receipt is not drawn
+here since S17: the button in the head opens it). While the run is going nothing more shows: the
+chips at the top say its cost. The field at the bottom sends with the button or with Enter
+(Shift+Enter makes a new line); it is hidden on a `done` run. On a run returned for changes (S22) it
+starts holding the sender's reason, to be sent as it is or rewritten; any other question leaves it
+empty.
 
 **The receipt** (S12; a pop-up since S17, mock screens 29, 30, 14, 41 and 42). Once a run has
 ended, one button opens it, the icon `IconReceipt` and the word "Receipt": on a run's screen in the
@@ -1001,19 +1070,19 @@ side when the box is at least 640px wide, otherwise one under the other:
 
 - *The numbers* (300px): the title, the day and time it ended, agent and model when given, the time
   worked and from start to end, turns, token totals, the artifacts (each its icon and its words,
-  then a check or a cross; an email "not checked", in dim words, S26), the files
-  handed back (each opens from its row), the cost and the outcome badge (Done; In review for work
-  in review, S22; none for a stopped or failed run since S21; still,
-  as it is opened, not come), and the receiver's note: the receiver's field ("A line for <sender>",
-  Enter or the arrow; the edit tile changes it) while the task's result is theirs to write on, else
-  the note under "from <receiver>" (in review, S22: no field; nothing else is done to it). Artifact
-  or file rows appear when there is something to show. A
-  time under a second reads "<1 s"; a cost above zero that two places would show as "$0.00" reads
-  "<$0.01", here, on the cards and on the run's cost chip (S14). Light lines part its blocks; its
-  lines are in the mono font in the dark theme. After the token lines, "Sent back", "Returned"
-  (S22) and "Follow-ups" (S19), each a number (0 shows as 0). A task done by hand (S19) has none of the agent's lines (agent,
-  model, worked, start to end, turns, tokens): "Done by hand" in their place, then what was done in
-  the body font, then the counts; its artifact is among the artifacts, held.
+  then a check or a cross; one nobody checked, an email, "not checked", in dim words, S26), the
+  files handed back (each opens from its row), the cost and the outcome badge (Done; In review for
+  work in review, S22; none for a stopped or failed run since S21; still, as it is opened, not
+  come), and the receiver's note: the receiver's field ("A line for <sender>", Enter or the arrow;
+  the edit tile changes it) while the task's result is theirs to write on, else the note under "from
+  <receiver>" (in review, S22: no field; nothing else is done to it). Artifact or file rows appear
+  when there is something to show. A time under a second reads "<1 s"; a cost above zero that two
+  places would show as "$0.00" reads "<$0.01", here, on the cards and on the run's cost chip (S14).
+  Light lines part its blocks; its lines are in the mono font in the dark theme. After the token
+  lines, "Sent back", "Returned" (S22) and "Follow-ups" (S19), each a number (0 shows as 0). A task
+  done by hand (S19) has none of the agent's lines (agent, model, worked, start to end, turns,
+  tokens): "Done by hand" in their place, then what was done in the body font, then the counts; its
+  artifact is among the artifacts, held.
 - *What the agent was given* (its caption), in order of time. Each entry has a head line (the kind
   in words, the person's small face (20px) and name, the day and time with the year) and then its
   words in a well, kept as typed (line breaks kept, the mono font, scrolling inside the entry past
@@ -1021,7 +1090,8 @@ side when the box is at least 640px wide, otherwise one under the other:
   "Prompt as run" (the receiver's; when it is the same text as the one sent the two are one entry,
   "Prompt, run as sent", with the sender and the time it was sent), "Said", "Answered" (the agent's
   question in the dim colour, then the answer), "Allowed" and "Refused" (what was asked for),
-  "Accepted by hand" (the link or file given, else the kinds that had not held; S22), "Stopped"
+  "Accepted by hand" (the link, file or line of text given, else the kinds that had not held;
+  S22), "Stopped"
   (no words). Nothing more when there
   are no inputs; when `inputsCut`, a last dim line: "More than 500 inputs: the rest were not kept."
   A task done by hand (S19): the caption "What was asked", and "Prompt as sent" alone.
@@ -1073,8 +1143,8 @@ sender's face:
 
 **Settings.** The bar: "Settings". Under it the wells, each with a small title in the title font,
 filling the page area's width: in three columns from a page area of 1300px (You and Hub; Agent;
-Folders and Plugins), in two from 860px (You, Hub and Agent; Folders and Plugins); narrower, one
-column of 520px at most, centred (as is the Hub well alone, before joining):
+Folders and Extensions), in two from 860px (You, Hub and Agent; Folders and Extensions); narrower,
+one column of 520px at most, centred (as is the Hub well alone, before joining):
 - *You*: the face (large), the name field, seven colour dots, a dice button that draws a new face.
 - *Theme* (S15): two choices, Dark (`IconMoon`) and Light (`IconSun`), drawn as the permission's
   chips; the one shown is checked. Once joined, it stands after You (You, Theme and Hub in the first
@@ -1084,8 +1154,14 @@ column of 520px at most, centred (as is the Hub well alone, before joining):
 - *Agent*: a tile for each agent (dimmed with the reason when not installed), the model (a
   select; "default" first), the permission (the three icons).
 - *Folders*: the saved folders, each with a ✕, and a `+` that opens the folder picker.
-- *Plugins*: each plugin with its icon, name, an on/off switch and a ✕; a field and `+` to add one
-  by its folder path; a plugin that failed to load shows its error in red.
+- *Extensions* (S27; *Plugins* before): "Installed", each with its icon, name and version, its
+  description, in dim words what it adds while on ("a page · 2 artifact kinds", made from what it
+  registered), an on/off switch and ✕ (remove), and its error in red when it failed to load (or
+  "None yet."); "Available", each extension Spot ships that is not installed, with its icon, name,
+  description and a quiet "Install" (shown only when there is one); "Add from a folder", a path
+  field ("/path/to/an/extension") and `+` ("Add the extension"), and under it the warning "An
+  extension runs with your own rights: it can use your agents, read and write your files and start
+  programs. Add only one you would run yourself."
 
 **Faces.** `avatarSvg(avatar)` in `@spot/core` returns the inside of a 40×40 SVG, the same for the
 same seed, so everyone sees the same face for a person. Since S16 (the owner: "give the people
@@ -1135,7 +1211,7 @@ inlined from `design/icons/` (copied into the app). Every other icon comes from 
 | ask my agent; the agent's question in the log | `IconMessageQuestion` |
 | use this answer | `IconArrowBarToLeft` |
 | permission: ask, edits, full | `IconLock`, `IconPencil`, `IconBolt` |
-| artifact (S26): pull request open and merged, file, link, email | `IconBrandGithubFilled`, `IconPaperclip`, `IconLink`, `IconMail` |
+| artifact (S26; S27: each kind's own SVG, drawn in the words' colour, from the registry) | Spot's File, Link and Email: the shapes of `IconPaperclip`, `IconLink`, `IconMail`, served from `/extensions/spot/`; GitHub's mark from its folder |
 | check, allow; done by hand (S19); Accept, sign off (S22) | `IconCheck` |
 | attach a file as the artifact (S19); hand back a file instead (S22) | `IconPaperclip` |
 | an artifact that held, did not (the receipt) | `IconCheck`, `IconX` |
@@ -1149,74 +1225,142 @@ inlined from `design/icons/` (copied into the app). Every other icon comes from 
 | the note's edit tile (the receipt) | `IconEdit` |
 | new face | `IconDice5` |
 | theme: dark, light | `IconMoon`, `IconSun` |
-| a plugin with no icon | `IconPuzzle` |
+| an extension with no icon; a kind this desk does not have (S27) | `IconPuzzle` |
 | view: Large, Thumbnails, List | `IconLayoutGrid`, `IconGridDots`, `IconListDetails` |
 
-## 9. Plugins
+## 9. Extensions
 
-A plugin is a folder with `spot-plugin.json`:
+An extension (S27; a "plugin" from S6 to S26, and the word is gone from the screens, the code, the
+docs and what is stored) is a folder with a `spot-extension.json`.
+[docs/extensions.md](../extensions.md) is the handbook a person builds one from: what it is and that
+it is trusted code, installing, switching off and removing, the manifest, `activate` and
+`deactivate`, each thing it can add with real code from Tally, GitHub or Spot's own kinds,
+`/spot-client.js`, and the whole desk API. A test (`apps/desk/src/extensions/handbook.test.ts`)
+reads each of its examples from the file it quotes, and runs the agent's, so the page cannot drift
+from the code.
 
-```json
-{ "id": "tally", "name": "Tally", "version": "0.1.0",
-  "icon": "icon.svg", "view": "view/index.html", "main": "main.js" }
+```ts
+type ExtensionManifest = { id: string;        // lowercase letters, digits and dashes; not "spot"
+  name: string; version: string;
+  description: string;                        // S27: one line, 0..200; "" when left out
+  icon?: string; view?: string; main?: string };   // files of its folder; none leads out of it
 ```
 
-`id` is lowercase letters, digits and dashes. `icon`, `view` and `main` are each optional.
+**Installed by choice** (S27). Spot ships its extensions in the repository's `extensions/` folder:
+Tally and GitHub. One Spot ships is available, not installed: a new desk has none. Settings'
+Extensions well (section 8) lists "Installed" and "Available" and adds one from a folder. Installing
+loads it at once; switching it off or removing it calls its `deactivate` and takes away all it
+added; removing one Spot ships puts it back under "Available" and keeps its data folder.
+`Settings.extensions` keeps what is installed, in that order: `{ id, enabled }` for one Spot ships,
+`{ path, enabled }` for a folder. A folder in `<SPOT_HOME>/extensions/` is found at start. An
+extension that cannot be read, or whose `main` throws or takes too long, is listed with its error
+and does not stop the desk.
 
-- `view`: the plugin gets a rail tile (its `icon`, or the puzzle piece) and a screen: an iframe on
-  `/plugins/<id>/<view>` filling the main area. The page is served by the desk, so it can call the
-  whole desk API. `/spot-client.js` is a small module that wraps it:
-  `import { spot } from "/spot-client.js"` then `spot.get(path)`, `spot.post(path, body)`,
-  `spot.patch(path, body)`, `spot.del(path)`, `spot.on(event, fn)` (the event stream), and
-  `spot.tokens` (the address of the tokens stylesheet, so a plugin can look like Spot). A plugin's
-  page follows the theme: the plugin screen puts the same `data-theme` on the page's `<html>` when
-  it loads and when the person changes it, and importing `/spot-client.js` does the same from inside
-  the page; `/spot-tokens.css` carries both themes and the dark theme's title and body fonts.
-- `main`: an ES module the desk imports when it starts and when the plugin is switched on. It
-  exports `activate(spot)` and may export `deactivate()`. Here `spot` is:
-  - `spot.api(method, path, body)`: the desk API, called in-process, same routes and results.
-  - `spot.on(event, fn)`: the same events the screens get. Returns a function that stops it.
-  - `spot.agents.list()`, `spot.agents.start(options)`: the adapters themselves (section 7).
-  - `spot.agents.register(adapter)`: add an agent of the plugin's own; it shows up in Settings.
-  - `spot.route(method, path, handler)`: add a route at `/plugins/<id>/api/<path>`.
-  - `spot.home`: a folder of the plugin's own for its data (`<SPOT_HOME>/plugin-data/<id>`).
-  - `spot.log(text)`.
+**What an extension has.** `main` is an ES module that exports `activate(spot)` (10 s) and may
+export `deactivate()` (5 s). `spot` is (`Spot` in `apps/desk/src/extensions/api.ts`):
 
-Plugins are found in `<SPOT_HOME>/plugins/*/` and at the paths in `Settings.plugins`. They run with
-the person's own rights, like an editor extension: `docs/plugins.md` says so in its first lines.
-A plugin that throws while loading is listed with its error and does not stop the desk.
+- `spot.api(method, path, body?)`: the desk API (section 6), in-process, same routes and results.
+- `spot.on(event, fn)`: the events the screens get. Returns a function that stops it.
+- `spot.route(method, path, handler)`: a route at `/extensions/<id>/api/<path>`.
+- `spot.badge(count)`: the count on its menu item (S27; 0 takes it away), in the quiet colours.
+- `spot.emit(name, data)`: an event of its own (S27), heard as `<id>:<name>` by its own page alone,
+  with `spot.on` from `/spot-client.js` (its stream `/extensions/<id>/events`; 403 for any other
+  page).
+- `spot.artifacts.register(kind)`: a kind of artifact (S27, below).
+- `spot.agents.list()`, `spot.agents.start(options)`, `spot.agents.register(adapter)`: the agents
+  (section 7), used or added.
+- `spot.home`: its data folder, `<SPOT_HOME>/extension-data/<id>`, kept when it is removed.
+- `spot.log(text)`: a line in the desk's output, `[<id>] text`.
 
-The example, `plugins/tally`: a view that shows, for each person, how many tasks they sent me and
-what my runs for them cost, and a `main` that adds the route `GET /plugins/tally/api/totals` the
-view reads.
+With a `view`, it has a menu item (its `icon`, or the puzzle piece) under the menu's thin line, and
+a screen `#/extension/<id>`: an iframe on `/extensions/<id>/<view>` filling the main area. The page
+is served by the desk, so it can call the whole desk API; `/spot-client.js` wraps it
+(`spot.get`, `post`, `patch`, `del`, `on`, `tokens`, `face`) and puts the person's theme on the
+page, and `/spot-tokens.css` carries both themes and the dark theme's fonts.
+
+**One registry** (S27). Everything an extension can add, Spot's own parts add the same way, through
+the same call, and the rest of Spot reads the registry and knows no kind or agent by name. Agents
+were so already: the built-in adapters and `spot.agents.register` (section 7). Artifact kinds are so
+now: Spot's own File, Link and Email are registered by `apps/desk/src/spot-artifacts/main.ts`,
+written as an extension's `main` and activated before any extension, ids `file`, `link`, `email`
+with no prefix; an extension's are `<extension id>:<id>`. Nothing else in the desk, the hub,
+`@spot/core` or the screens names a kind: `packages/core/src/no-kind.test.ts` fails if "github",
+"pull request", "pr-open", "pr-merged" or "gh pr" appears in `apps/` or `packages/` outside tests
+and the one table that reads old stores (`packages/core/src/old-kinds.ts`); the demo's examples, in
+`tools/`, may name them.
+
+```ts
+type ArtifactKind = {                     // apps/desk/src/extensions/kinds.ts
+  id: string;                             // its name inside the extension; the whole id is <ext>:<id>
+  label: string;                          // the chip's words, 1..80 ("Pull request · merged")
+  icon?: string;                          // an SVG of the extension, served as its other files
+  ask: "link" | "file" | "text";          // what is handed back
+  hint: string;                           // the words of its field by hand
+  report: string;                         // one sentence for the run prompt
+  line?: string;                          // its report line's word ("PR"); the id in capitals else
+  check?: (given: { value: string; name?: string; path?: string },
+           context: { task: Task | null; folder: string | null })   // folder: the run's; null by hand
+    => { holds: boolean; note?: string } | Promise<{ holds: boolean; note?: string }>;
+};
+```
+
+`register` returns a function that takes the kind away; the desk does so itself when the extension
+is switched off or removed. The same whole id twice is refused. The check runs in the desk when the
+kind is handed back and on "check again", with 10 s; without one the kind holds when given and is
+"not checked"; one that throws or takes longer does not hold and is "not checked", with a note.
+`GET /api/artifact-kinds` lists `ArtifactKindInfo` (section 6), and the screens draw every chip, the
+new-task box's picker and the hand-back fields from that list alone. A task carries each kind's
+label (`done.labels`), so a desk that does not have a kind draws its chip dim in that label, and
+offers "Install <name>" when the kind's prefix is an extension Spot ships (section 8).
+
+**The two Spot ships.**
+
+- Tally (`extensions/tally`): a page that shows, for each person, how many tasks they sent me and
+  what my runs for them cost; a `main` that adds `GET /extensions/tally/api/totals`, counts again on
+  `task`, `run` and `state`, sets its item's count (every task sent to me) and sends the rows to its
+  page as `tally:totals`.
+- GitHub (`extensions/github`; a manifest, an icon, a `main`, no page yet: its page, sign-in and
+  feed are S28 and S29): `github:pr-open` ("Pull request · open") and `github:pr-merged` ("Pull
+  request · merged"), with the GitHub mark, handed back on `PR: <address>`, checked with
+  `gh pr view <address> --json state` (9 s, under the desk's 10). Open holds when it is open or
+  merged, and when `gh` cannot say (no `gh`, not signed in, another host), with a note; merged only
+  when it is merged; an address not shaped like a pull request's (`<host>/<owner>/<repo>/pull/<n>`)
+  holds for neither. With `SPOT_FAKE_AGENT=1` it asks nobody and reads the state from
+  `fake-pr-state` in its data folder (OPEN when there is none). Its tests are
+  `extensions/github/main.test.js`, with a stand-in `gh`.
+
+Extensions run with the person's own rights, like an editor's extension: there is no sandbox, and
+`docs/extensions.md` and the Settings well say so.
 
 ## 10. Running it
 
 - `pnpm hub`: the hub. `pnpm desk`: a desk. `pnpm dev`: hub, desk and the Vite server (4520,
-  passing `/api`, `/plugins` and `/spot-client.js` on to the desk).
-- `pnpm demo`: builds the web app, then starts one hub and two desks with homes under
-  `.spot-dev/` (ports 4500, 4510, 4511), joined as Ash and Bob, all three in seed mode
-  (`SPOT_SEED=1`, sections 5 and 7). Each start begins from fresh homes (it deletes
-  `.spot-dev/hub`, `ash` and `bob`, nothing else) and fills them with examples
-  (`tools/examples.mjs`, rewritten in S23): one small shop with three repositories (`shop-web`,
-  `billing`, `feed-service`, small projects in `.spot-dev/work/`, saved as both desks' folders) and
-  four people, Ash (backend), Bob (frontend), Priya (data and payments) and Mo (operations); Priya
-  and Mo join the hub directly. The tasks are the small things a team asks for in chat: every
-  prompt names its folder, every Definition of Done can be checked, and the texts the brief gives
-  (a question, a refusal, an error, a summary, a file's name, a link) are said word for word, given
-  to the scripted agent as marks with words in the run's model (section 7). Each request gives its
-  own time: the history is spread over the two working days before the demo, in working hours, in
-  order, and the tasks that wait arrived this morning; each run has pretend figures. Every group
-  of the inbox and every lane of both boards holds something on both desks. The two held runs
-  start when the demo starts, so their clocks count from then. Nothing goes outside 127.0.0.1:
-  links are on the made-up hosts `shop-web.example.test` and `git.example.test`, never fetched, and
-  no example that runs asks for a pull request. Both desks' scripted agent acts
-  (`SPOT_SCRIPTED_ACTING=1`); the seeding drives the routes at 20 ms a line, then gives both desks
-  back their 350 ms. Each desk's own agent stays Claude Code, so a task the person runs uses the
-  real agent. `--keep` keeps the last homes and adds nothing; `--empty` starts fresh with nothing
-  in them; `--fake` makes the scripted agent each desk's agent. A test
-  (`apps/desk/src/examples.test.ts`) makes the examples on the test ports and checks them against
-  the rules with the app's own placement functions.
+  passing `/api`, `/extensions`, `/spot-client.js` and `/spot-tokens.css` on to the desk).
+- `pnpm demo`: builds the web app, then starts one hub and two desks with homes under `.spot-dev/`
+  (ports 4500, 4510, 4511), joined as Ash and Bob, all three in seed mode (`SPOT_SEED=1`, sections 5
+  and 7). Each start begins from fresh homes (it deletes `.spot-dev/hub`, `ash` and `bob`, nothing
+  else) and fills them with examples (`tools/examples.mjs`, rewritten in S23): one small shop with
+  three repositories (`shop-web`, `billing`, `feed-service`, small projects in `.spot-dev/work/`,
+  saved as both desks' folders) and four people, Ash (backend), Bob (frontend), Priya (data and
+  payments) and Mo (operations); Priya and Mo join the hub directly. The tasks are the small things
+  a team asks for in chat: every prompt names its folder, every Definition of Done can be checked,
+  and the texts the brief gives (a question, a refusal, an error, a summary, a file's name, a link)
+  are said word for word, given to the scripted agent as marks with words in the run's model
+  (section 7). Each request gives its own time: the history is spread over the two working days
+  before the demo, in working hours, in order, and the tasks that wait arrived this morning; each
+  run has pretend figures. Every group of the inbox and every lane of both boards holds something on
+  both desks. The two held runs start when the demo starts, so their clocks count from then. Nothing
+  goes outside 127.0.0.1: links are on the made-up hosts `shop-web.example.test` and
+  `git.example.test`, never fetched, and no example that runs asks for a pull request. Extensions
+  are installed by choice (S27): Ash's desk has Tally and GitHub, Bob's none; two waiting examples
+  ask for GitHub's kinds, carrying their labels ("Bump the payments SDK to 4.2 in billing", a merged
+  one, passed on to Ash; "Add a retry to the image upload", an open one, from Bob, whose desk draws
+  it dim). Both desks' scripted agent acts (`SPOT_SCRIPTED_ACTING=1`); the seeding drives the routes
+  at 20 ms a line, then gives both desks back their 350 ms. Each desk's own agent stays Claude Code,
+  so a task the person runs uses the real agent. `--keep` keeps the last homes and adds nothing;
+  `--empty` starts fresh with nothing in them; `--fake` makes the scripted agent each desk's agent.
+  A test (`apps/desk/src/examples.test.ts`) makes the examples on the test ports and checks them
+  against the rules with the app's own placement functions.
 - Tests (`pnpm test:e2e`) start a hub and two desks of their own (not the demo) on ports 4501,
   4512 and 4513 with temporary homes and the scripted agent.
 
@@ -1226,7 +1370,7 @@ The owner asked for the plan to be written and run overnight, so these were deci
 Each can be overruled.
 
 1. A hub and a desk, rather than one hosted app: the receiver's agent must run on the receiver's
-   machine, with their folders and their plugins.
+   machine, with their folders and their extensions.
 2. Spot drives the agent the person already has (Claude Code, Codex) through its command line. It
    holds no model keys of its own.
 3. The receiver chooses the folder the task runs in. The sender can only name it in the prompt.
@@ -1235,7 +1379,8 @@ Each can be overruled.
    checked by Spot before a task counts as done. A missing artifact holds the task at "needs you".
 6. Permissions are settled between turns (the agent stops, the person allows or refuses, the
    agent carries on), not in the middle of a tool call.
-7. A plugin is trusted code with the whole API and the agents, as asked. There is no sandbox.
+7. An extension (a plugin before S27) is trusted code with the whole API and the agents, as asked.
+   There is no sandbox.
 8. Joining a hub takes one invite code for the whole hub. There are no roles, teams or passwords.
 9. The local repository is not pushed anywhere and has no GitHub remote.
 
@@ -1605,7 +1750,8 @@ What was done (sections 2 and 4 to 8 say the whole of it):
   with "You sign off before it counts as done."; not for a task to myself; a revise keeps it.
 - The status `in-review`; the sender's moves `sign-off` (event `signed-off`) and `return { reason }`
   (event `returned`); nothing else can be done to a task in review.
-- Hub `POST /tasks/:id/sign-off` and `/return`; the desk's the same under `/api`; `docs/plugins.md`.
+- Hub `POST /tasks/:id/sign-off` and `/return`; the desk's the same under `/api`; `docs/plugins.md`
+  (now `docs/extensions.md`).
 - A return reopens the receiver's run in needs-input with "<sender> wants changes: <reason>", its
   answer field holding the reason, the same session; a desk closed at the time catches up on start.
 - A task done by hand and returned waits in the receiver's New, its box saying what is wanted.
@@ -1726,3 +1872,58 @@ What was done (sections 4 to 8 and `docs/rules.md` say the whole of it):
   for 3.1 are done with a file and an email handed back.
 - The mock: screens 18 and 19 (the Inbox), 51 (the Inbox 420 wide) and 52 (the tiles, the menu,
   the chips); every board without Todo, every tile its state's icon; both themes.
+
+### Extensions installed by choice, one registry of artifact kinds, GitHub the first extension, 2026-12-04 (unit S27)
+
+The owner, on 2026-12-04 (their words):
+
+> "We need to make sure Spot offers a detailed, flexible API or plugin system of some sort so
+> people can develo and add their own extensions. Then as a first extension I would like to add a
+> GitHub extension. In fact, for the merged/PR tags, that can be a 'GitHub plugin' option, if
+> that makes sense. Basically, the core of the app wouldn't know about GitHub type stuff at all,
+> but with this extension 'installed' (I suppose it'd be like VS Code extensions kinda) then
+> you'd have those options for like Requested Artifact. Again, keep this stuff decoupled, the
+> spot core app should support extensions and its own built-in features for extendable elements
+> should utilize this extension system (internally), where possible so that we aren'th aving like
+> 2 different ways of doing shit. [...] the extension itself will have an icon on the dashboard,
+> maybe with a divider separating the core icons from extension install icons."
+
+Asked what happens when a task that asks for a GitHub artifact reaches someone without the
+extension, the owner said:
+
+> "let's have a 'install this extension' option so that people can opt-in to these features.
+> that way, teams that don't code (like admin work for example) don't need to be bogged down by
+> features they'll never use."
+
+What was done (sections 2 to 10, `docs/extensions.md` and `docs/rules.md` say the whole of it):
+
+- The word: "extension" everywhere, "plugin" gone: `spot-extension.json`, `/extensions/<id>/`,
+  `/api/extensions`, `#/extension/<id>`, `<SPOT_HOME>/extensions/` and `extension-data/`,
+  `Settings.extensions`, `extensions/tally`, `docs/extensions.md`; a desk on an old home carries
+  the two folders and the settings' list over once, when it starts.
+- Installed by choice: Spot ships Tally and GitHub in `extensions/`, available, not installed; the
+  manifest has `description`; Settings' Extensions well lists "Installed" (what each adds in dim
+  words, a switch, ✕) and "Available" ("Install"), then "Add from a folder" with its warning;
+  installing loads at once; removing one Spot ships keeps its data. The demo: Ash's desk has both,
+  Bob's none.
+- The menu: a thin line under Spot's own items, then the extensions' items, only when some
+  extension has one; an extension's count (`spot.badge`) in the quiet colours, never beating, never
+  changing the Inbox's count or dot (Tally's: every task sent to me).
+- One registry for artifact kinds, as for agents: `spot.artifacts.register`; Spot's own File, Link
+  and Email through it (`apps/desk/src/spot-artifacts/main.ts`); `ProofKind` a string, `name` or
+  `extension:name`; a task carries each kind's label (`done.labels`), an artifact what its check
+  said (`ok`, `checked`, `note`); the hub knows no kind; `GET /api/artifact-kinds`, from which the
+  screens draw every chip, the picker and the hand-back fields; the pull request kinds moved into
+  `extensions/github` with the `gh pr view` check and its tests; old stores read through
+  `packages/core/src/old-kinds.ts`; `packages/core/src/no-kind.test.ts` fails if "github", "pull
+  request", "pr-open", "pr-merged" or "gh pr" appears in `apps/` or `packages/` outside tests and
+  that table (the demo's examples, in `tools/`, ask for GitHub's kinds with their labels). A kind
+  the desk lacks: a dim chip in the task's label, "From an extension this desk does not have", and
+  "Install <name>" for one Spot ships, in the task box and on the run's screen.
+- What an extension has, in one place: a page and its item, the count, kinds of artifact, routes,
+  the desk API in-process, the desk's events, agents, a data folder, a log line, and `spot.emit`,
+  heard as `<id>:<name>` by its own page alone.
+- The handbook: `docs/extensions.md` written again as the page a person builds an extension from,
+  each example real code from Tally, GitHub or Spot's own kinds;
+  `apps/desk/src/extensions/handbook.test.ts` reads each from the file it quotes and runs the
+  agent's.

@@ -1,6 +1,6 @@
 # The rules
 
-What Spot does with a task, written from the code as it is after unit S26, for the owner to read
+What Spot does with a task, written from the code as it is after unit S27, for the owner to read
 and correct. "The receiver" is the person a task was sent to; "the sender" is the person who sent
 it. A task for myself has me as both.
 
@@ -54,7 +54,8 @@ The receiver
 - Pressing opens the task box.
 - Can: run it (the prompt can be edited first; agent, folder and permission on chips), ask my own
   agent about it, send it back with a reason, pass it on to someone else (a button, or by dragging
-  the row onto a face), or finish it by hand with a link, a file or an email ("Sent to").
+  the row onto a face), or finish it by hand with a link, a file or a line of text (an email's
+  "Sent to").
 
 The sender
 - Sent, Waiting.
@@ -80,13 +81,13 @@ The sender
 The receiver
 - Inbox, Stopped or failed, Stopped.
 - Tile: Stopped, whatever the kind of stop. Under the title, which kind: "Has a question: <the
-  question>", "Needs a permission before it can go on.", "Needs an artifact: <the kinds missing>."
-  (for example "a file", "a merged pull request"), "Stopped by you.".
+  question>", "Needs a permission before it can go on.", "Needs an artifact: <the labels of the
+  kinds missing>." (for example "File", "Pull request · merged"), "Stopped by you.".
 - The row's "Since" says when it stopped. No badge.
 - Pressing opens the run.
-- Can: answer in the field; allow or refuse the tool; give a link, a file or an email ("Sent to")
-  and "Accept", or "Check again"; stop it; say something to a stopped run, which starts it again
-  where it was.
+- Can: answer in the field; allow or refuse the tool; give a link, a file or a line of text (an
+  email's "Sent to") and "Accept", or "Check again"; stop it; say something to a stopped run, which
+  starts it again where it was.
 
 The sender
 - Sent, Waiting: no agent works on it; it is with the receiver.
@@ -203,25 +204,49 @@ The orange spot means "this needs you", and the task itself where it moves.
 
 ## Artifacts
 
-- An artifact shows the work: a pull request (open or merged), a file handed back, a link (an
-  http or https address), or an email (a statement that it was sent).
-- One chip for each kind, the same everywhere: "Pull request · open" and "Pull request · merged"
-  (the GitHub mark), "File" (the paperclip), "Link" (the link), "Email" (the envelope). Where a row
-  or a box lists the kinds a task asks for, the list is labelled "Requested artifact:"; where it
-  lists what came back, "Handed back:". An email handed back reads "Email · sent to <who>". The
-  new-task box's picker is labelled "Requested artifact". No row or card shows an attachment mark.
-- No task becomes done, or goes to review, without at least one artifact that holds.
+- An artifact shows the work. Its kinds are the desk's (S27): one registry, to which Spot's own
+  File (a file handed back), Link (an http or https address) and Email (a line of text: who it went
+  to, and its subject) are added the same way as an extension's: GitHub's "Pull request · open" and
+  "Pull request · merged". Nothing else in Spot names a kind; the hub knows none.
+- One chip for each kind, the same everywhere: the kind's icon and its label ("File" with the
+  paperclip, "Link", "Email" with the envelope, GitHub's with the GitHub mark). Where a row or a box
+  lists the kinds a task asks for, the list is labelled "Requested artifact:"; where it lists what
+  came back, "Handed back:". A line of text handed back reads "<label> · <the field's words> <the
+  text>" ("Email · sent to Dana"). The new-task box's picker is labelled "Requested artifact" and
+  offers the sender's own desk's kinds, Spot's first, then each extension's in the order
+  registered. No row or card shows an attachment mark.
+- A task carries the label of each kind it asks for, so a desk or a hub without the kind can still
+  say it.
+- No task becomes done, or goes to review, without at least one artifact that holds. The hub
+  refuses it otherwise, reading what the desk's check found.
 - The sender may name the kinds wanted; then each one named must hold. Naming none, any one will
-  do.
-- A run whose agent says it is done without one waits (Stopped, "Needs an artifact: …"). The
-  receiver can give a link, a file or an email ("Sent to"), then "Accept"; at most one at a time.
-- Finishing by hand needs exactly one: a link, a file, or an email ("Sent to").
-- A link is checked for its form only and never fetched. A file must be at the hub. A pull
-  request is checked for being open or merged. An email is not checked: it holds when it says who
-  it went to (one line, 1 to 200 characters; its subject, one line of up to 200, may be given
-  too), and wherever an artifact's state is shown it says "not checked", in dim words. The agent
-  reports one with a line `EMAIL: <who it went to> | <its subject>`. Spot sends no mail and reads
-  none.
+  do. A task may ask for an open and a merged pull request both.
+- What holds: the desk checks each artifact's form (an http or https address, one line of 1 to 500
+  characters, a file at the hub), then its kind's check, if the kind has one (10 s). A link is
+  checked for its form only and never fetched. A file must be at the hub. An open pull request
+  holds when it is open or merged, and when `gh` cannot say (with a note saying so); a merged one
+  only when it is merged; an address not shaped like a pull request's holds for neither.
+- "Not checked": a kind with no check (Email) holds when it is given, and wherever an artifact's
+  state is shown it says "not checked", in dim words. A check that throws or takes longer than
+  10 s does not hold, and is "not checked", with a note. Spot sends no mail and reads none.
+- A kind the desk does not have: its chip is dim, in the label the task carries, titled "From an
+  extension this desk does not have". When the kind is of an extension Spot ships, the task box and
+  the run's screen end the row with "Install <name>"; one press installs it, and nothing is
+  installed without that press. Without it the person can still read the task, run it and hand
+  back other artifacts; that kind is "not checked" and does not hold.
+- A run whose agent says it is done while a kind asked for does not hold, or with none that holds,
+  waits (Stopped, "Needs an artifact: …"). The receiver can give a link, a file or a line of text
+  ("Sent to"), then "Accept"; at most one at a time. Accept takes the run as done once at least one
+  artifact holds, counting what was given; a kind asked for that still does not hold is accepted so.
+- Finishing by hand needs exactly one: a link, a file, or a line of text.
+- What is given by hand (finishing by hand, or Accept) is of the first kind it holds for: first the
+  kinds the task asks for in that form (a link, a file, a line of text) that have not held yet,
+  then the desk's kinds of that form, Spot's first. When it holds for none it is of the first kind
+  tried and does not hold (finishing by hand is then refused: "What was handed back does not
+  hold"). So a pull request's address given on a task asking for an open pull request is the pull
+  request, and any other address is a Link.
+- The agent reports each kind on a line of its own: `FILE: <path>`, `LINK: <address>`,
+  `EMAIL: <who it went to> | <its subject>`, GitHub's `PR: <address>`.
 
 ## Review before done
 

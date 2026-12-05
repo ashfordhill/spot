@@ -1,9 +1,9 @@
 # Running Spot
 
 Spot sends a task from one person to another person's coding agent. Each person runs a **desk**
-on their own machine (the screens, their agents, their plugins); a team runs one **hub**, the
+on their own machine (the screens, their agents, their extensions); a team runs one **hub**, the
 shared mailbox the desks talk through. This page is all a new person needs: try it, run a hub for
-a team, join it, choose an agent, add a plugin. The reference after that says the rest.
+a team, join it, choose an agent, install an extension. The reference after that says the rest.
 
 Spot needs Node 24 and pnpm 12.16.1, and for real work a coding agent you already use (Claude
 Code or Codex) signed in on your machine. On the owner's machine:
@@ -50,6 +50,10 @@ notes for 3.1" (Dashboard, Done: the full trail); in Bob's window, sign off "Add
 endpoint to feed-service". Both desks fill every place a task can be; [the rules](rules.md) say
 why each is where it is.
 
+**The demo's extensions** (unit S27). Ash's desk has Tally and GitHub installed; Bob's has none.
+So a task asking for a pull request shows on Bob's desk with a dim chip and "Install GitHub"
+(below), and Ash's menu has Tally's item under a thin line.
+
 **The demo's history is made, not real.** The hub and the desks are started in seed mode
 (`SPOT_SEED=1`, which only `pnpm demo` sets): the examples give each request its own time and each
 run made-up figures (worked time, tokens, cost), so the two days before the demo look lived in.
@@ -72,7 +76,7 @@ task of your own, choose "Demo agent" on the task box's agent chip (it comes las
 | --- | --- | --- |
 | `--keep` | off | Keep the homes of the last run as they are and add nothing (people, tasks and settings are still there). |
 | `--empty` | off | Start from fresh homes with no examples: to see the screens with nothing in them. Not with `--keep`. |
-| `--fake` | off | The scripted agent as each desk's agent (`SPOT_FAKE_AGENT=1`, and each desk's agent setting); pull requests are read from a file (below). |
+| `--fake` | off | The scripted agent as each desk's agent (`SPOT_FAKE_AGENT=1`, and each desk's agent setting); the GitHub extension reads a pull request's state from a file (below). |
 | `--ports <hub>,<desk>,<desk>` | `4500,4510,4511` | The three ports. |
 | `--home <folder>` | `.spot-dev` | The folder holding `hub/`, `ash/`, `bob/` and `work/`. |
 
@@ -117,15 +121,16 @@ does not need you now, Sent what you asked of others that does not need you now.
       Pressing one opens it to be revised and sent again.
   - **Stopped or failed**, on the right:
     - *Stopped*: your runs that wait for you or that you stopped, each saying which: "Has a
-      question: …", "Needs a permission before it can go on.", "Needs an artifact: a file.",
+      question: …", "Needs a permission before it can go on.", "Needs an artifact: File.",
       "Stopped by you.", or "<sender> wants changes: …"; the latest run of each task, while the
       task is still with you, and since when. Pressing one opens the run.
     - *Failed*: your runs that failed, with the error. Pressing one opens the run: say something
       to start it again.
 
   Above the columns, always there, the quick line: a task for yourself (below). In the menu, Inbox
-  alone has a count: an orange chip at the right of its name, how many things are here (on the
-  icon's corner when the menu shows icons alone); the Inbox icon's dot is a ring when it is empty.
+  alone of Spot's items has a count: an orange chip at the right of its name, how many things are
+  here (on the icon's corner when the menu shows icons alone); the Inbox icon's dot is a ring when
+  it is empty. Under Spot's items, after a thin line, come the extensions' items (below).
 - **Dashboard**: your work, three lanes, always shown: Running (your running runs), In review (unit
   S22: work you did that waits for its sender to sign it off, with the hourglass tile, the summary
   and the "In review" badge, no clock; it opens the run, whose head says "In review by" and the
@@ -138,8 +143,9 @@ does not need you now, Sent what you asked of others that does not need you now.
   failed: …"), Running (their agent is working), Done (done only). Work that came for your review
   and a task sent back to you are in your Inbox, not here. "Send a task" on the bar opens the box to
   write one.
-- **Settings**: three columns on a wide window (You, Theme and Hub; Agent; Folders and Plugins),
-  two on a middling one (You, Theme, Hub and Agent; Folders and Plugins), one on a narrow one.
+- **Settings**: three columns on a wide window (You, Theme and Hub; Agent; Folders and
+  Extensions), two on a middling one (You, Theme, Hub and Agent; Folders and Extensions), one on a
+  narrow one.
 
 The Dashboard and Sent each have a view switch on the bar, and each keeps its own choice:
 **Large** (the default: the lanes side by side filling the window, each card with the person at
@@ -173,29 +179,47 @@ the bin removes it, after asking once ("Remove this task?"). Passed on, it is an
 from you.
 
 **Done by hand.** Some tasks you do yourself: a merge, a reply, a test by hand. In the box of any
-waiting task in your inbox, press the check beside ▶ ("Done by hand"): give a link to what you did,
-or who an email went to in "Sent to" (unit S26), or attach a file with the paperclip, and, if you
-like, a line of what you did, then press the arrow or Enter. The link, the email or the file is the
-task's artifact; exactly one is needed. The
-task is done (or in review, when its sender asked to review it): on your Dashboard it is in Done, "by hand", and pressing it shows what you did, when,
-and the artifact. Its sender sees it done on Sent; its receipt says "Done by hand" where an agent's
-numbers would be.
+waiting task in your inbox, press the check beside ▶ ("Done by hand"): give a link to what you did
+(when the task asks for a kind given as a link, the field says what that kind wants, "The pull
+request's address"), or a line in "Sent to" for an email (who it went to, and `| <its subject>` if
+you like), or attach a file with the paperclip, and, if you like, a line of what you did, then
+press the arrow or Enter. The link, the line or the file is the task's artifact; exactly one is
+needed. Its kind is the first that it holds for (unit S27): first the kinds the task asks for in
+that form that have not held yet, then your desk's own, Spot's first; so a pull request's address
+given on a task that asks for an open pull request is the pull request, and any other address is
+a Link. The task is done (or in review, when its sender asked to review it): on your Dashboard it
+is in Done, "by hand", and pressing it shows what you did, when, and the artifact. Its sender sees
+it done on Sent; its receipt says "Done by hand" where an agent's numbers would be.
 
 **An artifact always** (unit S22). Nothing is done without at least one artifact that shows the
-work: a pull request (open or merged, with the GitHub mark), a file handed back, a link (http or
-https; Spot checks its form and never opens it), or an email (unit S26: who it went to, and its
-subject if the agent gives one; Spot sends no mail and does not check it: wherever an artifact's
-state shows, it says "not checked"). When The Definition of Done asks for kinds, each must hold;
-when it asks for none, any one will do. The agent is told so; for an email it ends with
-`EMAIL: <who it went to> | <its subject>`. The kinds show as chips, the same everywhere: "Pull
-request · open", "Pull request · merged", "File", "Link", "Email", after "Requested artifact:" where
-a task asks for them and "Handed back:" where they came back. A run whose agent says it is done
-with nothing that holds waits, in the inbox under Stopped ("Needs an artifact: …"). On its screen,
-under The Definition of Done: each kind asked for, missing or met; a field for a link that shows the
-work, "Sent to" for an email, the paperclip to hand back a file in their place, check again, and
+work. The kinds come from your desk (unit S27), Spot's own and those of the extensions you
+installed: Spot's are a File handed back, a Link (http or https; Spot checks its form and never
+opens it) and an Email (unit S26: a line saying who it went to and its subject; Spot sends no mail
+and does not check it: wherever an artifact's state shows, it says "not checked"); GitHub's (an
+extension Spot ships, below) are "Pull request · open" and "Pull request · merged", with the GitHub
+mark, checked with `gh`. When The Definition of Done asks for kinds, each must hold; when it asks
+for none, any one will do. The agent is told so, and how to hand each back. The kinds show as
+chips, the same everywhere, after "Requested artifact:" where a task asks for them and "Handed
+back:" where they came back. The new-task box offers your own desk's kinds, Spot's first, then each
+extension's.
+
+A task can ask for a kind your desk does not have. Its chip is dim, in the words the task carries,
+and says "From an extension this desk does not have" when the pointer rests on it; when the kind is
+of an extension Spot ships, the task box and the run's screen end the row with "Install <name>"
+("Install GitHub"): one press installs it, and the chip is drawn as the extension's own. Without
+it you can still read the task, run it and hand back other artifacts; that kind is "not checked"
+and does not hold.
+
+A run whose agent says it is done while a kind asked for does not hold (or, with none asked for,
+with nothing that holds) waits, in the inbox under Stopped ("Needs an artifact: Pull request ·
+merged."). On its screen, under The Definition of Done: each kind asked for, missing, met or not
+checked (a check's note, "It is open, not merged yet.", shows when the pointer rests on that word);
+a field for a link (its words those of the link kind asked for, else "A link that shows the
+work"), "Sent to" for an email, the paperclip to hand back a file in their place, check again, and
 **Accept**, which stays off until, counting what you just gave (one of them at most), at least one
-artifact holds. A kind asked for that did not hold (a pull request not merged yet) can
-still be accepted once another artifact holds. What you gave is on the receipt, "Accepted by hand".
+artifact holds. What you give is of the kind found as for done by hand. A kind asked for that did
+not hold (a pull request not merged yet) can still be accepted once another artifact holds. What
+you gave is on the receipt, "Accepted by hand".
 
 **Review before done** (unit S22). When you send a task to someone else, the switch "Review before
 done" under The Definition of Done (off at first; "You sign off before it counts as done.") makes
@@ -230,11 +254,12 @@ worked (time spent waiting for you is not in it), the time from start to end, th
 in and out, how many times the task was sent back, how many times its sender returned the work
 for changes ("Returned") and how many follow-ups the agent needed (what it was told after the
 prompt: messages, answers, permissions, a run accepted by hand; a stop is not one), each artifact
-with a check or a cross (an email "not checked"), each file handed back (press it to open it), the
-cost and the outcome badge. A "-" is something the agent did not report (Codex gives no cost). A
-time under a second reads "<1 s"; a cost under half a cent (a short run of a small model) reads
-"<$0.01". The person who ran it can write the sender one line at the bottom of the numbers ("A line
-for …", Enter or the arrow; the edit tile changes it); the sender reads it under "from …".
+with a check or a cross (one nobody checked, an email, "not checked"), each file handed back
+(press it to open it), the cost and the outcome badge. A "-" is something the agent did not report
+(Codex gives no cost). A time under a second reads "<1 s"; a cost under half a cent (a short run of
+a small model) reads "<$0.01". The person who ran it can write the sender one line at the bottom of
+the numbers ("A line for …", Enter or the arrow; the edit tile changes it); the sender reads it
+under "from …".
 
 On the right, **what the agent was given**, in order: the prompt as the sender sent it and the
 prompt as it was run (one entry, "Prompt, run as sent", when it was not changed), then everything
@@ -244,7 +269,7 @@ accepted by hand (with the link or file you gave), a stop. The agent's own words
 entry has who gave it and when; a long text scrolls inside its entry. On a window narrower than
 700px the receipt fills the window, the numbers above the rest. The button at the top right
 copies the whole receipt as JSON (the check shows it was copied); another tool can fetch the same
-from `GET /api/tasks/<id>/receipt` on either desk (see docs/plugins.md).
+from `GET /api/tasks/<id>/receipt` on either desk (see [extensions.md](extensions.md)).
 
 **The outcome badge.** One badge, the same wherever it shows, in Done lanes and on receipts only
 (a Large card, a List row, the receipt): **Done** (mint) only when the task was actually done;
@@ -268,8 +293,12 @@ Sent, which shows the person it is with now.
 
 With `--fake`, a mark at the end of the prompt decides how the scripted agent's run goes (see
 "The scripted agent" below): `[ask]` asks a question, `[deny]` is refused a command, `[slow]`
-works for a minute, `[hold]` works until it is stopped. A task asking for a merged pull request
-waits for it: write `MERGED` to `.spot-dev/ash/fake-pr-state` (or `bob/`) and press check again.
+works for a minute, `[hold]` works until it is stopped. It hands back a pull request's address
+only when the prompt carries one, `[pr: https://github.com/acme/shop/pull/3]` (any other address it
+gives is `https://example.com/result`, which is no pull request's). On Ash's desk, which has GitHub,
+that pull request is open until `MERGED` is written to
+`.spot-dev/ash/extension-data/github/fake-pr-state`: a task asking for a merged one waits; write it
+and press check again.
 
 ## Running a hub for a team
 
@@ -309,15 +338,15 @@ Once joined, Settings has six wells:
 - **You**: your face, your name (saved when you leave the field), seven colours for the circle
   behind the face, and the dice, which draws a new face. Everyone sees the change at once.
 - **Theme**: the moon (Dark, the default) or the sun (Light); it changes at once and this browser
-  keeps it (localStorage `spot.theme`), plugin pages too.
+  keeps it (localStorage `spot.theme`), extension pages too.
 - **Hub**: the hub's address; the dot is mint while the desk reaches it, red while it does not.
-- **Agent**, **Folders**, **Plugins**: below.
+- **Agent**, **Folders**, **Extensions**: below.
 
 ## Choosing an agent
 
 In Settings, the Agent well has a tile for each agent the desk knows: Claude Code and Codex (dull,
-with the reason, when not installed), and any a plugin adds. Press one to run tasks with it. Under
-the tiles:
+with the reason, when not installed), and any an extension adds. Press one to run tasks with it.
+Under the tiles:
 
 - **Model**: "default" (the agent's own) or one of its models.
 - **Permission**: the lock (ask), the pencil (edits) or the bolt (full): how far the agent may go
@@ -328,21 +357,44 @@ These are what a task box starts with when you open a task; its chips change the
 The Folders well keeps the folders you run tasks in: `+` opens the folder picker, ✕ forgets one.
 Choosing a folder in a task box saves it here too.
 
-## Adding a plugin
+## Extensions
 
-A plugin adds a screen of its own to the rail, and can use everything the screens use and your
-agents. It is trusted code that runs with your rights: add only plugins you would run yourself.
+An extension (unit S27; a "plugin" before) adds to Spot: a page with its own item in the menu,
+kinds of artifact a task can ask for, agents. It is trusted code that runs with your rights: it can
+use your agents, read and write your files and start programs. Install only one you would run
+yourself.
 
-- In Settings, the Plugins well: write the plugin's folder (an absolute path) in the field and
-  press `+`. Try the example, Tally: `/home/you/github/spot/plugins/tally`. Its tile comes on the
-  rail; its screen shows, for each person, how many tasks they sent you and what your runs for
-  them cost.
-- Or put the plugin's folder in `~/.spot/plugins/` (`<SPOT_HOME>/plugins/`); the desk finds it when
-  it starts.
-- The switch turns a plugin off and on; ✕ removes one that was added by its path. A plugin that
-  failed to load shows why, in red.
+Spot ships two, in the repository's `extensions/` folder, and a new desk has neither installed:
 
-How to write one is in [plugins.md](plugins.md).
+- **Tally**: a page that shows, for each person, how many tasks they sent you and what your runs
+  for them cost; its item's count is every task sent to you.
+- **GitHub**: the artifacts "Pull request · open" and "Pull request · merged", checked with the
+  GitHub CLI (`gh pr view`, signed in as you); no page yet.
+
+In Settings, the Extensions well:
+
+- **Installed**: each with its name, version and description, in dim words what it adds ("a page ·
+  2 artifact kinds"), a switch that turns it off and on, and ✕ to remove it. One that failed to load
+  shows why, in red.
+- **Available**: each one Spot ships that you have not installed, with its description and
+  "Install". It loads at once: its item, its page and its kinds are there without a restart.
+  Removed, it is back under Available; its data (`<SPOT_HOME>/extension-data/<id>/`) is kept for
+  when it is installed again.
+- **Add from a folder**: one of your own. Write its folder (an absolute path, holding a
+  `spot-extension.json`) and press `+` ("Add the extension"); the warning under it says what it
+  means. Or put the folder in `~/.spot/extensions/` (`<SPOT_HOME>/extensions/`); the desk finds it
+  when it starts.
+
+In the menu, under Spot's own items and a thin line, each extension that is on and has a page has
+its item. Its count, if it has one (Tally's), is in quiet colours: it never beats and never changes
+the Inbox's count or its dot. A task that asks for a kind of an extension Spot ships that you have
+not installed offers "Install <name>" where it shows (above).
+
+A desk whose home is from before (it has `plugins/`) carries it over once, when it starts:
+`plugins/` and `plugin-data/` become `extensions/` and `extension-data/`, and the settings' list of
+plugins its list of extensions, so nothing is lost.
+
+How to write one, and the whole desk API it uses, is in [extensions.md](extensions.md).
 
 # Reference
 
@@ -396,12 +448,13 @@ curl -s -X POST $HUB/join -H 'content-type: application/json' \
 # Each answers { token, person }. Keep both tokens and the second person's id.
 BOB=<Bob's token>; LADY=<Lady's token>; LADY_ID=<Lady's id>
 
-# Bob uploads a file and sends Lady a task with it.
+# Bob uploads a file and sends Lady a task with it. The hub knows no kind of artifact: it keeps
+# the kinds asked for, and their labels when given ("labels": {"link": "Link"}), as they come.
 curl -s -X POST "$HUB/files?name=load.csv" -H "authorization: Bearer $BOB" \
   -H 'content-type: text/csv' --data-binary @load.csv          # answers a FileRef
 curl -s -X POST $HUB/tasks -H "authorization: Bearer $BOB" -H 'content-type: application/json' \
   -d "{\"to\":\"$LADY_ID\",\"title\":\"Add rate limits\",\"prompt\":\"\",
-       \"done\":{\"text\":\"Every route answers 429 past 60 calls.\",\"proofs\":[\"pr-open\"]},
+       \"done\":{\"text\":\"Every route answers 429 past 60 calls.\",\"proofs\":[\"link\"]},
        \"fileIds\":[\"<the file's id>\"]}"
 
 # Lady reads her tasks, one task, the file, and listens for changes.
@@ -436,10 +489,10 @@ with Ctrl+C.
 
 | Variable | Default | What |
 | --- | --- | --- |
-| `SPOT_HOME` | `~/.spot` | The desk's folder: `config.json` (the hub's address, this desk's token there and who you are on it; readable by you only), `desk.db` (settings; runs and their logs; asks), `tasks/<task id>/` (`in/`: the attachments, `out/`: files the agent hands back), `plugins/` (plugins found when the desk starts) and `plugin-data/<id>/` (each plugin's own data). |
+| `SPOT_HOME` | `~/.spot` | The desk's folder: `config.json` (the hub's address, this desk's token there and who you are on it; readable by you only), `desk.db` (settings; runs and their logs; asks), `tasks/<task id>/` (`in/`: the attachments, `out/`: files the agent hands back), `extensions/` (extensions found when the desk starts) and `extension-data/<id>/` (each extension's own data; unit S27, carried over once from `plugins/` and `plugin-data/`). |
 | `SPOT_PORT` | `4510` | The port. |
 | `SPOT_SCRIPTED_AGENT` | unset | `1` adds the scripted agent (below), and changes nothing else. |
-| `SPOT_FAKE_AGENT` | unset | `1` adds the scripted agent and reads pull requests from `<SPOT_HOME>/fake-pr-state` instead of asking `gh` (below). |
+| `SPOT_FAKE_AGENT` | unset | `1` adds the scripted agent, and the GitHub extension reads a pull request's state from `<SPOT_HOME>/extension-data/github/fake-pr-state` instead of asking `gh` (below). |
 | `SPOT_FAKE_DELAY` | `30` (`350` acting) | The scripted agent's time between steps, in ms. |
 | `SPOT_SCRIPTED_ACTING` | unset | `1`: the scripted agent acts (its lines made from the task, 350 ms apart; unit S18). The demo sets it. |
 | `SPOT_SEED` | unset | `1`: seed mode (unit S23), for the demo's examples alone: a request's `x-spot-at` header is the time of what it does (passed on to the hub), and a run of the scripted agent may be started with pretend figures. Only `pnpm demo` sets it. |
@@ -454,7 +507,7 @@ SPOT_HOME=/tmp/spot-bob SPOT_PORT=4511 pnpm desk
 
 `pnpm dev` starts a hub, a desk and the screens' Vite server together, the hub and the desk each
 started again when its code changes and the screens as you edit them. Open
-`http://127.0.0.1:4520`: the Vite server passes `/api`, `/plugins`, `/spot-client.js` and
+`http://127.0.0.1:4520`: the Vite server passes `/api`, `/extensions`, `/spot-client.js` and
 `/spot-tokens.css` on to the desk. It reads the same variables as `pnpm hub` and `pnpm desk`, so it uses `~/.spot` and
 `~/.spot-hub` unless you set `SPOT_HOME` and `SPOT_HUB_HOME`.
 
@@ -480,19 +533,20 @@ Before joining, `me` is null and the routes for me, tasks and files answer
 
 ### Using a desk by hand
 
-Every route is listed in [plugins.md](plugins.md). With two desks joined (Ash on 4510, Bob on
-4511):
+Every route is listed in [extensions.md](extensions.md). With two desks joined (Ash on 4510, Bob
+on 4511):
 
 ```sh
 ASH=http://127.0.0.1:4510; BOB=http://127.0.0.1:4511
 ASH_ID=<Ash's id, from GET $ASH/api/state>; BOB_ID=<Bob's id, from GET $BOB/api/state>
 LADY_ID=<a third person's id, from people in the same state>
 
-# Ash attaches a file and sends Bob a task.
+# Ash attaches a file and sends Bob a task. Its kinds are among GET $ASH/api/artifact-kinds
+# ("file", "link", "email"; "github:pr-open" once GitHub is installed); the desk adds each label.
 curl -s -X POST "$ASH/api/files?name=load.csv" -H 'content-type: text/csv' --data-binary @load.csv
 curl -s -X POST $ASH/api/tasks -H 'content-type: application/json' \
   -d "{\"to\":\"$BOB_ID\",\"title\":\"Add rate limits\",\"prompt\":\"\",
-       \"done\":{\"text\":\"Every route answers 429 past 60 calls.\",\"proofs\":[\"pr-open\"]},
+       \"done\":{\"text\":\"Every route answers 429 past 60 calls.\",\"proofs\":[\"link\"]},
        \"fileIds\":[\"<the file's id>\"]}"
 
 # Bob's inbox (signals.inbox in his state is now 1), the file, and his event stream.
@@ -523,8 +577,8 @@ curl -s -X PUT $BOB/api/tasks/<task id>/note -H 'content-type: application/json'
 curl -s $ASH/api/tasks/<task id>/receipt
 
 # A task for oneself (to: one's own id; the Definition of Done may be empty while it waits), then
-# done by hand with a link as its artifact (or "fileId" of an uploaded file, or "email":
-# {"to": "Dana <dana@shop.example.test>"} for an email sent, instead; exactly one).
+# done by hand with a link as its artifact (or "fileId" of an uploaded file, or "text":
+# "Dana <dana@shop.example.test> | Staging outage" for an email sent, instead; exactly one).
 curl -s -X POST $ASH/api/tasks -H 'content-type: application/json' \
   -d "{\"to\":\"$ASH_ID\",\"title\":\"Merge the hotfix branch\",\"prompt\":\"\",\"done\":{\"text\":\"\",\"proofs\":[]},\"fileIds\":[]}"
 curl -s -X POST $ASH/api/tasks/<task id>/done-by-hand -H 'content-type: application/json' \
@@ -536,7 +590,7 @@ curl -s -X POST $ASH/api/tasks/<task id>/sign-off
 curl -s -X POST $ASH/api/tasks/<task id>/return -H 'content-type: application/json' \
   -d '{"reason":"Say it in seconds, not as a date."}'
 
-# A run of Bob's waiting for an artifact: he accepts it with a link (or "fileId", or "email").
+# A run of Bob's waiting for an artifact: he accepts it with a link (or "fileId", or "text").
 curl -s -X POST $BOB/api/runs/<run id>/done -H 'content-type: application/json' \
   -d '{"link":"https://ci.example.test/builds/24"}'
 
@@ -594,20 +648,32 @@ with its session carried on.
 ### Artifacts
 
 What the screens call an artifact the code, the stored data and the routes still call a proof
-(`proofs`, `needs-proof`). A run whose agent says it is done is checked against The Definition of
-Done, and whatever it hands back beyond the kinds asked for counts too: with none asked for, any
-one artifact that holds is enough. A pull request is
-asked of `gh` (open: OPEN or MERGED; merged: MERGED); without `gh`, or for an address that is not
-GitHub's, any address counts as open and none as merged. A file handed back is uploaded to the hub
-for the sender, but only from inside the run's folder or the task's `out/`: a `FILE:` line naming
-anything else is noted in the log and left alone. A link must start with `http://` or `https://`.
-An email (unit S26) is the agent's line `EMAIL: <who it went to> | <its subject>` (the subject may be
-left out): it holds when it says who, one line of 1 to 200 characters; Spot sends no mail and checks
-none, and shows it "not checked". A run missing an artifact waits (`needs-proof`, in the Inbox's
-Stopped, "Needs an artifact: …"); the desk checks again every two minutes, as soon as the hub is
-back after being away, or when you press check again; or you give a link, a file or an email and
-press Accept (`POST /api/runs/<id>/done` with `{ "link" }`, `{ "fileId" }` or `{ "email": { "to" }
-}`, one at most). The hub refuses a run finished as done with no artifact (422).
+(`proofs`, `needs-proof`). The kinds are the desk's (unit S27): one registry,
+`GET /api/artifact-kinds`, that Spot's own File, Link and Email are added to the same way as an
+extension's (GitHub's `github:pr-open` and `github:pr-merged`); the hub knows none. The run prompt
+tells the agent how to hand back each kind asked for, on a line of its report (`FILE: <path>`,
+`LINK: <address>`, `EMAIL: <who it went to> | <its subject>`, `PR: <address>`). A run whose agent
+says it is done is checked against The Definition of Done, and whatever it hands back beyond the
+kinds asked for counts too: with none asked for, any one artifact that holds is enough.
+
+- A file handed back is uploaded to the hub for the sender, but only from inside the run's folder
+  or the task's `out/`: a `FILE:` line naming anything else is noted in the log and left alone.
+- A link must be an `http://` or `https://` address.
+- An email is one line of text, `<who it went to> | <its subject>` (the subject may be left out),
+  1 to 500 characters. Spot sends no mail and checks none: it holds when given, "not checked".
+- GitHub, when installed, asks `gh pr view <address> --json state` (9 s). An open pull request holds
+  when it is open or merged, and when `gh` cannot say (no `gh`, not signed in, another host), with a
+  note saying so; a merged one only when it is merged. An address not shaped like a pull request's
+  (`<host>/<owner>/<repo>/pull/<number>`) holds for neither.
+- A kind's check has 10 s; one that throws or takes longer does not hold, "not checked", with a
+  note. A kind the desk does not have is "not checked" and does not hold.
+
+A run missing an artifact waits (`needs-proof`, in the Inbox's Stopped, "Needs an artifact:
+<labels>."); the desk checks again every two minutes, as soon as the hub is back after being away,
+or when you press check again; or you give a link, a file or a line of text and press Accept
+(`POST /api/runs/<id>/done` with `{ "link" }`, `{ "fileId" }` or `{ "text" }`, one at most), of the
+kind found as for done by hand. The hub refuses a run finished as done with no artifact that holds
+(422). Tasks and runs kept before unit S27 read `pr-open` and `pr-merged` as GitHub's kinds.
 
 ### Cost, time and tokens
 
@@ -660,7 +726,10 @@ A mark may give its words (unit S23; the demo's examples give their texts word f
 way): `[ask: the question]`, `[deny: Tool input]` (the tool refused), `[fail: why]`; and for the
 turn that is done, `[summary: what it did]`, `[file: the name of the file it hands back]`,
 `[link: the address it gives]`, `[email: who it went to | its subject]` (unit S26; without it, a
-task that asks for an email gets one to its sender about its title). As the model, write them as
+task that asks for an email gets one to its sender about its title), and for an extension's kind
+its report line's word in small letters (unit S27): `[pr: https://github.com/acme/shop/pull/3]`.
+An address it must give with no mark for it is `https://example.com/result`, which is no pull
+request's: a task asking for a pull request needs the `[pr: …]` mark. As the model, write them as
 in a prompt:
 `"model": "[ask: Rename them there too?] [file: notes.md]"`. Its model is `demo-1`.
 
@@ -686,9 +755,9 @@ folder or file named, an artifact the prompt does not mention, a Definition of D
 check it by, "fast" or "clean" with no measure), or "Nothing is missing that I can see."
 `PUT /api/agents/fake/delay` sets its pace for a while (the examples use it to run at 20 ms).
 
-`SPOT_FAKE_AGENT=1` adds it too, and
-then a pull request's state is read from `<SPOT_HOME>/fake-pr-state` (`OPEN` when there is none):
-write `MERGED` there to merge it. Otherwise (`SPOT_SCRIPTED_AGENT=1` too) the desk asks
+`SPOT_FAKE_AGENT=1` adds it too, and then the GitHub extension (when installed) reads a pull
+request's state from `<SPOT_HOME>/extension-data/github/fake-pr-state` (`OPEN` when there is none):
+write `MERGED` there to merge it. Otherwise (`SPOT_SCRIPTED_AGENT=1` too) it asks
 `gh pr view <address> --json state` for GitHub addresses.
 
 ### Running a task by hand

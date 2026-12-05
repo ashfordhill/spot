@@ -59,8 +59,8 @@ temporary folders.
 - The UI uses plain CSS with the tokens. No component library, no CSS framework.
 - Every action works by mouse alone. The cursor stays an arrow over things that can be pressed.
 - The desk binds to `127.0.0.1` only. Never put keys or tokens in the repository.
-- The desk's HTTP API is the plugin API: the web app uses nothing a plugin could not use. When the
-  API changes, [docs/plugins.md](docs/plugins.md) changes with it.
+- The desk's HTTP API is the extension API: the web app uses nothing an extension could not use.
+  When the API changes, [docs/extensions.md](docs/extensions.md) changes with it.
 
 ## Ports
 

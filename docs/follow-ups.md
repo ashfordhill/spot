@@ -35,12 +35,12 @@ on an ended run tell the hub `start` before it calls `begin`.
 
 ## 4. Tests start the installed `claude` and `codex`
 
-`GET /api/agents` runs `claude --version` and `codex --version` (`agents/registry.ts`, through
-each adapter's `check`), and Codex's check reads `~/.codex/models_cache.json`. Three desk tests
-(`runs.test.ts` "the agents", `plugins.test.ts` "an agent a plugin registers…") and every e2e
+`GET /api/agents` runs `claude --version` and `codex --version` (`agents/registry.ts`, through each
+adapter's `check`), and Codex's check reads `~/.codex/models_cache.json`. Three desk tests
+(`runs.test.ts` "the agents", `extensions.test.ts` "an agent an extension registers…") and every e2e
 task box do so. No prompt is sent, but the tests depend on what is installed. Give those desks
-adapters with stand-in commands (`claudeCode(path)`, `codex(path)`, as `adapters.test.ts` does),
-or run them with a `PATH` that has neither.
+adapters with stand-in commands (`claudeCode(path)`, `codex(path)`, as `adapters.test.ts` does), or
+run them with a `PATH` that has neither.
 
 ## 5. Not tried
 
@@ -69,11 +69,12 @@ in (Enter goes there; `GET /api/folders?under=` already takes any path), or jump
 folder starting with a typed letter. Both are keyboard; the mouse way would be the saved folders
 plus "recent parents". The owner should choose.
 
-## 8. Adding a plugin needs its path typed
+## 8. Adding an extension from a folder needs its path typed
 
-Settings' Plugins well (`apps/web/src/settings/Settings.tsx`, `Plugins`) has a path field and `+`.
-Offer the folder picker from the `+` when the field is empty (the Folders well already opens it),
-so a plugin can be added by mouse alone.
+Settings' Extensions well (`apps/web/src/settings/Settings.tsx`, `Extensions`) installs one Spot
+ships by mouse ("Install", unit S27), but "Add from a folder", for a person's own, is still a path
+field and `+`. Offer the folder picker from the `+` when the field is empty (the Folders well
+already opens it), so an extension of one's own can be added by mouse alone.
 
 ## 9. A file handed back shows no name
 
@@ -290,11 +291,11 @@ Before the desk has joined, Settings shows the Hub well alone (design section 8)
 comes only once joined. Someone who wants Light from the first screen can join first, or the Theme
 well could stand under the Hub well there too.
 
-## 37. A plugin page on its own that does not import /spot-client.js (unit S15)
+## 37. An extension's page on its own that does not import /spot-client.js (unit S15)
 
-The plugin screen puts the theme on its page, and /spot-client.js does from inside the page. A page
-that does neither and is opened outside Spot's frame shows the default, dark, whatever the person
-chose. Tally imports the client.
+The extension screen puts the theme on its page, and /spot-client.js does from inside the page. A
+page that does neither and is opened outside Spot's frame shows the default, dark, whatever the
+person chose. Tally imports the client.
 
 ## 38. The mock's own dark rules (unit S15)
 
@@ -349,7 +350,7 @@ by hand if the drawing does.
 app.css asks for weights the system font draws (450, 550, 650). IBM Plex Sans is loaded at 400, 500
 and 600, so the browser takes the nearest: 450 draws at 500, 550 and 650 at 600. `design/dark.css`
 sets running text (second lines, the prompt, fields, the ask transcript) back to 400 and the rail's
-names to 500; names and labels at 550 (the person on a row, a plugin's name, the facts) stay
+names to 500; names and labels at 550 (the person on a row, an extension's name, the facts) stay
 semibold. If they read heavy, a weight token for labels in app.css would settle it in both themes.
 
 ## 46. The hopping dots in the dark (unit S16b)
@@ -368,7 +369,7 @@ Joining them would change the layout in both themes.
 ## 48. The receipt of an older run of a task (unit S17)
 
 The hub keeps one result for a task, its latest run's, so the receipt is the task's. A run's screen
-shows the Receipt button only on the task's latest run: an older run (a plugin that executed the
+shows the Receipt button only on the task's latest run: an older run (an extension that executed the
 task again) has no receipt of its own to open. `GET /api/tasks/:id/receipt` could take a run id and
 build the receipt from that run, as the receiver's desk already does when the hub is away.
 
@@ -382,9 +383,9 @@ could answer from the desk's own run while that run is not yet told.
 
 ## 50. Inputs only from the desk's own moves (unit S17)
 
-`Input.by` lets the type hold a plugin's inputs, but nothing adds one: a plugin moves a run through
-the same routes (`say`, `permit`, `done`, `stop`), which record the desk's person as `by`. The hub
-checks an input's shape, not that `by` is the task's receiver.
+`Input.by` lets the type hold an extension's inputs, but nothing adds one: an extension moves a run
+through the same routes (`say`, `permit`, `done`, `stop`), which record the desk's person as `by`.
+The hub checks an input's shape, not that `by` is the task's receiver.
 
 ## 51. "Copy as JSON" says it only with its icon (unit S17)
 
@@ -437,8 +438,8 @@ agent does not know.
 
 `PUT /api/agents/fake/delay` paces every run of the desk's scripted agent, including one the person
 starts while the seeding runs at 20 ms. The demo prints its addresses only after the seeding has
-given the pace back, so nobody sees it, but a plugin using the route would pace them all. The pace
-could be given per run instead (an execute option), at the cost of a field in a plugin's API.
+given the pace back, so nobody sees it, but an extension using the route would pace them all. The
+pace could be given per run instead (an execute option), at the cost of a field in the desk API.
 
 ## 59. Writing the Definition of Done of a task of my own is a revise (unit S19)
 
@@ -725,3 +726,52 @@ At 1100 wide each of the two columns is about 400px; a row with its person and t
 left the title 140px and cut it after a word or two. Under 440px a column's rows put the person
 and the time under the lines (the 420 layout). The owner may want them at the right and the
 titles shorter, or the columns stacked sooner.
+
+Follow-ups 79 and 94 changed with unit S27. A `PR:` line beyond the kinds asked for is read only on
+a desk with the GitHub extension installed, and counts when its open check holds; an address not
+shaped like a pull request's does not, with or without `gh`. An email by hand is a line of text,
+"<who it went to> | <its subject>", so the subject can be given by hand too, and the chip says it
+("Email · sent to Dana | Outage").
+
+## 100. A kind's check runs in the desk, and its 10 s is a timer only (unit S27)
+
+An extension's `check` (`apps/desk/src/extensions/kinds.ts`) runs in the desk's own process, with
+no sandbox, as everything an extension does. The 10 s is a race against a timer (`within`): past
+it the artifact is "not checked" and does not hold, but a check that never resolves keeps its
+promise, and whatever it holds, alive, and the desk cannot stop it; a check that blocks (work done
+without awaiting) holds up the whole desk. A check could be given an `AbortSignal`, or run in a
+worker the desk can end.
+
+## 101. "Install" only for an extension Spot ships (unit S27)
+
+A kind the desk lacks offers "Install <name>" only when its prefix names an extension in the
+repository's `extensions/` folder. A task asking for a kind of a person's own extension, added from
+a folder, reaches someone without it saying only "From an extension this desk does not have",
+with no way to get it from there. A kind could carry where its extension comes from, or the dim
+chip's title could name the extension's id.
+
+## 102. An open and a merged pull request may both be asked (unit S27)
+
+S26's picker cleared one pull request chip when the other was chosen. The picker now knows no kind,
+so the rule went with it: a task may ask for both. They hold together only once the pull request is
+merged (open holds for merged too), so such a task waits until then, or is accepted by hand. An
+extension could say which of its kinds exclude each other, or the owner may decide the rule is not
+needed.
+
+## 103. The scripted agent's address is no pull request's (unit S27)
+
+The scripted agent fills an address it must give with no mark for it with
+`https://example.com/result` (`LINK_ADDRESS` in `apps/desk/src/agents/acting.ts`), which GitHub's
+kinds refuse: it is not shaped like a pull request's. A demo or test prompt that needs a pull
+request to hold carries a `[pr: https://github.com/…]` mark (or gives it in the run's model). The
+agent could take an address shaped as the line's word asks, but it knows no kind, as Spot does not.
+
+## 104. A plain link by hand on a task asking for a pull request (unit S27)
+
+Done by hand or Accept with a link, on a task that asks for an open pull request: the desk tries
+the pull request kind first, then the desk's own Link (`givenProof` in `apps/desk/src/proofs.ts`).
+A pull request's address is taken as the pull request; any other address falls to Link, and the
+pull request stays missing (Accept still takes the run as done once the Link holds; done by hand
+finishes with the Link). The field's words are the pull request's ("The pull request's address"),
+so someone giving another link learns it became a Link only from the chip afterwards. The row
+could say which kind a link will be before it is given.
