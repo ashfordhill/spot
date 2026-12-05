@@ -2218,3 +2218,94 @@ For the next person
 - A run opened from the Inbox still lights Dashboard in the menu and goes back there (follow-up
   97).
 - Open: follow-ups 13 to 99 (94 to 99 are mine; 93 answered).
+
+## 2026-12-04 · S27: extensions, installed by choice; one registry of artifact kinds; GitHub as an extension
+
+What changed
+- The word is "extension" everywhere (core and hub `2a0ef84`, desk `98808bc`, screens
+  `c40f5c8`): `spot-extension.json`, `/extensions/<id>/`, `/api/extensions`, `#/extension/<id>`,
+  `<SPOT_HOME>/extensions/` and `extension-data/`, `Settings.extensions`, `extensions/tally`,
+  `docs/extensions.md`. A desk starting on an old home carries `plugins/`, `plugin-data/` and the
+  settings row over once (`extensions/carry.ts`; an empty new folder is replaced).
+- Installed by choice: Spot ships Tally and GitHub in `extensions/`, available and not installed;
+  a new desk has none. Settings' Extensions well: Installed (name, version, description, what it
+  adds, switch, ✕), Available (Install), Add from a folder with its warning. `GET /api/extensions`
+  lists both with `installed`; `POST` takes `{ id }` or `{ path }`; removing a shipped one keeps
+  its data. The demo (`8cda1ec`) installs Tally and GitHub on Ash's desk, none on Bob's.
+- The menu: a thin line, then each extension's item with its count (`spot.badge`) in quiet
+  colours; the Inbox's count and dot are its own. Tally's count is every task sent to me.
+- One registry (`extensions/kinds.ts`): `spot.artifacts.register(kind)`; Spot's File, Link and
+  Email are registered through it by `apps/desk/src/spot-artifacts/main.ts`, written as an
+  extension's main. GitHub (`extensions/github/`) registers `github:pr-open` and `github:pr-merged`
+  with the `gh pr view` check and its tests (`main.test.js`, a vitest project "extensions"). Old
+  `pr-open`/`pr-merged` read as the new ids (`packages/core/src/old-kinds.ts`). A task carries
+  each kind's label (`done.labels`); the hub knows no kind and refuses done without an artifact
+  that holds. `GET /api/artifact-kinds`; the screens draw chips, the picker and the hand-back
+  fields from it. A kind the desk lacks: a dim chip in the task's label, "Install <name>" in the
+  task box and on the run screen when Spot ships it. `packages/core/src/no-kind.test.ts` fails on
+  "github", "pull request", "pr-open", "pr-merged" or "gh pr" in apps/ or packages/ outside tests,
+  the old-store table and the demo's examples.
+- The scripted agent knows no kind: it reads the asked labels and the `WORD: <placeholder>`
+  templates of the run prompt, and hands back what a mark names (`[pr: https://…]`).
+- `spot.emit(name, data)`, heard as `<id>:<name>` on the extension's own page alone
+  (`/extensions/<id>/events`, 403 for another page's Referer; `spot-client.js` throws for another
+  id). Tally sends its totals so.
+- The handbook (`60fc627`), `docs/extensions.md`, written again standalone, with examples quoted
+  from Tally, GitHub and Spot's Email; `apps/desk/src/extensions/handbook.test.ts` finds each
+  quote in its file and runs the agent example as an extension.
+- Mock (`49356a9`): screens 53 (Settings' two lists, the menu's line and a count) and 54 (the dim
+  chip and Install), both themes; the old Plugins wells renamed. Records (`54e9930`): four
+  `2026-12-04-s27-*.png`.
+  Docs: guide, rules, design (section 12 has the owner's words and a line for each part),
+  follow-ups, AGENTS.md's link.
+
+How it was checked
+- `pnpm check`: lint, types, 1068 unit tests in 43 files, all pass (new: `install.test.ts`,
+  `kinds.test.ts` in the desk and core, `handbook.test.ts`, `no-kind.test.ts`,
+  `extensions/github/main.test.js`; the runs, app, store, hub and web tests brought along, with the
+  divider, the quiet count, the dim chip and Install, the picker and the hand-back fields).
+  `pnpm test:e2e`: 43 pass (new `extensions.spec.ts`: GitHub under Available on a desk without
+  it, the picker File, Link and Email only, Install from Settings adds the two pull requests, a
+  merged-PR task to Bob's desk drawn dim with "Install GitHub" and one press draws it; Tally's
+  item under the line with its count in `settings.spec.ts`). `pnpm --filter @spot/web build`
+  passes.
+- My demo (`--fake`, ports 4530 to 4532, homes `/tmp/spot-s27`), by mouse with Playwright: Settings
+  on both desks, the dim chip and Install on Bob's task box, the picker on Ash's, the menu, dark and
+  light, at 1440x900, 1100x700 and 420x800; the mock's new screens in both themes. Stopped after;
+  only the owner's 4500, 4510 and 4511 listen.
+
+What I decided
+- A kind's registration has one more field than the brief named, `line`: the word the agent's
+  report line begins with (GitHub's two share "PR"); the id in capitals when left out. SPOT,
+  SUMMARY, QUESTION and REASON are refused.
+- A check that throws or takes more than 10 s does not hold: "not checked" with a note. GitHub's
+  own gh call has 9 s, so a slow gh says "could not be asked" (open holds, with a note) rather
+  than nothing. An address not shaped `<host>/<owner>/<repo>/pull/<n>` holds as neither PR kind,
+  so a plain link given by hand falls to Link.
+- The S26 rule "open or merged, never both" is gone: the picker toggles each kind freely.
+- What a person gives by hand or on Accept is a link, a file or a line of text; its kind is the
+  first asked kind of that form that holds and has not held yet, else the desk's own first of that
+  form, else (none holding) the first tried. The email's value is "who | subject"; old stores'
+  `subject` is folded in when read.
+- "Needs an artifact: <labels>." names the kinds by their labels; chips list kinds in the desk's
+  order (Spot's own first), so "Email, Pull request · open".
+- A text kind's chip reads "<label> · <hint, lowercased> <value>" ("Email · sent to Dana"); a
+  link field's words are the asked kind's hint ("A link that shows the work" when Link is asked).
+  "Sent to" and the paperclip show whenever the desk has a kind of that form, as before.
+- Found by use and fixed: GitHub's black mark was lost on the dark theme in Settings (now a mask),
+  and the 140px chip cap cut "Pull request · merged" in the light theme (200px in a row of
+  artifacts); `readOldProof` no longer gives a new proof of an unknown kind a form.
+- Extension pictures in Settings are drawn as a mask in the words' colour (GitHub's mark is black).
+  The menu keeps Tally's own icon file.
+- A page hears its own events only if its Referer is under `/extensions/<id>/`.
+- No dependency added.
+
+For the next person
+- `docs/extensions.md` is the API's page now; AGENTS.md points at it. When a quoted example
+  changes, `handbook.test.ts` fails until the page is brought along.
+- e2e specs install what they need through `install()`/`uninstall()` in `helpers.ts`;
+  `extensions.spec.ts` removes GitHub from both desks first, so it does not depend on order.
+- `examples.test.ts` and the e2e use the same ports (4501, 4512, 4513): run them one at a time.
+- Follow-ups 100 to 104 are what S27 leaves: a check's 10 s is a timer only, Install only for
+  what Spot ships, open and merged may both be asked, the scripted agent's default address is no
+  pull request's, and a plain link by hand on a task asking for a pull request.
