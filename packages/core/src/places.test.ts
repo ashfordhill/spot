@@ -12,6 +12,8 @@ import {
   placesOf,
   RECORD_LISTS,
   recordLists,
+  removedOf,
+  restoreWords,
   runTile,
   sentLanes,
   sentTile,
@@ -361,8 +363,8 @@ describe("one place for each task: a task that I sent (unit S31)", () => {
   it("withdrawn: Out's bin, and nowhere for the one it was sent to", () => {
     expect(where(sent({ status: "withdrawn" }))).toEqual(["sent/The bin"]);
     expect(where(sent({ status: "withdrawn" }), { me: BOB })).toEqual([]);
-    // A task of my own I removed is not in the bin: it was never sent.
-    expect(where(task({ from: ME, to: ME, status: "withdrawn" }))).toEqual([]);
+    // A task of my own I removed is not in Out's bin: it was never sent. It is In's (unit S36).
+    expect(where(task({ from: ME, to: ME, status: "withdrawn" }))).toEqual(["inbox/The bin"]);
   });
 
   it("keeps the rules the table does not name: one finished by hand and returned waits with them", () => {
@@ -417,6 +419,74 @@ describe("the bin (unit S30)", () => {
   it("says when a task was withdrawn: its last withdrawn event, else its last change", () => {
     const old = withdrawn(4, { events: [], updatedAt: at(7) });
     expect(binOf([old], ME)[0]?.at).toBe(at(7));
+  });
+});
+
+describe("the bins give back (unit S36)", () => {
+  const binnedAt = (minute: number, more: Partial<Task> = {}) =>
+    task({
+      status: "withdrawn",
+      events: [
+        { at: at(0), by: ME, kind: "sent", text: "" },
+        { at: at(minute), by: ME, kind: "withdrawn", text: "" },
+      ],
+      updatedAt: at(minute),
+      ...more,
+    });
+  const name = (id: string) => ({ [BOB]: "Bob", [CLEO]: "Cleo" })[id] ?? "";
+
+  it("In's bin: the Spots of my own that I removed, newest first by when, and nothing else", () => {
+    const early = binnedAt(2, { from: ME, to: ME });
+    const late = binnedAt(8, { from: ME, to: ME });
+    const sentAway = binnedAt(5, { from: ME, to: BOB });
+    const theirs = binnedAt(6, { from: BOB, to: BOB });
+    const toMe = binnedAt(7, { from: BOB, to: ME });
+    const waiting = task({ from: ME, to: ME });
+    const all = [early, sentAway, late, theirs, toMe, waiting];
+    const removed = removedOf(all, ME);
+    expect(removed.map((item) => item.task.id)).toEqual([late.id, early.id]);
+    expect(removed.map((item) => item.at)).toEqual([at(8), at(2)]);
+    // The two bins hold nothing in common: Out's has what I sent away.
+    expect(binOf(all, ME).map((item) => item.task.id)).toEqual([sentAway.id]);
+    // In no group of In's New.
+    expect(newCount(todo({ me: ME, tasks: all, runs: [] }))).toBe(1);
+  });
+
+  it("a Spot restored is out of its bin and back where it was", () => {
+    const own = binnedAt(3, { from: ME, to: ME });
+    expect(where(own)).toEqual(["inbox/The bin"]);
+    const ownBack = { ...own, status: "waiting" as const };
+    expect(where(ownBack)).toEqual(["inbox/Sent to you"]);
+    expect(removedOf([ownBack], ME)).toEqual([]);
+
+    const sentAway = binnedAt(3, { from: ME, to: BOB });
+    expect(where(sentAway)).toEqual(["sent/The bin"]);
+    const waiting = { ...sentAway, status: "waiting" as const };
+    expect(where(waiting)).toEqual(["sent/Waiting"]);
+    expect(where(waiting, { me: BOB })).toEqual(["inbox/Sent to you"]);
+    const sentBack = { ...sentAway, status: "rejected" as const };
+    expect(where(sentBack)).toEqual(["inbox/Sent back to you"]);
+    expect(binOf([waiting, sentBack], ME)).toEqual([]);
+  });
+
+  it("Restore says where it goes", () => {
+    const toBob = binnedAt(3, { from: ME, to: BOB });
+    expect(restoreWords(toBob, name)).toBe("Restore: sends it to Bob again");
+    // Passed on to Cleo before it was withdrawn: back to Cleo, who had it.
+    expect(restoreWords({ ...toBob, to: CLEO, via: [BOB] }, name)).toBe(
+      "Restore: sends it to Cleo again",
+    );
+    const sentBack = binnedAt(5, {
+      from: ME,
+      to: BOB,
+      events: [
+        { at: at(0), by: ME, kind: "sent", text: "" },
+        { at: at(2), by: BOB, kind: "rejected", text: "Not mine." },
+        { at: at(5), by: ME, kind: "withdrawn", text: "" },
+      ],
+    });
+    expect(restoreWords(sentBack, name)).toBe("Restore: back to your In, to change and send again");
+    expect(restoreWords(binnedAt(3, { from: ME, to: ME }), name)).toBe("Restore: back to your In");
   });
 });
 

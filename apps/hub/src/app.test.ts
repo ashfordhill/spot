@@ -456,6 +456,89 @@ describe("forbidden moves", () => {
   });
 });
 
+describe("restore (unit S36)", () => {
+  let bob: Who;
+  let lady: Who;
+  let key: Who;
+  beforeEach(async () => {
+    bob = await joinHub("BobBobber");
+    lady = await joinHub("Lady Allady");
+    key = await joinHub("Keymaster99");
+  });
+
+  it("the sender takes a withdrawn Spot back to its receiver, waiting, as it was", async () => {
+    const task = await send(bob, lady);
+    const url = `/tasks/${task.id}`;
+    const gone = (await call(bob, "POST", `${url}/withdraw`)).json<Task>();
+    expect(gone.status).toBe("withdrawn");
+    const res = await call(bob, "POST", `${url}/restore`);
+    expect(res.statusCode).toBe(200);
+    const back = res.json<Task>();
+    expect(back).toMatchObject({ status: "waiting", to: lady.person.id, needs: null });
+    const { status: _s, events: _e, updatedAt: _u, ...rest } = back;
+    const { status: _s2, events: _e2, updatedAt: _u2, ...was } = task;
+    expect(rest).toEqual(was);
+    expect(back.events.map((e) => [e.kind, e.by])).toEqual([
+      ["sent", bob.person.id],
+      ["withdrawn", bob.person.id],
+      ["restored", bob.person.id],
+    ]);
+    // The receiver has it again, and may run it.
+    expect((await call(lady, "GET", url)).json()).toEqual(back);
+    expect((await call(lady, "GET", "/tasks")).json<Task[]>().map((t) => t.id)).toEqual([task.id]);
+    expect((await call(lady, "POST", `${url}/start`, { runPrompt: "Go." })).statusCode).toBe(200);
+  });
+
+  it("one that had been sent back to the sender goes back as sent back", async () => {
+    const task = await send(bob, lady);
+    const url = `/tasks/${task.id}`;
+    await call(lady, "POST", `${url}/reject`, { reason: "Wrong repository." });
+    await call(bob, "POST", `${url}/withdraw`);
+    const back = (await call(bob, "POST", `${url}/restore`)).json<Task>();
+    expect(back.status).toBe("rejected");
+    // To change and send again.
+    const revised = await call(bob, "POST", `${url}/revise`, {
+      title: task.title,
+      prompt: task.prompt,
+      done: task.done,
+      fileIds: [],
+    });
+    expect(revised.json<Task>().status).toBe("waiting");
+  });
+
+  it("may be withdrawn and restored again, each in its events", async () => {
+    const task = await send(bob, lady);
+    const url = `/tasks/${task.id}`;
+    for (let round = 0; round < 2; round += 1) {
+      await call(bob, "POST", `${url}/withdraw`);
+      expect((await call(bob, "POST", `${url}/restore`)).statusCode).toBe(200);
+    }
+    const kinds = (await call(bob, "GET", url)).json<Task>().events.map((e) => e.kind);
+    expect(kinds).toEqual(["sent", "withdrawn", "restored", "withdrawn", "restored"]);
+  });
+
+  it("a Spot of my own that I removed comes back to me", async () => {
+    const own = await send(bob, bob, { done: { text: "", proofs: [] } });
+    const url = `/tasks/${own.id}`;
+    await call(bob, "POST", `${url}/withdraw`);
+    const back = (await call(bob, "POST", `${url}/restore`)).json<Task>();
+    expect(back).toMatchObject({ status: "waiting", from: bob.person.id, to: bob.person.id });
+  });
+
+  it("only the sender, only from withdrawn: 403; anyone else, 404", async () => {
+    const task = await send(bob, lady);
+    const url = `/tasks/${task.id}`;
+    // Not withdrawn: refused in the screens' words.
+    const waiting = await call(bob, "POST", `${url}/restore`);
+    expectError(waiting, 403);
+    expect(waiting.json()).toEqual({ error: "You cannot restore this Spot now: it is waiting." });
+    await call(bob, "POST", `${url}/withdraw`);
+    expectError(await call(lady, "POST", `${url}/restore`), 403);
+    expectError(await call(key, "POST", `${url}/restore`), 404);
+    expect((await call(bob, "GET", url)).json<Task>().status).toBe("withdrawn");
+  });
+});
+
 describe("the note", () => {
   let bob: Who;
   let lady: Who;
@@ -1898,6 +1981,42 @@ describe("the event stream", () => {
     expect(keySaw.map((s) => s.event)).toEqual(["task", "person"]);
     expect(keySaw[0]?.data).toMatchObject(passed);
     expect(moSaw.map((s) => s.event)).toEqual(["person"]);
+    stop.abort();
+  });
+
+  it("the receiver is told of the withdraw and of the restore, and is given the Spot again", async () => {
+    await hub.listen({ port: 0, host: "127.0.0.1" });
+    const base = `http://127.0.0.1:${(hub.server.address() as AddressInfo).port}`;
+    const bob = await joinHub("BobBobber");
+    const lady = await joinHub("Lady Allady");
+    const key = await joinHub("Keymaster99");
+    const stop = new AbortController();
+    const open = async (who: Who) => {
+      const res = await fetch(`${base}/events`, {
+        headers: { authorization: `Bearer ${who.token}` },
+        signal: stop.signal,
+      });
+      if (!res.body) throw new Error("no body");
+      return res.body;
+    };
+    const [ladyStream, keyStream] = await Promise.all([open(lady), open(key)]);
+    const task = await send(bob, lady);
+    await call(bob, "POST", `/tasks/${task.id}/withdraw`);
+    const back = (await call(bob, "POST", `/tasks/${task.id}/restore`)).json<Task>();
+    await call(key, "PATCH", "/me", { name: "Key" });
+    const isPerson = (seen: Seen) => seen.event === "person";
+    const [ladySaw, keySaw] = await Promise.all([
+      readUntil(ladyStream, isPerson),
+      readUntil(keyStream, isPerson),
+    ]);
+    expect(ladySaw.map((s) => [s.event, (s.data as Task).status])).toEqual([
+      ["task", "waiting"],
+      ["task", "withdrawn"],
+      ["task", "waiting"],
+      ["person", undefined],
+    ]);
+    expect(ladySaw[2]?.data).toEqual(back);
+    expect(keySaw.map((s) => s.event)).toEqual(["person"]);
     stop.abort();
   });
 });

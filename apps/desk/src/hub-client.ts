@@ -65,6 +65,7 @@ export class HubClient {
   send = (body: SendBody) => this.call<Task>("POST", "/tasks", body);
   revise = (id: string, body: ReviseBody) => this.move(id, "revise", body);
   withdraw = (id: string) => this.move(id, "withdraw");
+  restore = (id: string) => this.move(id, "restore");
   reject = (id: string, body: RejectBody) => this.move(id, "reject", body);
   start = (id: string, body: StartBody) => this.move(id, "start", body);
   progress = (id: string, body: ProgressBody) => this.move(id, "progress", body);

@@ -100,8 +100,9 @@ export const NEEDS_ACTION: readonly RunState[] = [...STOPPED, "needs-look", "fai
 const WITH_ME: readonly Task["status"][] = ["running", "failed", "stopped"];
 
 /**
- * When the task reached me: when it was sent or sent again (revised), when it was passed to me, or
- * when its sender returned work of mine for changes (unit S22); the latest of those.
+ * When the task reached me: when it was sent or sent again (revised), when it was passed to me,
+ * when its sender returned work of mine for changes (unit S22), or when its sender took it out of
+ * the bin (unit S36: it came to me again); the latest of those.
  */
 export function receivedAt(task: Task, me: string): string {
   const reached = task.events.findLast(
@@ -109,6 +110,7 @@ export function receivedAt(task: Task, me: string): string {
       event.kind === "sent" ||
       event.kind === "revised" ||
       event.kind === "returned" ||
+      event.kind === "restored" ||
       (event.kind === "passed" && event.text === me),
   );
   return reached?.at ?? task.createdAt;

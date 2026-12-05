@@ -13,6 +13,7 @@ import {
   moveRefusal,
   ownTask,
   passRefusal,
+  restoresTo,
   statusWords,
 } from "./machine.ts";
 import {
@@ -121,6 +122,7 @@ const inputs: { [A in Action]: ActionInput[A] } = {
   },
   "sign-off": {},
   return: { reason: "  The last page is still empty.  " },
+  restore: {},
 };
 
 type Row = {
@@ -169,6 +171,8 @@ const table: Row[] = [
   // Unit S22: the sender's two moves on work in review.
   { action: "sign-off", who: "sender", from: ["in-review"], to: "done", event: "signed-off" },
   { action: "return", who: "sender", from: ["in-review"], to: "running", event: "returned" },
+  // Unit S36: the sender takes it out of the bin (here, withdrawn while it waited).
+  { action: "restore", who: "sender", from: ["withdrawn"], to: "waiting", event: "restored" },
 ];
 
 const cases = table.flatMap((row) => row.from.map((status) => ({ ...row, status })));
@@ -442,9 +446,9 @@ describe("the task state machine", () => {
     }
 
     it("covers every status, action and person outside the table", () => {
-      // 12 actions × 8 statuses × 3 people, less the 19 allowed rows.
-      expect(cases).toHaveLength(19);
-      expect(forbidden).toHaveLength(12 * 8 * 3 - cases.length);
+      // 13 actions × 8 statuses × 3 people, less the 20 allowed rows.
+      expect(cases).toHaveLength(20);
+      expect(forbidden).toHaveLength(13 * 8 * 3 - cases.length);
     });
 
     it.each(forbidden)("$action by the $who on a $status task is refused", (move) => {
@@ -764,5 +768,126 @@ describe("review before done (unit S22)", () => {
   it("a task kept before reads review false", () => {
     const { review: _left, ...old } = taskIn("done");
     expect(TaskSchema.parse(old).review).toBe(false);
+  });
+});
+
+describe("restore: whatever is in a bin can be put back (unit S36)", () => {
+  const NEXT = "person-next";
+  const withdraw = (task: Task, at = NOW) => apply(task, SENDER, "withdraw", {}, at);
+  const restore = (task: Task, at = NOW) => apply(task, SENDER, "restore", {}, at);
+  const kinds = (task: Task) => task.events.map((event) => event.kind);
+
+  it("is the sender's alone, from withdrawn alone", () => {
+    for (const status of statuses) {
+      const task = taskIn(status);
+      expect(allowed(task, SENDER, "restore")).toBe(status === "withdrawn");
+      expect(allowed(task, RECEIVER, "restore")).toBe(false);
+      expect(allowed(task, STRANGER, "restore")).toBe(false);
+      if (status !== "withdrawn") {
+        expect(() => restore(task)).toThrow(ForbiddenMove);
+        expect(() => restore(task)).toThrow(
+          `You cannot restore this Spot now: ${statusWords(status)}.`,
+        );
+      }
+    }
+    expect(() => apply(taskIn("withdrawn"), RECEIVER, "restore", {}, NOW)).toThrow(
+      "You cannot restore this Spot now: it has been withdrawn.",
+    );
+  });
+
+  it("puts a Spot withdrawn while it waited back waiting, with the one who had it", () => {
+    const gone = withdraw(taskIn("waiting"), THEN);
+    expect(gone.status).toBe("withdrawn");
+    const back = restore(gone);
+    expect(back).toMatchObject({ status: "waiting", to: RECEIVER, needs: null, updatedAt: NOW });
+    expect(back.events.at(-1)).toEqual({ at: NOW, by: SENDER, kind: "restored", text: "" });
+    // The receiver may take it up again.
+    expect(allowed(back, RECEIVER, "start")).toBe(true);
+    expect(allowed(back, RECEIVER, "reject")).toBe(true);
+  });
+
+  it("puts a Spot withdrawn after it was sent back to me back as sent back", () => {
+    const rejected = apply(taskIn("waiting"), RECEIVER, "reject", inputs.reject, THEN);
+    const back = restore(withdraw(rejected, THEN));
+    expect(back.status).toBe("rejected");
+    expect(kinds(back)).toEqual(["sent", "rejected", "withdrawn", "restored"]);
+    // To change and send again, or to withdraw again.
+    expect(allowed(back, SENDER, "revise")).toBe(true);
+    expect(allowed(back, SENDER, "withdraw")).toBe(true);
+    expect(allowed(back, RECEIVER, "start")).toBe(false);
+    // Sent back, then sent again: it waits.
+    const revised = apply(rejected, SENDER, "revise", inputs.revise, THEN);
+    expect(restore(withdraw(revised)).status).toBe("waiting");
+  });
+
+  it("the move before the last withdraw says where: a send-back, or anything else", () => {
+    const at = (kind: TaskEventKind) => ({ at: THEN, by: SENDER, kind, text: "" });
+    expect(restoresTo({ events: [at("sent"), at("withdrawn")] })).toBe("waiting");
+    expect(restoresTo({ events: [at("sent"), at("rejected"), at("withdrawn")] })).toBe("rejected");
+    expect(restoresTo({ events: [at("sent"), at("passed"), at("withdrawn")] })).toBe("waiting");
+    expect(restoresTo({ events: [at("sent"), at("returned"), at("withdrawn")] })).toBe("waiting");
+    // A trip to the bin and back says nothing: the move before it does.
+    expect(
+      restoresTo({
+        events: [at("sent"), at("rejected"), at("withdrawn"), at("restored"), at("withdrawn")],
+      }),
+    ).toBe("rejected");
+    expect(restoresTo({ events: [] })).toBe("waiting");
+  });
+
+  it("changes nothing else: its words, files, review, who has it and the way it came", () => {
+    const passed = apply(
+      taskIn("waiting", {
+        files: [{ id: "file-1", name: "limits.md", size: 9, mime: "text/markdown" }],
+        review: true,
+        done: { text: "Every route answers 429.", proofs: ["link"], labels: { link: "Link" } },
+      }),
+      RECEIVER,
+      "pass",
+      { to: NEXT },
+      THEN,
+    );
+    const gone = withdraw(passed, THEN);
+    const back = restore(gone);
+    const { status: _s, events: _e, updatedAt: _u, ...rest } = back;
+    const { status: _s2, events: _e2, updatedAt: _u2, ...was } = passed;
+    expect(rest).toEqual(was);
+    expect(back).toMatchObject({ status: "waiting", to: NEXT, via: [RECEIVER], review: true });
+    expect(back.events.slice(0, -1)).toEqual(gone.events);
+  });
+
+  it("can be withdrawn again and restored again; each is in its events", () => {
+    let task = taskIn("waiting");
+    task = restore(withdraw(task, "2026-12-02T12:01:00.000Z"), "2026-12-02T12:02:00.000Z");
+    task = restore(withdraw(task, "2026-12-02T12:03:00.000Z"), "2026-12-02T12:04:00.000Z");
+    expect(task.status).toBe("waiting");
+    expect(kinds(task)).toEqual(["sent", "withdrawn", "restored", "withdrawn", "restored"]);
+    expect(task.events.map((event) => event.at).slice(1)).toEqual([
+      "2026-12-02T12:01:00.000Z",
+      "2026-12-02T12:02:00.000Z",
+      "2026-12-02T12:03:00.000Z",
+      "2026-12-02T12:04:00.000Z",
+    ]);
+  });
+
+  it("puts a Spot of my own that I removed back waiting with me, its Definition of Done still to write", () => {
+    const mine = taskIn("waiting", { from: SENDER, to: SENDER, done: { text: "", proofs: [] } });
+    const removed = apply(mine, SENDER, "withdraw", {}, THEN);
+    expect(removed.status).toBe("withdrawn");
+    const back = apply(removed, SENDER, "restore", {}, NOW);
+    expect(back).toMatchObject({ status: "waiting", from: SENDER, to: SENDER, done: mine.done });
+    expect(allowed(back, SENDER, "done-by-hand")).toBe(true);
+  });
+
+  it("a task kept before reads a restored event", () => {
+    const parsed = TaskSchema.parse({
+      ...taskIn("waiting"),
+      events: [
+        { at: THEN, by: SENDER, kind: "sent", text: "" },
+        { at: THEN, by: SENDER, kind: "withdrawn", text: "" },
+        { at: NOW, by: SENDER, kind: "restored", text: "" },
+      ],
+    });
+    expect(parsed.events.at(-1)?.kind).toBe("restored");
   });
 });

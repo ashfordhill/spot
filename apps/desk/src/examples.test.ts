@@ -5,6 +5,7 @@ import {
   type ArtifactFile,
   anyArtifact,
   type BoardItem,
+  binOf,
   boardClock,
   boardTile,
   dashboardLanes,
@@ -21,6 +22,7 @@ import {
   type Run,
   receivedAt,
   recordLists,
+  removedOf,
   sentLanes,
   sentTile,
   sentWay,
@@ -209,6 +211,7 @@ const newCounts = (set: Todo) =>
  *   Sent by me: not finished and not passed on, sent/Waiting; passed on, not finished, sent/
  *   Forwarded; handed back for my sign-off, inbox/To review; sent back to me, inbox/Sent back to
  *   you; done, sent/Done; withdrawn, Out's bin, in no lane.
+ *   Mine, removed (unit S36): In's bin, in no group.
  */
 function rulePlaces(v: View): Map<string, string> {
   const want = new Map<string, string>();
@@ -228,7 +231,8 @@ function rulePlaces(v: View): Map<string, string> {
     }
     if (task.to === v.me) {
       const run = latest.get(task.id);
-      if (task.status === "waiting")
+      if (task.status === "withdrawn" && task.from === v.me) want.set(task.id, "inbox/The bin");
+      else if (task.status === "waiting")
         want.set(task.id, task.via.length > 0 ? "inbox/Forwarded to you" : "inbox/Sent to you");
       else if (task.status === "in-review" || task.status === "done")
         want.set(task.id, "dashboard/Done");
@@ -295,6 +299,11 @@ describe("the demo's examples on Ash's desk (units S23, S26, S31)", () => {
     // Waiting holds 21 and 22, the task Bob's desk has in New and the one Bob's agent works on, and
     // (unit S34) one each for Mo, Cleo, Femi, Jun and Rosa; Done Bob's, and Priya's and Mo's.
     expect(counted(ash.sentBoard)).toEqual({ Waiting: 9, Forwarded: 2, Done: 3 });
+    // In's bin (unit S36): one of Ash's own, removed; Out's bin is empty.
+    expect(removedOf(ash.tasks, ash.me).map((item) => item.task.title)).toEqual([
+      "Tidy my notes on the cache rollout",
+    ]);
+    expect(binOf(ash.tasks, ash.me)).toEqual([]);
   });
 
   it("are the examples of the brief, each in its place", () => {

@@ -289,6 +289,12 @@ export async function buildHub(options: HubOptions): Promise<FastifyInstance> {
     "/tasks/:id/withdraw",
     move("withdraw", () => ({})),
   );
+  // Unit S36: the sender takes a withdrawn task out of the bin, back to where it was; its receiver
+  // hears of it as of any move and has it again.
+  app.post<WithId>(
+    "/tasks/:id/restore",
+    move("restore", () => ({})),
+  );
   app.post<WithId>(
     "/tasks/:id/reject",
     move("reject", (request) => parse(RejectBody, request.body)),

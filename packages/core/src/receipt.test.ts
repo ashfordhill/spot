@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  lastReturn,
   laterPrompts,
   outcomeOf,
   Receipt,
@@ -304,5 +305,29 @@ describe("the counts (unit S19)", () => {
     expect(Receipt.parse(receipt)).toEqual(receipt);
     expect(receipt).toMatchObject({ byHand: true, inputs: [], status: "done" });
     expect(receipt.prompts.run).toBeNull();
+  });
+});
+
+describe("the sender's last return (unit S22)", () => {
+  const event = (kind: Task["events"][number]["kind"], text = "") => ({
+    at: "2026-12-03T14:02:00.000Z",
+    by: SENDER,
+    kind,
+    text,
+  });
+
+  it("is the latest move's, and a trip to the bin and back (unit S36) does not hide it", () => {
+    const returned = [event("sent"), event("done"), event("returned", "The last page is empty.")];
+    expect(lastReturn({ events: returned })?.text).toBe("The last page is empty.");
+    expect(lastReturn({ events: [...returned, event("withdrawn")] })).toBeNull();
+    const back = [...returned, event("withdrawn"), event("restored")];
+    expect(lastReturn({ events: back })?.text).toBe("The last page is empty.");
+    expect(lastReturn({ events: [...back, event("withdrawn"), event("restored")] })?.text).toBe(
+      "The last page is empty.",
+    );
+    expect(lastReturn({ events: [...back, event("revised")] })).toBeNull();
+    expect(
+      lastReturn({ events: [event("sent"), event("withdrawn"), event("restored")] }),
+    ).toBeNull();
   });
 });

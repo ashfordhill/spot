@@ -209,6 +209,7 @@ describe("before joining", () => {
       ["POST", "/api/tasks", { title: "x" }],
       ["POST", "/api/tasks/some-id/revise", { title: "x" }],
       ["POST", "/api/tasks/some-id/withdraw"],
+      ["POST", "/api/tasks/some-id/restore"],
       ["POST", "/api/tasks/some-id/reject", { reason: "no" }],
       ["POST", "/api/files?name=a.txt", { a: 1 }],
       ["GET", "/api/files/some-id"],
@@ -318,6 +319,104 @@ describe("the life of a task, seen from two desks", () => {
       expect(people.find((p) => p.id === ash.me.id)?.name).toBe("Ash Ford");
     });
     expectError(await call(bob.desk, "PATCH", "/api/me", { name: "ASH FORD" }), 409);
+  });
+});
+
+describe("restore: out of the bin, back to where it was (unit S36)", () => {
+  it("a withdrawn Spot goes back to its receiver's In, without a reload, and to my Out", async () => {
+    const ash = await joined("Ash");
+    const bob = await joined("Bob");
+    await bob.desk.listen({ port: 0, host: "127.0.0.1" });
+    const port = (bob.desk.server.address() as AddressInfo).port;
+    const task = await send(ash, bob);
+    await eventually(async () => expect(ids(await box(bob, "inbox"))).toEqual([task.id]));
+
+    // Ash withdraws it: Bob's desk lets it go.
+    await call(ash.desk, "POST", `/api/tasks/${task.id}/withdraw`);
+    await eventually(async () => {
+      expect(await box(bob, "inbox")).toEqual([]);
+      expect((await state(bob)).signals.inbox).toBe(0);
+    });
+
+    // Bob's screens are open on the desk's stream; nothing reloads.
+    const stop = new AbortController();
+    const res = await fetch(`http://127.0.0.1:${port}/api/events`, { signal: stop.signal });
+    if (!res.body) throw new Error("no body");
+    const seen: { event: string; data: unknown }[] = [];
+    const read = readEvents(
+      res.body,
+      2000,
+      () => stop.abort(),
+      (event, data) => {
+        seen.push({ event, data });
+      },
+    ).catch(() => {});
+
+    const restored = await call(ash.desk, "POST", `/api/tasks/${task.id}/restore`);
+    expect(restored.statusCode).toBe(200);
+    expect(restored.json<Task>()).toMatchObject({ id: task.id, status: "waiting", to: bob.me.id });
+    // Mine: in Out's Waiting again (the sent box), at once.
+    expect(ids(await box(ash, "sent"))).toEqual([task.id]);
+    // Bob's: in his In again, its count up, and his screens are told of both.
+    await eventually(async () => {
+      expect(ids(await box(bob, "inbox"))).toEqual([task.id]);
+      expect((await state(bob)).signals.inbox).toBe(1);
+      const told = seen.filter((s) => s.event === "task").map((s) => (s.data as Task).status);
+      expect(told).toEqual(["waiting"]);
+      expect(seen.some((s) => s.event === "state")).toBe(true);
+    });
+    stop.abort();
+    await read;
+    const last = seen.findLast((s) => s.event === "state")?.data as DeskState;
+    expect(last.signals.inbox).toBe(1);
+    // It waits with him, as it did before it was withdrawn.
+    expect((await call(bob.desk, "GET", `/api/tasks/${task.id}`)).json<Task>().status).toBe(
+      "waiting",
+    );
+  });
+
+  it("one that had been sent back to me is in my In again, sent back; mine of my own too", async () => {
+    const ash = await joined("Ash");
+    const bob = await joined("Bob");
+    const task = await send(ash, bob);
+    await call(bob.desk, "POST", `/api/tasks/${task.id}/reject`, { reason: "Not mine." });
+    await eventually(async () => expect((await state(ash)).signals.inbox).toBe(1));
+    await call(ash.desk, "POST", `/api/tasks/${task.id}/withdraw`);
+    expect((await state(ash)).signals.inbox).toBe(0);
+    const back = await call(ash.desk, "POST", `/api/tasks/${task.id}/restore`);
+    expect(back.json<Task>().status).toBe("rejected");
+    // "Sent back to you" again: In's count has it.
+    expect((await state(ash)).signals.inbox).toBe(1);
+
+    const own = await send(ash, ash, { done: { text: "", proofs: [] } });
+    await call(ash.desk, "POST", `/api/tasks/${own.id}/withdraw`);
+    expect(ids(await box(ash, "inbox"))).toEqual([]);
+    const mine = await call(ash.desk, "POST", `/api/tasks/${own.id}/restore`);
+    expect(mine.json<Task>()).toMatchObject({ status: "waiting", to: ash.me.id });
+    expect(ids(await box(ash, "inbox"))).toEqual([own.id]);
+    expect((await state(ash)).signals.inbox).toBe(2);
+  });
+
+  it("passes on the hub's refusals, and says when the hub cannot be reached", async () => {
+    const ash = await joined("Ash");
+    const bob = await joined("Bob");
+    const task = await send(ash, bob);
+    // Not in the bin.
+    const waiting = await call(ash.desk, "POST", `/api/tasks/${task.id}/restore`);
+    expectError(waiting, 403);
+    expect(waiting.json()).toEqual({ error: "You cannot restore this Spot now: it is waiting." });
+    await call(ash.desk, "POST", `/api/tasks/${task.id}/withdraw`);
+    // Not the receiver's to restore.
+    expectError(await call(bob.desk, "POST", `/api/tasks/${task.id}/restore`), 403);
+
+    await hub.close();
+    const away = await call(ash.desk, "POST", `/api/tasks/${task.id}/restore`);
+    expectError(away, 502);
+    expect(away.json<{ error: string }>().error).toMatch(/cannot be reached/);
+    // Nothing moved: it is still in the bin.
+    const kept = (await call(ash.desk, "GET", "/api/tasks")).json<Task[]>();
+    expect(kept.map((t) => [t.id, t.status])).toEqual([[task.id, "withdrawn"]]);
+    hub = await startHub(0);
   });
 });
 

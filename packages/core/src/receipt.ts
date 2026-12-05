@@ -106,10 +106,13 @@ export const returnedCount = (task: Pick<Task, "events">): number =>
 
 /**
  * The sender's return for changes (unit S22) while it is the task's latest move: its text is what
- * they want changed. Null when the task has moved on since, or was never returned.
+ * they want changed. Null when the task has moved on since, or was never returned. A trip to the
+ * bin and back (unit S36: withdrawn, then restored) is no move: the task is back as it was.
  */
 export const lastReturn = (task: Pick<Task, "events">): TaskEvent | null => {
-  const last = task.events.at(-1);
+  let at = task.events.length - 1;
+  while (task.events[at]?.kind === "restored" && task.events[at - 1]?.kind === "withdrawn") at -= 2;
+  const last = task.events[at];
   return last?.kind === "returned" ? last : null;
 };
 

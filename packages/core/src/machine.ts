@@ -30,7 +30,8 @@ export type Action =
   | "pass"
   | "done-by-hand"
   | "sign-off"
-  | "return";
+  | "return"
+  | "restore";
 export const actions: readonly Action[] = [
   "send",
   "revise",
@@ -44,6 +45,7 @@ export const actions: readonly Action[] = [
   "done-by-hand",
   "sign-off",
   "return",
+  "restore",
 ];
 
 export type ActionInput = {
@@ -101,6 +103,8 @@ export type ActionInput = {
   "sign-off": Record<string, never>;
   /** The sender sends the work back for changes (unit S22): what should change, 1..2000. */
   return: { reason: string };
+  /** The sender takes a withdrawn task out of the bin, back to where it was (unit S36). */
+  restore: Record<string, never>;
 };
 
 type Rule = { who: "sender" | "receiver"; from: readonly TaskStatus[] };
@@ -119,6 +123,8 @@ const rules: Record<Exclude<Action, "send">, Rule> = {
   // Unit S22: while a task is in review, only its sender moves it, and only these two ways.
   "sign-off": { who: "sender", from: ["in-review"] },
   return: { who: "sender", from: ["in-review"] },
+  // Unit S36: whatever is in a bin can be put back, by the one who put it there.
+  restore: { who: "sender", from: ["withdrawn"] },
 };
 
 /** Each move as the screens say it, with the task in it (unit S25). */
@@ -135,6 +141,7 @@ const moveWords: Record<Action, string> = {
   "done-by-hand": "finish this Spot by hand",
   "sign-off": "sign this Spot off",
   return: "send this Spot back for changes",
+  restore: "restore this Spot",
 };
 
 /**
@@ -229,6 +236,20 @@ export function doneRefusal(
     return DONE_REQUIRED;
   }
   return null;
+}
+
+/**
+ * Where a withdrawn task goes back to when it is restored (unit S36): where it was when it was
+ * withdrawn. A task is withdrawn only while it waits or was sent back (the table), so the last
+ * move before it that is not a withdraw or a restore says which: a send-back leaves it sent back
+ * to its sender; anything else (sent, sent again, passed on, returned after it was done by hand,
+ * restored) leaves it waiting with whoever has it.
+ */
+export function restoresTo(task: Pick<Task, "events">): "waiting" | "rejected" {
+  const before = task.events.findLast(
+    (event) => event.kind !== "withdrawn" && event.kind !== "restored",
+  );
+  return before?.kind === "rejected" ? "rejected" : "waiting";
 }
 
 /** Makes the move and returns the changed task (the one given is left alone). */
@@ -410,6 +431,13 @@ export function apply<A extends Action>(
       next.events.push(event("returned", reason));
       break;
     }
+    case "restore":
+      // Unit S36: back where it was, and nothing else of it changes: its words, files, review,
+      // who has it and the way it came are as they were when it was withdrawn.
+      next.status = restoresTo(task);
+      next.needs = null;
+      next.events.push(event("restored"));
+      break;
   }
   return next;
 }

@@ -266,6 +266,8 @@ export const TaskEventKind = z.enum([
   "signed-off",
   /** The sender sent the work back for changes (unit S22); `text` is what should change. */
   "returned",
+  /** The sender took it out of the bin, back to where it was when withdrawn (unit S36). */
+  "restored",
 ]);
 export type TaskEventKind = z.infer<typeof TaskEventKind>;
 

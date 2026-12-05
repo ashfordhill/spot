@@ -515,6 +515,11 @@ export async function buildDesk(options: DeskOptions): Promise<FastifyInstance> 
       took(await hub(atOf(request)).withdraw(request.params.id)),
     );
 
+    // Out of the bin, back to where it was (unit S36): passed on to the hub.
+    joined.post<WithId>("/api/tasks/:id/restore", async (request) =>
+      took(await hub(atOf(request)).restore(request.params.id)),
+    );
+
     // Sent back: the desk keeps its own record of it (unit S16), for my Dashboard.
     joined.post<WithId>("/api/tasks/:id/reject", async (request) =>
       handledNow(

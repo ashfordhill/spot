@@ -295,6 +295,15 @@ describe("the todo set (unit S21; In's New and the Dashboard's Needs action, uni
     expect(set.action).toEqual([{ run: one, task: failed, since: at(8), why: "failed" }]);
     expect(set["sent-back"]).toEqual([{ group: "sent-back", task: back, by: BOB, since: at(6) }]);
     expect(receivedAt(task({ createdAt: at(1) }), ME)).toBe(at(1));
+    // Restored from its sender's bin (unit S36): it came to me again.
+    const restored = task({
+      events: [
+        { at: at(1), by: BOB, kind: "sent", text: "" },
+        { at: at(2), by: BOB, kind: "withdrawn", text: "" },
+        { at: at(5), by: BOB, kind: "restored", text: "" },
+      ],
+    });
+    expect(receivedAt(restored, ME)).toBe(at(5));
   });
 
   it("To review (unit S22): who did the work and when it came; returned work is received again", () => {

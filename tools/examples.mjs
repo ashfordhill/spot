@@ -43,6 +43,8 @@
  * desk, still waits. Ash's In has something in each group of New and two records in each list;
  * Ash's Out has two tasks its receivers passed on, one of them twice.
  *
+ * Unit S36: one task of Ash's own was removed, so In's bin has something to restore.
+ *
  * Gives the number of runs on each desk, and the hub tokens of everyone with no desk (the test reads
  * the tasks as each of them).
  */
@@ -675,6 +677,13 @@ async function seedAll({ hubUrl, invite, work, desks, pace, times }) {
     },
     d2(10, 10),
   );
+
+  // Unit S36: a task of Ash's own, removed later that day: In's bin has something to restore.
+  const rolloutNotes = await send("Ash", "Ash", d2(11, 15), {
+    title: "Tidy my notes on the cache rollout",
+    done: "The notes are one page, in the order things happened.",
+  });
+  await move("Ash", rolloutNotes, "withdraw", undefined, d2(16, 5));
 
   // Unit S31: two more of what Ash did not work on, for In's lists. Passed on by Ash to Mo.
   const german = await send("Bob", "Ash", d2(9, 20), {

@@ -1,4 +1,4 @@
-import { lastStart } from "./machine.ts";
+import { lastStart, ownTask, restoresTo } from "./machine.ts";
 import type { Handled, Run, Task } from "./schemas.ts";
 import {
   type ActionItem,
@@ -24,6 +24,8 @@ import {
  *              (with "Under review" while its sender signs it off).
  *   Out        what I asked of others: Waiting, Forwarded, Done; and on its bar the bin, the tasks
  *              I sent and withdrew (unit S30), in no lane.
+ * In has a bin on its bar too (unit S36): the tasks of my own that I removed. Whatever is in a bin
+ * can be restored from it, to where it was.
  */
 
 /** A lane of a board: its name and its items. */
@@ -497,23 +499,55 @@ export function keepChoices(
     : kept;
 }
 
-/** A task in the bin: a task I sent and withdrew (unit S30), and when I withdrew it. */
+/**
+ * A task in a bin: a task I sent and withdrew (unit S30), or a task of my own that I removed (unit
+ * S36), and when it went in.
+ */
 export type Binned = { task: Task; at: string };
 
 /** When a withdrawn task was withdrawn: its last `withdrawn` event, else its last change. */
 export const withdrawnAt = (task: Pick<Task, "events" | "updatedAt">): string =>
   task.events.findLast((event) => event.kind === "withdrawn")?.at ?? task.updatedAt;
 
-/**
- * The bin (unit S30): the tasks I sent to someone else and withdrew, newest first by when each was
- * withdrawn. They are in no lane and on no other screen; the bin is on Out's bar. A task of my own
- * that I removed is not here: it was never sent (and is never on Out).
- */
-export function binOf(tasks: Iterable<Task>, me: string): Binned[] {
-  return [...tasks]
-    .filter((task) => task.from === me && task.to !== me && task.status === "withdrawn")
+/** The tasks the filter keeps that are withdrawn, newest first by when each was withdrawn. */
+const binned = (tasks: Iterable<Task>, keep: (task: Task) => boolean): Binned[] =>
+  [...tasks]
+    .filter((task) => task.status === "withdrawn" && keep(task))
     .map((task) => ({ task, at: withdrawnAt(task) }))
     .sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
+
+/*
+ * Bins give back (unit S36): whatever a person can put in a bin, they can restore from it with one
+ * press, to where it was (`restore` in machine.ts). There are two bins, drawn alike, each on the
+ * bar of the screen it belongs to; a new kind of bin comes with its Restore.
+ */
+
+/**
+ * Out's bin (unit S30): the tasks I sent to someone else and withdrew, newest first by when each
+ * was withdrawn. They are in no lane and on no other screen. A task of my own that I removed is
+ * not here: it was never sent (and is never on Out); it is In's bin (`removedOf`).
+ */
+export function binOf(tasks: Iterable<Task>, me: string): Binned[] {
+  return binned(tasks, (task) => task.from === me && task.to !== me);
+}
+
+/**
+ * In's bin (unit S36): the tasks of my own that I removed, newest first by when each was removed.
+ * They are in no group and on no other screen; restored, one waits in In's "New" again.
+ */
+export function removedOf(tasks: Iterable<Task>, me: string): Binned[] {
+  return binned(tasks, (task) => task.from === me && task.to === me);
+}
+
+/**
+ * What Restore does, as its title and label say it (unit S36): a Spot I withdrew goes back to the
+ * one who has it ("Restore: sends it to Bob again"), or to my In when it had been sent back to me;
+ * a Spot of my own goes back to my In.
+ */
+export function restoreWords(task: Task, name: (id: string) => string): string {
+  if (ownTask(task)) return "Restore: back to your In";
+  if (restoresTo(task) === "rejected") return "Restore: back to your In, to change and send again";
+  return `Restore: sends it to ${name(task.to) || "them"} again`;
 }
 
 /** Why a task I sent back is back with me: my reason, as the last send-back says it. */
@@ -542,11 +576,11 @@ type PlacesInput = {
 
 /**
  * Where each task is, by its id (unit S31's table): on one of the three screens, or none (a task
- * between others, a task of my own I removed). In holds "New" (the todo set's groups) and the
- * records of what I passed on and sent back; the Dashboard my runs and what I did by hand; Out the
- * tasks I sent to someone else (never a task of my own) in its lanes, and those I withdrew in its
- * bin ("The bin", unit S30). The screens draw the same functions this reads, so a test can see
- * that no task is on two.
+ * between others). In holds "New" (the todo set's groups), the records of what I passed on and
+ * sent back, and in its bin the tasks of my own I removed ("The bin", unit S36); the Dashboard my
+ * runs and what I did by hand; Out the tasks I sent to someone else (never a task of my own) in
+ * its lanes, and those I withdrew in its bin ("The bin", unit S30). The screens draw the same
+ * functions this reads, so a test can see that no task is on two.
  */
 export function placesOf({
   me,
@@ -587,5 +621,6 @@ export function placesOf({
     for (const task of lane.items) put(task.id, { screen: "sent", where: lane.name });
   }
   for (const { task } of binOf(all, me)) put(task.id, { screen: "sent", where: "The bin" });
+  for (const { task } of removedOf(all, me)) put(task.id, { screen: "inbox", where: "The bin" });
   return places;
 }
