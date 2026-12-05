@@ -439,6 +439,7 @@ and `pretend` is a 400. An extension has no use for either.
 | `POST /api/tasks` | `{ to, title, prompt?, done, fileIds?, review? }` | `Task`; `review` (unit S22) is "Review before done", false when left out and on a Spot to myself; the desk adds `done.labels` (unit S27: each kind's label) |
 | `POST /api/tasks/:id/revise` | `{ title, prompt?, done, fileIds?, review? }` | `Task`; `review` left out keeps the Spot's own |
 | `POST /api/tasks/:id/withdraw` | | `Task` |
+| `POST /api/tasks/:id/restore` | | `Task` (unit S36): the sender puts a withdrawn Spot back where it was, `waiting` with whoever had it or `rejected` (sent back to me), nothing else changed, event `restored`; 403 for anyone else and for a Spot that is not `withdrawn`. Both people's desks get the `task` event, so the receiver has it in their New again |
 | `POST /api/tasks/:id/reject` | `{ reason }` | `Task`; the desk keeps a `Handled` of it |
 | `PUT /api/tasks/:id/note` | `{ note }` | `Task`: the receiver's one line on the result, once the run has ended |
 | `GET /api/tasks/:id/receipt` | | `Receipt`: the receipt as data (below), once a run of the Spot has ended |
@@ -526,7 +527,8 @@ Notes:
 - A Spot of my own (unit S19): `POST /api/tasks` with `to` my own id. It is in my In's New and
   never on Out. Its `done.text` may be "" while it waits; it is needed (409, from the hub) before it is run
   (`execute`) or passed on, and I write it with `revise` (I am its sender). There is no send-back
-  (`reject` is 403): `withdraw` removes it. Passed on, it is an ordinary Spot from me, `via` [].
+  (`reject` is 403): `withdraw` removes it, and `restore` puts it back in my New (unit S36).
+  Passed on, it is an ordinary Spot from me, `via` [].
   A Spot sent or revised to someone else with an empty `done.text` is 400.
 - Spots are kept in the desk's memory and follow the hub's event stream, so the boxes answer at
   once, and from what the desk last knew while the hub cannot be reached.

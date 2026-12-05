@@ -784,6 +784,9 @@ shows all, newest first, scrolling inside its box. The owner may want a way to e
 task back (a withdrawn task cannot be sent again today: a new one has to be written), or a limit
 on how far back it reaches.
 
+Unit S36: putting back is done (Restore, in both bins, and In has a bin of its own). Emptying a
+bin, and a limit on how far back it reaches, are still the owner's question.
+
 ## 106. "Your prompts" are read from the run's log (unit S30)
 
 The list beside a run is the log's `me` lines, one for each `say` (what I said, my answers, a
@@ -982,3 +985,32 @@ receive a Spot from Ash (so Out's rows show, one of them too long for a narrow w
 in every face picker (Send a Spot, pass it on) and will be in Prompt metrics (S35) with little to
 show. If the owner wants a smaller cast, fewer of them will do as long as Ash's "Waiting" keeps six
 people or more (the row then still moves at 420 wide).
+
+## 131. "Done" on a GitHub comment is not a bin: a question for the owner (unit S36)
+
+The rule since S36 is that whatever a person can put in a bin, they can restore from it. The GitHub
+extension's "Done" on a pull request comment (unit S28, not built yet) marks a comment as dealt
+with; it is not a bin, and S36 did not touch it. Should a comment marked "Done" be put back the
+same way, with one press, or is marking it Done different from putting it away?
+
+## 132. A restored Spot is "Received" when it came back (unit S36)
+
+`receivedAt` counts the `restored` event as it counts `sent`, `revised` and `passed`: a Spot
+withdrawn and restored shows its receiver, in New, the time it came back, and sorts in New by it.
+The other way, the time it was first sent, would put it among older rows as if it had never left.
+Nobody chose; it is the simplest that says what happened on the receiver's side.
+
+## 133. A Spot handed back for changes keeps its "wants changes" after the bin (unit S36)
+
+A Spot done by hand and returned for changes is `waiting` with its receiver; withdrawn and
+restored, it is `waiting` again, and `lastReturn` (the receipt's and the box's "wants changes")
+looks past the `withdrawn` and `restored` pair to the `returned` before it, so the reason stays.
+Restore goes back by the events: the last one that is not `withdrawn` or `restored` says where.
+
+## 134. The e2e spec for the bins runs after settings.spec.ts (unit S36)
+
+`apps/web/e2e/trash.spec.ts` has Bob run a Spot of Ash's, and Tally (in `settings.spec.ts`) adds
+up what Bob's runs of Ash's Spots cost, so the bins' spec is named to run after it (the specs run
+in the order of their names). It runs after `teammates.spec.ts` too, which leaves six Spots in
+Out's bin: it counts from what the bin holds when it starts.
+

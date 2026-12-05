@@ -222,8 +222,18 @@ box on Out or in the box of a Spot sent back to you) goes to the bin: in no lane
 screen. The bin is the button after Out's title, with a small quiet count while it holds anything
 ("The bin: 2 withdrawn Spots" when the pointer rests on it). Pressing it opens "Withdrawn": each
 Spot's title, who it was sent to and when you withdrew it, newest first; empty, it says "Nothing
-withdrawn." Pressing a row opens the Spot to read. A withdrawn Spot cannot be put back, and the
-bin is not emptied. The person it was sent to has no trace of it.
+withdrawn." Pressing a row opens the Spot to read. The person it was sent to has no trace of it
+while it is in the bin.
+
+**Restore** (unit S36). Whatever you put in a bin you can put back with one press. At the right end
+of each row of the bin is Restore, the circle arrow alone; resting the pointer on it says where the
+Spot goes: "Restore: sends it to Bob again", or "Restore: back to your In, to change and send
+again" for one Bob had sent back to you. Press it and nothing is asked: the row leaves, the box
+stays open and the count goes down. The Spot is where it was before you withdrew it, waiting in
+Out's Waiting and in Bob's In again (his count goes up, with no reload), or in your In under "Sent
+back to you"; nothing else about it changed. You can withdraw it and restore it again. The box of
+a Spot opened from the bin has the same Restore at its foot. When the hub cannot be reached, the
+box says so and nothing moves. A bin is never emptied.
 
 **A Spot for yourself.** Press "Send a Spot" in the menu and choose "You", first among the faces;
 for yourself The Definition of Done may be left empty, and "Review before done" stays off and dim
@@ -232,8 +242,11 @@ S30 took away the Inbox's quick line and pasting a message into it.) A Spot
 of your own waits in your In, under "Sent to you", and is never on Out.
 Opened, its Definition of Done is yours to write: while it is empty it is marked, and ▶ and the
 forward arrow stay off, since a Spot is run or passed on only with one. There is no send back:
-the bin removes it, after asking once ("Remove this Spot?"). Passed on, it is an ordinary Spot
-from you.
+the bin ("Remove: moves it to the bin") removes it, after asking once ("Remove this Spot?").
+Removed, it is in In's bin, the button after In's title and count ("The bin: 1 removed Spot"):
+"Removed" lists each Spot of your own you removed and when, newest first ("Nothing removed." when
+empty); a row opens it to read, and Restore ("Restore: back to your In") puts it back in New under
+"Sent to you" (unit S36). Passed on, it is an ordinary Spot from you.
 
 **Done by hand.** Some Spots you do yourself: a merge, a reply, a test by hand. In the box of any
 waiting Spot in your In, press the check beside ▶ ("Done by hand"): give a link to what you did
@@ -646,6 +659,8 @@ curl -s "$ASH/api/tasks?box=sent"
 curl -s -X POST $ASH/api/tasks/<task id>/revise -H 'content-type: application/json' \
   -d '{"title":"Add rate limits to feed-service","prompt":"","done":{"text":"…","proofs":[]}}'
 curl -s -X POST $ASH/api/tasks/<task id>/withdraw
+# Ash puts it back from the bin (unit S36): where it was, sent back to Ash (rejected) again.
+curl -s -X POST $ASH/api/tasks/<task id>/restore
 
 # Bob passes a waiting task on to Lady instead (not to himself, not to Ash, who sent it). It leaves
 # his In's New and lands in hers ("Forwarded to you"); Ash's sent box has it with Lady, via Bob

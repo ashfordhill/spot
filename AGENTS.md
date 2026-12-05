@@ -26,6 +26,8 @@ done is in [docs/handoff.md](docs/handoff.md). How to run it is in [docs/guide.m
 - **No extras.** Build what the design names. An icon replaces a word wherever the icon is clear
   alone; every icon-only control has a `title` and an `aria-label`. No onboarding tours, no themes
   beyond the two, no analytics.
+- **Bins give back.** Whatever a person can put in a bin, they can restore from it with one press,
+  to where it was. A new kind of bin comes with its Restore.
 - **The root README belongs to the owner.** Agents never edit it.
 - **Node 24 on PATH:** `export PATH=/home/ash/.nvm/versions/node/v24.21.0/bin:$PATH`, then use
   pnpm (12.16.1) for everything.

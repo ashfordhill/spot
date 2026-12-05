@@ -108,7 +108,8 @@ type TaskStatus = "waiting" | "rejected" | "withdrawn" | "running" | "done" | "f
 type Need = "input" | "permission" | "proof" | "look";          // look: my own look at a file (S31)
 type TaskEvent = { at: string; by: string; kind: "sent" | "revised" | "rejected" | "withdrawn"
   | "started" | "done" | "failed" | "stopped" | "passed"
-  | "signed-off" | "returned"; text: string };  // passed: text = the new receiver's id; returned (S22): what should change
+  | "signed-off" | "returned"                    // passed: text = the new receiver's id; returned (S22): what should change
+  | "restored"; text: string };                  // S36: put back from the bin
 
 type Task = {
   id: string; from: string; to: string;          // person ids; from === to is allowed
@@ -245,6 +246,7 @@ they are.
 | send | sender | (new) | waiting | event `sent`; to someone else only with a Definition of Done (S19) |
 | revise | sender | waiting, rejected | waiting | replaces title, prompt, done, files; event `revised`; to someone else only with a Definition of Done |
 | withdraw | sender | waiting, rejected | withdrawn | event `withdrawn` |
+| restore | sender | withdrawn | waiting, or rejected when it had been sent back to the sender (S36) | where it was before it was withdrawn: the last event that is not `withdrawn` or `restored` says which (`restoresTo`); clears `needs`; nothing else changes; event `restored`. It can be withdrawn and restored again |
 | reject | receiver | waiting, failed, stopped | rejected | reason required (1..2000); event `rejected` with the reason as text; never on a task of my own (S19) |
 | start | receiver | waiting, failed, stopped | running | sets `runPrompt`; event `started`; only with a Definition of Done (S19) |
 | progress | receiver | running | running | sets `needs` and `costUsd`; no event |
@@ -259,7 +261,8 @@ they are.
 `apply(task, personId, action, input, now): Task` (throws on a move the table forbids) and
 `passRefusal(task, personId, to): string | null` (why a pass to `to` is refused, or null),
 `ownTask(task)`, `doneMissing(task)` and `doneRefusal(done, action, from, to): string | null` (why
-a move is refused for want of a Definition of Done, or null; S19). The hub
+a move is refused for want of a Definition of Done, or null; S19), and `restoresTo(task)` (S36:
+"waiting" or "rejected", where a restore puts a withdrawn task). The hub
 is the only place that calls `apply` for real; the desk and the web app use `allowed` to decide
 which controls to show.
 
@@ -304,6 +307,7 @@ it has been sent back.", never "rejected" or "in-review".
 | `GET /tasks/:id` | | `Task` |
 | `POST /tasks/:id/revise` | `{ title, prompt, done, fileIds, review? }` | `Task`; `review` left out keeps the task's own (S22) |
 | `POST /tasks/:id/withdraw` | | `Task` |
+| `POST /tasks/:id/restore` | | `Task` (S36): the sender's, from `withdrawn` only (403 otherwise); both people are sent the task event |
 | `POST /tasks/:id/reject` | `{ reason }` | `Task` |
 | `POST /tasks/:id/start` | `{ runPrompt }` | `Task` |
 | `POST /tasks/:id/progress` | `{ needs, costUsd }` | `Task` |
@@ -374,6 +378,7 @@ Errors are `{ error: string }`. All bodies are JSON unless noted.
 | `POST /api/tasks` | `{ to, title, prompt, done, fileIds, review? }` | `Task` (S22: `review`); the desk fills `done.labels` (S27): each kind's label from its registry, else the one given |
 | `POST /api/tasks/:id/revise` | `{ title, prompt, done, fileIds, review? }` | `Task` (S22: `review` left out keeps it; S27: `done.labels` as for a send, else the task's own) |
 | `POST /api/tasks/:id/withdraw` | | `Task` |
+| `POST /api/tasks/:id/restore` | | `Task` (S36): passed on to the hub; the task is where it was before it was withdrawn, and the receiver's desk takes it up again from the hub's event |
 | `POST /api/tasks/:id/reject` | `{ reason }` | `Task`; the desk keeps a `Handled` of it (S16) |
 | `PUT /api/tasks/:id/note` | `{ note }` | `Task` (passed on to the hub) |
 | `GET /api/tasks/:id/receipt` | | `Receipt` (S17): passed on to the hub once the hub has been told how this desk's run of the task ended; the receiver's desk answers from its own run when the hub cannot be reached |
@@ -827,6 +832,11 @@ last row is inside the scroll (In's columns, the lanes of the Dashboard and Out,
 with their cards and scroll as one, Settings, a run's side and conversation, an extension's
 frame). Scrolled to its end, the last row is whole with the inset under it.
 
+**Bins give back** (S36). Whatever a person can put in a bin, they can restore from it with one
+press, to where it was. A new kind of bin comes with its Restore. There are two bins, one component
+(`sent/Bin.tsx`): Out's ("Withdrawn") and In's ("Removed"), below. No bin is emptied and none has a
+limit on how far back it reaches; both are the owner's to decide.
+
 **The todo set** (S21; S26; S31). Everything that needs me, worked out by one rule (`todo` in
 `packages/core/src/todo.ts`) that the screens and the desk's `signals` share, in two parts:
 
@@ -849,8 +859,9 @@ all). One place for each task (S26, S31): `placesOf` in `places.ts` says where e
 group or list, or a board's lane), and a test of the demo's examples checks that none is in two
 places. The whole table is in [the rules](../rules.md).
 
-**In** (S31; "Inbox" from S1 to S30; the mock's screens 18, 19 and 51). The bar: "In", the count
-of New (a small indigo-tinted pill), and "What others sent you.". Right under it, two columns side
+**In** (S31; "Inbox" from S1 to S30; the mock's screens 18, 19, 51 and 66). The bar: "In", the
+count of New (a small indigo-tinted pill), after it In's bin (S36, below), and "What others sent
+you.". Right under it, two columns side
 by side, "New" on the left (about three fifths of the width), "Forwarded" and "Sent back" one under
 the other on the right; where the screen is under 760px wide, one column: New, then Forwarded, then
 Sent back. Each column's head has its name and count (`--well`).
@@ -890,7 +901,8 @@ Bob passed it to Mo. Mo passed it to Priya."; `wayWords`).
 **A task for myself** (S19; S30). It is sent to "You" from "Send a Spot" in the menu. The quick
 line S19 put above the queue ("A task for myself", and what it did with a paste) is gone since S30:
 the new-task box already offers "You". In the queue, From says "You" with my face for a task of my
-own; one with no Definition of Done yet cannot be picked up to pass it on.
+own; one with no Definition of Done yet cannot be picked up to pass it on. Removed, it is in In's
+bin (S36), and can be restored from it to New.
 
 **Passing a task on** (S13, the mock's screens 33 to 36). A row of In's Sent to you or Forwarded to
 you can be picked up with the mouse (HTML drag and drop; the cursor stays the arrow) when anyone may get it: everyone on the hub
@@ -917,7 +929,7 @@ Pressing the shade or Escape closes the dialog. One component serves five uses:
 | compose | "Send a task" at the head of the menu (S30; on Sent's bar before) | the heading "Send a task" at the top left; all can be edited; a row of faces to choose who it is for, "You" first (S19) | indigo ▶ (send); it is dull and does nothing until there is a receiver, a title and a Definition of Done (not needed when the receiver is me, S19: its caption then says "optional for yourself") |
 | revise | a row of In's Sent back to you (S31; the Inbox's Sent back, S26; a rejected card on Sent before) | all can be edited; the reason it came back is shown at the top on a red-edged slip | bin (withdraw, "Withdraw: moves it to the bin", S30) on the left, indigo ▶ (send again) |
 | review (S22, the mock's screen 50) | a row of In's To review (S31; the Inbox's Review, S26) | read-only, as look: The Definition of Done, the prompt (and the prompt as run when it differs), the summary with the Receipt button beside its heading and under it every artifact, its chip (which opens it) and the link or the file's name | red-tinted ✕ "Send back" on the left, indigo check "Sign off" (the main button) on the right; Send back swaps in a slot "What should change?" and turns the check into a red spot-back "Send it back", dull until there are words; ✕, now "Keep it", puts the slot away |
-| look | any card on Out; a file's task on Artifacts when I have no run or record of it (S31) | read-only; shows `runPrompt` when it differs from the prompt; once the run has ended the summary (done: the agent's, with its artifacts' chips; failed: the reason it failed; else "No summary" in the dim colour) with the Receipt button beside its heading (S17) | none (withdraw while it is `waiting`: the bin, "Withdraw: moves it to the bin", S30) |
+| look | any card on Out; a file's task on Artifacts when I have no run or record of it (S31) | read-only; shows `runPrompt` when it differs from the prompt; once the run has ended the summary (done: the agent's, with its artifacts' chips; failed: the reason it failed; else "No summary" in the dim colour) with the Receipt button beside its heading (S17) | none (withdraw while it is `waiting`: the bin, "Withdraw: moves it to the bin", S30; S36: while it is `withdrawn`, opened from a bin, Restore at the right, its words beside it as its title says them) |
 
 - Attachments: rounded squares with the file name under each. Pressing one opens it in a new tab. In
   compose and revise a dashed tile with a `+` adds files (a file picker; dropping files on the
@@ -967,7 +979,8 @@ Pressing the shade or Escape closes the dialog. One component serves five uses:
   Done is a field with its artifact toggles; while it is empty its slot has the `--accent` line
   and its caption says "needed to run it or pass it on", and ▶ and ↪ are dull. What I write is kept
   (a revise: I am its sender) before it is run, passed on or done by hand. There is no send back:
-  the bin (`IconTrash`, "Remove") takes ✕'s place; pressed, the chips go and the row asks once,
+  the bin (`IconTrash`, "Remove"; its `title` "Remove: moves it to the bin", S36) takes ✕'s place;
+  pressed, the chips go and the row asks once,
   "Remove this Spot?" (S33), with a red bin ("Remove it", withdraw) in ▶'s place, and the left bin, now
   "Keep it", puts the question away.
 - Done by hand (S19, the mock's screen 47): for any waiting task, a round neutral button with
@@ -1273,8 +1286,29 @@ withdrew goes to the bin: in no lane and on no other screen. Pressing the bin's 
 pop-up "Withdrawn" (a box, the close button, Escape and the shade close it): a row for each task,
 newest first by when it was withdrawn, each its title, who it was sent to (the small face and the
 name) and when it was withdrawn ("Dec 4, 8:40 PM"; the `title` with the year). Pressing a row opens
-the task's box to read, as Out opens any task. Empty, it says "Nothing withdrawn." No putting
-back, no emptying. A task of my own that I removed is not in it.
+the task's box to read, as Out opens any task. Empty, it says "Nothing withdrawn." No emptying. A
+task of my own that I removed is not in it: it is in In's bin.
+
+**Restore** (S36, the mock's screens 57 and 66; `restoreWords` in `places.ts`). Each row of a bin
+is two buttons side by side, never one inside the other: the row's own press, which opens the task,
+and at its right end Restore, a small quiet square with the `restore` icon alone (a circle arrow
+turning back), whose `title` and `aria-label` say where the task goes: "Restore: sends it to Bob
+again" (it was waiting with Bob), "Restore: back to your In, to change and send again" (it had been
+sent back to me), "Restore: back to your In" (a task of my own). One press restores it and asks
+nothing (it can be put in the bin again): `POST /api/tasks/:id/restore`; the row leaves the list,
+the box stays open, the bin's count goes down. The task is where it was: in Out's Waiting (or
+Forwarded) and in its receiver's New, whose count goes up and beats, with no reload on their desk;
+in my In's "Sent back to you"; a task of my own in New, "Sent to you". When the hub cannot be
+reached, the box says so on its slip (the desk's words, "The hub at <url> cannot be reached."), as
+the app's other moves do, and nothing moves. The task's box opened from a row has the same Restore,
+a round quiet button at the right with its words beside it; restored, the box closes.
+
+**In's bin** (S36, the mock's screen 66; `removedOf` in `places.ts`). The same button as Out's, on
+In's bar after the title and the count; its `title` "The bin: 2 removed Spots". It holds the tasks
+of my own that I removed ("Remove: moves it to the bin", asked once): in no group and on no other
+screen. Its box is "Removed": each task's title and when it was removed (the `title` "Removed Dec
+4, 4:05 PM, 2026"), newest first, no face; empty, "Nothing removed.". A row opens the task to read;
+Restore, "Restore: back to your In", puts it in New under "Sent to you".
 
 **Artifacts** (S31, the mock's screens 59 and 60; `artifacts/Artifacts.tsx`, `GET /api/artifacts`).
 The bar: "Artifacts", "Every file handed back, newest first." and the count as a quiet pill. One
@@ -1342,8 +1376,8 @@ lines), `settings.svg` (S16b; S15's second set is gone; S26
 replaced `inbox.svg` and `sent.svg`). The mark at the top of the rail was the theme's own
 (`spot.svg` in the dark, `mark.svg` in the light) until S32 took the banner away; both files stay.
 The two spot icons (S21, above) and, since S32, every state's icon (`spot-review`, `spot-failed`,
-`spot-awaiting`, `spot-running`, `spot-done`) and the menu's head (`spot-new`) are drawn for Spot
-and inlined from `design/icons/` (copied into the app). Every other icon comes from `@tabler/icons-react` at `stroke={2.4}`:
+`spot-awaiting`, `spot-running`, `spot-done`), the menu's head (`spot-new`) and, since S36,
+Restore (`restore`) are drawn for Spot and inlined from `design/icons/` (copied into the app). Every other icon comes from `@tabler/icons-react` at `stroke={2.4}`:
 
 | Use | Icon |
 | --- | --- |
@@ -1352,7 +1386,8 @@ and inlined from `design/icons/` (copied into the app). Every other icon comes f
 | run, send | `IconPlayerPlayFilled` |
 | send back (confirm); a task sent back (S21) | spot-back (`design/icons/spot-back.svg`, S21) |
 | pass it on; a task passed on; via (S13, S21) | spot-forward (`design/icons/spot-forward.svg`, S21) |
-| withdraw; remove a task of my own (S19); the bin on Out's bar (S30) | `IconTrash` |
+| withdraw; remove a task of my own (S19); the bin on Out's bar (S30) and on In's (S36) | `IconTrash` |
+| restore, from a bin and from the box of a task opened from one (S36) | restore (`design/icons/restore.svg`) |
 | Send a Spot, the menu's head (S30; S32; S33) | spot-new (`design/icons/spot-new.svg`): the dot with its sparkle (c-2) |
 | jump to the latest, in a run (S30) | `IconArrowDown` |
 | say | `IconArrowUp` |
@@ -2373,3 +2408,34 @@ What was done (section 8 and `docs/rules.md` say the whole of it):
   people's.
 - The mock: screen 24 with its rows, 64 with Waiting filtered, 65 at 420 wide with the row moved;
   both themes.
+
+### Bins give back, 2026-12-05 (unit S36)
+
+The owner (their words):
+
+> "In every type of trash you should be able to cclick an option to restore the item"
+
+What was done (section 8 and `docs/rules.md` say the whole of it):
+
+- The rule, in `docs/rules.md`, section 8 and AGENTS.md: whatever a person can put in a bin, they
+  can restore from it with one press, to where it was; a new kind of bin comes with its Restore.
+- A new move, restore: the sender's, from withdrawn only, back to where the task was (waiting with
+  whoever had it, or sent back to me), nothing else changed; a new event, `restored`. It can be
+  withdrawn and restored again.
+- The hub's `POST /tasks/:id/restore` and the desk's `POST /api/tasks/:id/restore`;
+  `docs/extensions.md` has it.
+- Out's bin: Restore at each row's right end, an icon alone, beside the row's own press; one press,
+  nothing asked; the row leaves, the box stays open, the count goes down.
+- Its words say where the task goes: "Restore: sends it to Bob again", or "Restore: back to your
+  In, to change and send again".
+- The receiver's desk takes a restored task up again from the hub's event, with no reload: in New,
+  the count up and beating.
+- In's bin, the same component: the tasks of my own I removed, "Removed", "Nothing removed."
+  empty; Restore puts one back in New under "Sent to you".
+- The box of a task opened from a bin has the same Restore.
+- Remove's title is "Remove: moves it to the bin"; it still asks "Remove this Spot?".
+- When the hub cannot be reached, the bin's box says so and nothing moves.
+- A new icon, `design/icons/restore.svg`.
+- The demo: one removed task of Ash's own, so In's bin has something in it.
+- The mock: screen 57 with Restore on each row, 66 for In's bin; both themes.
+- Not done: emptying a bin, or a limit on how far back it reaches (the owner's to decide).

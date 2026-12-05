@@ -1,10 +1,10 @@
 # The rules
 
 What happens to a Spot, written from the code as it is after unit S31 (S34 adds Out's rows of
-faces), for the owner to read and correct. A Spot is what one person sends another: on every screen and in every word a person
-reads it is "a Spot" (S33); the code, the routes and what is stored keep `task`.
-"The receiver" is the person a Spot was sent to; "the sender" is the person who sent it. A Spot
-for myself has me as both.
+faces; S36 the bins' Restore and In's bin), for the owner to read and correct. A Spot is what one
+person sends another: on every screen and in every word a person reads it is "a Spot" (S33);
+the code, the routes and what is stored keep `task`. "The receiver" is the person a Spot was sent
+to; "the sender" is the person who sent it. A Spot for myself has me as both.
 
 ## The three screens
 
@@ -22,6 +22,7 @@ One place for each Spot (S26, S31): a Spot is on one screen at a time, in one gr
     nothing in them waits for me. A Spot that comes back to me is in New again and its record
     goes. Empty: "Nothing forwarded." and "Nothing sent back."
   - The number beside "In", in the menu and at the head of the screen, counts New alone.
+  - On its bar, after the title and the count, the bin: the Spots of my own I removed (S36).
 - **Dashboard**: my own work, three lanes: **Running** (my running runs), **Needs action** (my runs
   that stopped, every kind of stop, or failed, and my runs that wait for my own look at the files
   my agent made; empty, "Nothing needs action.") and **Done** (my own done work, and nothing
@@ -66,8 +67,9 @@ A Spot that I sent:
 | done | Out, Done |
 | withdrawn | Out's bin |
 
-A Spot for myself is never on Out and never "Under review"; for the rest it follows the first
-table. A Spot I passed on is never on Out: it was sent to me, so it is In's "Forwarded".
+A Spot for myself is never on Out and never "Under review"; removed, it is in In's bin (S36); for
+the rest it follows the first table. A Spot I passed on is never on Out: it was sent to me, so it
+is In's "Forwarded".
 
 Only the latest run of a Spot is on the Dashboard. A run whose Spot has since moved on (sent back,
 passed on, back in my In, withdrawn) leaves it.
@@ -310,16 +312,31 @@ The sender (S30)
   withdrawn Spots".
 - Pressing the bin opens "Withdrawn": each Spot's title, who it was sent to and when it was
   withdrawn, newest first. Empty, it says "Nothing withdrawn."
-- Pressing a row opens the Spot, read-only. Can: nothing more; there is no putting back and no
-  emptying the bin.
+- Pressing a row opens the Spot, read-only, with Restore at its foot.
+- Can: restore it (S36), from the row or from the Spot's box. Restore is at each row's right end,
+  beside the row's own press and never inside it: an icon alone, whose title and label say where
+  it goes, "Restore: sends it to Bob again", or, for one that had been sent back to me, "Restore:
+  back to your In, to change and send again". One press, nothing asked: it goes back to where it
+  was before it was withdrawn, waiting with whoever had it (Out, Waiting; Forwarded when it had
+  been passed on) or sent back to me (In, New, "Sent back to you"), with nothing else changed;
+  the row leaves, the box stays open, the count goes down. It can be withdrawn and restored again,
+  each time in its events. When the hub cannot be reached, the box says so and nothing moves.
+  There is no emptying the bin.
 
 The receiver
-- Gone from every screen.
+- Gone from every screen while it is in the bin. Restored, it is in their New again ("Sent to
+  you", or "Forwarded to you" when it reached them by a pass), the count beside In up and beating,
+  with no reload.
 
 ### A Spot for myself
 
 - In, New, "Sent to you" while it waits; then the Dashboard (Running, Needs action, Done; never
   "Under review"); never on Out.
+- Removed ("Remove: moves it to the bin", asked once: "Remove this Spot?"), it is in In's bin
+  (S36), on In's bar after the title and the count, and nowhere else; its title says "The bin: <n>
+  removed Spots". Pressing it opens "Removed": each Spot's title and when it was removed, newest
+  first; empty, "Nothing removed." A row opens the Spot to read. Restore, "Restore: back to your
+  In", one press: it is in New, "Sent to you", again.
 
 ## What lights the spot
 
@@ -436,7 +453,15 @@ The orange spot means "this needs you", and the Spot itself where it moves.
   pasting into the inbox) is gone (S30). "From" says "You".
 - It may wait with no Definition of Done; it needs one to be run or passed on, not to be done by
   hand.
-- It is never sent back: I remove it instead. It never goes to review. It is never on Out.
+- It is never sent back: I remove it instead ("Remove: moves it to the bin"), and it goes to In's
+  bin, from which I can restore it to New (S36). It never goes to review. It is never on Out.
+
+## Bins give back
+
+Whatever a person can put in a bin, they can restore from it with one press, to where it was. A
+new kind of bin comes with its Restore (S36). There are two bins: Out's (the Spots I sent and
+withdrew) and In's (the Spots of my own I removed). No bin is emptied, and none has a limit on how
+far back it reaches.
 
 ## The receipt
 
@@ -472,7 +497,8 @@ Things the code does that no one chose on purpose:
   is only for a Spot that waits or was sent back.
 - The receiver can write the line to the sender on a failed or stopped run too, not only a done
   one; never while it is in review.
-- A withdrawn Spot leaves no trace with its receiver.
+- A withdrawn Spot leaves no trace with its receiver while it is in the bin; restored, it is
+  simply in their New again.
 - Running on the Dashboard is latest started first, Out's Waiting and Forwarded newest sent first;
   no one chose either.
 - "Accept" after my look records nothing among the receipt's Prompts; "Ask for changes" is
