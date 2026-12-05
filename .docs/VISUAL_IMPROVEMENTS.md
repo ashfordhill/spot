@@ -647,3 +647,5 @@ Sent with a passed task: Priya's face and the forward arrow, still in Waiting.
 ![Dark: a task box on a desk without GitHub: the dim chip and Install GitHub](visual/2026-12-04-s27-task-box-install.png)
 
 ![Dark: the new-task box's picker with GitHub installed](visual/2026-12-04-s27-new-task-picker.png)
+
+![](visual/2026-12-04-owner-icon-picks.png)
