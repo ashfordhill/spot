@@ -1,50 +1,64 @@
 # The rules
 
-What Spot does with a task, written from the code as it is after unit S23, for the owner to read
+What Spot does with a task, written from the code as it is after unit S26, for the owner to read
 and correct. "The receiver" is the person a task was sent to; "the sender" is the person who sent
 it. A task for myself has me as both.
 
 ## The three screens
 
-- **Inbox**: everything that needs me, one list in four groups, in this order: New, Paused or
-  failed, To review, Sent back. A group shows only when it holds something, under a head line with
-  its name and count. The third column is a date: "Received" (New, To review, Sent back) or
-  "Since" (Paused or failed). The number beside "Inbox" is how many things the list holds.
-- **Dashboard**: my work, four lanes: Todo (the same four groups as the inbox), Running, In
-  review, Done.
-- **Sent**: what I sent to others, four lanes: Todo (To review, then Sent back), Waiting,
-  Running, Done.
+One place for each task (S26): a task is on one screen at a time, in one group or lane.
 
-Only the latest run of a task is on a board. A run whose task has since moved on (sent back,
-passed on, back in my inbox, withdrawn) leaves the board.
+- **Inbox**: what needs me, in two columns side by side (one under the other in a narrow window,
+  Requests first). Left, **Requests**: New, Review, Sent back. Right, **Stopped or failed**:
+  Stopped, Failed. Each column is a table with its name and count at the head; a group shows only
+  when it holds something, under a small head line with its name and count; a column with nothing
+  in it says so in one dim line ("Nothing new, nothing to review, nothing sent back." / "None of
+  your runs is stopped or failed."). Each row: its state's tile, the title, one or two lines of
+  why, the artifacts asked for or handed back, the person and the date ("Received", "Since" or
+  "Sent back" in its title). The number beside "Inbox" is both columns together.
+- **Dashboard**: my work that does not need me now, three lanes: Running, In review, Done.
+- **Sent**: what I asked of others that does not need me now, three lanes: Waiting, Running,
+  Done.
+
+There is no Todo lane: what needs me is in the Inbox, and only there. Only the latest run of a
+task is on a board. A run whose task has since moved on (sent back, passed on, back in my inbox,
+withdrawn) leaves the board.
+
+**Tiles.** Every row and card starts with its state's tile, one icon for each state, named by its
+title: New (the spot coming in, paper), Review (the eye with a check, sky), Sent back (the spot
+going back, paper), Stopped (a filled rounded square, yellow), Failed (the warning triangle, red),
+Awaiting (the hourglass, lilac: someone else has to act), Running (three hopping dots, aqua; still
+for a person who asks for less motion), Done (the check, mint), Forwarded (the spot going on,
+paper).
 
 **Times on cards.** A running run shows a clock that counts up from its last start, every second,
 the same for both people: a failed or stopped run told something starts again, and its clock with
 it; an answer, a permission or an artifact does not start it over (S25). A done run shows how long
-the agent worked. A task done by hand shows "by hand" instead. Nothing
-else on a card shows a time. Inbox rows always give their date.
+the agent worked. A task done by hand shows "by hand" instead. Nothing else on a card shows a time.
+Inbox rows always give their date.
 
 **Badges.** Only in the Done lanes, the In review lane and on receipts: "Done", "Sent back",
-"Forwarded to" (with the face and name), "In review". Nothing in Todo, Running or Waiting has one.
+"Forwarded to" (with the face and name), "In review". Nothing in Running or Waiting has one.
 
-**Orders.** Inbox groups and Todo groups: oldest first. Done: newest first, by when each ended.
-Running (Dashboard): latest started first. Sent's other lanes: newest sent first.
+**Orders.** Inbox groups: oldest first. Done: newest first, by when each ended. Running
+(Dashboard): latest started first. Sent's Waiting and Running: newest sent first.
 
 ## Each state, from both sides
 
 ### Waiting (sent, not started)
 
 The receiver
-- Inbox, New. Dashboard, Todo, New.
-- Tile: the pencil on paper. No badge. No time on the card; the row says when it arrived.
+- Inbox, Requests, New.
+- Tile: New. Under the title: the Definition of Done, then "Requested artifact:" and its chips. No
+  badge. The row says when it arrived.
 - Pressing opens the task box.
 - Can: run it (the prompt can be edited first; agent, folder and permission on chips), ask my own
   agent about it, send it back with a reason, pass it on to someone else (a button, or by dragging
-  the row onto a face), or finish it by hand with a link or a file.
+  the row onto a face), or finish it by hand with a link, a file or an email ("Sent to").
 
 The sender
 - Sent, Waiting.
-- Tile: the hourglass (yellow). No badge, no time.
+- Tile: Awaiting. Under the title: the Definition of Done. No badge, no time.
 - Pressing opens the task, read-only.
 - Can: withdraw it (the bin).
 
@@ -52,46 +66,47 @@ The sender
 
 The receiver
 - Dashboard, Running.
-- Tile: the three hopping dots. The clock counts from the last start. No badge.
+- Tile: Running. Under the title: the folder. The clock counts from the last start. No badge.
 - Pressing opens the run.
 - Can: say something to the agent (heard while it works), stop it.
 
 The sender
-- Sent, Running. Same tile, the clock counts from the last start.
+- Sent, Running. Tile: Running, the clock counts from the last start.
 - Pressing opens the task, read-only.
 - Can: nothing; wait.
 
-### Paused: needs input, needs a permission, waits for an artifact
+### Stopped: a question, a permission, an artifact, stopped by me
 
 The receiver
-- Inbox, Paused or failed. Dashboard, Todo, Paused or failed.
-- Tile: a question bubble (input), a key (permission), the missing artifact's icon or a paperclip
-  (artifact). Under the title: the question, what was refused, or "Waiting for an artifact".
-- No time on the card; the row's "Since" says when it paused. No badge.
+- Inbox, Stopped or failed, Stopped.
+- Tile: Stopped, whatever the kind of stop. Under the title, which kind: "Has a question: <the
+  question>", "Needs a permission before it can go on.", "Needs an artifact: <the kinds missing>."
+  (for example "a file", "a merged pull request"), "Stopped by you.".
+- The row's "Since" says when it stopped. No badge.
 - Pressing opens the run.
-- Can: answer in the field; allow or refuse the tool; give a link or a file and "Accept", or
-  "Check again"; stop it.
+- Can: answer in the field; allow or refuse the tool; give a link, a file or an email ("Sent to")
+  and "Accept", or "Check again"; stop it; say something to a stopped run, which starts it again
+  where it was.
 
 The sender
-- Sent, Running: for the hub the task is still running.
-- Tile: the dots; its label says what the run needs. No clock: the run is not running (S23 fix).
-  No badge.
+- Sent, Waiting: no agent works on it; it is with the receiver.
+- Tile: Awaiting. Under the title, why, in the receiver's name: "Bob's run has a question", "Bob's
+  run needs a permission", "Bob's run needs an artifact", "Bob's run was stopped". No clock, no
+  badge.
 - Pressing opens the task, read-only. Can: nothing; wait.
 
-### Failed, and stopped
+### Failed
 
 The receiver
-- Inbox, Paused or failed. Dashboard, Todo, Paused or failed. Never in Done.
-- Tile: the red warning triangle (failed) or the filled square (stopped). Under the title: the
-  error, or "Stopped".
-- No time on the card; the row's "Since". No badge.
+- Inbox, Stopped or failed, Failed. Never in Done.
+- Tile: Failed. Under the title: the error. No badge.
 - Pressing opens the run.
 - Can: say something, which starts the same run again where it was; open the receipt and write
   the sender a line on it.
 
 The sender
-- Sent, Waiting: the task is with the receiver, who must act.
-- Tile: the triangle or the square; for a failure, the error. No badge, no time.
+- Sent, Waiting.
+- Tile: Failed. Under the title: "Bob's run failed: <the error>". No badge, no time.
 - Pressing opens the task, read-only, with the summary and the receipt.
 - Can: nothing.
 
@@ -99,15 +114,15 @@ The sender
 
 The receiver
 - Dashboard, In review. Not in the inbox: nothing for me to do.
-- Tile: the eye with a check (sky). Under the title: the summary. Badge "In review". No time.
+- Tile: Awaiting. Under the title: the summary. Badge "In review". No time.
 - Pressing opens the run, whose head says "In review by" the sender; for a task done by hand, its
   small read-only box.
 - Can: nothing; wait.
 
 The sender
-- Inbox, To review. Dashboard, Todo, To review. Sent, Todo, To review.
-- Tile: the eye with a check. Under the title: the summary. "From" is the person who did it; the
-  row says when it came for review. No badge, no time on the card.
+- Inbox, Requests, Review. Not on Sent.
+- Tile: Review. Under the title: the summary, then "Handed back:" and a chip for each artifact
+  that holds. "From" is the person who did it; the row says when it came for review.
 - Pressing opens the review box: the Definition of Done, the prompt as run, the summary, every
   artifact (each opens) and the receipt.
 - Can: "Sign off" (it is done), or "Send back" with what should change.
@@ -115,74 +130,98 @@ The sender
 ### Returned for changes
 
 - Done by an agent: the task runs again for the hub. The receiver's run waits for input, in the
-  inbox's Paused or failed, asking "<sender> wants changes: <reason>"; the answer field holds the
-  reason, to send on as it is or rewritten; the same session goes on. When it ends with its
-  artifacts holding it is in review again. The sender sees it in Sent, Running, with no clock.
+  inbox's Stopped, its line "<sender> wants changes: <reason>"; the answer field holds the reason,
+  to send on as it is or rewritten; the same session goes on. When it ends with its artifacts
+  holding it is in review again. The sender sees it in Sent, Waiting: "You asked Bob for changes:
+  <reason>".
 - Done by hand: it waits again, in the receiver's New; the task box shows "<sender> wants
-  changes: <reason>" above the Definition of Done. The sender sees it in Sent, Waiting.
+  changes: <reason>" above the Definition of Done; the Dashboard's record of it goes. The sender
+  sees it in Sent, Waiting, with the same line.
 - The card counts it: "returned ×2" from the second time.
 
 ### Done
 
 The receiver
 - Dashboard, Done.
-- A run: the check (mint), the summary, how long the agent worked, the cost, the badge "Done"
-  (it lands when it turns done while the screen is open). Pressing opens the run.
-- Done by hand: the check, what I did, "by hand", "Done". Pressing opens its small box.
+- A run: Done tile, the summary, how long the agent worked, the cost, the badge "Done" (it lands
+  when it turns done while the screen is open). Pressing opens the run.
+- Done by hand: Done tile, what I did, "by hand", "Done". Pressing opens its small box.
 - Can: write the sender a line on the receipt.
 
 The sender
 - Sent, Done.
-- Tile: the check. The summary, how long the agent worked (nothing for one done by hand), the
-  badge "Done".
+- Tile: Done. The summary, how long the agent worked (nothing for one done by hand), the badge
+  "Done".
 - Pressing opens the task, read-only: the summary, the artifacts, the receipt.
 
 ### Sent back
 
 The receiver (who sent it back)
-- Dashboard, Done: the spot-back tile, the reason, the badge "Sent back". No time.
+- Dashboard, Done: the Sent back tile, the reason, the badge "Sent back". No time.
 - Pressing opens its small box. Can: nothing more; it comes back to New if the sender sends it
   again.
 
 The sender
-- Inbox, Sent back. Dashboard, Todo, Sent back. Sent, Todo, Sent back.
-- Tile: the spot-back icon. Under the title: the reason; "From" is who sent it back.
+- Inbox, Requests, Sent back. Not on Sent.
+- Tile: Sent back. Under the title: the reason; "From" is who sent it back.
 - Pressing opens the box to revise it.
 - Can: change it and send it again, or withdraw it (the bin).
 
 ### Passed on
 
-- The one who passed it: Dashboard, Done, the spot-forward tile and the badge "Forwarded to"
-  the new person. The hub no longer lets them read the task; their desk keeps its own record.
-- The new receiver: Inbox, New, as any waiting task, with "via" and the faces of those who
-  passed it.
-- The sender: the card shows the person it is with now, with a small forward arrow.
+- The one who passed it: Dashboard, Done, the Forwarded tile and the badge "Forwarded to" the new
+  person, while it waits with them or anyone after. The hub no longer lets them read the task;
+  their desk keeps its own record. If it comes back to them, it is in their New again, and the
+  record goes.
+- The new receiver: Inbox, New, as any waiting task, with "via" and the faces of those who passed
+  it.
+- The sender: Sent, where its status puts it; the card shows the person it is with now, with a
+  small forward arrow.
 
 ### Withdrawn
 
-- Gone from every board, on both sides.
+- Gone from every screen, on both sides.
+
+### A task for myself
+
+- Inbox (New, Stopped, Failed) or Dashboard (Running, Done; never In review); never on Sent.
 
 ## What lights the spot
 
-The orange spot means "this needs you".
-- On the rail, on Inbox alone, while my inbox holds anything; it beats for ten seconds when the
-  number goes up. Dashboard and Sent never have one on the rail.
-- On the head of a Todo lane (Dashboard, Sent) while that lane holds anything.
-- Inside the spot-back and spot-forward icons it is the task itself, being moved.
-- Nowhere else.
+The orange spot means "this needs you", and the task itself where it moves.
+- The menu has one count, on the Inbox: at the right edge of its item, a small round chip in the
+  spot's colour with a dark number, how many things the Inbox holds (both columns); nothing at
+  zero. It beats for ten seconds when the number goes up. Where the menu shows icons alone, the
+  chip sits on the icon's corner.
+- The Inbox's icon is the spot coming in: its dot is orange while the Inbox holds anything, a
+  hollow ring when it is empty.
+- The Dashboard's icon is the stencil with its top-left square in the spot's colour; Sent's is the
+  spot going out, its dot always orange. These are part of their drawings: nothing changes them.
+- Inside the New, Sent back and Forwarded tiles, and the badges, the spot is the task itself, being
+  moved.
+- Nowhere else: no lane head and no other menu item lights.
 
 ## Artifacts
 
-- An artifact shows the work: a link (an http or https address), a file handed back, or a pull
-  request.
+- An artifact shows the work: a pull request (open or merged), a file handed back, a link (an
+  http or https address), or an email (a statement that it was sent).
+- One chip for each kind, the same everywhere: "Pull request · open" and "Pull request · merged"
+  (the GitHub mark), "File" (the paperclip), "Link" (the link), "Email" (the envelope). Where a row
+  or a box lists the kinds a task asks for, the list is labelled "Requested artifact:"; where it
+  lists what came back, "Handed back:". An email handed back reads "Email · sent to <who>". The
+  new-task box's picker is labelled "Requested artifact". No row or card shows an attachment mark.
 - No task becomes done, or goes to review, without at least one artifact that holds.
-- The sender may name the kinds wanted (pull request open, pull request merged, file, link); then
-  each one named must hold. Naming none, any one will do.
-- A run whose agent says it is done without one waits ("Waiting for an artifact"). The receiver
-  can give a link or a file, then "Accept".
-- Finishing by hand needs a link or a file.
+- The sender may name the kinds wanted; then each one named must hold. Naming none, any one will
+  do.
+- A run whose agent says it is done without one waits (Stopped, "Needs an artifact: …"). The
+  receiver can give a link, a file or an email ("Sent to"), then "Accept"; at most one at a time.
+- Finishing by hand needs exactly one: a link, a file, or an email ("Sent to").
 - A link is checked for its form only and never fetched. A file must be at the hub. A pull
-  request is checked for being open or merged.
+  request is checked for being open or merged. An email is not checked: it holds when it says who
+  it went to (one line, 1 to 200 characters; its subject, one line of up to 200, may be given
+  too), and wherever an artifact's state is shown it says "not checked", in dim words. The agent
+  reports one with a line `EMAIL: <who it went to> | <its subject>`. Spot sends no mail and reads
+  none.
 
 ## Review before done
 
@@ -222,11 +261,10 @@ Things the code does that no one chose on purpose:
   it: from the run, they can only start it again.
 - A failed or stopped task sits in the sender's Waiting with nothing the sender can do: withdraw
   is only for a task that waits or was sent back.
-- The sender's card of a run that waits for its receiver says so only in its tile's label; its
-  second line is still the Definition of Done.
 - The receiver can write the line to the sender on a failed or stopped run too, not only a done
   one; never while it is in review.
 - A withdrawn task leaves no trace with its receiver.
-- The inbox's "Sent back" group heads its date column "Received": it is when it was sent back.
+- A run opened from the Inbox's right column has the menu's Dashboard lit, as every run's screen
+  does.
 - Running on the Dashboard is latest started first, Sent's lanes newest sent first; no one chose
   either.

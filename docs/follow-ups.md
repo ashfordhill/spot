@@ -680,3 +680,48 @@ question, key or paperclip) would show it.
 Follow-up 84 is answered for the database (an index, a column, a backfill, a migration: a file
 under `migrations/`) and the container image (the `Dockerfile`), by `a489bee`; other kinds of work
 still get `src/<name>.ts`.
+
+Follow-up 93 is answered by unit S26 (`decd47e`): a sent task whose run over there waits for its
+receiver, was stopped or failed is in Sent's "Waiting", not "Running", with the hourglass (the
+failed tile for a failure) and why on its second line, in the receiver's name ("Bob's run has a
+question", "Bob's run failed: …"). Follow-up 81's list changed with it: the sender's card now says
+why, and the "Sent back" row's time says "Sent back" in its title; the rest still waits for the
+owner.
+
+## 94. An email's subject is the agent's alone (unit S26)
+
+An email artifact may carry its subject (`Proof.subject`), but only an agent's `EMAIL: <who> |
+<subject>` line gives one: done by hand and Accept have "Sent to" and no subject field (the API
+takes `email: { to, subject }`). The chip says who it went to and never the subject; the receipt
+neither. A second field, and the subject in the chip's `title`, would show it.
+
+## 95. An email is never checked (unit S26)
+
+Spot sends no mail and reads none: an email holds when it says who it went to, and every screen
+that shows an artifact's state says "not checked". A check (a mail provider's sent folder, an
+extension) would be a field of its own on the proof, so emails kept now stay readable.
+
+## 96. One artifact by hand (unit S26)
+
+Done by hand takes exactly one artifact and Accept at most one: someone who merged a pull request
+and emailed the person cannot give both by hand. Several at once would need the by-hand row to
+list what was given, as the run's artifact rows do.
+
+## 97. A run opened from the Inbox lights the Dashboard (unit S26)
+
+A stopped or failed run is in the Inbox's right column, but its screen (`#/run/<id>`) lights
+Dashboard in the menu, as every run's screen does, and its back arrow goes to the Dashboard. The
+menu could light where the run is (the Inbox while it waits for me).
+
+## 98. Older board screens in the mock have two lanes (unit S26)
+
+The mock's screens 21, 22, 23, 32 and 39 (the Dashboard's thumbnails, list, empty board and the
+boxes of what I handled) were drawn before "In review" (S22); with Todo gone they show Running and
+Done. Screen 20 has all three. They could be redrawn with the In review lane.
+
+## 99. The Inbox's rows at 1100 put the person under the lines (unit S26)
+
+At 1100 wide each of the two columns is about 400px; a row with its person and time at the right
+left the title 140px and cut it after a word or two. Under 440px a column's rows put the person
+and the time under the lines (the 420 layout). The owner may want them at the right and the
+titles shorter, or the columns stacked sooner.

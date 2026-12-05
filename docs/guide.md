@@ -96,35 +96,47 @@ Where each state shows, from both sides, what lights the spot and what the recei
 Each screen begins with a small bar across the page: its name, and its controls at the right.
 What is under the bar fills the window, at any size.
 
-- **Inbox**: everything that needs you (unit S21), its number next to the name, in one table in
-  groups, each under a head line with its name and count, oldest first, and only when it holds
-  something:
-  - *New*: the tasks waiting for you, from others or from yourself: the title and the sender, then
-    The Definition of Done, the artifacts it asks for, a paperclip with the number of attachments,
-    and under Received the day and time it reached you in your own time ("Dec 3, 2:05 PM": when it
-    was sent or sent again, or passed to you). Pressing one opens it. A card can be dragged onto a
-    face to pass the task on (below).
-  - *Paused or failed*: your runs that cannot go on without you: a question, a permission, an
-    artifact still missing ("Waiting for an artifact"), a failure (its error), or stopped; the
-    latest run of each task, while the task is still with you. Under Since, when it came to that.
-    Pressing one opens the run: say something to start it again.
-  - *To review* (unit S22): work done on tasks you sent with "Review before done", waiting for
-    you to sign it off: the summary, who did it, and under Received when it came for review.
-    Pressing one opens the review box (below).
-  - *Sent back*: the tasks you sent that came back, with the reason, who sent it back and when.
-    Pressing one opens it to be revised and sent again.
+Each task is in one place (unit S26): the Inbox holds what needs you, the Dashboard your work that
+does not need you now, Sent what you asked of others that does not need you now.
 
-  With nothing at all it says "No tasks". Above the table, always there, the quick line: a task for
-  yourself (below). The spot in the rail is on Inbox alone, while anything is here.
-- **Dashboard**: four lanes, always shown: Todo (the inbox's groups as cards, under the same head
-  lines; each opens what its inbox row opens), Running (your running runs), In review (unit S22:
-  work you did that waits for its sender to sign it off, with the review tile, the summary and the
-  "In review" badge, no clock; it opens the run, whose head says "In review by" and the sender),
-  Done (done runs, and the tasks you did by hand, sent back or passed on, newest first). A stopped run is in Todo, not
-  Done. A run whose task came back to your inbox, or was sent back or withdrawn, leaves the board.
-- **Sent**: what you sent, in four lanes: Todo (to review, then sent back to you), Waiting (with its receiver; a
-  task whose run failed or was stopped over there is here too, with the failed or stopped tile: it
-  waits for its receiver), Running, Done (done only). "Send a task" on the bar opens the box to
+- **Inbox**: everything that needs you, its number next to the name, in two columns side by side
+  (one under the other on a narrow window, Requests first). Each column has its name and count at
+  the head; under it its groups, each under a small head line with its name and count, oldest
+  first, and only when it holds something; a column with nothing says so in one dim line. Each row
+  starts with its state's tile (one icon for each state; its name shows when the pointer rests on
+  it) and ends with the person and the day and time in your own time ("Dec 3, 2:05 PM").
+  - **Requests**, on the left:
+    - *New*: the tasks waiting for you, from others or from yourself: the title, The Definition of
+      Done, "Requested artifact:" and a chip for each kind it asks for, the sender, and when it
+      reached you (when it was sent or sent again, or passed to you). Pressing one opens it. A row
+      can be dragged onto a face to pass the task on (below).
+    - *Review* (unit S22): work done on tasks you sent with "Review before done", waiting for you
+      to sign it off: the summary, "Handed back:" and what came back, who did it, and when it came
+      for review. Pressing one opens the review box (below).
+    - *Sent back*: the tasks you sent that came back, with the reason, who sent it back and when.
+      Pressing one opens it to be revised and sent again.
+  - **Stopped or failed**, on the right:
+    - *Stopped*: your runs that wait for you or that you stopped, each saying which: "Has a
+      question: …", "Needs a permission before it can go on.", "Needs an artifact: a file.",
+      "Stopped by you.", or "<sender> wants changes: …"; the latest run of each task, while the
+      task is still with you, and since when. Pressing one opens the run.
+    - *Failed*: your runs that failed, with the error. Pressing one opens the run: say something
+      to start it again.
+
+  Above the columns, always there, the quick line: a task for yourself (below). In the menu, Inbox
+  alone has a count: an orange chip at the right of its name, how many things are here (on the
+  icon's corner when the menu shows icons alone); the Inbox icon's dot is a ring when it is empty.
+- **Dashboard**: your work, three lanes, always shown: Running (your running runs), In review (unit
+  S22: work you did that waits for its sender to sign it off, with the hourglass tile, the summary
+  and the "In review" badge, no clock; it opens the run, whose head says "In review by" and the
+  sender), Done (done runs, and the tasks you did by hand, sent back or passed on, newest first). A
+  stopped or failed run is in the Inbox, not here. A run whose task came back to your inbox, or was
+  sent back or withdrawn, leaves the board.
+- **Sent**: what you asked of others, three lanes: Waiting (with its receiver and no agent working
+  on it: not started, or their run has a question, needs a permission or an artifact, was stopped
+  or failed; the second line says why in their name, "Bob's run has a question", "Bob's run
+  failed: …"), Running (their agent is working), Done (done only). Work that came for your review
+  and a task sent back to you are in your Inbox, not here. "Send a task" on the bar opens the box to
   write one.
 - **Settings**: three columns on a wide window (You, Theme and Hub; Agent; Folders and Plugins),
   two on a middling one (You, Theme, Hub and Agent; Folders and Plugins), one on a narrow one.
@@ -138,12 +150,12 @@ badge last). An empty lane says "No tasks".
 
 A card shows a time only while running, a clock counting each second since it started ("02:41",
 "1:02:41" from an hour on; the run's screen has the same clock in its head), and once done (how long
-the agent worked, "4 min"); a card in Todo or Waiting shows none, nor does a task done by hand. A task sent back twice or more says so in a dim chip, "sent back ×2", on its
+the agent worked, "4 min"); a card in Waiting or In review shows none, nor does a task done by hand. A task sent back twice or more says so in a dim chip, "sent back ×2", on its
 Large card (after the other facts) and its List row (before the second line); one returned for
 changes twice or more, "returned ×2" (unit S22).
 
-**A task you sent back or passed on** stays on your Dashboard, in Done, with the spot-back or the
-spot-forward icon (the spot with an arrow turning back, or going on), the sender, your reason (for
+**A task you sent back or passed on** stays on your Dashboard, in Done, with the Sent back or the
+Forwarded tile (the spot with an arrow turning back, or going on), the sender, your reason (for
 a send-back) and its badge. Pressing it opens a small box that says what you did and when, to
 whom, and why; nothing can be done in it. Your desk keeps this record itself (the hub no longer
 lets you read a task you passed on); it goes when the task comes back to your inbox.
@@ -161,28 +173,35 @@ the bin removes it, after asking once ("Remove this task?"). Passed on, it is an
 from you.
 
 **Done by hand.** Some tasks you do yourself: a merge, a reply, a test by hand. In the box of any
-waiting task in your inbox, press the check beside ▶ ("Done by hand"): give a link to what you did
-(or attach a file in its place with the paperclip) and, if you like, a line of what you did, then
-press the arrow or Enter. The link or the file is the task's artifact; one is always needed. The
+waiting task in your inbox, press the check beside ▶ ("Done by hand"): give a link to what you did,
+or who an email went to in "Sent to" (unit S26), or attach a file with the paperclip, and, if you
+like, a line of what you did, then press the arrow or Enter. The link, the email or the file is the
+task's artifact; exactly one is needed. The
 task is done (or in review, when its sender asked to review it): on your Dashboard it is in Done, "by hand", and pressing it shows what you did, when,
 and the artifact. Its sender sees it done on Sent; its receipt says "Done by hand" where an agent's
 numbers would be.
 
 **An artifact always** (unit S22). Nothing is done without at least one artifact that shows the
-work: a link (http or https; Spot checks its form and never opens it), a file handed back, or a pull
-request. When The Definition of Done asks for kinds, each must hold; when it asks for none, any one
-will do. The agent is told so. A run whose agent says it is done with nothing that holds waits,
-"Waiting for an artifact", in Todo and in the inbox under Paused or failed. On its screen, under
-The Definition of Done: a field for a link that shows the work, the paperclip to hand back a file
-in its place, check again, and **Accept**, which stays off until, counting what you just gave, at
-least one artifact holds. A kind asked for that did not hold (a pull request not merged yet) can
+work: a pull request (open or merged, with the GitHub mark), a file handed back, a link (http or
+https; Spot checks its form and never opens it), or an email (unit S26: who it went to, and its
+subject if the agent gives one; Spot sends no mail and does not check it: wherever an artifact's
+state shows, it says "not checked"). When The Definition of Done asks for kinds, each must hold;
+when it asks for none, any one will do. The agent is told so; for an email it ends with
+`EMAIL: <who it went to> | <its subject>`. The kinds show as chips, the same everywhere: "Pull
+request · open", "Pull request · merged", "File", "Link", "Email", after "Requested artifact:" where
+a task asks for them and "Handed back:" where they came back. A run whose agent says it is done
+with nothing that holds waits, in the inbox under Stopped ("Needs an artifact: …"). On its screen,
+under The Definition of Done: each kind asked for, missing or met; a field for a link that shows the
+work, "Sent to" for an email, the paperclip to hand back a file in their place, check again, and
+**Accept**, which stays off until, counting what you just gave (one of them at most), at least one
+artifact holds. A kind asked for that did not hold (a pull request not merged yet) can
 still be accepted once another artifact holds. What you gave is on the receipt, "Accepted by hand".
 
 **Review before done** (unit S22). When you send a task to someone else, the switch "Review before
 done" under The Definition of Done (off at first; "You sign off before it counts as done.") makes
 the finished work come back to you before it counts. When their run ends with its artifacts (or
-they finish it by hand) it is in review: on their Dashboard in "In review", and in your inbox (and
-the Todo lanes of your Dashboard and Sent) under "To review". Pressing it opens the review box: The
+they finish it by hand) it is in review: on their Dashboard in "In review", and in your Inbox under
+"Review" (not on Sent). Pressing it opens the review box: The
 Definition of Done, the prompt, the summary with every artifact (each opens) and the Receipt
 button. **Sign off** (the check) and it is done for you both. **Send back** (✕) asks "What should
 change?"; write it and press the send-back arrow. Their run then asks them "<your name> wants
@@ -194,13 +213,13 @@ work in review. The receipt counts it: "Returned".
 ### Following a run in the screens
 
 Pressing ▶ on a task in the inbox runs it. The run is on the Dashboard, in Running with its clock
-(when it needs you it is in Todo, and in the inbox under Paused or failed, where the spot on Inbox
-counts it) and opens at `#/run/<id>`: the log as it is written, what was
-refused (✓ allows, ✕ refuses), the artifacts (a link, the paperclip, check again, Accept), the field to say something
+(when it needs you, was stopped or failed it is in the Inbox's right column instead, and the
+Inbox's count counts it) and opens at `#/run/<id>`: the log as it is written, what was
+refused (✓ allows, ✕ refuses), the artifacts (a link, "Sent to", the paperclip, check again, Accept), the field to say something
 to the agent (Enter sends, Shift+Enter makes a new line) and stop. Before running, the “Ask my agent”
 button in the task box asks your own agent about the task, in the folder chosen; "use" puts an
-answer under the prompt. On Sent, a task sent back opens to be revised and sent again; one to
-review, the review box; any other opens to look at it: the prompt as it was run, and once its run has ended the summary (for a failed
+answer under the prompt. In the Inbox, a task sent back opens to be revised and sent again; one to
+review, the review box. On Sent, a task opens to look at it: the prompt as it was run, and once its run has ended the summary (for a failed
 run, the reason it failed) with the Receipt button beside its heading.
 
 **The receipt.** When a run ends, a **Receipt** button comes: on the run screen among the chips at
@@ -211,7 +230,7 @@ worked (time spent waiting for you is not in it), the time from start to end, th
 in and out, how many times the task was sent back, how many times its sender returned the work
 for changes ("Returned") and how many follow-ups the agent needed (what it was told after the
 prompt: messages, answers, permissions, a run accepted by hand; a stop is not one), each artifact
-with a check or a cross, each file handed back (press it to open it), the
+with a check or a cross (an email "not checked"), each file handed back (press it to open it), the
 cost and the outcome badge. A "-" is something the agent did not report (Codex gives no cost). A
 time under a second reads "<1 s"; a cost under half a cent (a short run of a small model) reads
 "<$0.01". The person who ran it can write the sender one line at the bottom of the numbers ("A line
@@ -232,7 +251,7 @@ from `GET /api/tasks/<id>/receipt` on either desk (see docs/plugins.md).
 **In review** (sky) on work waiting for its sender's sign-off, in the Dashboard's "In review" lane
 and on its receipt;
 **Sent back** (pink) and **Forwarded to** with the person's face and name (sky), each with its spot
-icon, on what you handled. A card in Todo or Waiting has none: its tile and its lane say it. The receipt's day and time read "Dec 3, 2026, 2:05 PM".
+icon, on what you handled. A card in Running or Waiting has none: its tile and its lane say it. The receipt's day and time read "Dec 3, 2026, 2:05 PM".
 
 **Passing a task on.** A task in your inbox that someone else should do can be passed on instead
 of run or sent back: it stays the sender's, only who has it changes. Drag its card with the mouse:
@@ -504,7 +523,8 @@ curl -s -X PUT $BOB/api/tasks/<task id>/note -H 'content-type: application/json'
 curl -s $ASH/api/tasks/<task id>/receipt
 
 # A task for oneself (to: one's own id; the Definition of Done may be empty while it waits), then
-# done by hand with a link as its artifact (or "fileId" of an uploaded file instead).
+# done by hand with a link as its artifact (or "fileId" of an uploaded file, or "email":
+# {"to": "Dana <dana@shop.example.test>"} for an email sent, instead; exactly one).
 curl -s -X POST $ASH/api/tasks -H 'content-type: application/json' \
   -d "{\"to\":\"$ASH_ID\",\"title\":\"Merge the hotfix branch\",\"prompt\":\"\",\"done\":{\"text\":\"\",\"proofs\":[]},\"fileIds\":[]}"
 curl -s -X POST $ASH/api/tasks/<task id>/done-by-hand -H 'content-type: application/json' \
@@ -516,7 +536,7 @@ curl -s -X POST $ASH/api/tasks/<task id>/sign-off
 curl -s -X POST $ASH/api/tasks/<task id>/return -H 'content-type: application/json' \
   -d '{"reason":"Say it in seconds, not as a date."}'
 
-# A run of Bob's waiting for an artifact: he accepts it with a link (or "fileId").
+# A run of Bob's waiting for an artifact: he accepts it with a link (or "fileId", or "email").
 curl -s -X POST $BOB/api/runs/<run id>/done -H 'content-type: application/json' \
   -d '{"link":"https://ci.example.test/builds/24"}'
 
@@ -581,10 +601,13 @@ asked of `gh` (open: OPEN or MERGED; merged: MERGED); without `gh`, or for an ad
 GitHub's, any address counts as open and none as merged. A file handed back is uploaded to the hub
 for the sender, but only from inside the run's folder or the task's `out/`: a `FILE:` line naming
 anything else is noted in the log and left alone. A link must start with `http://` or `https://`.
-A run missing an artifact waits (`needs-proof`, "Waiting for an artifact"); the desk checks again
-every two minutes, as soon as the hub is back after being away, or when you press check again; or
-you give a link or a file and press Accept (`POST /api/runs/<id>/done` with `{ "link" }` or
-`{ "fileId" }`). The hub refuses a run finished as done with no artifact (422).
+An email (unit S26) is the agent's line `EMAIL: <who it went to> | <its subject>` (the subject may be
+left out): it holds when it says who, one line of 1 to 200 characters; Spot sends no mail and checks
+none, and shows it "not checked". A run missing an artifact waits (`needs-proof`, in the Inbox's
+Stopped, "Needs an artifact: …"); the desk checks again every two minutes, as soon as the hub is
+back after being away, or when you press check again; or you give a link, a file or an email and
+press Accept (`POST /api/runs/<id>/done` with `{ "link" }`, `{ "fileId" }` or `{ "email": { "to" }
+}`, one at most). The hub refuses a run finished as done with no artifact (422).
 
 ### Cost, time and tokens
 
@@ -636,7 +659,9 @@ model, part them with commas (`"model": "ask,fail,deny"`). Turns past the marks 
 A mark may give its words (unit S23; the demo's examples give their texts word for word this
 way): `[ask: the question]`, `[deny: Tool input]` (the tool refused), `[fail: why]`; and for the
 turn that is done, `[summary: what it did]`, `[file: the name of the file it hands back]`,
-`[link: the address it gives]`. As the model, write them as in a prompt:
+`[link: the address it gives]`, `[email: who it went to | its subject]` (unit S26; without it, a
+task that asks for an email gets one to its sender about its title). As the model, write them as
+in a prompt:
 `"model": "[ask: Rename them there too?] [file: notes.md]"`. Its model is `demo-1`.
 
 `SPOT_FAKE_DELAY` is the time between its steps (30 ms). This is its plain way: short and fixed,

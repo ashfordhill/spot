@@ -145,7 +145,7 @@ and `pretend` is a 400. A plugin has no use for either.
 
 | Route | Body | Returns |
 | --- | --- | --- |
-| `GET /api/state` | | `{ me: Person \| null, hub: { url: string \| null, connected: boolean }, people: Person[], signals: { inbox, dashboard, sent }, handled: Handled[] }` |
+| `GET /api/state` | | `{ me: Person \| null, hub: { url: string \| null, connected: boolean }, people: Person[], signals: { inbox }, handled: Handled[] }` (unit S26: `inbox` alone) |
 | `POST /api/join` | `{ hubUrl, invite, name, avatar? }` | the state |
 | `PATCH /api/me` | `{ name?, avatar? }` | `Person` |
 | `GET /api/tasks?box=inbox` | | tasks sent to me that are `waiting`, oldest first |
@@ -159,7 +159,7 @@ and `pretend` is a 400. A plugin has no use for either.
 | `PUT /api/tasks/:id/note` | `{ note }` | `Task`: the receiver's one line on the result, once the run has ended |
 | `GET /api/tasks/:id/receipt` | | `Receipt`: the receipt as data (below), once a run of the task has ended |
 | `POST /api/tasks/:id/pass` | `{ to }` | `Task`: passed on to someone else while it waits; no longer mine; the desk keeps a `Handled` of it |
-| `POST /api/tasks/:id/done-by-hand` | `{ summary, link?, fileId? }` | `Task`: done by hand while it waits, with a link or a file as its artifact; the desk keeps a `Handled` of it (unit S19) |
+| `POST /api/tasks/:id/done-by-hand` | `{ summary, link?, fileId?, email? }` | `Task`: done by hand while it waits, with a link, a file or an email (unit S26: `{ to, subject? }`) as its artifact; the desk keeps a `Handled` of it (unit S19) |
 | `POST /api/tasks/:id/sign-off` | | `Task`: the sender signs off work in review; it is done (unit S22) |
 | `POST /api/tasks/:id/return` | `{ reason }` | `Task`: the sender sends work in review back with what should change (unit S22) |
 | `GET /api/handled` | | `Handled[]`: the tasks I sent back, passed on or did by hand, newest first |
@@ -173,7 +173,7 @@ and `pretend` is a 400. A plugin has no use for either.
 | `POST /api/runs/:id/stop` | | `Run` |
 | `POST /api/runs/:id/permit` | `{ allow: boolean }` | `Run` |
 | `POST /api/runs/:id/check` | | `Run`: the artifacts checked again now |
-| `POST /api/runs/:id/done` | `{ link?, fileId? }` (or none) | `Run`: accepted (unit S22: "Accept"), with the link or file given counted among its artifacts (a file I uploaded: 422 for another, S25) |
+| `POST /api/runs/:id/done` | `{ link?, fileId?, email? }` (or none) | `Run`: accepted (unit S22: "Accept"), with the link or file given counted among its artifacts (a file I uploaded: 422 for another, S25) |
 | `GET /api/tasks/:id/ask` | | `AskLine[]`, in order |
 | `POST /api/tasks/:id/ask` | `{ text, folder, agent?, model? }` | 204; the answer arrives as `ask` events |
 | `GET /api/agents` | | `{ id, name, ok, version, reason, models }[]` |
@@ -197,22 +197,29 @@ manifest is `PluginManifest` there.
 
 Notes:
 
-- `signals` (unit S21) count my todo set, everything that needs me (`todo` in
-  `packages/core/src/todo.ts`, the one rule the screens use too): `inbox` is the whole set (the
-  rail's one spot shows on Inbox while it is above zero); `dashboard` is its "Paused or failed"
-  group, my runs that cannot go on without me; `sent` is its "To review" and "Sent back" groups,
-  the tasks I sent that wait for my sign-off (`in-review`, unit S22) or came back (`rejected`; a
-  task of my own never does either). The set's groups: "New", the tasks `waiting` sent to me (my
-  own among them); "Paused or failed", the latest run of each task that is `needs-input`,
-  `needs-permission`, `needs-proof`, `failed` or `stopped` while its task is still with me
-  (running, failed or stopped, sent to me); "To review"; "Sent back".
+- `signals` (unit S26: `{ inbox }` alone; S21 to S25 also had `dashboard` and `sent`) counts my
+  todo set, everything that needs me (`todo` in `packages/core/src/todo.ts`, the one rule the
+  screens use too): `inbox` is the whole set, both of the Inbox's columns, the menu's one count.
+  The set's groups (`TODO_COLUMNS`): "Requests": "New", the tasks `waiting` sent to me (my own
+  among them); "Review", the tasks I sent that wait for my sign-off (`in-review`, unit S22);
+  "Sent back", the tasks I sent that came back (`rejected`; a task of my own never does either).
+  "Stopped or failed": "Stopped", the latest run of each task that is `needs-input`,
+  `needs-permission`, `needs-proof` or `stopped` while its task is still with me (running or
+  stopped, sent to me); "Failed", the same for one that `failed`.
 - An artifact always (unit S22). What the screens call an artifact is a `Proof` here, as in the
   stored data and the routes (`proofs`, `needs-proof`). No task becomes done, or goes to review,
   without at least one that holds: a link (`http://` or `https://`; its form alone is checked,
-  never fetched), a file at the hub, or a pull request. When `done.proofs` names kinds, each must
-  hold; when it names none, any one will do. The hub answers a finish as done with none 422 ("Hand
-  back an artifact first: a link, a file or a pull request that shows the work."), whoever sends
-  it.
+  never fetched), a file at the hub, a pull request, or an email (unit S26). When `done.proofs`
+  names kinds, each must hold; when it names none, any one will do. The hub answers a finish as
+  done with none 422 ("Hand back an artifact first: a link, a file, a pull request or an email that
+  shows the work."), whoever sends it.
+- An email (unit S26) is the kind `"email"`: a statement that it was sent, `{ kind: "email", value:
+  <who it went to>, subject?: <its subject>, ok }`. Who is one line of 1..200 characters, the
+  subject one line of up to 200 and may be left out. Spot sends no mail and does not check it: it
+  holds (`ok` true) when it says who, and the screens show it "not checked". An agent reports one
+  with a line `EMAIL: <who it went to> | <its subject>` after `SPOT: done` (the run's prompt asks
+  for it when the task does); a person gives one as `email: { to, subject? }` to `done-by-hand` or
+  to a run's `done`.
 - Review before done (unit S22). A task sent with `review: true` (to someone else; a task of my own
   never has it) becomes `in-review`, not `done`, when its run ends with its artifacts holding or it
   is done by hand, its `result` set as for done. Only the sender moves it then: `sign-off` (it is
@@ -255,11 +262,13 @@ Notes:
   `spot.api("POST", "/api/tasks/<id>/pass", { to })`.
 - `POST /api/tasks/:id/done-by-hand` (unit S19): the person a waiting task is with finishes it
   without running it. `summary` (0..2000 characters, may be left out) says what was done; exactly
-  one of `link` (an `http://` or `https://` address) and `fileId` (a file uploaded first with
-  `POST /api/files`) is the artifact that shows it (400 for none, both, or one that is not good).
+  one of `link` (an `http://` or `https://` address), `fileId` (a file uploaded first with
+  `POST /api/files`) and `email` (unit S26: `{ to, subject? }`) is the artifact that shows it (400
+  for none, more than one ("Give one artifact: a link, a file or an email, not more."), or one that
+  is not good).
   The task becomes `done` (`in-review` when it has `review`, unit S22) with `result.byHand` true,
   the artifact as its one entry in `proofs` (held; a file
-  with its name), `agent` "", no model, no usage, no cost, `startedAt` and `endedAt` now, and an
+  with its name; an email with who it went to as `value` and its `subject` when given), `agent` "", no model, no usage, no cost, `startedAt` and `endedAt` now, and an
   event `done` with text "". 403 for the sender, 409 when it is not `waiting` or its Definition of
   Done is empty (but a task of my own may be done by hand without one), passed on from the hub. A
   plugin uses `spot.api("POST", "/api/tasks/<id>/done-by-hand", { summary, link })`.
@@ -360,10 +369,12 @@ artifact: its `proofs` show which are missing), `done`, `failed` (its `error` sa
 - `check` looks at the artifacts again (409 unless `needs-proof`); the desk also does so every
   two minutes, and when its link with the hub is back (a file that could not be handed back while
   the hub was away is handed back then). A run counts what its agent's report names beyond the
-  kinds asked for too (a pull request that is not closed, the files, a link), when they hold.
+  kinds asked for too (a pull request that is not closed, the files, a link, an email), when they
+  hold.
 - `done` accepts the run (unit S22: "Accept"; 409 unless `needs-proof` or `needs-input`). The body
-  may give one artifact: `link` (http or https) or `fileId` (a file uploaded first with `POST
-  /api/files`; 422 when it is not at the hub); not both (400). It takes the place of any artifact
+  may give one artifact: `link` (http or https), `fileId` (a file uploaded first with `POST
+  /api/files`; 422 when it is not at the hub) or `email` (unit S26: `{ to, subject? }`, held, not
+  checked); not more than one (400). It takes the place of any artifact
   of its kind that had not held. With at least one artifact then holding, the run is `done` with
   them (a kind asked for that still does not hold is accepted so); with none, 422 and the run waits
   as it was.
@@ -397,9 +408,9 @@ artifact: its `proofs` show which are missing), `done`, `failed` (its `error` sa
   carry on."
 - A run's `since` (unit S21) is when it came to its `state` (the inbox's "Since"); a run kept
   before reads its `endedAt`, else its `startedAt`.
-- `signals.dashboard` counts the latest run of each task that is in a `needs-*` state, `failed` or
-  `stopped` (unit S21) while its task still stands with me (not once it has been sent back,
-  revised, withdrawn or passed on).
+- `signals.inbox` counts, among the rest, the latest run of each task that is in a `needs-*`
+  state, `failed` or `stopped` (unit S21; the Inbox's right column since S26) while its task still
+  stands with me (not once it has been sent back, revised, withdrawn or passed on).
 
 ### Asking my agent
 
