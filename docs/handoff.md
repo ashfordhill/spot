@@ -3791,3 +3791,77 @@ This session's reading, told to the owner: In's "Forwarded" holds what came to m
 on; Out's lane held other Spots, those I sent that their receiver passed on. They are not lost
 with the lane: they stand in Waiting, with their way in faces, and then in Done. In the row of
 faces that filters a lane they count under whoever has them now.
+
+## 2026-12-05 · S40: the way a Spot came in faces; examples made as the Create page makes them; GitHub from the start; my face on Settings; Out in two lanes
+
+**What changed.**
+- The way a passed-on Spot came is one drawing wherever the app says it: the sender, the arrow
+  with the spot, the first to get it, then the Forwarded mark and who got it for each pass; the
+  whole way in words ("Mo sent it to Priya. Priya passed it to you.") its title and label, no
+  face titled by itself. Core: `taskWay`, `passedWay`, `recordWay`, `wayWords` (`places.ts`).
+  Web: `WayFaces` takes the whole way (`large` 32px faces and 19px marks; `long` from four faces),
+  `useWay` in `parts/Passed.tsx`. At the head of a Spot's box (to me, or one I sent that was
+  passed on), a run's head and a record's box, in place of from/to, the face, the name and "via";
+  at the end of the first line of In's "Forwarded to you" rows, whose time stands alone
+  (`ViaWords` and `Via` are gone); under the title at the left for four faces or 520px and less.
+  `Passed` keeps its one mark, titled with the whole way; a Thumbnails square's title says it.
+- Out has two lanes, Waiting and Done (`sentLanes`, `sentTile`; `.lanes.of-2` one under the other
+  at 420). A Spot its receiver passed on waits in Waiting with its way in place of the one face,
+  "In progress" once started, counts under whoever has it now, and is in Done when finished.
+- The demo's examples (the section-2 subagent's commit): all 85 Spots, the two days and the
+  history, are made as the Create page makes a Spot (`spotBody` in `tools/seed-lib.mjs`): title,
+  Definition of Done, prompt, a kind at least; each kind several times; eight with files
+  (picture, CSV, PDF, Markdown, log); eleven with Review before done in every place.
+  `examples.test.ts` reads every Spot from the hub and checks its parts.
+- A new desk (no `desk.db` yet) starts with the extensions Spot ships whose manifest says
+  `"onByDefault": true` (GitHub's does; `firstExtensions`, `startWith` in
+  `apps/desk/src/extensions/first.ts`); removed or off stays so; a desk from before keeps what it
+  has. `ExtensionManifest` gained `onByDefault`. The demo installs no Tally (seed-demo and the
+  specs install it themselves); Bob has a made-up GitHub account of his own (`made-up-me`).
+- The menu's Settings has my face at its right end (24px; 16px on the icon's corner under 700px),
+  `aria-hidden`, following my face at once; none before joining (`Rail`'s `me`).
+- The hub's and the desk's `main.ts` say the port they took, so a spec can start its own on
+  port 0 (`fresh.spec.ts`); `global-setup.ts` exports `started`.
+- The mock (`design/mockup.html`): the way in faces on In's rows (18, 66, 78, 79, 82, 87, 88, 33)
+  and the box heads (34, 36, 40); Out in two lanes on 24, 28, 35, 57, 64, 65, 81 and behind the
+  boxes on 13, 14, 25, 30, 36, 55 (24 has two passed-on Spots in Waiting, three faces and four);
+  my face on Settings in 74 menus, 16px on the corner on the 420-wide ones, none on 9; Tally out
+  of the menus but on its own page (17); GitHub installed and Tally under "Available" on 26, 27
+  and 53; new screen 92, a Spot forwarded to me, opened. "Me" in the mock is the robot ninja
+  (`#n2`); the older Out screens' Running is merged into Waiting.
+- Docs: rules.md (the way in faces, Out's two lanes, In's Forwarded told apart from it, the menu's
+  face, GitHub from the start), guide.md, extensions.md (`onByDefault`, a new desk),
+  design.md (sections 8, 9, 10, 12), follow-ups 171 to 176. Visual record: seven pictures under
+  2026-12-05.
+
+**What I decided.**
+- A Spot in review keeps "Under review by" and the sender at a run's head; Out's Done keeps one
+  face, the one who did it; a square keeps one face (follow-up 174).
+- "Doesn't fit beside the title" is a way of four faces, or a window 520px wide or less (the
+  box's own narrow rule), not a measured overflow.
+- GitHub is there from the start by its manifest's word: d0c9fe6 first had the desk name it,
+  which S27's `no-kind.test.ts` forbids; cfde193 moved it into the manifest (follow-up 175).
+- A fresh desk is told by its home having no `desk.db` before the store opens it.
+- The record pictures' "box of an example with files attached and review before done" is the
+  review box of "Show the delivery estimate on the cart page": a receiver's box does not say
+  that a Spot asks for review.
+
+**How it was checked.** `pnpm check`: lint, types and 1637 unit tests pass (`WayFaces` of three
+and four, its words, me first and last; the box's head passed to me, sent by me and passed on,
+never passed on; In's "Forwarded to you" row; a run's and a record's head; Out's two lanes, the
+way in Waiting, the filter by face, the views; the examples read from the hub; a new desk's
+extensions, after a restart, GitHub removed staying removed, `onByDefault`; Settings' face in the
+menu, none before joining, after the dice). `pnpm test:e2e`: 93 pass, among them Bob passing to
+Ash a Spot Cleo sent him (Ash's row and box head, three faces), Ash's Out keeping a Spot Bob
+passed to Cleo in Waiting with three faces, a fresh desk on a hub of its own (`fresh.spec.ts`:
+GitHub in the menu, no Tally; restarted, GitHub removed stays removed), the dice changing the face
+on Settings (24px; 16px on the corner at 420). `pnpm --filter @spot/web build` passes. By mouse on
+my demo (4530 to 4532), both themes at 1440x900, 1100x700 and 420x800: In's forwarded row and its
+box, Out with the two passed-on Spots, the menu; fifteen Spots opened across In, In's bin, the
+Dashboard, Out and Out's bin, each box with its Definition of Done, prompt and "Needs:" (records
+excepted, follow-up 172). My demo is stopped; only the owner's 4500, 4510 and 4511 listen.
+
+**For the next person.** A Spot can still be made with no kind (follow-up 171, a question for the
+owner). The dim "Install GitHub" chip shows only on a desk that removed GitHub; the demo no longer
+shows it. The mock draws no box head with four faces (follow-up 176). `README.md` and
+`.docs/readme/` are the owner's and were left alone.

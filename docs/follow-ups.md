@@ -1349,3 +1349,10 @@ desk does not name GitHub as the one a new desk starts with: GitHub's manifest s
 from a folder is never installed by it. The dim chip with "Install GitHub" now shows only on a
 desk that removed GitHub (the demo's two desks both have it; extensions.spec.ts removes it to see
 the chip).
+
+## 176. Two things the mock does not draw (unit S40)
+
+No box head with a way of four faces is drawn; the CSS for it is in the mock and screen 92's label
+says where it goes. On the mock's 420-wide screens 51, 79, 86 and 91, In's count on the icon's
+corner is hidden by a rule that was there before S40 (the Settings face shows through it); the app
+shows the count.
