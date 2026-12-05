@@ -2152,3 +2152,69 @@ For the next person
 - Not decided yet: checking an email by copying Spot in (the owner's idea; it needs a hub that
   can receive mail), and "make it a task" from a GitHub comment (offered, not answered). Neither
   is in a brief.
+
+## 2026-12-04 · S26: one place for each task, the inbox in two columns, one icon for each state, artifacts with a label
+
+What changed
+- One place for each task (`decd47e`): the Inbox holds what needs me, the Dashboard my work that
+  does not (Running, In review, Done), Sent what I asked of others that does not (Waiting, Running,
+  Done); the Todo lanes are gone. `placesOf` in `places.ts` says where each task is; the screens
+  draw the same functions. A sent task whose run over there waits, stopped or failed is in Sent's
+  Waiting with why in the other person's name (follow-up 93 answered); review and sent back are
+  the sender's Inbox's, not Sent's. `signals` is `{ inbox }`.
+- The Inbox in two columns, Requests (New, Review, Sent back) and Stopped or failed (Stopped,
+  Failed), each a table with its head and count and a dim line when empty; side by side, one under
+  the other under 640px. "Paused or failed" is Stopped and Failed; a stopped row says which stop.
+- One icon for each state (`StateTile.tsx`, `TileKind` in core): New, Review, Sent back, Stopped,
+  Failed, Awaiting, Running, Done, Forwarded, named by `title` and `aria-label`. The menu: spot-in
+  (its dot a ring when empty), the stencil with one orange square, spot-out; one count chip on the
+  Inbox (`design/icons/spot-in.svg`, `spot-out.svg`; `inbox.svg`, `sent.svg` removed).
+- Artifacts: "Requested artifact:" / "Handed back:", the same chips everywhere (the GitHub mark,
+  paperclip, link, envelope); no attachment mark. The email artifact: `ProofKind` "email",
+  `Proof.subject`, `SentTo`/`EmailGiven`, the agent's `EMAIL:` line, "Sent to" by hand and on
+  Accept, "not checked" wherever a state shows; the hub takes it. The scripted agent's
+  `[email: who | subject]`. Examples: Dana's reply asks for an email; the 3.1 release notes are
+  done with a file and an email.
+- Found by e2e and fixed: a task I passed on that waits with someone else left my Done
+  (`dashboardLanes` now takes `me`; a core test). By mouse (`24ae1ae`): a row's second line kept
+  to one line, the run screen's `.side` rule reached the row's tail (now `.row-end`) and pushed it
+  past the column at 420, titles were cut at 1100, and the run's artifact row squeezed the link.
+- The mock (`437e6d0`): screens 18, 19 (the Inbox), 51 (at 420), 52 (tiles, menu, chips), every
+  board without Todo, every tile its state's icon, labelled chips, "Sent to"; both themes.
+- Records (`f238ce1`): six pictures `2026-12-04-s26-*.png`. Docs (`6cb7c8a`): rules.md's four
+  sections rewritten; design.md, guide.md, plugins.md; design section 12 has the owner's words and
+  a line for each thing done; follow-ups 94 to 99.
+
+How it was checked
+- `pnpm check`: lint, types, 989 unit tests, all pass. `pnpm test:e2e`: 40 pass (new
+  `places.spec.ts`: PR open and email New → Running → Stopped → Done with Bob's Sent following;
+  review before done in Bob's Inbox under Review, not on Sent; 420 stacked). `pnpm --filter
+  @spot/web build` passes.
+- My demo (`--fake`, ports 4530 to 4532, homes `/tmp/spot-s26`), by mouse with Playwright: the
+  Inbox, Dashboard, Sent, a task box and a run waiting for an artifact on Ash's desk, dark and
+  light, at 1440x900, 1100x700 and 420x800; Bob's Inbox and Sent at 1440. The mock in both themes.
+  The demo is stopped; only the owner's 4500, 4510 and 4511 listen.
+
+What I decided
+- Done by hand takes exactly one artifact, Accept at most one (400 "Give one artifact: a link, a
+  file or an email, not more."); the email's stored value is who it went to; by hand there is
+  "Sent to" and no subject field (follow-up 94).
+- Sent's Waiting lines: "Bob's run has a question | needs a permission | needs an artifact",
+  "Bob's run was stopped", "Bob's run failed: …", and after a return "You asked Bob for changes:
+  …". On Sent a failed task keeps the Failed tile; a stopped one has the hourglass.
+- Rules the brief did not name: finished by hand then returned is New (its Dashboard record goes);
+  passed back to me is New; a task I passed on stays in Done while anyone else has it; withdrawn
+  is nowhere; a task of my own is never on Sent.
+- Tinted tiles have ink icons in both themes; the count chip is `role="img"`, "<n> in the Inbox".
+- The columns stack under 640px of page; a row puts its person and time under the lines under
+  440px of column (so at 1100 too: follow-up 99).
+- On the run's screen the link has its own line and "Sent to" shares the next with the buttons.
+- The mock's older screens were brought along by a script (old tiles, chips and rows mapped to the
+  new); boards drawn before S22 still lack In review (follow-up 98).
+
+For the next person
+- My scripts are in `/tmp/s26/` (`mock.py` made the mock's changes; `look.mjs`, `record.mjs`,
+  `mockshot.mjs` take the pictures).
+- A run opened from the Inbox still lights Dashboard in the menu and goes back there (follow-up
+  97).
+- Open: follow-ups 13 to 99 (94 to 99 are mine; 93 answered).
