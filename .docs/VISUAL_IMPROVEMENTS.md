@@ -623,3 +623,15 @@ Sent with a passed task: Priya's face and the forward arrow, still in Waiting.
 ![The clock question, B: from the answer](visual/2026-12-04-s25-question-clock-b.png)
 
 ![](visual/2026-12-04-owner-inbox-icons-artifacts.png)
+
+![Dark: the Inbox in two columns](visual/2026-12-04-s26-inbox.png)
+
+![Light: the Inbox](visual/2026-12-04-s26-inbox-light.png)
+
+![Dark: the Dashboard](visual/2026-12-04-s26-dashboard.png)
+
+![Dark: Sent](visual/2026-12-04-s26-sent.png)
+
+![Dark: the Inbox at 420x800](visual/2026-12-04-s26-inbox-420.png)
+
+![Dark: a task box with its requested artifact](visual/2026-12-04-s26-task-box.png)
