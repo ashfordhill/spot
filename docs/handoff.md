@@ -2928,3 +2928,78 @@ otherwise, and its head says how to keep code-like strings out of it. `SEND` ("S
 in `TaskBox.tsx` and the menu's head uses it. Follow-ups 120 to 124: the rename question, comments
 and test names, what the check cannot see, extensions' pages (S28's GitHub page is checked), the
 order of the extensions' lines.
+
+## 2026-12-05 · S34: each lane of Out filtered by teammate, a row of faces
+
+**What changed.**
+- **The row** (`apps/web/src/sent/Whose.tsx`, placed by `Sent.tsx` through a `row` slot in
+  `parts/Lanes.tsx`): in each of Out's lanes, between the head and the cards, "All" and then a
+  32px face for each person with a card in the lane, most cards first, then by name. Faces alone;
+  each face's title and label say "Bob: 3 Spots". A press shows only that person's cards and rings
+  the face in the accent; "All" or the same face again brings everyone back; one person at a time;
+  "All" starts chosen, ringed the same way. While a face is chosen the head's count says "2 of 7"
+  and the other faces are grey until the pointer is on them. Each lane filters by itself. A lane
+  whose cards are all one person's, or that has none, has no row. The row shows in all three
+  views (large, thumbnails, list); not on the Dashboard, In or the bin.
+- **Moving it.** When the faces do not fit, the wheel over the row ("All" too) moves them
+  sideways and the page stays still while they can still move that way; at the end the wheel is
+  the page's again. A sideways wheel or pad moves them too. No scrollbar: an end with hidden faces
+  fades (a mask, 28px). "All" stays put. By keyboard each face is a button, and the one in focus
+  is brought into view clear of the fade.
+- **The rules in core** (`packages/core/src/places.ts`, "Out's row of faces"): `outFaceOf` (the
+  card's `to`: in Waiting and Done the one it was sent to, in Forwarded the one who has it now),
+  `laneFaces`, `laneChoice`, `laneShown`, `laneCount`, `faceWords`, `allWords`, `keepChoices`.
+- **The choice** lives in the desk store (`outChosen`, `chooseOut`), so it holds across screens
+  and a reload starts at "All". A store subscription runs `keepChoices` whenever the sent Spots
+  change: when the chosen person's last card leaves (or the row goes), the lane goes back to
+  "All", with Out open or not.
+- **The demo** (`tools/examples.mjs`): Cleo, Femi, Jun and Rosa join; Ash's Out holds nine
+  waiting from seven people (Waiting's row moves at 420 wide), two forwarded, three done from
+  three people (two of them done by hand at the hub, with a link).
+- **Design and docs.** The mock's screen 24 has the rows; new screens 64 (Waiting filtered to
+  Bob, "2 of 7") and 65 (420 wide, the row moved, both ends fading); both themes. `docs/rules.md`
+  (a paragraph for the row), `docs/guide.md` (Out, the demo's people, Try first),
+  `docs/plan/design.md` (Lanes, a block in section 8, section 10's people, a section 12 entry with
+  the owner's words), follow-ups 125 to 130. No API change, so `docs/extensions.md` is as it was.
+
+**Commits.** 415916b (code, tests, the demo), f8e0b96 (the mock and the docs), and this one (the
+visual record and this entry).
+
+**How it was checked.** `pnpm check` (lint, types, 1203 unit tests; new: `lane-faces.test.ts`
+for each rule in core, `whose.test.tsx` for the row, its order, titles, pressing, "2 of 7",
+lanes apart, no row, the three views, going back to "All" with Out open and closed, not on the
+Dashboard, In or the bin, holding across screens and nothing stored, the wheel, a pad, lines,
+ends, Ctrl, an uncancelable turn, fades and focus; `examples.test.ts` checks the demo's rows).
+`pnpm test:e2e` (61 passed; new `teammates.spec.ts`: at 420×800 with eight people in Ash's
+Waiting, the wheel moves the faces and not the page, "All" stays put, the hidden last face is
+pressed, only its cards show with "n of m", "All" brings them back, and at the end the wheel
+scrolls the page). `pnpm --filter @spot/web build`. By mouse in my demo on 4530 to 4532 (`pnpm
+demo --fake --ports 4530,4531,4532 --home /tmp/spot-s34`): both themes at 1440×900, 1100×700 and
+420×800; the wheel over the row and over "All", to its end and on into the page; pressing faces,
+All, the same face again; another screen and back; Tab through the faces at 420; the list and
+thumbnail views. The mock in Chromium in both themes. Pictures in `.docs/VISUAL_IMPROVEMENTS.md`
+under 2026-12-05.
+
+**What I decided** (the brief left these open):
+- Whose face a Spot counts under is the face its card shows (`to`), so pressing a face never
+  shows a card with another face on it (follow-up 126).
+- The faces not chosen turn grey (`grayscale(0.9)`), as nothing but the shade may be see-through
+  (follow-up 125).
+- When a lane's row goes (one person left), its choice goes too (follow-up 127).
+- "All"'s title is "Everyone: 9 Spots"; the row is a group named "Waiting by teammate".
+- The wheel over "All" moves the faces too; a turn the browser will not let be stopped (a
+  gesture the page has already begun to scroll with) is left to the page, so the two never move
+  at once; Ctrl with the wheel is the page's zoom.
+- The row is in all three views; in the list view it sits under the lane's head.
+- A person the desk does not know has no face in the row (follow-up 128).
+- Four new people in the demo (follow-up 130); the e2e spec's name keeps it after `pass.spec.ts`,
+  as its six people stay on the test hub (follow-up 129).
+- The head's count does not wrap ("2 of 7" stays on one line).
+
+**No new dependency.**
+
+**For the next person.** The row's rules are pure functions in core; the component only draws
+and moves. The wheel listener is native and not passive (React's `onWheel` cannot stop the
+page). The button class is `.teammate`: the new-Spot box's picker already owns `.pick` (76px
+wide). The light theme's `.press:enabled:hover` changes the border, so the ring's rules include
+`:hover`. Specs that count the people on the e2e hub must sort before `teammates.spec.ts`.

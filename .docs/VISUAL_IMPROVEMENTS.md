@@ -699,3 +699,13 @@ Sent with a passed task: Priya's face and the forward arrow, still in Waiting.
 ![Dark: Out, the bin open](visual/2026-12-05-s33-out-bin.png)
 
 ![Light: Out](visual/2026-12-05-s33-out-light.png)
+
+![Dark: Out, a row of faces in each lane](visual/2026-12-05-s34-out-rows.png)
+
+![Dark: Out, Waiting filtered to one teammate](visual/2026-12-05-s34-out-filtered.png)
+
+![Dark, 420 wide: Out, the row of faces moved by the wheel](visual/2026-12-05-s34-out-rows-420.png)
+
+![Dark, 420 wide: Out, Waiting filtered to its last face](visual/2026-12-05-s34-out-filtered-420.png)
+
+![Light: Out, Done filtered to one teammate](visual/2026-12-05-s34-out-light.png)
