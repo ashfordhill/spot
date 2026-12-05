@@ -1,0 +1,84 @@
+UNIT S33: what is sent is called a Spot, in every word a person reads
+
+The owner, on the evening of 2026-12-04, when the menu's head became the orange dot and the word
+"Spot" (their words):
+
+  "the orange dot will represent a Spot! and that will be the task object."
+
+and, asked whether "task" becomes "Spot" in every word of the app or only in the menu's head:
+
+  "Spot should be used, never Task."
+
+Units S30, S31 and S32 came before you: read their handoff entries. S31 named the screens "In"
+and "Out"; S32 made the menu's head the dot with its sparkle and the word "Spot". Everything
+must be right in both themes, at 1440x900, 1100x700 and 420x800. The decisions below are made;
+do not reopen them.
+
+The owner's demo runs on ports 4500, 4510 and 4511 from another copy of the repository. Leave it.
+Use your own: pnpm demo --ports 4530,4531,4532 --home /tmp/spot-s33
+README.md is modified and .docs/readme/ is new in the working tree: both are the owner's own
+unfinished work. Do not change, stage or commit either.
+
+--- 1. The rule ---
+
+- What one person sends to another through Spot is "a Spot": "a Spot", "the Spot", "Spots",
+  always with a capital S. The words "task" and "tasks", in any case, are in no sentence, label,
+  title, placeholder, empty line, error, tooltip or notification that a person reads.
+- The product keeps its name. Where a sentence would hold both and read badly, turn the
+  sentence so that it holds one ("Send a Spot", not "Spot sends a Spot").
+- It is a change of words. Nothing moves, nothing is drawn differently, nothing behaves
+  differently.
+
+--- 2. Where the word changes ---
+
+- The web app: every screen, box, button, title, label and count. The menu's head has the title
+  and label "Send a Spot"; the box it opens is for a new Spot; the bin holds withdrawn Spots; the
+  Artifacts screen's column is "Spot"; a lane with nothing says so without the old word; and so
+  on, through every sentence.
+- What the desk and the hub say to a person: errors and messages that reach a screen or the
+  terminal (the demo's and the desk's start lines, the command line's help).
+- What Spot itself writes to the agent around the sender's prompt: it says "Spot" too, and says
+  once, near its start, what that is (a piece of work one person sent to another through Spot),
+  so that an agent that has never met the word understands. The sender's own words are never
+  changed.
+- The extensions kept in this repository: their pages, their descriptions, the texts of their
+  manifests.
+- The documents a person reads: docs/guide.md, docs/rules.md, docs/extensions.md (its prose;
+  section 3), design/mockup.html (every screen, both themes). docs/plan/design.md: where it names
+  what Spot's things are called, it gets the rule; section 12 gets the owner's words above; its
+  history is not rewritten.
+- AGENTS.md: its first paragraph says "Spot" for what is sent, and one line is added under
+  "Conventions": what is sent is "a Spot" in every word a person reads, never "task"; names in
+  the code and in the API keep `task`.
+- The examples (tools/examples.mjs): any sentence in them that a person reads in the demo.
+
+--- 3. Where it stays ---
+
+- Names in the code, of files, routes, events, stored data and the extension API keep `task`
+  (`Task`, `/api/tasks`, `taskId`, and the like). Renaming them would break every extension and
+  what every desk has stored, and no person would see it. docs/extensions.md says once, near its
+  top: on Spot's screens a task is called a Spot; in this API it is a `task`. Its prose says
+  "Spot" for the thing and `task`, as code, for a field or a route.
+- Not touched: the root README (the owner's); earlier entries of docs/handoff.md; the briefs in
+  docs/plan/units/; .docs/; design/mock-2026-12-04/; comments in the code.
+- Write in docs/follow-ups.md, as a question for the owner: whether the API and the code should
+  be renamed too, and what that would break.
+
+--- 4. Tests and records ---
+
+- A test that fails when the word comes back: it reads the sources of the web app and of the
+  repository's extensions, and docs/guide.md and docs/rules.md, and finds "task" or "tasks" as a
+  whole word, in any case, in anything a person would read: text between tags, and the values of
+  title, aria-label, placeholder, alt and of whatever else reaches the screen as words. Names in
+  code (identifiers, imports, keys, routes, the names of test ids) and code spans in the
+  documents are let through. Say in the test's head how it tells the two apart, and keep its
+  list of exceptions empty or nearly so, each with its reason.
+- A unit test of the words Spot writes to the agent: they hold "Spot", explain it once, and
+  leave the sender's prompt as it was.
+- Every existing unit test and mouse test that looked for the old words is mended to the new.
+- Look at every screen by mouse in both themes at the three sizes, reading every sentence.
+  Record under today's date heading in .docs/VISUAL_IMPROVEMENTS.md (files
+  .docs/visual/<today>-s33-<name>.png, 1440x900, dark unless said): In; the box for a new Spot;
+  a run's screen; Out with the bin open; Out in the light theme.
+- docs/follow-ups.md for what you left. Your entry at the end of docs/handoff.md. All checks in
+  AGENTS.md pass.

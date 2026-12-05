@@ -1,5 +1,5 @@
 UNIT S32: every state drawn on the orange dot: the owner's picks; the menu's head becomes the
-sparkling dot and "Spot"
+sparkling dot and "Spot"; the Dashboard's icon moves while something runs
 
 The owner, on the evening of 2026-12-04, after using what S26 made (their words):
 
@@ -30,6 +30,12 @@ and, when the screens were named "In" and "Out" and "Needs action" went to the D
   "the Dashboard can show the Needs Actions as it does, while either using the excalamation (this
   could count for stopped items AND errored items) and the review icon. so we don't need a stop
   icon there anymore but I suppose one would still be used within the agent chat"
+
+and, from the third round of options (the stopped-or-failed drawing, option 1; the Dashboard's
+icon, way 1 at pace 1):
+
+  "for A, I want 1. For the dashboard icon. 1 clockwise and once a second. I think for the
+  running icon it could slow down a little too. it's a little fast."
 
 Look at the picture: .docs/visual/2026-12-04-owner-icon-picks.png. The drawings themselves are
 in design/mock-2026-12-04/optsym.html (each a 24x24 symbol, by id) and
@@ -65,7 +71,8 @@ mock uses #15131f: give it a token in design/tokens.css, do not write the colour
   (section 3). The owner had picked a square dot for it (id `s-d`); it is not used. The button
   that stops a running agent keeps the icon it has.
 - Running: circling. A thin ring in the text's colour at about a third of its strength, with the
-  dot riding on it; the ring turns once in 1.5 s, evenly, for ever (`.orbit` in opt.css: a 20 px
+  dot riding on it; the ring turns once in 2.4 s (the owner found 1.5 s "a little fast"), evenly,
+  for ever (`.orbit` in opt.css: a 20 px
   ring with a 2 px line, the dot 8 px, its centre on the line). For a person who asks for less
   motion it stands still, the dot at the top. It is also the tile "In progress" on a card of
   Out's "Waiting" (S31).
@@ -86,16 +93,15 @@ mock uses #15131f: give it a token in design/tokens.css, do not write the colour
   (S31) and wherever else "passed on" is drawn; design/icons/spot-back.svg and spot-forward.svg
   become these.
 
---- 3. The one the owner is still choosing: stopped or failed ---
+--- 3. Stopped or failed: a big dot with the mark inside ---
 
 One drawing stands for a run that stopped and for a run that failed (S31: both are in the
-Dashboard's "Needs action"). It will carry an exclamation mark; the owner is choosing its style
-from a third round of options. Build what is written here on the day you read it; if nothing
-below names a new drawing, do exactly this:
-
-- Stopped and Failed: the first round's pick for Failed, which has one: the warning triangle
-  with the dot as the point of its mark (id `f-a`). The tile's title and label still say
-  "Stopped" or "Failed".
+Dashboard's "Needs action"). The owner chose it from the third round of options: a big dot, the
+exclamation mark inside (id `f-2`): the dot <circle cx="12" cy="12" r="9.5"/> and on it, in the
+dark ink, the stroke <path d="M12 6.8v6.2"/>, 2.2 wide, and the point
+<circle cx="12" cy="16.9" r="1.35"/>, filled. The tile's title and label still say "Stopped" or
+"Failed". It is Done's dot with another mark: check that the two are told apart at the smallest
+size used.
 
 Draw every state's icon from one table in one file (kind -> drawing), so that a later change of
 any one of them is a change of one entry and its test.
@@ -123,17 +129,37 @@ any one of them is a change of one entry and its test.
 - Nothing else that carries Spot's name or mark changes: the page's title, the favicon,
   design/icons/mark.svg.
 
---- 6. Where ---
+--- 6. The Dashboard's icon in the menu, while something runs ---
+
+The owner: "If the Dashboard has something running, it should have a slow, non-distracting
+animation where the orange color moves between boxs", and from the mock's five ways and three
+paces: "1 clockwise and once a second."
+
+- The menu's Dashboard icon is four boxes, the top-left one in the spot's colour. While at least
+  one run of mine is running (the Dashboard's "Running" holds a card), the orange goes round the
+  four boxes clockwise: top left, top right, bottom right, bottom left, and round again. One box
+  a second, four seconds a round. Only one box is lit at a time; each fades in and out over about
+  a quarter of a second. It is `.dash.go.p1.s1` in design/mock-2026-12-04/opt.css (the keyframes
+  `lit`): use those numbers.
+- With nothing running: the top-left box is orange and still, as now. For a person who asks for
+  less motion: still, top left, always.
+- It starts and stops as the lane fills and empties, with no reload, and also where the menu
+  shows icons alone. The count S31 gave the item is not touched by it.
+- docs/rules.md, "What lights the spot": the line on the Dashboard's icon says this.
+
+--- 7. Where ---
 
 Every place a state's icon shows: the rows and the groups' heads of In, the cards of the
 Dashboard and Out, the bin's rows, a run's head, the task box, the receipt if it shows one, an extension's page that
 uses Spot's tiles, design/icons/ (one file for each drawing, named as the others are), and
 design/mockup.html (every screen that shows a tile; both themes). The menu's icons do not
-change, but for its head (section 5). Titles and labels of the tiles stay as they are.
+change, but for its head (section 5) and the Dashboard's icon (section 6). Titles and labels of
+the tiles stay as they are.
 
---- 7. Tests and records ---
+--- 8. Tests and records ---
 
-- Unit tests: the menu has no banner and its first thing is the button, with its label, opening
+- Unit tests: the Dashboard's icon moving while a run of mine is running, still with none and
+  still when less motion is asked. The menu has no banner and its first thing is the button, with its label, opening
   the box from every screen; each state draws its drawing (one test over the table); the tile is the same for
   every state; Running is the ring, and still when less motion is asked; the conversation's
   writing dots are untouched; the small mark in a badge.

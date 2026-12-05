@@ -1,0 +1,83 @@
+UNIT S34: each lane of Out filtered by teammate: a row of faces
+
+The owner, on the evening of 2026-12-04 (their words; the screen was then called Sent and had a
+lane "Running"):
+
+  "'Running' should have a like slider (scrollable) picker where mouse scrolls moves the
+  selections horizontally. And this would be for selecting a teammate to filter by (by their
+  icons) and an 'all' option as well, to go back to the default. This should be a filter
+  do-able by each of the 3 sections (Waiting, Running, Done)."
+
+They were shown three ways to do it in a mock and chose the first:
+
+  "For the filter you can do the Faces alone (a)."
+
+Since then S31 named the screen "Out" and made its lanes Waiting, Forwarded and Done: the filter
+is for each of those three. Units S31, S32 and S33 came before you: read their handoff entries.
+Since S33 what is sent is called "a Spot" in every word a person reads, never "task".
+Everything must be right in both themes, with tokens, at 1440x900, 1100x700 and 420x800. The
+decisions below are made; do not reopen them.
+
+The mock: design/mock-2026-12-04/Options.tpl.html, the part "Filter a lane by teammate", way A
+(the row is `.strip` in its styles), and the lower part of
+design/mock-2026-12-04/pictures/icon-options-round-three.png. Look at both before you start.
+What you build should look like way A, in Spot's own tokens and parts. Where the mock and this
+brief differ, the brief holds.
+
+The owner's demo runs on ports 4500, 4510 and 4511 from another copy of the repository. Leave it.
+Use your own: pnpm demo --ports 4530,4531,4532 --home /tmp/spot-s34
+README.md is modified and .docs/readme/ is new in the working tree: both are the owner's own
+unfinished work. Do not change, stage or commit either.
+
+--- 1. The row ---
+
+- Each lane of Out has one row between its head and its cards: the word "All", then one face
+  for each person who has a card in that lane. Whose face: in "Waiting" and "Done" the one the
+  Spot was sent to; in "Forwarded" the one who has it now. Most cards first, then by name.
+- Faces alone: no names and no counts in the row. A face's title and label say both ("Bob: 3
+  Spots"). The faces are as large as the mock's (32 px).
+- Pressing a face shows only that person's cards in that lane, and the face is marked as chosen
+  (the accent's ring, as the mock's). Pressing "All", or the chosen face again, brings everyone
+  back. One person at a time. "All" is chosen at the start, and is marked the same way.
+- With a face chosen, the lane's count says how many are shown of how many ("2 of 7").
+- Each lane filters by itself: a choice in "Waiting" changes nothing in "Forwarded" or "Done".
+- A lane whose cards are all one person's, or that has none, has no row.
+- When the chosen person's last card leaves the lane, the lane goes back to "All".
+- A choice holds while the app stays open, also when I go to another screen and come back. A
+  reload starts at "All".
+
+--- 2. Moving the row ---
+
+- When the faces do not fit the lane's width, the row moves sideways. The mouse wheel over the
+  row moves it (the owner: "mouse scrolls moves the selections horizontally"), and while the row
+  can still move that way, the page does not scroll. A wheel or a pad that scrolls sideways moves
+  it too. No scrollbar is drawn; where faces are hidden at an end, that end fades.
+- Every action works by mouse alone: with the wheel and a press, every face can be reached. By
+  keyboard each face is a button; the one in focus is brought into view.
+- "All" stays where it is, at the row's start, while the faces move.
+
+--- 3. Not ---
+
+- Not on the Dashboard, not on In, not in the bin.
+- No names in the row, no counts, no search, no choosing two people.
+
+--- 4. Tests and records ---
+
+- Unit tests: whose face stands for a card in each lane; the order of the faces; choosing,
+  choosing again, "All"; the count's words; the three lanes each by itself; no row for one
+  person or none; falling back when the last card leaves; the choice held across screens and
+  gone after a reload; the titles and labels.
+- Mouse tests: on Out, with enough people in "Waiting" that the row does not fit at 420x800:
+  the wheel over the row moves it and not the page; a face that was hidden is pressed; only that
+  person's cards show and the count says so; "All" brings them back.
+- tools/examples.mjs: Out's "Waiting" with cards for at least four people and "Done" for at
+  least three, so that the rows show and one of them has to move at the narrow size.
+- design/mockup.html: Out with its rows, one lane filtered; both themes.
+- Look at it by mouse in both themes at the three sizes. Record under today's date heading in
+  .docs/VISUAL_IMPROVEMENTS.md (files .docs/visual/<today>-s34-<name>.png, 1440x900, dark unless
+  said): Out with the rows; Out with one lane filtered; the same at 420x800; Out in the light
+  theme.
+- docs/rules.md says what the row is and whose face stands for a card. docs/guide.md and
+  docs/plan/design.md say what now exists; design section 12 gets the owner's words above and
+  one line for each thing done. docs/follow-ups.md for what you left. Your entry at the end of
+  docs/handoff.md. All checks in AGENTS.md pass.

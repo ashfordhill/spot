@@ -1,0 +1,212 @@
+UNIT S35: Prompt metrics: one screen of numbers on how prompts are working, for everyone on a hub
+
+The owner, on the evening of 2026-12-04 (their words):
+
+  "I think we should have a Prompt Metrics included as well, uhh maybe above the Artifacts
+  button that's coming. And it should show metric graphs on users that would help show any key
+  findings in Prompts that are reduced in number of tokens, compared to different users. like
+  also some things like..idk. Average prompts sent per Spot. Total number of Spots completed.
+  Total number of Spots forwarded. Total number of Spots sent back (from them to you. and also
+  from you to them. and also from others to them and them to others..umm I guess and total.
+  that's a lot of info so maybe a fancy, minimalist filter to toggle between like total, you vs
+  them. idk could even have a graph view as well for some metrics). anything else you can think
+  of that is related to prompt quality/strategies could be good."
+
+and, asked who may see whose numbers:
+
+  "I think that should be a manager sort of thing but since we are prototyping don't worry about
+  that. everyone can see everyone for now. including the self."
+
+Units S30 to S34 came before you: read their handoff entries. Since S33 what is sent is called
+"a Spot" in every word a person reads, never "task"; names in the code and the API keep `task`.
+Everything must be right in both themes, with tokens, at 1440x900, 1100x700 and 420x800. The
+decisions below are made; do not reopen them.
+
+The owner was shown this screen in a mock with made-up numbers. Its source is
+design/mock-2026-12-04/Metrics.tpl.html; its pictures are
+design/mock-2026-12-04/pictures/prompt-metrics.png (the screen at "Everyone", as you build it)
+and prompt-metrics-you-and-bob.png (at "You and Bob"; this second picture shows the mock's other
+form of two parts, a table and a grid, which you do NOT build). Look at both and read the
+source: its sentences, its sizes and what each scope shows are the design. The mock holds two
+forms for "By person" and for "Sent back"; the owner has not chosen between them, so this brief
+takes the first of each. Keep each part in a component of its own, fed by the same numbers, so
+that changing a part's form later is a change of that part alone. Where the mock and this brief
+differ, the brief holds.
+
+The owner's demo runs on ports 4500, 4510 and 4511 from another copy of the repository. Leave it.
+Use your own: pnpm demo --ports 4530,4531,4532 --home /tmp/spot-s35
+README.md is modified and .docs/readme/ is new in the working tree: both are the owner's own
+unfinished work. Do not change, stage or commit either.
+
+--- 1. The menu and the screen ---
+
+- The menu gets "Prompt metrics", just above "Artifacts" at the menu's foot, with an icon in the
+  menu's style (the mock's is `i-chart` in optsym.html) and no count.
+- The screen's head: "Prompt metrics", and under it: "How prompts are working, for you and the
+  people you work with. Numbers only: nobody's prompts are shown here."
+
+--- 2. Where the numbers come from ---
+
+- The hub holds every Spot between its people: the prompt as sent, the prompt as run, the
+  Definition of Done and what it asks for, the events, and the result with its usage and the
+  prompts given during the run. The hub counts; a desk knows only its own Spots and cannot.
+- A new route on the hub gives the numbers for a period, for every person and every pair, and
+  the desk passes it on as GET /api/metrics?period=7d|30d|all (docs/extensions.md: the web app
+  uses nothing an extension could not use).
+- Numbers only. No prompt, no title, no Definition of Done, no reason and no summary is in the
+  route's answer: people's names and ids, counts, means, medians, shares, and the dates of the
+  buckets. A unit test sends Spots with marked words in every text and proves none of them is in
+  the answer.
+- Everyone on a hub may read everyone's numbers, their own included (the owner, above). Write in
+  docs/follow-ups.md, as a question for the owner, that this is meant to become something for a
+  manager.
+- A withdrawn Spot counts nowhere. A Spot to oneself counts for what its person did (completed,
+  prompts, tokens, first try) and in nothing about sending.
+
+--- 3. The measures ---
+
+Say each of these in docs/rules.md, under a new head "Prompt metrics", as plainly as here: a
+number nobody can explain is worth nothing.
+
+For a person as the one who did the work, over the Spots they finished in the period (by when
+each was done):
+- Completed: how many, by an agent or by hand.
+- Prompts per Spot: over those an agent ran, the mean number of prompts the receiver gave the
+  agent: the prompt as run and every prompt after it, as the receipt counts them since S30.
+- Tokens per Spot: over those an agent ran and reported tokens for, the median of tokens in and
+  out together.
+- Done first try: of those an agent ran, the share finished on the first prompt alone and never
+  returned for changes.
+
+For a person as a sender, over the Spots they sent to someone else in the period (by when each
+was sent):
+- Came back: the share that was sent back at least once.
+- Prompt changed: of those that were started, the share whose prompt as run is not the prompt as
+  sent (space at the ends does not count).
+
+For a person as one who passes on:
+- Forwarded: how many times they passed a Spot on in the period.
+
+Between two people:
+- Sent back: for each "who sent it back" and "whose Spot it was", how many times in the period.
+
+Over time:
+- Prompts per Spot, in buckets: by day for 7 days, by week for 30 days, by month for all time
+  (the last twelve months at most). A bucket with no finished Spot has no point.
+
+For the three findings (section 5.1):
+- Tokens per Spot for each person, as above.
+- Done first try, split by whether the Spot's Definition of Done asks for an artifact or for
+  none.
+- Prompts per Spot, split by the length of the prompt as run: under 15 words, 15 to 40, over 40.
+
+"The team" is everyone on the hub, me included.
+
+--- 4. One row of filters ---
+
+- One row above everything, and it scopes everything under it: "Everyone", "You", then the
+  words "You and" and a face with a name for each other person; at the row's right end the
+  period: "Last 7 days", "Last 30 days", "All time". One choice of each. The screen opens at
+  "Everyone" and "Last 30 days", and holds the choice while the app stays open.
+- "Everyone" is the owner's "total"; "You and <someone>" is their "you vs them".
+
+--- 5. The parts, from the top ---
+
+5.1 Three findings, side by side (one under the other when narrow). Each is a small head, one
+sentence made from the numbers, and thin bars under it. The mock's source has each sentence for
+each scope: use them.
+- "Tokens": each person's tokens per Spot as bars, fewest first.
+- "Asking for an artifact": done first try, with an artifact asked for and with none.
+- "Length of the first prompt": prompts per Spot for the three lengths.
+- A finding says what the numbers are and never why. And it makes its sentence only when every
+  bar it speaks of rests on at least five Spots; otherwise the card says "Not enough Spots yet."
+  and shows the bars it has, each with its count in its title.
+
+5.2 Six totals, as tiles with one large number each: "Spots completed", "Spots forwarded",
+"Spots sent back", "Prompts per Spot", "Tokens per Spot", "Done first try".
+- At "Everyone": the team's number, and under it the range with names ("from 19 (Mo) to 41
+  (Bob)").
+- At "You": my number with a small "you" beside it, and under it "The team: 122".
+- At "You and Bob": my number with "you", and under it "Bob: 41".
+- The sent-back tile: at "Everyone" every send-back; at "You" it is "Spots sent back to you",
+  with "You sent back: 6" under it; at "You and Bob" it is "Bob sent back to you", with "You
+  sent back to Bob: 1" under it.
+
+5.3 "By person": one measure at a time.
+- A row of chips chooses the measure: "Prompts per Spot" (chosen at the start), "Tokens per
+  Spot", "Done first try", "Came back", "Prompt changed", "Completed", "Forwarded".
+- Under the chips one line says what the measure is, and "Lower is better." or "Higher is
+  better." where one is true (not for Completed and Forwarded).
+- Then one line for each person: the face, the name, a bar, the number. Best first where one
+  way is better; most first for the two counts.
+- The people the filter is about are in the accent, the others in the grey (section 6). At
+  "Everyone" all are in the accent.
+
+5.4 "Sent back": who sent whose Spot back.
+- Its head has the Sent back icon, a few words on the scope, and the total at the right.
+- A line for each pair: the face and name of who sent it back, an arrow, the face and name of
+  whose Spot it was, a bar, the count.
+- At "Everyone": every pair with at least one, most first. At "You": every pair with me on
+  either side. At "You and Bob" exactly four lines, the owner's four: Bob to You; You to Bob;
+  Others to Bob; Bob to Others ("Others" with a small round "+" in place of a face; these two in
+  the grey). A line with none shows 0 and no bar.
+- Under the lines: "The arrow runs from who sent it back to whose Spot it was."
+
+5.5 "Prompts per Spot" over time, a line chart beside "Sent back" (under it when narrow). Its
+head says the bucket: "by day", "by week" or "by month".
+- At "Everyone": one line, the team's. At "You": mine in the accent and the team's in the grey.
+  At "You and Bob": mine in the accent and Bob's in the grey.
+- With two lines there is a legend in the head; with one there is none (the head names it).
+  Each line ends in a dot with its name and number beside it ("You 2.4"); when two labels would
+  touch they are pushed apart.
+
+--- 6. How the charts are drawn ---
+
+- Plain SVG and CSS. No chart library and no new dependency.
+- Two colours for marks, and only two: the accent for who the filter is about, and a grey for
+  the rest: a new token `--rest` (#6c6790 in the dark theme, #8a93a6 in the light) in
+  design/tokens.css and design/dark.css. The orange is never the colour of a bar or a line: it
+  is the Spot itself. Every word and number is in the text tokens, never in a mark's colour.
+- Bars: thin (10 px; 6 px in the findings), rounded at the far end (4 px), square at the base,
+  starting at zero; a share is drawn on 0 to 100.
+- The line chart: lines 2 px; the end dot 5 px in radius with a 2 px ring in the surface's
+  colour; hairline grid lines; the upright axis starts at zero and has one scale.
+- Every bar has a title that says its number in words. Over the line chart, each bucket answers
+  the pointer with its date and its numbers.
+- Numbers line up (tabular figures). Tokens read as thousands with a K and no decimals ("64K"),
+  under a thousand as they are; prompts with one decimal; shares as whole per cents.
+- A hub with nothing finished in the period: under the filters the screen says "Nothing to
+  count in this period yet." and shows no part.
+- At 420 wide the parts stack; a line of "By person" keeps its face, bar and number on one line.
+
+--- 7. The demo ---
+
+- The demo must show the screen full: enough finished Spots between its people over the past
+  weeks, with receipts (prompts, tokens), some sent back, some passed on, some whose prompt was
+  changed before the run, some asking for an artifact and some not, prompts of each length, that
+  every part shows at "Last 30 days" and at "All time" and every finding has its five.
+- Dated in the past. If the demo's seeding cannot date a Spot in the past today, give the
+  seeding the smallest way to do it; the hub's API gets no way to set a date.
+
+--- 8. Tests and records ---
+
+- Unit tests, on the hub: each measure of section 3 against Spots made for it, at each edge
+  (none; by hand; no tokens reported; returned for changes; sent back twice; passed on twice; a
+  Spot to oneself; withdrawn); the periods and their buckets; the answer holding no text.
+- Unit tests, in the web app: each scope of each part (the tiles' words, the four lines of "You
+  and Bob", who is in the accent); a finding with and without its five; the formats of the
+  numbers; the empty period; the chosen measure and its line.
+- Mouse tests: with two desks, Bob sends Ash Spots; Ash runs one with one prompt, one with
+  three, sends one back; the screen, opened from the menu, shows those numbers at "Everyone",
+  "You" and "You and Bob", and the period and a measure's chip change what is shown.
+- The sample extension Tally stays as it is.
+- design/mockup.html: the screen, both themes. docs/extensions.md: the route and its answer.
+  docs/rules.md: "Prompt metrics" (section 3) and who may read. docs/guide.md and
+  docs/plan/design.md say what now exists; design section 12 gets the owner's words above and
+  one line for each thing done.
+- Look at it by mouse in both themes at the three sizes. Record under today's date heading in
+  .docs/VISUAL_IMPROVEMENTS.md (files .docs/visual/<today>-s35-<name>.png, 1440x900, dark unless
+  said): the screen at "Everyone"; at "You and Bob"; at "You" in the light theme; at 420x800.
+- docs/follow-ups.md for what you left, with the two questions for the owner: who may read
+  whose numbers, and the two forms not built (people as a table of every measure; "sent back"
+  as a grid). Your entry at the end of docs/handoff.md. All checks in AGENTS.md pass.
