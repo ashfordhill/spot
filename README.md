@@ -5,6 +5,7 @@
 - [Spot](#spot)
   - [Demo Usage](#demo-usage)
   - [Create](#create)
+  - [Running Work on Agent](#running-work-on-agent)
   - [Dashboard](#dashboard)
   - [In](#in)
   - [Out](#out)
@@ -74,6 +75,16 @@ Then open http://localhost:4510 as Ash and http://localhost:4511 as Bob, each in
 ![](.docs/readme/spot-create.png)
 
 - Sending work to someone else
+
+### Running Work on Agent
+
+![](.docs/readme/spot-run.png)
+
+Open incoming Spots and do one of:
+
+- Run the Spot on one of your agents
+- Send back the Spot to the requester, with a rejection reason
+- Forward the Spot onto someone else
 
 ### Dashboard
 
